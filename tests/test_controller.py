@@ -74,7 +74,64 @@ class ControllerTest(unittest.TestCase):
             decision.feedback, ["Add the test for the new branch"]
         )
 
-    def test_an_unknown_operation_is_rejected(self) -> None:
+    def test_an_unknown_operation_is_retried(self) -> None:
+        client = ScriptedModelClient(
+            [
+                json.dumps({"operation": "deploy"}),
+                json.dumps({"operation": "continue", "reason": "ok"}),
+            ]
+        )
+        decision = decide(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            "task_failure",
+            {"failure": {"kind": "code", "message": "bad"}},
+            client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(decision.operation, "continue")
+        self.assertEqual(len(client.requests), 2)
+
+    def test_an_empty_decision_is_retried(self) -> None:
+        client = ScriptedModelClient(
+            [
+                json.dumps({}),
+                json.dumps({"operation": "continue", "reason": "ok"}),
+            ]
+        )
+        decision = decide(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            "task_failure",
+            {"failure": {"kind": "code", "message": "bad"}},
+            client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(decision.operation, "continue")
+        self.assertEqual(len(client.requests), 2)
+
+    def test_three_invalid_decisions_raise(self) -> None:
+        client = ScriptedModelClient(
+            [json.dumps({}), json.dumps({}), json.dumps({})]
+        )
+        with self.assertRaises(ControllerError):
+            decide(
+                self.settings,
+                self.ledger,
+                self.project,
+                self.layout,
+                "task_failure",
+                {"failure": {"kind": "code", "message": "bad"}},
+                client,
+                log=lambda _m: None,
+            )
+        self.assertEqual(len(client.requests), 3)
+
+    def test_an_unknown_operation_is_rejected_after_retries(self) -> None:
         with self.assertRaises(ControllerError):
             self._decide(json.dumps({"operation": "deploy"}))
 

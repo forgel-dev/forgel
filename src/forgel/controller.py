@@ -1031,6 +1031,30 @@ def decide(
             )
             log(f"[controller] {stage}: {tool}")
             continue
+        operation = str(parsed.get("operation") or "").strip().lower()
+        if operation not in OPERATIONS:
+            # An empty or unknown operation is a malformed decision, not a
+            # stop: ask the same model again with the allowed vocabulary.
+            model_errors += 1
+            preview = " ".join(str(raw).split())[:300]
+            if model_errors >= MAX_CONTROLLER_MODEL_ERRORS:
+                raise ControllerError(
+                    "the controlling model did not return a decision"
+                    + (f": {preview}" if preview else "")
+                )
+            messages.append(ModelMessage("assistant", raw.strip()))
+            messages.append(
+                ModelMessage(
+                    "user",
+                    "Invalid decision. Return exactly one JSON object whose "
+                    "\"operation\" is one of: "
+                    + ", ".join(OPERATIONS)
+                    + ". To read a context page use "
+                    + CONTEXT_ACTION
+                    + "; then decide.",
+                )
+            )
+            continue
         model_errors = 0
         data = parsed
         break
