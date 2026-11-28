@@ -199,8 +199,9 @@ RELEASE_POLICY: tuple[str, ...] = (
     "(patch or minor; major from 1.0.0)",
     "release versions are assigned by the runtime, never by an agent",
     "a release without its audit is not published",
-    "only a critical or major audit finding holds a release; a failed "
-    "audit with no blocking finding publishes, and its findings stay in "
+    "a critical or major audit finding sends the change set back to work "
+    "through its owning channel; the audit does not stop the train, and a "
+    "failed audit with no blocking finding publishes with its findings in "
     "the audit report",
 )
 
@@ -304,8 +305,15 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "release audit",
-        "a process defect; the release is blocked for the owner",
-        "project agent",
+        "a process violation in an existing task; return that task to "
+        "implementation",
+        "coding agent",
+    ),
+    (
+        "release audit",
+        "a process violation with no owning task; write a task that covers "
+        "and reviews the work",
+        "requirements writer",
     ),
     (
         "runtime release train",

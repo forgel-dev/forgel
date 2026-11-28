@@ -62,6 +62,12 @@ or the release policy changes, update the model and its tests in the same
 change. The same module holds the deterministic requirement gate, so the
 rules an agent reads and the rules the runtime enforces are one source.
 
+The release audit returns work; it does not stop the train. A blocking
+finding becomes a task written by the requirements writer, or returns its
+owning task to implementation with review feedback, and the release keeps
+running. A finding that names no task and no behaviour is the only case the
+runtime leaves for the owner.
+
 The agent answers questions about how work moves from this map, not from
 memory. Without the map it invents a process.
 

@@ -117,11 +117,16 @@ Classify every finding by kind:
   its specification is not rewritten.
 - "process_defect": the work violates the process — a requirement demanded
   another repository, another role's stage, an unpublished artifact, a
-  commit/push/publish step or a test on documentation. This is not a product
-  task; it stops the release for the owner.
+  commit/push/publish step or a test on documentation, or a product change is
+  not attributed to a reviewed task. It does not stop the release: name the
+  task that should cover the change, or state the behaviour the change
+  delivers so the writer creates a task that covers and reviews it.
 
-Never put a command, file list, test or runtime step into a requirement; you
-write no requirements. A suggestion is advisory and stays behaviour-level.
+Every finding returns to work. The audit does not stop the release and does
+not ask the owner to decide: it sends the defect to the channel that fixes
+it, and the train continues. Never put a command, file list, test or runtime
+step into a requirement; you write no requirements. A suggestion is advisory
+and stays behaviour-level.
 
 Return exactly one JSON object:
 {"verdict": "pass" | "fail",
@@ -131,9 +136,9 @@ Return exactly one JSON object:
     "severity": "critical" | "major" | "minor",
     "repo_id": "one repository from the change set",
     "issue": "one sentence naming the defect",
-    "behavior": "the missing or wrong user-visible behaviour (requirement_gap)",
-    "task_id": "the release task that introduced the defect (code_defect, when known)",
-    "evidence": "file, line, commit or result and what is wrong (code_defect)",
+    "behavior": "the missing or wrong user-visible behaviour, or the behaviour the unattributed change delivers (requirement_gap and process_defect)",
+    "task_id": "the release task that introduced or should cover the defect (when known)",
+    "evidence": "file, line, commit or result and what is wrong",
     "suggestion": "advisory, behaviour-level only"}
  ]}
 """
@@ -1091,175 +1096,41 @@ def audit_release(
                 f"issues ({findings} non-blocking); publishing"
             )
         return True
-    if blocking:
-        if ledger is None or client is None:
-            release["status"] = "blocked"
-            release["detail"] = (
-                "no model is configured for the controlling agent; "
-                "try again later"
-            )
-            save_release(layout, release)
-            log(
-                f"[release] {release['id']}: audit blocked without a controller"
-            )
-            return False
-        from . import controller
-
-        error = ""
-        try:
-            decision = controller.decide(
-                settings,
-                ledger,
-                project,
-                layout,
-                "release_audit",
-                {
-                    "release": {
-                        "id": release.get("id"),
-                        "title": release.get("title"),
-                        "request": release.get("request"),
-                        "status": release.get("status"),
-                        "detail": release.get("detail"),
-                        "next_at": release.get("next_at"),
-                        "retry_at": release.get("next_at"),
-                        "error_retries": release.get(
-                            "error_retries", 0
-                        ),
-                        "last_error": (
-                            release.get("last_error") or {}
-                        ),
-                        "repos": release.get("repos") or {},
-                    },
-                    "last_error": release.get("last_error") or {},
-                    "audit": {
-                        "rounds": audit.get("rounds"),
-                        "verdict": audit.get("verdict"),
-                        "summary": audit.get("summary"),
-                        "findings": blocking,
-                    },
-                    "limits": {
-                        **limits.LIMITS,
-                        **limits.load(layout),
-                    },
-                    "tasks": [
-                        {
-                            "id": item.get("id"),
-                            "title": item.get("title"),
-                            "status": item.get("status"),
-                        }
-                        for item in items
-                    ],
-                },
-                client,
-                log,
-            )
-        except Exception as exc:  # noqa: BLE001 - the train keeps going
-            decision = None
-            error = str(exc)
-            log(f"[controller] release audit decision failed: {exc}")
-        if decision is None:
-            _record_release_error(
-                release,
-                "audit_controller",
-                error or "no decision",
-            )
-            release["status"] = "failed"
-            release["detail"] = (
-                "the controlling agent was unavailable: "
-                + (error or "no decision")
-            )
-            release["next_at"] = ""
-            save_release(layout, release)
-            log(
-                f"[release] {release['id']}: "
-                f"{release['detail']}; no automatic retry"
-            )
-            return False
-        action = controller.release_action(decision.operation)
-        if action == "audit":
-            release["status"] = "running"
-            release["detail"] = ""
-            release["next_at"] = ""
-            _clear_release_error(release)
-            save_release(layout, release)
-            return False
-        if action == "ask_user":
-            release["status"] = "blocked"
-            release["detail"] = (
-                decision.question
-                or decision.reason
-                or audit.get("summary")
-                or "the audit failed"
-            )
-            _clear_release_error(release)
-            save_release(layout, release)
-            log(
-                f"[release] {release['id']}: needs the owner: "
-                f"{release['detail']}"
-            )
-            return False
-        if action == "set_limit":
-            limit_name = str(
-                decision.args.get("name") or "command_timeout"
-            ).strip()
-            try:
-                value = limits.set_value(
-                    layout, limit_name, decision.args.get("seconds")
-                )
-            except Exception as exc:  # noqa: BLE001
-                _record_release_error(release, "audit_set_limit", exc)
-                _hand_back_audit(release, layout, log)
-                return False
-            release["status"] = "running"
-            release["detail"] = ""
-            release["next_at"] = ""
-            _clear_release_error(release)
-            save_release(layout, release)
-            log(
-                f"[release] {release['id']}: {limit_name} raised to "
-                f"{value:g}s"
-            )
-            return False
-        try:
-            routed = action == "fix" and _route_findings(
-                settings,
-                ledger,
-                project,
-                layout,
-                release,
-                blocking,
-                client,
-                log,
-            )
-        except Exception as exc:  # noqa: BLE001
-            _record_release_error(release, "audit_fix", exc)
-            _hand_back_audit(release, layout, log)
-            return False
-        if routed:
-            release["status"] = "running"
-            release["detail"] = ""
-            release["next_at"] = ""
-            _clear_release_error(release)
-            save_release(layout, release)
-            return False
-        if str(release.get("status")) == "blocked":
-            # A process defect stopped the release; its detail is the finding.
-            return False
-        release["status"] = "blocked"
-        release["detail"] = (
-            decision.reason
-            or decision.summary
-            or audit.get("summary")
-            or "the audit failed"
+    # An audit never stops the train: every blocking finding is returned to
+    # the channel that fixes it. Only a finding that cannot be routed at all
+    # leaves the release where it is.
+    try:
+        routed = _route_findings(
+            settings,
+            ledger,
+            project,
+            layout,
+            release,
+            blocking,
+            client,
+            log,
         )
+    except Exception as exc:  # noqa: BLE001
+        _record_release_error(release, "audit_fix", exc)
+        _hand_back_audit(release, layout, log)
+        return False
+    if routed:
+        release["status"] = "running"
+        release["detail"] = ""
+        release["next_at"] = ""
         _clear_release_error(release)
         save_release(layout, release)
         return False
     release["status"] = "blocked"
-    release["detail"] = audit.get("summary") or "the audit failed"
+    release["detail"] = (
+        audit.get("summary")
+        or "the audit findings could not be routed to work"
+    )
     _clear_release_error(release)
     save_release(layout, release)
-    log(f"[release] {release['id']}: audit blocked the release")
+    log(
+        f"[release] {release['id']}: audit findings could not be routed"
+    )
     return False
 
 def _finding_text(finding: Mapping[str, Any]) -> str:
@@ -1281,6 +1152,8 @@ def _defect_task(
     layout: ProjectLayout,
     release: Mapping[str, Any],
     finding: Mapping[str, Any],
+    *,
+    allow_repo_fallback: bool = True,
 ) -> str:
     """The release task that owns a code defect, when the evidence names one."""
 
@@ -1303,6 +1176,8 @@ def _defect_task(
                 matches.append(str(task.get("id")))
     if len(matches) == 1:
         return matches[0]
+    if not allow_repo_fallback:
+        return ""
     repo_id = str(finding.get("repo_id") or "").strip()
     in_repo = [
         str(task.get("id"))
@@ -1387,33 +1262,27 @@ def _route_findings(
 ) -> bool:
     """Send every finding to the channel its kind owns.
 
-    A behaviour gap goes to the requirements writer as a new task. A concrete
-    code defect returns its task to implementation with review feedback and
-    leaves the specification untouched. A process defect stops the release for
-    the owner; it is not a product task.
+    A behaviour gap, including a process violation that names no task, goes to
+    the requirements writer as a new task. A concrete code defect returns its
+    owning task to implementation with review feedback and leaves the
+    specification untouched; a process violation that names such a task takes
+    the same path. The audit never stops the train: every finding becomes work.
     """
 
     gaps: list[dict[str, Any]] = []
     defects: list[dict[str, Any]] = []
-    process: list[dict[str, Any]] = []
     for finding in findings:
         kind = str(finding.get("kind") or "").strip().lower()
-        if kind == "process_defect":
-            process.append(finding)
-        elif kind == "code_defect":
+        if kind == "code_defect" and _defect_task(
+            layout, release, finding
+        ):
+            defects.append(finding)
+        elif kind == "process_defect" and _defect_task(
+            layout, release, finding, allow_repo_fallback=False
+        ):
             defects.append(finding)
         else:
             gaps.append(finding)
-    if process:
-        release["status"] = "blocked"
-        release["detail"] = (
-            "the release cannot proceed without a process decision: "
-            + "; ".join(_finding_text(item) for item in process)
-        )[:1_000]
-        _clear_release_error(release)
-        save_release(layout, release)
-        log(f"[release] {release['id']}: process defect blocks the release")
-        return False
     items = release_tasks(layout, str(release["id"]))
     existing = {str(task.get("title") or "") for task in items}
     changed = False

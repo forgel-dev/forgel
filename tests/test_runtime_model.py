@@ -76,19 +76,23 @@ class RuntimeModelTest(unittest.TestCase):
                     changed = True
         self.assertEqual(set(ROLES) - reached, set())
 
-    def test_the_release_audit_has_one_edge_for_each_finding_kind(self) -> None:
-        edges = {
-            target: outcome
+    def test_the_release_audit_sends_every_finding_back_to_work(self) -> None:
+        edges = [
+            (outcome, target)
             for source, outcome, target in HANDOFFS
             if source == "release audit"
-        }
+        ]
+        targets = {target for _outcome, target in edges}
         self.assertEqual(
-            set(edges), {"runtime release train", "requirements writer",
-                         "coding agent", "project agent"}
+            targets,
+            {"runtime release train", "requirements writer", "coding agent"},
         )
-        self.assertIn("behaviour gap", edges["requirements writer"])
-        self.assertIn("code defect", edges["coding agent"])
-        self.assertIn("process defect", edges["project agent"])
+        outcomes = " ".join(outcome for outcome, _target in edges)
+        self.assertIn("behaviour gap", outcomes)
+        self.assertIn("code defect", outcomes)
+        self.assertIn("process violation", outcomes)
+        self.assertNotIn("blocked", outcomes)
+        self.assertNotIn("owner", outcomes)
 
     def test_a_role_sees_where_it_is_and_its_next_handoff(self) -> None:
         text = process_model(
