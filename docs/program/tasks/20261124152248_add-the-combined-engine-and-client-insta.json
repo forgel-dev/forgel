@@ -59,10 +59,10 @@
   "order": 5,
   "external_dependencies": [],
   "language": "en",
-  "status": "pending",
+  "status": "failed",
   "created_at": "2026-11-24T15:22:48+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-11-28T21:23:08+00:00",
+  "finished_at": "2026-11-28T22:23:49+00:00",
   "result": {
     "manual_restarts": 3,
     "restarted_at": "2026-11-24T21:24:37+00:00",
@@ -938,6 +938,436 @@
           "tests/stub_engine_install.py"
         ],
         "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "STUB_ENGINE|FORGEL_ENGINE_INSTALLER|stub_engine_install",
+          "tests",
+          "install.sh",
+          "README.md",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "FORGEL_ENGINE",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "installer",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ENGINE_INSTALLER",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "STUB_ENGINE_INSTALL|stub_engine_install|_engine_environment|_installer_environment",
+          "tests/test_install.py",
+          "tests/test_install_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "install\\.sh|engine|Engine",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "ls-files",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "stub_engine_install",
+          "tests",
+          "install.sh",
+          "README.md",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "stub_engine|FORGEL_STUB|ENGINE",
+          "tests/test_stub_contract.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "FORGEL_SOURCE|FORGEL_REF|--resolve|--install|usage",
+          ".engine_probe/forgel/forgel/install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "FORGEL_ENGINE_INSTALLER",
+          "README.md",
+          "CHANGELOG.md",
+          "install.sh",
+          "tests/test_install.py",
+          "tests/test_install_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^#",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "105,150p",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "110,150p",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "12,60p",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "README",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import shutil, os\nshutil.rmtree('.engine_probe', ignore_errors=True)\nprint('probe removed', os.path.isdir('.engine_probe'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "58,112p",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "supply",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "forgel-install",
+          "README.md",
+          "CHANGELOG.md",
+          "install.sh"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os, shutil\nn = 0\nfor root, dirs, files in os.walk('.'):\n    for d in list(dirs):\n        if d == '__pycache__':\n            shutil.rmtree(os.path.join(root, d), ignore_errors=True)\n            dirs.remove(d)\n            n += 1\nprint('removed', n)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "112,152p",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "130,152p",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "otherwise supply an|own install above|the way to obtain a supported one",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "148,205p",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "FORGEL_ENGINE_INSTALLER|forgel-install|supply an engine",
+          "README.md",
+          "install.sh",
+          "tests",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--",
+          "tests/stub_engine_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "FORGEL_ENGINE_INSTALLER|forgel-install",
+          "README.md",
+          "install.sh",
+          "tests/test_install.py",
+          "tests/test_install_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "FORGEL_ENGINE",
+          "tests/test_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "FORGEL_ENGINE",
+          "tests/test_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "FORGEL_ENGINE_INSTALLER",
+          "README.md",
+          "install.sh",
+          "tests",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-c",
+          "FORGEL_ENGINE_INSTALLER",
+          "tests/test_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "FORGEL_ENGINE_INSTALLER",
+          "README.md",
+          "install.sh",
+          "tests",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os, shutil\nn = 0\nfor root, dirs, files in os.walk('.'):\n    for d in list(dirs):\n        if d == '__pycache__':\n            shutil.rmtree(os.path.join(root, d), ignore_errors=True)\n            dirs.remove(d)\n            n += 1\nprint('removed', n)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_check_cleanup.CheckCleanupTest.test_timed_out_check_stops_its_background_process",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
       }
     ],
     "test_output": "",
@@ -947,13 +1377,13 @@
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 1180,
-      "estimated_input_tokens": 95514985,
-      "provider_input_tokens": 95400180,
-      "provider_output_tokens": 1139707,
-      "cache_hit_tokens": 94577920,
-      "cache_miss_tokens": 822260,
-      "estimated_tokens": 76316,
+      "model_calls": 1682,
+      "estimated_input_tokens": 137937653,
+      "provider_input_tokens": 135579709,
+      "provider_output_tokens": 1290548,
+      "cache_hit_tokens": 134612096,
+      "cache_miss_tokens": 967613,
+      "estimated_tokens": 130159,
       "state": ""
     },
     "test_removals": [
@@ -1201,6 +1631,10 @@
     ],
     "resume_count": 3,
     "resumed_at": "2026-11-28T16:53:55+00:00",
-    "last_summary": "Implemented the combined engine and client installation for Forgel Code. install.sh now performs the client installation and, in the same default run, settles the engine: it reads the version the configured engine source offers through the engine's own installer (installing nothing) and the version of an engine already in place, then obtains an absent engine, keeps a present engine when the offered version is not strictly newer, and replaces a present engine only with a strictly newer offered version. Versions are ordered numerically component by component with one leading prefix and trailing zeros tolerated; an unorderable version never satisfies the minimum. The client's declared minimum engine version (MIN_ENGINE_VERSION in forgel_code/__init__.py) is the single source, and the run fails with a message naming the required minimum, the version found or offered and the user's next action whenever the end state cannot satisfy it. Successful runs report the engine version and whether it was installed, kept or replaced. --client-only installs the client without querying or touching any engine, FORGEL_CODE_NO_MODIFY_PATH still performs the engine part, --uninstall installs nothing and leaves the engine in place, and repeating the default run changes no engine that needs no change and leaves one client installation and one startup entry. FORGEL_ENGINE_SOURCE and FORGEL_ENGINE_INSTALLER are documented configuration with defaults. README documents the combined default installation, the decision table, the success and failure reports, the client-only route, the engine source configuration and the startup-configuration opt-out, and no longer tells the user to supply an engine separately for the default installation. The automated documentation check (tests/test_readme_install.py and ReadmeTest in tests/test_cli.py, including the pinned URL data) is deleted in full and nothing replaces it. Tests cover the combined installation against a deterministic stand-in of the engine's installer (tests/stub_engine_install.py): absent, kept, replaced, failure, client-only, repeated install and removal scenarios. The full suite passes: python3 -m unittest discover -s tests (367 tests, OK)."
+    "last_summary": "Implemented the combined engine and client installation for Forgel Code. install.sh now performs the client installation and, in the same default run, settles the engine: it reads the version the configured engine source offers through the engine's own installer (installing nothing) and the version of an engine already in place, then obtains an absent engine, keeps a present engine when the offered version is not strictly newer, and replaces a present engine only with a strictly newer offered version. Versions are ordered numerically component by component with one leading prefix and trailing zeros tolerated; an unorderable version never satisfies the minimum. The client's declared minimum engine version (MIN_ENGINE_VERSION in forgel_code/__init__.py) is the single source, and the run fails with a message naming the required minimum, the version found or offered and the user's next action whenever the end state cannot satisfy it. Successful runs report the engine version and whether it was installed, kept or replaced. --client-only installs the client without querying or touching any engine, FORGEL_CODE_NO_MODIFY_PATH still performs the engine part, --uninstall installs nothing and leaves the engine in place, and repeating the default run changes no engine that needs no change and leaves one client installation and one startup entry. FORGEL_ENGINE_SOURCE and FORGEL_ENGINE_INSTALLER are documented configuration with defaults. README documents the combined default installation, the decision table, the success and failure reports, the client-only route, the engine source configuration and the startup-configuration opt-out, and no longer tells the user to supply an engine separately for the default installation. The automated documentation check (tests/test_readme_install.py and ReadmeTest in tests/test_cli.py, including the pinned URL data) is deleted in full and nothing replaces it. Tests cover the combined installation against a deterministic stand-in of the engine's installer (tests/stub_engine_install.py): absent, kept, replaced, failure, client-only, repeated install and removal scenarios. The full suite passes: python3 -m unittest discover -s tests (367 tests, OK).",
+    "failure": {
+      "kind": "infrastructure",
+      "message": "model call failed: model endpoint returned an empty answer"
+    }
   }
 }

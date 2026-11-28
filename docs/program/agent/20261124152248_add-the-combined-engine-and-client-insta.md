@@ -3,8 +3,8 @@
 - Task: `20261124152248_add-the-combined-engine-and-client-insta`
 - Status: `failed`
 - Repository: `code`
-- Steps: 1181
-- Finished: 2026-11-28T21:22:57+00:00
+- Steps: 1683
+- Finished: 2026-11-28T22:23:49+00:00
 
 ## Requirements
 
@@ -31,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 1180
-- Estimated input tokens (all calls): 95514985
-- Provider input/output tokens: 95400180 / 1139707
-- Provider cache hit/miss tokens: 94577920 / 822260
-- Estimated prompt at the end: 76316 tokens
+- Model calls: 1682
+- Estimated input tokens (all calls): 137937653
+- Provider input/output tokens: 135579709 / 1290548
+- Provider cache hit/miss tokens: 134612096 / 967613
+- Estimated prompt at the end: 130159 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261124152248_add-the-combined-engine-and-client-insta.md`)
@@ -227,6 +227,7 @@ model call failed: model endpoint returned an empty answer
 
 ## Files Changed
 
+- `README.md`
 - `install.sh`
 - `tests/test_install.py`
 - `tests/test_install_engine.py`
@@ -324,6 +325,49 @@ model call failed: model endpoint returned an empty answer
 - `["git", "status", "--porcelain"]` → exit 0
 - `["git", "diff", "--stat", "HEAD"]` → exit 0
 - `["git", "log", "--oneline", "-10", "--", "tests/stub_engine_install.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-rn", "-E", "STUB_ENGINE|FORGEL_ENGINE_INSTALLER|stub_engine_install", "tests", "install.sh", "README.md", "CHANGELOG.md"]` → exit 0
+- `["grep", "-n", "-E", "FORGEL_ENGINE", "install.sh"]` → exit 0
+- `["grep", "-n", "installer", "install.sh"]` → exit 0
+- `["grep", "-n", "ENGINE_INSTALLER", "install.sh"]` → exit 0
+- `["grep", "-n", "-E", "STUB_ENGINE_INSTALL|stub_engine_install|_engine_environment|_installer_environment", "tests/test_install.py", "tests/test_install_engine.py"]` → exit 0
+- `["grep", "-n", "-E", "install\\.sh|engine|Engine", "README.md"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "ls-files", "tests"]` → exit 0
+- `["grep", "-rn", "stub_engine_install", "tests", "install.sh", "README.md", "CHANGELOG.md"]` → exit 0
+- `["grep", "-n", "-E", "stub_engine|FORGEL_STUB|ENGINE", "tests/test_stub_contract.py"]` → exit 0
+- `["grep", "-n", "-E", "FORGEL_SOURCE|FORGEL_REF|--resolve|--install|usage", ".engine_probe/forgel/forgel/install.sh"]` → exit 0
+- `["grep", "-n", "FORGEL_ENGINE_INSTALLER", "README.md", "CHANGELOG.md", "install.sh", "tests/test_install.py", "tests/test_install_engine.py"]` → exit 0
+- `["grep", "-n", "^#", "README.md"]` → exit 0
+- `["sed", "-n", "105,150p", "README.md"]` → exit 0
+- `["sed", "-n", "110,150p", "README.md"]` → exit 0
+- `["sed", "-n", "12,60p", "README.md"]` → exit 0
+- `["grep", "-rn", "README", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["python3", "-c", "import shutil, os\nshutil.rmtree('.engine_probe', ignore_errors=True)\nprint('probe removed', os.path.isdir('.engine_probe'))"]` → exit 0
+- `["sed", "-n", "58,112p", "README.md"]` → exit 0
+- `["grep", "-n", "supply", "README.md"]` → exit 0
+- `["grep", "-rn", "forgel-install", "README.md", "CHANGELOG.md", "install.sh"]` → exit 1
+- `["python3", "-c", "import os, shutil\nn = 0\nfor root, dirs, files in os.walk('.'):\n    for d in list(dirs):\n        if d == '__pycache__':\n            shutil.rmtree(os.path.join(root, d), ignore_errors=True)\n            dirs.remove(d)\n            n += 1\nprint('removed', n)"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["sed", "-n", "112,152p", "README.md"]` → exit 0
+- `["sed", "-n", "130,152p", "README.md"]` → exit 0
+- `["grep", "-n", "-E", "otherwise supply an|own install above|the way to obtain a supported one", "README.md"]` → exit 0
+- `["sed", "-n", "148,205p", "README.md"]` → exit 0
+- `["grep", "-rn", "-E", "FORGEL_ENGINE_INSTALLER|forgel-install|supply an engine", "README.md", "install.sh", "tests", "CHANGELOG.md"]` → exit 0
+- `["git", "log", "--oneline", "-3", "--", "tests/stub_engine_install.py"]` → exit 0
+- `["grep", "-n", "-E", "FORGEL_ENGINE_INSTALLER|forgel-install", "README.md", "install.sh", "tests/test_install.py", "tests/test_install_engine.py"]` → exit 0
+- `["grep", "-n", "FORGEL_ENGINE", "tests/test_install.py"]` → exit 0
+- `["grep", "-n", "FORGEL_ENGINE", "tests/test_install.py"]` → exit 0
+- `["grep", "-rn", "FORGEL_ENGINE_INSTALLER", "README.md", "install.sh", "tests", "CHANGELOG.md"]` → exit 0
+- `["grep", "-c", "FORGEL_ENGINE_INSTALLER", "tests/test_install.py"]` → exit 0
+- `["grep", "-rn", "FORGEL_ENGINE_INSTALLER", "README.md", "install.sh", "tests", "CHANGELOG.md"]` → exit 1
+- `["python3", "-c", "import os, shutil\nn = 0\nfor root, dirs, files in os.walk('.'):\n    for d in list(dirs):\n        if d == '__pycache__':\n            shutil.rmtree(os.path.join(root, d), ignore_errors=True)\n            dirs.remove(d)\n            n += 1\nprint('removed', n)"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_check_cleanup.CheckCleanupTest.test_timed_out_check_stops_its_background_process", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
@@ -333,33 +377,77 @@ not run
 
 ## Actions
 
-- run: ['sh', '-c', 'find . -name __pycache__ -type d -prune -exec rm -rf {} +; python3 -m unittest discover -s tests 2>&1 | tail -40']
-- run: ['sh', '-c', "git status --porcelain; echo '--- tests'; ls tests; echo '--- stub'; ls tests/stub_engine 2>/dev/null"]
-- run: ['git', 'status', '--porcelain']
+- run: ['sh', '-c', 'find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null; python3 -m unittest discover -s tests 2>&1 | tail -60']
 - run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
+- run: ['grep', '-rn', '-E', 'STUB_ENGINE|FORGEL_ENGINE_INSTALLER|stub_engine_install', 'tests', 'install.sh', 'README.md', 'CHANGELOG.md']
+- run: ['grep', '-n', '-E', 'FORGEL_ENGINE', 'install.sh']
+- read_file: README.md
+- run: ['grep', '-n', 'installer', 'install.sh']
+- run: ['grep', '-n', 'ENGINE_INSTALLER', 'install.sh']
 - read_file: tests/test_install.py
+- run: ['grep', '-n', '-E', 'STUB_ENGINE_INSTALL|stub_engine_install|_engine_environment|_installer_environment', 'tests/test_install.py', 'tests/test_install_engine.py']
+- run: ['grep', '-n', '-E', 'install\\.sh|engine|Engine', 'README.md']
+- run: ['git', 'status', '--porcelain']
+- read_file: tests/test_install.py
+- read_file: install.sh
+- read_file: tests/test_install.py
+- run: ['git', 'ls-files', 'tests']
+- run: ['grep', '-rn', 'stub_engine_install', 'tests', 'install.sh', 'README.md', 'CHANGELOG.md']
+- run: ['grep', '-n', '-E', 'stub_engine|FORGEL_STUB|ENGINE', 'tests/test_stub_contract.py']
+- read_file: tests/test_install.py
+- run: ['grep', '-n', '-E', 'FORGEL_SOURCE|FORGEL_REF|--resolve|--install|usage', '.engine_probe/forgel/forgel/install.sh']
+- read_file: install.sh
+- run: ['grep', '-n', 'FORGEL_ENGINE_INSTALLER', 'README.md', 'CHANGELOG.md', 'install.sh', 'tests/test_install.py', 'tests/test_install_engine.py']
+- read_file: README.md
+- read_file: README.md
+- read_file: README.md
+- read_file: README.md
+- read_file: README.md
+- edit_file: README.md
+- read_file: README.md
+- read_file: README.md
+- read_file: README.md
+- read_file: README.md
+- edit_file: README.md
+- read_file: README.md
+- search_files: forgel-install|FORGEL_ENGINE_INSTALLER|Engine on its own @ README.md
+- run: ['grep', '-n', '^#', 'README.md']
+- read_file: README.md
+- run: ['sed', '-n', '105,150p', 'README.md']
+- edit_file: README.md
+- run: ['sed', '-n', '110,150p', 'README.md']
+- run: ['sed', '-n', '12,60p', 'README.md']
+- run: ['grep', '-rn', 'README', 'tests']
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
+- run: ['git', 'status', '--porcelain']
+- read_file: .gitignore
+- run: ['python3', '-c', "import shutil, os\nshutil.rmtree('.engine_probe', ignore_errors=True)\nprint('probe removed', os.path.isdir('.engine_probe'))"]
+- run: ['sed', '-n', '58,112p', 'README.md']
+- run: ['grep', '-n', 'supply', 'README.md']
+- read_file: README.md
+- run: ['grep', '-rn', 'forgel-install', 'README.md', 'CHANGELOG.md', 'install.sh']
+- run: ['python3', '-c', "import os, shutil\nn = 0\nfor root, dirs, files in os.walk('.'):\n    for d in list(dirs):\n        if d == '__pycache__':\n            shutil.rmtree(os.path.join(root, d), ignore_errors=True)\n            dirs.remove(d)\n            n += 1\nprint('removed', n)"]
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
+- run: ['sed', '-n', '112,152p', 'README.md']
+- run: ['sed', '-n', '130,152p', 'README.md']
+- run: ['grep', '-n', '-E', 'otherwise supply an|own install above|the way to obtain a supported one', 'README.md']
+- edit_file: README.md
+- run: ['sed', '-n', '148,205p', 'README.md']
+- run: ['grep', '-rn', '-E', 'FORGEL_ENGINE_INSTALLER|forgel-install|supply an engine', 'README.md', 'install.sh', 'tests', 'CHANGELOG.md']
+- run: ['git', 'log', '--oneline', '-3', '--', 'tests/stub_engine_install.py']
 - read_file: tests/stub_engine/install.sh
-- search_files: FORGEL_ENGINE_SOURCE|engine_obtain|install_engine|engine_source|ENGINE_SOURCE @ . install.sh
-- read_file: install.sh
-- read_file: tests/test_install_engine.py
-- run: ['grep', '-rn', 'STUB_ENGINE', 'tests']
-- search_files: ENGINE_FETCH_HELPER @ install.sh
-- read_file: install.sh
+- run: ['grep', '-n', '-E', 'FORGEL_ENGINE_INSTALLER|forgel-install', 'README.md', 'install.sh', 'tests/test_install.py', 'tests/test_install_engine.py']
+- run: ['grep', '-n', 'FORGEL_ENGINE', 'tests/test_install.py']
+- run: ['grep', '-n', 'FORGEL_ENGINE', 'tests/test_install.py']
+- read_file: tests/test_install.py
+- run: ['grep', '-rn', 'FORGEL_ENGINE_INSTALLER', 'README.md', 'install.sh', 'tests', 'CHANGELOG.md']
+- run: ['grep', '-c', 'FORGEL_ENGINE_INSTALLER', 'tests/test_install.py']
+- run: ['python3', '-c', 'import pathlib; p=pathlib.Path(\'tests/test_install.py\'); t=p.read_text(); old=\'        "FORGEL_ENGINE_INSTALLER",\\n\'; print(t.count(old)); p.write_text(t.replace(old,\'\')); print(\'FORGEL_ENGINE_INSTALLER\' in p.read_text())']
 - read_file: tests/test_install.py
 - edit_file: tests/test_install.py
-- run: ['git', 'ls-files', 'tests']
-- read_file: tests/test_stub_contract.py
-- run: ['python3', '-m', 'unittest', 'tests.test_install_engine', '-v']
+- run: ['grep', '-rn', 'FORGEL_ENGINE_INSTALLER', 'README.md', 'install.sh', 'tests', 'CHANGELOG.md']
+- run: ['python3', '-c', "import os, shutil\nn = 0\nfor root, dirs, files in os.walk('.'):\n    for d in list(dirs):\n        if d == '__pycache__':\n            shutil.rmtree(os.path.join(root, d), ignore_errors=True)\n            dirs.remove(d)\n            n += 1\nprint('removed', n)"]
 - run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['git', 'status', '--porcelain']
-- search_files: stub_engine_install @ tests
-- list_files
-- read_file: README.md
-- read_file: README.md
-- run: ['git', 'diff', '--stat', 'HEAD']
-- search_files: readme @ tests *.py
-- search_files: FORGEL_SOURCE|FORGEL_REF|--resolve @ .engine_probe/forgel/forgel install.sh
-- read_file: README.md
-- read_file: CHANGELOG.md
-- search_files: scripts|forgel @ .engine_probe/forgel/forgel/pyproject.toml
-- run: ['git', 'log', '--oneline', '-10', '--', 'tests/stub_engine_install.py']
+- run: ['python3', '-m', 'unittest', 'tests.test_check_cleanup.CheckCleanupTest.test_timed_out_check_stops_its_background_process', '-v']
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
