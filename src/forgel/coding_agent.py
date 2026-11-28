@@ -404,13 +404,18 @@ Rules:
   network utilities when a read or search cannot answer the question.
   read_file returns a numbered line range with a continuation hint; read the
   next range with offset instead of writing helper scripts.
-- A file you have read is in the conversation. Do not read it again before
-  editing; when you know the exact change, call edit_file with the exact old
-  text (without the numbered display prefix), the replacement, and the
-  sha256 that read_file, edit_file or write_file showed. An edit or write
-  response carries the file's new sha256: use it for the next edit instead of
-  reading the file again. The old text must occur exactly once. Use
-  write_file only for a new file or a full replacement.
+- The runtime remembers the sha256 it returned for each file from read_file,
+  edit_file and write_file. After a read or a previous edit you may omit
+  expected_sha256: the runtime checks the file against the sha it last gave
+  you. If the file changed outside your operations, the edit fails with a
+  conflict; read the file again before retrying. An edit or write response
+  carries the file's new sha256, so you never need to re-read a file only to
+  get the digest for the next edit. When you pass expected_sha256 explicitly,
+  it must match the file. Call edit_file with the exact old text (without the
+  numbered display prefix) and the replacement; the old text must occur
+  exactly once. Use write_file only for a new file or a full replacement;
+  writing an existing file relies on the same remembered sha and fails on a
+  conflict.
 - Read several files, or a file plus a search, in one turn when the reads do
   not depend on each other: use read_files with a list, or return several
   read/search objects in one reply. Do not spend one turn per file.
@@ -835,6 +840,10 @@ class CodingAgent:
         self.client = client
         self._allowed_scripts: set[str] = set()
         self._read_cache: dict[tuple[str, str, str, str], str] = {}
+        # The last sha256 the runtime returned to the agent for each file.
+        # An edit or rewrite may rely on it instead of carrying the digest;
+        # the runtime still compares the actual file before writing.
+        self._known_sha: dict[str, str] = {}
         self._process_text = ""
         self.max_steps = (
             max(1, int(max_steps)) if max_steps is not None else 0
@@ -865,6 +874,7 @@ class CodingAgent:
         if not (repo / ".git").exists():
             raise AgentError(f"repository {repo_id} has no git history")
         self._read_cache.clear()
+        self._known_sha.clear()
         # Each attempt starts from the current HEAD. The review is state-based
         # and uses the attributed files, not a commit range, so unrelated
         # commits between attempts never enter the review.
@@ -2470,6 +2480,7 @@ Files:
                 if b"\x00" in data:
                     return "binary file; not displayed", None
                 digest = hashlib.sha256(data).hexdigest()[:16]
+                self._known_sha[str(path)] = digest
                 cache_key = (
                     str(path),
                     str(action.get("offset", 1)),
@@ -2506,21 +2517,31 @@ Files:
                     return "edit_file needs a non-empty old string", None
                 if not isinstance(new, str):
                     return "edit_file needs a string new value", None
-                if not expected:
-                    return (
-                        "edit_file needs expected_sha256 from read_file",
-                        None,
-                    )
                 try:
-                    text = path.read_text(encoding="utf-8")
-                    digest = hashlib.sha256(
-                        path.read_bytes()
-                    ).hexdigest()
+                    data = path.read_bytes()
+                    digest = hashlib.sha256(data).hexdigest()
+                    text = data.decode("utf-8")
                 except (OSError, UnicodeDecodeError) as exc:
                     return f"cannot read {action.get('path')}: {exc}", None
-                if expected not in {digest, digest[:16]}:
+                known = self._known_sha.get(str(path))
+                if expected:
+                    if expected not in {digest, digest[:16]}:
+                        return (
+                            "conflict: the file changed since the sha256 "
+                            "you hold; read it again",
+                            None,
+                        )
+                elif known:
+                    if known not in {digest, digest[:16]}:
+                        return (
+                            "conflict: the file changed since the runtime "
+                            "last returned its sha256; read it again",
+                            None,
+                        )
+                else:
                     return (
-                        "conflict: the file changed; read it again",
+                        "edit_file needs expected_sha256 from read_file, "
+                        "or read the file first",
                         None,
                     )
                 count = text.count(old)
@@ -2538,6 +2559,7 @@ Files:
                 relative = path.relative_to(repo.resolve()).as_posix()
                 touched.add(relative)
                 digest = hashlib.sha256(raw).hexdigest()[:16]
+                self._known_sha[str(path)] = digest
                 return f"edited {relative}; sha256:{digest}", None
             if kind == "write_file":
                 path = self._path(repo, action.get("path"))
@@ -2548,11 +2570,49 @@ Files:
                 raw = content.encode("utf-8")
                 if len(raw) > MAX_FILE_BYTES:
                     return f"file too large ({len(raw)} bytes)", None
+                exists = path.is_file()
+                if exists:
+                    expected = str(
+                        action.get("expected_sha256") or ""
+                    ).strip().lower()
+                    known = self._known_sha.get(str(path))
+                    try:
+                        current = hashlib.sha256(
+                            path.read_bytes()
+                        ).hexdigest()
+                    except OSError as exc:
+                        return (
+                            f"cannot read {action.get('path')}: {exc}",
+                            None,
+                        )
+                    if expected:
+                        if expected not in {current, current[:16]}:
+                            return (
+                                "conflict: the file changed since the "
+                                "sha256 you hold; read it again",
+                                None,
+                            )
+                    elif known:
+                        if known not in {current, current[:16]}:
+                            return (
+                                "conflict: the file changed since the "
+                                "runtime last returned its sha256; "
+                                "read it again",
+                                None,
+                            )
+                    else:
+                        return (
+                            "write_file on an existing file needs "
+                            "expected_sha256 from read_file, or read the "
+                            "file first",
+                            None,
+                        )
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(content, encoding="utf-8")
+                self._atomic_write(path, content)
                 relative = path.relative_to(repo.resolve()).as_posix()
                 touched.add(relative)
                 digest = hashlib.sha256(raw).hexdigest()[:16]
+                self._known_sha[str(path)] = digest
                 return (
                     f"wrote {len(raw)} bytes to {relative}; "
                     f"sha256:{digest}"
@@ -2565,6 +2625,7 @@ Files:
                 path.unlink()
                 relative = path.relative_to(repo.resolve()).as_posix()
                 touched.add(relative)
+                self._known_sha.pop(str(path), None)
                 return f"deleted {relative}", None
             if kind == "run":
                 command = self._command(action.get("command"), repo)

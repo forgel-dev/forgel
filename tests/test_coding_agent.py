@@ -356,6 +356,131 @@ class CodingAgentTest(unittest.TestCase):
             path.read_text(encoding="utf-8"), "three four\n"
         )
 
+    def test_an_edit_can_use_the_sha_the_runtime_remembers(self) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        path = self.repo / "a.txt"
+        path.write_text("one two\n", encoding="utf-8")
+        agent._execute(
+            self.layout,
+            self.repo,
+            {"action": "read_file", "path": "a.txt"},
+            set(),
+        )
+        observation, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {
+                "action": "edit_file",
+                "path": "a.txt",
+                "old": "one",
+                "new": "three",
+            },
+            set(),
+        )
+        self.assertIn("edited a.txt", observation)
+        self.assertEqual(
+            path.read_text(encoding="utf-8"), "three two\n"
+        )
+
+    def test_an_external_change_conflicts_with_the_remembered_sha(
+        self,
+    ) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        path = self.repo / "a.txt"
+        path.write_text("one two\n", encoding="utf-8")
+        agent._execute(
+            self.layout,
+            self.repo,
+            {"action": "read_file", "path": "a.txt"},
+            set(),
+        )
+        path.write_text("someone else changed this\n", encoding="utf-8")
+        observation, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {
+                "action": "edit_file",
+                "path": "a.txt",
+                "old": "one",
+                "new": "three",
+            },
+            set(),
+        )
+        self.assertIn("conflict", observation)
+        self.assertEqual(
+            path.read_text(encoding="utf-8"),
+            "someone else changed this\n",
+        )
+
+    def test_write_file_on_an_existing_file_needs_a_read(self) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        path = self.repo / "existing.txt"
+        path.write_text("old\n", encoding="utf-8")
+        refused, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {
+                "action": "write_file",
+                "path": "existing.txt",
+                "content": "new\n",
+            },
+            set(),
+        )
+        self.assertIn("needs expected_sha256", refused)
+        self.assertEqual(path.read_text(encoding="utf-8"), "old\n")
+        agent._execute(
+            self.layout,
+            self.repo,
+            {"action": "read_file", "path": "existing.txt"},
+            set(),
+        )
+        written, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {
+                "action": "write_file",
+                "path": "existing.txt",
+                "content": "new\n",
+            },
+            set(),
+        )
+        self.assertIn("wrote", written)
+        self.assertEqual(path.read_text(encoding="utf-8"), "new\n")
+
+    def test_write_file_conflicts_on_an_external_change(self) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        path = self.repo / "existing.txt"
+        path.write_text("old\n", encoding="utf-8")
+        agent._execute(
+            self.layout,
+            self.repo,
+            {"action": "read_file", "path": "existing.txt"},
+            set(),
+        )
+        path.write_text("changed outside\n", encoding="utf-8")
+        refused, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {
+                "action": "write_file",
+                "path": "existing.txt",
+                "content": "new\n",
+            },
+            set(),
+        )
+        self.assertIn("conflict", refused)
+        self.assertEqual(
+            path.read_text(encoding="utf-8"), "changed outside\n"
+        )
+
     def test_read_files_reads_several_files_in_one_action(self) -> None:
         agent = CodingAgent(
             self.settings, self.ledger, ScriptedModelClient([])
@@ -1764,6 +1889,9 @@ class CodingAgentTest(unittest.TestCase):
         task = self._task()
         client = ScriptedModelClient(
             [
+                json.dumps(
+                    {"action": "read_file", "path": "README.md"}
+                ),
                 json.dumps(
                     {
                         "action": "write_file",
