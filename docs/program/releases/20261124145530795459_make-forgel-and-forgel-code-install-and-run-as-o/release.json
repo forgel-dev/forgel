@@ -49,8 +49,8 @@
     }
   },
   "audit": {
-    "rounds": 1,
-    "verdict": "fail",
+    "rounds": 0,
+    "verdict": "",
     "summary": "The release does not deliver its headline behaviour: one command producing a working Forgel + Forgel Code pair. The Forgel Code installer's engine phase invokes a `forgel-install --source ... --available-version` / `--install VERSION` interface that the engine repository never publishes (it ships only `install.sh` with `--resolve`/`--uninstall` and `FORGEL_SOURCE`/`FORGEL_REF` inputs), so the documented default combined install fails at the engine version query on any real machine. The combined-install acceptance is verified only against a stand-in that encodes the assumed interface, not the real engine, and the engine repository also carries substantial src/forgel runtime changes that no release task lists or reviews. Blocking on the cross-repository contract defect.",
     "report": "docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/audit.md",
     "task_ids": [
@@ -118,6 +118,13 @@
   "finalized_at": "",
   "detail": "",
   "next_at": "",
-  "error_retries": 0,
-  "controller_retry": true
+  "error_retries": 1,
+  "controller_retry": true,
+  "last_error": {
+    "stage": "controller",
+    "task": "20261124152248_add-the-combined-engine-and-client-insta",
+    "message": "the controlling model is unavailable: it did not return a decision; try again later",
+    "retries": 1,
+    "at": "2026-11-28T20:07:14+00:00"
+  }
 }
