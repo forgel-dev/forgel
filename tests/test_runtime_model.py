@@ -119,13 +119,36 @@ class RuntimeModelTest(unittest.TestCase):
         )
         self.assertIn("You are the coding agent.", text)
         self.assertIn("Where you are:", text)
-        self.assertIn("you hand control to qa when the work is finished", text)
+        self.assertIn(
+            "you hand control to completion step when the work is finished",
+            text,
+        )
         self.assertIn(
             "control comes to you from reviewer when a concrete defect "
             "is found",
             text,
         )
         self.assertIn(HANDOFF_RULE, text)
+
+    def test_the_completion_step_owns_only_the_change_set(self) -> None:
+        text = process_model(
+            self.layout, {"id": "demo"}, role="completion step"
+        )
+        self.assertIn(
+            "You decide, for every uncommitted product file", text
+        )
+        self.assertIn(
+            "generated or downloaded artifact is never committed", text
+        )
+
+    def test_the_controller_does_not_send_artifact_instructions(
+        self,
+    ) -> None:
+        text = process_model(
+            self.layout, {"id": "demo"}, role="controlling agent"
+        )
+        self.assertIn("completion step owns the commit set", text)
+        self.assertIn("never ask the coder to commit", text)
 
     def test_the_coding_agent_does_not_own_the_commit_or_the_review(
         self,

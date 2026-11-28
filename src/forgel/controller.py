@@ -81,10 +81,11 @@ Operations:
 - task_retry: queue the task again unchanged;
 - task_restart: rewrite the specification from the task request and run it
   again from the beginning;
-- rework: send the work back with concrete feedback;
+- rework: send the work back with concrete product or test findings;
 - respec: the specification is the defect; rewrite it for the given issue;
 - accept: the work meets the requirements; accept it;
-- reject: the work does not meet the requirements; send it back;
+- reject: the work does not meet the requirements; send it back with
+  concrete product or test findings;
 - cancel: the work is no longer wanted;
 - block: stop the work and keep the reason;
 - run_task, task_process, task_qa, task_review: run a task operation now;
@@ -95,6 +96,11 @@ Operations:
 - ask_user: stop and ask the owner; only when the decision needs a product
   choice, access or an irreversible action that only the owner can make;
 - stop: stop and report the current state.
+
+A rework or reject finding is a product or test defect with evidence. Never
+ask the coding agent to commit, revert, ignore, stage, clean or keep
+repository files or artifacts: the runtime's completion step owns the commit
+set and the reviewer owns the review.
 
 Tools (read-only; you never edit, commit or run a write command):
 {"action": "list_files", "repo_id": "main", "path": "."}
@@ -213,7 +219,7 @@ PERMISSIONS = """You decide the next step; you do not edit files, run commands o
 - set_limit {name, seconds}: raise a runtime limit (the limits item lists them).
 - accept/reject: decide on work that already meets or misses the requirements.
 - cancel/block/stop: end the work and report the state.
-The coding agent edits files and runs repository commands; its git is read-only. The runtime commits the selected change set. Never send work back to make the agent run a git write command or perform a commit.
+The coding agent edits files and runs repository commands; its git is read-only. The runtime commits the selected change set. Never send work back to make the agent run a git write command or perform a commit. Never ask the coding agent to commit, revert, ignore, stage, clean or keep repository files or artifacts: the completion step owns the commit set and the reviewer owns the review.
 Before retry or rework, compare the failure with the checks, the environment and the limits: if the same command would produce the same result, a repeat cannot help. Use set_limit when a limit cut the work; stop when the task cannot succeed as written.
 When the stop is a review rejection, verify every blocking finding against the net diff and the commit series. A finding about a change that a later commit reverted is invalid; a correct change that is merely unrelated to the task is not a defect in the work. Do not send work back for an invalid finding: accept the task when its requirements are met; reject it when the work itself is wrong."""
 

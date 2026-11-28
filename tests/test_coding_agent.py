@@ -345,7 +345,7 @@ class CodingAgentTest(unittest.TestCase):
         )
         self.assertIn("You are the coding agent.", prompt)
         self.assertIn("Control handoffs:", prompt)
-        self.assertIn("you hand control to qa", prompt)
+        self.assertIn("you hand control to completion step", prompt)
 
     def test_an_edit_returns_the_new_sha_for_the_next_edit(self) -> None:
         agent = CodingAgent(

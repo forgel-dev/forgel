@@ -1318,17 +1318,22 @@ class CodingAgent:
         )
         from .task_review import _review_prompt
 
-        review_context = _review_prompt(layout, task)
+        review_context = _review_prompt(
+            layout, task, process_role="completion step"
+        )
         messages = [
             ModelMessage(
                 "system",
-                "You are finishing a coding task. You receive the reviewer's "
-                "full context and every uncommitted product file. Decide this "
-                "task's coherent change set: include the candidates that "
-                "implement the requirements (even a file the specification "
-                "omitted when the task needs it), revert temporary work, "
-                "ignore artifacts that must not be in the repository, and "
-                "escalate unrelated work. Return exactly one JSON object: "
+                "You are the completion step, not the coding agent and not "
+                "the reviewer. You receive the task's full context and every "
+                "uncommitted product file. Decide this task's coherent change "
+                "set: include the candidates that implement the requirements "
+                "(even a file the specification omitted when the task needs "
+                "it), revert temporary work, ignore artifacts that must not "
+                "be in the repository, and escalate unrelated work. The "
+                "runtime applies your decision; you do not edit code, rewrite "
+                "requirements or judge the review. Return exactly one JSON "
+                "object: "
                 '{"commit": ["path"], "revert": ["path"], '
                 '"ignore": ["path"], '
                 '"escalate": [{"path": "path", "reason": "why"}]}. '

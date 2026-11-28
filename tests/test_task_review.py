@@ -336,6 +336,19 @@ class TaskReviewTest(unittest.TestCase):
             any("test_old" in item for item in removals)
         )
 
+    def test_the_completion_step_gets_its_own_role(self) -> None:
+        stored = self._task()
+        text = _review_prompt(
+            self.layout, stored, process_role="completion step"
+        )
+        self.assertIn("You are the completion step.", text)
+        self.assertNotIn("You are the reviewer.", text)
+
+    def test_the_reviewer_keeps_its_own_role(self) -> None:
+        stored = self._task()
+        text = _review_prompt(self.layout, stored)
+        self.assertIn("You are the reviewer.", text)
+
     def test_the_reviewer_receives_the_process_and_handoffs(self) -> None:
         stored = self._task()
         prompt = _review_prompt(self.layout, stored)

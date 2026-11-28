@@ -275,6 +275,16 @@ class ControllerTest(unittest.TestCase):
         self.assertIn("finish", OPERATIONS)
         self.assertIn("finish", STAGE_NOTES["task_progress"])
 
+    def test_rework_feedback_cannot_ask_for_artifact_work(self) -> None:
+        from forgel.controller import PERMISSIONS, SYSTEM_PROMPT
+
+        for text in (PERMISSIONS, SYSTEM_PROMPT):
+            text = " ".join(text.split())
+            self.assertIn("completion step owns the commit set", text)
+            self.assertIn(
+                "Never ask the coding agent to commit", text
+            )
+
     def test_the_controller_can_inspect_a_file(self) -> None:
         client = ScriptedModelClient(
             [

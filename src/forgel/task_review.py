@@ -372,7 +372,9 @@ def test_removals(task: Mapping[str, Any]) -> list[dict[str, str]]:
 
 
 def _review_prompt(
-    layout: ProjectLayout, task: Mapping[str, Any]
+    layout: ProjectLayout,
+    task: Mapping[str, Any],
+    process_role: str = "reviewer",
 ) -> str:
     requirements = "\n".join(
         f"- {item}" for item in task.get("requirements", [])
@@ -453,7 +455,7 @@ def _review_prompt(
 {instructions or "- none"}
 
 Runtime process and role:
-{process_model(layout, {}, role="reviewer")}
+{process_model(layout, {}, role=process_role)}
 
 TASK: {task.get('title', task.get('id'))}
 {contract.digest(layout, task)}

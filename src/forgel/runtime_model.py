@@ -125,6 +125,14 @@ ROLES: dict[str, tuple[str, ...]] = {
         "their result.",
         "You do not judge requirements, edit code or change the commands.",
     ),
+    "completion step": (
+        "You decide, for every uncommitted product file, whether it is "
+        "committed, reverted, ignored or escalated; the runtime applies the "
+        "decision.",
+        "You do not edit code, rewrite requirements, judge the review or "
+        "change the process. Only a file that belongs to this task is "
+        "committed; a generated or downloaded artifact is never committed.",
+    ),
     "acceptor": (
         "You accept a task whose diff passed review, or reject it with "
         "concrete findings.",
@@ -157,7 +165,11 @@ ROLES: dict[str, tuple[str, ...]] = {
         "for a long-running attempt at its progress checkpoint, and state the "
         "reason. You may let a healthy attempt continue from the same place.",
         "You do not edit code, rewrite requirements or perform a stage that "
-        "belongs to another owner.",
+        "belongs to another owner. A rework or reject finding is a product "
+        "or test defect with evidence; you never ask the coder to commit, "
+        "revert, ignore, stage, clean or keep repository files or artifacts "
+        "— the completion step owns the commit set and the reviewer owns "
+        "the review.",
     ),
     "outcome explainer": (
         "You describe to the owner what happened and what comes next.",
@@ -258,7 +270,12 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
         "the whole set is sound and the task is queued",
         "coding agent",
     ),
-    ("coding agent", "the work is finished", "qa"),
+    ("coding agent", "the work is finished", "completion step"),
+    (
+        "completion step",
+        "the change set is decided and committed",
+        "qa",
+    ),
     (
         "coding agent",
         "the task cannot be completed, or the attempt reaches its progress "
