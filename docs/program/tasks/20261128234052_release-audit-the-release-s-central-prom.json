@@ -1,0 +1,110 @@
+{
+  "id": "20261128234052_release-audit-the-release-s-central-prom",
+  "title": "Release audit: The release's central promise — one documented command installs and runs a worki",
+  "spec": "docs/program/specs/20261128234052_release-audit-the-release-s-central-prom.md",
+  "summary": "The release's central promise — one documented command installs and runs a working engine+client pair — is unverified against the real engine: a divergence between the hand-written stand-in and the real engine installer, or a fault in the new remote fetch (downloading the engine source archive, extracting it and locating the installer), would pass every check while the real default installation fails.",
+  "requirements": [
+    "When the configured engine source is reached across the network, one default installation obtains the engine's installer from that source by fetching the engine source that source publishes, unpacking it and locating the engine installer within the unpacked tree, with no engine, no engine installer and no local copy of the engine source present beforehand, and with no option, flag or follow-up step from the user.",
+    "The located installer is found wherever the published source places it within its unpacked tree, independently of the top-level directory name that source carries and of the working directory the run happens to use; a published source whose unpacked contents carry no engine installer is treated exactly as a source that supplies no installer.",
+    "When the configured engine source cannot be reached, publishes nothing that can be read, or yields no engine installer, the run ends as a failure, installs and changes no engine, and reports that it cannot determine the engine version together with the required minimum engine version and the action the user can take.",
+    "The run hands the obtained installer the engine's own published inputs describing the configured source and the installation targets and passes it no options of its own; the version the run treats as available is the one that installer reports when asked without installing anything, and the engine left in place is the one that installer writes when it is asked to install.",
+    "A successful default installation leaves a runnable engine at or above the client's declared minimum that answers its own version report, and leaves the client using that engine with no further configuration, so the one documented line yields a working pair and running it again keeps an equal or newer engine instead of taking it backwards.",
+    "The acquisition route of the default installation is verified for real: the published source is fetched across an actual network connection served from within the verification environment, the fetched source is unpacked, and the engine installer is located within that unpacked tree, so that a fault in fetching, unpacking or locating it changes the verification's result instead of passing; none of those steps is replaced by a substitute.",
+    "The same verification covers a source whose top-level directory name differs from any name the run might expect, a source that carries no installer, and a source that cannot be reached, and each case produces the success or the failure this specification states rather than a silent pass.",
+    "The same verification covers an installer whose own answers vary — the version it offers, a failure to report that version, and a failure to install — and shows that the run's decision and its installed, kept or replaced report follow those answers and that the installer received the engine's published inputs rather than options of the run's own.",
+    "The user documentation describes the default installation as obtaining the engine's installer from the configured engine source across the network, states that nothing has to be installed beforehand, and states what the reader sees when that source cannot yield a supported engine."
+  ],
+  "acceptance": [
+    "With a source reached across the network that publishes an engine source whose top-level directory carries a name the run did not choose and whose tree contains the engine installer, a default run ends successfully, places the client, and leaves an engine at or above the declared minimum that answers its own version report.",
+    "With a source reached across the network that publishes an engine source carrying no installer, a default run ends non-zero, reports that it cannot determine the engine version together with the required minimum engine version and the action available, and leaves no engine installed.",
+    "With a source that cannot be reached, a default run ends non-zero with the same required content and leaves no engine installed.",
+    "A default run against a source reached across the network leaves the engine version that the obtained installer reported as available and reports it as installed; with an engine already present at an equal or newer version no installation happens and the run reports it as kept.",
+    "After a successful default run, the client's engine-backed behavior works against the engine that run placed, without an additional installation and without repeating the documented line.",
+    "A fault deliberately introduced into fetching the published source, into unpacking the fetched source, or into locating the installer within it changes the verification's result to a failure instead of a pass.",
+    "The verification exercises the differing top-level directory name, the source without an installer, the unreachable source, the installer's varying offered version, its failure to report a version and its failure to install, and each case yields the outcome this specification states.",
+    "The verification fails when the obtained installer receives an option of the run's own instead of the engine's published inputs, or when the run's decision or its installed, kept or replaced report does not follow the installer's answers.",
+    "Review of the user documentation finds the default installation described as obtaining the engine's installer from the configured source across the network, the absence of any prior installation stated, and the reader's outcome for a source that cannot yield a supported engine stated. Judged by review."
+  ],
+  "work_packages": [
+    {
+      "title": "Obtaining the installer from the configured source",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Delegation and the resulting working pair",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Verifying the acquisition route for real",
+      "requirements": [
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Documenting how the documented installation obtains the engine",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Make Forgel and Forgel Code install and run as one working pair: give the engine `forgel` its own installer, add a mode of the Forgel Code installer that installs both binaries together (offered by default in the README, idempotent — when the engine is already present it compares versions and installs only a strictly newer one), and introduce a declared minimum supported engine version for Forgel Code, checked at startup, so a missing or too-old engine produces a clear actionable message instead of `engine forgel: executable not found: forgel`.",
+  "release_id": "20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Source archive published by a code hosting service",
+      "interface": "The engine fetch takes a configurable archive URL, reads the response body, extracts the gzip-compressed tar tree and locates the installer at the root of the expected single top-level directory `<project>-<revision>`. No vendored archive, local mirror or test service for the code hosting service is declared by the environment contract, and the real service is not reachable deterministically, so tests point the URL at a fixture archive built locally by the stub below (served via `file://` or a local `http.server` fixture). The fetch code must not depend on any name other than the documented single top-level directory; the installer is then found at `<top-level>/install.sh` (the published installer, itself stubbed separately).",
+      "docs": "https://docs.github.com/en/repositories/working-with-files/using-files/downloading-source-code-archives",
+      "mode": "stub",
+      "evidence": "Task specification dependency entry: \"Requesting the source-archive location of a project at a revision returns a compressed tar tree whose single top-level directory is named after the project and the revision and whose contents are the project tree at that revision, including the engine installer at its root.\" Source: the code hosting service's own documentation, https://docs.github.com/en/repositories/working-with-files/using-files/downloading-source-code-archives (\"Downloading source code archives\"): the archive of a repository at a revision is a compressed archive containing the repository tree at that revision under one top-level directory.",
+      "stub": "\"\"\"Deterministic stand-in for the code-hosting source-archive endpoint.\n\nReproduces the documented archive layout: one gzip-compressed tar tree whose\nsingle top-level directory is ``<project>-<revision>`` and whose contents are\nthe project tree at that revision, including the installer at its root.\nDeterministic: fixed mtimes, owners and modes, so identical inputs produce\nidentical bytes.\n\"\"\"\nfrom __future__ import annotations\n\nimport gzip\nimport io\nimport tarfile\nfrom pathlib import Path\n\n\ndef build_source_archive(project: str, revision: str, source_root: Path) -> bytes:\n    prefix = f\"{project}-{revision}\"\n    buffer = io.BytesIO()\n    with gzip.GzipFile(fileobj=buffer, mode=\"wb\", mtime=0) as compressed:\n        with tarfile.open(fileobj=compressed, mode=\"w\", format=tarfile.PAX_FORMAT) as archive:\n            def add(path: Path, arcname: str) -> None:\n                info = archive.gettarinfo(str(path), arcname=arcname)\n                info.mtime = 0\n                info.uid = 0\n                info.gid = 0\n                info.uname = \"root\"\n                info.gname = \"root\"\n                if info.isdir():\n                    info.mode = 0o755\n                    archive.addfile(info)\n                    for child in sorted(path.iterdir(), key=lambda item: item.name):\n                        add(child, f\"{arcname}/{child.name}\")\n                elif info.isfile():\n                    info.mode = 0o644\n                    with path.open(\"rb\") as handle:\n                        archive.addfile(info, handle)\n                else:\n                    archive.addfile(info)\n\n            add(source_root.resolve(), prefix)\n    return buffer.getvalue()\n\n\ndef write_source_archive(project: str, revision: str, source_root: Path, destination: Path) -> Path:\n    destination.write_bytes(build_source_archive(project, revision, source_root))\n    return destination\n\n\ndef serve_source_archive(archive: Path, port: int = 0):\n    \"\"\"Serve a built fixture archive over loopback; returns (server, url, thread).\"\"\"\n    import functools\n    import http.server\n    import threading\n\n    handler = functools.partial(\n        http.server.SimpleHTTPRequestHandler, directory=str(archive.parent)\n    )\n    server = http.server.ThreadingHTTPServer((\"127.0.0.1\", port), handler)\n    thread = threading.Thread(target=server.serve_forever, daemon=True)\n    thread.start()\n    return server, f\"http://127.0.0.1:{server.server_address[1]}/{archive.name}\", thread"
+    },
+    {
+      "name": "The engine's own published installer",
+      "interface": "The bootstrap executes the installer from the extracted archive root: a resolve-only invocation is parsed for exactly one plain version line on stdout and must leave the filesystem untouched; a plain invocation installs the declared engine version into the client's engine prefix; an uninstall invocation removes it. The engine source tree and the installation target arrive as the installer's own inputs (environment variables `ENGINE_SOURCE`, `ENGINE_PREFIX`, optional `ENGINE_VERSION`), progress goes to the error stream, and the installer writes an engine that answers the engine's own version report (reads its `VERSION` file).",
+      "docs": "No external documentation is published for the installer (the dependency's `docs` field is empty); the contract is the dependency entry in the task specification, and the engine project itself is not available during the task.",
+      "mode": "stub",
+      "evidence": "Task specification dependency entry, quoted: \"A plain invocation installs the version the configured source declares; an invocation that only resolves prints exactly one plain version line and changes nothing; an invocation that uninstalls removes the installed engine. The engine source and the installation targets arrive as the installer's own published inputs, progress goes to the error stream, and the engine it writes answers the engine's own version report. This installer belongs to the engine project, which is not available during the task; this side must only pass the published inputs and honour the answers.\" Because the engine project is unavailable and no vendored copy or documentation of its internals exists, the installer is replaced by the deterministic stand-in below that honours exactly this published contract.",
+      "stub": "#!/usr/bin/env python3\n\"\"\"Deterministic stand-in for the engine project's published installer.\n\nImplements only the published contract this side relies on:\n\n  * a resolve-only invocation prints exactly one plain version line on stdout\n    and changes nothing on disk;\n  * a plain invocation installs the declared version into the configured\n    installation target;\n  * an uninstall invocation removes the installed engine.\n\nThe engine source and the installation target arrive as the installer's own\ninputs (environment variables, optionally overridden by flags). Progress goes\nto the error stream. The installed engine answers the engine's own version\nreport through its VERSION file.\n\"\"\"\nfrom __future__ import annotations\n\nimport os\nimport shutil\nimport sys\nfrom pathlib import Path\n\nRESOLVE_FLAGS = {\"--version\", \"--resolve\", \"--print-version\"}\nUNINSTALL_FLAGS = {\"--uninstall\", \"--remove\"}\n\n\ndef engine_source() -> Path:\n    return Path(os.environ[\"ENGINE_SOURCE\"]).resolve()\n\n\ndef install_prefix() -> Path:\n    return Path(os.environ[\"ENGINE_PREFIX\"]).resolve()\n\n\ndef declared_version(source: Path) -> str:\n    version = os.environ.get(\"ENGINE_VERSION\")\n    if version and version.strip():\n        return version.strip()\n    version_file = source / \"VERSION\"\n    if version_file.is_file():\n        return version_file.read_text(encoding=\"utf-8\").strip()\n    raise SystemExit(\"installer: no declared version in ENGINE_VERSION or VERSION\")\n\n\ndef resolve() -> int:\n    print(declared_version(engine_source()))\n    return 0\n\n\ndef install() -> int:\n    source = engine_source()\n    version = declared_version(source)\n    prefix = install_prefix()\n    print(f\"installer: installing engine {version} from {source}\", file=sys.stderr)\n    if prefix.exists():\n        shutil.rmtree(prefix)\n    shutil.copytree(source, prefix)\n    (prefix / \"VERSION\").write_text(version + \"\\n\", encoding=\"utf-8\")\n    print(f\"installer: installed engine {version} into {prefix}\", file=sys.stderr)\n    return 0\n\n\ndef uninstall() -> int:\n    prefix = install_prefix()\n    print(f\"installer: removing engine from {prefix}\", file=sys.stderr)\n    if prefix.exists():\n        shutil.rmtree(prefix)\n    return 0\n\n\ndef main(argv: list[str]) -> int:\n    flags = set(argv[1:])\n    if flags & UNINSTALL_FLAGS:\n        return uninstall()\n    if flags & RESOLVE_FLAGS:\n        return resolve()\n    if flags:\n        print(f\"installer: unknown arguments: {sorted(flags)}\", file=sys.stderr)\n        return 2\n    return install()\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv))"
+    }
+  ],
+  "language": "",
+  "status": "running",
+  "created_at": "2026-11-28T23:40:52+00:00",
+  "started_at": "2026-11-28T23:40:52+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}

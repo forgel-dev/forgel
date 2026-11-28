@@ -18,7 +18,7 @@ Make Forgel and Forgel Code install and run as one working pair: give the engine
 
 ## Tasks
 
-- `20261124152248_add-the-combined-engine-and-client-insta` — Add the combined engine and client install mode (code, pending)
+- `20261124152248_add-the-combined-engine-and-client-insta` — Add the combined engine and client install mode (code, done)
 - `20261124152248_add-the-engine-s-one-command-installer-w` — Add the engine's one-command installer with pre-install version resolution (main, done)
 - `20261124152248_check-the-engine-version-at-client-start` — Check the engine version at client startup (code, done)
 - `20261124152248_declare-the-minimum-supported-engine-ver` — Declare the minimum supported engine version in the client (code, done)
@@ -29,9 +29,11 @@ Make Forgel and Forgel Code install and run as one working pair: give the engine
 - `20261128085012_release-audit-the-combined-install-tests` — Release audit: The combined-install tests use `tests/stub_engine_install.py`, which encodes the (code, cancelled)
 - `20261128085012_release-audit-the-combined-installer-inv` — Release audit: The combined installer invokes `"$ENGINE_INSTALLER" --source ... --available-ver (code, cancelled)
 - `20261128085012_release-audit-the-main-repository-diff-c` — Release audit: The main repository diff contains changes to `src/forgel/daemon.py` and `tests/t (main, cancelled)
+- `20261128234052_release-audit-the-release-s-central-prom` — Release audit: The release's central promise — one documented command installs and runs a worki (code, pending)
+- `20261128234052_release-audit-the-release-ships-unreview` — Release audit: The release ships unreviewed changes to the engine's daemon, coding-agent, contr (main, pending)
 
 ## Audit
 
-- Rounds: 0
-- Verdict: not run
+- Rounds: 1
+- Verdict: fail
 - Report: `docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/audit.md`

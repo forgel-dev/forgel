@@ -1,0 +1,29 @@
+{
+  "id": "20261128234052_release-audit-the-release-ships-unreview",
+  "title": "Release audit: The release ships unreviewed changes to the engine's daemon, coding-agent, contr",
+  "spec": "",
+  "summary": "The release ships unreviewed changes to the engine's daemon, coding-agent, controller, release-train and runtime-model behaviour — outside the install-and-version scope the release describes — so the way tasks are run, the daemon behaves, model calls are made and the release train advances can change without any specification, review or acceptance for this release.",
+  "requirements": [
+    "The release ships unreviewed changes to the engine's daemon, coding-agent, controller, release-train and runtime-model behaviour — outside the install-and-version scope the release describes — so the way tasks are run, the daemon behaves, model calls are made and the release train advances can change without any specification, review or acceptance for this release."
+  ],
+  "acceptance": [
+    "The required behavior is present: The release ships unreviewed changes to the engine's daemon, coding-agent, controller, release-train and runtime-model behaviour — outside the install-and-version scope the release describes — so the way tasks are run, the daemon behaves, model calls are made and the release train advances can change without any specification, review or acceptance for this release."
+  ],
+  "work_packages": [],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Make Forgel and Forgel Code install and run as one working pair: give the engine `forgel` its own installer, add a mode of the Forgel Code installer that installs both binaries together (offered by default in the README, idempotent — when the engine is already present it compares versions and installs only a strictly newer one), and introduce a declared minimum supported engine version for Forgel Code, checked at startup, so a missing or too-old engine produces a clear actionable message instead of `engine forgel: executable not found: forgel`.",
+  "release_id": "20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "language": "",
+  "status": "pending",
+  "created_at": "2026-11-28T23:40:52+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
