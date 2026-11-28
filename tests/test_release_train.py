@@ -772,6 +772,168 @@ class ReleaseTrainTest(unittest.TestCase):
             and str(task.get("title") or "").startswith("Release audit:")
         ]
         self.assertEqual(len(fix_tasks), 1)
+        prompts = " ".join(
+            message.content
+            for request in client.requests
+            for message in request
+        )
+        self.assertIn("You are the release audit.", prompts)
+        self.assertIn("You are the controlling agent.", prompts)
+        self.assertIn("Control handoffs:", prompts)
+
+    def test_a_code_defect_returns_its_task_to_implementation(self) -> None:
+        release, task = self._release()
+        audit = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "The widget renders the previous value.",
+                "findings": [
+                    {
+                        "kind": "code_defect",
+                        "severity": "critical",
+                        "repo_id": "web",
+                        "issue": "The widget renders the previous value",
+                        "task_id": task["id"],
+                        "evidence": "widget.py line 12 reads the cached value",
+                    }
+                ],
+            }
+        )
+        client = ScriptedModelClient(
+            [
+                audit,
+                json.dumps(
+                    {
+                        "operation": "release_fix",
+                        "reason": "a concrete code defect",
+                    }
+                ),
+            ]
+        )
+
+        process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            client,
+            log=lambda _m: None,
+        )
+
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertIn(
+            "widget.py line 12 reads the cached value",
+            " ".join(stored["result"].get("feedback") or []),
+        )
+        self.assertEqual(stored["requirements"], task["requirements"])
+        gap_tasks = [
+            item
+            for item in release_tasks(self.layout, str(release["id"]))
+            if str(item.get("title") or "").startswith("Release audit:")
+        ]
+        self.assertEqual(gap_tasks, [])
+
+    def test_a_gap_queues_a_task_with_behaviour_only(self) -> None:
+        release, _task = self._release()
+        behavior = (
+            "The install completes without a pre-installed engine."
+        )
+        audit = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "The combined install cannot complete.",
+                "findings": [
+                    {
+                        "kind": "requirement_gap",
+                        "severity": "critical",
+                        "repo_id": "web",
+                        "issue": "The combined install cannot complete",
+                        "behavior": behavior,
+                        "suggestion": "call install.sh --resolve",
+                    }
+                ],
+            }
+        )
+        client = ScriptedModelClient(
+            [
+                audit,
+                json.dumps(
+                    {
+                        "operation": "release_fix",
+                        "reason": "a behaviour gap",
+                    }
+                ),
+            ]
+        )
+
+        process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            client,
+            log=lambda _m: None,
+        )
+
+        gap_tasks = [
+            item
+            for item in release_tasks(self.layout, str(release["id"]))
+            if str(item.get("title") or "").startswith("Release audit:")
+        ]
+        self.assertEqual(len(gap_tasks), 1)
+        self.assertEqual(gap_tasks[0]["requirements"], [behavior])
+        self.assertEqual(gap_tasks[0]["summary"], behavior)
+        self.assertNotIn("install.sh", json.dumps(gap_tasks[0]))
+
+    def test_a_process_defect_blocks_the_release(self) -> None:
+        release, _task = self._release()
+        audit = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "The requirement needs another repository.",
+                "findings": [
+                    {
+                        "kind": "process_defect",
+                        "severity": "critical",
+                        "repo_id": "web",
+                        "issue": "The requirement needs another repository",
+                        "behavior": "The change also updates another repository",
+                    }
+                ],
+            }
+        )
+        client = ScriptedModelClient(
+            [
+                audit,
+                json.dumps(
+                    {
+                        "operation": "release_fix",
+                        "reason": "a process defect",
+                    }
+                ),
+            ]
+        )
+
+        process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            client,
+            log=lambda _m: None,
+        )
+
+        stored = list_releases(self.layout)[0]
+        self.assertEqual(stored["status"], "blocked")
+        self.assertIn("process decision", str(stored.get("detail")))
+        gap_tasks = [
+            item
+            for item in release_tasks(self.layout, str(release["id"]))
+            if str(item.get("title") or "").startswith("Release audit:")
+        ]
+        self.assertEqual(gap_tasks, [])
 
     def test_a_rework_decision_queues_fix_tasks(self) -> None:
         release, _task = self._release()

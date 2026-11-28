@@ -29,6 +29,7 @@ from forgel.ledger import Ledger
 from forgel.model import ScriptedModelClient
 from forgel.project_config import render_project_config
 from forgel.repo_tools import read_text_page
+from forgel.runtime_model import process_model
 from forgel.tasks import (
     create_task,
     get_task,
@@ -129,6 +130,76 @@ class CodingAgentTest(unittest.TestCase):
         pin_peak_always(self.project["workspace"])
         self.layout = ProjectLayout.detect(self.project["workspace"])
         self.repo = self.layout.repo_path("main")
+
+    def test_run_accepts_repository_scripts_and_tools(self) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        (self.repo / "install.sh").write_text(
+            "#!/bin/sh\nexit 0\n", encoding="utf-8"
+        )
+        allowed = (
+            ["sh", "-n", "install.sh"],
+            ["sh", "install.sh", "--resolve"],
+            ["bash", "install.sh"],
+            ["git", "tag", "--list"],
+            ["git", "ls-remote", "origin"],
+            ["git", "config", "--get", "user.name"],
+            ["rg", "pattern", "."],
+            ["tar", "-xf", "archive.tar"],
+        )
+        for command in allowed:
+            self.assertEqual(
+                agent._command(command, self.repo), command
+            )
+        denied = (
+            ["sh", "-c", "echo hi"],
+            ["sh", "missing.sh"],
+            ["sh", "/tmp/script.sh"],
+            ["git", "tag", "-d", "v1"],
+            ["git", "config", "user.name", "x"],
+            ["git", "remote", "add", "origin", "x"],
+            ["rm", "-rf", "/tmp/x"],
+            ["not-a-real-tool"],
+        )
+        for command in denied:
+            with self.assertRaises(AgentError):
+                agent._command(command, self.repo)
+
+    def test_the_coding_agent_receives_the_process_and_handoffs(self) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        process = process_model(
+            self.layout, self.project, role="coding agent"
+        )
+        prompt = agent._task_prompt(
+            self.layout, self._task(), "main", self.repo, process
+        )
+        self.assertIn("You are the coding agent.", prompt)
+        self.assertIn("Control handoffs:", prompt)
+        self.assertIn("you hand control to qa", prompt)
+
+    def test_search_reads_a_nested_repository(self) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        nested = self.repo / "vendor"
+        nested.mkdir()
+        _run(nested, "init", "-q")
+        (nested / "tool.sh").write_text(
+            "#!/bin/sh\necho needle\n", encoding="utf-8"
+        )
+        found = agent._search(
+            self.layout,
+            self.repo.resolve(),
+            {
+                "action": "search_files",
+                "pattern": "needle",
+                "path": "vendor/tool.sh",
+            },
+        )
+        self.assertIn("needle", found)
 
     def _task(self):
         return create_task(
@@ -586,7 +657,7 @@ class CodingAgentTest(unittest.TestCase):
                 json.dumps(
                     {
                         "action": "run",
-                        "command": ["curl", "https://example.com"],
+                        "command": ["ssh", "example.com"],
                     }
                 ),
                 json.dumps({"action": "done", "summary": "done"}),
@@ -1333,28 +1404,36 @@ class CodingAgentTest(unittest.TestCase):
         agent = CodingAgent(
             self.settings, self.ledger, ScriptedModelClient([])
         )
-        agent._allowed_scripts = {
-            "scripts/e2e.sh",
-            "scripts/test.sh",
-        }
+        scripts = self.repo / "scripts"
+        scripts.mkdir()
+        (scripts / "e2e.sh").write_text(
+            "#!/bin/sh\nexit 0\n", encoding="utf-8"
+        )
+        (scripts / "test.sh").write_text(
+            "#!/bin/sh\nexit 0\n", encoding="utf-8"
+        )
         self.assertEqual(
-            agent._command(["sh", "scripts/e2e.sh"]),
+            agent._command(["sh", "scripts/e2e.sh"], self.repo),
             ["sh", "scripts/e2e.sh"],
         )
         self.assertEqual(
-            agent._command(["bash", "scripts/e2e.sh"]),
+            agent._command(["bash", "scripts/e2e.sh"], self.repo),
             ["bash", "scripts/e2e.sh"],
         )
         self.assertEqual(
-            agent._command(["./scripts/test.sh"]),
+            agent._command(["sh", "-n", "scripts/e2e.sh"], self.repo),
+            ["sh", "-n", "scripts/e2e.sh"],
+        )
+        self.assertEqual(
+            agent._command(["./scripts/test.sh"], self.repo),
             ["./scripts/test.sh"],
         )
         with self.assertRaises(AgentError):
-            agent._command(["sh", "scripts/other.sh"])
+            agent._command(["sh", "scripts/other.sh"], self.repo)
         with self.assertRaises(AgentError):
-            agent._command(["sh", "-c", "echo unsafe"])
+            agent._command(["sh", "-c", "echo unsafe"], self.repo)
         with self.assertRaises(AgentError):
-            agent._command(["sh", "/tmp/outside.sh"])
+            agent._command(["sh", "/tmp/outside.sh"], self.repo)
 
     def test_env_local_is_not_readable(self) -> None:
         (self.repo / ".env.local").write_text(

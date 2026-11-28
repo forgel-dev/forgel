@@ -58,6 +58,7 @@ from .program_manifest import entries as manifest_entries
 from .proc import merge_output
 from .project_config import ConfigError, load_project_config
 from .repo_tools import READ_DEFAULT_LINES, read_text_page
+from .runtime_model import process_model
 from .sandbox import CommandRunner, SandboxError, docker_runner
 
 MAX_FILE_BYTES = 200_000
@@ -83,6 +84,7 @@ ALLOWED_ACTIONS = {
     "fail",
 }
 ALLOWED_EXECUTABLES = {
+    # Language toolchains and package managers.
     "python",
     "python3",
     "pytest",
@@ -105,10 +107,171 @@ ALLOWED_EXECUTABLES = {
     "mvn",
     "gradle",
     "make",
+    "cmake",
     "git",
     "docker",
+    # Shells and process control. A repository's own scripts run through
+    # these; the command policy below keeps them inside the repository.
+    "sh",
+    "bash",
+    "dash",
+    "zsh",
+    "env",
+    "timeout",
+    "sleep",
+    "xargs",
+    "test",
+    "[",
+    "true",
+    "false",
+    "seq",
+    "yes",
+    # Inspection and text processing.
+    "ls",
+    "pwd",
+    "find",
+    "stat",
+    "file",
+    "readlink",
+    "realpath",
+    "basename",
+    "dirname",
+    "wc",
+    "head",
+    "tail",
+    "cat",
+    "sed",
+    "awk",
+    "grep",
+    "rg",
+    "sort",
+    "uniq",
+    "cut",
+    "tr",
+    "tee",
+    "jq",
+    "diff",
+    "cmp",
+    "patch",
+    "printf",
+    "echo",
+    "date",
+    "uname",
+    "hostname",
+    "whoami",
+    "id",
+    "printenv",
+    "which",
+    "mktemp",
+    "base64",
+    # File management, confined to the repository by the policy below.
+    "cp",
+    "mv",
+    "rm",
+    "mkdir",
+    "rmdir",
+    "touch",
+    "ln",
+    "chmod",
+    # Archives and network fetches.
+    "tar",
+    "gzip",
+    "gunzip",
+    "zip",
+    "unzip",
+    "bzip2",
+    "xz",
+    "curl",
+    "wget",
 }
-GIT_READ_ONLY = {"status", "diff", "log", "show", "rev-parse"}
+# Commands whose path arguments must stay inside the repository.
+REPO_ONLY_EXECUTABLES = {
+    "cp",
+    "mv",
+    "rm",
+    "mkdir",
+    "rmdir",
+    "touch",
+    "ln",
+    "chmod",
+    "tar",
+    "zip",
+    "unzip",
+    "gzip",
+    "gunzip",
+    "bzip2",
+    "xz",
+    "patch",
+    "tee",
+    "sed",
+    "curl",
+    "wget",
+}
+GIT_READ_ONLY = {
+    "status",
+    "diff",
+    "log",
+    "show",
+    "rev-parse",
+    "ls-files",
+    "grep",
+    "describe",
+    "cat-file",
+    "for-each-ref",
+    "blame",
+    "shortlog",
+    "rev-list",
+    "merge-base",
+    "reflog",
+    "show-ref",
+    "ls-remote",
+    "var",
+    "version",
+    "help",
+}
+# Subcommands that only list or read by default: their flags decide. Any
+# flag outside the set turns the command into a write, so it is refused.
+GIT_LIST_ONLY = {
+    "branch": {
+        "-a",
+        "-r",
+        "-v",
+        "-vv",
+        "--all",
+        "--remotes",
+        "--verbose",
+        "--list",
+        "--show-current",
+        "--contains",
+        "--merged",
+        "--no-merged",
+        "--format",
+        "--sort",
+        "--points-at",
+    },
+    "tag": {
+        "-l",
+        "--list",
+        "-n",
+        "--contains",
+        "--no-contains",
+        "--merged",
+        "--no-merged",
+        "--points-at",
+        "--sort",
+        "--format",
+    },
+    "remote": {"-v", "--verbose", "show", "get-url"},
+    "config": {
+        "--get",
+        "--get-all",
+        "--get-regexp",
+        "--list",
+        "-l",
+        "--show-origin",
+        "--name-only",
+    },
+}
 NPM_ALLOWED = {
     "test",
     "run",
@@ -219,11 +382,15 @@ Rules:
   package at a time: implement and verify its acceptance criteria, then
   continue to the next. Do not mix packages in one change.
 - Use search_files to locate symbols and relevant lines before reading a file.
-  Use read_file only for the ranges needed for the current decision.
-- Use read_file for file contents. run is only for tests, build and
-  dependency-install commands; never use python, grep, cat or similar to print
-  a file. read_file returns a numbered line range with a continuation hint;
-  read the next range with offset instead of writing helper scripts.
+  It searches the whole working tree, including untracked, ignored and
+  vendored trees. Use read_file only for the ranges needed for the current
+  decision.
+- Use read_file for file contents; never print a whole file with a command.
+  run executes the repository's own shell scripts, test, build and
+  dependency-install commands, and the standard inspection, archive and
+  network utilities when a read or search cannot answer the question.
+  read_file returns a numbered line range with a continuation hint; read the
+  next range with offset instead of writing helper scripts.
 - A file you have read is in the conversation. Do not read it again before
   editing; when you know the exact change, call edit_file with the exact old
   text (without the numbered display prefix), the replacement, and the
@@ -633,9 +800,11 @@ class CodingAgent:
         self.client = client
         self._allowed_scripts: set[str] = set()
         self._read_cache: dict[tuple[str, str, str, str], str] = {}
+        self._process_text = ""
         self.max_steps = (
             max(1, int(max_steps)) if max_steps is not None else 0
         )
+
     def _context_window(self, layout: ProjectLayout) -> int:
         try:
             config = load_project_config(layout.control)
@@ -654,6 +823,9 @@ class CodingAgent:
         log: Callable[[str], None] = print,
     ) -> AgentResult:
         layout = ProjectLayout.detect(project["workspace"])
+        self._process_text = process_model(
+            layout, project, role="coding agent"
+        )
         repo_id, repo = self._repository(layout, task)
         if not (repo / ".git").exists():
             raise AgentError(f"repository {repo_id} has no git history")
@@ -1324,7 +1496,9 @@ class CodingAgent:
         state_ref = _ref(layout, state_path) if state_path.exists() else ""
         transcript_path = _transcript_path(layout, str(task["id"]))
         transcript = _load_transcript(transcript_path)
-        task_prompt = self._task_prompt(layout, task, repo_id, repo)
+        task_prompt = self._task_prompt(
+            layout, task, repo_id, repo, self._process_text
+        )
         task_prompt += _transcript_section(
             layout, transcript, transcript_path
         )
@@ -1415,7 +1589,7 @@ class CodingAgent:
                 [
                     ModelMessage("system", SYSTEM_PROMPT),
                     ModelMessage("user", self._task_prompt(
-                        layout, task, repo_id, repo
+                        layout, task, repo_id, repo, self._process_text
                     ) + _transcript_section(
                         layout, transcript, transcript_path
                     ) + "\n\n" + handoff_prompt(
@@ -1874,6 +2048,7 @@ class CodingAgent:
         task: Mapping[str, Any],
         repo_id: str,
         repo: Path,
+        process: str = "",
     ) -> str:
         requirements = "\n".join(
             f"- {item}" for item in task.get("requirements", [])
@@ -1960,6 +2135,9 @@ Repository test commands (project gate): {json.dumps(repository_tests)}
 Task test command (extra tests only; empty by default):
 {json.dumps(test_command)}
 Repository: {repo_id} at {repo} (branch {branch})
+
+Runtime process and role:
+{process or "- (the runtime did not provide the process map)"}
 
 The user's chat language is {answer_language}. The project and repository
 instructions above may require artifacts in another language; follow them for
@@ -2087,7 +2265,7 @@ Files:
                 touched.add(relative)
                 return f"deleted {relative}", None
             if kind == "run":
-                command = self._command(action.get("command"))
+                command = self._command(action.get("command"), repo)
                 if self._looks_like_file_inspection(command):
                     return (
                         "File contents must be read with read_file. "
@@ -2232,7 +2410,9 @@ Files:
             return f"search_files:{query}:{_repo_fingerprint(repo)}"
         return kind
 
-    def _command(self, value: Any) -> list[str]:
+    def _command(
+        self, value: Any, repo: Path | None = None
+    ) -> list[str]:
         if isinstance(value, str):
             command = shlex.split(value)
         elif isinstance(value, list) and all(
@@ -2248,40 +2428,98 @@ Files:
             not Path(command[0]).is_absolute()
             and ".." not in Path(command[0]).parts
         )
-        if executable in {"sh", "bash"}:
-            if (
-                len(command) < 2
-                or not command[1].endswith(".sh")
-                or Path(command[1]).is_absolute()
-                or ".." in Path(command[1]).parts
-            ):
+        if executable in {"sh", "bash", "dash", "zsh"}:
+            if "-c" in command[1:]:
+                raise AgentError(
+                    "a shell command string is not allowed; run a "
+                    "repository script or a listed executable"
+                )
+            scripts = [
+                item
+                for item in command[1:]
+                if item.endswith(".sh") and not item.startswith("-")
+            ]
+            if not scripts:
                 raise AgentError(
                     "only project shell scripts are allowed"
                 )
-            script = Path(command[1]).as_posix()
-            if script not in getattr(self, "_allowed_scripts", set()):
-                raise AgentError(
-                    "shell script is not declared in the environment "
-                    "contract"
-                )
+            for item in scripts:
+                path = Path(item)
+                if path.is_absolute() or ".." in path.parts:
+                    raise AgentError(
+                        "only project shell scripts are allowed"
+                    )
+                if repo is not None and not (repo / path).is_file():
+                    raise AgentError(
+                        f"shell script {item!r} does not exist"
+                    )
         elif executable.endswith(".sh"):
             if not relative:
                 raise AgentError(
                     "only project shell scripts are allowed"
                 )
-            script = Path(command[0]).as_posix()
-            if script not in getattr(self, "_allowed_scripts", set()):
+            if (
+                repo is not None
+                and not (repo / Path(command[0])).is_file()
+            ):
                 raise AgentError(
-                    "shell script is not declared in the environment "
-                    "contract"
+                    f"shell script {command[0]!r} does not exist"
                 )
         elif (
             executable not in ALLOWED_EXECUTABLES
             and not executable.startswith("python")
         ):
             raise AgentError(f"command {executable!r} is not allowed")
+        if executable in REPO_ONLY_EXECUTABLES:
+            for item in command[1:]:
+                if item.startswith("-"):
+                    continue
+                path = Path(item)
+                if path.is_absolute() or ".." in path.parts:
+                    raise AgentError(
+                        f"{executable} may only use paths inside the "
+                        "repository"
+                    )
         if executable == "git":
-            if len(command) < 2 or command[1] not in GIT_READ_ONLY:
+            if len(command) < 2:
+                raise AgentError(
+                    "only read-only git commands are allowed"
+                )
+            subcommand = command[1]
+            if subcommand in GIT_LIST_ONLY:
+                flags = [
+                    item.split("=", 1)[0]
+                    for item in command[2:]
+                    if item.startswith("-")
+                ]
+                unknown = [
+                    flag
+                    for flag in flags
+                    if flag not in GIT_LIST_ONLY[subcommand]
+                ]
+                if unknown:
+                    raise AgentError(
+                        f"git {subcommand} only lists; "
+                        f"{unknown[0]!r} is not a read-only flag"
+                    )
+                if subcommand == "config" and not flags:
+                    raise AgentError(
+                        "only read-only git config is allowed"
+                    )
+                if subcommand == "remote":
+                    positionals = [
+                        item
+                        for item in command[2:]
+                        if not item.startswith("-")
+                    ]
+                    if positionals and positionals[0] not in {
+                        "show",
+                        "get-url",
+                    }:
+                        raise AgentError(
+                            "only read-only git remote is allowed"
+                        )
+            elif subcommand not in GIT_READ_ONLY:
                 raise AgentError(
                     "only read-only git commands are allowed"
                 )
@@ -2362,7 +2600,10 @@ Files:
             "-n",
             "-I",
             "-E",
-            "--untracked",
+            # Search the working tree, not the index: a task may inspect a
+            # vendored, generated or downloaded tree that is untracked and
+            # may itself contain a nested repository.
+            "--no-index",
             "-C",
             str(context),
         ]
@@ -2402,8 +2643,10 @@ Files:
             if len(parts) < 3:
                 continue
             filename = parts[0]
-            if contract.is_control_path(filename) or _is_secret_name(
-                Path(filename).name
+            if (
+                ".git" in Path(filename).parts
+                or contract.is_control_path(filename)
+                or _is_secret_name(Path(filename).name)
             ):
                 continue
             matches.append(line)

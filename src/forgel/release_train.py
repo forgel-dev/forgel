@@ -83,7 +83,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 """
 
 AUDIT_PROMPT = """You audit a completed release before it is published.
-Judge the change set as a whole, not task by task.
+Judge the change set as a whole, not task by task. The runtime process and
+your role boundary are in the context; follow them.
+
+You do not write requirements, edit code, commit or publish. You report
+findings with evidence; the runtime sends each kind to the channel that owns
+it.
 
 Check:
 - the requirements of the user's request against what the tasks changed;
@@ -101,14 +106,35 @@ leak data, break a contract or leave a required check unverified. Style and
 optional improvements are non-blocking. Use only the evidence in the context;
 never invent a file, a result or a decision.
 
+Classify every finding by kind:
+- "requirement_gap": the change set does not deliver a required behaviour or
+  contradicts the request. State the missing or wrong user-visible behaviour
+  in product terms; the requirements writer produces the new specification.
+  Never propose an implementation.
+- "code_defect": a concrete fault in the changed code. Name the release task
+  that introduced it when known, and the file, line or commit and what is
+  wrong. The runtime returns that task to implementation with this evidence;
+  its specification is not rewritten.
+- "process_defect": the work violates the process — a requirement demanded
+  another repository, another role's stage, an unpublished artifact, a
+  commit/push/publish step or a test on documentation. This is not a product
+  task; it stops the release for the owner.
+
+Never put a command, file list, test or runtime step into a requirement; you
+write no requirements. A suggestion is advisory and stays behaviour-level.
+
 Return exactly one JSON object:
 {"verdict": "pass" | "fail",
  "summary": "what the audit concluded",
  "findings": [
-   {"severity": "critical" | "major" | "minor",
+   {"kind": "requirement_gap" | "code_defect" | "process_defect",
+    "severity": "critical" | "major" | "minor",
     "repo_id": "one repository from the change set",
-    "issue": "the concrete defect",
-    "suggestion": "how to fix it"}
+    "issue": "one sentence naming the defect",
+    "behavior": "the missing or wrong user-visible behaviour (requirement_gap)",
+    "task_id": "the release task that introduced the defect (code_defect, when known)",
+    "evidence": "file, line, commit or result and what is wrong (code_defect)",
+    "suggestion": "advisory, behaviour-level only"}
  ]}
 """
 
@@ -845,6 +871,30 @@ def _repo_diff(
     return f"base {base}..{head}\n\nStat:\n{stat or '(empty)'}\n\nDiff:\n{diff or '(empty)'}"
 
 
+def _task_revision(task: Mapping[str, Any]) -> str:
+    """The state of a task's work, so an audit notices a reworked task."""
+
+    result = task.get("result") or {}
+    git = result.get("git") or {}
+    return "|".join(
+        str(item)
+        for item in (
+            task.get("status") or "",
+            git.get("commit") or git.get("head") or "",
+            result.get("attempts") or 0,
+        )
+    )
+
+
+def _audit_process(
+    layout: ProjectLayout, project: Mapping[str, Any]
+) -> str:
+    # runtime_model imports this module, so the import stays local.
+    from .runtime_model import process_model
+
+    return process_model(layout, project, role="release audit")
+
+
 def _audit_observation(
     layout: ProjectLayout,
     project: Mapping[str, Any],
@@ -895,6 +945,7 @@ def _audit_observation(
                 for repo_id in grouped
             },
             "instructions": instruction_context(layout),
+            "process": _audit_process(layout, project),
         },
         ensure_ascii=False,
         indent=2,
@@ -924,11 +975,12 @@ def _render_audit(
 ) -> str:
     findings = audit.get("findings") or []
     lines = "\n".join(
-        "- [{severity}] {repo}: {issue}{suggestion}".format(
+        "- [{severity}] [{kind}] {repo}: {issue}{detail}".format(
             severity=item.get("severity") or "minor",
+            kind=item.get("kind") or "requirement_gap",
             repo=item.get("repo_id") or "—",
             issue=item.get("issue") or "—",
-            suggestion=(
+            detail=(
                 " — " + str(item.get("suggestion"))
                 if item.get("suggestion")
                 else ""
@@ -966,6 +1018,9 @@ def audit_release(
 
     audit = dict(release.get("audit") or {})
     audit["task_ids"] = [str(task["id"]) for task in items]
+    audit["revisions"] = {
+        str(task["id"]): _task_revision(task) for task in items
+    }
     audit["at"] = _now()
     if client is None:
         audit["verdict"] = "skipped"
@@ -1166,19 +1221,29 @@ def audit_release(
             )
             return False
         try:
-            fixed = action == "fix" and _queue_fix_tasks(
-                layout, release, items, blocking, log
+            routed = action == "fix" and _route_findings(
+                settings,
+                ledger,
+                project,
+                layout,
+                release,
+                blocking,
+                client,
+                log,
             )
         except Exception as exc:  # noqa: BLE001
             _record_release_error(release, "audit_fix", exc)
             _hand_back_audit(release, layout, log)
             return False
-        if fixed:
+        if routed:
             release["status"] = "running"
             release["detail"] = ""
             release["next_at"] = ""
             _clear_release_error(release)
             save_release(layout, release)
+            return False
+        if str(release.get("status")) == "blocked":
+            # A process defect stopped the release; its detail is the finding.
             return False
         release["status"] = "blocked"
         release["detail"] = (
@@ -1197,58 +1262,199 @@ def audit_release(
     log(f"[release] {release['id']}: audit blocked the release")
     return False
 
-def _queue_fix_tasks(
+def _finding_text(finding: Mapping[str, Any]) -> str:
+    kind = str(finding.get("kind") or "requirement_gap").strip().lower()
+    issue = str(finding.get("issue") or "").strip()
+    detail = str(
+        finding.get("behavior")
+        or finding.get("evidence")
+        or finding.get("suggestion")
+        or ""
+    ).strip()
+    text = issue or detail or "release defect"
+    if detail and detail != text:
+        text += f" — {detail}"
+    return f"[{kind}] {text}"
+
+
+def _defect_task(
+    layout: ProjectLayout,
+    release: Mapping[str, Any],
+    finding: Mapping[str, Any],
+) -> str:
+    """The release task that owns a code defect, when the evidence names one."""
+
+    items = release_tasks(layout, str(release["id"]))
+    ids = {str(task.get("id")) for task in items}
+    named = str(finding.get("task_id") or "").strip()
+    if named in ids:
+        return named
+    evidence = str(finding.get("evidence") or "").lower()
+    matches: list[str] = []
+    if evidence:
+        for task in items:
+            files = [
+                str(item).lower()
+                for item in (
+                    (task.get("result") or {}).get("files_changed") or []
+                )
+            ]
+            if any(path and path in evidence for path in files):
+                matches.append(str(task.get("id")))
+    if len(matches) == 1:
+        return matches[0]
+    repo_id = str(finding.get("repo_id") or "").strip()
+    in_repo = [
+        str(task.get("id"))
+        for task in items
+        if repo_id and str(task.get("repo_id") or "") == repo_id
+    ]
+    if len(in_repo) == 1:
+        return in_repo[0]
+    return ""
+
+
+def _defect_feedback(finding: Mapping[str, Any]) -> list[str]:
+    issue = str(finding.get("issue") or "").strip()
+    evidence = str(finding.get("evidence") or "").strip()
+    feedback: list[str] = []
+    if issue:
+        feedback.append(issue)
+    if evidence:
+        feedback.append(f"Evidence: {evidence}")
+    if not feedback:
+        feedback.append("The release audit reports a defect in this work.")
+    return feedback
+
+
+def _queue_gap_task(
     layout: ProjectLayout,
     release: dict[str, Any],
     items: list[dict[str, Any]],
-    findings: list[dict[str, Any]],
+    finding: Mapping[str, Any],
+    existing: set[str],
     log: Callable[[str], None],
 ) -> bool:
+    """Queue a behaviour gap; the requirements writer produces its specification."""
+
+    behavior = str(
+        finding.get("behavior") or finding.get("issue") or ""
+    ).strip()
+    if not behavior:
+        return False
+    title = "Release audit: " + behavior[:80]
+    if title in existing:
+        return False
     grouped = _repo_tasks(release, items)
     known = {str(entry["id"]) for entry in manifest_entries(layout)}
-    existing = {
-        str(task.get("title") or "")
-        for task in release_tasks(layout, str(release["id"]))
-    }
-    created = 0
+    repo_id = str(finding.get("repo_id") or "").strip()
+    if repo_id not in grouped or repo_id not in known:
+        repo_id = _primary_repo(grouped)
+    if not repo_id:
+        return False
+    task = tasks.create_task(
+        layout,
+        title,
+        [behavior],
+        [f"The required behavior is present: {behavior}"],
+        repo_id=repo_id,
+        summary=behavior,
+        release_id=str(release["id"]),
+        release_class=str(release.get("release_class") or "patch"),
+        plan_goal=str(release.get("title") or ""),
+    )
+    existing.add(title)
+    task_ids = list(release.get("tasks") or [])
+    if str(task["id"]) not in task_ids:
+        task_ids.append(str(task["id"]))
+    release["tasks"] = task_ids
+    log(
+        f"[release] {release['id']}: queued gap task "
+        f"{task['id']} for {repo_id}"
+    )
+    return True
+
+
+def _route_findings(
+    settings: Settings,
+    ledger: Ledger,
+    project: Mapping[str, Any],
+    layout: ProjectLayout,
+    release: dict[str, Any],
+    findings: list[dict[str, Any]],
+    client: ModelClient,
+    log: Callable[[str], None],
+) -> bool:
+    """Send every finding to the channel its kind owns.
+
+    A behaviour gap goes to the requirements writer as a new task. A concrete
+    code defect returns its task to implementation with review feedback and
+    leaves the specification untouched. A process defect stops the release for
+    the owner; it is not a product task.
+    """
+
+    gaps: list[dict[str, Any]] = []
+    defects: list[dict[str, Any]] = []
+    process: list[dict[str, Any]] = []
     for finding in findings:
-        issue = str(finding.get("issue") or "").strip()
-        if not issue:
-            continue
-        repo_id = str(finding.get("repo_id") or "").strip()
-        if repo_id not in grouped or repo_id not in known:
-            repo_id = _primary_repo(grouped)
-        if not repo_id:
-            continue
-        title = "Release audit: " + issue[:80]
-        if title in existing:
-            continue
-        suggestion = str(finding.get("suggestion") or "").strip()
-        task = tasks.create_task(
-            layout,
-            title,
-            [issue],
-            [
-                f"The release audit finding is resolved: {issue}",
-                "Existing tests pass",
-            ],
-            repo_id=repo_id,
-            summary=suggestion or issue,
-            release_id=str(release["id"]),
-            release_class=str(release.get("release_class") or "patch"),
-            plan_goal=str(release.get("title") or ""),
+        kind = str(finding.get("kind") or "").strip().lower()
+        if kind == "process_defect":
+            process.append(finding)
+        elif kind == "code_defect":
+            defects.append(finding)
+        else:
+            gaps.append(finding)
+    if process:
+        release["status"] = "blocked"
+        release["detail"] = (
+            "the release cannot proceed without a process decision: "
+            + "; ".join(_finding_text(item) for item in process)
+        )[:1_000]
+        _clear_release_error(release)
+        save_release(layout, release)
+        log(f"[release] {release['id']}: process defect blocks the release")
+        return False
+    items = release_tasks(layout, str(release["id"]))
+    existing = {str(task.get("title") or "") for task in items}
+    changed = False
+    for finding in gaps:
+        changed = (
+            _queue_gap_task(
+                layout, release, items, finding, existing, log
+            )
+            or changed
         )
-        existing.add(title)
-        task_ids = list(release.get("tasks") or [])
-        if str(task["id"]) not in task_ids:
-            task_ids.append(str(task["id"]))
-        release["tasks"] = task_ids
-        created += 1
-        log(
-            f"[release] {release['id']}: queued fix task "
-            f"{task['id']} for {repo_id}"
-        )
-    return bool(created)
+    if defects:
+        from . import runtime_ops
+
+        for finding in defects:
+            task_id = _defect_task(layout, release, finding)
+            if not task_id:
+                changed = (
+                    _queue_gap_task(
+                        layout, release, items, finding, existing, log
+                    )
+                    or changed
+                )
+                continue
+            runtime_ops.run_operation(
+                settings,
+                ledger,
+                project,
+                "task_rework",
+                {
+                    "task_id": task_id,
+                    "feedback": _defect_feedback(finding),
+                },
+                client,
+                log,
+            )
+            changed = True
+            log(
+                f"[release] {release['id']}: task {task_id} returned to "
+                "implementation with review feedback"
+            )
+    return changed
 
 
 def _prepend_changelog(
@@ -2308,8 +2514,13 @@ def process_releases(
         audit = dict(release.get("audit") or {})
         audited = list(audit.get("task_ids") or [])
         current = [str(task["id"]) for task in items]
+        revisions = {
+            str(task["id"]): _task_revision(task) for task in items
+        }
         passed = (
-            audit.get("verdict") == "pass" and audited == current
+            audit.get("verdict") == "pass"
+            and audited == current
+            and dict(audit.get("revisions") or {}) == revisions
         )
         if status != "finalizing" and not passed:
             auditor = auditor or build_model_client(

@@ -336,6 +336,13 @@ class TaskReviewTest(unittest.TestCase):
             any("test_old" in item for item in removals)
         )
 
+    def test_the_reviewer_receives_the_process_and_handoffs(self) -> None:
+        stored = self._task()
+        prompt = _review_prompt(self.layout, stored)
+        self.assertIn("You are the reviewer.", prompt)
+        self.assertIn("Control handoffs:", prompt)
+        self.assertIn("you hand control to acceptor", prompt)
+
     def test_review_prompt_for_noop_uses_current_state(self) -> None:
         write_text(self.repo / "README.md", "README-MARKER\n")
         self._git("add", "-A")

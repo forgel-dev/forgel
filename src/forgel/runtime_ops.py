@@ -301,6 +301,25 @@ def run_operation(
         tasks.retry_task(layout, task_id)
         return f"Task {task_id} is queued again."
 
+    if name == "task_rework":
+        task = _task(layout, str(args.get("task_id") or ""))
+        _workable(layout, task)
+        feedback = args.get("feedback")
+        if isinstance(feedback, str):
+            feedback = [feedback]
+        if not isinstance(feedback, list):
+            feedback = []
+        findings = [str(item).strip() for item in feedback if str(item).strip()]
+        changes = _requested_changes(args)
+        if changes and changes not in findings:
+            findings.append(changes)
+        task_id = str(task["id"])
+        tasks.rework_task(layout, task_id, findings)
+        return (
+            f"Task {task_id} is back to implementation with "
+            f"{len(findings)} finding(s); its specification is unchanged."
+        )
+
     if name == "task_restart":
         task = _task(layout, str(args.get("task_id") or ""))
         _workable(layout, task)

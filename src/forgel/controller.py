@@ -28,6 +28,7 @@ from .environment import load_environment, render_environment
 from .instructions import instruction_context
 from .layout import ProjectLayout
 from .ledger import Ledger
+from .runtime_model import process_model
 from .model import (
     ModelClient,
     ModelError,
@@ -511,11 +512,15 @@ def _window(
 
 
 def _prompt(
-    project: Mapping[str, Any], stage: str, window: ContextWindow
+    project: Mapping[str, Any],
+    stage: str,
+    window: ContextWindow,
+    process: str = "",
 ) -> str:
     return (
         f"Project: {project.get('name')} ({project.get('id')})\n"
         f"Stage: {stage}\n\n"
+        f"Runtime process and role:\n{process or '- (not provided)'}\n\n"
         + window.render()
         + "\n\nReturn the next-step JSON now, or request a context page "
         "with " + CONTEXT_ACTION + "."
@@ -537,7 +542,15 @@ def decide(
     window = _window(layout, project, ledger, stage, context)
     messages = [
         ModelMessage("system", SYSTEM_PROMPT),
-        ModelMessage("user", _prompt(project, stage, window)),
+        ModelMessage(
+            "user",
+            _prompt(
+                project,
+                stage,
+                window,
+                process_model(layout, project, role="controlling agent"),
+            ),
+        ),
     ]
     input_tokens = 0
     output_tokens = 0

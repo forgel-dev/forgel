@@ -46,6 +46,7 @@ from .providers import ProviderError
 from .providers.github_api import GithubAPIError
 from .providers.github_auth import GithubAuthError
 from .release_train import new_release_id, plan_release
+from .runtime_model import process_model
 from .repo_tools import (
     MAX_READ_CHARS,
     RESEARCH_ACTIONS,
@@ -310,6 +311,9 @@ Recent tasks:
 
 Project context:
 {project_context}
+
+Runtime process and role:
+{process_model(layout, project, role="planner")}
 """
 
 

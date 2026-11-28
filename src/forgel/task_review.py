@@ -35,6 +35,7 @@ from .model import (
 )
 from .program_manifest import entries as manifest_entries
 from .project_config import ConfigError, load_project_config
+from .runtime_model import process_model
 from .repo_tools import (
     RESEARCH_ACTIONS,
     RepoActionError,
@@ -450,6 +451,9 @@ def _review_prompt(
     ) or "- none"
     return f"""Project and repository instructions:
 {instructions or "- none"}
+
+Runtime process and role:
+{process_model(layout, {}, role="reviewer")}
 
 TASK: {task.get('title', task.get('id'))}
 {contract.digest(layout, task)}

@@ -316,6 +316,46 @@ def retry_task(
     return updated
 
 
+def rework_task(
+    layout: ProjectLayout,
+    task_id: str,
+    feedback: list[str],
+) -> dict[str, Any]:
+    """Return a task to implementation with concrete review feedback.
+
+    The specification is the contract and stays as it is: the same work runs
+    again against the same requirements, guided by the findings. This is the
+    reviewer's channel, so the feedback may name files, lines and evidence.
+    """
+
+    task = get_task(layout, task_id)
+    if task is None:
+        raise ValueError(f"unknown task {task_id!r}")
+    if task.get("status") == "cancelled":
+        raise ValueError(f"task {task_id} is cancelled")
+    findings = [str(item).strip() for item in feedback if str(item).strip()]
+    if not findings:
+        raise ValueError("task_rework needs at least one finding")
+    data = dict(task.get("result") or {})
+    if data.get("failure"):
+        data["last_failure"] = data["failure"]
+    data.pop("failure", None)
+    data.pop("retry_after", None)
+    data["feedback"] = findings
+    data["attempts"] = 0
+    data["rework_count"] = int(data.get("rework_count", 0)) + 1
+    updated = update_task(
+        layout,
+        task_id,
+        status="pending",
+        started_at="",
+        finished_at="",
+        result=data,
+    )
+    unblock_for_retry(layout, task_id)
+    return updated
+
+
 def restart_task(
     layout: ProjectLayout, task_id: str
 ) -> dict[str, Any]:

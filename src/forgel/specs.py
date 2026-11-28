@@ -29,6 +29,12 @@ from .model import (
 )
 from .program_manifest import entries as manifest_entries
 from .repo_tools import RESEARCH_ACTIONS, RepoActionError, execute_repo_action
+from .runtime_model import (
+    IMPLEMENTATION_FIELDS,
+    IMPLEMENTATION_PATTERNS,
+    process_model,
+    requirement_problems as implementation_problems,
+)
 
 MAX_SPEC_CHARS = 12_000
 MAX_WORK_PACKAGE_ACCEPTANCE = 4
@@ -150,8 +156,16 @@ Rules:
 - Give every acceptance criterion a check. Use a command when the criterion
   can be verified by one; use review only for a subjective criterion. Never
   use a vacuous check.
-- The task is one repository change that a coding agent can finish, test and
-  commit on its own.
+- The task is one repository change that a coding agent can finish and test
+  on its own; the runtime commits it. A requirement must be satisfiable in
+  that one repository with that one agent: never require the agent to change,
+  run, install or test another repository, to commit, push, tag, publish,
+  deploy, or to use an artifact that does not exist yet. State the behavior
+  that must hold inside the task repository instead.
+- A sibling project repository is not available to the coding agent during
+  the task. It is not an external dependency of this task and must not appear
+  in requirements, acceptance or checks; record only the behavior this task's
+  side of the contract must guarantee.
 - Product decisions recorded in the project's user-decision log are binding.
   Include the decisions relevant to this task under "user_decisions" with
   their IDs and sources; do not re-open them. If the task contradicts a
@@ -173,11 +187,11 @@ Rules:
   reported; keep unrelated scope stable and never treat a preference, a
   simpler path or a wording change as a defect.
 - List every external dependency the task touches — a service, tool, binary,
-  API, schema or data format from outside this project and its repositories.
-  A sibling project repository, the standard library or a package already
-  provided by the project environment is not external; use it directly. Give
-  the documentation source; leave it empty when none is known. Do not invent
-  the interface; the dependency scout investigates it.
+  API, schema or data format from outside this project that is available to
+  this repository. The standard library or a package already provided by the
+  project environment is not external; use it directly. Give the
+  documentation source; leave it empty when none is known. Do not invent the
+  interface; the dependency scout investigates it.
 - Follow the project and repository instructions in the prompt. Repository
   rules are more specific and take precedence on conflict. Write the
   specification in the artifact language they require.
@@ -211,6 +225,11 @@ Check the set as a whole:
    impossible task order or repository split.
 4. A specification's internal defect: a logical contradiction, an unachievable
    requirement, a security or architectural problem.
+5. Process incompatibility: a requirement or acceptance criterion that needs
+   another repository, another role's stage, a commit, push, tag, publish or
+   deploy, an artifact that does not exist yet, or any implementation detail
+   the requirement rules forbid. Such a criterion cannot be satisfied by the
+   process; report it as a defect.
 
 Every finding must name the task index (use -1 for a set-level finding), the
 kind, and the concrete conflicting statements or missing outcome. Do not
@@ -452,69 +471,6 @@ def _looks_like_tool_markup(text: str) -> bool:
     )
 
 
-IMPLEMENTATION_PATTERNS = (
-    re.compile(r"\bgit\b", re.IGNORECASE),
-    re.compile(r"\b(?:curl|wget)\b", re.IGNORECASE),
-    re.compile(
-        r"\b(?:pip|npm|yarn|pnpm|docker|ssh|scp|rsync)\b",
-        re.IGNORECASE,
-    ),
-    re.compile(r"\bpython\s+-m\b", re.IGNORECASE),
-    re.compile(r"\b(?:sh|bash|zsh)\s+-c\b", re.IGNORECASE),
-    re.compile(r"```"),
-    re.compile(r"(?:https?://|git@)\S+", re.IGNORECASE),
-    re.compile(
-        r"\b[\w.-]+(?:/[\w.-]+)+\.(?:md|py|sh|json|ya?ml|toml|txt|mjs|js|ts|cfg|ini)\b",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\b[\w-]+\.(?:md|py|sh|json|ya?ml|toml|txt|mjs|js|ts|cfg|ini)\b",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"\b(?:commit|commits|committed|worktree|done report)\b",
-        re.IGNORECASE,
-    ),
-)
-
-IMPLEMENTATION_FIELDS = (
-    "problem",
-    "outcome",
-    "requirements",
-    "acceptance",
-    "constraints",
-    "goals",
-    "user_stories",
-    "scope",
-    "non_goals",
-    "risks",
-    "open_questions",
-    "assumptions",
-)
-
-
-def implementation_problems(spec: Mapping[str, Any]) -> list[str]:
-    """Functional text must not carry commands, files, code or runtime steps."""
-
-    problems: list[str] = []
-    for field in IMPLEMENTATION_FIELDS:
-        value = spec.get(field)
-        values = [value] if isinstance(value, str) else value or []
-        for item in values:
-            text = str(item).strip()
-            if not text:
-                continue
-            for pattern in IMPLEMENTATION_PATTERNS:
-                match = pattern.search(text)
-                if match:
-                    problems.append(
-                        f"{field}: implementation detail "
-                        f"{match.group(0)!r} in {text[:160]!r}"
-                    )
-                    break
-    return problems
-
-
 DOCUMENTATION_WORDS = re.compile(
     r"\b(?:readme|documentation|documents?|docs?|manual|guide|changelog)\b",
     re.IGNORECASE,
@@ -640,6 +596,8 @@ def write_task_spec(
             f"Task intent:\n{json.dumps(dict(intent), ensure_ascii=False)}\n\n"
             f"User decision log:\n{decisions_text}\n\n"
             f"Project repositories:\n{repo_lines}\n\n"
+            "Runtime process and requirement rules:\n"
+            f"{process_model(layout, {}, role='requirements writer')}\n\n"
             + (
                 f"Project and repository instructions:\n{instructions}\n\n"
                 if instructions
@@ -998,6 +956,8 @@ def review_release(
             "user",
             f"Milestone goal:\n{goal or '—'}\n\n"
             f"Plan notes:\n{notes or '—'}\n\n"
+            "Runtime process and requirement rules:\n"
+            f"{process_model(layout, {}, role='release requirements gate')}\n\n"
             + window.render()
             + "\n\nReturn the release review JSON now, or request a "
             "context page with " + CONTEXT_ACTION + ".",

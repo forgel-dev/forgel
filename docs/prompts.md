@@ -42,15 +42,25 @@ history.
 
 ## Runtime Process Model
 
-The main chat agent receives a code-owned runtime process model on every
-prompt. It covers the pipeline, the owner of each stage, control and human
-gates, the release policy and the current releases. A main-chat prompt
-without this block is incomplete.
+Every agent role receives a code-owned runtime process model on every
+prompt. It covers the pipeline, the owner of each stage, the role's own
+boundary, the control handoffs, the requirement rules, the human gates, the
+release policy and the current releases. A prompt without this block is
+incomplete.
 
-The model lives in `src/forgel/runtime_model.py`, is rendered by
-`ProjectAgent.handle`, and is tested. It changes together with the runtime:
-when a stage, an owner, a gate or the release policy changes, update the model
-and its test in the same change.
+The map also states, for the receiving role, where it is, whom it hands
+control to and under which outcome, and which stage hands control back to it.
+An agent passes only the instruction for the next owner; the next owner reads
+the same map and decides its own handoff. A new handoff in the code adds its
+row to `HANDOFFS` in the same change.
+
+The model lives in `src/forgel/runtime_model.py`, is rendered for each role,
+and is tested: every handoff names a known actor, every role is reachable from
+the entry points, and the release audit has one edge per finding kind. It
+changes together with the runtime: when a stage, an owner, a gate, a handoff
+or the release policy changes, update the model and its tests in the same
+change. The same module holds the deterministic requirement gate, so the
+rules an agent reads and the rules the runtime enforces are one source.
 
 The agent answers questions about how work moves from this map, not from
 memory. Without the map it invents a process.

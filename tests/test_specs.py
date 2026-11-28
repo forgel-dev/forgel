@@ -57,6 +57,37 @@ class ImplementationDetailTest(unittest.TestCase):
         )
         self.assertGreaterEqual(len(problems), 4)
 
+    def test_process_incompatible_requirements_are_rejected(self) -> None:
+        problems = implementation_problems(
+            {
+                "requirements": [
+                    "Update both READMEs and add a cross-repository "
+                    "end-to-end test"
+                ],
+                "acceptance": [
+                    "The task pushes the tag and publishes the release"
+                ],
+            }
+        )
+        self.assertGreaterEqual(len(problems), 2)
+
+    def test_behaviour_only_requirements_are_accepted(self) -> None:
+        self.assertEqual(
+            implementation_problems(
+                {
+                    "requirements": [
+                        "A default install completes when the configured "
+                        "source provides no installer."
+                    ],
+                    "acceptance": [
+                        "The run ends with an actionable message naming the "
+                        "next step."
+                    ],
+                }
+            ),
+            [],
+        )
+
     def test_behavior_text_is_accepted(self) -> None:
         self.assertEqual(
             implementation_problems(

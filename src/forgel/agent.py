@@ -1170,7 +1170,9 @@ class ProjectAgent:
                 content=(
                     f"Project: {project['name']} ({project['id']})\n\n"
                     f"User message:\n{question}\n\n"
-                    f"Runtime context:\n{observation}\n\n"
+                    f"Runtime process and role:\n"
+                    f"{process_model(layout, project, role='outcome explainer')}"
+                    f"\n\nRuntime context:\n{observation}\n\n"
                     "Write the explanation now."
                 ),
             ),

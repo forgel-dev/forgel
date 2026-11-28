@@ -188,6 +188,45 @@ class RuntimeOpsTest(unittest.TestCase):
         assert stored is not None
         self.assertEqual(stored["status"], "pending")
 
+    def test_task_rework_returns_the_task_with_feedback_and_keeps_the_spec(
+        self,
+    ) -> None:
+        task = self._task(status="done")
+        spec_before = str(task.get("spec") or "")
+        requirements_before = list(task.get("requirements") or [])
+        feedback = [
+            "The parser drops the last line",
+            "Evidence: parser.py line 42",
+        ]
+        text = run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "task_rework",
+            {"task_id": task["id"], "feedback": feedback},
+        )
+        self.assertIn("back to implementation", text)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertEqual(stored["result"].get("feedback"), feedback)
+        self.assertEqual(stored["result"].get("rework_count"), 1)
+        self.assertEqual(str(stored.get("spec") or ""), spec_before)
+        self.assertEqual(
+            list(stored.get("requirements") or []), requirements_before
+        )
+
+    def test_task_rework_requires_a_finding(self) -> None:
+        task = self._task(status="done")
+        with self.assertRaises(ValueError):
+            run_operation(
+                self.settings,
+                self.ledger,
+                self.project,
+                "task_rework",
+                {"task_id": task["id"], "feedback": []},
+            )
+
     def test_task_restart_rewrites_the_spec_and_starts_over(self) -> None:
         task = self._task(status="done")
         client = ScriptedModelClient([json.dumps(RESTART_SPEC)])
@@ -219,6 +258,8 @@ class RuntimeOpsTest(unittest.TestCase):
         self.assertTrue(spec_path.exists())
         prompt = client.requests[0][-1].content
         self.assertIn("The current specification is", prompt)
+        self.assertIn("You are the requirements writer.", prompt)
+        self.assertIn("Control handoffs:", prompt)
         stages = [
             event["stage"]
             for event in self.ledger.events(self.project["id"])

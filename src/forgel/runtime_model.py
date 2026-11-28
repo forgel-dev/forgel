@@ -1,14 +1,16 @@
-"""The runtime process, as structured state for the main chat agent.
+"""The runtime process, as structured state for every agent role.
 
 An agent can only stay inside its role if it knows the whole map: who owns
-each stage, where the human gates are, what the release train does and what
-the agent itself must not do. This module is the single source for that model.
-The project agent receives the rendered block on every prompt; the block is
-code-owned and tested, not prompt prose.
+each stage, what the process forbids, where the human gates are, what the
+release train does and what requirements may and may not say. This module is
+the single source for that model and for the deterministic requirement gate.
+Every role receives the rendered block on every prompt; the block and the gate
+are code-owned and tested, not prompt prose.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any, Mapping
 
 from .control_flow import render_control_state
@@ -18,7 +20,7 @@ from .release_train import list_releases
 PROCESS: tuple[tuple[str, str, str], ...] = (
     (
         "intake and control",
-        "this agent",
+        "project agent",
         "answers, records change requests, queues tasks and plans, and runs "
         "control actions. It does not edit code, run tests, commit or deploy. "
         "A normal release is performed by the release train; an explicit "
@@ -27,7 +29,7 @@ PROCESS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "project setup",
-        "this agent and the runtime",
+        "project agent and the runtime",
         "adopt or create a project, record the program manifest and the "
         "repository instructions; artifacts in git are the source of truth.",
     ),
@@ -41,8 +43,8 @@ PROCESS: tuple[tuple[str, str, str], ...] = (
     (
         "execution",
         "daemon and coding agent",
-        "run one task at a time in the task repository and sandbox; commit "
-        "only the files attributed to the task.",
+        "run one task at a time in the task repository and sandbox; the "
+        "runtime commits only the files attributed to the task.",
     ),
     (
         "verification",
@@ -53,7 +55,7 @@ PROCESS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "release",
-        "runtime release train",
+        "runtime release train and release audit",
         "after every task is accepted: audit the whole change set, assign one "
         "version per repository from its tags and CHANGELOG, write the "
         "changelog and release records, create an annotated tag, push it and "
@@ -74,6 +76,117 @@ PROCESS: tuple[tuple[str, str, str], ...] = (
     ),
 )
 
+# What each role owns and what it must not do. The boundary is delivered with
+# the map so an agent never has to infer its permissions from prose.
+ROLES: dict[str, tuple[str, ...]] = {
+    "project agent": (
+        "You answer the owner, record intent, queue tasks and plans, and run "
+        "runtime operations.",
+        "You do not edit code, run tests, commit, push, tag, publish or "
+        "deploy.",
+    ),
+    "planner": (
+        "You split one goal into ordered tasks, choose their repositories and "
+        "record dependencies; the runtime queues them.",
+        "You do not write code, commit, publish or approve your own plan.",
+    ),
+    "requirements writer": (
+        "You write one task's observable requirements and acceptance "
+        "criteria for exactly one repository.",
+        "You do not prescribe implementation, files, commands, another "
+        "repository or runtime steps, and you never write a requirement the "
+        "process cannot satisfy.",
+    ),
+    "release requirements gate": (
+        "You judge the complete set of specifications before work starts and "
+        "reject a concrete unsound or process-incompatible one.",
+        "You do not rewrite a specification, add requirements of your own or "
+        "report a preference.",
+    ),
+    "coding agent": (
+        "You implement exactly one task in exactly one repository: read, "
+        "search and edit files there and run its commands.",
+        "You never touch `.git`, commit, push, tag, publish, deploy or change "
+        "another repository; the runtime commits the selected files.",
+    ),
+    "reviewer": (
+        "You judge one task's attributed diff against its requirements and "
+        "report findings with evidence.",
+        "You do not modify the repository, rewrite the requirements or define "
+        "the process.",
+    ),
+    "qa": (
+        "You run the declared repository and environment commands and report "
+        "their result.",
+        "You do not judge requirements, edit code or change the commands.",
+    ),
+    "acceptor": (
+        "You accept a task whose diff passed review, or reject it with "
+        "concrete findings.",
+        "You do not edit code, rewrite requirements or judge the tests.",
+    ),
+    "runtime release train": (
+        "You audit the whole change set, assign one version per repository "
+        "and publish the release.",
+        "You do not edit code, write requirements or accept a task for the "
+        "owner.",
+    ),
+    "human gate": (
+        "You decide staging and production approvals and the compliance "
+        "acknowledgement.",
+        "The runtime never deploys or approves on your behalf.",
+    ),
+    "sync": (
+        "You record an edit made outside Forgel and reconcile it against the "
+        "artifacts.",
+        "You never overwrite an external change silently.",
+    ),
+    "release audit": (
+        "You judge the whole release change set and report typed findings "
+        "with evidence.",
+        "You do not write requirements, edit code, commit, publish or assign "
+        "a version.",
+    ),
+    "controlling agent": (
+        "You choose one runtime operation for a stopped task or release and "
+        "state the reason.",
+        "You do not edit code, rewrite requirements or perform a stage that "
+        "belongs to another owner.",
+    ),
+    "outcome explainer": (
+        "You describe to the owner what happened and what comes next.",
+        "You take no action and report no state the runtime did not record.",
+    ),
+}
+
+DEFAULT_ROLE = "project agent"
+
+REQUIREMENT_RULES: tuple[str, ...] = (
+    "A requirement states observable behavior and the outcome a user or "
+    "another program gets; it never states how to implement it.",
+    "One task is one change in exactly one repository. A requirement may not "
+    "need another repository, a sibling project, or an outcome that is not "
+    "present in the task's repository.",
+    "Never put a command, file, path, identifier, tool, provider, environment "
+    "variable, interface, endpoint, schema, request or response format, "
+    "commit, worktree or other runtime step into a requirement or acceptance "
+    "criterion.",
+    "The runtime owns commits, pushes, tags, releases and deploys. A "
+    "requirement never asks the work to commit, push, tag, publish, deploy or "
+    "install from a release that does not exist yet.",
+    "A requirement may not depend on an artifact that does not exist yet: an "
+    "unpublished release, tag, package or image.",
+    "Documentation is text and is judged by review. Never require, and never "
+    "accept, a test, guard or automated check that reads a documentation "
+    "file.",
+    "Acceptance describes an observable outcome judged by the repository test "
+    "gate or by review; it never carries a test command, a file list or an "
+    "implementation step.",
+    "A requirement cannot contradict a recorded user decision.",
+    "Every stage has one owner. A requirement never asks one role to perform "
+    "another role's stage.",
+)
+
 CONTROL: tuple[str, ...] = (
     "pause and resume, the peak-hour policy, retries with backoff, and a "
     "durable ledger plus git artifacts as the state of record.",
@@ -91,15 +204,228 @@ RELEASE_POLICY: tuple[str, ...] = (
     "the audit report",
 )
 
+# Every control handoff the process performs: (from, outcome, to). This is
+# the complete map from all scenarios. A new handoff in the code adds its row
+# here in the same change, so every agent gets the new edge immediately.
+# Instructions travel one edge only: an agent tells the next owner what it
+# needs and does not describe the rest of the chain, because the next owner
+# receives the same map.
+HANDOFFS: tuple[tuple[str, str, str], ...] = (
+    (
+        "project agent",
+        "the owner asks for a goal that needs a plan",
+        "planner",
+    ),
+    (
+        "project agent",
+        "the owner asks for one concrete change",
+        "coding agent",
+    ),
+    (
+        "project agent",
+        "the owner asks to release now",
+        "runtime release train",
+    ),
+    (
+        "project agent",
+        "the owner asks to deploy",
+        "human gate",
+    ),
+    (
+        "planner",
+        "a backlog item needs a specification",
+        "requirements writer",
+    ),
+    (
+        "requirements writer",
+        "a task specification is written",
+        "release requirements gate",
+    ),
+    (
+        "release requirements gate",
+        "a specification is unsound and must be rewritten",
+        "planner",
+    ),
+    (
+        "release requirements gate",
+        "the whole set is sound and the task is queued",
+        "coding agent",
+    ),
+    ("coding agent", "the work is finished", "qa"),
+    (
+        "coding agent",
+        "the task cannot be completed",
+        "controlling agent",
+    ),
+    ("qa", "every declared command passes", "reviewer"),
+    ("qa", "a declared command fails", "controlling agent"),
+    (
+        "reviewer",
+        "the diff meets the requirements",
+        "acceptor",
+    ),
+    (
+        "reviewer",
+        "a concrete defect is found; rework with feedback and the same "
+        "specification",
+        "coding agent",
+    ),
+    (
+        "acceptor",
+        "the task is rejected with findings; rework with feedback",
+        "coding agent",
+    ),
+    (
+        "acceptor",
+        "every task in the release is accepted",
+        "runtime release train",
+    ),
+    (
+        "runtime release train",
+        "the release change set is ready for audit",
+        "release audit",
+    ),
+    (
+        "release audit",
+        "the change set passes, or fails without a blocking finding; tag "
+        "and publish",
+        "runtime release train",
+    ),
+    (
+        "release audit",
+        "a behaviour gap; the writer produces a new specification",
+        "requirements writer",
+    ),
+    (
+        "release audit",
+        "a concrete code defect; rework the owning task with evidence and "
+        "the same specification",
+        "coding agent",
+    ),
+    (
+        "release audit",
+        "a process defect; the release is blocked for the owner",
+        "project agent",
+    ),
+    (
+        "runtime release train",
+        "the release is published; report it",
+        "project agent",
+    ),
+    (
+        "runtime",
+        "any stage stops with a failure, a block or an internal error",
+        "controlling agent",
+    ),
+    (
+        "runtime",
+        "an edit made outside Forgel is detected",
+        "sync",
+    ),
+    (
+        "runtime",
+        "a run finished and the owner needs its outcome",
+        "outcome explainer",
+    ),
+    (
+        "outcome explainer",
+        "the owner has the answer",
+        "project agent",
+    ),
+    (
+        "controlling agent",
+        "the cause is a wrong requirement",
+        "requirements writer",
+    ),
+    (
+        "controlling agent",
+        "the cause is a code defect, or the same task runs again",
+        "coding agent",
+    ),
+    (
+        "controlling agent",
+        "the work cannot proceed without the owner",
+        "project agent",
+    ),
+    (
+        "human gate",
+        "the deploy decision is recorded",
+        "project agent",
+    ),
+    (
+        "sync",
+        "an external edit is reconciled",
+        "project agent",
+    ),
+)
+
+HANDOFF_ACTORS: frozenset[str] = frozenset(ROLES) | {"runtime"}
+
+HANDOFF_RULE = (
+    "Pass only the instruction for the next owner; do not describe the rest "
+    "of the chain — every agent receives this same map and decides its own "
+    "next handoff from it."
+)
+
 
 def process_model(
-    layout: ProjectLayout, project: Mapping[str, Any]
+    layout: ProjectLayout,
+    project: Mapping[str, Any],
+    role: str = DEFAULT_ROLE,
 ) -> str:
-    """The runtime map, ownership, gates and current releases."""
+    """The runtime map, the role boundary and the current releases."""
 
-    lines = ["Pipeline:"]
+    boundary = ROLES.get(role) or ROLES[DEFAULT_ROLE]
+    lines = [
+        f"You are the {role}.",
+        "Your role boundary:",
+    ]
+    for item in boundary:
+        lines.append(f"- {item}")
+    owned = [
+        (stage, detail)
+        for stage, owner, detail in PROCESS
+        if role.lower() in owner.lower()
+    ]
+    lines.append("Where you are:")
+    if owned:
+        for stage, detail in owned:
+            lines.append(f"- {stage} — {detail}")
+    else:
+        lines.append(
+            "- across stages, at the point the runtime hands control to you"
+        )
+    lines.append("Control handoffs:")
+    outgoing = [
+        (outcome, target)
+        for source, outcome, target in HANDOFFS
+        if source == role
+    ]
+    incoming = [
+        (outcome, source)
+        for source, outcome, target in HANDOFFS
+        if target == role
+    ]
+    if outgoing:
+        for outcome, target in outgoing:
+            lines.append(f"- you hand control to {target} when {outcome}")
+    else:
+        lines.append("- you hand no control onward")
+    if incoming:
+        for outcome, source in incoming:
+            lines.append(
+                f"- control comes to you from {source} when {outcome}"
+            )
+    else:
+        lines.append("- no stage hands control to you")
+    lines.append(f"- {HANDOFF_RULE}")
+    lines.append("Pipeline:")
     for stage, owner, detail in PROCESS:
         lines.append(f"- {stage}: {owner} — {detail}")
+    lines.append("Requirement rules (binding on every requirement and "
+                 "acceptance criterion):")
+    for item in REQUIREMENT_RULES:
+        lines.append(f"- {item}")
     lines.append("Control ownership and visibility:")
     lines.append(render_control_state(layout))
     lines.append("Control and gates:")
@@ -125,3 +451,86 @@ def process_model(
                 + (f" ({repos})" if repos else "")
             )
     return "\n".join(lines)
+
+
+IMPLEMENTATION_PATTERNS = (
+    re.compile(r"\bgit\b", re.IGNORECASE),
+    re.compile(r"\b(?:curl|wget)\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:pip|npm|yarn|pnpm|docker|ssh|scp|rsync)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bpython\s+-m\b", re.IGNORECASE),
+    re.compile(r"\b(?:sh|bash|zsh)\s+-c\b", re.IGNORECASE),
+    re.compile(r"```"),
+    re.compile(r"(?:https?://|git@)\S+", re.IGNORECASE),
+    re.compile(
+        r"\b[\w.-]+(?:/[\w.-]+)+\.(?:md|py|sh|json|ya?ml|toml|txt|mjs|js|ts|cfg|ini)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b[\w-]+\.(?:md|py|sh|json|ya?ml|toml|txt|mjs|js|ts|cfg|ini)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:commit|commits|committed|worktree|done report|push|pushes|"
+        r"pushed|pull request|merge request)\b",
+        re.IGNORECASE,
+    ),
+    # A task runs in one repository; another repository is not reachable.
+    re.compile(
+        r"\b(?:cross[- ]?repositor\w*|sibling repositor\w*|other repositor\w*|"
+        r"another repositor\w*|second repositor\w*|both repositor\w*)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bREADMEs?\b"),
+    # "Add a test" is an implementation step; acceptance states an outcome.
+    re.compile(
+        r"\b(?:add|write|create|introduce|include)\s+(?:a\s+|an\s+)?"
+        r"(?:new\s+|unit\s+|integration\s+|end[- ]to[- ]end\s+|e2e\s+)?tests?\b",
+        re.IGNORECASE,
+    ),
+)
+
+IMPLEMENTATION_FIELDS = (
+    "problem",
+    "outcome",
+    "requirements",
+    "acceptance",
+    "constraints",
+    "goals",
+    "user_stories",
+    "scope",
+    "non_goals",
+    "risks",
+    "open_questions",
+    "assumptions",
+)
+
+
+def requirement_problems(spec: Mapping[str, Any]) -> list[str]:
+    """Functional text must not carry implementation or process violations.
+
+    The same rules the requirements writer receives are enforced here, so a
+    prompt defect cannot become a binding requirement: a specification that
+    asks another repository, a command, a file or a runtime step to be
+    performed is rejected by the runtime, not just discouraged in prose.
+    """
+
+    problems: list[str] = []
+    for field in IMPLEMENTATION_FIELDS:
+        value = spec.get(field)
+        values = [value] if isinstance(value, str) else value or []
+        for item in values:
+            text = str(item).strip()
+            if not text:
+                continue
+            for pattern in IMPLEMENTATION_PATTERNS:
+                match = pattern.search(text)
+                if match:
+                    problems.append(
+                        f"{field}: implementation detail "
+                        f"{match.group(0)!r} in {text[:160]!r}"
+                    )
+                    break
+    return problems
