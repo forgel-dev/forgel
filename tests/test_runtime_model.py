@@ -127,6 +127,16 @@ class RuntimeModelTest(unittest.TestCase):
         )
         self.assertIn(HANDOFF_RULE, text)
 
+    def test_the_coding_agent_does_not_own_the_commit_or_the_review(
+        self,
+    ) -> None:
+        text = process_model(
+            self.layout, {"id": "demo"}, role="coding agent"
+        )
+        self.assertIn("completion step", text)
+        self.assertIn("do not judge the review", text)
+        self.assertIn("do not clean, revert, stage or inspect", text)
+
     def test_a_role_without_an_owned_stage_is_located_where_it_is_called(
         self,
     ) -> None:

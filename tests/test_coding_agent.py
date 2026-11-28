@@ -534,6 +534,7 @@ class CodingAgentTest(unittest.TestCase):
         self.assertIn("read_files", SYSTEM_PROMPT)
         self.assertIn("one turn", SYSTEM_PROMPT)
         self.assertIn('"reason"', SYSTEM_PROMPT)
+        self.assertIn("completion step", SYSTEM_PROMPT)
 
     def test_an_action_reason_is_recorded(self) -> None:
         task = create_task(

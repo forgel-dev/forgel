@@ -465,6 +465,10 @@ Rules:
 - done.files lists every file this task changed or created, including files
   from earlier sessions and attempts. Do not list unrelated or parallel work;
   the runtime commits the files it observed plus the ones you list.
+- Do not clean, revert, stage or otherwise shape the working tree for the
+  commit, and do not inspect it for leftovers: that is the runtime's
+  completion step, and the review belongs to the reviewer. Your job is the
+  implementation and its tests; list the files and stop.
 - Treat every external interface the task depends on — a tool, a service, a
   file format, a protocol — as a contract with an authoritative source.
   Derive the contract from that source before using it; never invent fields,

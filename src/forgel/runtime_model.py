@@ -105,9 +105,14 @@ ROLES: dict[str, tuple[str, ...]] = {
     ),
     "coding agent": (
         "You implement exactly one task in exactly one repository: read, "
-        "search and edit files there and run its commands.",
+        "search and edit files there and run its commands. You list the files "
+        "your task changed.",
         "You never touch `.git`, commit, push, tag, publish, deploy or change "
-        "another repository; the runtime commits the selected files.",
+        "another repository. You do not decide what is committed, reverted, "
+        "ignored or escalated, do not clean, revert, stage or inspect the "
+        "working tree for leftovers, and do not judge the review; the "
+        "runtime's completion step and the reviewer own that. The runtime "
+        "commits the selected files.",
     ),
     "reviewer": (
         "You judge one task's attributed diff against its requirements and "
