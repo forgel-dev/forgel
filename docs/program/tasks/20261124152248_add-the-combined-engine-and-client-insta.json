@@ -59,19 +59,20 @@
   "order": 5,
   "external_dependencies": [],
   "language": "en",
-  "status": "done",
+  "status": "failed",
   "created_at": "2026-11-24T15:22:48+00:00",
-  "started_at": "2026-11-24T23:10:41+00:00",
-  "finished_at": "2026-11-25T00:52:33+00:00",
+  "started_at": "2026-11-28T18:40:40+00:00",
+  "finished_at": "2026-11-28T20:04:19+00:00",
   "result": {
     "manual_restarts": 3,
     "restarted_at": "2026-11-24T21:24:37+00:00",
-    "summary": "Implemented the combined engine and client installation for Forgel Code. install.sh now performs the client installation and, in the same default run, settles the engine: it reads the version the configured engine source offers through the engine's own installer (installing nothing) and the version of an engine already in place, then obtains an absent engine, keeps a present engine when the offered version is not strictly newer, and replaces a present engine only with a strictly newer offered version. Versions are ordered numerically component by component with one leading prefix and trailing zeros tolerated; an unorderable version never satisfies the minimum. The client's declared minimum engine version (MIN_ENGINE_VERSION in forgel_code/__init__.py) is the single source, and the run fails with a message naming the required minimum, the version found or offered and the user's next action whenever the end state cannot satisfy it. Successful runs report the engine version and whether it was installed, kept or replaced. --client-only installs the client without querying or touching any engine, FORGEL_CODE_NO_MODIFY_PATH still performs the engine part, --uninstall installs nothing and leaves the engine in place, and repeating the default run changes no engine that needs no change and leaves one client installation and one startup entry. FORGEL_ENGINE_SOURCE and FORGEL_ENGINE_INSTALLER are documented configuration with defaults. README documents the combined default installation, the decision table, the success and failure reports, the client-only route, the engine source configuration and the startup-configuration opt-out, and no longer tells the user to supply an engine separately for the default installation. The automated documentation check (tests/test_readme_install.py and ReadmeTest in tests/test_cli.py, including the pinned URL data) is deleted in full and nothing replaces it. Tests cover the combined installation against a deterministic stand-in of the engine's installer (tests/stub_engine_install.py): absent, kept, replaced, failure, client-only, repeated install and removal scenarios. The full suite passes: python3 -m unittest discover -s tests (367 tests, OK).",
+    "summary": "no; final test command exited 1",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
       "forgel_code/__init__.py",
       "install.sh",
+      "tests/engine/ENGINE.md",
       "tests/stub_engine_install.py",
       "tests/test_cli.py",
       "tests/test_install.py",
@@ -648,29 +649,227 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,80p",
+          "tests/stub_engine/install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "resolve",
+          ".engine_probe/forgel/forgel/install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "640,700p",
+          ".engine_probe/forgel/forgel/install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "700,910p",
+          ".engine_probe/forgel/forgel/install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "100,260p",
+          ".engine_probe/forgel/forgel/install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "300,470p",
+          ".engine_probe/forgel/forgel/install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "FORGEL_SOURCE",
+          ".engine_probe/forgel/forgel/install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "FORGEL_ENGINE_SOURCE",
+          "tests/test_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-V"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "ls-files",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "session",
+          ".engine_probe/forgel/forgel/install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os\nprint('tests/engine:', os.path.isdir('tests/engine'))\nfor root, dirs, files in os.walk('tests/engine'):\n    print(' ', root, sorted(dirs), sorted(files))\nprint('stub:', sorted(os.listdir('tests/stub_engine')))\n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os\nfor d in ('tests','tests/engine','tests/enginesrc','tests/stub_engine'):\n    print(d, 'dir' if os.path.isdir(d) else 'missing')\n    if os.path.isdir(d):\n        print('   ', sorted(os.listdir(d)))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os\nfor d in ('tests/engine','tests/engine2'):\n    print(d, os.path.isdir(d), sorted(os.listdir(d)) if os.path.isdir(d) else '')\n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-c",
+          "Forgel engine installer",
+          "tests/stub_engine/install.sh"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_engine",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_engine",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1,
+        "final_test": true
       }
     ],
-    "test_output": "...............................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 367 tests in 263.458s\n\nOK\n",
-    "assumptions": [
-      "A version that cannot be ordered is handled as 'not present' for the purpose of the decision, so a supported offered version replaces such an engine and an unorderable offered version fails the run.",
-      "The engine's own installer is the dependency that answers the offered version and performs installation; the client decides and delegates but never reimplements it.",
-      "The installed client's minimum engine version is declared once in forgel_code/__init__.py and read from there by the installer, so the two cannot drift.",
-      "The README installation instructions are verified only by review; no automated check of documentation text exists and none was added.",
-      "The CHANGELOG [Unreleased] section records the combined installation and the removal of the automated documentation check."
-    ],
+    "test_output": "EE........................................................................................................EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE....EEEEEEEEEEEEEEEEEEEEEE...................................................................................................................................................................................................\n======================================================================\nERROR: test_successful_check_stops_its_background_process (test_check_cleanup.CheckCleanupTest.test_successful_check_stops_its_background_process)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_check_cleanup.py\", line 104, in setUp\n    self.installation = _Installation()\n                        ~~~~~~~~~~~~~^^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 432, in __init__\n    self.env = _installer_environment(\n               ~~~~~~~~~~~~~~~~~~~~~~^\n        self.home,\n        ^^^^^^^^^^\n    ...<3 lines>...\n        FORGEL_CODE_PROFILE=str(self.profile),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 255, in _installer_environment\n    env.update(_engine_environment(home))\n               ~~~~~~~~~~~~~~~~~~~^^^^^^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 270, in _engine_environment\n    shutil.copytree(STUB_ENGINE, source)\n                    ^^^^^^^^^^^\nNameError: name 'STUB_ENGINE' is not defined\n\n======================================================================\nERROR: test_timed_out_check_stops_its_background_process (test_check_cleanup.CheckCleanupTest.test_timed_out_check_stops_its_background_process)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_check_cleanup.py\", line 104, in setUp\n    self.installation = _Installation()\n                        ~~~~~~~~~~~~~^^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 432, in __init__\n    self.env = _installer_environment(\n               ~~~~~~~~~~~~~~~~~~~~~~^\n        self.home,\n        ^^^^^^^^^^\n    ...<3 lines>...\n        FORGEL_CODE_PROFILE=str(self.profile),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 255, in _installer_environment\n    env.update(_engine_environment(home))\n               ~~~~~~~~~~~~~~~~~~~^^^^^^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 270, in _engine_environment\n    shutil.copytree(STUB_ENGINE, source)\n                    ^^^^^^^^^^^\nNameError: name 'STUB_ENGINE' is not defined\n\n======================================================================\nERROR: test_remove_profile_block_is_idempotent (test_install.InstallerBlockRemovalTest.test_remove_profile_block_is_idempotent)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 457, in setUp\n    self.own_installation = _Installation()\n                            ~~~~~~~~~~~~~^^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 432, in __init__\n    self.env = _installer_environment(\n               ~~~~~~~~~~~~~~~~~~~~~~^\n        self.home,\n        ^^^^^^^^^^\n    ...<3 lines>...\n        FORGEL_CODE_PROFILE=str(self.profile),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 255, in _installer_environment\n    env.update(_engine_environment(home))\n               ~~~~~~~~~~~~~~~~~~~^^^^^^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 270, in _engine_environment\n    shutil.copytree(STUB_ENGINE, source)\n                    ^^^^^^^^^^^\nNameError: name 'STUB_ENGINE' is not defined\n\n======================================================================\nERROR: test_remove_profile_block_preserves_orphan_end_marker (test_install.InstallerBlockRemovalTest.test_remove_profile_block_preserves_orphan_end_marker)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 457, in setUp\n    self.own_installation = _Installation()\n                            ~~~~~~~~~~~~~^^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 432, in __init__\n    self.env = _installer_environment(\n               ~~~~~~~~~~~~~~~~~~~~~~^\n        self.home,\n        ^^^^^^^^^^\n    ...<3 lines>...\n        FORGEL_CODE_PROFILE=str(self.profile),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 255, in _installer_environment\n    env.update(_engine_environment(home))\n               ~~~~~~~~~~~~~~~~~~~^^^^^^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 270, in _engine_environment\n    shutil.copytree(STUB_ENGINE, source)\n                    ^^^^^^^^^^^\nNameError: name 'STUB_ENGINE' is not defined\n\n======================================================================\nERROR: test_remove_profile_block_removes_only_wellformed_block (test_install.InstallerBlockRemovalTest.test_remove_profile_block_removes_only_wellformed_block)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 457, in setUp\n    self.own_installation = _Installation()\n                            ~~~~~~~~~~~~~^^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_install.py\", line 432, in _\n... [output truncated, 100234 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [],
     "context": {
       "window": 1000000,
-      "usable": 122880,
-      "sessions": 6,
-      "compactions": 5,
-      "model_calls": 527,
-      "estimated_input_tokens": 28588201,
-      "provider_input_tokens": 29415548,
-      "provider_output_tokens": 403500,
-      "cache_hit_tokens": 28902400,
-      "cache_miss_tokens": 513148,
-      "estimated_tokens": 75352,
-      "state": "docs/program/agent/20261124152248_add-the-combined-engine-and-client-insta.state.md"
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 1070,
+      "estimated_input_tokens": 89348792,
+      "provider_input_tokens": 89027355,
+      "provider_output_tokens": 1097766,
+      "cache_hit_tokens": 88282496,
+      "cache_miss_tokens": 744859,
+      "estimated_tokens": 193745,
+      "state": ""
     },
     "test_removals": [
       {
@@ -687,22 +886,21 @@
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "d51471674c30c0413546e68f885f7352c9fd9a1c",
-      "head": "bc5a3be41869d52cec1a798e30c09df0b950d8ad",
-      "commit": "bc5a3be41869d52cec1a798e30c09df0b950d8ad",
+      "base": "c505a24bfd4dcae1e16c7516d84ce31a8f326d84",
+      "head": "c505a24bfd4dcae1e16c7516d84ce31a8f326d84",
+      "commit": "",
       "commits": [
         "bc5a3be41869d52cec1a798e30c09df0b950d8ad"
       ]
     },
     "report": "docs/program/agent/20261124152248_add-the-combined-engine-and-client-insta.md",
     "last_failure": {
-      "kind": "agent",
-      "message": "context session limit reached"
+      "kind": "external",
+      "message": "the release stopped"
     },
     "attempts": 0,
-    "rework_count": 0,
+    "rework_count": 2,
     "manual_retries": 1,
-    "failure": {},
     "qa": {
       "status": "pass",
       "runtime": "local + environment.yaml",
@@ -907,6 +1105,21 @@
       },
       "attempts": 1,
       "next_at": ""
+    },
+    "feedback": [
+      "Drop the assumed engine-installer interface entirely: the client's combined install must not call a `forgel-install` command with `--source`, `--available-version` or `--install VERSION`. The engine repository publishes one installer script with a read-only resolve mode and a default install/upgrade mode driven by the documented engine source settings; talk to that.",
+      "Learn the offered engine version with the engine installer's read-only resolve mode on the documented source (default and override unchanged), performing no change to the machine during that query, and obtain/upgrade the engine with the same installer's default mode — never reimplement resolution or installation inside the client.",
+      "Determine the engine version in place by asking the installed engine for its own machine-readable version, with the shape the engine actually emits, not the nested shape the stand-in assumed.",
+      "Delete the stand-in installer fake and its invented contract from the test support; run the combined-install acceptance against the engine repository's real installer script — absent engine installed, equal/older offered kept untouched, strictly newer offered replaced — so keep/replace and the minimum-version failure are demonstrated against the shipped contract.",
+      "Keep the user-facing outcome unchanged: a successful run reports the engine version in place and whether it was installed, kept or replaced; a failure names the required minimum, the version found or offered, and the next action; the client-only mode queries and changes no engine; repeating the run changes nothing that needs no change.",
+      "Leave every other automated check and installer/client behaviour outside the combined installation untouched, and keep all artifacts in English."
+    ],
+    "resume_count": 3,
+    "resumed_at": "2026-11-28T16:53:55+00:00",
+    "last_summary": "Implemented the combined engine and client installation for Forgel Code. install.sh now performs the client installation and, in the same default run, settles the engine: it reads the version the configured engine source offers through the engine's own installer (installing nothing) and the version of an engine already in place, then obtains an absent engine, keeps a present engine when the offered version is not strictly newer, and replaces a present engine only with a strictly newer offered version. Versions are ordered numerically component by component with one leading prefix and trailing zeros tolerated; an unorderable version never satisfies the minimum. The client's declared minimum engine version (MIN_ENGINE_VERSION in forgel_code/__init__.py) is the single source, and the run fails with a message naming the required minimum, the version found or offered and the user's next action whenever the end state cannot satisfy it. Successful runs report the engine version and whether it was installed, kept or replaced. --client-only installs the client without querying or touching any engine, FORGEL_CODE_NO_MODIFY_PATH still performs the engine part, --uninstall installs nothing and leaves the engine in place, and repeating the default run changes no engine that needs no change and leaves one client installation and one startup entry. FORGEL_ENGINE_SOURCE and FORGEL_ENGINE_INSTALLER are documented configuration with defaults. README documents the combined default installation, the decision table, the success and failure reports, the client-only route, the engine source configuration and the startup-configuration opt-out, and no longer tells the user to supply an engine separately for the default installation. The automated documentation check (tests/test_readme_install.py and ReadmeTest in tests/test_cli.py, including the pinned URL data) is deleted in full and nothing replaces it. Tests cover the combined installation against a deterministic stand-in of the engine's installer (tests/stub_engine_install.py): absent, kept, replaced, failure, client-only, repeated install and removal scenarios. The full suite passes: python3 -m unittest discover -s tests (367 tests, OK).",
+    "failure": {
+      "kind": "qa",
+      "message": "no; final test command exited 1"
     }
   }
 }

@@ -1,10 +1,10 @@
 # Agent Run: Add the combined engine and client install mode
 
 - Task: `20261124152248_add-the-combined-engine-and-client-insta`
-- Status: `done`
+- Status: `failed`
 - Repository: `code`
-- Steps: 527
-- Finished: 2026-11-25T00:52:33+00:00
+- Steps: 1070
+- Finished: 2026-11-28T20:04:19+00:00
 
 ## Requirements
 
@@ -20,28 +20,23 @@
 
 ## Assumptions
 
-- A version that cannot be ordered is handled as 'not present' for the purpose of the decision, so a supported offered version replaces such an engine and an unorderable offered version fails the run.
-- The engine's own installer is the dependency that answers the offered version and performs installation; the client decides and delegates but never reimplements it.
-- The installed client's minimum engine version is declared once in forgel_code/__init__.py and read from there by the installer, so the two cannot drift.
-- The README installation instructions are verified only by review; no automated check of documentation text exists and none was added.
-- The CHANGELOG [Unreleased] section records the combined installation and the removal of the automated documentation check.
+- none
 
 ## Test Removals
 
-- tests/test_readme_install.py: removed
-- tests/test_cli.py::ReadmeTest: removed
+- none
 
 ## Context
 
-- Window limit: 1000000 tokens (usable 122880)
-- Sessions: 6
-- Handoffs: 5
-- Model calls: 527
-- Estimated input tokens (all calls): 28588201
-- Provider input/output tokens: 29415548 / 403500
-- Provider cache hit/miss tokens: 28902400 / 513148
-- Estimated prompt at the end: 75352 tokens
-- State: `docs/program/agent/20261124152248_add-the-combined-engine-and-client-insta.state.md`
+- Window limit: 1000000 tokens (usable 800000)
+- Sessions: 1
+- Handoffs: 0
+- Model calls: 1070
+- Estimated input tokens (all calls): 89348792
+- Provider input/output tokens: 89027355 / 1097766
+- Provider cache hit/miss tokens: 88282496 / 744859
+- Estimated prompt at the end: 193745 tokens
+- State: not needed
 
 ## Specification (`docs/program/specs/20261124152248_add-the-combined-engine-and-client-insta.md`)
 
@@ -228,19 +223,14 @@ The user performs the single documented installation and afterwards has a workin
 
 ## Summary
 
-Implemented the combined engine and client installation for Forgel Code. install.sh now performs the client installation and, in the same default run, settles the engine: it reads the version the configured engine source offers through the engine's own installer (installing nothing) and the version of an engine already in place, then obtains an absent engine, keeps a present engine when the offered version is not strictly newer, and replaces a present engine only with a strictly newer offered version. Versions are ordered numerically component by component with one leading prefix and trailing zeros tolerated; an unorderable version never satisfies the minimum. The client's declared minimum engine version (MIN_ENGINE_VERSION in forgel_code/__init__.py) is the single source, and the run fails with a message naming the required minimum, the version found or offered and the user's next action whenever the end state cannot satisfy it. Successful runs report the engine version and whether it was installed, kept or replaced. --client-only installs the client without querying or touching any engine, FORGEL_CODE_NO_MODIFY_PATH still performs the engine part, --uninstall installs nothing and leaves the engine in place, and repeating the default run changes no engine that needs no change and leaves one client installation and one startup entry. FORGEL_ENGINE_SOURCE and FORGEL_ENGINE_INSTALLER are documented configuration with defaults. README documents the combined default installation, the decision table, the success and failure reports, the client-only route, the engine source configuration and the startup-configuration opt-out, and no longer tells the user to supply an engine separately for the default installation. The automated documentation check (tests/test_readme_install.py and ReadmeTest in tests/test_cli.py, including the pinned URL data) is deleted in full and nothing replaces it. Tests cover the combined installation against a deterministic stand-in of the engine's installer (tests/stub_engine_install.py): absent, kept, replaced, failure, client-only, repeated install and removal scenarios. The full suite passes: python3 -m unittest discover -s tests (367 tests, OK).
+no; final test command exited 1
 
 ## Files Changed
 
-- `CHANGELOG.md`
-- `README.md`
-- `forgel_code/__init__.py`
 - `install.sh`
-- `tests/stub_engine_install.py`
-- `tests/test_cli.py`
+- `tests/engine/ENGINE.md`
 - `tests/test_install.py`
 - `tests/test_install_engine.py`
-- `tests/test_readme_install.py`
 
 ## Commands
 
@@ -303,206 +293,2072 @@ Implemented the combined engine and client installation for Forgel Code. install
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["git", "diff", "--stat"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["ls", "tests"]` → exit 0
+- `["sed", "-n", "1,80p", "tests/stub_engine/install.sh"]` → exit 0
+- `["grep", "-n", "-i", "resolve", ".engine_probe/forgel/forgel/install.sh"]` → exit 0
+- `["sed", "-n", "640,700p", ".engine_probe/forgel/forgel/install.sh"]` → exit 0
+- `["sed", "-n", "700,910p", ".engine_probe/forgel/forgel/install.sh"]` → exit 0
+- `["sed", "-n", "100,260p", ".engine_probe/forgel/forgel/install.sh"]` → exit 0
+- `["sed", "-n", "300,470p", ".engine_probe/forgel/forgel/install.sh"]` → exit 0
+- `["grep", "-n", "FORGEL_SOURCE", ".engine_probe/forgel/forgel/install.sh"]` → exit 0
+- `["grep", "-n", "FORGEL_ENGINE_SOURCE", "tests/test_install.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-V"]` → exit 0
+- `["git", "ls-files", "tests"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["grep", "-n", "session", ".engine_probe/forgel/forgel/install.sh"]` → exit 0
+- `["python3", "-c", "import os\nprint('tests/engine:', os.path.isdir('tests/engine'))\nfor root, dirs, files in os.walk('tests/engine'):\n    print(' ', root, sorted(dirs), sorted(files))\nprint('stub:', sorted(os.listdir('tests/stub_engine')))\n"]` → exit 0
+- `["python3", "-c", "import os\nfor d in ('tests','tests/engine','tests/enginesrc','tests/stub_engine'):\n    print(d, 'dir' if os.path.isdir(d) else 'missing')\n    if os.path.isdir(d):\n        print('   ', sorted(os.listdir(d)))"]` → exit 0
+- `["python3", "-c", "import os\nfor d in ('tests/engine','tests/engine2'):\n    print(d, os.path.isdir(d), sorted(os.listdir(d)) if os.path.isdir(d) else '')\n"]` → exit 0
+- `["grep", "-c", "Forgel engine installer", "tests/stub_engine/install.sh"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_install_engine", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_install_engine", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 1
 
 ## Final Test Output
 
 ```
-...............................................................................................................................................................................................................................................................................................................................................................................
+EE........................................................................................................EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE....EEEEEEEEEEEEEEEEEEEEEE...................................................................................................................................................................................................
+======================================================================
+ERROR: test_successful_check_stops_its_background_process (test_check_cleanup.CheckCleanupTest.test_successful_check_stops_its_background_process)
 ----------------------------------------------------------------------
-Ran 367 tests in 263.458s
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_check_cleanup.py", line 104, in setUp
+    self.installation = _Installation()
+                        ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
 
-OK
+======================================================================
+ERROR: test_timed_out_check_stops_its_background_process (test_check_cleanup.CheckCleanupTest.test_timed_out_check_stops_its_background_process)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_check_cleanup.py", line 104, in setUp
+    self.installation = _Installation()
+                        ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_remove_profile_block_is_idempotent (test_install.InstallerBlockRemovalTest.test_remove_profile_block_is_idempotent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_remove_profile_block_preserves_orphan_end_marker (test_install.InstallerBlockRemovalTest.test_remove_profile_block_preserves_orphan_end_marker)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_remove_profile_block_removes_only_wellformed_block (test_install.InstallerBlockRemovalTest.test_remove_profile_block_removes_only_wellformed_block)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_remove_profile_block_unmatched_start_marker_leaves_file_unchanged (test_install.InstallerBlockRemovalTest.test_remove_profile_block_unmatched_start_marker_leaves_file_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_check_directory_is_owner_only_and_then_removed (test_install.InstallerBoundedCheckTest.test_check_directory_is_owner_only_and_then_removed)
+The check writes into a private directory nobody else can read.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_failed_check_leaves_no_temporary_entry (test_install.InstallerBoundedCheckTest.test_failed_check_leaves_no_temporary_entry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_shell_that_ignores_the_stop_is_still_bounded (test_install.InstallerBoundedCheckTest.test_shell_that_ignores_the_stop_is_still_bounded)
+A shell that ignores the graceful stop is forcefully stopped in time.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_successful_check_leaves_no_temporary_entry (test_install.InstallerBoundedCheckTest.test_successful_check_leaves_no_temporary_entry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_a_decision_that_never_arrives_is_not_a_success (test_install.InstallerBoundedTimeoutDecisionTest.test_a_decision_that_never_arrives_is_not_a_success)
+The absence of ``timed-out`` is not proof that the bound did not elapse.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_shell_that_outlives_the_limit_never_reports_success (test_install.InstallerBoundedTimeoutDecisionTest.test_shell_that_outlives_the_limit_never_reports_success)
+A late shell that prints a success report fails at the bound.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_install_sh_never_invokes_gnu_timeout (test_install.InstallerBoundedToolsTest.test_install_sh_never_invokes_gnu_timeout)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_install_succeeds_with_a_failing_timeout_first_on_path (test_install.InstallerBoundedToolsTest.test_install_succeeds_with_a_failing_timeout_first_on_path)
+A missing ``timeout`` cannot break the install: it is never called.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_legacy_opt_out_name_is_honoured_too (test_install.InstallerOptOutTest.test_legacy_opt_out_name_is_honoured_too)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_opt_out_leaves_the_profile_untouched (test_install.InstallerOptOutTest.test_opt_out_leaves_the_profile_untouched)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_opt_out_writes_nothing_outside_the_target_directories (test_install.InstallerOptOutTest.test_opt_out_writes_nothing_outside_the_target_directories)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_install_rerun_then_uninstall_preserves_profile (test_install.InstallerProfileByteStabilityTest.test_install_rerun_then_uninstall_preserves_profile)
+Two installs and an uninstall keep every unrelated profile line.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_profile_with_a_final_newline_is_byte_stable (test_install.InstallerProfileByteStabilityTest.test_profile_with_a_final_newline_is_byte_stable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_profile_without_a_final_newline_is_byte_stable (test_install.InstallerProfileByteStabilityTest.test_profile_without_a_final_newline_is_byte_stable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_repeated_install_does_not_accumulate_blank_lines (test_install.InstallerProfileByteStabilityTest.test_repeated_install_does_not_accumulate_blank_lines)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_override_naming_a_standard_profile_is_cleaned_once (test_install.InstallerProfileOverrideUninstallTest.test_override_naming_a_standard_profile_is_cleaned_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_uninstall_leaves_a_marker_free_override_profile_alone (test_install.InstallerProfileOverrideUninstallTest.test_uninstall_leaves_a_marker_free_override_profile_alone)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_uninstall_removes_the_block_a_failed_install_left (test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_a_failed_install_left)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_uninstall_removes_the_block_from_the_override_profile (test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_from_the_override_profile)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_uninstall_removes_the_block_of_an_override_that_installed (test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_of_an_override_that_installed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_uninstall_tolerates_a_missing_override_profile (test_install.InstallerProfileOverrideUninstallTest.test_uninstall_tolerates_a_missing_override_profile)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_uninstall_without_the_override_cleans_the_standard_profile (test_install.InstallerProfileOverrideUninstallTest.test_uninstall_without_the_override_cleans_the_standard_profile)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_bash_creates_a_bash_profile_when_none_exists (test_install.InstallerShellDetectionTest.test_bash_creates_a_bash_profile_when_none_exists)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_bash_uses_an_existing_bash_profile (test_install.InstallerShellDetectionTest.test_bash_uses_an_existing_bash_profile)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_unknown_shell_writes_profile_and_warns (test_install.InstallerShellDetectionTest.test_unknown_shell_writes_profile_and_warns)
+A POSIX shell outside zsh and bash gets ~/.profile plus a warning.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_unset_shell_puts_the_block_in_zshrc (test_install.InstallerShellDetectionTest.test_unset_shell_puts_the_block_in_zshrc)
+Without $SHELL at all the account login shell still decides.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_zsh_without_shell_puts_the_block_in_zshrc (test_install.InstallerShellDetectionTest.test_zsh_without_shell_puts_the_block_in_zshrc)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_failed_verification_reports_file_block_shell_and_path (test_install.InstallerTest.test_failed_verification_reports_file_block_shell_and_path)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_guard_keeps_one_entry_when_several_profiles_are_sourced (test_install.InstallerTest.test_guard_keeps_one_entry_when_several_profiles_are_sourced)
+Sourcing each profile that carries the block adds the entry once.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_install_creates_the_launcher_in_the_bin_directory (test_install.InstallerTest.test_install_creates_the_launcher_in_the_bin_directory)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_install_exits_zero_and_prints_the_version (test_install.InstallerTest.test_install_exits_zero_and_prints_the_version)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_install_reports_the_shell_profile_and_the_fresh_check (test_install.InstallerTest.test_install_reports_the_shell_profile_and_the_fresh_check)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_launcher_prints_the_installed_version (test_install.InstallerTest.test_launcher_prints_the_installed_version)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_login_shell_resolves_forgel_code_after_install (test_install.InstallerTest.test_login_shell_resolves_forgel_code_after_install)
+A cleared, freshly started login shell finds the launcher unaided.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_missing_interpreter_fails_with_a_message (test_install.InstallerTest.test_missing_interpreter_fails_with_a_message)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_piped_install_does_not_read_the_script_from_stdin (test_install.InstallerTest.test_piped_install_does_not_read_the_script_from_stdin)
+The installer leaves the rest of stdin to the shell that read it.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_piped_install_reads_the_script_from_stdin (test_install.InstallerTest.test_piped_install_reads_the_script_from_stdin)
+The documented ``curl ... | sh`` shape, with the script on stdin.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_profile_gets_one_marked_path_block (test_install.InstallerTest.test_profile_gets_one_marked_path_block)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_profile_the_login_shell_ignores_fails_verification (test_install.InstallerTest.test_profile_the_login_shell_ignores_fails_verification)
+A block in a file the login shell never reads fails the check.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_repeated_install_keeps_one_block_and_one_path_entry (test_install.InstallerTest.test_repeated_install_keeps_one_block_and_one_path_entry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_script_is_executable_and_parses_with_sh (test_install.InstallerTest.test_script_is_executable_and_parses_with_sh)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_second_run_is_idempotent (test_install.InstallerTest.test_second_run_is_idempotent)
+Running the installer again leaves the profile exactly as it was.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_repeated_uninstall_of_bashrc_is_idempotent (test_install.InstallerUninstallTest.test_repeated_uninstall_of_bashrc_is_idempotent)
+A second ``--uninstall`` leaves every candidate file unchanged.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_uninstall_clears_every_candidate_profile (test_install.InstallerUninstallTest.test_uninstall_clears_every_candidate_profile)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_uninstall_keeps_the_rest_of_the_profile (test_install.InstallerUninstallTest.test_uninstall_keeps_the_rest_of_the_profile)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_uninstall_removes_everything (test_install.InstallerUninstallTest.test_uninstall_removes_everything)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_uninstall_removes_the_marked_block_from_bashrc (test_install.InstallerUninstallTest.test_uninstall_removes_the_marked_block_from_bashrc)
+A bash home whose block lives in ``~/.bashrc`` is cleaned too.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_hanging_login_shell_is_killed_and_reported (test_install.InstallerWatchdogTest.test_hanging_login_shell_is_killed_and_reported)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_client_only_queries_and_changes_no_engine (test_install_engine.ClientOnlyTest.test_client_only_queries_and_changes_no_engine)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_a_version_that_cannot_be_ordered_never_satisfies_the_minimum (test_install_engine.EngineFailureTest.test_a_version_that_cannot_be_ordered_never_satisfies_the_minimum)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_an_unorderable_present_engine_is_replaced_by_a_supported_one (test_install_engine.EngineFailureTest.test_an_unorderable_present_engine_is_replaced_by_a_supported_one)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_engine_below_the_minimum_never_satisfies_it (test_install_engine.EngineFailureTest.test_engine_below_the_minimum_never_satisfies_it)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_failing_engine_installation_fails_the_run (test_install_engine.EngineFailureTest.test_failing_engine_installation_fails_the_run)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_offered_version_below_the_minimum_and_no_engine_fails (test_install_engine.EngineFailureTest.test_offered_version_below_the_minimum_and_no_engine_fails)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_unreachable_engine_source_fails_the_run (test_install_engine.EngineFailureTest.test_unreachable_engine_source_fails_the_run)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_a_prefix_or_trailing_zeros_do_not_make_a_newer_version (test_install_engine.EngineKeptTest.test_a_prefix_or_trailing_zeros_do_not_make_a_newer_version)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_a_supported_engine_answering_its_report_is_kept (test_install_engine.EngineKeptTest.test_a_supported_engine_answering_its_report_is_kept)
+The present version comes from the report the engine really answers.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_engine_above_the_offered_version_is_kept (test_install_engine.EngineKeptTest.test_engine_above_the_offered_version_is_kept)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_engine_at_the_offered_version_is_kept (test_install_engine.EngineKeptTest.test_engine_at_the_offered_version_is_kept)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_absent_engine_is_installed_and_reported (test_install_engine.EngineObtainedTest.test_absent_engine_is_installed_and_reported)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_installed_engine_is_at_or_above_the_declared_minimum (test_install_engine.EngineObtainedTest.test_installed_engine_is_at_or_above_the_declared_minimum)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_replaced_engine_is_never_older_than_the_present_one (test_install_engine.EngineReplacedTest.test_replaced_engine_is_never_older_than_the_present_one)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_strictly_newer_offered_engine_replaces_the_present_one (test_install_engine.EngineReplacedTest.test_strictly_newer_offered_engine_replaces_the_present_one)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_opt_out_still_installs_the_engine (test_install_engine.ProfileOptOutTest.test_opt_out_still_installs_the_engine)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_uninstall_keeps_the_engine_and_removes_the_client (test_install_engine.RemovalTest.test_uninstall_keeps_the_engine_and_removes_the_client)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_repeating_the_default_installation_changes_no_engine (test_install_engine.RepeatedInstallTest.test_repeating_the_default_installation_changes_no_engine)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_engine.py", line 31, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 457, in setUp
+    self.own_installation = _Installation()
+                            ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_overrun_that_ends_before_the_timeout_is_recorded_is_a_failure (test_install_timeout_verdict.TimeoutVerdictOrderingTest.test_overrun_that_ends_before_the_timeout_is_recorded_is_a_failure)
+An overrunning step that exits on its own first is still a timeout.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_timeout_verdict.py", line 91, in setUp
+    self.installation = _Installation()
+                        ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_step_ending_at_the_limit_is_a_failure (test_install_timeout_verdict.TimeoutVerdictOrderingTest.test_step_ending_at_the_limit_is_a_failure)
+A step that ends exactly at the bound fails and names the limit.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_timeout_verdict.py", line 91, in setUp
+    self.installation = _Installation()
+                        ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_step_ending_just_after_the_limit_is_a_failure (test_install_timeout_verdict.TimeoutVerdictOrderingTest.test_step_ending_just_after_the_limit_is_a_failure)
+A step that ends just after the bound fails and names the limit.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_timeout_verdict.py", line 91, in setUp
+    self.installation = _Installation()
+                        ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+======================================================================
+ERROR: test_step_inside_the_bound_keeps_its_own_nonzero_outcome (test_install_timeout_verdict.TimeoutVerdictOrderingTest.test_step_inside_the_bound_keeps_its_own_nonzero_outcome)
+A step that finished in time yields its own status, not a timeout.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_timeout_verdict.py", line 91, in setUp
+    self.installation = _Installation()
+                        ~~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 432, in __init__
+    self.env = _installer_environment(
+               ~~~~~~~~~~~~~~~~~~~~~~^
+        self.home,
+        ^^^^^^^^^^
+    ...<3 lines>...
+        FORGEL_CODE_PROFILE=str(self.profile),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 255, in _installer_environment
+    env.update(_engine_environment(home))
+               ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 270, in _engine_environment
+    shutil.copytree(STUB_ENGINE, source)
+                    ^^^^^^^^^^^
+NameError: name 'STUB_ENGINE' is not defined
+
+----------------------------------------------------------------------
+Ran 379 tests in 121.528s
+
+FAILED (errors=76)
 
 ```
 
 ## Actions
 
 - run: ['git', 'status', '--porcelain']
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- read_file: install.sh
-- list_files
-- read_file: README.md
-- read_file: README.md
-- run: ['git', 'diff', '--', 'tests/test_cli.py']
-- run: ['grep', '-n', 'ENGINE', 'tests/test_install.py']
-- run: ['git', 'grep', '-n', 'ENGINE', '--', 'tests/test_install.py']
-- read_file: tests/test_install.py
-- read_file: tests/stub_engine_install.py
-- read_file: tests/test_install.py
-- read_file: forgel_code/__init__.py
-- run: ['git', 'diff', '--numstat']
-- run: ['python3', '-m', 'pytest', 'tests/test_install.py', '--collect-only', '-q']
-- read_file: tests/test_install.py
-- read_file: tests/test_install.py
-- run: ['rg', '-n', 'Keep|kept|replaced|client_only|client-only', 'tests/test_install.py']
-- run: ['python3', '-m', 'pytest', 'tests/test_install_engine.py', '-q']
-- write_file: tests/test_install_engine.py
-- run: ['python3', '-m', 'pytest', 'tests/test_install_engine.py', '-q']
-- read_file: tests/test_install_engine.py
-- read_file: tests/test_install_engine.py
-- run: ['git', 'status', '--porcelain']
-- run: ['git', 'diff', '--numstat']
-- read_file: install.sh
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['grep', '-rln', 'README', 'tests']
-- run: ['rg', '-ln', 'README', 'tests']
-- run: ['git', 'diff', '--', 'tests/test_cli.py']
-- run: ['git', 'grep', '-n', 'read_text', '--', 'tests']
-- recall
-- read_file: tests/test_install_engine.py
-- read_file: tests/test_install.py
-- read_file: tests/test_install.py
-- read_file: tests/test_install.py
-- run: ['git', 'diff', '--', 'forgel_code/__init__.py']
-- read_file: README.md
-- read_file: tests/test_install_timeout_verdict.py
-- run: ['python3', '-m', 'pytest', 'tests/test_install_engine.py', '-q']
-- run: ['python3', '-m', 'pytest', 'tests/test_install_engine.py', '-q']
-- read_file: tests/test_install_engine.py
-- run: ['git', 'status', '--porcelain']
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- read_file: install.sh
-- read_file: install.sh
-- run: ['git', 'status', '--porcelain']
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['git', 'diff', '--', 'README.md']
-- read_file: install.sh
-- run: ['grep', '-n', 'engine', 'install.sh']
-- read_file: install.sh
-- read_file: install.sh
-- read_file: install.sh
-- read_file: tests/test_install_engine.py
-- read_file: tests/stub_engine_install.py
-- read_file: tests/test_install.py
-- run: ['git', 'diff', '--', 'tests/test_install.py']
-- read_file: tests/test_install.py
-- run: ['python3', '-c', 'print(1)']
-- read_file: tests/test_install.py
-- run: ['git', 'grep', '-n', 'class .*Engine', '--', 'tests/test_install.py']
-- read_file: tests/test_install.py
-- run: ['python3', '-c', "import re\nfor i,l in enumerate(open('tests/test_install.py',encoding='utf-8'),1):\n    if 'ngine' in l and ('class ' in l or 'def ' in l):\n        print(i,l.rstrip())"]
-- read_file: tests/test_install.py
-- run: ['git', 'diff', '--numstat', 'HEAD']
-- read_file: forgel_code/__init__.py
-- read_file: tests/test_install.py
-- read_file: tests/test_install.py
-- recall
-- read_file: tests/test_install.py
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_install_engine.py']
-- run: ['python3', '-m', 'pytest', 'tests/test_install_engine.py', '-q']
-- run: ['python3', '-m', 'pytest', 'tests/test_install_engine.py', '-q', '--collect-only']
-- read_file: tests/test_install_engine.py
-- run: ['git', 'status', '--porcelain']
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- read_file: install.sh
-- read_file: install.sh
-- read_file: tests/test_install_engine.py
-- run: ['git', 'grep', '-n', 'def test_', '--', 'tests/test_install.py']
-- read_file: tests/stub_engine_install.py
-- read_file: tests/test_install.py
-- read_file: tests/test_install.py
-- run: ['grep', '-n', 'def test_', 'tests/test_install.py']
-- run: ['python3', '-m', 'unittest', 'tests.test_install', '-v']
-- run: ['git', 'diff', '--', 'README.md', 'forgel_code/__init__.py']
-- read_file: tests/test_install.py
-- run: ['python3', '-m', 'unittest', 'tests.test_install', '-v', '-k', 'engine']
-- write_file: tests/test_install_engine.py
-- run: ['python3', '-m', 'unittest', 'tests.test_install_engine', '-v']
-- recall
-- run: ['rg', '--files-with-matches', 'MIN_ENGINE|minimum|minimum_version', 'forgel_code']
-- run: ['python3', '-c', "import pathlib\nhits=[]\nfor p in sorted(pathlib.Path('tests').rglob('*.py')):\n    t=p.read_text(encoding='utf-8')\n    for n,line in enumerate(t.splitlines(),1):\n        if 'README' in line or '.md' in line:\n            hits.append((str(p),n,line.strip()))\nprint(len(hits))\nfor h in hits: print(h)"]
-- read_file: tests/test_retained_text.py
-- recall
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['python3', '-m', 'unittest', 'tests.test_install.InstallerBoundedTimeoutDecisionTest', '-v']
-- read_file: tests/test_install.py
-- read_file: install.sh
-- read_file: tests/test_install.py
-- run: ['git', 'diff', '--', 'install.sh']
-- run: ['git', 'status', '--porcelain']
-- run: ['git', 'restore', '--source=HEAD', 'install.sh']
-- read_file: install.sh
-- recall
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['git', 'status', '--porcelain']
-- run: ['git', 'diff', '--', 'tests/test_cli.py']
-- run: ['git', 'grep', '-n', 'README', '--', 'tests']
-- recall
-- read_file: tests/test_localization.py
-- read_file: tests/test_check_cleanup.py
-- recall
-- run: ['python3', '-m', 'pytest', '--collect-only', '-q', '-k', 'readme or docs or documentation']
-- read_file: tests/test_packaging.py
-- run: ['python3', '-c', 'p=\'tests/test_cli.py\'\ns=open(p,encoding=\'utf-8\').read()\nold1=(\'# The stub mirrors the real engine\\\'s ``task`` parser, so a client that invents\\n\'\n      \'# an option fails here exactly as it fails against the engine.\\n\')\nnew1=(\'# The stub mirrors the real engine\\\'s ``task`` parser: the action is a required\\n\'\n      \'# positional argument (``accept``/``reject``/...), the option set is fixed and\\n\'\n      \'# ``--accept`` is an option that takes a value. A client that invents\\n\'\n      \'# ``--reason`` or calls ``forgel task --accept --task X`` therefore fails here\\n\'\n      \'# exactly as it fails against the engine.\\n\')\nassert s.count(old1)==1, s.count(old1)\ns=s.replace(old1,new1)\nold2=\'    """Write a launcher that starts the stub with this test interpreter."""\\n\'\nnew2=(\'    """Write a launcher that starts the stub with this test interpreter.\\n\'\n      \'\\n\'\n      \'    The interpreter is reached through a POSIX shell, so a Python installed\\n\'\n      \'    under a path with spaces still works and the stub does not depend on a\\n\'\n      \'    ``#!`` line the kernel could truncate.\\n\'\n      \'    """\\n\')\nassert s.count(old2)==1, s.count(old2)\ns=s.replace(old2,new2)\nopen(p,\'w\',encoding=\'utf-8\').write(s)\nprint(\'restored\')']
-- read_file: tests/test_cli.py
-- read_file: tests/test_cli.py
-- run: ['git', 'status', '--porcelain']
-- read_file: tests/test_cli.py
-- read_file: install.sh
-- read_file: tests/test_cli.py
-- write_file: tests/.restore.sed
-- run: ['sed', '-i.bak', '-f', 'tests/.restore.sed', 'tests/test_cli.py']
-- delete_file: tests/.restore.sed
-- write_file: tests/_restore_cli_comments.py
-- run: ['python3', 'tests/_restore_cli_comments.py']
-- delete_file: tests/_restore_cli_comments.py
-- run: ['git', 'diff', '--stat', '--', 'tests/test_cli.py']
-- read_file: README.md
-- run: ['sh', '-n', 'install.sh']
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['rg', '-l', 'README', 'tests']
-- run: ['python3', '-m', 'pytest', '-q', 'tests/test_cli.py', 'tests/test_install_engine.py']
-- read_file: forgel_code/engine.py
-- read_file: forgel_code/engine.py
-- read_file: forgel_code/cli.py
-- run: ['git', 'status', '--porcelain']
-- run: ['git', 'diff', '--', 'tests/test_cli.py', 'forgel_code/__init__.py']
-- run: ['git', 'diff', '--', 'README.md']
+- run: ['sh', '-c', "git ls-files; echo '--- probe'; du -sh .engine_probe; echo '--- stub'; ls -la tests/stub_engine"]
+- run: ['sh', '-c', 'git diff --stat; echo ---; wc -l install.sh tests/test_install.py tests/test_install_engine.py tests/stub_engine/install.sh']
 - run: ['git', 'diff', '--stat']
-- read_file: install.sh
-- read_file: install.sh
-- run: ['rg', '-n', 'README|\\.md|readme|docs/', 'tests']
-- run: ['git', 'grep', '-n', '-e', 'README', '-e', '\\.md', '-e', 'readme', '--', 'tests']
-- run: ['grep', '-rn', '-e', 'README', '-e', '\\.md', '-e', 'readme', 'tests']
-- recall
-- run: ['git', 'diff', '--', 'tests/test_install.py']
+- list_files
+- run: ['ls', 'tests']
+- read_files: 2 file(s)
+- run: ['sed', '-n', '1,80p', 'tests/stub_engine/install.sh']
+- read_file: tests/stub_engine/install.sh
+- run: ['grep', '-n', '-i', 'resolve', '.engine_probe/forgel/forgel/install.sh']
+- run: ['sed', '-n', '640,700p', '.engine_probe/forgel/forgel/install.sh']
+- run: ['sed', '-n', '700,910p', '.engine_probe/forgel/forgel/install.sh']
+- run: ['sed', '-n', '100,260p', '.engine_probe/forgel/forgel/install.sh']
+- run: ['sed', '-n', '300,470p', '.engine_probe/forgel/forgel/install.sh']
+- run: ['grep', '-n', 'FORGEL_SOURCE', '.engine_probe/forgel/forgel/install.sh']
+- run: ['grep', '-n', 'FORGEL_ENGINE_SOURCE', 'tests/test_install.py']
+- read_file: tests/test_install.py
 - run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- read_file: tests/test_install_engine.py
-- read_file: tests/test_install_engine.py
-- read_file: README.md
-- read_file: forgel_code/engine.py
-- read_file: forgel_code/cli.py
-- list_files
-- read_file: tests/stub_engine_install.py
-- read_file: tests/test_packaging.py
-- read_file: tests/test_retained_text.py
-- run: ['python3', '-m', 'unittest', 'tests.zz_probe_scan', '-v']
-- list_files
-- write_file: tests/zz_probe_scan.py
-- run: ['python3', '-m', 'unittest', 'tests.zz_probe_scan', '-v']
-- delete_file: tests/zz_probe_scan.py
+- recall
+- read_file: .engine_probe/forgel/forgel/install.sh
+- read_file: .engine_probe/forgel/forgel/src/forgel/engine_version.py
+- search_files: README @ tests *.py
+- read_file: tests/test_readme_install.py
+- search_files: stub_engine_install|stub_engine\.py|STUB_ENGINE_INSTALL @ tests
+- read_file: .engine_probe/forgel/forgel/install.sh
+- read_file: tests/test_install.py
+- search_files: client-only|FORGEL_ENGINE_SOURCE|kept|replaced|installed @ README.md
+- read_files: 2 file(s)
+- read_file: .engine_probe/forgel/forgel/install.sh
+- read_file: .engine_probe/forgel/forgel/install.sh
+- run: ['python3', '-V']
+- run: ['git', 'ls-files', 'tests']
+- run: ['git', 'status', '--porcelain']
 - read_file: tests/test_stub_contract.py
-- read_file: CHANGELOG.md
-- read_file: forgel_code/cli.py
 - read_file: README.md
-- run: ['python3', '-c', "import pathlib\nfor p in sorted(pathlib.Path('forgel_code').glob('*.py')):\n    for n,l in enumerate(p.read_text(encoding='utf-8').splitlines(),1):\n        if 'MIN_ENGINE' in l or 'minimum' in l.lower():\n            print(p,n,l.strip())"]
-- write_file: tests/zz_probe_scan2.py
-- run: ['python3', '-m', 'unittest', 'tests.zz_probe_scan2', '-v']
-- delete_file: tests/zz_probe_scan2.py
-- read_file: README.md
-- write_file: .keep_probe
-- read_file: README.md
-- delete_file: .keep_probe
-- write_file: tests/zz_probe_refs.py
-- run: ['python3', '-m', 'unittest', 'tests.zz_probe_refs', '-v']
-- delete_file: tests/zz_probe_refs.py
-- read_file: _build_backend.py
-- write_file: CHANGELOG.md
-- write_file: tests/zz_probe_contract.py
-- delete_file: tests/zz_probe_contract.py
-- read_file: releases/0.2.0/plan.md
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['git', 'status', '--porcelain']
-- run: ['sh', '-n', 'install.sh']
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['git', 'diff', '--stat']
+- read_file: tests/test_install.py
+- search_files: stub_engine_install @ .
+- read_file: tests/test_install.py
+- write_file: tests/engine/ENGINE.md
+- delete_file: tests/engine/ENGINE.md
+- edit_file: tests/test_install.py
+- read_file: tests/test_install.py
+- run: ['grep', '-n', 'session', '.engine_probe/forgel/forgel/install.sh']
+- run: ['python3', '-c', "import os\nprint('tests/engine:', os.path.isdir('tests/engine'))\nfor root, dirs, files in os.walk('tests/engine'):\n    print(' ', root, sorted(dirs), sorted(files))\nprint('stub:', sorted(os.listdir('tests/stub_engine')))\n"]
+- read_file: tests/test_install.py
+- run: ['python3', '-c', "import os\nfor d in ('tests','tests/engine','tests/enginesrc','tests/stub_engine'):\n    print(d, 'dir' if os.path.isdir(d) else 'missing')\n    if os.path.isdir(d):\n        print('   ', sorted(os.listdir(d)))"]
+- read_file: .engine_probe/forgel/forgel/install.sh
+- run: ['python3', '-c', "import os\nfor d in ('tests/engine','tests/engine2'):\n    print(d, os.path.isdir(d), sorted(os.listdir(d)) if os.path.isdir(d) else '')\n"]
+- list_files
+- run: ['grep', '-c', 'Forgel engine installer', 'tests/stub_engine/install.sh']
+- read_file: tests/test_install.py
+- run: ['python3', '-m', 'unittest', 'tests.test_install_engine', '-v']
+- read_file: tests/test_install.py
+- run: ['python3', '-m', 'unittest', 'tests.test_install_engine', '-v']
+- read_files: 2 file(s)
+- read_files: 2 file(s)
+- read_file: tests/test_install.py
