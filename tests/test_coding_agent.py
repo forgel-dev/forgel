@@ -266,6 +266,19 @@ class CodingAgentTest(unittest.TestCase):
             if payload.get("stage") == "task_progress":
                 checkpoints.append(event)
         self.assertEqual(len(checkpoints), 2)
+        controller_prompts = [
+            " ".join(message.content for message in request)
+            for request in client.requests
+            if any(
+                "Stage: task_progress" in message.content
+                for message in request
+            )
+        ]
+        self.assertEqual(len(controller_prompts), 2)
+        for prompt in controller_prompts:
+            self.assertIn("workspace", prompt)
+            self.assertIn("last_failing", prompt)
+            self.assertIn("recent_transcript", prompt)
 
     def test_a_progress_checkpoint_hands_the_attempt_over(self) -> None:
         with patch("forgel.coding_agent.STEP_CHECKPOINT", 1):

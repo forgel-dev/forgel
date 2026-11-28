@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from forgel.artifacts import write_text
 from forgel.config import Settings
@@ -210,6 +211,116 @@ class ControllerTest(unittest.TestCase):
         for operation in OPERATIONS:
             self.assertIn(task_action(operation), TASK_ACTIONS)
             self.assertIn(release_action(operation), RELEASE_ACTIONS)
+
+    def test_the_controller_can_inspect_a_file(self) -> None:
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "action": "read_file",
+                        "repo_id": "main",
+                        "path": "x.py",
+                    }
+                ),
+                json.dumps(
+                    {
+                        "operation": "rework",
+                        "reason": "seen",
+                        "feedback": ["Fix it"],
+                    }
+                ),
+            ]
+        )
+        with patch(
+            "forgel.controller.execute_repo_action",
+            return_value="FILE-CONTENT",
+        ):
+            decision = decide(
+                self.settings,
+                self.ledger,
+                self.project,
+                self.layout,
+                "task_failure",
+                {"failure": {"kind": "code", "message": "bad"}},
+                client,
+                log=lambda _m: None,
+            )
+        self.assertEqual(decision.operation, "rework")
+        self.assertIn(
+            "FILE-CONTENT", client.requests[1][-1].content
+        )
+
+    def test_the_controller_run_tool_is_read_only(self) -> None:
+        from forgel.controller import _read_only_command
+
+        self.assertEqual(
+            _read_only_command(["git", "diff", "--stat"]),
+            ["git", "diff", "--stat"],
+        )
+        self.assertEqual(
+            _read_only_command(["python", "-m", "unittest"]),
+            ["python", "-m", "unittest"],
+        )
+        for command in (
+            ["git", "commit", "-m", "x"],
+            ["rm", "-rf", "x"],
+            ["find", ".", "-delete"],
+            ["sh", "-c", "echo x"],
+        ):
+            with self.assertRaises(ValueError):
+                _read_only_command(command)
+
+    def test_the_task_context_carries_the_agent_state_and_actions(
+        self,
+    ) -> None:
+        from forgel.tasks import create_task, update_task
+
+        task = create_task(
+            self.layout,
+            "Do the work",
+            ["Do it"],
+            ["It is done"],
+            repo_id="main",
+        )
+        write_text(
+            self.layout.artifact(
+                f"docs/program/agent/{task['id']}.state.md"
+            ),
+            "# State\n\nSTATE-MARKER\n",
+        )
+        write_text(
+            self.layout.artifact(
+                f"docs/program/agent/{task['id']}.transcript.jsonl"
+            ),
+            json.dumps(
+                {
+                    "step": 3,
+                    "action": "run",
+                    "target": "run tests",
+                    "observation": "TRACE-MARKER",
+                }
+            )
+            + "\n",
+        )
+        update_task(self.layout, task["id"], status="running")
+        client = ScriptedModelClient(
+            [json.dumps({"operation": "continue", "reason": "ok"})]
+        )
+        decide(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            "task_progress",
+            {"task_id": task["id"], "task": {"id": task["id"]}},
+            client,
+            log=lambda _m: None,
+        )
+        prompt = " ".join(
+            message.content for message in client.requests[0]
+        )
+        self.assertIn("STATE-MARKER", prompt)
+        self.assertIn("TRACE-MARKER", prompt)
 
     def test_a_non_json_answer_is_rejected(self) -> None:
         with self.assertRaises(ControllerError):

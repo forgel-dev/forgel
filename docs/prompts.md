@@ -75,6 +75,13 @@ runtime operation. The task keeps its status until the controller changes it:
 the checkpoint is neither a failure nor a work limit, and it repeats until the
 task finishes or the controller stops it.
 
+The controller always receives the full task context: the record, the
+specification, the agent's reports, its current state, its recent actions and
+observations, the committed change and the uncommitted working diff. It also
+has read-only tools on every decision — list, read, search and run inspection
+or test commands — so it can verify the situation itself instead of trusting a
+summary. A decision made without that evidence is not a decision.
+
 The agent answers questions about how work moves from this map, not from
 memory. Without the map it invents a process.
 

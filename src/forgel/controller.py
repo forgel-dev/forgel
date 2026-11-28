@@ -15,6 +15,8 @@ must make.
 from __future__ import annotations
 
 import json
+import shlex
+import subprocess
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,6 +30,8 @@ from .environment import load_environment, render_environment
 from .instructions import instruction_context
 from .layout import ProjectLayout
 from .ledger import Ledger
+from .program_manifest import entries as manifest_entries
+from .repo_tools import RepoActionError, execute_repo_action
 from .runtime_model import process_model
 from .model import (
     ModelClient,
@@ -87,6 +91,15 @@ Operations:
 - ask_user: stop and ask the owner; only when the decision needs a product
   choice, access or an irreversible action that only the owner can make;
 - stop: stop and report the current state.
+
+Tools (read-only; you never edit, commit or run a write command):
+{"action": "list_files", "repo_id": "main", "path": "."}
+{"action": "read_file", "repo_id": "main", "path": "relative/path"}
+{"action": "search_files", "repo_id": "main", "pattern": "text or regex", "path": ".", "glob": "*.py"}
+{"action": "run", "repo_id": "main", "command": ["git", "diff", "--stat"]}
+Use them before deciding when the context does not show the current code,
+the uncommitted change, the last failing command or the test output. A recent
+successful command does not prove the work is healthy.
 
 Return exactly one JSON object:
 {
@@ -277,6 +290,36 @@ def _task_id(context: Mapping[str, Any]) -> str:
     return str(task.get("id") or "").strip()
 
 
+def _transcript_tail(
+    layout: ProjectLayout, task_id: str, limit: int = 40
+) -> str:
+    """The agent's last actions and observations, as decision evidence."""
+
+    path = layout.artifact(
+        f"docs/program/agent/{task_id}.transcript.jsonl"
+    )
+    if not path.is_file():
+        return ""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    entries: list[str] = []
+    for line in lines[-limit:]:
+        try:
+            data = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(data, dict):
+            continue
+        entries.append(
+            f"step {data.get('step')}: {data.get('action')} "
+            f"{data.get('target')}\n"
+            + str(data.get("observation") or "")[:1_500]
+        )
+    return "\n\n".join(entries)
+
+
 def _task_items(
     layout: ProjectLayout,
     ledger: Ledger,
@@ -332,6 +375,26 @@ def _task_items(
             )
             if text:
                 items.append(Item(f"{key}{suffix}", f"{title}: {label}", text))
+        state = _read(
+            layout.artifact(f"docs/program/agent/{task_id}.state.md")
+        )
+        if state:
+            items.append(
+                Item(
+                    f"state{suffix}",
+                    f"the agent's current state: {label}",
+                    state,
+                )
+            )
+        tail = _transcript_tail(layout, task_id)
+        if tail:
+            items.append(
+                Item(
+                    f"transcript{suffix}",
+                    f"the agent's recent actions and observations: {label}",
+                    tail,
+                )
+            )
         try:
             from .task_review import task_diff, _commit_series
 
@@ -357,6 +420,213 @@ def _task_items(
                 )
             )
     return items
+
+
+READ_ONLY_EXECUTABLES = {
+    "ls",
+    "pwd",
+    "find",
+    "stat",
+    "file",
+    "readlink",
+    "basename",
+    "dirname",
+    "wc",
+    "head",
+    "tail",
+    "cat",
+    "grep",
+    "rg",
+    "sort",
+    "uniq",
+    "cut",
+    "tr",
+    "diff",
+    "cmp",
+    "printf",
+    "echo",
+    "date",
+    "uname",
+    "which",
+}
+READ_ONLY_GIT = {
+    "status",
+    "diff",
+    "log",
+    "show",
+    "rev-parse",
+    "ls-files",
+    "grep",
+    "describe",
+    "cat-file",
+    "for-each-ref",
+    "blame",
+    "shortlog",
+    "rev-list",
+    "merge-base",
+    "reflog",
+    "show-ref",
+    "ls-remote",
+    "var",
+    "version",
+    "help",
+    "config",
+    "remote",
+    "branch",
+    "tag",
+}
+READ_ONLY_GIT_FLAGS = {
+    "--get",
+    "--get-all",
+    "--get-regexp",
+    "--list",
+    "-l",
+    "--show-origin",
+    "-v",
+    "--verbose",
+    "show",
+    "get-url",
+    "-a",
+    "-r",
+    "--all",
+    "--remotes",
+    "--show-current",
+    "--contains",
+    "--merged",
+    "--no-merged",
+    "--format",
+    "--sort",
+    "--points-at",
+    "-n",
+}
+GIT_WRITE_FLAGS = {
+    "-d",
+    "-D",
+    "-m",
+    "-M",
+    "-f",
+    "--force",
+    "--hard",
+    "--delete",
+    "--move",
+    "--set-upstream",
+    "--unset",
+    "--add",
+    "--replace-all",
+    "--global",
+    "--system",
+}
+FIND_WRITE_FLAGS = {"-delete", "-exec", "-execdir", "-ok", "-okdir"}
+
+
+def _read_only_command(value: Any) -> list[str]:
+    """A command the controller may run: inspection and tests only."""
+
+    if isinstance(value, str):
+        command = shlex.split(value)
+    elif isinstance(value, list) and all(
+        isinstance(item, str) for item in value
+    ):
+        command = [str(item) for item in value]
+    else:
+        raise ValueError("run needs a command list")
+    if not command:
+        raise ValueError("the command is empty")
+    if any(
+        item in {"|", ">", ">>", "<", "&&", "||", ";"} for item in command
+    ):
+        raise ValueError("shell operators are not allowed")
+    executable = Path(command[0]).name
+    if executable == "git":
+        if len(command) < 2 or command[1] not in READ_ONLY_GIT:
+            raise ValueError("only read-only git commands are allowed")
+        if command[1] == "config" and not any(
+            item in {"--get", "--get-all", "--get-regexp", "--list", "-l"}
+            for item in command[2:]
+        ):
+            raise ValueError("only read-only git config is allowed")
+        if any(
+            item in GIT_WRITE_FLAGS for item in command[2:]
+        ):
+            raise ValueError("only read-only git commands are allowed")
+        return command
+    if executable in {"python", "python3"}:
+        if "-m" not in command or not any(
+            item in {"unittest", "pytest"} for item in command
+        ):
+            raise ValueError("python is only allowed to run the tests")
+        return command
+    if executable == "find":
+        if any(item in FIND_WRITE_FLAGS for item in command[1:]):
+            raise ValueError("find may only inspect")
+        return command
+    if executable not in READ_ONLY_EXECUTABLES:
+        raise ValueError(f"command {executable!r} is not allowed")
+    return command
+
+
+def _controller_repo(
+    layout: ProjectLayout,
+    data: Mapping[str, Any],
+    repo_id: str,
+) -> Path | None:
+    value = str(data.get("repo_id") or repo_id or "").strip()
+    if not value:
+        return None
+    try:
+        return layout.repo_path(value)
+    except Exception:  # noqa: BLE001 - an unknown repository is an answer
+        return None
+
+
+def _cap_observation(text: str, limit: int = 16_000) -> str:
+    return text if len(text) <= limit else text[:limit] + "\n... [truncated]"
+
+
+def _tool_observation(
+    layout: ProjectLayout,
+    data: Mapping[str, Any],
+    repo_id: str,
+    runner: Any | None,
+) -> str:
+    action = str(data.get("action") or "")
+    if action == "run":
+        try:
+            command = _read_only_command(data.get("command"))
+        except ValueError as exc:
+            return f"error: {exc}"
+        repo = _controller_repo(layout, data, repo_id)
+        if repo is None:
+            return "error: no repository to run in"
+        timeout = limits.get(layout, "command_timeout")
+        try:
+            if runner is not None:
+                code, output = runner.run(command, timeout)
+            else:
+                completed = subprocess.run(
+                    command,
+                    cwd=str(repo),
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout,
+                    check=False,
+                )
+                code = completed.returncode
+                output = (completed.stdout or "") + (
+                    completed.stderr or ""
+                )
+        except Exception as exc:  # noqa: BLE001 - a tool failure is evidence
+            return f"cannot run: {exc}"
+        return f"exit code {code}\n{_cap_observation(output)}"
+    args = dict(data)
+    args["action"] = action
+    args.setdefault("repo_id", repo_id)
+    try:
+        return execute_repo_action(
+            layout, manifest_entries(layout), args
+        )
+    except RepoActionError as exc:
+        return f"error: {exc}"
 
 
 def _window(
@@ -557,6 +827,8 @@ def decide(
     context: Mapping[str, Any],
     client: ModelClient,
     log: Callable[[str], None] = print,
+    runner: Any | None = None,
+    repo_id: str = "",
 ) -> Decision:
     """Ask the controlling agent for the next step."""
 
@@ -654,6 +926,28 @@ def decide(
             log(
                 f"[controller] {stage}: context {key} page {page}"
             )
+            continue
+        tool = str(parsed.get("action") or "").strip()
+        if tool in {
+            "list_files",
+            "read_file",
+            "search_files",
+            "run",
+        }:
+            model_errors = 0
+            observation = _tool_observation(
+                layout, parsed, repo_id, runner
+            )
+            messages.append(ModelMessage("assistant", raw.strip()))
+            messages.append(
+                ModelMessage(
+                    "user",
+                    "OBSERVATION:\n"
+                    + observation
+                    + "\n\nReturn the next-step JSON now.",
+                )
+            )
+            log(f"[controller] {stage}: {tool}")
             continue
         model_errors = 0
         data = parsed

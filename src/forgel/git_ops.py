@@ -141,6 +141,16 @@ def diff(
     return result.stdout if result.returncode == 0 else ""
 
 
+def working_diff(repo: Path, stat: bool = False) -> str:
+    """The uncommitted change against HEAD, including unstaged edits."""
+
+    args = ["diff", "HEAD"]
+    if stat:
+        args.append("--stat")
+    result = _run(repo, *args)
+    return result.stdout if result.returncode == 0 else ""
+
+
 def tag_baseline(repo: Path) -> None:
     _ok(repo, "tag", "-f", "forgel-baseline")
 

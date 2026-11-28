@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import fnmatch
+import re
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -9,9 +11,10 @@ from .layout import ProjectLayout
 
 MAX_READ_CHARS = 200_000
 MAX_LIST_ENTRIES = 200
+MAX_SEARCH_RESULTS = 100
 READ_DEFAULT_LINES = 2_000
 READ_MAX_LINES = 5_000
-RESEARCH_ACTIONS = {"list_files", "read_file"}
+RESEARCH_ACTIONS = {"list_files", "read_file", "search_files"}
 SKIP_PARTS = {
     ".git",
     ".forgel",
@@ -161,6 +164,52 @@ def execute_repo_action(
                 lines.append("... [list truncated]")
                 break
         return "\n".join(lines) or "(empty)"
+    if kind == "search_files":
+        pattern = str(action.get("pattern") or "").strip()
+        if not pattern:
+            return "search_files needs a pattern"
+        if len(pattern) > 256:
+            return "search pattern is too long"
+        path = _path(repo, action.get("path") or ".")
+        if not path.exists():
+            return f"not found: {action.get('path')}"
+        try:
+            regex = re.compile(pattern)
+        except re.error as exc:
+            return f"invalid pattern: {exc}"
+        glob = str(action.get("glob") or "").strip()
+        files = [path] if path.is_file() else sorted(path.rglob("*"))
+        matches: list[str] = []
+        for item in files:
+            if not item.is_file():
+                continue
+            relative = item.relative_to(repo)
+            if any(part in SKIP_PARTS for part in relative.parts):
+                continue
+            if relative.parts[:2] == ("docs", "program"):
+                continue
+            if glob and not fnmatch.fnmatch(item.name, glob):
+                continue
+            if item.name.startswith(".env") or item.suffix in {
+                ".pem",
+                ".key",
+            }:
+                continue
+            try:
+                text = item.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            for number, line in enumerate(text.splitlines(), 1):
+                if regex.search(line):
+                    matches.append(
+                        f"{relative.as_posix()}:{number}: {line[:300]}"
+                    )
+                    if len(matches) >= MAX_SEARCH_RESULTS:
+                        matches.append("... [search truncated]")
+                        break
+            if len(matches) >= MAX_SEARCH_RESULTS:
+                break
+        return "\n".join(matches) or "no matches"
     if kind == "read_file":
         path = _path(repo, action.get("path"))
         if (

@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -1557,6 +1558,7 @@ class CodingAgent:
         failure_kind = "agent"
         steps = model_calls
         attempt_steps = 0
+        attempt_start_step = steps
         control: dict[str, Any] | None = None
         sessions = 0
         compactions = 0
@@ -1659,10 +1661,15 @@ class CodingAgent:
                         layout,
                         project,
                         task,
+                        repo_id,
+                        repo,
                         attempt_steps,
                         model_calls,
                         recent,
                         commands,
+                        transcript,
+                        attempt_start_step,
+                        runner,
                         log,
                     )
                     if decision is None:
@@ -2041,10 +2048,15 @@ class CodingAgent:
         layout: ProjectLayout,
         project: Mapping[str, Any],
         task: Mapping[str, Any],
+        repo_id: str,
+        repo: Path,
         attempt_steps: int,
         model_calls: int,
         recent: list[str],
         commands: list[dict[str, Any]],
+        transcript: list[dict[str, Any]],
+        attempt_start_step: int,
+        runner: CommandRunner | None,
         log: Callable[[str], None],
     ) -> Any:
         """Ask the controlling agent whether this attempt should go on."""
@@ -2056,6 +2068,45 @@ class CodingAgent:
             str(item) for item in (last.get("command") or [])
         )
         exit_code = last.get("exit_code")
+        current = [
+            entry
+            for entry in transcript
+            if int(entry.get("step") or 0) >= attempt_start_step
+        ]
+        recent_entries = [
+            {
+                "step": entry.get("step"),
+                "action": entry.get("action"),
+                "target": entry.get("target"),
+                "observation": _cap(
+                    str(entry.get("observation") or ""), 1_200
+                ),
+            }
+            for entry in current[-20:]
+        ]
+        last_failing: dict[str, Any] = {}
+        for entry in reversed(current):
+            observation = str(entry.get("observation") or "")
+            match = re.search(r"exit code (\d+)", observation)
+            if (
+                str(entry.get("action")) == "run"
+                and match
+                and int(match.group(1)) != 0
+            ):
+                last_failing = {
+                    "command": entry.get("target"),
+                    "output": _cap(observation, 4_000),
+                }
+                break
+        state_path = layout.artifact(
+            f"docs/program/agent/{task['id']}.state.md"
+        )
+        state_text = ""
+        if state_path.is_file():
+            try:
+                state_text = state_path.read_text(encoding="utf-8")
+            except OSError:
+                state_text = ""
         context = {
             "task_id": str(task["id"]),
             "checkpoint": {
@@ -2083,12 +2134,34 @@ class CodingAgent:
                     else "not run"
                 ),
                 "failing_check": (
-                    command_text
-                    if command_text and exit_code not in (0, None)
-                    else ""
+                    str(last_failing.get("command") or "")
+                    or (
+                        command_text
+                        if command_text
+                        and exit_code not in (0, None)
+                        else ""
+                    )
                 ),
+                "last_failing": last_failing,
+                "last_commands": [
+                    {
+                        "command": item.get("command"),
+                        "exit_code": item.get("exit_code"),
+                    }
+                    for item in commands[-5:]
+                ],
                 "recent": list(recent[-6:]),
             },
+            "workspace": {
+                "repository": repo_id,
+                "changed": git_ops.status_paths(repo)[:200],
+                "diff_stat": _cap(
+                    git_ops.working_diff(repo, stat=True), 8_000
+                ),
+                "diff": _cap(git_ops.working_diff(repo), 30_000),
+            },
+            "recent_transcript": recent_entries,
+            "state": _cap(state_text, 8_000),
             "limits": {**limits.LIMITS, **limits.load(layout)},
         }
         log(
@@ -2105,6 +2178,8 @@ class CodingAgent:
                 context,
                 self.client,
                 log,
+                runner=runner,
+                repo_id=repo_id,
             )
         except Exception as exc:  # noqa: BLE001 - a checkpoint never fails work
             log(
