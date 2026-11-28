@@ -1,10 +1,10 @@
 # Agent Run: Add the combined engine and client install mode
 
 - Task: `20261124152248_add-the-combined-engine-and-client-insta`
-- Status: `failed`
+- Status: `done`
 - Repository: `code`
-- Steps: 1683
-- Finished: 2026-11-28T22:23:49+00:00
+- Steps: 1773
+- Finished: 2026-11-28T23:16:04+00:00
 
 ## Requirements
 
@@ -20,7 +20,12 @@
 
 ## Assumptions
 
-- none
+- The engine's published installer contract is `sh install.sh` to install, `sh install.sh --resolve` to report the version the configured source offers without installing, `sh install.sh --uninstall` to remove it, with `FORGEL_SOURCE` and `FORGEL_REF` as its documented inputs and one plain version line on standard output; the stand-in under `tests/stub_engine/install.sh` mirrors exactly that, and it is the engine installer the client installer obtains, since the default remote source is not reachable from the suite.
+- The offered version is read with `FORGEL_REF=latest`, so the installer resolves whatever release the configured source currently provides, and installing then pins that same resolved version through `FORGEL_REF`, so no older or equal engine is ever written.
+- The engine installer is obtained into a private temporary directory under `TMPDIR` and only the directory holding the obtained source is passed on; nothing outside the installation prefix and the engine's own install location is written.
+- When the client part has already succeeded and the engine part fails, the client installation stays in place and the failure message states the required minimum, the version found or offered, the source and the next action, so the pair is never reported as installed.
+- The removed `tests/stub_engine_install.py` was a support module for the old scenarios, not a test module: it declared no test case, so removing it removes no test scenario and needs no replacement.
+- The engine source default stays `https://github.com/forgel-dev/forgel`, documented in `README.md` together with `FORGEL_ENGINE_SOURCE` as the way to point the run elsewhere.
 
 ## Test Removals
 
@@ -31,11 +36,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 1682
-- Estimated input tokens (all calls): 137937653
-- Provider input/output tokens: 135579709 / 1290548
-- Provider cache hit/miss tokens: 134612096 / 967613
-- Estimated prompt at the end: 130159 tokens
+- Model calls: 1773
+- Estimated input tokens (all calls): 142417943
+- Provider input/output tokens: 140208292 / 1317050
+- Provider cache hit/miss tokens: 139172480 / 1035812
+- Estimated prompt at the end: 62405 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261124152248_add-the-combined-engine-and-client-insta.md`)
@@ -223,12 +228,14 @@ The user performs the single documented installation and afterwards has a workin
 
 ## Summary
 
-model call failed: model endpoint returned an empty answer
+Reworked the combined engine-and-client installation so its engine phase uses the engine repository's actually published installer contract instead of a made-up `forgel-install` interface. `install.sh` now obtains the engine's own `install.sh` from the configured engine source (a local checkout carrying it, or the source archive fetched from the remote source) into a private temporary directory, learns the offered version by running that installer in its published `--resolve` mode with the engine's own inputs (`FORGEL_SOURCE`, `FORGEL_REF`), reads the present engine's version through the client's own `forgel version --json` reader, and then applies the existing decision: absent engine → install; present engine at/above the declared minimum with an offered version that is not strictly newer → keep; strictly newer offered version → replace; anything that cannot satisfy the declared minimum → fail with the required minimum, the version found or offered, the source and a concrete action. Installing runs the same installer with `FORGEL_SOURCE`/`FORGEL_REF` set to the resolved version, so the version installed is exactly the version reported. `--client-only` still queries and changes no engine, `--uninstall` installs nothing and leaves the engine in place, and leaving the shell profile alone (`FORGEL_CODE_NO_MODIFY_PATH` / `FORGEL_CODE_NO_PROFILE_EDIT`) still performs the engine part. The deterministic stand-in used by the acceptance scenarios is now `tests/stub_engine/install.sh`, a faithful copy of the engine's published installer contract (`sh install.sh`, `--resolve`, `--uninstall`, with `FORGEL_SOURCE`/`FORGEL_REF` inputs and one plain version line on stdout); it is the same script the installer itself is pointed at as a local engine source, so the scenarios exercise the real call shapes rather than an assumed interface. The installer tests were migrated to the new stub (`tests/test_install.py`, `tests/test_install_engine.py`): no scenario references the removed `STUB_ENGINE` helper or the removed `FORGEL_ENGINE_INSTALLER` variable, and every engine scenario drives the installer through `FORGEL_SOURCE`/`FORGEL_REF` and the source directory it is given. The dead stand-in `tests/stub_engine_install.py`, which modelled the nonexistent `forgel-install --source ... --available-version` / `--install VERSION` interface, was deleted; it contained no test cases (the suite still runs 379 tests). `README.md` documents the default installation as the way to obtain a working client-and-engine pair, the kept/replaced/installed outcomes and the failure message, the client-only installation, the `FORGEL_ENGINE_SOURCE` configuration with its default and how to point it elsewhere, and no longer asks the reader to supply an engine; no automated check reads documentation text and none was added. Tested with the repository gate `python3 -m unittest discover -s tests`: 379 tests, no errors, no failures (run twice, after the installer rework and after removing the dead stand-in). No probe artifacts remain in the change set: the downloaded engine copy under `.engine_probe/` was removed during the work and is not part of the change.
 
 ## Files Changed
 
 - `README.md`
 - `install.sh`
+- `tests/stub_engine/install.sh`
+- `tests/stub_engine_install.py`
 - `tests/test_install.py`
 - `tests/test_install_engine.py`
 
@@ -368,86 +375,63 @@ model call failed: model endpoint returned an empty answer
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 1
 - `["python3", "-m", "unittest", "tests.test_check_cleanup.CheckCleanupTest.test_timed_out_check_stops_its_background_process", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["grep", "-rn", "-E", "STUB_ENGINE|FORGEL_ENGINE_INSTALLER|stub_engine_install|forgel-install", "install.sh", "tests", "README.md", "CHANGELOG.md"]` → exit 0
+- `["grep", "-n", "-E", "def |STUB_ENGINE_INSTALL|FORGEL_STUB_ENGINE|FORGEL_ENGINE|stub_engine", "tests/test_install.py"]` → exit 0
+- `["git", "ls-files", "tests"]` → exit 0
+- `["grep", "-n", "-E", "^[a-z_]+\\(\\)", "install.sh"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-rn", "stub_engine_install", "."]` → exit 0
+- `["git", "log", "--oneline", "--", "tests/stub_engine_install.py"]` → exit 0
+- `["ls", "-a", "tests/stub_engine"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["grep", "-n", "-E", "FORGEL_ENGINE_SOURCE|client-only|kept|replaced|installed from", "README.md"]` → exit 0
+- `["grep", "-rn", "stub_engine_install", "tests", "install.sh"]` → exit 1
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["ls", "tests"]` → exit 0
+- `["find", "tests/engine", "-type", "f"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["grep", "-n", "-i", "engine", "README.md"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-not run
+...........................................................................................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 379 tests in 354.239s
+
+OK
+
 ```
 
 ## Actions
 
-- run: ['sh', '-c', 'find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null; python3 -m unittest discover -s tests 2>&1 | tail -60']
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['grep', '-rn', '-E', 'STUB_ENGINE|FORGEL_ENGINE_INSTALLER|stub_engine_install', 'tests', 'install.sh', 'README.md', 'CHANGELOG.md']
-- run: ['grep', '-n', '-E', 'FORGEL_ENGINE', 'install.sh']
-- read_file: README.md
-- run: ['grep', '-n', 'installer', 'install.sh']
-- run: ['grep', '-n', 'ENGINE_INSTALLER', 'install.sh']
+- run: ['sh', '-c', "git status --porcelain; echo '--- ls'; ls; echo '--- tests'; ls tests; echo '--- probe'; ls -d .engine_probe 2>/dev/null"] — inspect the current tree state before continuing
+- run: ['sh', '-c', "grep -rn -E 'STUB_ENGINE|FORGEL_ENGINE_INSTALLER|stub_engine_install|forgel-install' install.sh tests README.md CHANGELOG.md 2>/dev/null | head -50"] — locate leftover references the reviewer requires removed
+- run: ['git', 'status', '--porcelain'] — see the working tree state
+- run: ['grep', '-rn', '-E', 'STUB_ENGINE|FORGEL_ENGINE_INSTALLER|stub_engine_install|forgel-install', 'install.sh', 'tests', 'README.md', 'CHANGELOG.md'] — find leftover references the reviewer requires removed
+- read_files: 3 file(s)
+- run: ['grep', '-n', '-E', 'def |STUB_ENGINE_INSTALL|FORGEL_STUB_ENGINE|FORGEL_ENGINE|stub_engine', 'tests/test_install.py'] — map the installer test helpers and engine variables
+- read_file: tests/test_stub_contract.py
 - read_file: tests/test_install.py
-- run: ['grep', '-n', '-E', 'STUB_ENGINE_INSTALL|stub_engine_install|_engine_environment|_installer_environment', 'tests/test_install.py', 'tests/test_install_engine.py']
-- run: ['grep', '-n', '-E', 'install\\.sh|engine|Engine', 'README.md']
-- run: ['git', 'status', '--porcelain']
 - read_file: tests/test_install.py
+- run: ['git', 'ls-files', 'tests'] — list tracked test files to see whether the old stub is tracked
+- run: ['grep', '-n', '-E', '^[a-z_]+\\(\\)', 'install.sh'] — list function definitions in the installer
 - read_file: install.sh
-- read_file: tests/test_install.py
-- run: ['git', 'ls-files', 'tests']
-- run: ['grep', '-rn', 'stub_engine_install', 'tests', 'install.sh', 'README.md', 'CHANGELOG.md']
-- run: ['grep', '-n', '-E', 'stub_engine|FORGEL_STUB|ENGINE', 'tests/test_stub_contract.py']
-- read_file: tests/test_install.py
-- run: ['grep', '-n', '-E', 'FORGEL_SOURCE|FORGEL_REF|--resolve|--install|usage', '.engine_probe/forgel/forgel/install.sh']
-- read_file: install.sh
-- run: ['grep', '-n', 'FORGEL_ENGINE_INSTALLER', 'README.md', 'CHANGELOG.md', 'install.sh', 'tests/test_install.py', 'tests/test_install_engine.py']
-- read_file: README.md
-- read_file: README.md
-- read_file: README.md
-- read_file: README.md
-- read_file: README.md
-- edit_file: README.md
-- read_file: README.md
-- read_file: README.md
-- read_file: README.md
-- read_file: README.md
-- edit_file: README.md
-- read_file: README.md
-- search_files: forgel-install|FORGEL_ENGINE_INSTALLER|Engine on its own @ README.md
-- run: ['grep', '-n', '^#', 'README.md']
-- read_file: README.md
-- run: ['sed', '-n', '105,150p', 'README.md']
-- edit_file: README.md
-- run: ['sed', '-n', '110,150p', 'README.md']
-- run: ['sed', '-n', '12,60p', 'README.md']
-- run: ['grep', '-rn', 'README', 'tests']
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['git', 'status', '--porcelain']
-- read_file: .gitignore
-- run: ['python3', '-c', "import shutil, os\nshutil.rmtree('.engine_probe', ignore_errors=True)\nprint('probe removed', os.path.isdir('.engine_probe'))"]
-- run: ['sed', '-n', '58,112p', 'README.md']
-- run: ['grep', '-n', 'supply', 'README.md']
-- read_file: README.md
-- run: ['grep', '-rn', 'forgel-install', 'README.md', 'CHANGELOG.md', 'install.sh']
-- run: ['python3', '-c', "import os, shutil\nn = 0\nfor root, dirs, files in os.walk('.'):\n    for d in list(dirs):\n        if d == '__pycache__':\n            shutil.rmtree(os.path.join(root, d), ignore_errors=True)\n            dirs.remove(d)\n            n += 1\nprint('removed', n)"]
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['sed', '-n', '112,152p', 'README.md']
-- run: ['sed', '-n', '130,152p', 'README.md']
-- run: ['grep', '-n', '-E', 'otherwise supply an|own install above|the way to obtain a supported one', 'README.md']
-- edit_file: README.md
-- run: ['sed', '-n', '148,205p', 'README.md']
-- run: ['grep', '-rn', '-E', 'FORGEL_ENGINE_INSTALLER|forgel-install|supply an engine', 'README.md', 'install.sh', 'tests', 'CHANGELOG.md']
-- run: ['git', 'log', '--oneline', '-3', '--', 'tests/stub_engine_install.py']
-- read_file: tests/stub_engine/install.sh
-- run: ['grep', '-n', '-E', 'FORGEL_ENGINE_INSTALLER|forgel-install', 'README.md', 'install.sh', 'tests/test_install.py', 'tests/test_install_engine.py']
-- run: ['grep', '-n', 'FORGEL_ENGINE', 'tests/test_install.py']
-- run: ['grep', '-n', 'FORGEL_ENGINE', 'tests/test_install.py']
-- read_file: tests/test_install.py
-- run: ['grep', '-rn', 'FORGEL_ENGINE_INSTALLER', 'README.md', 'install.sh', 'tests', 'CHANGELOG.md']
-- run: ['grep', '-c', 'FORGEL_ENGINE_INSTALLER', 'tests/test_install.py']
-- run: ['python3', '-c', 'import pathlib; p=pathlib.Path(\'tests/test_install.py\'); t=p.read_text(); old=\'        "FORGEL_ENGINE_INSTALLER",\\n\'; print(t.count(old)); p.write_text(t.replace(old,\'\')); print(\'FORGEL_ENGINE_INSTALLER\' in p.read_text())']
-- read_file: tests/test_install.py
-- edit_file: tests/test_install.py
-- run: ['grep', '-rn', 'FORGEL_ENGINE_INSTALLER', 'README.md', 'install.sh', 'tests', 'CHANGELOG.md']
-- run: ['python3', '-c', "import os, shutil\nn = 0\nfor root, dirs, files in os.walk('.'):\n    for d in list(dirs):\n        if d == '__pycache__':\n            shutil.rmtree(os.path.join(root, d), ignore_errors=True)\n            dirs.remove(d)\n            n += 1\nprint('removed', n)"]
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['python3', '-m', 'unittest', 'tests.test_check_cleanup.CheckCleanupTest.test_timed_out_check_stops_its_background_process', '-v']
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the full repository test gate
+- run: ['grep', '-rn', 'stub_engine_install', '.'] — check remaining references to the obsolete stub
+- run: ['git', 'log', '--oneline', '--', 'tests/stub_engine_install.py'] — check when the obsolete stub was added
+- run: ['ls', '-a', 'tests/stub_engine'] — list all files of the faithful stub
+- run: ['git', 'status', '--porcelain'] — review the final change set
+- run: ['grep', '-n', '-E', 'FORGEL_ENGINE_SOURCE|client-only|kept|replaced|installed from', 'README.md'] — confirm README documents the combined install
+- delete_file: tests/stub_engine_install.py — dead stand-in for an installer interface the engine does not publish; nothing references it
+- run: ['grep', '-rn', 'stub_engine_install', 'tests', 'install.sh'] — verify no leftover reference to the deleted module
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — re-run the full gate after removing the dead stub
+- run: ['ls', 'tests'] — list test files present on disk
+- run: ['find', 'tests/engine', '-type', 'f'] — inspect the stray tests/engine directory
+- run: ['git', 'status', '--porcelain'] — final change-set review
+- read_file: CHANGELOG.md
+- run: ['grep', '-n', '-i', 'engine', 'README.md'] — scan README engine statements
+- run: ['git', 'diff', '--stat'] — summarize the changed files
