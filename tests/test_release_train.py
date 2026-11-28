@@ -23,6 +23,7 @@ from forgel.release_train import (
     INITIAL_VERSION,
     UNRESOLVED_RELEASE_DETAIL,
     _audit_client,
+    _route_findings,
     attach_blocked_release,
     discover_base,
     eligible_pending_task,
@@ -895,6 +896,91 @@ class ReleaseTrainTest(unittest.TestCase):
         ]
         self.assertEqual(len(gap_tasks), 1)
         self.assertEqual(gap_tasks[0]["requirements"], [behavior])
+
+    def test_findings_for_one_task_are_merged_into_one_rework(self) -> None:
+        release, task = self._release()
+        audit = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "Two findings on the same task.",
+                "findings": [
+                    {
+                        "kind": "code_defect",
+                        "severity": "critical",
+                        "repo_id": "web",
+                        "task_id": task["id"],
+                        "issue": "The widget renders the previous value",
+                        "evidence": "widget.py line 12 reads the cache",
+                    },
+                    {
+                        "kind": "process_defect",
+                        "severity": "major",
+                        "repo_id": "web",
+                        "task_id": task["id"],
+                        "issue": "The acceptance is proven only against a "
+                        "stand-in",
+                        "evidence": "tests/stub_widget.py",
+                    },
+                ],
+            }
+        )
+        client = ScriptedModelClient([audit])
+
+        process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            client,
+            log=lambda _m: None,
+        )
+
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        feedback = " ".join(stored["result"].get("feedback") or [])
+        self.assertIn("widget.py line 12 reads the cache", feedback)
+        self.assertIn("tests/stub_widget.py", feedback)
+        self.assertNotIn(
+            "controller_retry", list_releases(self.layout)[0]
+        )
+
+    def test_a_finding_on_a_cancelled_task_becomes_a_new_task(self) -> None:
+        release, task = self._release()
+        update_task(self.layout, task["id"], status="cancelled")
+        finding = {
+            "kind": "code_defect",
+            "severity": "critical",
+            "repo_id": "web",
+            "task_id": task["id"],
+            "issue": "The widget renders the previous value",
+            "behavior": "The widget shows the current value.",
+        }
+
+        changed = _route_findings(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            release,
+            [finding],
+            ScriptedModelClient([]),
+            lambda _m: None,
+        )
+
+        self.assertTrue(changed)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "cancelled")
+        gap_tasks = [
+            item
+            for item in release_tasks(self.layout, str(release["id"]))
+            if str(item.get("title") or "").startswith("Release audit:")
+        ]
+        self.assertEqual(len(gap_tasks), 1)
+        self.assertEqual(
+            gap_tasks[0]["requirements"], [finding["behavior"]]
+        )
 
     def test_an_untyped_finding_is_queued_as_a_gap(self) -> None:
         release, _task = self._release()

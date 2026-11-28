@@ -1118,6 +1118,7 @@ def audit_release(
         release["status"] = "running"
         release["detail"] = ""
         release["next_at"] = ""
+        release.pop("controller_retry", None)
         _clear_release_error(release)
         save_release(layout, release)
         return False
@@ -1155,9 +1156,17 @@ def _defect_task(
     *,
     allow_repo_fallback: bool = True,
 ) -> str:
-    """The release task that owns a code defect, when the evidence names one."""
+    """The release task that owns a code defect, when the evidence names one.
 
-    items = release_tasks(layout, str(release["id"]))
+    A cancelled task cannot be returned to implementation: its document is
+    not accepted for work. Such a finding becomes a new task instead.
+    """
+
+    items = [
+        task
+        for task in release_tasks(layout, str(release["id"]))
+        if str(task.get("status") or "") != "cancelled"
+    ]
     ids = {str(task.get("id")) for task in items}
     named = str(finding.get("task_id") or "").strip()
     if named in ids:
@@ -1270,17 +1279,23 @@ def _route_findings(
     """
 
     gaps: list[dict[str, Any]] = []
-    defects: list[dict[str, Any]] = []
+    defects: dict[str, list[str]] = {}
     for finding in findings:
         kind = str(finding.get("kind") or "").strip().lower()
-        if kind == "code_defect" and _defect_task(
-            layout, release, finding
-        ):
-            defects.append(finding)
-        elif kind == "process_defect" and _defect_task(
-            layout, release, finding, allow_repo_fallback=False
-        ):
-            defects.append(finding)
+        if kind == "code_defect":
+            task_id = _defect_task(layout, release, finding)
+        elif kind == "process_defect":
+            task_id = _defect_task(
+                layout, release, finding, allow_repo_fallback=False
+            )
+        else:
+            task_id = ""
+        if task_id:
+            # Every finding for one task goes back in a single rework, so a
+            # later finding never replaces an earlier one's feedback.
+            defects.setdefault(task_id, []).extend(
+                _defect_feedback(finding)
+            )
         else:
             gaps.append(finding)
     items = release_tasks(layout, str(release["id"]))
@@ -1296,25 +1311,14 @@ def _route_findings(
     if defects:
         from . import runtime_ops
 
-        for finding in defects:
-            task_id = _defect_task(layout, release, finding)
-            if not task_id:
-                changed = (
-                    _queue_gap_task(
-                        layout, release, items, finding, existing, log
-                    )
-                    or changed
-                )
-                continue
+        for task_id, feedback in defects.items():
+            merged = list(dict.fromkeys(feedback))
             runtime_ops.run_operation(
                 settings,
                 ledger,
                 project,
                 "task_rework",
-                {
-                    "task_id": task_id,
-                    "feedback": _defect_feedback(finding),
-                },
+                {"task_id": task_id, "feedback": merged},
                 client,
                 log,
             )
