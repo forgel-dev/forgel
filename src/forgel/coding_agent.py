@@ -673,6 +673,19 @@ def _cap(text: str, limit: int = MAX_OBSERVATION) -> str:
     )
 
 
+def _cap_output(text: str, limit: int = 8_000, tail: int = 4_000) -> str:
+    """Keep both ends of a command output: the failure summary is at the end."""
+
+    if len(text) <= limit:
+        return text
+    tail = min(tail, limit // 2)
+    return (
+        text[: limit - tail]
+        + "\n... [middle truncated] ...\n"
+        + text[-tail:]
+    )
+
+
 def _prompt_observation(kind: str, observation: str) -> str:
     """Bound model input while preserving the full observation in the transcript."""
 
@@ -2073,17 +2086,18 @@ class CodingAgent:
             for entry in transcript
             if int(entry.get("step") or 0) >= attempt_start_step
         ]
-        recent_entries = [
+        attempt_history = [
             {
                 "step": entry.get("step"),
                 "action": entry.get("action"),
                 "target": entry.get("target"),
-                "observation": _cap(
-                    str(entry.get("observation") or ""), 1_200
+                "observation": _cap_output(
+                    str(entry.get("observation") or ""), 1_600, 1_000
                 ),
             }
-            for entry in current[-20:]
+            for entry in current
         ]
+        recent_entries = attempt_history[-20:]
         last_failing: dict[str, Any] = {}
         for entry in reversed(current):
             observation = str(entry.get("observation") or "")
@@ -2095,7 +2109,7 @@ class CodingAgent:
             ):
                 last_failing = {
                     "command": entry.get("target"),
-                    "output": _cap(observation, 4_000),
+                    "output": _cap_output(observation, 12_000, 9_000),
                 }
                 break
         state_path = layout.artifact(
@@ -2161,6 +2175,7 @@ class CodingAgent:
                 "diff": _cap(git_ops.working_diff(repo), 30_000),
             },
             "recent_transcript": recent_entries,
+            "attempt_history": attempt_history,
             "state": _cap(state_text, 8_000),
             "limits": {**limits.LIMITS, **limits.load(layout)},
         }

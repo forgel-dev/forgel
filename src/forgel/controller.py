@@ -424,6 +424,20 @@ def _task_items(
                         audit,
                     )
                 )
+            plan = _read(
+                layout.artifact(
+                    f"docs/program/releases/{release_id}/plan.md"
+                )
+            )
+            if plan:
+                items.append(
+                    Item(
+                        f"release_plan{suffix}",
+                        f"the task's release plan and task statuses: "
+                        f"{release_id}",
+                        plan,
+                    )
+                )
         try:
             from .task_review import task_diff, _commit_series
 
@@ -585,6 +599,25 @@ def _read_only_command(value: Any) -> list[str]:
         ):
             raise ValueError("python is only allowed to run the tests")
         return command
+    if executable in {"sh", "bash", "dash", "zsh"}:
+        if "-c" in command[1:] or "-n" not in command[1:]:
+            raise ValueError(
+                "a shell may only syntax-check a repository script"
+            )
+        scripts = [
+            item
+            for item in command[1:]
+            if item.endswith(".sh") and not item.startswith("-")
+        ]
+        if not scripts:
+            raise ValueError(
+                "a shell may only syntax-check a repository script"
+            )
+        for item in scripts:
+            path = Path(item)
+            if path.is_absolute() or ".." in path.parts:
+                raise ValueError("the script must stay in the repository")
+        return command
     if executable == "find":
         if any(item in FIND_WRITE_FLAGS for item in command[1:]):
             raise ValueError("find may only inspect")
@@ -608,8 +641,19 @@ def _controller_repo(
         return None
 
 
-def _cap_observation(text: str, limit: int = 16_000) -> str:
-    return text if len(text) <= limit else text[:limit] + "\n... [truncated]"
+def _cap_observation(
+    text: str, limit: int = 16_000, tail: int = 8_000
+) -> str:
+    """Keep both ends: a test summary lives at the end, not the start."""
+
+    if len(text) <= limit:
+        return text
+    tail = min(tail, limit // 2)
+    return (
+        text[: limit - tail]
+        + "\n... [middle truncated] ...\n"
+        + text[-tail:]
+    )
 
 
 def _tool_observation(
@@ -734,6 +778,15 @@ def _window(
                 "environment",
                 "the environment contract",
                 render_environment(environment),
+            )
+        )
+    repositories = manifest_entries(layout)
+    if repositories:
+        items.append(
+            Item(
+                "repositories",
+                "the project repositories and their ids",
+                json.dumps(repositories, ensure_ascii=False, indent=1),
             )
         )
     instructions = instruction_context(layout)

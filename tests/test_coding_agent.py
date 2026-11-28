@@ -279,6 +279,7 @@ class CodingAgentTest(unittest.TestCase):
             self.assertIn("workspace", prompt)
             self.assertIn("last_failing", prompt)
             self.assertIn("recent_transcript", prompt)
+            self.assertIn("attempt_history", prompt)
 
     def test_a_progress_checkpoint_hands_the_attempt_over(self) -> None:
         with patch("forgel.coding_agent.STEP_CHECKPOINT", 1):
@@ -315,6 +316,14 @@ class CodingAgentTest(unittest.TestCase):
         self.assertIn("You are the coding agent.", prompt)
         self.assertIn("Control handoffs:", prompt)
         self.assertIn("you hand control to qa", prompt)
+
+    def test_output_caps_keep_the_failure_summary(self) -> None:
+        from forgel.coding_agent import _cap_output
+
+        text = "HEAD" + ("x" * 200) + "TAIL-SUMMARY"
+        capped = _cap_output(text, 60, 30)
+        self.assertIn("TAIL-SUMMARY", capped)
+        self.assertIn("HEAD", capped)
 
     def test_search_reads_a_nested_repository(self) -> None:
         agent = CodingAgent(

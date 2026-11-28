@@ -261,11 +261,16 @@ class ControllerTest(unittest.TestCase):
             _read_only_command(["python", "-m", "unittest"]),
             ["python", "-m", "unittest"],
         )
+        self.assertEqual(
+            _read_only_command(["sh", "-n", "install.sh"]),
+            ["sh", "-n", "install.sh"],
+        )
         for command in (
             ["git", "commit", "-m", "x"],
             ["rm", "-rf", "x"],
             ["find", ".", "-delete"],
             ["sh", "-c", "echo x"],
+            ["sh", "install.sh"],
         ):
             with self.assertRaises(ValueError):
                 _read_only_command(command)
@@ -294,6 +299,12 @@ class ControllerTest(unittest.TestCase):
                 "docs/program/releases/rel-1/release.json"
             ),
             '{"marker": "RELEASE-MARKER"}',
+        )
+        write_text(
+            self.layout.artifact(
+                "docs/program/releases/rel-1/plan.md"
+            ),
+            "PLAN-MARKER\n",
         )
         write_text(
             self.layout.artifact(
@@ -329,6 +340,7 @@ class ControllerTest(unittest.TestCase):
         self.assertIn("STATE-MARKER", prompt)
         self.assertIn("TRACE-MARKER", prompt)
         self.assertIn("RELEASE-MARKER", prompt)
+        self.assertIn("PLAN-MARKER", prompt)
 
     def test_a_non_json_answer_is_rejected(self) -> None:
         with self.assertRaises(ControllerError):
