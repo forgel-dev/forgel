@@ -131,6 +131,37 @@ class ModelRetryTest(unittest.TestCase):
                 client.complete([ModelMessage("user", "hi")])
         self.assertEqual(len(calls), 1)
 
+    def test_an_empty_answer_is_retried(self) -> None:
+        calls: list[int] = []
+
+        def opener(_request, timeout=None):
+            calls.append(1)
+            if len(calls) == 1:
+                return _Response(_body(""))
+            return _Response(_body())
+
+        client = self._client(opener)
+        with patch("forgel.model.time.sleep"):
+            answer = client.complete([ModelMessage("user", "hi")])
+        self.assertEqual(answer, "ok")
+        self.assertEqual(len(calls), 2)
+
+    def test_repeated_empty_answers_become_infrastructure_error(
+        self,
+    ) -> None:
+        calls: list[int] = []
+
+        def opener(_request, timeout=None):
+            calls.append(1)
+            return _Response(_body(""))
+
+        client = self._client(opener, retries=2)
+        with patch("forgel.model.time.sleep"):
+            with self.assertRaises(ModelError) as raised:
+                client.complete([ModelMessage("user", "hi")])
+        self.assertIn("empty answer", str(raised.exception))
+        self.assertEqual(len(calls), 3)
+
     def test_an_incomplete_read_is_retried(self) -> None:
         calls: list[int] = []
 

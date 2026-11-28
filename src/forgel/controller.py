@@ -73,6 +73,10 @@ not follow a fixed retry ladder.
 Operations:
 - continue: the current attempt is healthy; let it go on from the same place
   and check again at its next checkpoint. The task keeps its status;
+- finish: the work is complete; stop the current attempt, run its final test
+  gate and hand the task to QA and review. Use it at a progress checkpoint
+  when the change set meets the acceptance criteria and the repository gate
+  passes; do not keep working on a finished task;
 - retry: run the same work again unchanged;
 - task_retry: queue the task again unchanged;
 - task_restart: rewrite the specification from the task request and run it
@@ -869,15 +873,19 @@ def _window(
 STAGE_NOTES: dict[str, str] = {
     "task_progress": (
         "This is a progress checkpoint, not a failure. The task is still "
-        "running and has produced work. Choose continue to let the same "
-        "attempt go on from the same place; the runtime asks again after "
-        "the same number of steps. Choose another operation only when the "
-        "current approach cannot produce the result: task_retry (same work "
-        "again), task_restart (rewrite the specification and start over), "
-        "task_respec (rewrite the requirements for the issue, then run), "
-        "task_rework (same specification, concrete feedback), task_cancel, "
-        "set_limit, block, ask_user, or stop. The task keeps its status "
-        "unless your operation changes it."
+        "running and has produced work. If the change set meets the "
+        "acceptance criteria and the repository test gate passes, choose "
+        "finish: the attempt stops, its final test gate runs and the task "
+        "goes to QA and review; do not keep a finished task running. "
+        "Choose continue only while the attempt still has real work left; "
+        "the runtime asks again after the same number of steps. Choose "
+        "another operation only when the current approach cannot produce "
+        "the result: task_retry (same work again), task_restart (rewrite "
+        "the specification and start over), task_respec (rewrite the "
+        "requirements for the issue, then run), task_rework (same "
+        "specification, concrete feedback), task_cancel, set_limit, block, "
+        "ask_user, or stop. The task keeps its status unless your "
+        "operation changes it."
     ),
 }
 

@@ -34,6 +34,30 @@ class ModelError(RuntimeError):
     """The model endpoint is not configured or returned an invalid answer."""
 
 
+def _answer_content(body: Mapping[str, Any]) -> str | None:
+    """The text of the first answer, or ``None`` for an empty answer."""
+
+    choices = body.get("choices")
+    if not isinstance(choices, list) or not choices:
+        return None
+    message = choices[0]
+    if not isinstance(message, Mapping):
+        return None
+    message = message.get("message")
+    if not isinstance(message, Mapping):
+        return None
+    content = message.get("content")
+    if isinstance(content, list):
+        content = "".join(
+            str(part.get("text", ""))
+            for part in content
+            if isinstance(part, dict)
+        )
+    if not isinstance(content, str) or not content.strip():
+        return None
+    return content
+
+
 @dataclass(frozen=True)
 class ModelMessage:
     role: str
@@ -127,7 +151,6 @@ class OpenAICompatibleClient:
                     request, timeout=self.config.timeout
                 ) as response:
                     body = json.loads(response.read().decode("utf-8"))
-                break
             except urllib.error.HTTPError as exc:
                 if exc.code in {429, 500, 502, 503, 504} and (
                     attempt < attempts
@@ -177,27 +200,28 @@ class OpenAICompatibleClient:
                 raise ModelError(
                     "model endpoint returned an unreadable body"
                 ) from exc
+            if not isinstance(body, dict):
+                if attempt < attempts:
+                    self._retry_sleep(attempt)
+                    continue
+                raise ModelError(
+                    "model endpoint returned an unexpected response"
+                )
+            usage = body.get("usage")
+            if isinstance(usage, dict):
+                self.last_usage = usage
+            content = _answer_content(body)
+            if content is not None:
+                return content
+            # An empty answer is a transient provider failure, not a product
+            # defect: ask again the same way as a dropped response.
+            if attempt < attempts:
+                self._retry_sleep(attempt)
+                continue
+            raise ModelError("model endpoint returned an empty answer")
         if body is None:
             raise ModelError("model request failed")
-        if not isinstance(body, dict):
-            raise ModelError("model endpoint returned an unexpected response")
-        usage = body.get("usage")
-        if isinstance(usage, dict):
-            self.last_usage = usage
-        choices = body.get("choices")
-        if not isinstance(choices, list) or not choices:
-            raise ModelError("model endpoint returned no choices")
-        message = choices[0].get("message", {})
-        content = message.get("content")
-        if isinstance(content, list):
-            content = "".join(
-                str(part.get("text", ""))
-                for part in content
-                if isinstance(part, dict)
-            )
-        if not isinstance(content, str) or not content.strip():
-            raise ModelError("model endpoint returned an empty answer")
-        return content
+        raise ModelError("model endpoint returned an empty answer")
 
     def _retry_sleep(self, attempt: int) -> None:
         backoff = self.config.retry_backoff or (1.0,)

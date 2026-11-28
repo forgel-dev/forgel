@@ -269,6 +269,12 @@ class ControllerTest(unittest.TestCase):
             self.assertIn(task_action(operation), TASK_ACTIONS)
             self.assertIn(release_action(operation), RELEASE_ACTIONS)
 
+    def test_finish_is_a_progress_operation(self) -> None:
+        from forgel.controller import STAGE_NOTES
+
+        self.assertIn("finish", OPERATIONS)
+        self.assertIn("finish", STAGE_NOTES["task_progress"])
+
     def test_the_controller_can_inspect_a_file(self) -> None:
         client = ScriptedModelClient(
             [

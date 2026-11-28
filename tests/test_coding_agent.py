@@ -282,6 +282,35 @@ class CodingAgentTest(unittest.TestCase):
             self.assertIn("recent_transcript", prompt)
             self.assertIn("attempt_history", prompt)
 
+    def test_a_progress_checkpoint_can_finish_the_task(self) -> None:
+        task = create_task(
+            self.layout,
+            "Finish demo",
+            ["Do the work"],
+            ["It is done"],
+            repo_id="main",
+        )
+        with patch("forgel.coding_agent.STEP_CHECKPOINT", 1):
+            client = ScriptedModelClient(
+                [
+                    json.dumps(
+                        {
+                            "operation": "finish",
+                            "reason": "the tests pass",
+                        }
+                    )
+                ]
+            )
+            result = CodingAgent(
+                self.settings, self.ledger, client
+            ).run(self.project, task, log=lambda _message: None)
+        self.assertEqual(result.status, "done", result.summary)
+        self.assertIn("the tests pass", result.summary)
+        self.assertEqual(len(client.requests), 1)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "done")
+
     def test_a_progress_checkpoint_hands_the_attempt_over(self) -> None:
         with patch("forgel.coding_agent.STEP_CHECKPOINT", 1):
             task = self._task()

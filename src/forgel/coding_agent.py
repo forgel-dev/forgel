@@ -436,7 +436,12 @@ Rules:
   egress; if it is disabled, say so and let the environment contract's image
   or setup install the dependency instead of faking it.
 - Write tests for the requirements and run them. Call done only after the
-  tests pass and the requirements are implemented.
+  tests pass and the requirements are implemented. The repository test gate
+  passing is the evidence that the change works: once the acceptance is met
+  and the gate passes, call done with the summary and files instead of
+  re-reading the same files, re-running the same suite, or polishing
+  documentation beyond the specification. A finish decision from the
+  controlling agent ends the attempt the same way.
 - Leave done.test_command empty by default. Set it only when the task's tests
   are not covered by the repository test gate; the runtime runs the repository
   test commands first, then this command.
@@ -1732,6 +1737,23 @@ class CodingAgent:
                             f"[agent] {task['id']}: progress checkpoint: "
                             "limit raised; continue"
                         )
+                    elif decision.operation == "finish":
+                        # The controller judges the work complete; the coder
+                        # did not return done by itself. The runtime finishes
+                        # the task from the working tree: final test gate,
+                        # report, commit, then QA and review.
+                        status = "done"
+                        summary = (
+                            "Finished at the progress checkpoint by the "
+                            "controlling agent: "
+                            + (
+                                decision.reason
+                                or decision.summary
+                                or "the work meets the task."
+                            )
+                        )
+                        terminal = True
+                        break
                     else:
                         control = {
                             "operation": decision.operation,
@@ -1817,71 +1839,15 @@ class CodingAgent:
                     )
                     if kind == "done":
                         status = "done"
-                        summary = (
-                            str(action.get("summary", "")).strip()
-                            or "agent reported done"
+                        summary = self._apply_done(
+                            action,
+                            layout,
+                            task,
+                            assumptions,
+                            reported_files,
+                            test_removals,
+                            spec_issues,
                         )
-                        for item in action.get("assumptions", []):
-                            value = str(item).strip()
-                            if value and value not in assumptions:
-                                assumptions.append(value)
-                        for item in action.get("files", []):
-                            value = str(item).strip()
-                            if value and value not in reported_files:
-                                reported_files.append(value)
-                        for item in action.get("test_removals", []):
-                            if not isinstance(item, dict):
-                                continue
-                            test = str(item.get("test", "")).strip()
-                            reason = (
-                                str(item.get("reason", "")).strip().lower()
-                            )
-                            replacement = str(
-                                item.get("replacement", "")
-                            ).strip()
-                            if (
-                                test
-                                and reason in {"removed", "replaced", "wrong"}
-                            ):
-                                test_removals.append(
-                                    {
-                                        "test": test,
-                                        "reason": reason,
-                                        "replacement": replacement,
-                                    }
-                                )
-                        for item in action.get("spec_issues", []):
-                            if not isinstance(item, dict):
-                                continue
-                            problem = str(
-                                item.get("problem", "")
-                            ).strip()
-                            if not problem:
-                                continue
-                            spec_issues.append(
-                                {
-                                    "requirement": str(
-                                        item.get("requirement", "")
-                                    ).strip(),
-                                    "problem": problem,
-                                    "proposal": str(
-                                        item.get("proposal", "")
-                                    ).strip(),
-                                }
-                            )
-                        reported_command = action.get("test_command")
-                        if isinstance(reported_command, list):
-                            values = [
-                                str(item)
-                                for item in reported_command
-                                if str(item).strip()
-                            ]
-                            task["test_command"] = values
-                            tasks.update_task(
-                                layout,
-                                str(task["id"]),
-                                test_command=values,
-                            )
                         terminal = True
                         break
                     if kind == "fail":
@@ -2074,6 +2040,74 @@ class CodingAgent:
             spec_issues,
             control,
         )
+
+    def _apply_done(
+        self,
+        action: Mapping[str, Any],
+        layout: ProjectLayout,
+        task: dict[str, Any],
+        assumptions: list[str],
+        reported_files: list[str],
+        test_removals: list[dict[str, str]],
+        spec_issues: list[dict[str, str]],
+    ) -> str:
+        """Apply the metadata of one done action and return its summary."""
+
+        summary = (
+            str(action.get("summary", "")).strip()
+            or "agent reported done"
+        )
+        for item in action.get("assumptions", []):
+            value = str(item).strip()
+            if value and value not in assumptions:
+                assumptions.append(value)
+        for item in action.get("files", []):
+            value = str(item).strip()
+            if value and value not in reported_files:
+                reported_files.append(value)
+        for item in action.get("test_removals", []):
+            if not isinstance(item, dict):
+                continue
+            test = str(item.get("test", "")).strip()
+            reason = str(item.get("reason", "")).strip().lower()
+            replacement = str(item.get("replacement", "")).strip()
+            if test and reason in {"removed", "replaced", "wrong"}:
+                test_removals.append(
+                    {
+                        "test": test,
+                        "reason": reason,
+                        "replacement": replacement,
+                    }
+                )
+        for item in action.get("spec_issues", []):
+            if not isinstance(item, dict):
+                continue
+            problem = str(item.get("problem", "")).strip()
+            if not problem:
+                continue
+            spec_issues.append(
+                {
+                    "requirement": str(
+                        item.get("requirement", "")
+                    ).strip(),
+                    "problem": problem,
+                    "proposal": str(item.get("proposal", "")).strip(),
+                }
+            )
+        reported_command = action.get("test_command")
+        if isinstance(reported_command, list):
+            values = [
+                str(item)
+                for item in reported_command
+                if str(item).strip()
+            ]
+            task["test_command"] = values
+            tasks.update_task(
+                layout,
+                str(task["id"]),
+                test_command=values,
+            )
+        return summary
 
     def _progress_checkpoint(
         self,
