@@ -1,3 +1,7 @@
+<!-- forgel:cancelled -->
+
+> **Cancelled.** This task was cancelled. The runtime does not accept this requirements document for work.
+
 # Task Spec: Release audit: The combined installer invokes `"$ENGINE_INSTALLER" --source ... --available-ver
 
 ## Document Information

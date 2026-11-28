@@ -22,9 +22,12 @@
   "order": 0,
   "external_dependencies": [],
   "language": "",
-  "status": "pending",
+  "status": "cancelled",
   "created_at": "2026-11-28T08:50:12+00:00",
   "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "finished_at": "2026-11-28T12:35:35+00:00",
+  "result": {
+    "summary": "cancelled by the user",
+    "cancelled_at": "2026-11-28T12:35:35+00:00"
+  }
 }

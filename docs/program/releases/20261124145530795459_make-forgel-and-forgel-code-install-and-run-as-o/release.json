@@ -49,9 +49,9 @@
     }
   },
   "audit": {
-    "rounds": 1,
-    "verdict": "fail",
-    "summary": "The release cannot be published as a working pair. The Forgel Code installer assumes an engine-installer command and version-report shape that the engine repository does not provide: it calls `forgel-install --source ... --available-version/--install`, while the engine ships `install.sh` with `--resolve`/`--uninstall` and environment-based inputs. It also reads an installed engine through `forgel --version --json` with a nested `engine.version`, while the documented engine report is `forgel version --json` with a top-level `version`. The combined-install tests use a stub that mirrors the incorrect contract, so the release's central acceptance criterion is not verified. Additionally, the main repository diff contains unreviewed product-code changes outside any listed task.",
+    "rounds": 0,
+    "verdict": "",
+    "summary": "The release does not deliver its headline behaviour. The Forgel Code combined installer's engine phase calls a `forgel-install` command with `--source/--available-version/--install` flags that the engine repository does not provide — the `main` repo ships `sh install.sh` with only `--resolve`/`--uninstall` and `FORGEL_SOURCE`/`FORGEL_REF` environment inputs, and no `forgel-install` executable — so the documented default one-command install cannot obtain an engine and the pair is not installed. The combined-install tests and acceptance pass only against `tests/stub_engine_install.py`, which fabricates that interface; no test exercises the real engine installer, and the audit-remediation task that identified this (`20261128085012_release-audit-the-combined-installer-inv`) was cancelled without an implementation. The client README likewise advertises the nonexistent engine installer route. Separately, the `main` repository change set carries substantial product-code changes that no task attributes or review covers. The minimum-version declaration, the startup confirmation in one-shot and interactive paths, and the engine-version report appear sound; the installer contract mismatch is the blocking defect.",
     "report": "docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/audit.md",
     "task_ids": [
       "20261124152248_add-the-combined-engine-and-client-insta",
@@ -60,36 +60,59 @@
       "20261124152248_declare-the-minimum-supported-engine-ver",
       "20261124152248_document-the-combined-install-and-minimu",
       "20261124152248_document-the-engine-installer-and-versio",
-      "20261124152248_emit-a-machine-readable-engine-version"
+      "20261124152248_emit-a-machine-readable-engine-version",
+      "20261128085012_release-audit-engine-present-version-run",
+      "20261128085012_release-audit-the-combined-install-tests",
+      "20261128085012_release-audit-the-combined-installer-inv",
+      "20261128085012_release-audit-the-main-repository-diff-c"
     ],
-    "at": "2026-11-28T08:49:26+00:00",
+    "at": "2026-11-28T12:37:26+00:00",
     "errors": 0,
     "findings": [
       {
+        "kind": "code_defect",
         "severity": "critical",
         "repo_id": "code",
-        "issue": "The combined installer invokes `\"$ENGINE_INSTALLER\" --source ... --available-version` and `--install VERSION`, defaulting to `forgel-install` on PATH. The engine repository ships `install.sh` with `--resolve` and `--uninstall` and takes source/ref through `FORGEL_SOURCE`/`FORGEL_REF`; it does not provide a `forgel-install` command or those flags. A clean default Forgel Code install therefore fails in the engine phase and cannot produce the promised working pair.",
-        "suggestion": "Define one cross-repository installer contract and implement both sides: either add an installed `forgel-install` command with `--source`, `--available-version`, and `--install VERSION` to the engine, or make Forgel Code invoke the engine's actual `install.sh`/documented command with `FORGEL_SOURCE`/`FORGEL_REF` and `--resolve`. Update both READMEs and add a cross-repository end-to-end test."
+        "issue": "The combined installer delegates the engine phase to a `forgel-install` command and `--source/--available-version/--install` flags that the engine repository never provides, so the default one-command install cannot obtain an engine.",
+        "behavior": "",
+        "task_id": "20261124152248_add-the-combined-engine-and-client-insta",
+        "evidence": "code repo `forgel_code/install.sh`: `ENGINE_INSTALLER=${FORGEL_ENGINE_INSTALLER:-forgel-install}`, `engine_available_version()` runs `\"$ENGINE_INSTALLER\" --source \"$ENGINE_SOURCE\" --available-version`, and `engine_install()` runs `\"$ENGINE_INSTALLER\" --source \"$ENGINE_SOURCE\" --install \"$1\"`. The `main` repo's `install.sh` and its `README.md`/`docs/install.md` expose only `sh install.sh`, `sh install.sh --resolve`, `sh install.sh --uninstall`, reading `FORGEL_SOURCE`/`FORGEL_REF`, and install a `forgel` launcher — there is no `forgel-install` command and no `--source/--available-version/--install` flags. On a clean machine the client's `engine_available_version` therefore fails, the run aborts the engine phase, and it reports failure instead of installing the pair — yet `tests/test_install_engine.py` passes only because `tests/stub_engine_install.py` invents that contract. The remediation task `20261128085012_release-audit-the-combined-installer-inv`, which identified this cross-repository mismatch, was cancelled with no files changed.",
+        "suggestion": "Make the combined run obtain and query the engine through the engine's actual published installer and its resolve mode, so a clean machine's default install leaves both a working client and a supported engine."
       },
       {
+        "kind": "requirement_gap",
         "severity": "major",
         "repo_id": "code",
-        "issue": "`engine_present_version` runs `forgel --version --json` and reads `payload[\"engine\"][\"version\"]`. The engine's documented report is `forgel version --json`, whose single JSON object carries the version at top-level `version`. A real installed engine is therefore treated as absent or unreadable; the installer can install an offered version that is equal to or older than the present engine, defeating idempotency and possibly downgrading an existing engine.",
-        "suggestion": "Invoke the documented `version --json` command and parse the top-level `version` (or accept both documented shapes). Add a test using the engine's real reported JSON shape so an installed engine is correctly kept."
+        "issue": "The client README documents `forgel-install --source … --install <version>` and `--available-version` as the engine's own installer, an engine installation route the engine does not provide.",
+        "behavior": "A user who follows the documented engine install, or the documented default combined install, cannot obtain the engine: the page names an install command and an `FORGEL_ENGINE_INSTALLER` default (`forgel-install`) that do not exist, while the engine's published route is its single installer with a version-resolution mode and the inputs it reads.",
+        "task_id": "",
+        "evidence": "code repo `README.md` section `### The engine on its own` shows `forgel-install --source https://github.com/forgel-dev/forgel --install <version>` and the `Engine source` table defaults `FORGEL_ENGINE_INSTALLER` to `forgel-install` on `PATH`; the main repo `README.md`/`docs/install.md` document only `sh install.sh`, `sh install.sh --resolve`, `sh install.sh --uninstall`.",
+        "suggestion": "Present the engine's actual installation route — its single installer command, its version-resolution mode, and the source/reference/interpreter inputs it reads — and align the engine installer and engine source defaults with what the engine publishes."
       },
       {
-        "severity": "major",
-        "repo_id": "code",
-        "issue": "The combined-install tests use `tests/stub_engine_install.py`, which encodes the same assumed `forgel-install` interface and nested engine JSON. No test runs the actual engine installer or the actual engine version report, so the release's required one-command pair and idempotent keep/replace behavior are not verified against the other repository.",
-        "suggestion": "Add an integration test that executes the real engine `install.sh`/`forgel version --json` contract, or generate and validate the stub against that contract. Update the tests so they fail on the current contract mismatch."
-      },
-      {
+        "kind": "process_defect",
         "severity": "major",
         "repo_id": "main",
-        "issue": "The main repository diff contains changes to `src/forgel/daemon.py` and `tests/test_daemon.py` that are not listed in any task's `files_changed` and are not covered by the task reviews, which claim only the installer/documentation files. Shipping unreviewed product-code changes in this release is unaccounted for and risks regressions outside the install/version work.",
-        "suggestion": "Remove these changes from the release, or attach them to a task, specification, and review that justify and verify them."
+        "issue": "The main repository change set contains product-code changes that no task attributes and no review covers.",
+        "behavior": "",
+        "task_id": "",
+        "evidence": "`main` repo diff base e39f637..4964fa1 changes `src/forgel/daemon.py`, `tests/test_daemon.py`, `src/forgel/coding_agent.py`, `src/forgel/runtime_model.py`, `src/forgel/release_train.py`, `src/forgel/specs.py`, `src/forgel/tasks.py`, `src/forgel/agent.py`, `src/forgel/chat.py`, `src/forgel/controller.py`, `src/forgel/control_flow.py`, `src/forgel/planner.py`, `src/forgel/runtime_ops.py`, `src/forgel/task_review.py` and further test files, none of which appear in any task's `files_changed`; the task reviews state only installer/documentation files were committed. The audit-remediation task `20261128085012_release-audit-the-main-repository-diff-c`, which flagged the daemon changes, was cancelled with no resolution.",
+        "suggestion": "Attach each of these product changes to a reviewed task specification that justifies and verifies them, or remove them from the release change set so only the install/version work ships."
       }
-    ]
+    ],
+    "revisions": {
+      "20261124152248_add-the-combined-engine-and-client-insta": "done|bc5a3be41869d52cec1a798e30c09df0b950d8ad|0",
+      "20261124152248_add-the-engine-s-one-command-installer-w": "done|106a30f10e1b72f5e2e3d35abf260ab144214714|0",
+      "20261124152248_check-the-engine-version-at-client-start": "done|bff1cb9fe59aafe58322cd8cca417dc3429bc8d3|0",
+      "20261124152248_declare-the-minimum-supported-engine-ver": "done|bc13e6e136375649e419a0e5a8f3bb53b8f6c63c|0",
+      "20261124152248_document-the-combined-install-and-minimu": "done|28a08ebf67947a23939260d48da2c72e0b07be2a|0",
+      "20261124152248_document-the-engine-installer-and-versio": "done|36379d47194f260ab07a1b2b0846e90f1b4d4218|0",
+      "20261124152248_emit-a-machine-readable-engine-version": "done|975530c6b243bf5197f74acab87d5b9062abb732|0",
+      "20261128085012_release-audit-engine-present-version-run": "done|c505a24bfd4dcae1e16c7516d84ce31a8f326d84|0",
+      "20261128085012_release-audit-the-combined-install-tests": "cancelled||0",
+      "20261128085012_release-audit-the-combined-installer-inv": "cancelled||0",
+      "20261128085012_release-audit-the-main-repository-diff-c": "cancelled||0"
+    }
   },
   "control_push": {},
   "finalized_at": "",
