@@ -14,6 +14,7 @@ from forgel.adopt import add_repository, adopt_repository
 from forgel.agent import ProjectAgent
 from forgel.artifacts import write_text
 from forgel.coding_agent import (
+    SYSTEM_PROMPT,
     AgentError,
     CodingAgent,
     PROMPT_RUN_OBSERVATION,
@@ -165,6 +166,46 @@ class CodingAgentTest(unittest.TestCase):
         for command in denied:
             with self.assertRaises(AgentError):
                 agent._command(command, self.repo)
+
+    def test_a_reply_may_carry_several_actions(self) -> None:
+        self.assertIn("one or more JSON action objects", SYSTEM_PROMPT)
+        task = self._task()
+        client = ScriptedModelClient(
+            [
+                "\n".join(
+                    [
+                        json.dumps(
+                            {
+                                "action": "write_file",
+                                "path": "a.txt",
+                                "content": "a",
+                            }
+                        ),
+                        json.dumps(
+                            {
+                                "action": "write_file",
+                                "path": "b.txt",
+                                "content": "b",
+                            }
+                        ),
+                        json.dumps(
+                            {
+                                "action": "done",
+                                "summary": "wrote both files",
+                                "files": ["a.txt", "b.txt"],
+                                "test_command": [],
+                            }
+                        ),
+                    ]
+                )
+            ]
+        )
+        result = CodingAgent(
+            self.settings, self.ledger, client
+        ).run(self.project, task, log=lambda _message: None)
+        self.assertEqual(result.status, "done", result.summary)
+        self.assertTrue((self.repo / "a.txt").exists())
+        self.assertTrue((self.repo / "b.txt").exists())
 
     def test_the_coding_agent_receives_the_process_and_handoffs(self) -> None:
         agent = CodingAgent(

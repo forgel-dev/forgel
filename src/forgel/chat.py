@@ -126,6 +126,7 @@ DRAIN_RUNTIME_OPERATIONS = {
     "drive",
     "task_retry",
     "task_restart",
+    "task_rework",
     "task_process",
     "release_resume",
     "release_audit",
@@ -2093,7 +2094,7 @@ class CommandRouter:
             replies: list[Reply] = []
             narration = False
             error_reply: Reply | None = None
-            actions = result.actions[:4]
+            actions = list(result.actions)
             for index, item in enumerate(actions):
                 action = str(item.get("action") or "")
                 args = item.get("action_args") or {}

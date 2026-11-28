@@ -1,8 +1,8 @@
 """Coding agent: execute a task inside one repository.
 
-The model returns one JSON action per turn; if it sends a batch, the runtime
-executes the actions in order. After each action the runtime returns a bounded
-observation and loops. This protocol works with any chat model (no
+The model may return one or more JSON actions per turn; the runtime executes
+them in order. After each action the runtime returns a bounded observation and
+loops. This protocol works with any chat model (no
 provider-specific function calling), which also makes a subagent bridge and a
 scripted local run possible.
 
@@ -339,9 +339,12 @@ SYSTEM_PROMPT = """You are Forgel's coding agent for exactly one repository.
 Work only inside the repository. Never touch `.git`, never read or write files
 outside it, and never add secrets.
 
-Reply with exactly one JSON object per turn. Do not emit tool-call markup,
-XML or provider-specific function calls; the runtime understands only the
-JSON actions below.
+Reply with one or more JSON action objects per turn. The runtime executes
+them in order and returns every observation. Batch actions that do not need
+an earlier action's result; when one action needs another's result, wait for
+the next turn. `done` and `fail` end the turn and must be the last action.
+Do not emit tool-call markup, XML or provider-specific function calls; the
+runtime understands only the JSON actions below.
 {"action": "list_files", "path": "."}
 {"action": "read_file", "path": "relative/path", "offset": 1, "limit": 2000}
 {"action": "search_files", "pattern": "text or POSIX extended regex", "path": ".", "glob": "*.py", "literal": false, "context": 2}
@@ -1659,7 +1662,7 @@ class CodingAgent:
                         messages.append(
                             ModelMessage(
                                 "user",
-                                "Return exactly one JSON action object. "
+                                "Return JSON action objects only. "
                                 "Do not use tool-call markup, XML or "
                                 "provider-specific function calls.",
                             )
@@ -1669,8 +1672,8 @@ class CodingAgent:
                     messages.append(
                         ModelMessage(
                             "user",
-                            "Invalid reply. Return exactly one JSON action "
-                            "object using one of: list_files, read_file, "
+                            "Invalid reply. Return one or more JSON action "
+                            "objects using: list_files, read_file, "
                             "write_file, delete_file, run, done, fail. "
                             "Do not return prose, a plan, tool-call markup "
                             "or any other shape.",

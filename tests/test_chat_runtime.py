@@ -36,6 +36,31 @@ class RuntimeDrainTest(unittest.TestCase):
         self.assertFalse(_wants_runtime(_result("task_cancel")))
         self.assertFalse(_wants_runtime(_result("set_limit")))
 
+    def test_a_runtime_rework_continues_the_runtime(self) -> None:
+        self.assertTrue(_wants_runtime(_result("task_rework")))
+
+    def test_a_chain_continues_when_a_later_action_needs_the_runtime(
+        self,
+    ) -> None:
+        result = SimpleNamespace(
+            kind="actions",
+            actions=[
+                {
+                    "action": "runtime",
+                    "action_args": {"operation": "task_cancel"},
+                },
+                {
+                    "action": "runtime",
+                    "action_args": {"operation": "task_cancel"},
+                },
+                {
+                    "action": "runtime",
+                    "action_args": {"operation": "release_audit"},
+                },
+            ],
+        )
+        self.assertTrue(_wants_runtime(result))
+
 
 if __name__ == "__main__":
     unittest.main()
