@@ -1,7 +1,7 @@
 # Session State: Add the combined engine and client install mode
 
 - Task: `20261124152248_add-the-combined-engine-and-client-insta`
-- Session: 5
+- Session: 8
 - Status: in progress
 
 ## Goal
@@ -64,59 +64,63 @@ truth; re-read files with read_file when needed.
 
 ## Files Changed
 
-- README.md
-- forgel_code/__init__.py
+- .engine_probe/forgel-0.1.0.zip
+- .engine_probe/forgel/forgel/
 - install.sh
-- tests/.restore.sed
-- tests/_restore_cli_comments.py
-- tests/stub_engine_install.py
-- tests/test_cli.py
+- tests/stub_engine/install.sh
 - tests/test_install.py
 - tests/test_install_engine.py
-- tests/test_readme_install.py
 
 ## Actions
 
-- read_file: tests/test_cli.py
-- run: ['git', 'status', '--porcelain']
-- read_file: tests/test_cli.py
 - read_file: install.sh
-- read_file: tests/test_cli.py
-- write_file: tests/.restore.sed
-- run: ['sed', '-i.bak', '-f', 'tests/.restore.sed', 'tests/test_cli.py']
-- delete_file: tests/.restore.sed
-- write_file: tests/_restore_cli_comments.py
-- run: ['python3', 'tests/_restore_cli_comments.py']
-- delete_file: tests/_restore_cli_comments.py
-- run: ['git', 'diff', '--stat', '--', 'tests/test_cli.py']
+- read_file: forgel_code/engine.py
 - read_file: README.md
-- run: ['sh', '-n', 'install.sh']
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['rg', '-l', 'README', 'tests']
-- run: ['python3', '-m', 'pytest', '-q', 'tests/test_cli.py', 'tests/test_install_engine.py']
-- read_file: forgel_code/engine.py
-- read_file: forgel_code/engine.py
-- read_file: forgel_code/cli.py
+- read_file: README.md
+- edit_file: install.sh
+- run: ['python3', '-m', 'unittest', 'tests.test_install_engine', '-v']
+- read_file: install.sh
+- run: ['grep', '-rn', '-E', 'stub_engine_install|stub_engine|STUB_ENGINE_INSTALL|forgel-install|FORGEL_ENGINE_INSTALLER', 'tests', 'forgel_code', 'README.md', 'CHANGELOG.md', 'install.sh']
+- read_file: tests/test_install.py
+- run: ['grep', '-rn', '-E', 'README|readme|\\.md', 'tests', '--include=*.py', '-l']
+- edit_file: tests/test_install_engine.py
+- read_file: tests/test_install_engine.py
+- edit_file: tests/test_install_engine.py
+- run: ['python3', '-m', 'unittest', 'tests.test_install_engine', '-v']
+- read_file: forgel_code/compat.py
+- run: ['sh', '-c', 'cd .engine_probe/forgel/forgel && FORGEL_SOURCE=$PWD FORGEL_REF=latest sh install.sh --resolve']
+- run: ['grep', '-rln', 'dependency', 'docs']
+- read_file: .engine_probe/forgel/forgel/docs/install.md
+- run: ['git', 'status', '--porcelain']
+- read_file: .engine_probe/forgel/forgel/install.sh
 
 ## Commands
 
+- `['grep', '-n', 'engine_obtain_installer\\|install_engine', 'install.sh']` -> exit 0
+- `['grep', '-rn', 'stub_engine_install', 'tests', 'install.sh', 'README.md', 'CHANGELOG.md']` -> exit 0
+- `['git', 'diff', '--stat']` -> exit 0
+- `['git', 'diff', 'tests/test_install.py']` -> exit 0
+- `['python3', '-m', 'unittest', 'tests.test_install_engine', '-v']` -> exit 1
+- `['grep', '-rn', '-E', 'stub_engine_install|stub_engine|STUB_ENGINE_INSTALL|forgel-install|FORGEL_ENGINE_INSTALLER', 'tests', 'forgel_code', 'README.md', 'CHANGELOG.md', 'install.sh']` -> exit 0
+- `['grep', '-rn', '-E', 'README|readme|\\.md', 'tests', '--include=*.py', '-l']` -> exit 1
+- `['python3', '-m', 'unittest', 'tests.test_install_engine', '-v']` -> exit 0
+- `['grep', '-rln', 'dependency', 'docs']` -> exit 2
 - `['git', 'status', '--porcelain']` -> exit 0
-- `['python3', '-m', 'unittest', 'discover', '-s', 'tests']` -> exit 0
-- `['git', 'status', '--porcelain']` -> exit 0
-- `['git', 'diff', '--', 'tests/test_cli.py']` -> exit 0
-- `['python3', '-m', 'pytest', '--collect-only', '-q', '-k', 'readme or docs or documentation']` -> exit 5
-- `['git', 'status', '--porcelain']` -> exit 0
-- `['python3', 'tests/_restore_cli_comments.py']` -> exit 0
-- `['git', 'diff', '--stat', '--', 'tests/test_cli.py']` -> exit 0
-- `['python3', '-m', 'unittest', 'discover', '-s', 'tests']` -> exit 0
-- `['python3', '-m', 'pytest', '-q', 'tests/test_cli.py', 'tests/test_install_engine.py']` -> exit 0
+
+## Last Test Outcome
+
+passed: git status --porcelain
+
+## Failing Check
+
+none
 
 ## Recent Observations
 
-- read_file forgel_code/engine.py: forgel_code/engine.py: lines 1-120 of 205
-- read_file forgel_code/engine.py: forgel_code/engine.py: lines 121-205 of 205
-- read_file forgel_code/cli.py: forgel_code/cli.py: lines 1-60 of 439
+- read_file .engine_probe/forgel/forgel/docs/install.md: sha256:100a036185831c55
+- run git status --porcelain -> exit 0
+- read_file .engine_probe/forgel/forgel/install.sh: sha256:672a24cd327314fb
 
 ## Next Step
 
-Continue from the current repository state and the changed files.
+Continue from the last action (read_file: .engine_probe/forgel/forgel/install.sh); use the repository state and the files changed.
