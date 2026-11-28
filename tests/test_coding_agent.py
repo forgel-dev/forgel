@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -316,6 +317,68 @@ class CodingAgentTest(unittest.TestCase):
         self.assertIn("You are the coding agent.", prompt)
         self.assertIn("Control handoffs:", prompt)
         self.assertIn("you hand control to qa", prompt)
+
+    def test_an_edit_returns_the_new_sha_for_the_next_edit(self) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        path = self.repo / "a.txt"
+        path.write_text("one two\n", encoding="utf-8")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+        observation, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {
+                "action": "edit_file",
+                "path": "a.txt",
+                "old": "one",
+                "new": "three",
+                "expected_sha256": digest,
+            },
+            set(),
+        )
+        self.assertIn("sha256:", observation)
+        new_sha = observation.rsplit("sha256:", 1)[1].strip()
+        second, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {
+                "action": "edit_file",
+                "path": "a.txt",
+                "old": "two",
+                "new": "four",
+                "expected_sha256": new_sha,
+            },
+            set(),
+        )
+        self.assertIn("edited a.txt", second)
+        self.assertEqual(
+            path.read_text(encoding="utf-8"), "three four\n"
+        )
+
+    def test_read_files_reads_several_files_in_one_action(self) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        (self.repo / "a.txt").write_text("AAA\n", encoding="utf-8")
+        (self.repo / "b.txt").write_text("BBB\n", encoding="utf-8")
+        observation, command = agent._execute(
+            self.layout,
+            self.repo,
+            {
+                "action": "read_files",
+                "files": ["a.txt", {"path": "b.txt", "limit": 10}],
+            },
+            set(),
+        )
+        self.assertIsNone(command)
+        self.assertIn("AAA", observation)
+        self.assertIn("BBB", observation)
+        self.assertIn("sha256:", observation)
+
+    def test_the_prompt_asks_for_batched_reads(self) -> None:
+        self.assertIn("read_files", SYSTEM_PROMPT)
+        self.assertIn("one turn", SYSTEM_PROMPT)
 
     def test_output_caps_keep_the_failure_summary(self) -> None:
         from forgel.coding_agent import _cap_output

@@ -18,13 +18,12 @@ from typing import Any, Sequence
 from .tokens import count_tokens
 
 DEFAULT_WINDOW = 1_000_000
-# The model may accept a million tokens, but the working context is far
-# smaller: every step resends the whole prompt, so a large window is paid for
-# on every call. Handing off at a bounded working size keeps the cost linear
-# in the work, not in the model's advertised limit.
-WORKING_CONTEXT = 131_072
-MAX_RESERVE = 8_192
-COMPACT_AT = 0.7
+# The working context is the model's advertised window, not a fraction of it.
+# The reserve keeps room for the model's output; the conversation is handed
+# off only when it reaches the usable size (800k for a 1M window).
+WORKING_CONTEXT = 1_000_000
+MAX_RESERVE = 200_000
+COMPACT_AT = 1.0
 KEEP_RECENT = 3
 MAX_ACTION_LINES = 20
 MAX_COMMAND_LINES = 10

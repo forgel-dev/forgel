@@ -77,10 +77,12 @@ PROMPT_RUN_OBSERVATION = 16_000
 PROMPT_OTHER_OBSERVATION = 20_000
 MAX_LIST_ENTRIES = 200
 MAX_SEARCH_RESULTS = 100
+MAX_BATCH_READS = 20
 SEARCH_TIMEOUT = 30.0
 ALLOWED_ACTIONS = {
     "list_files",
     "read_file",
+    "read_files",
     "search_files",
     "recall",
     "edit_file",
@@ -354,6 +356,7 @@ Do not emit tool-call markup, XML or provider-specific function calls; the
 runtime understands only the JSON actions below.
 {"action": "list_files", "path": "."}
 {"action": "read_file", "path": "relative/path", "offset": 1, "limit": 2000}
+{"action": "read_files", "files": ["relative/path", {"path": "other/path", "offset": 40, "limit": 80}]}
 {"action": "search_files", "pattern": "text or POSIX extended regex", "path": ".", "glob": "*.py", "literal": false, "context": 2}
 {"action": "recall", "from": 1, "count": 5}
 {"action": "edit_file", "path": "relative/path", "old": "exact current text", "new": "replacement text", "expected_sha256": "value shown by read_file"}
@@ -404,8 +407,13 @@ Rules:
 - A file you have read is in the conversation. Do not read it again before
   editing; when you know the exact change, call edit_file with the exact old
   text (without the numbered display prefix), the replacement, and the
-  sha256 that read_file showed. The old text must occur exactly once. Use
+  sha256 that read_file, edit_file or write_file showed. An edit or write
+  response carries the file's new sha256: use it for the next edit instead of
+  reading the file again. The old text must occur exactly once. Use
   write_file only for a new file or a full replacement.
+- Read several files, or a file plus a search, in one turn when the reads do
+  not depend on each other: use read_files with a list, or return several
+  read/search objects in one reply. Do not spend one turn per file.
 - Do not repeat an action. If you see the same observation twice, change the
   approach or make the edit.
 - If the task changes documentation only, edit the document and call done; do
@@ -691,6 +699,7 @@ def _prompt_observation(kind: str, observation: str) -> str:
 
     limit = {
         "read_file": PROMPT_READ_OBSERVATION,
+        "read_files": PROMPT_READ_OBSERVATION,
         "search_files": PROMPT_READ_OBSERVATION,
         "run": PROMPT_RUN_OBSERVATION,
     }.get(kind, PROMPT_OTHER_OBSERVATION)
@@ -2422,6 +2431,35 @@ Files:
         try:
             if kind == "list_files":
                 return self._list(repo), None
+            if kind == "read_files":
+                files = action.get("files")
+                if not isinstance(files, list) or not files:
+                    return "read_files needs a list of files", None
+                blocks: list[str] = []
+                for item in files[:MAX_BATCH_READS]:
+                    sub = (
+                        dict(item)
+                        if isinstance(item, Mapping)
+                        else {"path": str(item)}
+                    )
+                    sub["action"] = "read_file"
+                    observation, _command = self._execute(
+                        layout,
+                        repo,
+                        sub,
+                        touched,
+                        runner,
+                        extra_env,
+                    )
+                    blocks.append(
+                        f"--- {sub.get('path') or ''} ---\n{observation}"
+                    )
+                if len(files) > MAX_BATCH_READS:
+                    blocks.append(
+                        f"... [read_files truncated to "
+                        f"{MAX_BATCH_READS} files]"
+                    )
+                return "\n\n".join(blocks), None
             if kind == "read_file":
                 path = self._path(repo, action.get("path"))
                 if _is_secret_name(path.name):
@@ -2499,7 +2537,8 @@ Files:
                 self._atomic_write(path, updated)
                 relative = path.relative_to(repo.resolve()).as_posix()
                 touched.add(relative)
-                return f"edited {relative}", None
+                digest = hashlib.sha256(raw).hexdigest()[:16]
+                return f"edited {relative}; sha256:{digest}", None
             if kind == "write_file":
                 path = self._path(repo, action.get("path"))
                 self._check_write_path(path)
@@ -2513,7 +2552,11 @@ Files:
                 path.write_text(content, encoding="utf-8")
                 relative = path.relative_to(repo.resolve()).as_posix()
                 touched.add(relative)
-                return f"wrote {len(raw)} bytes to {relative}", None
+                digest = hashlib.sha256(raw).hexdigest()[:16]
+                return (
+                    f"wrote {len(raw)} bytes to {relative}; "
+                    f"sha256:{digest}"
+                ), None
             if kind == "delete_file":
                 path = self._path(repo, action.get("path"))
                 self._check_write_path(path)
@@ -2634,6 +2677,12 @@ Files:
     def _signature(self, action: Mapping[str, Any], repo: Path) -> str:
         kind = str(action.get("action"))
         path = str(action.get("path") or "")
+        if kind == "read_files":
+            return "read_files:" + json.dumps(
+                action.get("files") or [],
+                sort_keys=True,
+                ensure_ascii=False,
+            )
         if kind == "read_file":
             try:
                 digest = _file_digest(self._path(repo, path))
@@ -2937,6 +2986,9 @@ Files:
     @staticmethod
     def _action_summary(action: Mapping[str, Any]) -> str:
         kind = action.get("action")
+        if kind == "read_files":
+            files = action.get("files") or []
+            return f"read_files: {len(files)} file(s)"
         if kind in {"read_file", "write_file", "delete_file", "edit_file"}:
             return f"{kind}: {action.get('path')}"
         if kind == "search_files":

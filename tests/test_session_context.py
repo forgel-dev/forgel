@@ -37,15 +37,24 @@ class BudgetTest(unittest.TestCase):
         budget = budget_for(4096)
         self.assertEqual(budget.reserve, 1024)
         self.assertEqual(budget.usable, 3072)
-        self.assertEqual(budget.threshold, 2150)
+        self.assertEqual(budget.threshold, 3072)
+
+    def test_a_million_token_window_compacts_at_eight_hundred_thousand(
+        self,
+    ) -> None:
+        budget = budget_for(1_000_000)
+        self.assertEqual(budget.window, 1_000_000)
+        self.assertEqual(budget.reserve, 200_000)
+        self.assertEqual(budget.usable, 800_000)
+        self.assertEqual(budget.threshold, 800_000)
 
     def test_large_window_reserves_the_cap(self) -> None:
-        self.assertEqual(budget_for(131072).reserve, 8192)
+        self.assertEqual(budget_for(131072).reserve, 32768)
 
     def test_compaction_threshold(self) -> None:
         budget = budget_for(4096)
         small = [SimpleNamespace(content="a" * 300)]
-        large = [SimpleNamespace(content="a" * 9000)]
+        large = [SimpleNamespace(content="a" * 30000)]
         with patch(
             "forgel.session_context.count_tokens",
             side_effect=lambda text, model="": heuristic_tokens(text),
