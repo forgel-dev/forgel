@@ -533,6 +533,58 @@ class CodingAgentTest(unittest.TestCase):
     def test_the_prompt_asks_for_batched_reads(self) -> None:
         self.assertIn("read_files", SYSTEM_PROMPT)
         self.assertIn("one turn", SYSTEM_PROMPT)
+        self.assertIn('"reason"', SYSTEM_PROMPT)
+
+    def test_an_action_reason_is_recorded(self) -> None:
+        task = create_task(
+            self.layout,
+            "Reason demo",
+            ["Do it"],
+            ["It is done"],
+            repo_id="main",
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "action": "write_file",
+                        "path": "a.txt",
+                        "content": "x",
+                        "reason": "create the fixture",
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "done",
+                        "summary": "done",
+                        "files": ["a.txt"],
+                        "test_command": [],
+                    }
+                ),
+            ]
+        )
+        logs: list[str] = []
+        result = CodingAgent(
+            self.settings, self.ledger, client
+        ).run(self.project, task, log=logs.append)
+        self.assertEqual(result.status, "done", result.summary)
+        self.assertTrue(
+            any("create the fixture" in line for line in logs)
+        )
+        transcript = self.layout.artifact(
+            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        )
+        entries = [
+            json.loads(line)
+            for line in transcript.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        self.assertTrue(
+            any(
+                entry.get("reason") == "create the fixture"
+                for entry in entries
+            )
+        )
 
     def test_output_caps_keep_the_failure_summary(self) -> None:
         from forgel.coding_agent import _cap_output

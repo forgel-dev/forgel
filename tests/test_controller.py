@@ -378,6 +378,7 @@ class ControllerTest(unittest.TestCase):
                     "step": 3,
                     "action": "run",
                     "target": "run tests",
+                    "reason": "TRACE-WHY",
                     "observation": "TRACE-MARKER",
                 }
             )
@@ -402,6 +403,7 @@ class ControllerTest(unittest.TestCase):
         )
         self.assertIn("STATE-MARKER", prompt)
         self.assertIn("TRACE-MARKER", prompt)
+        self.assertIn("TRACE-WHY", prompt)
         self.assertIn("RELEASE-MARKER", prompt)
         self.assertIn("PLAN-MARKER", prompt)
 

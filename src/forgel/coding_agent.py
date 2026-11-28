@@ -78,6 +78,7 @@ PROMPT_OTHER_OBSERVATION = 20_000
 MAX_LIST_ENTRIES = 200
 MAX_SEARCH_RESULTS = 100
 MAX_BATCH_READS = 20
+MAX_ACTION_REASON = 400
 SEARCH_TIMEOUT = 30.0
 ALLOWED_ACTIONS = {
     "list_files",
@@ -365,6 +366,11 @@ runtime understands only the JSON actions below.
 {"action": "run", "command": ["python", "-m", "unittest"], "timeout": 60}
 {"action": "done", "summary": "what was implemented and how it was tested", "files": ["relative/path changed or created by this task"], "assumptions": ["what you decided where the task was silent"], "test_command": ["command", "arg"], "test_removals": [{"test": "tests/test_x.py::test_y", "reason": "removed|replaced|wrong", "replacement": "tests/test_x.py::test_z"}], "spec_issues": [{"requirement": "the requirement or contract point", "problem": "why it cannot be implemented as written", "proposal": "what the specification should say instead"}]}
 {"action": "fail", "reason": "why the task cannot be completed"}
+
+Every action may carry "reason": one short sentence on why this action
+now. The runtime records it for the operator and the controller; it is not a
+command and is never executed.
+{"action": "run", "command": ["python", "-m", "unittest"], "reason": "verify the change before finishing"}
 
 Context:
 - The runtime owns the context window. It may end this session and hand your
@@ -1905,7 +1911,19 @@ class CodingAgent:
                             runner,
                             environment.env_map if environment else None,
                         )
-                    actions.append(self._action_summary(action))
+                    action_summary = self._action_summary(action)
+                    reason = str(action.get("reason") or "").strip()
+                    if len(reason) > MAX_ACTION_REASON:
+                        reason = reason[:MAX_ACTION_REASON]
+                    actions.append(
+                        action_summary
+                        + (f" — {reason}" if reason else "")
+                    )
+                    if reason:
+                        log(
+                            f"[agent] {task['id']}: {action_summary} — "
+                            f"{reason}"
+                        )
                     if command is not None:
                         commands.append(command)
                     recent.append(
@@ -1916,7 +1934,8 @@ class CodingAgent:
                         entry = {
                             "step": steps,
                             "action": kind,
-                            "target": self._action_summary(action),
+                            "target": action_summary,
+                            "reason": reason,
                             "observation": _cap(observation),
                             "command": command,
                         }
@@ -2144,6 +2163,7 @@ class CodingAgent:
                 "step": entry.get("step"),
                 "action": entry.get("action"),
                 "target": entry.get("target"),
+                "reason": entry.get("reason") or "",
                 "observation": _cap_output(
                     str(entry.get("observation") or ""), 1_600, 1_000
                 ),

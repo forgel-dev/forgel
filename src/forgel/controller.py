@@ -319,6 +319,11 @@ def _transcript_tail(
         entries.append(
             f"step {data.get('step')}: {data.get('action')} "
             f"{data.get('target')}\n"
+            + (
+                f"why: {str(data.get('reason') or '')[:400]}\n"
+                if data.get("reason")
+                else ""
+            )
             + str(data.get("observation") or "")[:1_500]
         )
     return "\n\n".join(entries)
