@@ -997,6 +997,116 @@ def _ensure_formal_spec(
     return updated
 
 
+def _apply_progress_decision(
+    settings: Settings,
+    ledger: Ledger,
+    project: dict[str, Any],
+    layout: ProjectLayout,
+    task: dict[str, Any],
+    task_id: str,
+    control: dict[str, Any],
+    client: ModelClient | None,
+    log: Callable[[str], None],
+) -> None:
+    """Apply the controlling agent's decision at a progress checkpoint.
+
+    The attempt stopped where it was; the task keeps its status until this
+    decision changes it. Continue is handled inside the agent and never
+    reaches here.
+    """
+
+    from . import runtime_ops
+
+    operation = str(control.get("operation") or "").strip().lower()
+    reason = str(
+        control.get("reason") or control.get("summary") or ""
+    ).strip()
+    feedback = [
+        str(item).strip()
+        for item in (control.get("feedback") or [])
+        if str(item).strip()
+    ]
+    issue = str(control.get("issue") or "").strip()
+    question = str(control.get("question") or "").strip()
+    if operation in {"task_cancel", "cancel"}:
+        tasks.cancel_task(layout, task_id)
+        log(f"[controller] task {task_id}: cancelled at a progress checkpoint")
+        return
+    if operation in {"block", "stop", "ask_user"}:
+        stored = tasks.get_task(layout, task_id) or task
+        data = dict(stored.get("result") or {})
+        data["summary"] = (
+            question or reason or "stopped by the controlling agent"
+        )
+        tasks.update_task(
+            layout,
+            task_id,
+            status="blocked",
+            finished_at=_now(),
+            result=data,
+        )
+        log(
+            f"[controller] task {task_id}: {operation}: "
+            f"{data['summary'][:200]}"
+        )
+        return
+    if operation == "set_limit":
+        from . import limits
+
+        try:
+            limits.set_value(
+                layout,
+                str(control.get("args", {}).get("name") or "command_timeout"),
+                (control.get("args") or {}).get("seconds"),
+            )
+        except Exception as exc:  # noqa: BLE001 - a limit is not the work
+            log(f"[controller] task {task_id}: set_limit: {exc}")
+        tasks.retry_task(layout, task_id)
+        log(f"[controller] task {task_id}: limit raised; task queued again")
+        return
+    if operation in {"task_restart", "task_respec"}:
+        try:
+            runtime_ops._rewrite_specification(
+                settings,
+                ledger,
+                project,
+                layout,
+                task,
+                client,
+                log,
+                requested_changes=issue or reason,
+                restart=operation == "task_restart",
+                run=False,
+            )
+        except Exception as exc:  # noqa: BLE001 - keep the task runnable
+            log(f"[controller] task {task_id}: {operation}: {exc}")
+        tasks.update_task(
+            layout,
+            task_id,
+            status="pending",
+            started_at="",
+            finished_at="",
+        )
+        log(
+            f"[controller] task {task_id}: {operation}: queued with the "
+            "rewritten specification"
+        )
+        return
+    if operation in {"task_rework", "rework", "reject"}:
+        tasks.rework_task(
+            layout,
+            task_id,
+            feedback
+            or [reason or "The controlling agent returned the work."],
+        )
+        log(f"[controller] task {task_id}: rework")
+        return
+    # task_retry, retry or an operation without a progress meaning: run the
+    # same work again.
+    tasks.retry_task(layout, task_id)
+    log(f"[controller] task {task_id}: retry")
+
+
 def _run_task(
     settings: Settings,
     ledger: Ledger,
@@ -1094,6 +1204,30 @@ def _run_task(
         result = CodingAgent(settings, ledger, model).run(
             project, task, log
         )
+        if getattr(result, "control", None):
+            try:
+                _apply_progress_decision(
+                    settings,
+                    ledger,
+                    project,
+                    layout,
+                    task,
+                    task_id,
+                    result.control,
+                    model,
+                    log,
+                )
+            except Exception as exc:  # noqa: BLE001 - keep the task runnable
+                log(
+                    f"[controller] task {task_id}: progress decision "
+                    f"failed: {exc}; queued again"
+                )
+                tasks.retry_task(layout, task_id)
+            try:
+                tasks.commit_control(layout, f"Task {task_id}: result")
+            except Exception:  # noqa: BLE001
+                pass
+            return True
         spec_blocked = False
         if result.status == "done":
             stored = tasks.get_task(layout, task_id) or task

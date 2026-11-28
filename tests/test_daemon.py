@@ -17,6 +17,7 @@ from forgel.config import Settings
 from forgel.controller import OPERATIONS
 from forgel.daemon import (
     _apply_controller_decision,
+    _apply_progress_decision,
     _classify_crash,
     _feedback_from,
     handle_failure,
@@ -634,6 +635,77 @@ class DaemonTest(unittest.TestCase):
                         settings, ledger, log=lambda _message: None
                     )
                 self.assertEqual(processed, [], action)
+
+    def test_a_progress_decision_changes_the_task_without_failing_it(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = self._settings(tmp)
+            ledger = Ledger(settings.db_path)
+            self.addCleanup(ledger.close)
+            project_id = create_project(
+                settings,
+                ledger,
+                "Progress demo",
+                "A demo brief.",
+                mode="brownfield",
+            )
+            project = ledger.get_project(project_id)
+            assert project is not None
+            layout = ProjectLayout.detect(project["workspace"])
+            task = create_task(
+                layout,
+                "Do the work",
+                ["Do it"],
+                ["It is done"],
+                repo_id="main",
+            )
+            tasks.update_task(layout, task["id"], status="running")
+            _apply_progress_decision(
+                settings,
+                ledger,
+                project,
+                layout,
+                task,
+                task["id"],
+                {
+                    "operation": "task_rework",
+                    "feedback": ["Fix the parser"],
+                },
+                None,
+                lambda _message: None,
+            )
+            stored = get_task(layout, task["id"])
+            assert stored is not None
+            self.assertEqual(stored["status"], "pending")
+            self.assertEqual(
+                stored["result"].get("feedback"), ["Fix the parser"]
+            )
+            self.assertNotIn("failure", stored["result"])
+
+            other = create_task(
+                layout,
+                "Other work",
+                ["Do it"],
+                ["It is done"],
+                repo_id="main",
+            )
+            tasks.update_task(layout, other["id"], status="running")
+            _apply_progress_decision(
+                settings,
+                ledger,
+                project,
+                layout,
+                other,
+                other["id"],
+                {"operation": "block", "reason": "no progress"},
+                None,
+                lambda _message: None,
+            )
+            blocked = get_task(layout, other["id"])
+            assert blocked is not None
+            self.assertEqual(blocked["status"], "blocked")
+            self.assertIn("no progress", blocked["result"]["summary"])
 
     def test_duplicate_workspaces_are_skipped(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

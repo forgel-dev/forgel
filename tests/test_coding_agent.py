@@ -207,6 +207,88 @@ class CodingAgentTest(unittest.TestCase):
         self.assertTrue((self.repo / "a.txt").exists())
         self.assertTrue((self.repo / "b.txt").exists())
 
+    def test_a_progress_checkpoint_can_continue_the_same_attempt(self) -> None:
+        with patch("forgel.coding_agent.STEP_CHECKPOINT", 2):
+            task = self._task()
+            client = ScriptedModelClient(
+                [
+                    json.dumps(
+                        {
+                            "action": "write_file",
+                            "path": "a.txt",
+                            "content": "a",
+                        }
+                    ),
+                    json.dumps(
+                        {"operation": "continue", "reason": "healthy"}
+                    ),
+                    json.dumps(
+                        {
+                            "action": "write_file",
+                            "path": "b.txt",
+                            "content": "b",
+                        }
+                    ),
+                    json.dumps(
+                        {
+                            "action": "write_file",
+                            "path": "c.txt",
+                            "content": "c",
+                        }
+                    ),
+                    json.dumps(
+                        {"operation": "continue", "reason": "still healthy"}
+                    ),
+                    json.dumps(
+                        {
+                            "action": "done",
+                            "summary": "wrote the files",
+                            "files": ["a.txt", "b.txt", "c.txt"],
+                            "test_command": [],
+                        }
+                    ),
+                ]
+            )
+            result = CodingAgent(
+                self.settings, self.ledger, client
+            ).run(self.project, task, log=lambda _message: None)
+        self.assertEqual(result.status, "done", result.summary)
+        self.assertTrue((self.repo / "a.txt").exists())
+        self.assertTrue((self.repo / "b.txt").exists())
+        self.assertTrue((self.repo / "c.txt").exists())
+        checkpoints = []
+        for event in self.ledger.events(self.project["id"]):
+            if event["stage"] != "controller":
+                continue
+            payload = event.get("payload") or "{}"
+            if isinstance(payload, str):
+                payload = json.loads(payload)
+            if payload.get("stage") == "task_progress":
+                checkpoints.append(event)
+        self.assertEqual(len(checkpoints), 2)
+
+    def test_a_progress_checkpoint_hands_the_attempt_over(self) -> None:
+        with patch("forgel.coding_agent.STEP_CHECKPOINT", 1):
+            task = self._task()
+            client = ScriptedModelClient(
+                [
+                    json.dumps(
+                        {
+                            "operation": "cancel",
+                            "reason": "no progress",
+                        }
+                    )
+                ]
+            )
+            result = CodingAgent(
+                self.settings, self.ledger, client
+            ).run(self.project, task, log=lambda _message: None)
+        self.assertEqual(result.status, "running")
+        self.assertEqual(result.control["operation"], "cancel")
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+
     def test_the_coding_agent_receives_the_process_and_handoffs(self) -> None:
         agent = CodingAgent(
             self.settings, self.ledger, ScriptedModelClient([])

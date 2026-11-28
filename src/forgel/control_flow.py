@@ -36,6 +36,7 @@ RUNTIME_OPERATIONS: tuple[str, ...] = (
 )
 
 CONTROLLER_OPERATIONS: tuple[str, ...] = (
+    "continue",
     "retry",
     "task_retry",
     "task_restart",

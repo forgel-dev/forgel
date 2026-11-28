@@ -148,8 +148,9 @@ ROLES: dict[str, tuple[str, ...]] = {
         "a version.",
     ),
     "controlling agent": (
-        "You choose one runtime operation for a stopped task or release and "
-        "state the reason.",
+        "You choose one runtime operation for a stopped task or release, or "
+        "for a long-running attempt at its progress checkpoint, and state the "
+        "reason. You may let a healthy attempt continue from the same place.",
         "You do not edit code, rewrite requirements or perform a stage that "
         "belongs to another owner.",
     ),
@@ -255,8 +256,14 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
     ("coding agent", "the work is finished", "qa"),
     (
         "coding agent",
-        "the task cannot be completed",
+        "the task cannot be completed, or the attempt reaches its progress "
+        "checkpoint",
         "controlling agent",
+    ),
+    (
+        "controlling agent",
+        "the attempt is healthy; continue from the same place",
+        "coding agent",
     ),
     ("qa", "every declared command passes", "reviewer"),
     ("qa", "a declared command fails", "controlling agent"),

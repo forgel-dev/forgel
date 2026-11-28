@@ -60,12 +60,15 @@ class Decision:
     args: dict[str, Any] = field(default_factory=dict)
 
 
-SYSTEM_PROMPT = """You are Forgel's controlling agent. The one-way process
-from the task statement to the release stopped because of a problem. You see
-the whole situation and every runtime operation. Decide the next step that
-gets the work to its result; do not follow a fixed retry ladder.
+SYSTEM_PROMPT = """You are Forgel's controlling agent. The runtime reached a
+point where it needs your decision: a stage failed, or a long-running attempt
+reached its progress checkpoint. You see the whole situation and every
+runtime operation. Decide the next step that gets the work to its result; do
+not follow a fixed retry ladder.
 
 Operations:
+- continue: the current attempt is healthy; let it go on from the same place
+  and check again at its next checkpoint. The task keeps its status;
 - retry: run the same work again unchanged;
 - task_retry: queue the task again unchanged;
 - task_restart: rewrite the specification from the task request and run it
@@ -511,16 +514,34 @@ def _window(
     return ContextWindow(items)
 
 
+STAGE_NOTES: dict[str, str] = {
+    "task_progress": (
+        "This is a progress checkpoint, not a failure. The task is still "
+        "running and has produced work. Choose continue to let the same "
+        "attempt go on from the same place; the runtime asks again after "
+        "the same number of steps. Choose another operation only when the "
+        "current approach cannot produce the result: task_retry (same work "
+        "again), task_restart (rewrite the specification and start over), "
+        "task_respec (rewrite the requirements for the issue, then run), "
+        "task_rework (same specification, concrete feedback), task_cancel, "
+        "set_limit, block, ask_user, or stop. The task keeps its status "
+        "unless your operation changes it."
+    ),
+}
+
+
 def _prompt(
     project: Mapping[str, Any],
     stage: str,
     window: ContextWindow,
     process: str = "",
 ) -> str:
+    note = STAGE_NOTES.get(stage, "")
     return (
         f"Project: {project.get('name')} ({project.get('id')})\n"
         f"Stage: {stage}\n\n"
-        f"Runtime process and role:\n{process or '- (not provided)'}\n\n"
+        + (f"Stage note:\n{note}\n\n" if note else "")
+        + f"Runtime process and role:\n{process or '- (not provided)'}\n\n"
         + window.render()
         + "\n\nReturn the next-step JSON now, or request a context page "
         "with " + CONTEXT_ACTION + "."

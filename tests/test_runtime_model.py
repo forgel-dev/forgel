@@ -94,6 +94,25 @@ class RuntimeModelTest(unittest.TestCase):
         self.assertNotIn("blocked", outcomes)
         self.assertNotIn("owner", outcomes)
 
+    def test_a_long_attempt_hands_over_and_can_continue(self) -> None:
+        self.assertIn(
+            (
+                "coding agent",
+                "the task cannot be completed, or the attempt reaches its "
+                "progress checkpoint",
+                "controlling agent",
+            ),
+            HANDOFFS,
+        )
+        self.assertIn(
+            (
+                "controlling agent",
+                "the attempt is healthy; continue from the same place",
+                "coding agent",
+            ),
+            HANDOFFS,
+        )
+
     def test_a_role_sees_where_it_is_and_its_next_handoff(self) -> None:
         text = process_model(
             self.layout, {"id": "demo"}, role="coding agent"

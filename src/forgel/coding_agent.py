@@ -65,6 +65,12 @@ MAX_FILE_BYTES = 200_000
 MAX_OBSERVATION = 200_000
 MAX_REPEATED_ACTIONS = 5
 MAX_REPEAT_CORRECTIONS = 5
+# After this many steps in one attempt, control passes to the controlling
+# agent for a continue-or-change decision. It is not a work limit: on
+# ``continue`` the same attempt goes on from the same place and the counter
+# starts again, so the checkpoint repeats until the task finishes or the
+# controller stops it.
+STEP_CHECKPOINT = 300
 PROMPT_READ_OBSERVATION = 50_000
 PROMPT_RUN_OBSERVATION = 16_000
 PROMPT_OTHER_OBSERVATION = 20_000
@@ -470,6 +476,9 @@ class AgentResult:
     commands: list[dict[str, Any]] = field(default_factory=list)
     test_output: str = ""
     report: str = ""
+    # A progress checkpoint handed the attempt to the controlling agent; the
+    # daemon applies the operation. The task keeps its status until then.
+    control: dict[str, Any] | None = None
 
 
 def _now() -> str:
@@ -867,8 +876,10 @@ class CodingAgent:
                 reported_files,
                 test_removals,
                 spec_issues,
+                control,
             ) = self._converse(
                 layout,
+                project,
                 repo,
                 repo_id,
                 task,
@@ -879,6 +890,17 @@ class CodingAgent:
             )
         finally:
             stack.close()
+        if control:
+            log(
+                f"[agent] {project['id']}: task {task['id']}: handed to the "
+                f"controlling agent ({control.get('operation')})"
+            )
+            return AgentResult(
+                status="running",
+                summary=summary,
+                steps=steps,
+                control=control,
+            )
         previous_result = dict(task.get("result") or {})
         previous_files = [
             str(item)
@@ -1442,6 +1464,7 @@ class CodingAgent:
     def _converse(
         self,
         layout: ProjectLayout,
+        project: Mapping[str, Any],
         repo: Path,
         repo_id: str,
         task: Mapping[str, Any],
@@ -1463,6 +1486,7 @@ class CodingAgent:
         list[str],
         list[dict[str, str]],
         list[dict[str, str]],
+        dict[str, Any] | None,
     ]:
         """Run the model loop and the final test, returning the run state.
 
@@ -1532,6 +1556,8 @@ class CodingAgent:
         summary = "agent did not finish within the session limit"
         failure_kind = "agent"
         steps = model_calls
+        attempt_steps = 0
+        control: dict[str, Any] | None = None
         sessions = 0
         compactions = 0
         signatures: dict[str, int] = {}
@@ -1627,6 +1653,68 @@ class CodingAgent:
                     break
                 session_steps += 1
                 steps += 1
+                attempt_steps += 1
+                if attempt_steps >= STEP_CHECKPOINT:
+                    decision = self._progress_checkpoint(
+                        layout,
+                        project,
+                        task,
+                        attempt_steps,
+                        model_calls,
+                        recent,
+                        commands,
+                        log,
+                    )
+                    if decision is None:
+                        attempt_steps = 0
+                    elif decision.operation == "continue":
+                        attempt_steps = 0
+                        log(
+                            f"[agent] {task['id']}: progress checkpoint: "
+                            "continue from the same place"
+                        )
+                    elif decision.operation == "set_limit":
+                        attempt_steps = 0
+                        try:
+                            limits.set_value(
+                                layout,
+                                str(
+                                    decision.args.get("name")
+                                    or "command_timeout"
+                                ),
+                                decision.args.get("seconds"),
+                            )
+                        except Exception as exc:  # noqa: BLE001
+                            log(
+                                f"[agent] {task['id']}: checkpoint "
+                                f"set_limit failed: {exc}"
+                            )
+                        log(
+                            f"[agent] {task['id']}: progress checkpoint: "
+                            "limit raised; continue"
+                        )
+                    else:
+                        control = {
+                            "operation": decision.operation,
+                            "reason": decision.reason,
+                            "summary": decision.summary,
+                            "feedback": list(decision.feedback),
+                            "issue": decision.issue,
+                            "question": decision.question,
+                            "args": dict(decision.args),
+                        }
+                        status = "handoff"
+                        summary = (
+                            "control checkpoint handed the attempt to the "
+                            f"controlling agent: {decision.operation}"
+                            + (
+                                f" — {decision.reason}"
+                                if decision.reason
+                                else ""
+                            )
+                        )
+                        terminal = True
+                        break
                 estimated_input_tokens += budget.usage(messages, model)
                 log(f"[agent] {task['id']}: step {steps}: model call")
                 try:
@@ -1945,7 +2033,85 @@ class CodingAgent:
             reported_files,
             test_removals,
             spec_issues,
+            control,
         )
+
+    def _progress_checkpoint(
+        self,
+        layout: ProjectLayout,
+        project: Mapping[str, Any],
+        task: Mapping[str, Any],
+        attempt_steps: int,
+        model_calls: int,
+        recent: list[str],
+        commands: list[dict[str, Any]],
+        log: Callable[[str], None],
+    ) -> Any:
+        """Ask the controlling agent whether this attempt should go on."""
+
+        from . import controller
+
+        last = commands[-1] if commands else {}
+        command_text = " ".join(
+            str(item) for item in (last.get("command") or [])
+        )
+        exit_code = last.get("exit_code")
+        context = {
+            "task_id": str(task["id"]),
+            "checkpoint": {
+                "attempt_steps": attempt_steps,
+                "checkpoint_steps": STEP_CHECKPOINT,
+                "model_calls": model_calls,
+            },
+            "task": {
+                "id": task.get("id"),
+                "title": task.get("title"),
+                "repo_id": task.get("repo_id"),
+                "status": task.get("status"),
+                "requirements": list(task.get("requirements") or []),
+                "acceptance": list(task.get("acceptance") or []),
+                "rework_count": (task.get("result") or {}).get(
+                    "rework_count", 0
+                ),
+            },
+            "progress": {
+                "last_command": command_text,
+                "last_exit_code": exit_code,
+                "last_test_outcome": (
+                    f"{command_text}: exit {exit_code}"
+                    if command_text
+                    else "not run"
+                ),
+                "failing_check": (
+                    command_text
+                    if command_text and exit_code not in (0, None)
+                    else ""
+                ),
+                "recent": list(recent[-6:]),
+            },
+            "limits": {**limits.LIMITS, **limits.load(layout)},
+        }
+        log(
+            f"[agent] {task['id']}: progress checkpoint after "
+            f"{attempt_steps} steps"
+        )
+        try:
+            return controller.decide(
+                self.settings,
+                self.ledger,
+                dict(project),
+                layout,
+                "task_progress",
+                context,
+                self.client,
+                log,
+            )
+        except Exception as exc:  # noqa: BLE001 - a checkpoint never fails work
+            log(
+                f"[agent] {task['id']}: progress checkpoint failed: "
+                f"{exc}; continuing"
+            )
+            return None
 
     # ------------------------------------------------------------- setup
 

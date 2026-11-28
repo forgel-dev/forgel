@@ -129,6 +129,7 @@ def _rewrite_specification(
     log: Log,
     requested_changes: str,
     restart: bool,
+    run: bool = True,
 ) -> str:
     """Rewrite requirements through the shared writer, then apply the operation."""
 
@@ -215,7 +216,7 @@ def _rewrite_specification(
         "rewritten; task restarted"
     )
     stored = tasks.get_task(layout, task_id)
-    if stored is not None:
+    if run and stored is not None:
         _run_task(
             settings,
             ledger,

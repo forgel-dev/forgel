@@ -68,6 +68,13 @@ owning task to implementation with review feedback, and the release keeps
 running. A finding that names no task and no behaviour is the only case the
 runtime leaves for the owner.
 
+A long-running coding attempt reaches a progress checkpoint and hands control
+to the controlling agent. The controller may continue the same attempt from
+the same place — the checkpoint counter then starts again — or choose another
+runtime operation. The task keeps its status until the controller changes it:
+the checkpoint is neither a failure nor a work limit, and it repeats until the
+task finishes or the controller stops it.
+
 The agent answers questions about how work moves from this map, not from
 memory. Without the map it invents a process.
 
