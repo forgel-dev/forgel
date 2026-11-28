@@ -22,9 +22,17 @@
   "order": 0,
   "external_dependencies": [],
   "language": "",
-  "status": "pending",
+  "status": "blocked",
   "created_at": "2026-11-28T08:50:12+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-11-28T09:45:49+00:00",
+  "finished_at": "2026-11-28T09:47:27+00:00",
+  "result": {
+    "summary": "needs the owner: Can the Forgel engine repository be added to this project's environment so the combined-install and engine-version behavior can be verified against the real installer and real version report?",
+    "failure": {
+      "kind": "external",
+      "message": "external dependencies have no reliable documentation or source and cannot be stubbed: Forgel engine project — real installation capability, Forgel engine — self-reported version",
+      "retryable": false
+    },
+    "blocked_by": "owner"
+  }
 }
