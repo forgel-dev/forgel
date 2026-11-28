@@ -118,13 +118,6 @@
   "finalized_at": "",
   "detail": "",
   "next_at": "",
-  "error_retries": 1,
-  "controller_retry": true,
-  "last_error": {
-    "stage": "controller",
-    "task": "20261124152248_add-the-combined-engine-and-client-insta",
-    "message": "the controlling model is unavailable: it did not return a decision; try again later",
-    "retries": 1,
-    "at": "2026-11-28T20:07:14+00:00"
-  }
+  "error_retries": 0,
+  "controller_retry": true
 }

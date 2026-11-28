@@ -18,7 +18,7 @@ Make Forgel and Forgel Code install and run as one working pair: give the engine
 
 ## Tasks
 
-- `20261124152248_add-the-combined-engine-and-client-insta` — Add the combined engine and client install mode (code, failed)
+- `20261124152248_add-the-combined-engine-and-client-insta` — Add the combined engine and client install mode (code, pending)
 - `20261124152248_add-the-engine-s-one-command-installer-w` — Add the engine's one-command installer with pre-install version resolution (main, done)
 - `20261124152248_check-the-engine-version-at-client-start` — Check the engine version at client startup (code, done)
 - `20261124152248_declare-the-minimum-supported-engine-ver` — Declare the minimum supported engine version in the client (code, done)
