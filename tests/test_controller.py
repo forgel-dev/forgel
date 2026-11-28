@@ -281,12 +281,19 @@ class ControllerTest(unittest.TestCase):
             ["Do it"],
             ["It is done"],
             repo_id="main",
+            release_id="rel-1",
         )
         write_text(
             self.layout.artifact(
                 f"docs/program/agent/{task['id']}.state.md"
             ),
             "# State\n\nSTATE-MARKER\n",
+        )
+        write_text(
+            self.layout.artifact(
+                "docs/program/releases/rel-1/release.json"
+            ),
+            '{"marker": "RELEASE-MARKER"}',
         )
         write_text(
             self.layout.artifact(
@@ -321,6 +328,7 @@ class ControllerTest(unittest.TestCase):
         )
         self.assertIn("STATE-MARKER", prompt)
         self.assertIn("TRACE-MARKER", prompt)
+        self.assertIn("RELEASE-MARKER", prompt)
 
     def test_a_non_json_answer_is_rejected(self) -> None:
         with self.assertRaises(ControllerError):

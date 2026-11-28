@@ -291,7 +291,7 @@ def _task_id(context: Mapping[str, Any]) -> str:
 
 
 def _transcript_tail(
-    layout: ProjectLayout, task_id: str, limit: int = 40
+    layout: ProjectLayout, task_id: str, limit: int = 120
 ) -> str:
     """The agent's last actions and observations, as decision evidence."""
 
@@ -391,10 +391,39 @@ def _task_items(
             items.append(
                 Item(
                     f"transcript{suffix}",
-                    f"the agent's recent actions and observations: {label}",
+                    f"the agent's work history, recent actions and "
+                    f"observations: {label}",
                     tail,
                 )
             )
+        release_id = str(task.get("release_id") or "").strip()
+        if release_id:
+            record = _read(
+                layout.artifact(
+                    f"docs/program/releases/{release_id}/release.json"
+                )
+            )
+            if record:
+                items.append(
+                    Item(
+                        f"release{suffix}",
+                        f"the task's release record: {release_id}",
+                        record,
+                    )
+                )
+            audit = _read(
+                layout.artifact(
+                    f"docs/program/releases/{release_id}/audit.md"
+                )
+            )
+            if audit:
+                items.append(
+                    Item(
+                        f"release_audit{suffix}",
+                        f"the task's release audit: {release_id}",
+                        audit,
+                    )
+                )
         try:
             from .task_review import task_diff, _commit_series
 
