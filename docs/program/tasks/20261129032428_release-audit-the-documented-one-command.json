@@ -117,12 +117,12 @@
     }
   ],
   "language": "",
-  "status": "done",
+  "status": "failed",
   "created_at": "2026-11-29T03:24:28+00:00",
   "started_at": "2026-11-29T11:37:58+00:00",
-  "finished_at": "2026-11-29T11:51:23+00:00",
+  "finished_at": "2026-11-29T12:01:44+00:00",
   "result": {
-    "summary": "Addressed the remaining review defect: the pre-existing test `test_the_human_readable_version_output_is_unchanged` is back in `tests/test_version_report.py` under its original name, still asserting the first output line is the client version line and that the plain output is not JSON. The new expectation that the plain `--version` output also names the minimum supported engine version now lives in a separate added test, `test_the_human_readable_version_output_names_the_engine_floor`. No pre-existing test method name is missing: the focused module lists all original names plus the new one. The rest of the task change set is unchanged from the earlier session: the client's startup engine confirmation with actionable missing/too-old/unconfirmed messages, the version answer carrying the client version and the minimum engine version in plain and structured form, the installer's installed/kept/replaced engine decision and actionable failure reporting, and the README wording matching that behaviour. Verified with the focused module (`python3 -m unittest tests.test_version_report -v`, 12 tests OK) and the repository gate `python3 -m unittest discover -s tests` (399 tests, OK).",
+    "summary": "the controlling agent stopped: the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
     "spec_rework_count": 1,
     "feedback": [
       "The reviewer blocked on a removed test: the change set in `tests/test_version_report.py` no longer has a test named `test_the_human_readable_version_output_is_unchanged`; the previous attempt restored the new name instead of this one.",
@@ -659,11 +659,15 @@
       "summary": "Tests were deleted without a justification.",
       "requirements": [],
       "blocking": [
-        "Unjustified test removal: line:def test_the_human_readable_version_output_is_unchanged(self) -> None:"
+        "Unjustified test removal: line:def test_the_human_readable_version_output_carries_both_versions(self) -> None:"
       ],
       "report": "docs/program/agent/20261129032428_release-audit-the-documented-one-command.review.md"
     },
     "rework_count": 2,
-    "failure": {}
+    "failure": {
+      "kind": "external",
+      "message": "the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
+      "retryable": true
+    }
   }
 }

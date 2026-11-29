@@ -3,7 +3,7 @@
 - Task: `20261129032428_release-audit-the-documented-one-command`
 - Project: `forgel-1d2bf685`
 - Verdict: **FAIL**
-- Finished: 2026-11-29T11:37:36+00:00
+- Finished: 2026-11-29T12:01:03+00:00
 
 ## Summary
 
@@ -15,10 +15,10 @@ Tests were deleted without a justification.
 
 ## Blocking
 
-- Unjustified test removal: line:def test_the_human_readable_version_output_is_unchanged(self) -> None:
+- Unjustified test removal: line:def test_the_human_readable_version_output_carries_both_versions(self) -> None:
 
 ## Test Removals
 
-- line:def test_the_human_readable_version_output_is_unchanged(self) -> None:
+- line:def test_the_human_readable_version_output_carries_both_versions(self) -> None:
 
 
