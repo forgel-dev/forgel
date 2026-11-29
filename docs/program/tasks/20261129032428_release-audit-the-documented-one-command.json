@@ -117,12 +117,12 @@
     }
   ],
   "language": "",
-  "status": "done",
+  "status": "failed",
   "created_at": "2026-11-29T03:24:28+00:00",
   "started_at": "2026-11-29T12:02:22+00:00",
-  "finished_at": "2026-11-29T12:16:31+00:00",
+  "finished_at": "2026-11-29T12:26:08+00:00",
   "result": {
-    "summary": "Addressed the reviewer's blocking defect and re-verified the whole gate. tests/test_version_report.py keeps the pre-existing method test_the_human_readable_version_output_is_unchanged under exactly that name, with assertions equal to or stricter than before: the first line of the plain --version output equals 'forgel-code <client version>' and the plain output is not JSON. The new expectation that the plain output also names the minimum supported engine version lives in a separate added method, test_the_human_readable_version_output_names_the_engine_floor. The disappeared-test-name concern was verified by diffing every changed test file against the pre-audit baseline commit (git diff -U0 4370479 HEAD -- tests): no removed 'def test_' line appears anywhere in the repository tests, so no pre-existing test method name disappeared; the only removed lines are assertion lines rewritten in place. Repository gate 'python3 -m unittest discover -s tests' was re-run: exit status 0, 399 tests, 0 errors, 0 failures, OK. The behaviour work from the earlier attempt is unchanged: the default installation reports installed/kept/replaced, never downgrades, fails actionably naming the minimum, the found or offered version and the next action, the client-only route leaves the engine untouched, the client confirms its engine at startup with actionable missing/too-old/unconfirmed messages, and README matches that behaviour.",
+    "summary": "the controlling agent stopped: the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
     "spec_rework_count": 1,
     "feedback": [
       "Restore the pre-existing test method `test_the_human_readable_version_output_is_unchanged` in tests/test_version_report.py under exactly that name, with assertions equal to or stricter than before: the first line of the plain `--version` output is the client version line and the plain output is not JSON.",
@@ -750,6 +750,10 @@
       "report": "docs/program/agent/20261129032428_release-audit-the-documented-one-command.review.md"
     },
     "rework_count": 2,
-    "failure": {}
+    "failure": {
+      "kind": "external",
+      "message": "the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
+      "retryable": true
+    }
   }
 }
