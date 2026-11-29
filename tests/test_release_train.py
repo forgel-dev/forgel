@@ -1053,6 +1053,36 @@ class ReleaseTrainTest(unittest.TestCase):
         ]
         self.assertEqual(len(fix_tasks), 1)
 
+    def test_a_controller_unavailable_failure_is_retried_later(
+        self,
+    ) -> None:
+        release, task = self._release()
+        data = dict(task.get("result") or {})
+        data["failure"] = {"kind": "agent", "message": "bad"}
+        update_task(
+            self.layout,
+            task["id"],
+            status="failed",
+            result=data,
+        )
+        client = ScriptedModelClient(["I cannot decide."])
+        process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            client,
+            log=lambda _m: None,
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "failed")
+        self.assertTrue(stored.get("next_at"))
+        self.assertEqual(
+            (stored.get("last_error") or {}).get("stage"),
+            "controller",
+        )
+
     def test_a_stop_reply_cannot_stop_an_audit_finding(self) -> None:
         release, _task = self._release()
         client = ScriptedModelClient(
@@ -1510,7 +1540,7 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(stored["status"], "running")
         self.assertEqual(stored["last_error"]["stage"], "respec")
 
-    def test_a_controller_failure_stops_without_retry(self) -> None:
+    def test_a_controller_failure_is_retried_later(self) -> None:
         release, task = self._release()
         update_task(
             self.layout,
@@ -1532,7 +1562,7 @@ class ReleaseTrainTest(unittest.TestCase):
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
         self.assertEqual(stored["status"], "failed")
-        self.assertFalse(stored.get("next_at"))
+        self.assertTrue(stored.get("next_at"))
         self.assertEqual(stored["last_error"]["stage"], "controller")
         self.assertIn(f"failed:{release['id']}", actions)
 

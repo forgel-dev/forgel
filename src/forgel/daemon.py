@@ -28,7 +28,11 @@ from .layout import ProjectLayout
 from .ledger import Ledger
 from .model import ModelClient, build_model_client
 from .orchestrator import Orchestrator
-from .release_train import eligible_pending_task, process_releases
+from .release_train import (
+    eligible_pending_task,
+    list_releases,
+    process_releases,
+)
 from .state import STAGES
 
 # Release actions after which the train has moved work and needs another
@@ -1407,6 +1411,19 @@ def next_retry_wait(ledger: Ledger) -> float | None:
     for project in ledger.list_projects():
         layout = ProjectLayout.detect(project["workspace"])
         moments.extend(tasks.retry_times(layout))
+        for release in list_releases(layout):
+            if str(release.get("status") or "") not in {
+                "failed",
+                "partial",
+            }:
+                continue
+            moment = str(release.get("next_at") or "").strip()
+            if not moment:
+                continue
+            try:
+                moments.append(datetime.fromisoformat(moment))
+            except ValueError:
+                continue
     future = [moment for moment in moments if moment > now]
     if not future:
         return None

@@ -156,10 +156,9 @@ def _today() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
 
-def _retry_at() -> str:
+def _retry_at(seconds: float = RELEASE_RETRY_SECONDS) -> str:
     return (
-        datetime.now(timezone.utc)
-        + timedelta(seconds=RELEASE_RETRY_SECONDS)
+        datetime.now(timezone.utc) + timedelta(seconds=seconds)
     ).isoformat(timespec="seconds")
 
 
@@ -2363,12 +2362,22 @@ def process_releases(
                     "the controlling agent was unavailable: "
                     + (controller_error or "no decision")
                 )
-                release["next_at"] = ""
+                # The controller being unavailable is a model or network
+                # failure, not a product decision: retry it with backoff
+                # instead of stopping the release for good.
+                retries = int(release.get("error_retries") or 1)
+                delay = min(
+                    3_600.0,
+                    RELEASE_RETRY_SECONDS
+                    * (2 ** min(max(retries - 1, 0), 6)),
+                )
+                release["next_at"] = _retry_at(delay)
                 save_release(layout, release)
                 actions.append(f"failed:{release_id}")
                 log(
                     f"[release] {release_id}: "
-                    f"{release['detail']}; no automatic retry"
+                    f"{release['detail']}; retrying at "
+                    f"{release['next_at']}"
                 )
                 continue
             release["status"] = "blocked"

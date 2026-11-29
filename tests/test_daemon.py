@@ -5,6 +5,7 @@ import json
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -21,6 +22,7 @@ from forgel.daemon import (
     _classify_crash,
     _feedback_from,
     handle_failure,
+    next_retry_wait,
     project_is_done,
     run_daemon,
     run_once,
@@ -706,6 +708,42 @@ class DaemonTest(unittest.TestCase):
             assert blocked is not None
             self.assertEqual(blocked["status"], "blocked")
             self.assertIn("no progress", blocked["result"]["summary"])
+
+    def test_next_retry_wait_includes_a_release_retry(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = self._settings(tmp)
+            ledger = Ledger(settings.db_path)
+            self.addCleanup(ledger.close)
+            project_id = create_project(
+                settings,
+                ledger,
+                "Retry demo",
+                "A demo brief.",
+                mode="brownfield",
+            )
+            project = ledger.get_project(project_id)
+            assert project is not None
+            layout = ProjectLayout.detect(project["workspace"])
+            moment = (
+                datetime.now(timezone.utc) + timedelta(seconds=120)
+            ).isoformat(timespec="seconds")
+            write_text(
+                layout.artifact(
+                    "docs/program/releases/20260101000000_demo/"
+                    "release.json"
+                ),
+                json.dumps(
+                    {
+                        "id": "20260101000000_demo",
+                        "status": "failed",
+                        "next_at": moment,
+                    }
+                ),
+            )
+            wait = next_retry_wait(ledger)
+            self.assertIsNotNone(wait)
+            assert wait is not None
+            self.assertGreater(wait, 1)
 
     def test_duplicate_workspaces_are_skipped(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
