@@ -3,8 +3,8 @@
 - Task: `20261129032428_release-audit-the-documented-one-command`
 - Status: `done`
 - Repository: `code`
-- Steps: 400
-- Finished: 2026-11-29T11:51:23+00:00
+- Steps: 443
+- Finished: 2026-11-29T12:16:31+00:00
 
 ## Requirements
 
@@ -20,8 +20,9 @@
 
 ## Assumptions
 
-- The `--version` plain output keeps the client version on the first line and adds a second line naming the minimum supported engine version; the pre-existing test asserts only the unchanged first line and non-JSON output, and a separate added test asserts the full two-line output.
-- Engine versions are compared numerically component by component, ignoring one leading `v` marker, leading zeros per component and trailing zero components; an unorderable version never satisfies the minimum and is replaced by a supported offered version.
+- The reviewer's demand is satisfied by keeping the original method name and moving the new plain-output expectation into an additional method instead of merging both into one method.
+- Version ordering, the declared minimum value and the installer interface are unchanged in this retry; it restores the test name and adds the separate engine-floor expectation.
+- Documentation is judged by review and no test reads a documentation file.
 
 ## Test Removals
 
@@ -32,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 400
-- Estimated input tokens (all calls): 31933468
-- Provider input/output tokens: 31065410 / 200323
-- Provider cache hit/miss tokens: 30846080 / 219330
-- Estimated prompt at the end: 24593 tokens
+- Model calls: 443
+- Estimated input tokens (all calls): 32891350
+- Provider input/output tokens: 32034214 / 219832
+- Provider cache hit/miss tokens: 31792768 / 241446
+- Estimated prompt at the end: 30147 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261129032428_release-audit-the-documented-one-command.md`)
@@ -257,10 +258,18 @@ A reader follows the single documented installation exactly as shown, with no op
 
 ## Summary
 
-Addressed the remaining review defect: the pre-existing test `test_the_human_readable_version_output_is_unchanged` is back in `tests/test_version_report.py` under its original name, still asserting the first output line is the client version line and that the plain output is not JSON. The new expectation that the plain `--version` output also names the minimum supported engine version now lives in a separate added test, `test_the_human_readable_version_output_names_the_engine_floor`. No pre-existing test method name is missing: the focused module lists all original names plus the new one. The rest of the task change set is unchanged from the earlier session: the client's startup engine confirmation with actionable missing/too-old/unconfirmed messages, the version answer carrying the client version and the minimum engine version in plain and structured form, the installer's installed/kept/replaced engine decision and actionable failure reporting, and the README wording matching that behaviour. Verified with the focused module (`python3 -m unittest tests.test_version_report -v`, 12 tests OK) and the repository gate `python3 -m unittest discover -s tests` (399 tests, OK).
+Addressed the reviewer's blocking defect and re-verified the whole gate. tests/test_version_report.py keeps the pre-existing method test_the_human_readable_version_output_is_unchanged under exactly that name, with assertions equal to or stricter than before: the first line of the plain --version output equals 'forgel-code <client version>' and the plain output is not JSON. The new expectation that the plain output also names the minimum supported engine version lives in a separate added method, test_the_human_readable_version_output_names_the_engine_floor. The disappeared-test-name concern was verified by diffing every changed test file against the pre-audit baseline commit (git diff -U0 4370479 HEAD -- tests): no removed 'def test_' line appears anywhere in the repository tests, so no pre-existing test method name disappeared; the only removed lines are assertion lines rewritten in place. Repository gate 'python3 -m unittest discover -s tests' was re-run: exit status 0, 399 tests, 0 errors, 0 failures, OK. The behaviour work from the earlier attempt is unchanged: the default installation reports installed/kept/replaced, never downgrades, fails actionably naming the minimum, the found or offered version and the next action, the client-only route leaves the engine untouched, the client confirms its engine at startup with actionable missing/too-old/unconfirmed messages, and README matches that behaviour.
 
 ## Files Changed
 
+- `README.md`
+- `forgel_code/cli.py`
+- `forgel_code/compat.py`
+- `tests/test_cli.py`
+- `tests/test_cli_extra.py`
+- `tests/test_engine_confirmation.py`
+- `tests/test_install.py`
+- `tests/test_packaging.py`
 - `tests/test_version_report.py`
 
 ## Commands
@@ -300,13 +309,21 @@ Addressed the remaining review defect: the pre-existing test `test_the_human_rea
 - `["python3", "-m", "unittest", "tests.test_version_report", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-rn", "def test_", "tests/test_version_report.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "diff", "-U0", "HEAD", "--", "tests"]` → exit 0
+- `["git", "log", "--oneline", "-12"]` → exit 0
+- `["git", "log", "--oneline", "--", "tests/test_version_report.py"]` → exit 0
+- `["git", "diff", "--name-status", "4370479", "HEAD", "--", "tests"]` → exit 0
+- `["git", "diff", "-U0", "4370479", "HEAD", "--", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
 ...............................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 399 tests in 352.531s
+Ran 399 tests in 334.379s
 
 OK
 
@@ -314,11 +331,18 @@ OK
 
 ## Actions
 
-- read_file: tests/test_version_report.py — inspect the current version report tests before restoring the removed test name
-- run: ['grep', '-n', 'def test_', 'tests/test_version_report.py'] — list current test method names
-- run: ['python3', '-m', 'unittest', 'tests.test_version_report', '-v'] — verify the restored and added version report tests
-- read_file: tests/test_version_report.py — check whether the restore edit was applied
-- run: ['grep', '-n', 'def test_', 'tests/test_version_report.py'] — confirm the edit landed
-- edit_file: tests/test_version_report.py — restore the pre-existing test name and move the new plain-output expectation into its own test
-- run: ['python3', '-m', 'unittest', 'tests.test_version_report', '-v'] — verify the restored and added version report tests
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the repository gate after restoring the pre-existing test name
+- read_file: tests/test_version_report.py
+- run: ['grep', '-rn', 'def test_', 'tests/test_version_report.py'] — list test method names
+- run: ['bash', '-c', 'for f in tests/test_*.py; do a=$(git show HEAD:$f 2>/dev/null | grep -o \'def test_[A-Za-z0-9_]*\' | sort); b=$(grep -o \'def test_[A-Za-z0-9_]*\' "$f" | sort); m=$(comm -23 <(echo "$a") <(echo "$b")); if [ -n "$m" ]; then echo "MISSING in $f:"; echo "$m"; fi; done; echo CHECKED'] — verify no committed test method name disappeared
+- run: ['python3', '-c', "import subprocess,glob,re\nmissing={}\nfor f in sorted(glob.glob('tests/test_*.py')):\n    r=subprocess.run(['git','show','HEAD:'+f],capture_output=True,text=True)\n    if r.returncode!=0: continue\n    old=set(re.findall(r'def (test_\\w+)',r.stdout))\n    new=set(re.findall(r'def (test_\\w+)',open(f,encoding='utf-8').read()))\n    gone=sorted(old-new)\n    if gone: missing[f]=gone\nprint(missing)"] — verify no committed test method name disappeared
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the repository gate
+- read_file: .pytest_cache/v/cache/nodeids
+- read_file: tests/test_version_report.py
+- search_files: test_version_report @ .pytest_cache/v/cache/nodeids
+- delete_file: _name_check_tmp.py
+- list_files
+- run: ['git', 'diff', '-U0', 'HEAD', '--', 'tests'] — see removed and added lines in tests to confirm no pre-existing test method was lost
+- run: ['git', 'log', '--oneline', '-12'] — find the base commit of this task's changes
+- run: ['git', 'log', '--oneline', '--', 'tests/test_version_report.py'] — history of the version report test file
+- run: ['git', 'diff', '--name-status', '4370479', 'HEAD', '--', 'tests'] — list test files changed since the pre-audit baseline
+- run: ['git', 'diff', '-U0', '4370479', 'HEAD', '--', 'tests'] — inspect removed and added lines in changed test files
