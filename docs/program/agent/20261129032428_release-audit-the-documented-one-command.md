@@ -3,8 +3,8 @@
 - Task: `20261129032428_release-audit-the-documented-one-command`
 - Status: `done`
 - Repository: `code`
-- Steps: 350
-- Finished: 2026-11-29T04:41:06+00:00
+- Steps: 372
+- Finished: 2026-11-29T11:27:54+00:00
 
 ## Requirements
 
@@ -20,8 +20,8 @@
 
 ## Assumptions
 
-- The plain output keeps the exact two-line wording the product now prints, so the restored test asserts the full output rather than only a substring.
-- No product behaviour was changed; only the version-output coverage was reinstated.
+- The reviewer's removal finding was about the test's name being changed; restoring the original name with equal-or-stricter assertions satisfies it without keeping a renamed duplicate.
+- The reinstall/keep/replace, honest-failure and client-only behaviour of the documented installation already held; the change is the demonstration plus documentation agreement, as the specification's own risk section allows.
 
 ## Test Removals
 
@@ -32,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 350
-- Estimated input tokens (all calls): 30891205
-- Provider input/output tokens: 30013743 / 179683
-- Provider cache hit/miss tokens: 29828224 / 185519
-- Estimated prompt at the end: 32445 tokens
+- Model calls: 372
+- Estimated input tokens (all calls): 31351267
+- Provider input/output tokens: 30473418 / 191237
+- Provider cache hit/miss tokens: 30270336 / 203082
+- Estimated prompt at the end: 27920 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261129032428_release-audit-the-documented-one-command.md`)
@@ -257,7 +257,7 @@ A reader follows the single documented installation exactly as shown, with no op
 
 ## Summary
 
-Restored the previously deleted plain version-answer coverage: `tests/test_version_report.py` now asserts the documented human-readable `forgel-code --version` output exactly (the client's version line and the `minimum supported engine version: 0.1.0` line) under the original test name `test_the_human_readable_version_output_is_unchanged`, so the plain output is guarded again instead of merely unasserted. The test was adjusted rather than removed, matching FR-15/AC-17. Verified with `python3 -m unittest tests.test_version_report -v` (11 tests, OK) and the repository gate `python3 -m unittest discover -s tests`.
+Addressed the single blocking review defect on this retry: the flagged test removal. `tests/test_version_report.py` had the human-readable version-output test renamed away from `test_the_human_readable_version_output_carries_both_versions`; it is restored under that exact name, now asserting the full expected output (client version line plus the declared minimum engine version line, and that the plain output is not JSON). No test was deleted anywhere in the final change set. The rest of the task change set from the earlier session is unchanged: the client's startup engine confirmation and its actionable missing/too-old/unconfirmed messages, the version answer carrying the client version and the minimum engine version in plain and structured form, the installation's engine decision/failure reporting behaviour, and the README wording that matches it. Verified with the repository gate: `python3 -m unittest discover -s tests` ran 398 tests and was OK; the focused `python3 -m unittest tests.test_version_report -v` ran 11 tests and was OK.
 
 ## Files Changed
 
@@ -289,13 +289,18 @@ Restored the previously deleted plain version-answer coverage: `tests/test_versi
 - `["python3", "-m", "unittest", "tests.test_version_report", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_version_report", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-n", "human_readable_version", "tests/test_version_report.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_version_report", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
 ..............................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 398 tests in 346.034s
+Ran 398 tests in 337.242s
 
 OK
 
@@ -303,18 +308,12 @@ OK
 
 ## Actions
 
-- run: ['grep', '-rn', '-e', 'human_readable', '-e', 'version_output', '-e', 'forgel-code ', 'tests'] — Locate version-output coverage to restore
-- read_file: tests/test_version_report.py — Check current version report tests
-- search_files: forgel-code %s|minimum_engine_version|MIN_ENGINE_VERSION|def version @ forgel_code/cli.py — locate plain version output in cli
-- search_files: forgel-code %s|minimum engine|MIN_ENGINE_VERSION @ forgel_code/compat.py — locate plain version output in compat
-- search_files: forgel-code %s|minimum_engine_version|MIN_ENGINE_VERSION|def version @ forgel_code — locate plain version output across package
-- read_file: forgel_code/cli.py — Read the plain version output code
-- run: ['grep', '-n', '-B', '3', '-A', '8', 'minimum supported engine version', 'README.md'] — Check documented plain version output
-- read_file: tests/test_cli.py — See current version tests in test_cli
-- recall — check the earlier edit that removed the test
-- read_file: tests/test_cli_extra.py — inspect the version test in test_cli_extra
-- run: ['python3', '-m', 'unittest', 'tests.test_version_report', '-v'] — run the version report tests
-- read_file: tests/test_version_report.py — check the reinstated test name
-- run: ['python3', '-m', 'unittest', 'tests.test_version_report', '-v'] — Verify the reinstated test passes
-- edit_file: tests/test_version_report.py — reinstate the deleted plain version output test with the documented expectation
-- run: ['python3', '-m', 'unittest', 'tests.test_version_report', '-v'] — Verify the restored test passes
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — check repository test gate before addressing the blocking defect
+- read_file: tests/test_version_report.py
+- search_files: human_readable_version|carries_both_versions @ .
+- recall
+- run: ['grep', '-n', 'human_readable_version', 'tests/test_version_report.py'] — check which test name is present now
+- edit_file: tests/test_version_report.py — restore the test name the reviewer reported as removed instead of renaming it to a different name
+- read_file: tests/test_version_report.py — verify the restored test body
+- run: ['python3', '-m', 'unittest', 'tests.test_version_report', '-v'] — confirm version report tests pass with the restored test name
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the repository test gate after restoring the test
