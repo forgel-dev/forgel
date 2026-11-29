@@ -6,7 +6,7 @@
   "release_class": "minor",
   "plan_id": "20261124145600_make-forgel-and-forgel-code-install-and-",
   "created_at": "2026-11-24T15:22:48+00:00",
-  "status": "running",
+  "status": "partial",
   "tasks": [
     "20261124152248_emit-a-machine-readable-engine-version",
     "20261124152248_add-the-engine-s-one-command-installer-w",
@@ -33,12 +33,12 @@
       "base_source": "no release history",
       "preset": "python",
       "planned_version": "0.1.0",
-      "version": "",
-      "status": "pending",
+      "version": "0.1.0",
+      "status": "failed",
       "tag": "",
       "sha": "",
       "release": "",
-      "detail": ""
+      "detail": "uncommitted changes: docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/audit.md, docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/plan.md, docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/release.json"
     },
     "code": {
       "base_sha": "d51471674c30c0413546e68f885f7352c9fd9a1c",
@@ -46,18 +46,25 @@
       "base_source": "changelog 0.1.0",
       "preset": "python",
       "planned_version": "0.3.0",
-      "version": "",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": ""
+      "version": "0.3.0",
+      "status": "released",
+      "tag": "v0.3.0",
+      "sha": "2d53242eb6f9801e56320913d0e15b1376ed3137",
+      "release": "https://github.com/forgel-dev/code/releases/tag/v0.3.0",
+      "detail": "",
+      "version_files": [
+        "forgel_code/__init__.py"
+      ],
+      "release_refs": [
+        "README.md",
+        "install.sh"
+      ]
     }
   },
   "audit": {
-    "rounds": 2,
-    "verdict": "fail",
-    "summary": "The release delivers the three requested pieces (engine installer, combined default install mode, minimum-engine-version startup check), but the central promise — one documented command yields a working client-and-engine pair — is still only verified against a hand-written stand-in installer, never the engine's real published installer, leaving the release's key check unverified. The main repository also ships very large engine product-code changes that no reviewed task attributes to an implementation or acceptance, and the combined installer acquires its engine installer from the moving default branch rather than the release to be installed.",
+    "rounds": 3,
+    "verdict": "pass",
+    "summary": "The change set delivers the requested pair: the engine ships its own one-command installer (main/install.sh) with install/resolve/uninstall modes, the client installer performs the combined engine+client install with obtain/keep/replace and never targets an engine at or below the installed version, and the client declares one minimum engine version enforced at startup with an actionable message naming the minimum, the found/offered version and the next action. Reviews and QA gates report passing runs on both repositories. No blocking defect (product break, data loss/leak, broken contract, or unverified required check) was found, so the release may proceed. Two non-blocking issues remain to be routed: a large volume of engine product code in the change set is not attributed to any reviewed task, and one test in the client version-report suite can never fail.",
     "report": "docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/audit.md",
     "task_ids": [
       "20261124152248_add-the-combined-engine-and-client-insta",
@@ -74,54 +81,46 @@
       "20261128234052_release-audit-the-release-s-central-prom",
       "20261128234052_release-audit-the-release-ships-unreview",
       "20261129032428_release-audit-the-documented-one-command",
-      "20261129032428_release-audit-user-observable-behaviour-"
+      "20261129032428_release-audit-user-observable-behaviour-",
+      "20261129180758_release-audit-a-user-running-the-documen",
+      "20261129180758_release-audit-how-a-task-run-starts-stop"
     ],
-    "at": "2026-11-29T18:07:58+00:00",
+    "at": "2026-11-29T21:40:55+00:00",
     "errors": 0,
     "findings": [
-      {
-        "kind": "requirement_gap",
-        "severity": "major",
-        "repo_id": "code",
-        "issue": "The release's central promise is not demonstrated against the engine's real installer; the task created to demonstrate it instead changed version output.",
-        "behavior": "A user running the documented default installation must end up with a working client and a supported engine; today a divergence between the stand-in installer and the engine's actual published installer or version-report shape would pass every check while the real one-command installation fails.",
-        "task_id": "20261129032428_release-audit-the-documented-one-command",
-        "evidence": "tests/test_install_acquisition.py `_published_installer` records inputs then `exec sh .../tests/stub_engine/install.sh`; no test executes the engine repository's install.sh. Task 20261129032428's files_changed and review cover only README/cli/compat version reporting and tests/test_engine_confirmation.py, not a run against the real engine installer.",
-        "suggestion": "Demonstrate the default installation producing a working pair with the engine's actual published installer and version report before publishing."
-      },
       {
         "kind": "process_defect",
         "severity": "major",
         "repo_id": "main",
-        "issue": "The release ships large engine product-code changes that no task attributes to a reviewed implementation.",
-        "behavior": "How a task run starts, stops, resumes and is retried, how the engine behaves unattended, how it talks to the model, and how a release advances all change for users, but those changes are only described in CHANGELOG and docs/engine-behaviour.md, not covered by a task whose acceptance reviews the implementation.",
-        "task_id": "20261128085012_release-audit-the-main-repository-diff-c",
-        "evidence": "Main diff stat: src/forgel/coding_agent.py +1138, controller.py +473, daemon.py +183, model.py +250, release_train.py 537 changed, runtime_model.py +476, tasks.py +40, plus their tests; the main tasks in the release list only install.sh, docs, and src/forgel/engine_version.py/entry.py (emit task) and documentation-only tasks.",
-        "suggestion": "Open or point a task that implements and reviews these task-run, unattended, model and release-advance behaviours, rather than only describing them after the fact."
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "code",
-        "issue": "install.sh obtains the engine installer from the default-branch archive rather than the release to be installed, so the offered and installed engine may be unreleased code.",
-        "behavior": "The default installation can install and report an engine built from the moving default branch instead of the configured release, so the version it reports and the engine it leaves in place may not be the released version a user expects.",
-        "task_id": "20261124152248_add-the-combined-engine-and-client-insta",
-        "evidence": "install.sh ENGINE_FETCH_HELPER sets `url = source.rstrip(\"/\") + \"/archive/HEAD.tar.gz\"`, and engine_install later runs the located installer with `FORGEL_SOURCE=$ENGINE_SOURCE_DIR` (the unpacked HEAD tree), so both the resolve and the install read the default-branch tree, not the release.",
-        "suggestion": "Acquire the engine installer and the engine itself from the configured release reference, not the default branch."
+        "issue": "Substantial engine product code is present in the release diff but is not listed in any done task's files_changed and has no reviewed acceptance covering its implementation.",
+        "behavior": "The release ships new user-observable engine behaviour in the coding agent, controller, model client, release train and runtime model layers (task execution/tooling, model request handling, version computation/publication) that is only described in CHANGELOG.md and docs/engine-behaviour.md; no reviewed task owns these source changes.",
+        "task_id": "20261129180758_release-audit-how-a-task-run-starts-stop",
+        "evidence": "The main repository stat base e39f637..f3c7089 lists many source changes — src/forgel/coding_agent.py (+1151), controller.py (+473), release_train.py (+537), runtime_model.py (+476), model.py (+250), coding_tools.py, git_ops.py, planner.py, repo_tools.py, runtime_ops.py, session_context.py, specs.py, task_review.py, agent.py, chat.py, control_flow.py, tasks.py — yet the only source file in any done task's files_changed is src/forgel/daemon.py (task 20261129180758). The earlier 'release ships unreviewed changes' task only rewrote CHANGELOG.md prose and the behaviour-audit task only owned daemon.py plus behaviour docs and tests, so the remaining source changes carry no reviewed specification/acceptance.",
+        "suggestion": "Have the requirements writer create (or extend) a reviewed task that covers and reviews the delivered engine behaviour behind these modules, or confirm each module's change is attributed to a reviewed task."
       },
       {
         "kind": "code_defect",
         "severity": "minor",
         "repo_id": "code",
-        "issue": "The download/extraction directory uses a predictable name in a shared temp location.",
-        "behavior": "On a shared machine a local user could interfere with the installer's temporary download area, which is removed with a recursive delete.",
+        "issue": "The test meant to prove the version report never runs an engine cannot ever fail.",
+        "behavior": "A regression that caused `forgel-code --version` to invoke an engine would not be caught by this test.",
         "task_id": "20261124152248_add-the-combined-engine-and-client-insta",
-        "evidence": "install.sh `engine_obtain_installer`: `ENGINE_TMP=${TMPDIR:-/tmp}/forgel-code-engine.$$` then `rm -rf \"$ENGINE_TMP\"`/`mkdir -p`, and the fetched archive is written into and extracted under this predictable path.",
-        "suggestion": "Create the temporary directory with a securely generated unique name before downloading and extracting."
+        "evidence": "tests/test_version_report.py::VersionReportTest::test_the_report_never_runs_the_engine sets env[\"FAKE_ENGINE_LOG\"] to a path and asserts that path does not exist, but no stub or code in the repository writes FAKE_ENGINE_LOG, so the assertion is vacuous. The no-engine guarantee is only incidentally covered by test_the_report_is_produced_with_no_engine_installed, which makes any engine call fail rather than observing that none occurred.",
+        "suggestion": "Assert on evidence an actual engine invocation would produce (e.g., a stub that records its argv when run), or drop the assertion in favour of the existing no-engine test."
+      },
+      {
+        "kind": "process_defect",
+        "severity": "minor",
+        "repo_id": "code",
+        "issue": "The combined-install task's delivered change removes the client's machine-readable version report (--version --json) and alters the human `--version` output and one of its tests, contradicting its own requirement that client behaviour outside the combined installation and all other checks stay unchanged.",
+        "behavior": "Users of the client's machine-readable version output lose that form (`forgel-code --version --json` now prints the two-line human output), and a previously present automated check for it is removed, while the combined-install feature itself is unrelated to that interface.",
+        "task_id": "20261124152248_add-the-combined-engine-and-client-insta",
+        "evidence": "The code diff removes version_report() from forgel_code/__init__.py and the JSON branch of report_version() in forgel_code/cli.py, drops the CHANGELOG entry for the machine-readable report, and the task record's Test Removals documents deleting test_the_json_flag_is_accepted_after_the_version_flag because 'the interface it exercised (--version --json) no longer exists'. Requirement/acceptance 17 of this task states 'All other automated checks run unchanged and pass, and installer and client behavior outside the combined installation is unchanged.' The interface is pre-0.3.0 so no published contract is broken.",
+        "suggestion": "Attribute this removal and the changed `--version` output to a reviewed change (or restore the previous client behaviour) so the delivered client behaviour matches the task's own accepted scope."
       }
     ],
     "revisions": {
-      "20261124152248_add-the-combined-engine-and-client-insta": "done|79d0891be4d340f8b72c04d25998b340fc1563fb|0",
+      "20261124152248_add-the-combined-engine-and-client-insta": "done|59bfb755b5352fa98381658ed9836bad18c98af7|0",
       "20261124152248_add-the-engine-s-one-command-installer-w": "done|106a30f10e1b72f5e2e3d35abf260ab144214714|0",
       "20261124152248_check-the-engine-version-at-client-start": "done|bff1cb9fe59aafe58322cd8cca417dc3429bc8d3|0",
       "20261124152248_declare-the-minimum-supported-engine-ver": "done|bc13e6e136375649e419a0e5a8f3bb53b8f6c63c|0",
@@ -135,12 +134,14 @@
       "20261128234052_release-audit-the-release-s-central-prom": "done|437047987cb0f183ccf7c4034f530d4e216c5396|1",
       "20261128234052_release-audit-the-release-ships-unreview": "done|74e7be3144cc5fb03f32b29538d053e06e03cf52|0",
       "20261129032428_release-audit-the-documented-one-command": "done|f8081558bbfb38da6441e091567f1da3ae1d40f8|0",
-      "20261129032428_release-audit-user-observable-behaviour-": "done|f61256fa82f25f48554ba18cfaf7bf997fd2c0bb|0"
+      "20261129032428_release-audit-user-observable-behaviour-": "done|f61256fa82f25f48554ba18cfaf7bf997fd2c0bb|0",
+      "20261129180758_release-audit-a-user-running-the-documen": "done|d51e06a9d429ed9e720cff4e70a373394c68c814|0",
+      "20261129180758_release-audit-how-a-task-run-starts-stop": "done|c66ffbffd7799e2298855492c0389174dabcfeba|0"
     }
   },
   "control_push": {},
-  "finalized_at": "",
+  "finalized_at": "2026-11-29T21:41:06+00:00",
   "detail": "",
-  "next_at": "",
+  "next_at": "2026-11-29T21:42:06+00:00",
   "error_retries": 0
 }
