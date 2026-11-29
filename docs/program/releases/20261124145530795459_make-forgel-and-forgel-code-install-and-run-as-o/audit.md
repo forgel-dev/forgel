@@ -1,15 +1,15 @@
 # Release audit 20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o
 
-- Round: 2
+- Round: 1
 - Verdict: fail
-- At: 2026-11-29T03:24:28+00:00
+- At: 2026-11-29T17:45:47+00:00
 
 ## Summary
 
-The installation and version-compatibility work is delivered and its own repository checks pass, but the release is not clean as a whole: the main repository diff ships large product-code changes (daemon, coding agent, controller, release train, runtime model, model client) that no reviewed task specifies, accepts or covers, and the release's central one-command promise is verified only against a hand-written stand-in installer rather than the engine's actual installer. A shared, predictable temporary location used while fetching and executing the obtained installer is also a local security weakness. These are returned to the owning channels: unreviewed behaviours need covering tasks, and the acquisition temp location needs a fix.
+The release delivers the requested pair: the engine has its own installer with a read-only resolution mode, the client's default installation installs or keeps/replaces the engine by the strictly-newer rule, the client declares and enforces one minimum engine version at startup, and the documentation presents the combined install. QA and test evidence is present (code suites green, main QA green, documentation judged by review). The audit returns three findings: the main repository diff carries substantial engine product-code changes that no task owns or reviews (documented only), the new engine-source fetch uses a predictable temporary location a local user can redirect, and the documented 'leave the shell profile untouched' option still changes the profile through the engine installer. Under the release policy the process finding does not stop publication; the other findings are minor and non-blocking, and the findings are sent to the channels that fix them.
 
 ## Findings
 
-- [major] [process_defect] main: The main repository release diff ships large product-code changes that no reviewed task lists, specifies or covers. — Return these changes to work: the requirements writer should create task(s) that specify these behaviours in user-observable terms and have them implemented and reviewed, or the changes should be removed from the release.
-- [major] [process_defect] code: The combined install and its cross-repository installer contract are verified only against a hand-written stand-in installer, not the engine's actual installer, and the task to add that check was cancelled. — Create a task that verifies the documented default installation against the engine's actual installer and version report in the engine repository.
-- [minor] [code_defect] code: The remote acquisition downloads and executes the engine installer from a shared, predictable temporary location. — Make the temporary location private and unpredictable to the invoking user so no other user can place or replace the installer this run executes.
+- [major] [process_defect] main: The release ships substantial engine product-code changes (daemon, coding agent, controller, release train, runtime model, model client and their tests) that no task's files_changed lists and no implementation task reviewed; only documentation tasks admit and describe them. — Have one task in the engine repository own and review these behaviour changes, with its own specification and acceptance, rather than only describing them in the changelog and a behaviour document.
+- [minor] [code_defect] code: The combined installer downloads and unpacks the engine source into a predictable temporary path created with a best-effort rm -rf and mkdir -p, so another local user can pre-create that path as a symlink and choose where the installer writes and extracts. — Obtain and unpack the source in a private, unpredictable location that another user cannot pre-create or redirect.
+- [minor] [requirement_gap] code: The option documented as leaving the user's shell profile untouched still changes it, because the same default run hands the engine to the engine's own installer, which always adds its start-up block and receives no opt-out. — State what the option actually guarantees when the engine is installed in the same run, or make the run leave the startup configuration alone in that case.

@@ -30,6 +30,7 @@ payload never carries secrets.
 ## Commands
 
 ```text
+forgel version [--json]
 forgel say --project <id> --text "..." [--session <key>] [--json]
 forgel say "add a health endpoint" [--json]
 forgel projects [--json]
@@ -45,6 +46,10 @@ forgel daemon [--once|--loop] [--interval S] [--max-cycles N] --json
 forgel pause [--json]
 forgel resume [--json]
 ```
+
+`version` reports the engine's own version as `major.minor.patch`, taken from the
+version the release declares. It needs no project, no stored configuration and no
+model access, so a caller can read it before anything is set up.
 
 `say` is the single free-text entry point. It calls the same `CommandRouter`
 as the console and Telegram and reports what the message became: an answer, a
