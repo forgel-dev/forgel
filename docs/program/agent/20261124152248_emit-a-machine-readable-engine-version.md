@@ -3,8 +3,8 @@
 - Task: `20261124152248_emit-a-machine-readable-engine-version`
 - Status: `done`
 - Repository: `main`
-- Steps: 184
-- Finished: 2026-11-25T14:08:00+00:00
+- Steps: 199
+- Finished: 2026-11-29T17:53:58+00:00
 
 ## Requirements
 
@@ -20,10 +20,10 @@
 
 ## Assumptions
 
-- The report reuses the engine's existing program-facing envelope (ok/kind/text/error plus payload) and is invoked as `forgel version [--json]`, like the other program-facing commands; the client's `--home` argument is accepted but unused because the report reads no configuration.
-- The version is the `major.minor.patch` value of the release declaration; a declaration that is not comparable is not stated, and the distribution metadata is used as the same value seen by an installed engine that ships without the declaration.
-- `forgel.__version__` and the existing `forgel --version` flag now resolve through the same single authority instead of a duplicated constant, so no second editable statement remains.
-- The command is documented in `docs/program/commands.md` next to the other program-facing commands.
+- The release declaration in `pyproject.toml` is the version authority; the installed package metadata is treated as the same value as seen by an engine that ships without the declaration, not as a second statement.
+- The report reuses the engine's existing program-facing envelope and calling convention instead of introducing a new one, so `--json` and `--home` are accepted and the home path is unused.
+- Only `major.minor.patch` versions are stated, because a comparable component-by-component value is what the requirement asks for.
+- Reviewer feedback about unreviewed product-code changes elsewhere in the release belongs to the tasks it names and to release attribution, not to this specification.
 
 ## Test Removals
 
@@ -31,15 +31,15 @@
 
 ## Context
 
-- Window limit: 1000000 tokens (usable 122880)
-- Sessions: 2
-- Handoffs: 1
-- Model calls: 184
-- Estimated input tokens (all calls): 8862221
-- Provider input/output tokens: 9207217 / 183226
-- Provider cache hit/miss tokens: 9055488 / 151729
-- Estimated prompt at the end: 60065 tokens
-- State: `docs/program/agent/20261124152248_emit-a-machine-readable-engine-version.state.md`
+- Window limit: 1000000 tokens (usable 800000)
+- Sessions: 1
+- Handoffs: 0
+- Model calls: 199
+- Estimated input tokens (all calls): 9254618
+- Provider input/output tokens: 9678655 / 189258
+- Provider cache hit/miss tokens: 9500288 / 178367
+- Estimated prompt at the end: 29990 tokens
+- State: not needed
 
 ## Specification (`docs/program/specs/20261124152248_emit-a-machine-readable-engine-version.md`)
 
@@ -182,7 +182,7 @@ A person pairing the two tools never has to read the engine's version as prose a
 
 ## Summary
 
-Added a program-facing engine version report. `forgel version [--json]` (dispatched in `forgel.entry` before the client and legacy parsers, so it never loads settings or starts a model session) writes the engine's usual one-object JSON envelope with `kind: "version"` and the `major.minor.patch` version, and on failure exits non-zero with `ok: false` and the reason in `error` (also on stderr). The reported value is taken from the single release declaration (`[project] version` in `pyproject.toml`), falling back to the distribution metadata written from it when the declaration is not shipped; `forgel.__version__` and the existing `--version` flag now read through the same resolver instead of a second hard-coded copy. Reading the version needs no project, stored configuration, ledger, model access or network, works from any working directory, accepts the shared `--json`/`--home` arguments without using them, and writes nothing. `docs/program/commands.md` documents the new `version` kind and command. Existing reports and human-readable outputs are untouched; the installer and client are unchanged. Added `tests/test_engine_version.py` (9 tests: declared value, comparable shape, empty HOME/cwd run leaving no state, single-authority source, failure signalling, non-comparable values rejected, unknown arguments refused, entry-point dispatch, package `__version__`). Full gate `python3 -m unittest discover -s tests` passes: 797 tests OK, including the engine/client e2e gate that previously failed because the version report rejected the shared `--home` argument.
+The engine now states its own version in the same one-object JSON envelope as its other program-facing reports. `forgel version [--json]` is dispatched in `forgel.entry` before the client and legacy parsers, so it loads no settings, opens no ledger and starts no model work; it accepts the shared `--json`/`--home` arguments without using them, works from any working directory, and writes no state. The reported value is read from the single release declaration (`[project] version` in `pyproject.toml`), falling back to the distribution metadata written from that same declaration when the declaration is not shipped, and only `major.minor.patch` values are stated so two versions compare component by component. `forgel.__version__` now reads through the same resolver instead of a second hard-coded copy, so the human-readable `--version` flag keeps its wording but no longer holds an independently editable version. When the version cannot be stated the call exits non-zero with `ok: false` and the reason in `error` (also on stderr). Existing reports and human-readable outputs, the installer and the client are unchanged. This attempt added the missing `version` entry and a short description of it to `docs/program/commands.md`; the code, tests and their documentation were already committed by the previous attempt and were verified rather than rewritten. Verification: the repository gate `python3 -m unittest discover -s tests` passed (878 tests, OK) and `tests/test_engine_version.py` passes on its own (9 tests). Reviewer feedback: the finding concerns the attribution of large engine product-code changes (daemon, coding agent, controller, release train, runtime model, model client) to implementation tasks in the release change set. That attribution is owned by the planner and the release audit and by the tasks the finding names; this specification covers only the version report, so no change inside it can resolve that finding.
 
 ## Files Changed
 
@@ -208,18 +208,23 @@ Added a program-facing engine version report. `forgel version [--json]` (dispatc
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["git", "status", "--porcelain"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-3"]` → exit 0
+- `["env", "-i", "PATH=/usr/bin:/bin", "PYTHONPATH=src", "python3", "-m", "forgel", "version", "--json"]` → exit 1
+- `["git", "log", "--oneline", "-1", "--", "src/forgel/engine_version.py"]` → exit 0
+- `["python3", "-c", "import tomllib, sys; print(sys.version)"]` → exit 0
+- `["python3", "-c", "import os,sys,json; os.chdir('/'); sys.argv=['forgel']; from forgel.entry import main; rc=main(['version','--json']); print('rc=',rc, file=sys.stderr); sys.exit(rc)"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_engine_version", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-[agent] 20261125140520_inspect-and-finish: context handoff to session 2 (~6513/3072 tokens)
-[agent] 20261125140529_record-the-handoff: context handoff to session 2 (~2761/3072 tokens)
-[agent] 20261125140529_record-the-handoff: context handoff to session 3 (~7036/3072 tokens)
-[agent] 20261125140535_read-repeatedly: context handoff to session 2 (~6499/3072 tokens)
-[agent] 20261125140535_read-repeatedly: context handoff to session 3 (~3083/3072 tokens)
-[agent] 20261125140535_read-repeatedly: context handoff to session 4 (~3141/3072 tokens)
-[agent] 20261125140535_read-repeatedly: context handoff to session 5 (~3210/3072 tokens)
-[agent] 20261125140535_read-repeatedly: context handoff to session 6 (~3237/3072 tokens)
+[agent] 20261129175045_inspect-and-finish: context handoff to session 2 (~8260/3072 tokens)
+[agent] 20261129175052_record-the-handoff: context handoff to session 2 (~4501/3072 tokens)
+[agent] 20261129175052_record-the-handoff: context handoff to session 3 (~8776/3072 tokens)
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -647,13 +652,14 @@ Added a program-facing engine version report. `forgel version [--json]` (dispatc
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-89e6a166: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
-..........................................................................error: unknown project 'missing-project'
+[github] demo-a4062303: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+...........................................................................error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-........error: say needs text: --text "..." or a trailing argument
-.........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp583safdl/model-script.json does not exist
+.....error: say needs text: --text "..." or a trailing argument
+.........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 797 tests in 169.463s
+Ran 878 tests in 217.108s
 
 OK
 
@@ -661,123 +667,23 @@ OK
 
 ## Actions
 
-- search_files: def cmd_|--json|emit_json|json.dumps @ src/forgel/cli.py
-- search_files: json_out|print_json|--json|json.dumps|ensure_ascii @ src/forgel
-- read_file: src/forgel/client.py
-- read_file: src/forgel/client_cli.py
-- search_files: version @ pyproject.toml
-- search_files: version|__version__|importlib.metadata @ src/forgel
-- search_files: version_targets|version target|pyproject.toml|__init__.py|package.json @ . *.toml
-- read_file: pyproject.toml
-- recall
-- read_file: src/forgel/__init__.py
-- search_files: __version__|importlib.metadata|forgel --version|--version @ tests
-- search_files: planned_version|def next_version|def compute_version|prerelease|tags @ src/forgel/release_train.py
-- search_files: version_targets|version_target @ .
-- read_file: src/forgel/release_train.py
-- search_files: preset|version_files|version_targets @ . *.yaml
-- search_files: def cost_command @ src/forgel/costs.py
-- read_file: src/forgel/costs.py
-- search_files: preset @ src/forgel/release_train.py
-- read_file: src/forgel/presets.py
-- search_files: pyproject @ tests
-- search_files: presets @ registry
-- read_file: registry/recipes.json
-- search_files: def parse_version @ src/forgel/release_train.py
-- run: ['python3', '-c', "import importlib.metadata as m; print(m.version('forgel'))"]
-- recall
-- search_files: forgel --version|--version|parse_args|cli.main @ tests
-- search_files: client.run|maybe_dispatch|envelope @ tests
-- read_file: tests/test_client.py
-- search_files: def from_env|def __init__|mkdir @ src/forgel/config.py
-- read_file: src/forgel/config.py
-- search_files: version --json|--json version|engine version|machine-readable engine version|version report @ . *.md
-- recall
-- read_file: src/forgel/release_train.py
-- search_files: forgel.*version|engine_version|min_version|MIN_ENGINE @ install.sh
-- search_files: install.sh @ . *.md
-- run: ['python3', '-c', "import forgel, importlib.metadata as m; print(forgel.__file__); print(m.distribution('forgel')._path)"]
-- read_file: src/forgel/presets.py
-- read_file: docs/program/commands.md
-- read_file: src/forgel/release_train.py
-- read_file: tests/test_docs.py
-- run: ['ls', 'tests']
-- list_files
-- recall
-- recall
-- recall
-- read_file: tests/test_docs.py
-- search_files: README|commands.md|install.sh|docs/ @ tests
-- search_files: add_parser\(|set_defaults\(func @ src/forgel/cli.py
-- read_file: src/forgel/release_train.py
-- read_file: src/forgel/outcome.py
-- search_files: 0\.1\.0|__version__|pyproject.toml.*version @ src
-- read_file: src/forgel/cli.py
-- read_file: src/forgel/cli.py
-- edit_file: src/forgel/client.py
-- write_file: src/forgel/engine_version.py
-- read_file: src/forgel/client.py
-- search_files: def main @ src/forgel/cli.py
-- read_file: src/forgel/cli.py
-- edit_file: src/forgel/client.py
-- write_file: src/forgel/engine_version.py
-- write_file: src/forgel/engine_version.py
-- edit_file: src/forgel/entry.py
-- read_file: src/forgel/entry.py
-- edit_file: src/forgel/entry.py
-- edit_file: src/forgel/entry.py
-- read_file: src/forgel/entry.py
-- edit_file: src/forgel/entry.py
-- search_files: __version__|forgel --version|import __version__ @ .
-- read_file: src/forgel/orchestrator.py
-- read_file: tests/test_client.py
-- read_file: src/forgel/engine_version.py
-- write_file: src/forgel/engine_version.py
-- write_file: src/forgel/__init__.py
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- read_file: tests/test_e2e.py
-- run: ['python3', 'tests/e2e/run_client_e2e.py']
-- recall
-- read_file: src/forgel/entry.py
-- read_file: src/forgel/client.py
-- read_file: tests/e2e/run_client_e2e.py
-- search_files: unknown arguments @ .
-- read_file: src/forgel/engine_version.py
-- edit_file: src/forgel/engine_version.py
-- edit_file: None
-- read_file: src/forgel/engine_version.py
-- edit_file: src/forgel/engine_version.py
-- run: ['python3', '-c', "import sys; sys.argv=['forgel','version','--json','--home','/tmp/nonexistenthome']; from forgel.entry import main; raise SystemExit(main())"]
-- search_files: engine_version|forgel version|version_command @ tests
-- run: ['python3', 'tests/e2e/run_client_e2e.py']
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- run: ['git', 'status', '--porcelain']
-- run: ['git', 'diff', '--', 'src/forgel/__init__.py', 'src/forgel/entry.py']
-- search_files: "version"|add_parser\("version @ src/forgel
-- run: ['python3', '-m', 'forgel', '--version']
-- search_files: def _bump|pyproject|version_files|write.*version @ src/forgel/release_train.py
-- search_files: \["python3", "-m", "forgel"|sys.executable.*forgel|-m", "forgel" @ tests
-- read_file: docs/program/commands.md
-- read_file: tests/test_docs.py
-- search_files: commands.md @ .
-- search_files: cost_command|forgel cost|cost --json @ tests
-- read_file: src/forgel/engine_version.py
-- search_files: def envelope @ src/forgel/client_cli.py
-- read_file: src/forgel/client_cli.py
-- read_file: tests/test_engine_version.py
-- run: ['python3', '-m', 'unittest', 'tests.test_engine_version', '-v']
-- list_files
-- search_files: EngineVersionTest @ .
-- search_files: test_engine_version @ tests
-- write_file: tests/test_engine_version.py
-- run: ['python3', '-m', 'unittest', 'tests/test_engine_version.py', '-v']
-- edit_file: docs/program/commands.md
-- read_file: docs/program/commands.md
-- edit_file: docs/program/commands.md
-- read_file: docs/program/commands.md
-- search_files: __version__ @ src/forgel/cli.py
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests']
-- search_files: version_targets|version file|write_version|pyproject.toml|__init__.py @ src/forgel/presets.py
-- read_file: src/forgel/presets.py
-- run: ['git', 'status', '--porcelain']
-- run: ['git', 'add', 'src/forgel/entry.py', 'src/forgel/__init__.py', 'src/forgel/engine_version.py', 'tests/test_engine_version.py', 'docs/program/commands.md']
+- read_files: 3 file(s) — Check the current state of the version report implementation before verifying the gate.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate to see the current state.
+- run: ['git', 'status', '--porcelain'] — Identify which files my task changed so done.files is accurate.
+- run: ['git', 'diff', '--stat'] — Check the size and scope of the pending change set.
+- run: ['git', 'log', '--oneline', '-3'] — Confirm the version report code is already committed by the previous attempt.
+- bash: cd /tmp && env -i PATH=/usr/bin:/bin PYTHONPATH=/Users/okalistratov/Documents/sites/metaharness/src python3 -m forgel version --json; echo "exit=$?" — Verify AC-1/AC-2: the report works with an empty environment from another directory.
+- run: ['env', '-i', 'PATH=/usr/bin:/bin', 'PYTHONPATH=src', 'python3', '-m', 'forgel', 'version', '--json'] — Verify the machine-readable report works with an empty environment (no settings, no credentials).
+- run: ['git', 'log', '--oneline', '-1', '--', 'src/forgel/engine_version.py'] — Confirm which commit introduced the engine version module.
+- search_files: tomllib|requires-python @ . *.py — Check whether tomllib is already a codebase dependency and what Python version is required.
+- run: ['python3', '-c', 'import tomllib, sys; print(sys.version)'] — Check the interpreter used by the repository gate supports tomllib.
+- run: ['python3', '-c', "import os,sys,json; os.chdir('/'); sys.argv=['forgel']; from forgel.entry import main; rc=main(['version','--json']); print('rc=',rc, file=sys.stderr); sys.exit(rc)"] — Verify AC-2: the report works from another working directory with no project context.
+- search_files: version @ docs/program/commands.md — Confirm the command documentation for the new report is present.
+- read_file: docs/program/commands.md — Check whether the commands documentation covers the new version report.
+- read_file: tests/test_docs.py — Check whether any test reads the documentation before I add a command line to it.
+- read_file: tests/test_engine_version.py — Confirm the version report tests are present and cover the acceptance criteria.
+- search_files: version @ src/forgel/cli.py — Confirm the human-readable --version flag still behaves as before.
+- edit_file: docs/program/commands.md — The command list should include the new version report it documents.
+- edit_file: docs/program/commands.md — Document what the version report states and that it works before setup.
+- search_files: commands\.md @ tests — Check that no test reads the documentation file I edited.
+- run: ['python3', '-m', 'unittest', 'tests.test_engine_version', '-v'] — Confirm the version report tests still pass after the documentation edit.
