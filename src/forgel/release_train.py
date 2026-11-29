@@ -1602,6 +1602,31 @@ def _provider_release(
     return str(data.get("html_url") or ""), ""
 
 
+def _publish_dirty_paths(
+    repo: Path,
+    release: Mapping[str, Any],
+    allowed: set[str],
+) -> list[str]:
+    """Product files that block publishing, ignoring the release's own state.
+
+    The plan, the release record and the audit report live in the project
+    repository under ``docs/program/releases/<id>/``. The runtime writes them
+    while it works, so they are never product dirt and must not block the
+    finalize; every other uncommitted file still does.
+    """
+
+    release_id = str(release.get("id") or "").strip()
+    control_prefix = (
+        f"docs/program/releases/{release_id}/" if release_id else ""
+    )
+    return [
+        path
+        for path in git_ops.status_paths(repo)
+        if path not in allowed
+        and not (control_prefix and path.startswith(control_prefix))
+    ]
+
+
 def _finalize_repo(
     settings: Settings,
     layout: ProjectLayout,
@@ -1661,11 +1686,7 @@ def _finalize_repo(
         *preset_paths,
         *tag_paths,
     }
-    dirty = [
-        path
-        for path in git_ops.status_paths(repo)
-        if path not in allowed
-    ]
+    dirty = _publish_dirty_paths(repo, release, allowed)
     if dirty:
         result.update(
             {

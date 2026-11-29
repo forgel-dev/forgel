@@ -23,6 +23,7 @@ from forgel.release_train import (
     INITIAL_VERSION,
     UNRESOLVED_RELEASE_DETAIL,
     _audit_client,
+    _publish_dirty_paths,
     _route_findings,
     attach_blocked_release,
     discover_base,
@@ -2050,6 +2051,21 @@ class ReleaseTrainTest(unittest.TestCase):
             ["Unjustified test removal: deleted test"],
         )
         self.assertNotIn("failure", stored["result"])
+
+    def test_release_control_files_do_not_block_publishing(self) -> None:
+        release, _task = self._release()
+        repo = self.layout.repo_path("web")
+        control = (
+            repo / "docs/program/releases" / str(release["id"])
+        )
+        write_text(control / "plan.md", "plan\n")
+        write_text(control / "release.json", "{}\n")
+        write_text(repo / "product.py", "x = 1\n")
+        dirty = _publish_dirty_paths(repo, release, set())
+        prefix = f"docs/program/releases/{release['id']}/"
+        self.assertNotIn(prefix + "plan.md", dirty)
+        self.assertNotIn(prefix + "release.json", dirty)
+        self.assertIn("product.py", dirty)
 
     def test_a_published_release_is_not_resumed(self) -> None:
         release, _task = self._release()
