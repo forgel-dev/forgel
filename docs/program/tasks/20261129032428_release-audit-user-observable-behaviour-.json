@@ -96,10 +96,144 @@
     }
   ],
   "language": "",
-  "status": "running",
+  "status": "done",
   "created_at": "2026-11-29T03:24:28+00:00",
   "started_at": "2026-11-29T04:50:29+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-11-29T05:09:50+00:00",
+  "result": {
+    "summary": "Added one reviewed specification in English, docs/engine-behaviour.md, covering the release's four user-observable behaviour changes, and linked it from README's documentation list so a reader reaches it from where the repository documentation begins.\n\nThe document:\n- opens by naming the release's own change set it covers (what a task run does, unattended engine behaviour, model communication, release advance) and states explicitly that installation/version-compatibility work, the release's separate agent process-description change and out-of-repository behaviour are outside coverage;\n- states that model access, the sandbox, independent QA, review and release approval stay in the engine, and that a client is a view over the engine;\n- Section 1 covers how a run starts, the observable states (waiting, running, review, blocked; accepted, failed, cancelled final), that a finished or cancelled task does not hold a later task back, completion after the task's own checks, an independent review and then acceptance (automatic by default or taken by the person), the effect of interruption (stopped, out of the working list, marked cancelled at the top of its own requirements document, refused on every later work path, produced work kept and counted for the release audit) and resume/retry/restart from the requirements in any state;\n- Section 2 covers unattended progress, dormancy, continuation through the queue, pausing, the stated reason/time/override of held paid work, retries with increasing waits and a visible next attempt, and blocked work awaiting a decision;\n- Section 3 covers the one-answer request worked from as text, the choice of where the model is reached including a local driver with no paid model budget, retry before giving up, give-up as an infrastructure interruption handed to the controlling agent with recorded state saying where the run stopped, and the recorded cost including the cache share;\n- Section 4 covers audit-before-publication, the computed version with patch/minor/major rules and the start at 1.0.0, immutable published versions, audit findings (only critical/major sends work back; a failing audit without a blocking finding publishes with findings kept) and the release report naming the published version with no advance choice by person or agent;\n- closes with 'No open questions', stating that every remaining choice is decided in the text.\n\nEach of the four areas ends with its own acceptance list that a reader can decide by reading. The text contains no implementation instruction, file path, command, provider name, environment variable, timing or runtime bound; the behaviour matches the release's own account of these changes and the recorded decisions that model access, independent QA, review and release approval stay in the engine. No engine behaviour changed and no automated check reads the document.\n\nTested by reading (documentation task); the repository test gate was run unchanged and passed.",
+    "files_changed": [
+      "README.md",
+      "docs/engine-behaviour.md"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,120p",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "docs/",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "D-109\\|D-106\\|D-104\\|D-110",
+          "PLAN.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "160,280p",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^#",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "docs/\\|\\.py\\|backoff\\|seconds\\|interval\\|tiktoken\\|deepseek\\|FORGEL_",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "[agent] 20261129050613_inspect-and-finish: context handoff to session 2 (~8234/3072 tokens)\n[agent] 20261129050621_record-the-handoff: context handoff to session 2 (~4484/3072 tokens)\n[agent] 20261129050621_record-the-handoff: context handoff to session 3 (~8759/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10368 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "A documentation task gets review-only verification, so no test was added or changed.",
+      "The specification lives as a user-facing document under docs/ rather than under the task-specification directory, because it is the sustained baseline a reviewer judges later changes against and because the task's own requirements document must stay functional only.",
+      "Reachability is provided by one entry in README's documentation list; no new documentation index or navigation structure was introduced.",
+      "The release's agent process-description change is named as outside the specification's coverage rather than described, since the release audit named four areas and the original wording did not claim to cover that change."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 29,
+      "estimated_input_tokens": 6717486,
+      "provider_input_tokens": 4949492,
+      "provider_output_tokens": 204776,
+      "cache_hit_tokens": 4715392,
+      "cache_miss_tokens": 234100,
+      "estimated_tokens": 324760,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "7612bbfbe174089777c8d957afb8ffeac75e49c2",
+      "head": "f61256fa82f25f48554ba18cfaf7bf997fd2c0bb",
+      "commit": "f61256fa82f25f48554ba18cfaf7bf997fd2c0bb",
+      "commits": [
+        "f61256fa82f25f48554ba18cfaf7bf997fd2c0bb"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261129032428_release-audit-user-observable-behaviour-.md"
+  },
   "request": ""
 }
