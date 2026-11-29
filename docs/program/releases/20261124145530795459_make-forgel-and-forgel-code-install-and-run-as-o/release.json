@@ -38,7 +38,7 @@
       "tag": "",
       "sha": "",
       "release": "",
-      "detail": "uncommitted changes: docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/audit.md, docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/plan.md, docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/release.json"
+      "detail": "uncommitted changes: docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/plan.md, docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/release.json"
     },
     "code": {
       "base_sha": "d51471674c30c0413546e68f885f7352c9fd9a1c",
@@ -139,9 +139,13 @@
       "20261129180758_release-audit-how-a-task-run-starts-stop": "done|c66ffbffd7799e2298855492c0389174dabcfeba|0"
     }
   },
-  "control_push": {},
-  "finalized_at": "2026-11-29T21:41:06+00:00",
+  "control_push": {
+    "status": "pushed",
+    "branch": "main",
+    "detail": ""
+  },
+  "finalized_at": "2026-11-29T21:42:06+00:00",
   "detail": "",
-  "next_at": "2026-11-29T21:42:06+00:00",
+  "next_at": "2026-11-29T21:43:06+00:00",
   "error_retries": 0
 }
