@@ -101,10 +101,10 @@
     }
   ],
   "language": "",
-  "status": "failed",
+  "status": "pending",
   "created_at": "2026-11-28T23:40:52+00:00",
-  "started_at": "2026-11-29T02:02:40+00:00",
-  "finished_at": "2026-11-29T02:09:35+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "feedback": [
       "tests/test_install_acquisition.py currently ends at line 140 with `# APPEND-MARKER` and defines no test case: `python3 -m unittest discover -s tests -p test_install_acquisition.py -v` exits 5 with `NO TESTS RAN`. Append the actual test cases after the helpers, delete the marker comment, and stop re-reading the file to inspect it — its content is what this instruction describes.",
@@ -114,7 +114,7 @@
       "Add fault injection as separate tests: break the fetch (serve a truncated or error response), break the unpack (serve a body that is not a valid gzip tar), and break the installer lookup (serve a tree whose installer is absent), and assert each turns the verification into the specified failure rather than a pass.",
       "Run the whole repository gate `python3 -m unittest discover -s tests` (not just the one pattern) and leave it passing with the new module included; keep the working tree to the files this task needs, and do not add any test or check that reads a documentation file."
     ],
-    "attempts": 0,
+    "attempts": 1,
     "rework_count": 2,
     "resume_count": 1,
     "resumed_at": "2026-11-29T02:02:40+00:00",
@@ -247,11 +247,11 @@
       "commit": "",
       "commits": []
     },
-    "failure": {
+    "report": "docs/program/agent/20261128234052_release-audit-the-release-s-central-prom.md",
+    "last_failure": {
       "kind": "agent",
       "message": "No working action channel: every JSON action object I emit (read_file, run, etc.) is rejected by the runtime with \"Invalid reply. Return one or more JSON action objects using: list_files, read_file, write_file, delete_file, run, done, fail.\" I cannot read a file, write the missing test cases, or run the repository gate, so I can neither implement the remaining work nor honestly report a passing gate. Repair needed: restore/define the tool channel so the listed JSON action objects are actually executed (the payload shape I emit already matches the required {\"action\": ..., ...} form).\n\nState to resume from (unchanged, nothing was verified in this attempt): the remaining failure is exactly the reviewer's finding — tests/test_install_acquisition.py ends at line 140 with a '# APPEND-MARKER' comment and defines no test case, so 'python3 -m unittest discover -s tests -p test_install_acquisition.py' exits 5 with NO TESTS RAN. Work left: (1) append one test per required scenario after the existing helpers and delete the marker — served source with an unexpected top-level directory name and an installer present (success, client placed, engine answers 'version --json' at or above the declared minimum), served source with no installer (non-zero, version-undetermined message plus required minimum plus available action, no engine), unreachable host (same failure content, no engine), engine already at equal/newer version (kept), engine at an older version (replaced); (2) installer-answer cases via the stub's env switches (FORGEL_STUB_ENGINE_AVAILABLE, FORGEL_STUB_ENGINE_AVAILABLE_EXIT, FORGEL_STUB_ENGINE_INSTALL_EXIT) asserting install.sh's decision and its installed/kept/replaced report follow the answer and that the recorded invocation carries FORGEL_SOURCE/FORGEL_REF inputs and no options of install.sh's own; (3) fault-injection tests for fetch (truncated/error response), unpack (non-gzip-tar body) and installer lookup (tree without the installer) each turning the run into the specified failure; (4) make install.sh's engine failure report include the 'cannot determine the engine version' phrasing on every failure path of engine_obtain_installer so the no-installer and unreachable cases satisfy the stated content; (5) confirm the README states that the default installation obtains the engine's installer from the configured source across the network, that nothing must be installed beforehand, and what the reader sees when the source yields no supported engine; (6) run 'python3 -m unittest discover -s tests' and leave it green."
-    },
-    "report": "docs/program/agent/20261128234052_release-audit-the-release-s-central-prom.md"
+    }
   },
   "request": ""
 }
