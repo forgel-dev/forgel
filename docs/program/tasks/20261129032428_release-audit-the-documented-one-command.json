@@ -117,12 +117,12 @@
     }
   ],
   "language": "",
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-11-29T03:24:28+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-11-29T03:29:37+00:00",
+  "finished_at": "2026-11-29T04:23:27+00:00",
   "result": {
-    "summary": "specification blocked: external dependencies have no reliable documentation or source and cannot be stubbed: Engine's own installation, published with the engine source, Engine's report about itself, Published engine source archive",
+    "summary": "Finished at the progress checkpoint by the controlling agent: The attempt has completed the rewritten specification's work and the repository test gate passes: `python3 -m unittest discover -s tests` ran 398 tests with exit 0, repeated after the version-output expectations were updated. The engine-confirmation tests (5 tests, exit 0), the combined-install scenarios and the README documentation are all in the working tree, so there is no remaining work in this attempt.",
     "spec_rework_count": 1,
     "feedback": [
       "The specification was rewritten after an invalid check: The requirement asks that the combined installation be proven against the engine's own real installation. That installation belongs to the other repository and reaches a client only once the engine is published, so the requirement cannot be delivered or demonstrated inside this repository as written. Rewrite it as an outcome this repository alone delivers and proves: the documented default installation must behave and report correctly on its own terms, without another repository and without depending on a published engine release.",
@@ -132,6 +132,253 @@
       "kind": "external",
       "message": "The requirement asks that the combined installation be proven against the engine's own real installation. That installation belongs to the other repository and reaches a client only once the engine is published, so the requirement cannot be delivered or demonstrated inside this repository as written. Rewrite it as an outcome this repository alone delivers and proves: the documented default installation must behave and report correctly on its own terms, without another repository and without depending on a published engine release.",
       "retryable": false
-    }
+    },
+    "files_changed": [
+      "README.md",
+      "forgel_code/cli.py",
+      "forgel_code/compat.py",
+      "tests/test_cli.py",
+      "tests/test_cli_extra.py",
+      "tests/test_engine_confirmation.py",
+      "tests/test_install.py",
+      "tests/test_packaging.py",
+      "tests/test_version_report.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_install_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-e",
+          "0.0.1",
+          "-e",
+          "too old",
+          "-e",
+          "engine version",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "forgel-code requires",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_version_report",
+          "tests.test_cli_help_description",
+          "tests.test_cli",
+          "tests.test_cli_extra",
+          "tests.test_extras",
+          "tests.test_interactive"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_version_report",
+          "tests.test_cli_help_description",
+          "tests.test_cli",
+          "tests.test_cli_extra",
+          "tests.test_extras",
+          "tests.test_interactive"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_engine_confirmation",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "tests/test_engine_confirmation.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_engine_confirmation",
+          "tests.test_version_report",
+          "tests.test_cli",
+          "tests.test_cli_extra",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_engine_confirmation",
+          "tests.test_version_report",
+          "tests.test_cli",
+          "tests.test_cli_extra",
+          "tests.test_cli_help_description",
+          "tests.test_extras"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "12",
+          "def version_output",
+          "tests/test_packaging.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "forgel-code %s",
+          "tests/test_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_packaging",
+          "tests.test_install_engine",
+          "tests.test_install_acquisition"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "__version__",
+          "forgel_code/cli.py",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_engine_confirmation",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "..............................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 398 tests in 340.184s\n\nOK\n",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 299,
+      "estimated_input_tokens": 29602648,
+      "provider_input_tokens": 28727808,
+      "provider_output_tokens": 165638,
+      "cache_hit_tokens": 28567296,
+      "cache_miss_tokens": 160512,
+      "estimated_tokens": 152498,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "437047987cb0f183ccf7c4034f530d4e216c5396",
+      "head": "697f080c0b923cf1ee38dcc7d9511cc85ab79121",
+      "commit": "697f080c0b923cf1ee38dcc7d9511cc85ab79121",
+      "commits": [
+        "697f080c0b923cf1ee38dcc7d9511cc85ab79121"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261129032428_release-audit-the-documented-one-command.md"
   }
 }
