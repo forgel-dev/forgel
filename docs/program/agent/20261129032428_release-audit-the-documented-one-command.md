@@ -3,8 +3,8 @@
 - Task: `20261129032428_release-audit-the-documented-one-command`
 - Status: `done`
 - Repository: `code`
-- Steps: 372
-- Finished: 2026-11-29T11:27:54+00:00
+- Steps: 400
+- Finished: 2026-11-29T11:51:23+00:00
 
 ## Requirements
 
@@ -20,8 +20,8 @@
 
 ## Assumptions
 
-- The reviewer's removal finding was about the test's name being changed; restoring the original name with equal-or-stricter assertions satisfies it without keeping a renamed duplicate.
-- The reinstall/keep/replace, honest-failure and client-only behaviour of the documented installation already held; the change is the demonstration plus documentation agreement, as the specification's own risk section allows.
+- The `--version` plain output keeps the client version on the first line and adds a second line naming the minimum supported engine version; the pre-existing test asserts only the unchanged first line and non-JSON output, and a separate added test asserts the full two-line output.
+- Engine versions are compared numerically component by component, ignoring one leading `v` marker, leading zeros per component and trailing zero components; an unorderable version never satisfies the minimum and is replaced by a supported offered version.
 
 ## Test Removals
 
@@ -32,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 372
-- Estimated input tokens (all calls): 31351267
-- Provider input/output tokens: 30473418 / 191237
-- Provider cache hit/miss tokens: 30270336 / 203082
-- Estimated prompt at the end: 27920 tokens
+- Model calls: 400
+- Estimated input tokens (all calls): 31933468
+- Provider input/output tokens: 31065410 / 200323
+- Provider cache hit/miss tokens: 30846080 / 219330
+- Estimated prompt at the end: 24593 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261129032428_release-audit-the-documented-one-command.md`)
@@ -257,7 +257,7 @@ A reader follows the single documented installation exactly as shown, with no op
 
 ## Summary
 
-Addressed the single blocking review defect on this retry: the flagged test removal. `tests/test_version_report.py` had the human-readable version-output test renamed away from `test_the_human_readable_version_output_carries_both_versions`; it is restored under that exact name, now asserting the full expected output (client version line plus the declared minimum engine version line, and that the plain output is not JSON). No test was deleted anywhere in the final change set. The rest of the task change set from the earlier session is unchanged: the client's startup engine confirmation and its actionable missing/too-old/unconfirmed messages, the version answer carrying the client version and the minimum engine version in plain and structured form, the installation's engine decision/failure reporting behaviour, and the README wording that matches it. Verified with the repository gate: `python3 -m unittest discover -s tests` ran 398 tests and was OK; the focused `python3 -m unittest tests.test_version_report -v` ran 11 tests and was OK.
+Addressed the remaining review defect: the pre-existing test `test_the_human_readable_version_output_is_unchanged` is back in `tests/test_version_report.py` under its original name, still asserting the first output line is the client version line and that the plain output is not JSON. The new expectation that the plain `--version` output also names the minimum supported engine version now lives in a separate added test, `test_the_human_readable_version_output_names_the_engine_floor`. No pre-existing test method name is missing: the focused module lists all original names plus the new one. The rest of the task change set is unchanged from the earlier session: the client's startup engine confirmation with actionable missing/too-old/unconfirmed messages, the version answer carrying the client version and the minimum engine version in plain and structured form, the installer's installed/kept/replaced engine decision and actionable failure reporting, and the README wording matching that behaviour. Verified with the focused module (`python3 -m unittest tests.test_version_report -v`, 12 tests OK) and the repository gate `python3 -m unittest discover -s tests` (399 tests, OK).
 
 ## Files Changed
 
@@ -294,13 +294,19 @@ Addressed the single blocking review defect on this retry: the flagged test remo
 - `["python3", "-m", "unittest", "tests.test_version_report", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-n", "def test_", "tests/test_version_report.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_version_report", "-v"]` → exit 0
+- `["grep", "-n", "def test_", "tests/test_version_report.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_version_report", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-..............................................................................................................................................................................................................................................................................................................................................................................................................
+...............................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 398 tests in 337.242s
+Ran 399 tests in 352.531s
 
 OK
 
@@ -308,12 +314,11 @@ OK
 
 ## Actions
 
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — check repository test gate before addressing the blocking defect
-- read_file: tests/test_version_report.py
-- search_files: human_readable_version|carries_both_versions @ .
-- recall
-- run: ['grep', '-n', 'human_readable_version', 'tests/test_version_report.py'] — check which test name is present now
-- edit_file: tests/test_version_report.py — restore the test name the reviewer reported as removed instead of renaming it to a different name
-- read_file: tests/test_version_report.py — verify the restored test body
-- run: ['python3', '-m', 'unittest', 'tests.test_version_report', '-v'] — confirm version report tests pass with the restored test name
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the repository test gate after restoring the test
+- read_file: tests/test_version_report.py — inspect the current version report tests before restoring the removed test name
+- run: ['grep', '-n', 'def test_', 'tests/test_version_report.py'] — list current test method names
+- run: ['python3', '-m', 'unittest', 'tests.test_version_report', '-v'] — verify the restored and added version report tests
+- read_file: tests/test_version_report.py — check whether the restore edit was applied
+- run: ['grep', '-n', 'def test_', 'tests/test_version_report.py'] — confirm the edit landed
+- edit_file: tests/test_version_report.py — restore the pre-existing test name and move the new plain-output expectation into its own test
+- run: ['python3', '-m', 'unittest', 'tests.test_version_report', '-v'] — verify the restored and added version report tests
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the repository gate after restoring the pre-existing test name

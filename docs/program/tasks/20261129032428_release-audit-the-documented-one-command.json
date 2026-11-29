@@ -117,12 +117,12 @@
     }
   ],
   "language": "",
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-11-29T03:24:28+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-11-29T11:37:58+00:00",
+  "finished_at": "2026-11-29T11:51:23+00:00",
   "result": {
-    "summary": "Addressed the single blocking review defect on this retry: the flagged test removal. `tests/test_version_report.py` had the human-readable version-output test renamed away from `test_the_human_readable_version_output_carries_both_versions`; it is restored under that exact name, now asserting the full expected output (client version line plus the declared minimum engine version line, and that the plain output is not JSON). No test was deleted anywhere in the final change set. The rest of the task change set from the earlier session is unchanged: the client's startup engine confirmation and its actionable missing/too-old/unconfirmed messages, the version answer carrying the client version and the minimum engine version in plain and structured form, the installation's engine decision/failure reporting behaviour, and the README wording that matches it. Verified with the repository gate: `python3 -m unittest discover -s tests` ran 398 tests and was OK; the focused `python3 -m unittest tests.test_version_report -v` ran 11 tests and was OK.; task review failed",
+    "summary": "Addressed the remaining review defect: the pre-existing test `test_the_human_readable_version_output_is_unchanged` is back in `tests/test_version_report.py` under its original name, still asserting the first output line is the client version line and that the plain output is not JSON. The new expectation that the plain `--version` output also names the minimum supported engine version now lives in a separate added test, `test_the_human_readable_version_output_names_the_engine_floor`. No pre-existing test method name is missing: the focused module lists all original names plus the new one. The rest of the task change set is unchanged from the earlier session: the client's startup engine confirmation with actionable missing/too-old/unconfirmed messages, the version answer carrying the client version and the minimum engine version in plain and structured form, the installer's installed/kept/replaced engine decision and actionable failure reporting, and the README wording matching that behaviour. Verified with the focused module (`python3 -m unittest tests.test_version_report -v`, 12 tests OK) and the repository gate `python3 -m unittest discover -s tests` (399 tests, OK).",
     "spec_rework_count": 1,
     "feedback": [
       "The reviewer blocked on a removed test: the change set in `tests/test_version_report.py` no longer has a test named `test_the_human_readable_version_output_is_unchanged`; the previous attempt restored the new name instead of this one.",
@@ -474,38 +474,100 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_version_report.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_version_report",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_version_report.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_version_report",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "..............................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 398 tests in 337.242s\n\nOK\n",
+    "test_output": "...............................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 399 tests in 352.531s\n\nOK\n",
     "assumptions": [
-      "The reviewer's removal finding was about the test's name being changed; restoring the original name with equal-or-stricter assertions satisfies it without keeping a renamed duplicate.",
-      "The reinstall/keep/replace, honest-failure and client-only behaviour of the documented installation already held; the change is the demonstration plus documentation agreement, as the specification's own risk section allows."
+      "The `--version` plain output keeps the client version on the first line and adds a second line naming the minimum supported engine version; the pre-existing test asserts only the unchanged first line and non-JSON output, and a separate added test asserts the full two-line output.",
+      "Engine versions are compared numerically component by component, ignoring one leading `v` marker, leading zeros per component and trailing zero components; an unorderable version never satisfies the minimum and is replaced by a supported offered version."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 372,
-      "estimated_input_tokens": 31351267,
-      "provider_input_tokens": 30473418,
-      "provider_output_tokens": 191237,
-      "cache_hit_tokens": 30270336,
-      "cache_miss_tokens": 203082,
-      "estimated_tokens": 27920,
+      "model_calls": 400,
+      "estimated_input_tokens": 31933468,
+      "provider_input_tokens": 31065410,
+      "provider_output_tokens": 200323,
+      "cache_hit_tokens": 30846080,
+      "cache_miss_tokens": 219330,
+      "estimated_tokens": 24593,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "b782e238f1cf391009ac8370bd6531d53069165d",
-      "head": "29f9cc434738f10f642faba8ee962566051cb18e",
-      "commit": "29f9cc434738f10f642faba8ee962566051cb18e",
+      "base": "29f9cc434738f10f642faba8ee962566051cb18e",
+      "head": "f8081558bbfb38da6441e091567f1da3ae1d40f8",
+      "commit": "f8081558bbfb38da6441e091567f1da3ae1d40f8",
       "commits": [
         "697f080c0b923cf1ee38dcc7d9511cc85ab79121",
         "b782e238f1cf391009ac8370bd6531d53069165d",
-        "29f9cc434738f10f642faba8ee962566051cb18e"
+        "29f9cc434738f10f642faba8ee962566051cb18e",
+        "f8081558bbfb38da6441e091567f1da3ae1d40f8"
       ]
     },
     "report": "docs/program/agent/20261129032428_release-audit-the-documented-one-command.md",
@@ -601,6 +663,7 @@
       ],
       "report": "docs/program/agent/20261129032428_release-audit-the-documented-one-command.review.md"
     },
-    "rework_count": 2
+    "rework_count": 2,
+    "failure": {}
   }
 }
