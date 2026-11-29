@@ -119,6 +119,21 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _next_attempt_at(settings: Settings, attempt: int) -> str:
+    """When the next retry of a failed task is due.
+
+    ``settings.retry_backoff`` is a ladder of minutes; later attempts move one
+    rung further so each waits longer than the one before. The recorded moment
+    is what the task record and the project state report.
+    """
+
+    ladder = settings.retry_backoff or (1,)
+    minutes = ladder[min(max(attempt, 1) - 1, len(ladder) - 1)]
+    return (
+        datetime.now(timezone.utc) + timedelta(minutes=int(minutes))
+    ).isoformat(timespec="seconds")
+
+
 def _failure(
     kind: str, message: str, retryable: bool | None = None
 ) -> dict[str, Any]:
@@ -540,6 +555,7 @@ def _apply_controller_decision(
         data["attempts"] = attempts + 1
         data["last_failure"] = failure
         data.pop("failure", None)
+        data["retry_after"] = _next_attempt_at(settings, attempts + 1)
         if operation == "run_task":
             data["feedback"] = decision.feedback or [
                 "The specification was rewritten; implement the new version."

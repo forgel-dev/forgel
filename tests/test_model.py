@@ -2,16 +2,22 @@ from __future__ import annotations
 
 import http.client
 import json
+import tempfile
+import threading
 import time
 import unittest
 import urllib.error
+from pathlib import Path
 from unittest.mock import patch
 
 from forgel.model import (
+    BridgeModelClient,
     ModelConfig,
     ModelError,
     ModelMessage,
     OpenAICompatibleClient,
+    UsageCounter,
+    build_model_client,
 )
 
 
@@ -264,6 +270,23 @@ class ModelRetryTest(unittest.TestCase):
         self.assertIn("after 3 attempts", str(raised.exception))
         self.assertEqual(len(calls), 3)
 
+    def test_a_refused_response_is_retried(self) -> None:
+        calls: list[int] = []
+
+        def opener(_request, timeout=None):
+            calls.append(1)
+            if len(calls) == 1:
+                raise urllib.error.HTTPError(
+                    "https://example.test", 503, "Unavailable", {}, None
+                )
+            return _Response(_body())
+
+        client = self._client(opener)
+        with patch("forgel.model.time.sleep"):
+            answer = client.complete([ModelMessage("user", "hi")])
+        self.assertEqual(answer, "ok")
+        self.assertEqual(len(calls), 2)
+
     def test_invalid_json_is_retried(self) -> None:
         calls: list[int] = []
 
@@ -278,6 +301,133 @@ class ModelRetryTest(unittest.TestCase):
             answer = client.complete([ModelMessage("user", "hi")])
         self.assertEqual(answer, "ok")
         self.assertEqual(len(calls), 2)
+
+
+class AnnouncedModelBehaviourTest(unittest.TestCase):
+    def _client(self, opener) -> OpenAICompatibleClient:
+        return OpenAICompatibleClient(
+            ModelConfig(
+                base_url="https://example.test/v1",
+                api_key="secret-key",
+                timeout=1,
+                retries=0,
+            ),
+            opener=opener,
+        )
+
+    def test_one_text_answer_is_worked_from_without_tools(self) -> None:
+        captured: dict = {}
+
+        def opener(request, timeout=None):
+            captured["body"] = json.loads(request.data.decode("utf-8"))
+            return _Response(
+                {
+                    "choices": [
+                        {"message": {"role": "assistant", "content": "done"}}
+                    ],
+                    "usage": {"prompt_tokens": 4, "completion_tokens": 2},
+                }
+            )
+
+        client = self._client(opener)
+        answer = client.complete(
+            [
+                ModelMessage("system", "You are the developer."),
+                ModelMessage("user", "Do the work."),
+            ]
+        )
+
+        self.assertEqual(answer, "done")
+        self.assertNotIn("tools", captured["body"])
+        self.assertEqual(
+            [item["role"] for item in captured["body"]["messages"]],
+            ["system", "user"],
+        )
+        self.assertEqual(
+            captured["body"]["messages"][0]["content"],
+            "You are the developer.",
+        )
+
+    def test_the_run_cost_records_calls_tokens_and_cache_share(self) -> None:
+        usages = [
+            {
+                "prompt_tokens": 10,
+                "completion_tokens": 3,
+                "prompt_cache_hit_tokens": 4,
+            },
+            {
+                "prompt_tokens": 20,
+                "completion_tokens": 5,
+                "prompt_tokens_details": {"cached_tokens": 16},
+            },
+        ]
+
+        def opener(_request, timeout=None):
+            usage = usages.pop(0)
+            return _Response(
+                {
+                    "choices": [{"message": {"content": "ok"}}],
+                    "usage": usage,
+                }
+            )
+
+        counter = UsageCounter(self._client(opener))
+        counter.complete([ModelMessage("user", "one")])
+        counter.complete([ModelMessage("user", "two")])
+
+        self.assertEqual(counter.calls, 2)
+        self.assertEqual(counter.input_tokens, 30)
+        self.assertEqual(counter.output_tokens, 8)
+        self.assertEqual(counter.cache_hit_tokens, 20)
+        self.assertEqual(counter.cache_miss_tokens, 10)
+
+    def test_a_local_run_is_served_by_a_driver_outside_the_engine(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "model-bridge"
+            client = BridgeModelClient(
+                directory, timeout=5, poll_interval=0.01
+            )
+
+            def driver() -> None:
+                while not list(directory.glob("*.request.json")):
+                    time.sleep(0.01)
+                request_path = sorted(
+                    directory.glob("*.request.json")
+                )[-1]
+                request = json.loads(
+                    request_path.read_text(encoding="utf-8")
+                )
+                (
+                    directory / f"{request['id']}.response.json"
+                ).write_text(
+                    json.dumps({"content": "served outside"}),
+                    encoding="utf-8",
+                )
+
+            worker = threading.Thread(target=driver)
+            worker.start()
+            answer = client.complete([ModelMessage("user", "hello")])
+            worker.join()
+
+            self.assertEqual(answer, "served outside")
+            request = json.loads(
+                sorted(directory.glob("*.request.json"))[-1].read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual(
+                request["messages"],
+                [{"role": "user", "content": "hello"}],
+            )
+
+            configured = build_model_client(
+                Path(tmp),
+                {
+                    "FORGEL_MODEL_MODE": "bridge",
+                    "FORGEL_MODEL_BRIDGE_DIR": str(directory),
+                },
+            )
+            self.assertIsInstance(configured, BridgeModelClient)
 
 
 if __name__ == "__main__":

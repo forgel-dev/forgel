@@ -33,7 +33,9 @@ state of a task and recording a person's decision are the engine's own
 operations, and no part of the behaviour described here moves out of it.
 
 Where this document and the release's own account of these changes disagree,
-the disagreement is a defect in this document.
+the disagreement is a defect in this document. Delivery of each area against
+this specification is recorded in the
+[behaviour delivery audit](engine-behaviour-audit.md).
 
 ## 1. Task run lifecycle
 

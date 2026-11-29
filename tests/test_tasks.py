@@ -269,6 +269,22 @@ class TasksTest(unittest.TestCase):
             project_state(self.ledger, self.project), "task done"
         )
 
+    def test_project_state_says_when_work_is_blocked(self) -> None:
+        task = tasks.create_task(
+            self.layout, "Build", ["a"], ["b"]
+        )
+        tasks.update_task(
+            self.layout,
+            task["id"],
+            status="blocked",
+            result={"blocked_by": "owner"},
+        )
+        self.assertEqual(
+            project_state(self.ledger, self.project), "task blocked"
+        )
+        blocked = tasks.blocked_pending(self.layout)
+        self.assertEqual([item["id"] for item in blocked], [task["id"]])
+
     def test_pending_tasks_follow_the_plan_order(self) -> None:
         later = tasks.create_task(
             self.layout,

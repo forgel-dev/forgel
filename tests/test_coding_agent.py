@@ -999,6 +999,33 @@ class CodingAgentTest(unittest.TestCase):
             all(float(event["cost"]) > 0 for event in events)
         )
 
+    def test_a_run_record_carries_calls_tokens_and_cache_share(self) -> None:
+        class UsageClient(ScriptedModelClient):
+            last_usage = {
+                "prompt_tokens": 120,
+                "completion_tokens": 30,
+                "prompt_cache_hit_tokens": 80,
+                "prompt_cache_miss_tokens": 40,
+            }
+
+        task = self._task()
+        result = CodingAgent(
+            self.settings,
+            self.ledger,
+            UsageClient(self._responses()),
+        ).run(self.project, task, log=lambda _m: None)
+        self.assertEqual(result.status, "done", result.summary)
+
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        context = dict(stored["result"]["context"])
+        calls = int(context["model_calls"])
+        self.assertGreaterEqual(calls, 1)
+        self.assertEqual(context["provider_input_tokens"], 120 * calls)
+        self.assertEqual(context["provider_output_tokens"], 30 * calls)
+        self.assertEqual(context["cache_hit_tokens"], 80 * calls)
+        self.assertEqual(context["cache_miss_tokens"], 40 * calls)
+
     def test_a_rework_with_the_work_already_committed_is_done(self) -> None:
         (self.repo / ".gitignore").write_text(
             "__pycache__/\n", encoding="utf-8"

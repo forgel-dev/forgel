@@ -16,6 +16,7 @@ from forgel.approvals import awaits_approval, record_approval
 from forgel.artifacts import write_text
 from forgel.config import Settings
 from forgel.controller import OPERATIONS
+from forgel.control import set_paused
 from forgel.daemon import (
     _apply_controller_decision,
     _apply_progress_decision,
@@ -24,6 +25,7 @@ from forgel.daemon import (
     handle_failure,
     next_retry_wait,
     project_is_done,
+    project_state,
     run_daemon,
     run_once,
 )
@@ -184,6 +186,67 @@ class DaemonTest(unittest.TestCase):
     def test_an_incomplete_read_is_an_infrastructure_failure(self) -> None:
         failure = _classify_crash(http.client.IncompleteRead(b""))
         self.assertEqual(failure["kind"], "infrastructure")
+
+    def test_a_failed_task_is_retried_with_increasing_waits(self) -> None:
+        from forgel.controller import Decision
+
+        with tempfile.TemporaryDirectory() as tmp:
+            settings, ledger, project, layout, task = self._failed_task(tmp)
+            task_id = str(task["id"])
+            decision = Decision(operation="retry", reason="transient")
+            with patch("forgel.controller.decide", return_value=decision):
+                handle_failure(
+                    settings,
+                    ledger,
+                    project,
+                    layout,
+                    task_id,
+                    ScriptedModelClient([]),
+                    lambda _m: None,
+                )
+
+            stored = get_task(layout, task_id)
+            assert stored is not None
+            self.assertEqual(stored["status"], "pending")
+            self.assertEqual(stored["result"]["attempts"], 1)
+            first_at = datetime.fromisoformat(
+                stored["result"]["retry_after"]
+            )
+            self.assertGreater(first_at, datetime.now(timezone.utc))
+            self.assertTrue(
+                project_state(ledger, project).startswith(
+                    "task retry at "
+                )
+            )
+
+            data = dict(stored["result"])
+            data["failure"] = {
+                "kind": "infrastructure",
+                "message": "the connection dropped",
+                "retryable": True,
+            }
+            tasks.update_task(
+                layout, task_id, status="failed", result=data
+            )
+            with patch("forgel.controller.decide", return_value=decision):
+                handle_failure(
+                    settings,
+                    ledger,
+                    project,
+                    layout,
+                    task_id,
+                    ScriptedModelClient([]),
+                    lambda _m: None,
+                )
+
+            again = get_task(layout, task_id)
+            assert again is not None
+            self.assertEqual(again["status"], "pending")
+            self.assertEqual(again["result"]["attempts"], 2)
+            second_at = datetime.fromisoformat(
+                again["result"]["retry_after"]
+            )
+            self.assertGreater(second_at, first_at)
 
     def test_qa_feedback_carries_the_command_workdir_and_output(
         self,
@@ -588,6 +651,104 @@ class DaemonTest(unittest.TestCase):
             assert stored is not None
             self.assertEqual(stored["status"], "pending")
             self.assertTrue(any("paused" in line for line in logs))
+
+    def test_a_paused_engine_starts_no_new_work(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = self._settings(tmp)
+            ledger = Ledger(settings.db_path)
+            self.addCleanup(ledger.close)
+            project_id = create_project(
+                settings,
+                ledger,
+                "Pause demo",
+                "A demo brief.",
+                mode="brownfield",
+            )
+            project = ledger.get_project(project_id)
+            assert project is not None
+            layout = ProjectLayout.detect(project["workspace"])
+            task = create_task(
+                layout,
+                "Do the work",
+                ["Do it"],
+                ["It is done"],
+                repo_id="main",
+            )
+
+            set_paused(settings.home, True)
+            logs: list[str] = []
+            with patch("forgel.daemon._run_task") as run_task:
+                run_daemon(settings, ledger, once=True, log=logs.append)
+            run_task.assert_not_called()
+            self.assertTrue(any("paused" in line for line in logs))
+            stored = get_task(layout, task["id"])
+            assert stored is not None
+            self.assertEqual(stored["status"], "pending")
+
+            set_paused(settings.home, False)
+            with patch(
+                "forgel.daemon._run_task", return_value=True
+            ) as run_task:
+                run_daemon(settings, ledger, once=True, log=logs.append)
+            run_task.assert_called_once()
+
+    def test_the_engine_takes_the_next_queued_task_until_the_queue_is_empty(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = self._settings(tmp)
+            ledger = Ledger(settings.db_path)
+            self.addCleanup(ledger.close)
+            project_id = create_project(
+                settings,
+                ledger,
+                "Queue demo",
+                "A demo brief.",
+                mode="brownfield",
+            )
+            project = ledger.get_project(project_id)
+            assert project is not None
+            layout = ProjectLayout.detect(project["workspace"])
+            first = create_task(
+                layout,
+                "First work",
+                ["Do it"],
+                ["It is done"],
+                repo_id="main",
+                task_id="20260101000001_first",
+            )
+            second = create_task(
+                layout,
+                "Second work",
+                ["Do it"],
+                ["It is done"],
+                repo_id="main",
+                task_id="20260101000002_second",
+            )
+            picked: list[str] = []
+
+            def run_task(_settings, _ledger, _project, layout, task, _client, _log):
+                picked.append(str(task["id"]))
+                tasks.update_task(
+                    layout, str(task["id"]), status="done"
+                )
+                return True
+
+            with patch("forgel.daemon._run_task", side_effect=run_task):
+                first_cycle = run_once(
+                    settings, ledger, log=lambda _m: None
+                )
+                second_cycle = run_once(
+                    settings, ledger, log=lambda _m: None
+                )
+                third_cycle = run_once(
+                    settings, ledger, log=lambda _m: None
+                )
+
+            self.assertEqual(first_cycle, [project_id])
+            self.assertEqual(second_cycle, [project_id])
+            self.assertEqual(third_cycle, [])
+            self.assertEqual(picked, [first["id"], second["id"]])
 
     def test_release_work_keeps_the_project_processed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -278,6 +278,45 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(next_version("0.5.0", "major"), "1.0.0")
         self.assertEqual(next_version("1.8.5", "major"), "2.0.0")
 
+    def test_a_published_version_never_moves(self) -> None:
+        release, _task = self._release()
+        repo = self.layout.repo_path("web")
+        published = _run(repo, "rev-parse", "HEAD").stdout.strip()
+        _run(
+            repo,
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "tag",
+            "-a",
+            "v1.9.0",
+            "-m",
+            "v1.9.0",
+            published,
+        )
+        before = _run(repo, "rev-parse", "v1.9.0").stdout.strip()
+
+        actions = process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            ScriptedModelClient([PASS_AUDIT]),
+            log=lambda _m: None,
+        )
+
+        self.assertIn(f"released:{release['id']}", actions)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["repos"]["web"]["version"], "1.10.0")
+        self.assertEqual(
+            _run(repo, "rev-parse", "v1.9.0").stdout.strip(), before
+        )
+        self.assertIn(
+            "v1.10.0", _run(repo, "tag", "--list").stdout
+        )
+
     def test_base_version_comes_from_tags_or_changelog(self) -> None:
         api_base, _ = discover_base(self.layout.repo_path("api"))
         web_base, source = discover_base(self.layout.repo_path("web"))
