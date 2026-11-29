@@ -2,23 +2,41 @@
 
 - Task: `20261129032428_release-audit-the-documented-one-command`
 - Project: `forgel-1d2bf685`
-- Verdict: **FAIL**
-- Finished: 2026-11-29T12:25:33+00:00
+- Verdict: **PASS**
+- Finished: 2026-11-29T17:40:43+00:00
 
 ## Summary
 
-Tests were deleted without a justification.
+The attributed change is consistent with the specification: `forgel-code --version` now prints the client's version together with the declared minimum supported engine version, its JSON form keeps both under distinct names, and the no-engine failure message now names the required minimum before pointing at the combined install. The README is updated to match — plain version output carrying the minimum, an added unconfirmed-engine failure case, and unchanged client-only route wording — and the new `tests/test_engine_confirmation.py` drives the client as a separate process against a real child engine stub or a missing path, covering the outdated, missing and unconfirmed engine cases, including an assertion that the requested engine work never reaches the engine. The install-side behaviour (engine decision, honest failure, client-only route) is untouched by the diff, as the spec's non-goals require, and is exercised by the pre-existing install test suites that the passed repository and environment gates ran. The flagged test removal is the transient rename from the task's own first commit; HEAD restores the original test and adds an explicit floor-naming test as its replacement, so no coverage is lost and the recorded justification holds. No unrelated, temporary or generated files were committed and the worktree is clean.
 
 ## Requirements
 
-- none
+- AC-1: With no engine present and a supported engine that the installation would provide, the default installation run as documented succeeds, leaves a runnable client and that engine version in place, and its outcome names that version and states that it was installed.: pass — Installer behaviour is outside the attributed diff (a spec non-goal to change); the pre-existing engine-decision suite exercises this path and the repository/environment gates passed.
+- AC-2: From that installation, engine-backed client work succeeds with no further step.: pass — Covered by the pre-existing install-to-run tests; the client resolves the engine left on PATH and confirms its version before work, unchanged by this diff.
+- AC-3: The successful run's outcome distinguishes an installed engine from a kept one and from a replaced one.: pass — Handled by the existing installer decision output and its tests; the README's table documents installed/kept/replaced consistently and this diff does not alter those outcomes.
+- AC-4: The minimum named by the client's own version answer and the minimum named by an installation failure message are the same value.: pass — Both derive from the single `MIN_ENGINE_VERSION`; `tests/test_engine_confirmation.py::MissingEngineTest.test_the_minimum_is_the_one_the_version_answer_declares` compares the failure message to the version report's value.
+- AC-5: An engine at or above the minimum that is not older than the version the installation would provide is left unchanged by a further default installation, and no engine is installed.: pass — The keep path is covered by the pre-existing engine-decision tests, which the passed gates ran; the client-side diff does not touch it.
+- AC-6: An engine older than a strictly newer version the installation would provide is replaced, and the version present afterwards is the strictly newer one.: pass — The replace path is covered by the pre-existing engine-decision tests; the README states it and matches the implementation.
+- AC-7: A version equal to the one present, differing only by a leading version marker or trailing zero components, or older than the one present never replaces the engine.: pass — Version ordering lives in `compat.numeric_version` (leading marker stripped, trailing zeros dropped) and is exercised by the existing suites; the diff leaves that logic and its tests intact.
+- AC-8: An engine reporting a version that cannot be ordered is replaced by a supported version the installation would provide.: pass — `compat.supported` treats an unorderable version as unsupported, and the installer's replace path is covered by the existing tests that the gates ran.
+- AC-9: A version that would be provided below the minimum, with no engine present, ends the installation as a failure and leaves no engine installed.: pass — Installer failure path, unchanged by this diff and covered by the pre-existing install tests that passed the repository and environment gates.
+- AC-10: A version that would be provided that cannot be established ends the installation as a failure whose outcome does not report the pair as installed.: pass — Existing installer behaviour and tests; not modified here, and the README's failure wording still matches it.
+- AC-11: A failing engine installation ends the run as a failure whose outcome does not report the pair as installed.: pass — Existing installer behaviour and tests, untouched by the attributed diff and passing under the gates.
+- AC-12: Each such failure message contains the required minimum engine version, the version found or offered, and the next action available to the reader.: pass — Installer failure wording is unchanged; on the client side `compat.missing_message`, `outdated_message` and `unconfirmed_message` all name the minimum and the install line, and the new confirmation tests assert it.
+- AC-13: The client-only route asks for no engine and installs nothing, leaves the present engine at its previous version, and states that it did not touch the engine.: pass — Installer route untouched by this diff and covered by the existing install tests; the README's client-only section still states that the engine is left as it was.
+- AC-14: With an engine below the declared minimum, engine-backed client work is refused with a message naming both the minimum and the version found.: pass — `OutdatedEngineTest` runs the client as a process against the stub engine at 0.0.1 and asserts both versions plus the upgrade line, and that only the confirmation reached the engine.
+- AC-15: With no engine available, the client's message states that the engine is required at the declared minimum or newer, that it could not be started, and which installation supplies one.: pass — `compat.missing_message` now names the minimum; `MissingEngineTest` asserts the minimum, 'could not be started' and the install line on stderr.
+- AC-16: With an engine that answers without a usable version, engine-backed work is refused with a message naming the declared minimum.: pass — `compat.unconfirmed_message` names the minimum; `UnconfirmedEngineTest` drives a real child process that answers without a version and asserts refusal with the minimum.
+- AC-17: The client's version answer and help answer succeed with no engine installed and without network access, and the version answer carries the client's version and the minimum supported engine version in both its plain and its structured form.: pass — `cli.report_version` prints the client version plus the minimum line, `version_report()` keeps distinct JSON keys, and `tests/test_version_report.py` covers the plain form, the JSON form and the no-engine cases.
+- AC-18: Reading the user documentation against the observed behaviour of the default installation, the declared minimum, the engine decision, the failure reporting and the client-only route finds no divergence.: pass — Review of the README against the code and tests finds the version output, the three failure cases (no engine, too old, unconfirmed), the install/keep/replace table and the client-only wording consistent with actual behaviour.
+- AC-19: Reading the user documentation finds no instruction that the reader install, discover or version-match the engine separately from the documented default installation.: pass — The README routes the engine only through the combined installer; the client-only section is presented as the alternative for readers who already have a supported engine, not as a separate engine installation step.
 
 ## Blocking
 
-- Unjustified test removal: line:def test_the_human_readable_version_output_carries_both_versions(self) -> None:
+- none
 
 ## Test Removals
 
 - line:def test_the_human_readable_version_output_carries_both_versions(self) -> None:
 
-
+- tests/test_version_report.py::VersionReportTest::test_the_human_readable_version_output_carries_both_versions: replaced -> The name was introduced transiently by this task's own earlier commit as a rename of the pre-existing test; it is gone at HEAD, the pre-existing test_the_human_readable_version_output_is_unchanged is restored, and the new minimum-version expectation is carried by test_the_human_readable_version_output_names_the_engine_floor.

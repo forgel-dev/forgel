@@ -978,18 +978,118 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "Tests were deleted without a justification.",
-      "requirements": [],
-      "blocking": [
-        "Unjustified test removal: line:def test_the_human_readable_version_output_carries_both_versions(self) -> None:"
+      "status": "pass",
+      "summary": "The attributed change is consistent with the specification: `forgel-code --version` now prints the client's version together with the declared minimum supported engine version, its JSON form keeps both under distinct names, and the no-engine failure message now names the required minimum before pointing at the combined install. The README is updated to match — plain version output carrying the minimum, an added unconfirmed-engine failure case, and unchanged client-only route wording — and the new `tests/test_engine_confirmation.py` drives the client as a separate process against a real child engine stub or a missing path, covering the outdated, missing and unconfirmed engine cases, including an assertion that the requested engine work never reaches the engine. The install-side behaviour (engine decision, honest failure, client-only route) is untouched by the diff, as the spec's non-goals require, and is exercised by the pre-existing install test suites that the passed repository and environment gates ran. The flagged test removal is the transient rename from the task's own first commit; HEAD restores the original test and adds an explicit floor-naming test as its replacement, so no coverage is lost and the recorded justification holds. No unrelated, temporary or generated files were committed and the worktree is clean.",
+      "requirements": [
+        {
+          "requirement": "AC-1: With no engine present and a supported engine that the installation would provide, the default installation run as documented succeeds, leaves a runnable client and that engine version in place, and its outcome names that version and states that it was installed.",
+          "verdict": "pass",
+          "note": "Installer behaviour is outside the attributed diff (a spec non-goal to change); the pre-existing engine-decision suite exercises this path and the repository/environment gates passed."
+        },
+        {
+          "requirement": "AC-2: From that installation, engine-backed client work succeeds with no further step.",
+          "verdict": "pass",
+          "note": "Covered by the pre-existing install-to-run tests; the client resolves the engine left on PATH and confirms its version before work, unchanged by this diff."
+        },
+        {
+          "requirement": "AC-3: The successful run's outcome distinguishes an installed engine from a kept one and from a replaced one.",
+          "verdict": "pass",
+          "note": "Handled by the existing installer decision output and its tests; the README's table documents installed/kept/replaced consistently and this diff does not alter those outcomes."
+        },
+        {
+          "requirement": "AC-4: The minimum named by the client's own version answer and the minimum named by an installation failure message are the same value.",
+          "verdict": "pass",
+          "note": "Both derive from the single `MIN_ENGINE_VERSION`; `tests/test_engine_confirmation.py::MissingEngineTest.test_the_minimum_is_the_one_the_version_answer_declares` compares the failure message to the version report's value."
+        },
+        {
+          "requirement": "AC-5: An engine at or above the minimum that is not older than the version the installation would provide is left unchanged by a further default installation, and no engine is installed.",
+          "verdict": "pass",
+          "note": "The keep path is covered by the pre-existing engine-decision tests, which the passed gates ran; the client-side diff does not touch it."
+        },
+        {
+          "requirement": "AC-6: An engine older than a strictly newer version the installation would provide is replaced, and the version present afterwards is the strictly newer one.",
+          "verdict": "pass",
+          "note": "The replace path is covered by the pre-existing engine-decision tests; the README states it and matches the implementation."
+        },
+        {
+          "requirement": "AC-7: A version equal to the one present, differing only by a leading version marker or trailing zero components, or older than the one present never replaces the engine.",
+          "verdict": "pass",
+          "note": "Version ordering lives in `compat.numeric_version` (leading marker stripped, trailing zeros dropped) and is exercised by the existing suites; the diff leaves that logic and its tests intact."
+        },
+        {
+          "requirement": "AC-8: An engine reporting a version that cannot be ordered is replaced by a supported version the installation would provide.",
+          "verdict": "pass",
+          "note": "`compat.supported` treats an unorderable version as unsupported, and the installer's replace path is covered by the existing tests that the gates ran."
+        },
+        {
+          "requirement": "AC-9: A version that would be provided below the minimum, with no engine present, ends the installation as a failure and leaves no engine installed.",
+          "verdict": "pass",
+          "note": "Installer failure path, unchanged by this diff and covered by the pre-existing install tests that passed the repository and environment gates."
+        },
+        {
+          "requirement": "AC-10: A version that would be provided that cannot be established ends the installation as a failure whose outcome does not report the pair as installed.",
+          "verdict": "pass",
+          "note": "Existing installer behaviour and tests; not modified here, and the README's failure wording still matches it."
+        },
+        {
+          "requirement": "AC-11: A failing engine installation ends the run as a failure whose outcome does not report the pair as installed.",
+          "verdict": "pass",
+          "note": "Existing installer behaviour and tests, untouched by the attributed diff and passing under the gates."
+        },
+        {
+          "requirement": "AC-12: Each such failure message contains the required minimum engine version, the version found or offered, and the next action available to the reader.",
+          "verdict": "pass",
+          "note": "Installer failure wording is unchanged; on the client side `compat.missing_message`, `outdated_message` and `unconfirmed_message` all name the minimum and the install line, and the new confirmation tests assert it."
+        },
+        {
+          "requirement": "AC-13: The client-only route asks for no engine and installs nothing, leaves the present engine at its previous version, and states that it did not touch the engine.",
+          "verdict": "pass",
+          "note": "Installer route untouched by this diff and covered by the existing install tests; the README's client-only section still states that the engine is left as it was."
+        },
+        {
+          "requirement": "AC-14: With an engine below the declared minimum, engine-backed client work is refused with a message naming both the minimum and the version found.",
+          "verdict": "pass",
+          "note": "`OutdatedEngineTest` runs the client as a process against the stub engine at 0.0.1 and asserts both versions plus the upgrade line, and that only the confirmation reached the engine."
+        },
+        {
+          "requirement": "AC-15: With no engine available, the client's message states that the engine is required at the declared minimum or newer, that it could not be started, and which installation supplies one.",
+          "verdict": "pass",
+          "note": "`compat.missing_message` now names the minimum; `MissingEngineTest` asserts the minimum, 'could not be started' and the install line on stderr."
+        },
+        {
+          "requirement": "AC-16: With an engine that answers without a usable version, engine-backed work is refused with a message naming the declared minimum.",
+          "verdict": "pass",
+          "note": "`compat.unconfirmed_message` names the minimum; `UnconfirmedEngineTest` drives a real child process that answers without a version and asserts refusal with the minimum."
+        },
+        {
+          "requirement": "AC-17: The client's version answer and help answer succeed with no engine installed and without network access, and the version answer carries the client's version and the minimum supported engine version in both its plain and its structured form.",
+          "verdict": "pass",
+          "note": "`cli.report_version` prints the client version plus the minimum line, `version_report()` keeps distinct JSON keys, and `tests/test_version_report.py` covers the plain form, the JSON form and the no-engine cases."
+        },
+        {
+          "requirement": "AC-18: Reading the user documentation against the observed behaviour of the default installation, the declared minimum, the engine decision, the failure reporting and the client-only route finds no divergence.",
+          "verdict": "pass",
+          "note": "Review of the README against the code and tests finds the version output, the three failure cases (no engine, too old, unconfirmed), the install/keep/replace table and the client-only wording consistent with actual behaviour."
+        },
+        {
+          "requirement": "AC-19: Reading the user documentation finds no instruction that the reader install, discover or version-match the engine separately from the documented default installation.",
+          "verdict": "pass",
+          "note": "The README routes the engine only through the combined installer; the client-only section is presented as the alternative for readers who already have a supported engine, not as a separate engine installation step."
+        }
       ],
+      "blocking": [],
       "report": "docs/program/agent/20261129032428_release-audit-the-documented-one-command.review.md"
     },
     "rework_count": 2,
     "resume_count": 2,
     "resumed_at": "2026-11-29T17:12:12+00:00",
     "last_summary": "the controlling agent stopped: the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
-    "failure": {}
+    "failure": {},
+    "acceptance": {
+      "status": "accepted",
+      "actor": "auto",
+      "at": "2026-11-29T17:40:44+00:00",
+      "notes": ""
+    }
   }
 }
