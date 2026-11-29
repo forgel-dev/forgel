@@ -104,10 +104,247 @@
     }
   ],
   "language": "",
-  "status": "running",
+  "status": "done",
   "created_at": "2026-11-29T18:07:58+00:00",
   "started_at": "2026-11-29T18:35:36+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-11-29T19:11:38+00:00",
+  "result": {
+    "summary": "Implemented the release-audit requirements as one coherent change across the client, the installer, the stand-in engine and the project record.\n\n**Engine recognition and refusal (WP1)**\n- `forgel_code/compat.py` now reads the installed engine's version only from the report form the engine publishes: a non-refusal JSON object with a string in the top-level `version` field. The previously assumed nested `engine.version` location is gone.\n- Version ordering now accepts only an optional leading `v`/`V` plus dot-separated numeric components (trailing zeros ignored). Answers such as `0.1.0rc1` or `banana` carry no usable version and are refused instead of being silently ordered.\n- Refusals are distinguished: a process that could not start (exit 126/127) gets the missing-engine message that names the minimum, says the engine could not be started and points at the combined install; an engine that answered unusably gets the outdated/unconfirmed message naming the minimum, the value found and the upgrade line; an answer that cannot be read gets an explicit \"could not read the engine's version answer\" message. All carry the same actionable guidance, in both human and `--json` output.\n\n**One-action installation (WP2)**\n- `install.sh` reads the engine already in place before obtaining the engine source, so a failure caused by an unreadable source still names the version found.\n- An engine already in place is now also identified at the engine's published entry point (`FORGEL_BIN_DIR`, default `~/.local/bin`) when the current session does not resolve `forgel` by name yet. A repeat default install therefore keeps an equal/newer engine instead of installing an equal version over it.\n\n**Recorded engine contract (WP3)**\n- Added `docs/engine-contract.md`, the single record of every engine interface the client depends on: how the engine's installer is obtained from the published release, the installer's modes and inputs, how the version a target would install is asked for, the permitted installed-engine version-report forms with guaranteed vs. tolerated forms stated, and how the engine is identified when started. It is derived from the engine's published install documentation and its own installer.\n- The stand-in engine (`tests/stub_engine.py`), the stand-in installer's written engine, and every inline test fake now emit the permitted top-level `version` report. The nested form is asserted only as a refused form in a new negative test.\n- The README points at the record and its refusal/identification wording was brought in line with the behaviour.\n\n**Tests**\n- `tests/test_engine_confirmation.py`: permitted-form acceptance (guaranteed, `v` prefix, trailing zeros, report among other lines); unreadable report (human and JSON); non-numeric/suffixed/empty versions refused with minimum, value and upgrade; reader unit tests including the removed nested form; missing engine in JSON.\n- `tests/test_stub_contract.py`: the stand-in's version report is the permitted form and carries no second location.\n- `tests/test_install_engine.py`: the present-engine report test now uses the real form; new scenarios keep an equal engine placed at its published entry point and replace it with a strictly newer one; a present engine is named when the source cannot be read.\n- Existing inline fakes in `tests/test_cli.py`, `tests/test_cli_extra.py` and `tests/test_interactive.py` were corrected to the permitted form (their premise claimed a report shape the engine does not publish).\n\n**Verification:** `python3 -m unittest discover -s tests` — 420 tests, OK (baseline was 402). `sh -n` passes for both edited shell scripts.",
+    "files_changed": [
+      "README.md",
+      "docs/engine-contract.md",
+      "forgel_code/compat.py",
+      "install.sh",
+      "tests/stub_engine.py",
+      "tests/stub_engine/install.sh",
+      "tests/test_cli.py",
+      "tests/test_cli_extra.py",
+      "tests/test_engine_confirmation.py",
+      "tests/test_install_acquisition.py",
+      "tests/test_install_engine.py",
+      "tests/test_interactive.py",
+      "tests/test_stub_contract.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "wc",
+          "-l",
+          "install.sh",
+          "forgel_code/cli.py",
+          "forgel_code/commands.py",
+          "tests/stub_engine.py",
+          "tests/test_stub_contract.py",
+          "tests/test_version_report.py",
+          "tests/test_engine_confirmation.py",
+          "tests/test_install_engine.py",
+          "tests/stub_engine/install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "curl",
+          "-fsSL",
+          "--max-time",
+          "20",
+          "https://raw.githubusercontent.com/forgel-dev/forgel/main/install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "curl",
+          "-fsSL",
+          "--max-time",
+          "20",
+          "https://raw.githubusercontent.com/forgel-dev/forgel/main/docs/install.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "curl",
+          "-fsSL",
+          "--max-time",
+          "20",
+          "https://raw.githubusercontent.com/forgel-dev/forgel/main/src/forgel/entry.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "curl",
+          "-fsSL",
+          "--max-time",
+          "20",
+          "https://raw.githubusercontent.com/forgel-dev/forgel/main/src/forgel/engine_version.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "curl",
+          "-fsSL",
+          "--max-time",
+          "20",
+          "https://raw.githubusercontent.com/forgel-dev/forgel/main/src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "curl",
+          "-fsSL",
+          "--max-time",
+          "20",
+          "https://raw.githubusercontent.com/forgel-dev/forgel/main/src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "forgel"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_engine_confirmation",
+          "tests.test_stub_contract",
+          "tests.test_cli_extra",
+          "tests.test_version_report"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli",
+          "tests.test_interactive"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_engine"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_acquisition"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install",
+          "tests.test_install_timeout_verdict"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "tests/stub_engine/install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "....................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 420 tests in 359.408s\n\nOK\n",
+    "assumptions": [
+      "The record lives in docs/engine-contract.md and is derived from the engine's published install documentation and its own installer at github.com/forgel-dev/forgel.",
+      "Permitted version-report forms: guaranteed is one JSON object with ok true and a top-level major.minor.patch string; tolerated are one leading v/V, omitted or added trailing zero components, and the object among other output lines; nested or non-numeric values carry no usable version.",
+      "The combined installation now also reads an engine in place at the engine's published entry point (FORGEL_BIN_DIR, default ~/.local/bin) when the current session does not resolve forgel by name.",
+      "The present engine is read before the engine source so a source failure can still name the version found.",
+      "The stand-in engine and inline test fakes were corrected to the permitted report form; the previously assumed nested form is now asserted only as a refused form."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 82,
+      "estimated_input_tokens": 6876233,
+      "provider_input_tokens": 9853644,
+      "provider_output_tokens": 75393,
+      "cache_hit_tokens": 9739776,
+      "cache_miss_tokens": 113868,
+      "estimated_tokens": 114137,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "f8081558bbfb38da6441e091567f1da3ae1d40f8",
+      "head": "d51e06a9d429ed9e720cff4e70a373394c68c814",
+      "commit": "d51e06a9d429ed9e720cff4e70a373394c68c814",
+      "commits": [
+        "d51e06a9d429ed9e720cff4e70a373394c68c814"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261129180758_release-audit-a-user-running-the-documen.md"
+  },
   "request": ""
 }
