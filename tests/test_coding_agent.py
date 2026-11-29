@@ -738,6 +738,7 @@ class CodingAgentTest(unittest.TestCase):
                 self.requests: list[list[object]] = []
                 self.last_usage = None
                 self._calls = [
+                    ModelReply("I am done.", ()),
                     ModelReply(
                         "",
                         (
@@ -850,14 +851,22 @@ class CodingAgentTest(unittest.TestCase):
         self.assertTrue((self.repo / "tests/test_calc.py").exists())
         self.assertTrue(
             any(
-                getattr(message, "role", "") == "tool"
+                getattr(message, "role", "") == "user"
+                and "Use the provided tools"
+                in str(getattr(message, "content", ""))
                 for message in client.requests[1]
             )
         )
         self.assertTrue(
             any(
+                getattr(message, "role", "") == "tool"
+                for message in client.requests[2]
+            )
+        )
+        self.assertTrue(
+            any(
                 getattr(message, "tool_calls", ())
-                for message in client.requests[1]
+                for message in client.requests[2]
             )
         )
 

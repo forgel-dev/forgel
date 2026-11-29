@@ -1903,6 +1903,19 @@ class CodingAgent:
                 if not batch:
                     if tool_calls:
                         continue
+                    if native:
+                        messages.append(ModelMessage("assistant", raw))
+                        messages.append(
+                            ModelMessage(
+                                "user",
+                                "Use the provided tools. If the task is "
+                                "complete, call done with the summary and "
+                                "every changed file; if more work is needed, "
+                                "call a tool. Do not answer with prose or "
+                                "JSON text.",
+                            )
+                        )
+                        continue
                     if looks_like_tool_markup(raw):
                         messages.append(
                             ModelMessage("assistant", raw)
