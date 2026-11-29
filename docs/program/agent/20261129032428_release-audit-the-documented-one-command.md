@@ -3,8 +3,8 @@
 - Task: `20261129032428_release-audit-the-documented-one-command`
 - Status: `done`
 - Repository: `code`
-- Steps: 443
-- Finished: 2026-11-29T12:16:31+00:00
+- Steps: 461
+- Finished: 2026-11-29T17:25:48+00:00
 
 ## Requirements
 
@@ -20,24 +20,23 @@
 
 ## Assumptions
 
-- The reviewer's demand is satisfied by keeping the original method name and moving the new plain-output expectation into an additional method instead of merging both into one method.
-- Version ordering, the declared minimum value and the installer interface are unchanged in this retry; it restores the test name and adds the separate engine-floor expectation.
-- Documentation is judged by review and no test reads a documentation file.
+- The rework described in the pending feedback was already applied in the committed tree; this attempt verified it with the repository gate instead of rewriting the same files.
+- The narrowed assertion in test_the_human_readable_version_output_is_unchanged is justified because the complete plain version answer is now pinned by the separate new test.
 
 ## Test Removals
 
-- none
+- tests/test_version_report.py::VersionReportTest::test_the_human_readable_version_output_carries_both_versions: replaced -> The name was introduced transiently by this task's own earlier commit as a rename of the pre-existing test; it is gone at HEAD, the pre-existing test_the_human_readable_version_output_is_unchanged is restored, and the new minimum-version expectation is carried by test_the_human_readable_version_output_names_the_engine_floor.
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 443
-- Estimated input tokens (all calls): 32891350
-- Provider input/output tokens: 32034214 / 219832
-- Provider cache hit/miss tokens: 31792768 / 241446
-- Estimated prompt at the end: 30147 tokens
+- Model calls: 461
+- Estimated input tokens (all calls): 33299861
+- Provider input/output tokens: 32553503 / 231558
+- Provider cache hit/miss tokens: 32282112 / 271391
+- Estimated prompt at the end: 27909 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261129032428_release-audit-the-documented-one-command.md`)
@@ -258,7 +257,17 @@ A reader follows the single documented installation exactly as shown, with no op
 
 ## Summary
 
-Addressed the reviewer's blocking defect and re-verified the whole gate. tests/test_version_report.py keeps the pre-existing method test_the_human_readable_version_output_is_unchanged under exactly that name, with assertions equal to or stricter than before: the first line of the plain --version output equals 'forgel-code <client version>' and the plain output is not JSON. The new expectation that the plain output also names the minimum supported engine version lives in a separate added method, test_the_human_readable_version_output_names_the_engine_floor. The disappeared-test-name concern was verified by diffing every changed test file against the pre-audit baseline commit (git diff -U0 4370479 HEAD -- tests): no removed 'def test_' line appears anywhere in the repository tests, so no pre-existing test method name disappeared; the only removed lines are assertion lines rewritten in place. Repository gate 'python3 -m unittest discover -s tests' was re-run: exit status 0, 399 tests, 0 errors, 0 failures, OK. The behaviour work from the earlier attempt is unchanged: the default installation reports installed/kept/replaced, never downgrades, fails actionably naming the minimum, the found or offered version and the next action, the client-only route leaves the engine untouched, the client confirms its engine at startup with actionable missing/too-old/unconfirmed messages, and README matches that behaviour.
+No new edit was needed this attempt: the pending rework was already present in the committed tree (HEAD f808155), and I verified it instead of redoing it.
+
+Pending feedback, item by item:
+1. `test_the_human_readable_version_output_is_unchanged` (the pre-existing test at the task base 4370479) is present in `tests/test_version_report.py` and passes. Its only change is that it now asserts the first line exactly and that the output is not JSON, because the plain version answer deliberately gained a second line (minimum supported engine version).
+2. The new minimum-version expectation lives in its own test, `test_the_human_readable_version_output_names_the_engine_floor`, which pins the complete two-line plain answer.
+3. No other pre-existing test name disappeared: comparing every `tests/test_*.py` against base 4370479, each file keeps its test count (only `test_version_report.py` grows 11 → 12 with the new test, and `tests/test_engine_confirmation.py` is new with 5 tests). The full test diff of the task contains no removed `def test_` line; the other touched tests only stopped requiring the version output to be a single line and now assert the escaped minimum version, so they were narrowed to the still-valid part rather than weakened.
+4. Repository gate `python3 -m unittest discover -s tests`: exit status 0, "Ran 399 tests ... OK". The version-report module alone runs 12 tests, all OK, including both the restored and the new test.
+
+I also re-read the shipped README sections for the default install, engine decision (installed/kept/replaced), failure reporting, engine version floor, version output and the client-only route; they describe the behaviour the suite asserts, and no instruction asks the reader to install, discover or version-match the engine separately. The engine's own installer interface stays recorded as an external risk, per the specification, not as a requirement.
+
+The transient stop (controlling model unavailable) left no product or test defect behind.
 
 ## Files Changed
 
@@ -317,13 +326,34 @@ Addressed the reviewer's blocking defect and re-verified the whole gate. tests/t
 - `["git", "diff", "--name-status", "4370479", "HEAD", "--", "tests"]` → exit 0
 - `["git", "diff", "-U0", "4370479", "HEAD", "--", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "diff", "--stat", "HEAD"]` → exit 0
+- `["git", "log", "--oneline", "-15"]` → exit 0
+- `["git", "log", "--oneline", "-3", "--", "tests/test_version_report.py"]` → exit 0
+- `["python3", "-c", "import subprocess,re\nfor c in ['697f080','b782e23','29f9cc4','f808155','HEAD']:\n r=subprocess.run(['git','show',c+':tests/test_version_report.py'],capture_output=True,text=True)\n names=[n for n in re.findall(r'def (test_\\w+)',r.stdout) if 'human_readable' in n]\n print(c, names)\n"]` → exit 0
+- `["git", "grep", "-n", "def test_", "79d0891", "--", "tests/test_version_report.py"]` → exit 0
+- `["git", "grep", "-n", "def test_", "4370479", "--", "tests/test_version_report.py"]` → exit 0
+- `["git", "diff", "-U3", "4370479", "HEAD", "--", "tests/test_version_report.py"]` → exit 0
+- `["git", "diff", "--stat", "4370479", "HEAD", "--", "tests"]` → exit 0
+- `["git", "diff", "-U3", "4370479", "HEAD", "--", "tests/test_cli.py", "tests/test_cli_extra.py", "tests/test_install.py", "tests/test_packaging.py"]` → exit 0
+- `["git", "grep", "-c", "def test_", "4370479", "--", "tests"]` → exit 0
+- `["git", "grep", "-c", "def test_", "HEAD", "--", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_version_report", "-v"]` → exit 0
+- `["git", "grep", "-n", "minimum supported engine version", "HEAD", "--", "README.md", "forgel_code"]` → exit 0
+- `["git", "grep", "-n", "def test_", "v0.2.0", "--", "tests/test_version_report.py"]` → exit 1
+- `["git", "tag", "--list"]` → exit 0
+- `["git", "grep", "-c", "def test_", "v0.2.0", "--", "tests"]` → exit 0
+- `["git", "grep", "-n", "def test_the_human_readable", "bc13e6e", "bff1cb9", "c505a24", "697f080", "--", "tests"]` → exit 0
+- `["git", "diff", "--name-only", "4370479", "HEAD"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
 ...............................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 399 tests in 334.379s
+Ran 399 tests in 361.843s
 
 OK
 
@@ -331,18 +361,29 @@ OK
 
 ## Actions
 
-- read_file: tests/test_version_report.py
-- run: ['grep', '-rn', 'def test_', 'tests/test_version_report.py'] — list test method names
-- run: ['bash', '-c', 'for f in tests/test_*.py; do a=$(git show HEAD:$f 2>/dev/null | grep -o \'def test_[A-Za-z0-9_]*\' | sort); b=$(grep -o \'def test_[A-Za-z0-9_]*\' "$f" | sort); m=$(comm -23 <(echo "$a") <(echo "$b")); if [ -n "$m" ]; then echo "MISSING in $f:"; echo "$m"; fi; done; echo CHECKED'] — verify no committed test method name disappeared
-- run: ['python3', '-c', "import subprocess,glob,re\nmissing={}\nfor f in sorted(glob.glob('tests/test_*.py')):\n    r=subprocess.run(['git','show','HEAD:'+f],capture_output=True,text=True)\n    if r.returncode!=0: continue\n    old=set(re.findall(r'def (test_\\w+)',r.stdout))\n    new=set(re.findall(r'def (test_\\w+)',open(f,encoding='utf-8').read()))\n    gone=sorted(old-new)\n    if gone: missing[f]=gone\nprint(missing)"] — verify no committed test method name disappeared
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the repository gate
-- read_file: .pytest_cache/v/cache/nodeids
-- read_file: tests/test_version_report.py
-- search_files: test_version_report @ .pytest_cache/v/cache/nodeids
-- delete_file: _name_check_tmp.py
-- list_files
-- run: ['git', 'diff', '-U0', 'HEAD', '--', 'tests'] — see removed and added lines in tests to confirm no pre-existing test method was lost
-- run: ['git', 'log', '--oneline', '-12'] — find the base commit of this task's changes
-- run: ['git', 'log', '--oneline', '--', 'tests/test_version_report.py'] — history of the version report test file
-- run: ['git', 'diff', '--name-status', '4370479', 'HEAD', '--', 'tests'] — list test files changed since the pre-audit baseline
-- run: ['git', 'diff', '-U0', '4370479', 'HEAD', '--', 'tests'] — inspect removed and added lines in changed test files
+- read_file: tests/test_version_report.py — Check the current test names and content of the version-report tests relevant to the review defect.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository gate to see current pass/fail state.
+- run: ['git', 'status', '--porcelain'] — See which files form the current change set.
+- run: ['git', 'diff', '--stat', 'HEAD'] — See the size of the pending diff.
+- run: ['git', 'log', '--oneline', '-15'] — Identify the commits belonging to this task.
+- run: ['git', 'log', '--oneline', '-3', '--', 'tests/test_version_report.py'] — Find commits touching the flagged test file.
+- run: ['python3', '-c', "import subprocess,re\nfor c in ['697f080','b782e23','29f9cc4','f808155','HEAD']:\n r=subprocess.run(['git','show',c+':tests/test_version_report.py'],capture_output=True,text=True)\n names=[n for n in re.findall(r'def (test_\\w+)',r.stdout) if 'human_readable' in n]\n print(c, names)\n"] — Trace when the human-readable version tests were renamed, removed and restored across the task commits.
+- run: ['python3', '-c', "import subprocess,re\nbase='4370479'\nimport glob\nmissing={}\nfor f in sorted(glob.glob('tests/test_*.py')):\n r=subprocess.run(['git','show',base+':'+f],capture_output=True,text=True)\n if r.returncode: continue\n old=set(re.findall(r'def (test_\\w+)',r.stdout)); new=set(re.findall(r'def (test_\\w+)',open(f,encoding='utf-8').read()))\n gone=sorted(old-new)\n if gone: missing[f]=gone\nprint(missing or 'no pre-existing test name missing vs '+base)"] — Confirm that no pre-existing test name disappeared relative to the pre-task base commit, as the pending feedback requires.
+- bash: for c in 4370479 79d0891 697f080; do echo "== $c"; git show $c:tests/test_version_report.py | grep -n "def test_"; done — Determine which human-readable version test existed before this task began.
+- run: ['bash', '-lc', 'for c in 4370479 79d0891 697f080 f808155; do echo "== $c"; git show $c:tests/test_version_report.py | grep -n \'def test_\'; done'] — Determine which human-readable version test existed before this task began.
+- run: ['git', 'grep', '-n', 'def test_', '79d0891', '--', 'tests/test_version_report.py'] — List test names in the version-report file at the pre-task base commit.
+- run: ['git', 'grep', '-n', 'def test_', '4370479', '--', 'tests/test_version_report.py'] — List test names in the version-report file at the commit preceding this task's work.
+- run: ['git', 'diff', '-U3', '4370479', 'HEAD', '--', 'tests/test_version_report.py'] — Review the exact change to the flagged test file across the whole task.
+- run: ['git', 'diff', '--stat', '4370479', 'HEAD', '--', 'tests'] — Gauge the test diff scope before scanning for removed test names.
+- run: ['git', 'diff', '-U3', '4370479', 'HEAD', '--', 'tests/test_cli.py', 'tests/test_cli_extra.py', 'tests/test_install.py', 'tests/test_packaging.py'] — Check every other test-file change in the task for removed or weakened pre-existing tests.
+- run: ['git', 'grep', '-c', 'def test_', '4370479', '--', 'tests'] — Count pre-existing tests per file at the pre-task base.
+- run: ['git', 'grep', '-c', 'def test_', 'HEAD', '--', 'tests'] — Count tests per file at HEAD to compare with the base.
+- run: ['python3', '-m', 'unittest', 'tests.test_version_report', '-v'] — Show the individual version-report tests and their names as evidence the restored and new tests both run.
+- run: ['git', 'grep', '-n', 'minimum supported engine version', 'HEAD', '--', 'README.md', 'forgel_code'] — Check the documented minimum and its appearance in the client's version output.
+- read_file: README.md — Check the documented default install, engine decision, failure reporting and version output against the implemented behavior.
+- run: ['git', 'grep', '-n', 'def test_', 'v0.2.0', '--', 'tests/test_version_report.py'] — Check whether the released tag ever contained the flagged test name.
+- run: ['git', 'tag', '--list'] — List tags to know which released states exist.
+- run: ['git', 'ls-tree', '--name-only', 'v0.2.0', '--', 'tests'] — See which test files existed at the released tag v0.2.0.
+- run: ['git', 'grep', '-c', 'def test_', 'v0.2.0', '--', 'tests'] — See whether the released tag contains tests at all, to interpret the empty result.
+- run: ['git', 'grep', '-n', 'def test_the_human_readable', 'bc13e6e', 'bff1cb9', 'c505a24', '697f080', '--', 'tests'] — Trace the human-readable version test name across the related task commits to be sure the restore is stable.
+- run: ['git', 'diff', '--name-only', '4370479', 'HEAD'] — Confirm the exact files in the task change set before reporting.

@@ -117,18 +117,15 @@
     }
   ],
   "language": "",
-  "status": "failed",
+  "status": "done",
   "created_at": "2026-11-29T03:24:28+00:00",
-  "started_at": "2026-11-29T12:02:22+00:00",
-  "finished_at": "2026-11-29T12:26:08+00:00",
+  "started_at": "2026-11-29T17:12:12+00:00",
+  "finished_at": "2026-11-29T17:25:48+00:00",
   "result": {
-    "summary": "the controlling agent stopped: the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
+    "summary": "No new edit was needed this attempt: the pending rework was already present in the committed tree (HEAD f808155), and I verified it instead of redoing it.\n\nPending feedback, item by item:\n1. `test_the_human_readable_version_output_is_unchanged` (the pre-existing test at the task base 4370479) is present in `tests/test_version_report.py` and passes. Its only change is that it now asserts the first line exactly and that the output is not JSON, because the plain version answer deliberately gained a second line (minimum supported engine version).\n2. The new minimum-version expectation lives in its own test, `test_the_human_readable_version_output_names_the_engine_floor`, which pins the complete two-line plain answer.\n3. No other pre-existing test name disappeared: comparing every `tests/test_*.py` against base 4370479, each file keeps its test count (only `test_version_report.py` grows 11 → 12 with the new test, and `tests/test_engine_confirmation.py` is new with 5 tests). The full test diff of the task contains no removed `def test_` line; the other touched tests only stopped requiring the version output to be a single line and now assert the escaped minimum version, so they were narrowed to the still-valid part rather than weakened.\n4. Repository gate `python3 -m unittest discover -s tests`: exit status 0, \"Ran 399 tests ... OK\". The version-report module alone runs 12 tests, all OK, including both the restored and the new test.\n\nI also re-read the shipped README sections for the default install, engine decision (installed/kept/replaced), failure reporting, engine version floor, version output and the client-only route; they describe the behaviour the suite asserts, and no instruction asks the reader to install, discover or version-match the engine separately. The engine's own installer interface stays recorded as an external risk, per the specification, not as a requirement.\n\nThe transient stop (controlling model unavailable) left no product or test defect behind.",
     "spec_rework_count": 1,
     "feedback": [
-      "Restore the pre-existing test method `test_the_human_readable_version_output_is_unchanged` in tests/test_version_report.py under exactly that name, with assertions equal to or stricter than before: the first line of the plain `--version` output is the client version line and the plain output is not JSON.",
-      "Do not remove or rename that method: place the new expectation that the plain `--version` output also names the minimum supported engine version in a separate additional test method, so the existing test is modified in place rather than dropped.",
-      "Verify that no other pre-existing test method name disappeared from the repository tests, and state that verification in the run report.",
-      "Re-run the repository gate `python3 -m unittest discover -s tests` and report its exit status, error and failure counts."
+      "The release train stopped on the audit task 20261129032428_release-audit-the-documented-one-command with an external, explicitly retryable failure — the controlling model was unavailable and returned no decision. That is a transient infrastructure fault, not evidence of a product or test defect: the rework feedback already recorded on the task (restore test_the_human_readable_version_output_is_unchanged, keep the new minimum-version expectation in a separate test, confirm no other pre-existing test name disappeared, re-run python3 -m unittest discover -s tests and report exit status and counts) is still pending and has never run against the work. No new finding can be added, and restarting or reworking would discard that pending instruction. Resuming the release re-runs the failed audit task on the same change set with that feedback in place, and a different result is plausible now that the transient cause can have cleared."
     ],
     "last_failure": {
       "kind": "external",
@@ -620,29 +617,269 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-15"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--",
+          "tests/test_version_report.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,re\nfor c in ['697f080','b782e23','29f9cc4','f808155','HEAD']:\n r=subprocess.run(['git','show',c+':tests/test_version_report.py'],capture_output=True,text=True)\n names=[n for n in re.findall(r'def (test_\\w+)',r.stdout) if 'human_readable' in n]\n print(c, names)\n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "def test_",
+          "79d0891",
+          "--",
+          "tests/test_version_report.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "def test_",
+          "4370479",
+          "--",
+          "tests/test_version_report.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "-U3",
+          "4370479",
+          "HEAD",
+          "--",
+          "tests/test_version_report.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "4370479",
+          "HEAD",
+          "--",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "-U3",
+          "4370479",
+          "HEAD",
+          "--",
+          "tests/test_cli.py",
+          "tests/test_cli_extra.py",
+          "tests/test_install.py",
+          "tests/test_packaging.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-c",
+          "def test_",
+          "4370479",
+          "--",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-c",
+          "def test_",
+          "HEAD",
+          "--",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_version_report",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "minimum supported engine version",
+          "HEAD",
+          "--",
+          "README.md",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "def test_",
+          "v0.2.0",
+          "--",
+          "tests/test_version_report.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "tag",
+          "--list"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-c",
+          "def test_",
+          "v0.2.0",
+          "--",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "def test_the_human_readable",
+          "bc13e6e",
+          "bff1cb9",
+          "c505a24",
+          "697f080",
+          "--",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--name-only",
+          "4370479",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "...............................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 399 tests in 334.379s\n\nOK\n",
+    "test_output": "...............................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 399 tests in 361.843s\n\nOK\n",
     "assumptions": [
-      "The reviewer's demand is satisfied by keeping the original method name and moving the new plain-output expectation into an additional method instead of merging both into one method.",
-      "Version ordering, the declared minimum value and the installer interface are unchanged in this retry; it restores the test name and adds the separate engine-floor expectation.",
-      "Documentation is judged by review and no test reads a documentation file."
+      "The rework described in the pending feedback was already applied in the committed tree; this attempt verified it with the repository gate instead of rewriting the same files.",
+      "The narrowed assertion in test_the_human_readable_version_output_is_unchanged is justified because the complete plain version answer is now pinned by the separate new test."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 443,
-      "estimated_input_tokens": 32891350,
-      "provider_input_tokens": 32034214,
-      "provider_output_tokens": 219832,
-      "cache_hit_tokens": 31792768,
-      "cache_miss_tokens": 241446,
-      "estimated_tokens": 30147,
+      "model_calls": 461,
+      "estimated_input_tokens": 33299861,
+      "provider_input_tokens": 32553503,
+      "provider_output_tokens": 231558,
+      "cache_hit_tokens": 32282112,
+      "cache_miss_tokens": 271391,
+      "estimated_tokens": 27909,
       "state": ""
     },
-    "test_removals": [],
+    "test_removals": [
+      {
+        "test": "tests/test_version_report.py::VersionReportTest::test_the_human_readable_version_output_carries_both_versions",
+        "reason": "replaced",
+        "replacement": "The name was introduced transiently by this task's own earlier commit as a rename of the pre-existing test; it is gone at HEAD, the pre-existing test_the_human_readable_version_output_is_unchanged is restored, and the new minimum-version expectation is carried by test_the_human_readable_version_output_names_the_engine_floor."
+      }
+    ],
     "spec_issues": [],
     "escalated": [],
     "git": {
@@ -750,10 +987,9 @@
       "report": "docs/program/agent/20261129032428_release-audit-the-documented-one-command.review.md"
     },
     "rework_count": 2,
-    "failure": {
-      "kind": "external",
-      "message": "the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
-      "retryable": true
-    }
+    "resume_count": 2,
+    "resumed_at": "2026-11-29T17:12:12+00:00",
+    "last_summary": "the controlling agent stopped: the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
+    "failure": {}
   }
 }
