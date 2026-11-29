@@ -31,7 +31,7 @@ Make Forgel and Forgel Code install and run as one working pair: give the engine
 - `20261128085012_release-audit-the-main-repository-diff-c` — Release audit: The main repository diff contains changes to `src/forgel/daemon.py` and `tests/t (main, cancelled)
 - `20261128234052_release-audit-the-release-s-central-prom` — Release audit: The release's central promise — one documented command installs and runs a worki (code, done)
 - `20261128234052_release-audit-the-release-ships-unreview` — Release audit: The release ships unreviewed changes to the engine's daemon, coding-agent, contr (main, done)
-- `20261129032428_release-audit-the-documented-one-command` — Release audit: The documented one-command install producing a working client-and-engine pair is (code, failed)
+- `20261129032428_release-audit-the-documented-one-command` — Release audit: The documented one-command install producing a working client-and-engine pair is (code, pending)
 - `20261129032428_release-audit-user-observable-behaviour-` — Release audit: User-observable behaviour changes are delivered without a reviewed specification (main, done)
 
 ## Audit

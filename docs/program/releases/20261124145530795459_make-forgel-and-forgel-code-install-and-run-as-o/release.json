@@ -126,12 +126,5 @@
   "finalized_at": "",
   "detail": "",
   "next_at": "",
-  "error_retries": 1,
-  "last_error": {
-    "stage": "controller",
-    "task": "20261129032428_release-audit-the-documented-one-command",
-    "message": "the controlling model is unavailable: it did not return a decision; try again later",
-    "retries": 1,
-    "at": "2026-11-29T05:11:05+00:00"
-  }
+  "error_retries": 0
 }
