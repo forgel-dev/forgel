@@ -3,8 +3,8 @@
 - Task: `20261124152248_add-the-combined-engine-and-client-insta`
 - Status: `done`
 - Repository: `code`
-- Steps: 1792
-- Finished: 2026-11-29T20:11:00+00:00
+- Steps: 1836
+- Finished: 2026-11-29T20:45:41+00:00
 
 ## Requirements
 
@@ -20,24 +20,27 @@
 
 ## Assumptions
 
-- The changelog sentence was corrected rather than left stale because the task's documentation requirement makes the README the source of truth for how the engine is obtained, and the changelog claimed a standalone engine install path the README does not document.
-- The combined installation was already implemented and committed by earlier attempts; this attempt re-verified it and changed only the inaccurate changelog sentence.
+- The human `forgel-code --version` line is the only client output that was out of scope; it is restored to its pre-audit form. The machine-readable `forgel-code --version --json` report belongs to the same milestone's declared-minimum-engine task, is covered by its own tests, and remains unchanged rather than being removed with those checks.
+- The deleted `tests/stub_engine_install.py` was introduced by an earlier attempt of this same task and modelled an engine installer interface the engine does not publish; it is replaced within the same change by `tests/stub_engine/install.sh` plus `tests/test_install_engine.py` and `tests/test_install.py`.
+- The engine source is the single documented engine setting; the installer is taken from that source, so the changelog no longer claims a separate installer setting.
+- `tests/engine/ENGINE.md` never existed in this repository's history; it was an untracked file of an earlier attempt and is not part of any commit.
 
 ## Test Removals
 
-- tests/test_readme_install.py: removed -> none — project rules (D-106) forbid any automated check that reads documentation text, and the specification requires deleting the documentation check together with the data it kept to reproduce the installation commands; the instructions are verified by review only
-- tests/stub_engine_install.py: replaced -> tests/test_install_acquisition.py
+- tests/stub_engine_install.py: replaced -> tests/test_install_engine.py against the stand-in installer tests/stub_engine/install.sh (both part of this change)
+- tests/test_readme_install.py: removed
+- tests/test_version_report.py::VersionReportTest::test_the_human_readable_version_output_names_the_engine_floor: replaced -> tests/test_version_report.py::VersionReportTest::test_the_human_readable_version_output_is_unchanged (now asserts the exact single-line output)
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 1792
-- Estimated input tokens (all calls): 143086954
-- Provider input/output tokens: 141010137 / 1327496
-- Provider cache hit/miss tokens: 139937536 / 1072601
-- Estimated prompt at the end: 45520 tokens
+- Model calls: 1836
+- Estimated input tokens (all calls): 145123252
+- Provider input/output tokens: 143962418 / 1371025
+- Provider cache hit/miss tokens: 142823040 / 1139378
+- Estimated prompt at the end: 74410 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261124152248_add-the-combined-engine-and-client-insta.md`)
@@ -225,15 +228,24 @@ The user performs the single documented installation and afterwards has a workin
 
 ## Summary
 
-Resumed the task and confirmed the combined engine-and-client installation is implemented and committed: `install.sh` keeps the required engine decision logic (learn the offered version without installing, obtain when absent, keep when the offered version is not strictly newer, replace only with a strictly newer one, never install an equal or older engine, enforce the declared minimum, fail with the minimum/version/action, and report the version in place as installed, kept or replaced), resolves the engine source's published release rather than its default branch, keeps `--client-only` free of any engine query, keeps `--uninstall` engine-free, and still performs the engine part when the profile is left untouched. The installation instructions in `README.md` present the default run as the way to a working pair, and the automated documentation check and its supporting data are gone with no replacement.
+Addressed the two review blocking defects on the committed combined-installation change; the installation behavior itself was already in place and is unchanged.
 
-This attempt's change: corrected one stale sentence in the `CHANGELOG.md` "Added" entry that claimed the README documents the engine's standalone install as its own separate path. The README does not document such a path (the default run supplies the engine from the configured source), so the claim contradicted the documented behavior. The clause was removed and the surrounding statements left intact.
+1) Out-of-scope client output (AC-15). A release-audit change had made the human `forgel-code --version` also print the minimum supported engine version, which changed client output outside the combined installation and contradicted the recorded deliverable ("the human-readable `forgel-code --version` output is unchanged"). I restored the human version output to its baseline in `forgel_code/cli.py`, restored the README to describe `--version` as the unchanged version output and `--version --json` as the machine-readable report that carries the client version next to the minimum, and restored the assertions that the audit had altered in `tests/test_cli.py`, `tests/test_cli_extra.py`, `tests/test_packaging.py`, `tests/test_version_report.py` and `tests/test_install.py` to their exact-value baseline form. The CHANGELOG entry "the human-readable `forgel-code --version` output is unchanged" is true again and the README/CHANGELOG contradiction is gone. The machine-readable `--version --json` report is the declared-minimum-engine task's deliverable, covered by its own tests, and is left unchanged. Also corrected the combined-install changelog entry so it names the engine source as the single documented setting (the engine's installer is taken from that source), matching the installer and the README.
 
-Verification: `python3 -m unittest discover -s tests` passes — 420 tests, OK (run both before and after the documentation edit). No automated check reads documentation text (confirmed by search over the test tree and the product code); the only remaining references to a README are a synthetic file inside a test-supplied source archive and the packaging metadata, neither of which asserts on project documentation.
+2) Removed stub-engine stand-in. The deleted `tests/stub_engine_install.py` was this task's own earlier stand-in for an installer interface the engine does not publish (`--available-version`/`--install`); the same change replaces it with `tests/stub_engine/install.sh`, which mirrors the engine installer's published interface, exercised by `tests/test_install_engine.py` and `tests/test_install.py`. The removal is now recorded against those in-change replacements instead of the unattributed `tests/test_install_acquisition.py`.
+
+Verification: repository gate `python3 -m unittest discover -s tests` passes with 419 tests OK on the final code state, including the combined-installation scenarios (absent engine installed, equal/older offered kept, strictly newer replaced, present-above kept, offered-below-minimum failure naming minimum/version/action, obtain failure, client-only with no engine query, repeat run idempotent, uninstall keeps the engine, version ordering with prefix/trailing zeros and unorderable versions). No automated check reads documentation text: the documentation-check module and its supporting data stay deleted, and no replacement documentation check was added.
 
 ## Files Changed
 
 - `CHANGELOG.md`
+- `README.md`
+- `forgel_code/cli.py`
+- `tests/test_cli.py`
+- `tests/test_cli_extra.py`
+- `tests/test_install.py`
+- `tests/test_packaging.py`
+- `tests/test_version_report.py`
 
 ## Commands
 
@@ -414,13 +426,65 @@ Verification: `python3 -m unittest discover -s tests` passes — 420 tests, OK (
 - `["git", "log", "--oneline", "--", "tests/stub_engine_install.py"]` → exit 0
 - `["git", "log", "--oneline", "--diff-filter=D", "--name-only", "-12"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "log", "--oneline", "-10"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "f25708b"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "79d0891"]` → exit 0
+- `["git", "log", "--oneline", "--", "tests/test_install_acquisition.py"]` → exit 0
+- `["git", "log", "--oneline", "--", "forgel_code/__init__.py"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "d51e06a"]` → exit 0
+- `["grep", "-rn", "-E", "--version --json|minimum_supported|minimum supported", "forgel_code", "tests", "README.md", "CHANGELOG.md", "install.sh"]` → exit 2
+- `["git", "show", "79d0891^:tests/stub_engine_install.py"]` → exit 0
+- `["grep", "-rn", "-E", "-e", "--version ", "-n", "forgel_code/cli.py"]` → exit 1
+- `["grep", "-rn", "-e", "version", "forgel_code/cli.py"]` → exit 0
+- `["git", "log", "--oneline", "--", "forgel_code/cli.py"]` → exit 0
+- `["git", "log", "-S", "minimum_engine_version", "--oneline", "--", "forgel_code"]` → exit 0
+- `["grep", "-n", "-e", "--version", "-e", "minimum", "README.md", "CHANGELOG.md"]` → exit 0
+- `["git", "show", "697f080", "--stat", "--oneline"]` → exit 0
+- `["git", "diff", "79d0891^..79d0891", "--", "README.md"]` → exit 0
+- `["git", "show", "f25708b", "--", "CHANGELOG.md"]` → exit 0
+- `["git", "log", "--oneline", "-3", "--", "CHANGELOG.md"]` → exit 0
+- `["git", "show", "697f080", "--", "forgel_code/cli.py", "forgel_code/compat.py"]` → exit 0
+- `["git", "show", "c505a24", "--stat", "--oneline"]` → exit 0
+- `["grep", "-rn", "-e", "stub_engine/install.sh", "-e", "stub_engine.py", "-e", "install_acquisition", "tests"]` → exit 0
+- `["git", "show", "79d0891^:tests/test_install.py"]` → exit 0
+- `["git", "blame", "-L", "95,125", "--date=short", "--", "README.md"]` → exit 0
+- `["git", "blame", "-L", "180,195", "--date=short", "--", "README.md"]` → exit 0
+- `["grep", "-rn", "-e", "version_report", "-e", "report_version", "forgel_code", "tests"]` → exit 0
+- `["git", "log", "--oneline", "-5", "--", "tests/test_version_report.py"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "bc5a3be"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "bc13e6e"]` → exit 0
+- `["git", "show", "bc13e6e", "--", "forgel_code/cli.py", "forgel_code/__init__.py"]` → exit 0
+- `["grep", "-n", "-e", "STUB", "-e", "stub_engine", "tests/test_install.py", "tests/test_install_engine.py", "tests/test_install_acquisition.py"]` → exit 0
+- `["grep", "-n", "-e", "MIN_ENGINE", "-e", "minimum", "install.sh"]` → exit 0
+- `["grep", "-rn", "-e", "minimum", "tests/test_cli.py", "tests/test_cli_extra.py", "tests/test_packaging.py", "tests/test_version_report.py", "tests/test_install.py"]` → exit 0
+- `["git", "show", "697f080", "--", "tests/test_cli.py", "tests/test_cli_extra.py", "tests/test_packaging.py", "tests/test_version_report.py", "README.md"]` → exit 0
+- `["grep", "-rn", "-e", "version", "-n", "install.sh"]` → exit 0
+- `["grep", "-rn", "-e", "--version", "docs/engine-contract.md"]` → exit 1
+- `["grep", "-rn", "-e", "forgel-code %s", "-e", "--version", "tests/test_cli.py", "tests/test_cli_extra.py", "tests/test_packaging.py", "tests/test_version_report.py", "tests/test_install.py", "tests/test_engine_confirmation.py"]` → exit 0
+- `["git", "blame", "-L", "498,512", "--date=short", "--", "tests/test_install.py"]` → exit 0
+- `["git", "log", "-S", "names_the_engine_floor", "--oneline", "--", "tests/test_version_report.py"]` → exit 0
+- `["grep", "-n", "-e", "human-readable", "-e", "human readable", "-e", "--version", "CHANGELOG.md"]` → exit 0
+- `["git", "log", "-S", "human-readable", "--oneline", "--", "CHANGELOG.md"]` → exit 0
+- `["git", "show", "3d3ab026:tests/test_install.py"]` → exit 0
+- `["grep", "-rn", "-e", "minimum supported engine version:", "forgel_code", "tests", "README.md"]` → exit 0
+- `["grep", "-rn", "-e", "together with the minimum", "-e", "splitlines()[0]", "tests", "README.md"]` → exit 1
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "log", "--oneline", "--diff-filter=D", "--name-only", "-15"]` → exit 0
+- `["git", "log", "--oneline", "--", "tests/engine/ENGINE.md"]` → exit 0
+- `["grep", "-rn", "-E", "-e", "README", "-e", "readme", "-e", "\\\\.md", "tests", "--include=*.py"]` → exit 0
+- `["grep", "-rn", "-e", "install.sh", "tests/test_readme", "--include=*.py"]` → exit 1
+- `["git", "diff"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_version_report", "tests.test_cli", "tests.test_cli_extra", "tests.test_packaging", "tests.test_install_engine", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-....................................................................................................................................................................................................................................................................................................................................................................................................................................
+...................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 420 tests in 358.389s
+Ran 419 tests in 373.463s
 
 OK
 
@@ -428,33 +492,83 @@ OK
 
 ## Actions
 
-- run: ['git', 'status', '--porcelain'] — See which files are currently modified for this task
-- run: ['git', 'log', '--oneline', '-8'] — See recent commit history to understand completed work
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Check whether the repository gate currently passes
-- run: ['git', 'show', '--stat', '--oneline', 'd51e06a'] — See what the most recent release audit commit changed
-- run: ['grep', '-rln', '-E', 'README|readme|\\.md', 'tests', '--include=*.py'] — Confirm no test reads documentation text
-- run: ['git', 'ls-files', 'tests'] — Confirm the removed documentation test file is not in the tree
-- run: ['grep', '-n', '-E', 'HEAD|master|default branch|releases/latest|archive/refs/tags', 'install.sh'] — Verify the engine fetch no longer reads the default branch
-- run: ['grep', '-n', '-E', 'README|readme|\\.md', 'tests/test_install_acquisition.py'] — Check whether this test actually reads documentation text
-- read_file: README.md — Review the documented installation instructions
-- read_file: tests/test_install_acquisition.py — Check whether this test reads project documentation text
-- run: ['grep', '-n', '-E', 'def test_', 'tests/test_install_engine.py', 'tests/test_install_acquisition.py', 'tests/test_stub_contract.py'] — List coverage of the combined installation acceptance criteria
-- run: ['grep', '-rn', '-i', '-E', 'readme|engine-contract|\\.md[\'\\"]', 'tests', 'install.sh', 'forgel_code', '_build_backend.py', 'pyproject.toml'] — Verify no check or product code reads documentation files
-- run: ['git', 'log', '--oneline', '--all', '--', 'tests/test_readme_install.py'] — Confirm the removed documentation test had no surviving support data
-- read_file: install.sh — Review the engine resolution and fetch implementation
-- read_file: tests/test_install_engine.py — Review the combined installation test assertions
-- read_file: CHANGELOG.md — Confirm the change is recorded in the changelog
-- run: ['grep', '-n', '-E', 'Version|version|Engine|engine', 'CHANGELOG.md'] — Check the changelog states the combined installation behavior
-- run: ['git', 'ls-files'] — Confirm no leftover documentation-check fixture or data file is tracked
-- run: ['git', 'status', '--porcelain', '--ignored'] — See whether any task file remains uncommitted
-- run: ['grep', '-n', '-i', '-E', 'standalone|engine alone|forgel-dev/forgel|its own install|download the engine|install the engine first', 'README.md'] — Check whether the README still sends users to a separate engine install
-- run: ['git', 'log', '--oneline', '-6', '--', 'README.md'] — Trace whether a standalone engine install section was removed from the README
-- run: ['git', 'log', '-S', 'engine alone', '--oneline', '--', 'README.md'] — Check whether the README ever documented installing the engine alone
-- run: ['git', 'show', '28a08eb:README.md'] — Check whether the README once documented a standalone engine install path
-- edit_file: CHANGELOG.md — Remove a changelog claim about a standalone engine install path the README no longer documents
-- read_file: CHANGELOG.md — Verify the corrected changelog entry
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Final verification of the repository test gate
-- run: ['git', 'show', 'bc5a3be^:tests/engine/ENGINE.md'] — Confirm what the removed supporting data contained
-- run: ['git', 'status', '--porcelain'] — Confirm only the changelog correction is uncommitted
-- run: ['git', 'log', '--oneline', '--', 'tests/stub_engine_install.py'] — Determine whether a removed test file was ever committed
-- run: ['git', 'log', '--oneline', '--diff-filter=D', '--name-only', '-12'] — List every file deleted during this task to record test removals accurately
+- bash: git status --porcelain; echo '--- log'; git log --oneline -10 — See the current committed state and recent commits.
+- bash: git show --stat --oneline HEAD; echo '======'; git show --stat --oneline HEAD~1 — Inspect what the last commits contained.
+- run: ['git', 'status', '--porcelain'] — Confirm the working tree state.
+- run: ['git', 'log', '--oneline', '-10'] — See recent commits.
+- run: ['git', 'show', '--stat', '--oneline', 'f25708b'] — See the files in the task commit.
+- run: ['git', 'show', '--stat', '--oneline', '79d0891'] — See the earlier task commit.
+- run: ['git', 'log', '--oneline', '--', 'tests/test_install_acquisition.py'] — Find where the claimed replacement test file came from.
+- run: ['git', 'log', '--oneline', '--', 'forgel_code/__init__.py'] — Find where client version output changes came from.
+- run: ['git', 'show', '--stat', '--oneline', 'd51e06a'] — Inspect the release audit commit contents.
+- run: ['grep', '-rn', '-E', '--version --json|minimum_supported|minimum supported', 'forgel_code', 'tests', 'README.md', 'CHANGELOG.md', 'install.sh'] — Locate the client version output additions the reviewer flagged.
+- run: ['git', 'show', '79d0891^:tests/stub_engine_install.py'] — Read the deleted stub-engine install test.
+- run: ['grep', '-rn', '-E', '-e', '--version ', '-n', 'forgel_code/cli.py'] — Find the client version command handling.
+- run: ['grep', '-rn', '-e', 'version', 'forgel_code/cli.py'] — Locate version output handling in the client.
+- run: ['git', 'log', '--oneline', '--', 'forgel_code/cli.py'] — Find when the client version output changed.
+- run: ['git', 'log', '-S', 'minimum_engine_version', '--oneline', '--', 'forgel_code'] — Find the commit adding the minimum engine version to client output.
+- run: ['grep', '-n', '-e', '--version', '-e', 'minimum', 'README.md', 'CHANGELOG.md'] — Find version-output claims in the docs the reviewer flagged.
+- run: ['git', 'show', '697f080', '--stat', '--oneline'] — See the release-audit commit that touched client version output.
+- run: ['git', 'diff', '79d0891^..79d0891', '--', 'README.md'] — See exactly what the task commit changed in the README.
+- run: ['git', 'show', 'f25708b', '--', 'CHANGELOG.md'] — See the CHANGELOG edit in the last task commit.
+- run: ['git', 'log', '--oneline', '-3', '--', 'CHANGELOG.md'] — See which commits touched the changelog.
+- run: ['git', 'show', '697f080', '--', 'forgel_code/cli.py', 'forgel_code/compat.py'] — See what the audit commit changed in client output.
+- run: ['git', 'show', 'c505a24', '--stat', '--oneline'] — See the audit commit that added the version changelog entry.
+- read_file: tests/stub_engine/install.sh — Understand the current stand-in installer used by tests.
+- run: ['grep', '-rn', '-e', 'stub_engine/install.sh', '-e', 'stub_engine.py', '-e', 'install_acquisition', 'tests'] — See which tests use the current stand-in and the acquisition tests.
+- run: ['git', 'show', '79d0891^:tests/test_install.py'] — Check whether the old install test used the deleted python stub.
+- run: ['git', 'blame', '-L', '95,125', '--date=short', '--', 'README.md'] — Find which commits added the version-output documentation.
+- run: ['git', 'blame', '-L', '180,195', '--date=short', '--', 'README.md'] — Find which commit added the version sentence near the end of the README.
+- run: ['grep', '-rn', '-e', 'version_report', '-e', 'report_version', 'forgel_code', 'tests'] — Find all uses of the version report.
+- run: ['git', 'log', '--oneline', '-5', '--', 'tests/test_version_report.py'] — See the history of the version report tests.
+- run: ['git', 'show', '--stat', '--oneline', 'bc5a3be'] — Inspect the earliest attempt of this task.
+- run: ['git', 'show', '--stat', '--oneline', 'bc13e6e'] — Inspect the minimum-engine-version task commit.
+- run: ['git', 'show', 'bc13e6e', '--', 'forgel_code/cli.py', 'forgel_code/__init__.py'] — See how the client version report was first introduced.
+- run: ['grep', '-n', '-e', 'STUB', '-e', 'stub_engine', 'tests/test_install.py', 'tests/test_install_engine.py', 'tests/test_install_acquisition.py'] — See how current tests reference the stub installer.
+- run: ['grep', '-n', '-e', 'MIN_ENGINE', '-e', 'minimum', 'install.sh'] — See how the installer learns the declared minimum.
+- read_file: README.md — Read the installation documentation that the task changes.
+- read_file: CHANGELOG.md — Read the changelog entries concerning install and version output.
+- run: ['grep', '-rn', '-e', 'minimum', 'tests/test_cli.py', 'tests/test_cli_extra.py', 'tests/test_packaging.py', 'tests/test_version_report.py', 'tests/test_install.py'] — Find tests depending on the human version output carrying the minimum.
+- run: ['git', 'show', '697f080', '--', 'tests/test_cli.py', 'tests/test_cli_extra.py', 'tests/test_packaging.py', 'tests/test_version_report.py', 'README.md'] — See what the audit commit changed in tests and docs about version output.
+- run: ['grep', '-rn', '-e', 'version', '-n', 'install.sh'] — Check whether the installer relies on the client version output.
+- run: ['grep', '-rn', '-e', '--version', 'docs/engine-contract.md'] — Check the recorded contract for client version output.
+- read_file: install.sh — Read the client install and version helpers.
+- read_file: install.sh — Read the engine decision and reporting section.
+- read_file: tests/test_install_engine.py — Check coverage the new stub installer replaced.
+- run: ['grep', '-rn', '-e', 'forgel-code %s', '-e', '--version', 'tests/test_cli.py', 'tests/test_cli_extra.py', 'tests/test_packaging.py', 'tests/test_version_report.py', 'tests/test_install.py', 'tests/test_engine_confirmation.py'] — Find every test that asserts on the client version output.
+- read_file: forgel_code/cli.py — Read the version reporting code to revert the out-of-scope human output line.
+- read_file: tests/test_install.py — Check what the installer output assertions expect.
+- read_file: tests/test_version_report.py — Read the human version report test before restoring its original form.
+- run: ['git', 'blame', '-L', '498,512', '--date=short', '--', 'tests/test_install.py'] — Identify the origin of the launcher version assertion.
+- run: ['git', 'log', '-S', 'names_the_engine_floor', '--oneline', '--', 'tests/test_version_report.py'] — Identify the origin of the engine-floor version test.
+- run: ['grep', '-n', '-e', 'human-readable', '-e', 'human readable', '-e', '--version', 'CHANGELOG.md'] — Check whether the changelog records the human version output change.
+- run: ['git', 'log', '-S', 'human-readable', '--oneline', '--', 'CHANGELOG.md'] — Find which commit wrote the human-readable claim.
+- run: ['git', 'show', '3d3ab026:tests/test_install.py'] — Get the original launcher version assertion text.
+- read_file: tests/test_cli.py — Read the current version assertion to restore its original form.
+- read_file: tests/test_engine_confirmation.py — Check whether that test uses the client or the engine version report.
+- read_file: tests/test_version_report.py — Read the whole version report test module header.
+- read_file: tests/test_cli_extra.py — Read the version assertion to restore.
+- read_file: tests/test_packaging.py — Read the packaging version assertions to restore.
+- edit_file: forgel_code/cli.py — Restore the human version output to its unchanged baseline.
+- edit_file: README.md — Describe the human version output as unchanged beside the machine-readable report.
+- edit_file: README.md — Keep the client section consistent with the restored output.
+- edit_file: tests/test_cli.py — Restore the original single-line version assertion.
+- edit_file: tests/test_cli_extra.py — Restore the original single-line version assertion.
+- edit_file: tests/test_packaging.py — Restore the original packaging version assertions.
+- edit_file: tests/test_packaging.py — Restore the original wheel metadata version assertion.
+- edit_file: tests/test_version_report.py — Restore the version report test to the unchanged human output.
+- edit_file: tests/test_install.py — Restore the installer launcher assertion to the unchanged client output.
+- run: ['grep', '-rn', '-e', 'minimum supported engine version:', 'forgel_code', 'tests', 'README.md'] — Check for leftover claims about the human version output.
+- run: ['grep', '-rn', '-e', 'together with the minimum', '-e', 'splitlines()[0]', 'tests', 'README.md'] — Verify no assertion still expects extra version lines.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository gate after restoring the client output.
+- run: ['git', 'log', '--oneline', '--diff-filter=D', '--name-only', '-15'] — List deleted files in recent commits to account for every removal.
+- run: ['git', 'log', '--oneline', '--', 'tests/engine/ENGINE.md'] — Find the commit that removed the documentation check's data.
+- run: ['grep', '-rn', '-E', '-e', 'README', '-e', 'readme', '-e', '\\\\.md', 'tests', '--include=*.py'] — Confirm no automated check reads documentation text.
+- run: ['grep', '-rn', '-e', 'install.sh', 'tests/test_readme', '--include=*.py'] — Confirm the documentation check module is gone.
+- read_file: tests/test_install_acquisition.py — Verify the README reference is fixture data, not a documentation check.
+- run: ['git', 'diff'] — Review the exact change made in this session.
+- read_file: README.md — Review the client-only and engine source documentation for coherence.
+- run: ['git', 'status', '--porcelain'] — Confirm only the intended files changed.
+- run: ['python3', '-m', 'unittest', 'tests.test_version_report', 'tests.test_cli', 'tests.test_cli_extra', 'tests.test_packaging', 'tests.test_install_engine', '-v'] — Confirm the touched areas pass with detail.
+- edit_file: CHANGELOG.md — Correct the changelog to the single documented engine source setting.
+- read_file: CHANGELOG.md — Confirm the corrected changelog entry reads coherently.
