@@ -6,7 +6,7 @@
   "release_class": "minor",
   "plan_id": "20261124145600_make-forgel-and-forgel-code-install-and-",
   "created_at": "2026-11-24T15:22:48+00:00",
-  "status": "finalizing",
+  "status": "released",
   "tasks": [
     "20261124152248_emit-a-machine-readable-engine-version",
     "20261124152248_add-the-engine-s-one-command-installer-w",
@@ -34,11 +34,13 @@
       "preset": "python",
       "planned_version": "0.1.0",
       "version": "0.1.0",
-      "status": "failed",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": "uncommitted changes: docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/plan.md, docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/release.json"
+      "status": "released",
+      "tag": "v0.1.0",
+      "sha": "6010b66e4ac73a21689ff1cf61e432a65479fc93",
+      "release": "https://github.com/forgel-dev/forgel/releases/tag/v0.1.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
     },
     "code": {
       "base_sha": "d51471674c30c0413546e68f885f7352c9fd9a1c",
@@ -144,8 +146,8 @@
     "branch": "main",
     "detail": ""
   },
-  "finalized_at": "2026-11-29T22:29:06+00:00",
+  "finalized_at": "2026-11-29T23:24:38+00:00",
   "detail": "",
-  "next_at": "2026-11-29T22:30:06+00:00",
+  "next_at": "",
   "error_retries": 0
 }
