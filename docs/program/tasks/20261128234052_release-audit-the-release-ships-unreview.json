@@ -1,15 +1,85 @@
 {
   "id": "20261128234052_release-audit-the-release-ships-unreview",
   "title": "Release audit: The release ships unreviewed changes to the engine's daemon, coding-agent, contr",
-  "spec": "",
+  "spec": "docs/program/specs/20261128234052_release-audit-the-release-ships-unreview.md",
   "summary": "The release ships unreviewed changes to the engine's daemon, coding-agent, controller, release-train and runtime-model behaviour — outside the install-and-version scope the release describes — so the way tasks are run, the daemon behaves, model calls are made and the release train advances can change without any specification, review or acceptance for this release.",
   "requirements": [
-    "The release ships unreviewed changes to the engine's daemon, coding-agent, controller, release-train and runtime-model behaviour — outside the install-and-version scope the release describes — so the way tasks are run, the daemon behaves, model calls are made and the release train advances can change without any specification, review or acceptance for this release."
+    "The release's change description lists every user-observable behaviour change the release ships, each item placed either inside the installation and version-compatibility scope or under an explicitly admitted additional change.",
+    "The release description contains no item describing behaviour the release does not ship, and nothing the release ships is missing from it.",
+    "Every admitted additional change states what a user of the engine observes differently after the release, in terms the user can verify by using the engine without reading the implementation.",
+    "The release description no longer presents installation and version compatibility as the whole scope of the release; the additional shipped changes are visible as part of the release rather than omitted.",
+    "The process description the engine presents to its agents describes the process the release actually performs for its stages, the owner of each stage, the human gates and the release policy.",
+    "Where the release changes a stage, an owner, a gate or the release policy, the presented process description states the new arrangement and no longer presents the replaced one.",
+    "The release description states, in user-observable terms, how a task run is started, interrupted, resumed, retried and completed, what the engine does while running unattended with queued work and with work that fails, and what is recorded about a run.",
+    "The release description states, in user-observable terms, how the engine interacts with the model — what it requests, what it accepts, and what it does when the model is unavailable or answers unusably — and how a release advances to a published version, including the compatibility size of the change it carries.",
+    "The statements about task runs, unattended runs, model interaction, release advancement and the presented process description agree with each other and contradict no recorded product decision."
   ],
   "acceptance": [
-    "The required behavior is present: The release ships unreviewed changes to the engine's daemon, coding-agent, controller, release-train and runtime-model behaviour — outside the install-and-version scope the release describes — so the way tasks are run, the daemon behaves, model calls are made and the release train advances can change without any specification, review or acceptance for this release."
+    "Review: the change description lists every user-observable behaviour change the release ships, and the reviewer confirms each listed item is behaviour the release actually performs.",
+    "Review: nothing the release ships is missing from the change description, and no listed item describes behaviour the release does not ship.",
+    "Review: every listed change outside the installation and version-compatibility scope is admitted explicitly and says what a user observes differently, verifiable by using the engine without inspecting the implementation.",
+    "Review: the release description no longer presents the narrower scope as the whole scope, and the additional shipped changes appear as part of the release.",
+    "Review: the process description presented to agents agrees with the process the release performs; every stage, owner, gate and the release policy appears once and none of them is obsolete or replaced.",
+    "Review: the stated task-run and unattended-run behaviour matches what the release does when work is queued, started, interrupted, resumed, retried, completed or fails, and what the record of a run contains.",
+    "Review: the stated model-interaction behaviour matches what the release does when it requests from the model, accepts an answer, and receives no answer or an unusable one.",
+    "Review: the stated release-advancement behaviour matches how the release chooses the compatibility size of its change and when publication happens.",
+    "Review: the statements agree with each other and with the recorded product decisions, with no contradicting pair left in the release description or the presented process description."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "Release scope and admitted changes",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Process description presented to agents",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4
+      ]
+    },
+    {
+      "title": "Task-run and unattended-run behaviour stated",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "Model interaction and release advancement stated",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Consistency of the written statements",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        8
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "main",
   "test_command": [],
@@ -19,11 +89,21 @@
   "release_id": "20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o",
   "release_class": "minor",
   "order": 0,
-  "external_dependencies": [],
+  "external_dependencies": [
+    {
+      "name": "Keep a Changelog format",
+      "interface": "The release change description is authored in the repository's `CHANGELOG.md` using the Keep a Changelog section structure: an `Unreleased` section plus `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` and `Security` headings. No executable or package is involved; `CHANGELOG.md` is the local fixture that the release train reads and updates directly.",
+      "docs": "https://keepachangelog.com/en/1.1.0/",
+      "mode": "direct",
+      "evidence": "`FORGEL.md`, `## Releases`: \"The runtime release train computes the next version from the repository's tags and `CHANGELOG.md` and publishes it; it never moves an existing tag.\" The dependency statement also confirms the project's change description already keeps this format's section structure. The format contract itself is the published specification at https://keepachangelog.com/en/1.1.0/.",
+      "stub": ""
+    }
+  ],
   "language": "",
-  "status": "pending",
+  "status": "running",
   "created_at": "2026-11-28T23:40:52+00:00",
-  "started_at": "",
+  "started_at": "2026-11-29T02:46:13+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": ""
 }
