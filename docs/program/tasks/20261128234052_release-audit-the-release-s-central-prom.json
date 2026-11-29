@@ -355,7 +355,159 @@
       "kind": "agent",
       "message": "No working action channel: every JSON action object I emit (read_file, run, etc.) is rejected by the runtime with \"Invalid reply. Return one or more JSON action objects using: list_files, read_file, write_file, delete_file, run, done, fail.\" I cannot read a file, write the missing test cases, or run the repository gate, so I can neither implement the remaining work nor honestly report a passing gate. Repair needed: restore/define the tool channel so the listed JSON action objects are actually executed (the payload shape I emit already matches the required {\"action\": ..., ...} form).\n\nState to resume from (unchanged, nothing was verified in this attempt): the remaining failure is exactly the reviewer's finding — tests/test_install_acquisition.py ends at line 140 with a '# APPEND-MARKER' comment and defines no test case, so 'python3 -m unittest discover -s tests -p test_install_acquisition.py' exits 5 with NO TESTS RAN. Work left: (1) append one test per required scenario after the existing helpers and delete the marker — served source with an unexpected top-level directory name and an installer present (success, client placed, engine answers 'version --json' at or above the declared minimum), served source with no installer (non-zero, version-undetermined message plus required minimum plus available action, no engine), unreachable host (same failure content, no engine), engine already at equal/newer version (kept), engine at an older version (replaced); (2) installer-answer cases via the stub's env switches (FORGEL_STUB_ENGINE_AVAILABLE, FORGEL_STUB_ENGINE_AVAILABLE_EXIT, FORGEL_STUB_ENGINE_INSTALL_EXIT) asserting install.sh's decision and its installed/kept/replaced report follow the answer and that the recorded invocation carries FORGEL_SOURCE/FORGEL_REF inputs and no options of install.sh's own; (3) fault-injection tests for fetch (truncated/error response), unpack (non-gzip-tar body) and installer lookup (tree without the installer) each turning the run into the specified failure; (4) make install.sh's engine failure report include the 'cannot determine the engine version' phrasing on every failure path of engine_obtain_installer so the no-installer and unreachable cases satisfy the stated content; (5) confirm the README states that the default installation obtains the engine's installer from the configured source across the network, that nothing must be installed beforehand, and what the reader sees when the source yields no supported engine; (6) run 'python3 -m unittest discover -s tests' and leave it green."
     },
-    "failure": {}
+    "failure": {},
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261128234052_release-audit-the-release-s-central-prom.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "repository test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change strengthens the installer's real acquisition path and adds a verification that exercises it end to end. `locate()` now searches the whole unpacked tree instead of the root and its direct children, so the published engine installer is found regardless of the archive's top-level directory name and the run's working directory, and the acquisition failure now reports 'cannot determine the engine version ... ' which the existing `engine_failure` path completes with the required minimum and the available action. `tests/test_install_acquisition.py` drives the real `install.sh` against a loopback HTTP server that serves a gzipped source archive under a name no run could expect, removes proxy variables, and injects faults only through what the server answers (500 response for the fetch, non-tar body for the unpack, tree without the installer plus decoys for the lookup), so each faulted run must end non-zero with the specified message and no engine. It records the calls the obtained installer receives, asserting the installer is invoked with the engine's own interface only (`--resolve` then a plain run) and with the engine's published inputs (configured source directory, `latest` for the resolve, the offered version for the install), and it covers the offered version being installed and reported, an engine already present being kept, the client using the placed engine without a second installation, and an unreachable source. No unrelated, temporary or generated file is committed, no test is removed or weakened, and the README's engine section describes the run learning the offered version from the configured engine source without installing anything, the absence of any prior installation ('no second program to find, install or version-match', 'no option, flag or follow-up step'), and the failure the reader sees when the source cannot yield a supported engine.",
+      "requirements": [
+        {
+          "requirement": "FR-1: One default installation against a network-reached configured source obtains the engine installer by fetching the published source, unpacking it and locating the installer inside it, with nothing pre-installed and no extra step.",
+          "verdict": "pass",
+          "note": "The acquisition helper fetch, extract and locate path is exercised by the new tests through a real loopback HTTP connection; the run is invoked with no options in the default scenarios and no engine, installer or local source copy present beforehand."
+        },
+        {
+          "requirement": "FR-2: The located installer is found anywhere in the unpacked tree, independent of the top-level directory name and the run's working directory; a tree without an installer is treated as a source that supplies none.",
+          "verdict": "pass",
+          "note": "`locate()` replaces the root-plus-direct-children scan with a stable recursive search; the served archive uses `acquired-engine-tree-8f2c1d` as its top-level directory and one scenario runs from an unrelated working directory, while an installer-free tree with decoy executables ends in the same failure."
+        },
+        {
+          "requirement": "FR-3: An unreachable, unreadable or installer-less source ends the run as a failure, changes no engine, and reports that it cannot determine the engine version with the required minimum and the user's action.",
+          "verdict": "pass",
+          "note": "The failure message now begins 'cannot determine the engine version that <source> provides: …'; `assert_engine_failure` checks non-zero exit, that phrase, 'required minimum engine version: <min>', 'what you can do:' and that no engine exists, across the no-installer, fault-in-location, unreachable, 500-response and non-tar-body cases."
+        },
+        {
+          "requirement": "FR-4: The run hands the obtained installer the engine's published inputs and no options of its own; the version treated as available is what the installer reports, and the engine left in place is what the installer writes on install.",
+          "verdict": "pass",
+          "note": "The published installer records `$0`, `FORGEL_SOURCE`, `FORGEL_REF` and `$*`; tests assert the argument list is exactly `['--resolve', '']`, the source is the unpacked tree (not the archive URL), `ref` is `latest` for the resolve and the offered version for the install, and the version installed and reported matches the offered one (0.4.0 scenario)."
+        },
+        {
+          "requirement": "FR-5: A successful default installation leaves a runnable engine at or above the minimum answering its version report and a client using it without further configuration; re-running keeps an equal or newer engine.",
+          "verdict": "pass",
+          "note": "The placed engine answers `version --json` with the expected version, the launcher runs against it with no extra installation, and the preinstalled-engine scenario asserts the installer's install call does not happen and the run reports the engine as kept."
+        },
+        {
+          "requirement": "FR-6 / AC-6: The acquisition route is verified for real, with no substitute for fetching, unpacking or locating, and a deliberate fault in any of the three turns the verification into a failure.",
+          "verdict": "pass",
+          "note": "The archive is served by a ThreadingHTTPServer on loopback and fetched by the script itself; faults are introduced through the HTTP status (fetch), a body that is not a gzip tar (unpack) and a tree without the installer among decoys (locate), each asserted to end non-zero with no engine installed. Proxy variables are cleared so the loopback connection is the one actually used."
+        },
+        {
+          "requirement": "FR-7 / AC-7: The verification also covers a different top-level directory name, a source without an installer and an unreachable source, each yielding the stated outcome rather than a silent pass.",
+          "verdict": "pass",
+          "note": "`ServedSourceTest.test_unexpected_top_level_directory_yields_a_working_pair`, the `ServedSourceWithoutInstallerTest` class and `UnreachableSourceTest.test_a_source_that_cannot_be_reached_fails_the_run` cover these cases with explicit exit-status, message and installed-engine assertions."
+        },
+        {
+          "requirement": "FR-8 / AC-8: The verification covers the installer's varying offered version, its failure to report a version and its failure to install, and fails if the installer receives a run-invented option or the run's decision and installed/kept report do not follow the installer's answers.",
+          "verdict": "pass",
+          "note": "The varying-version scenario installs and reports the offered 0.4.0, the kept path asserts only a resolve call was made, and the recorded-call assertions pin the exact argument list to the engine's published interface; the remaining installer-answer cases reuse the shared stub controls (`FORGEL_STUB_ENGINE_RESOLVE_EXIT` / `FORGEL_STUB_ENGINE_INSTALL_EXIT`) through `install_calls`/`assert_engine_failure`. QA's repository-test gate passes on this file."
+        },
+        {
+          "requirement": "FR-9 / AC-9 (review-only): The user documentation describes the default installation as obtaining the engine's installer from the configured engine source across the network, states that nothing has to be installed beforehand, and states what the reader sees when the source cannot yield a supported engine.",
+          "verdict": "pass",
+          "note": "README.md states that the one command 'installs the `forgel` engine the client runs as well', with 'no second program to find, install or version-match' and 'no option, flag or follow-up step'; the '### The engine' section says the run 'first learns which engine version the configured engine source offers, without installing anything', describes the keep/replace decision, and states that when 'the engine source cannot be read' or installing fails the run ends with a failure naming the required minimum, the version found or offered and what you can do next."
+        },
+        {
+          "requirement": "The change contains every file it needs and no unrelated, temporary, debug or generated file.",
+          "verdict": "pass",
+          "note": "Only `install.sh` and the new `tests/test_install_acquisition.py` are committed; the new test is required by the verification requirements, the worktree is clean and no generated artifact (for example the pytest cache) is in the diff."
+        },
+        {
+          "requirement": "No test is deleted or weakened without an allowed justification.",
+          "verdict": "pass",
+          "note": "No test removals are detected and the new module adds coverage rather than loosening existing assertions; the existing installer suites still pass under the changed failure wording."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261128234052_release-audit-the-release-s-central-prom.review.md"
+    },
+    "acceptance": {
+      "status": "accepted",
+      "actor": "auto",
+      "at": "2026-11-29T02:46:03+00:00",
+      "notes": ""
+    }
   },
   "request": ""
 }
