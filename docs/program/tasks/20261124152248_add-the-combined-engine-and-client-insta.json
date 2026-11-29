@@ -59,14 +59,14 @@
   "order": 5,
   "external_dependencies": [],
   "language": "en",
-  "status": "failed",
+  "status": "done",
   "created_at": "2026-11-24T15:22:48+00:00",
-  "started_at": "2026-11-29T18:07:58+00:00",
-  "finished_at": "2026-11-29T18:35:36+00:00",
+  "started_at": "2026-11-29T19:50:21+00:00",
+  "finished_at": "2026-11-29T20:11:00+00:00",
   "result": {
     "manual_restarts": 3,
     "restarted_at": "2026-11-24T21:24:37+00:00",
-    "summary": "interrupted 3 times; not retried again",
+    "summary": "Resumed the task and confirmed the combined engine-and-client installation is implemented and committed: `install.sh` keeps the required engine decision logic (learn the offered version without installing, obtain when absent, keep when the offered version is not strictly newer, replace only with a strictly newer one, never install an equal or older engine, enforce the declared minimum, fail with the minimum/version/action, and report the version in place as installed, kept or replaced), resolves the engine source's published release rather than its default branch, keeps `--client-only` free of any engine query, keeps `--uninstall` engine-free, and still performs the engine part when the profile is left untouched. The installation instructions in `README.md` present the default run as the way to a working pair, and the automated documentation check and its supporting data are gone with no replacement.\n\nThis attempt's change: corrected one stale sentence in the `CHANGELOG.md` \"Added\" entry that claimed the README documents the engine's standalone install as its own separate path. The README does not document such a path (the default run supplies the engine from the configured source), so the claim contradicted the documented behavior. The clause was removed and the surrounding statements left intact.\n\nVerification: `python3 -m unittest discover -s tests` passes — 420 tests, OK (run both before and after the documentation edit). No automated check reads documentation text (confirmed by search over the test tree and the product code); the only remaining references to a README are a synthetic file inside a test-supplied source archive and the packaging metadata, neither of which asserts on project documentation.",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -1549,52 +1549,297 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "d51e06a"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "-E",
+          "README|readme|\\.md",
+          "tests",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "ls-files",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "HEAD|master|default branch|releases/latest|archive/refs/tags",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "README|readme|\\.md",
+          "tests/test_install_acquisition.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def test_",
+          "tests/test_install_engine.py",
+          "tests/test_install_acquisition.py",
+          "tests/test_stub_contract.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "-E",
+          "readme|engine-contract|\\.md['\\\"]",
+          "tests",
+          "install.sh",
+          "forgel_code",
+          "_build_backend.py",
+          "pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--all",
+          "--",
+          "tests/test_readme_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "Version|version|Engine|engine",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "ls-files"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain",
+          "--ignored"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "-E",
+          "standalone|engine alone|forgel-dev/forgel|its own install|download the engine|install the engine first",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6",
+          "--",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-S",
+          "engine alone",
+          "--oneline",
+          "--",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "28a08eb:README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "bc5a3be^:tests/engine/ENGINE.md"
+        ],
+        "exit_code": 128
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--",
+          "tests/stub_engine_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--diff-filter=D",
+          "--name-only",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "...........................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 379 tests in 354.239s\n\nOK\n",
+    "test_output": "....................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 420 tests in 358.389s\n\nOK\n",
     "assumptions": [
-      "The engine's published installer contract is `sh install.sh` to install, `sh install.sh --resolve` to report the version the configured source offers without installing, `sh install.sh --uninstall` to remove it, with `FORGEL_SOURCE` and `FORGEL_REF` as its documented inputs and one plain version line on standard output; the stand-in under `tests/stub_engine/install.sh` mirrors exactly that, and it is the engine installer the client installer obtains, since the default remote source is not reachable from the suite.",
-      "The offered version is read with `FORGEL_REF=latest`, so the installer resolves whatever release the configured source currently provides, and installing then pins that same resolved version through `FORGEL_REF`, so no older or equal engine is ever written.",
-      "The engine installer is obtained into a private temporary directory under `TMPDIR` and only the directory holding the obtained source is passed on; nothing outside the installation prefix and the engine's own install location is written.",
-      "When the client part has already succeeded and the engine part fails, the client installation stays in place and the failure message states the required minimum, the version found or offered, the source and the next action, so the pair is never reported as installed.",
-      "The removed `tests/stub_engine_install.py` was a support module for the old scenarios, not a test module: it declared no test case, so removing it removes no test scenario and needs no replacement.",
-      "The engine source default stays `https://github.com/forgel-dev/forgel`, documented in `README.md` together with `FORGEL_ENGINE_SOURCE` as the way to point the run elsewhere."
+      "The changelog sentence was corrected rather than left stale because the task's documentation requirement makes the README the source of truth for how the engine is obtained, and the changelog claimed a standalone engine install path the README does not document.",
+      "The combined installation was already implemented and committed by earlier attempts; this attempt re-verified it and changed only the inaccurate changelog sentence."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 1773,
-      "estimated_input_tokens": 142417943,
-      "provider_input_tokens": 140208292,
-      "provider_output_tokens": 1317050,
-      "cache_hit_tokens": 139172480,
-      "cache_miss_tokens": 1035812,
-      "estimated_tokens": 62405,
+      "model_calls": 1792,
+      "estimated_input_tokens": 143086954,
+      "provider_input_tokens": 141010137,
+      "provider_output_tokens": 1327496,
+      "cache_hit_tokens": 139937536,
+      "cache_miss_tokens": 1072601,
+      "estimated_tokens": 45520,
       "state": ""
     },
     "test_removals": [
       {
         "test": "tests/test_readme_install.py",
         "reason": "removed",
-        "replacement": ""
+        "replacement": "none — project rules (D-106) forbid any automated check that reads documentation text, and the specification requires deleting the documentation check together with the data it kept to reproduce the installation commands; the instructions are verified by review only"
       },
       {
         "test": "tests/test_cli.py::ReadmeTest",
         "reason": "removed",
         "replacement": ""
+      },
+      {
+        "test": "tests/stub_engine_install.py",
+        "reason": "replaced",
+        "replacement": "tests/test_install_acquisition.py"
       }
     ],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "c505a24bfd4dcae1e16c7516d84ce31a8f326d84",
-      "head": "79d0891be4d340f8b72c04d25998b340fc1563fb",
-      "commit": "79d0891be4d340f8b72c04d25998b340fc1563fb",
+      "base": "d51e06a9d429ed9e720cff4e70a373394c68c814",
+      "head": "f25708bae71185c434dac3bb0f5a373e5b2e588b",
+      "commit": "f25708bae71185c434dac3bb0f5a373e5b2e588b",
       "commits": [
         "bc5a3be41869d52cec1a798e30c09df0b950d8ad",
-        "79d0891be4d340f8b72c04d25998b340fc1563fb"
+        "79d0891be4d340f8b72c04d25998b340fc1563fb",
+        "f25708bae71185c434dac3bb0f5a373e5b2e588b"
       ]
     },
     "report": "docs/program/agent/20261124152248_add-the-combined-engine-and-client-insta.md",
@@ -1806,11 +2051,11 @@
       "next_at": ""
     },
     "feedback": [
-      "install.sh obtains the engine installer from the default-branch archive rather than the release to be installed, so the offered and installed engine may be unreleased code.",
-      "Evidence: install.sh ENGINE_FETCH_HELPER sets `url = source.rstrip(\"/\") + \"/archive/HEAD.tar.gz\"`, and engine_install later runs the located installer with `FORGEL_SOURCE=$ENGINE_SOURCE_DIR` (the unpacked HEAD tree), so both the resolve and the install read the default-branch tree, not the release."
+      "The release stopped only because the controlling model was unavailable (a transient controller error, retries=1, not a work or product failure). The task's one outstanding rework finding is already addressed on disk: install.sh no longer reads the default branch — ENGINE_FETCH_HELPER resolves the source's published release via /releases/latest and fetches archive/refs/tags/<release>.tar.gz, with a comment and usage text stating the released tree is used and never the default branch — and the repository gate passed afterwards (full unittest discover, 379 tests, OK). Nothing in the work blocks a resume."
     ],
     "resume_count": 3,
     "resumed_at": "2026-11-28T16:53:55+00:00",
-    "last_summary": "Implemented the combined engine and client installation for Forgel Code. install.sh now performs the client installation and, in the same default run, settles the engine: it reads the version the configured engine source offers through the engine's own installer (installing nothing) and the version of an engine already in place, then obtains an absent engine, keeps a present engine when the offered version is not strictly newer, and replaces a present engine only with a strictly newer offered version. Versions are ordered numerically component by component with one leading prefix and trailing zeros tolerated; an unorderable version never satisfies the minimum. The client's declared minimum engine version (MIN_ENGINE_VERSION in forgel_code/__init__.py) is the single source, and the run fails with a message naming the required minimum, the version found or offered and the user's next action whenever the end state cannot satisfy it. Successful runs report the engine version and whether it was installed, kept or replaced. --client-only installs the client without querying or touching any engine, FORGEL_CODE_NO_MODIFY_PATH still performs the engine part, --uninstall installs nothing and leaves the engine in place, and repeating the default run changes no engine that needs no change and leaves one client installation and one startup entry. FORGEL_ENGINE_SOURCE and FORGEL_ENGINE_INSTALLER are documented configuration with defaults. README documents the combined default installation, the decision table, the success and failure reports, the client-only route, the engine source configuration and the startup-configuration opt-out, and no longer tells the user to supply an engine separately for the default installation. The automated documentation check (tests/test_readme_install.py and ReadmeTest in tests/test_cli.py, including the pinned URL data) is deleted in full and nothing replaces it. Tests cover the combined installation against a deterministic stand-in of the engine's installer (tests/stub_engine_install.py): absent, kept, replaced, failure, client-only, repeated install and removal scenarios. The full suite passes: python3 -m unittest discover -s tests (367 tests, OK)."
+    "last_summary": "Implemented the combined engine and client installation for Forgel Code. install.sh now performs the client installation and, in the same default run, settles the engine: it reads the version the configured engine source offers through the engine's own installer (installing nothing) and the version of an engine already in place, then obtains an absent engine, keeps a present engine when the offered version is not strictly newer, and replaces a present engine only with a strictly newer offered version. Versions are ordered numerically component by component with one leading prefix and trailing zeros tolerated; an unorderable version never satisfies the minimum. The client's declared minimum engine version (MIN_ENGINE_VERSION in forgel_code/__init__.py) is the single source, and the run fails with a message naming the required minimum, the version found or offered and the user's next action whenever the end state cannot satisfy it. Successful runs report the engine version and whether it was installed, kept or replaced. --client-only installs the client without querying or touching any engine, FORGEL_CODE_NO_MODIFY_PATH still performs the engine part, --uninstall installs nothing and leaves the engine in place, and repeating the default run changes no engine that needs no change and leaves one client installation and one startup entry. FORGEL_ENGINE_SOURCE and FORGEL_ENGINE_INSTALLER are documented configuration with defaults. README documents the combined default installation, the decision table, the success and failure reports, the client-only route, the engine source configuration and the startup-configuration opt-out, and no longer tells the user to supply an engine separately for the default installation. The automated documentation check (tests/test_readme_install.py and ReadmeTest in tests/test_cli.py, including the pinned URL data) is deleted in full and nothing replaces it. Tests cover the combined installation against a deterministic stand-in of the engine's installer (tests/stub_engine_install.py): absent, kept, replaced, failure, client-only, repeated install and removal scenarios. The full suite passes: python3 -m unittest discover -s tests (367 tests, OK).",
+    "failure": {}
   }
 }
