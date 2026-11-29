@@ -101,10 +101,22 @@
     }
   ],
   "language": "",
-  "status": "running",
+  "status": "pending",
   "created_at": "2026-11-28T23:40:52+00:00",
-  "started_at": "2026-11-28T23:40:52+00:00",
+  "started_at": "",
   "finished_at": "",
-  "result": {},
+  "result": {
+    "feedback": [
+      "Restore install.sh: it currently calls `locate(target)` at the engine-acquisition step, and no `locate` function exists in the file. Either reinstate the search that walks the unpacked tree (the unpack root plus the directories it contains) and picks the directory carrying the engine installer, or define the helper before using it. The search must not assume the top-level directory name the published source carries and must not depend on the working directory.",
+      "Create the acquisition verification test module that actually exists under tests/ (the module name you invoked, tests.test_install_acquisition, is not in the repository, which is why the run failed with a loader error). Name it so that `python3 -m unittest discover -s tests` picks it up, and confirm discovery imports it before relying on it.",
+      "In that module, serve the published engine source from a real HTTP server started inside the test on the loopback interface and point the run at it; do not copy a local source tree and do not substitute the fetch, the extraction or the installer lookup.",
+      "Cover, at minimum: a served source whose single top-level directory carries a name the run did not choose and whose tree contains the engine installer (expect success, engine installed and answering its version report); a served source whose tree carries no installer (expect non-zero, the version-undetermined message with the required minimum and the available action, and no engine installed); a source that cannot be reached (expect the same non-zero failure); an engine already present at an equal or newer version (expect kept, not replaced); an engine present at an older version (expect replaced).",
+      "Cover the installer's varying answers: an offered version, a failure to report the version, and a failure to install — asserting the run's decision and its installed/kept/replaced report follow those answers, and that the installer receives the engine's published inputs rather than options of the run's own.",
+      "Add fault injection so that a failure in fetching the source, in unpacking the fetched archive, and in locating the installer inside the unpacked tree each turns the verification into a failure rather than a pass; show the injected fault is what changed the outcome.",
+      "Finish by running the repository gate `python3 -m unittest discover -s tests` and leave it passing with the new module included; do not add any test or check that reads a documentation file, and leave the working tree with only the files this task needs."
+    ],
+    "attempts": 0,
+    "rework_count": 1
+  },
   "request": ""
 }
