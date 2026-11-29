@@ -773,6 +773,36 @@ def resume_release(
         for data in (release.get("repos") or {}).values()
     ):
         raise ValueError("the release is already published")
+    # A failed review is not bypassed by resuming the release: the task goes
+    # back to work with the reviewer's blocking findings.
+    for task_id in list(release.get("tasks") or []):
+        task = tasks.get_task(layout, str(task_id))
+        if task is None:
+            continue
+        result = dict(task.get("result") or {})
+        failure = dict(result.get("failure") or {})
+        review = dict(result.get("review") or {})
+        if (
+            str(task.get("status") or "") != "failed"
+            or str(failure.get("kind") or "") != "review"
+        ):
+            continue
+        result["feedback"] = [
+            str(item)
+            for item in (review.get("blocking") or [])
+            if str(item).strip()
+        ] or [str(review.get("summary") or "task review failed")]
+        result["rework_count"] = int(result.get("rework_count", 0)) + 1
+        result["last_failure"] = failure
+        result.pop("failure", None)
+        tasks.update_task(
+            layout,
+            str(task_id),
+            status="pending",
+            started_at="",
+            finished_at="",
+            result=result,
+        )
     release["status"] = "running"
     release["detail"] = ""
     release["next_at"] = ""

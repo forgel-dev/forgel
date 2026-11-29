@@ -275,6 +275,16 @@ class ControllerTest(unittest.TestCase):
         self.assertIn("finish", OPERATIONS)
         self.assertIn("finish", STAGE_NOTES["task_progress"])
 
+    def test_a_review_rework_carries_the_reviewers_blocking(self) -> None:
+        from forgel.controller import PERMISSIONS
+
+        text = " ".join(PERMISSIONS.split())
+        self.assertIn(
+            "a rework after a review rejection carries the reviewer's "
+            "blocking findings",
+            text,
+        )
+
     def test_rework_feedback_cannot_ask_for_artifact_work(self) -> None:
         from forgel.controller import PERMISSIONS, SYSTEM_PROMPT
 

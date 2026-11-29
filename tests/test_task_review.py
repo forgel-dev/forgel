@@ -447,6 +447,9 @@ class TaskReviewTest(unittest.TestCase):
 
     def test_review_fail_fails_the_task(self) -> None:
         task = self._task()
+        data = dict(task.get("result") or {})
+        data["feedback"] = ["stale controller note"]
+        update_task(self.layout, str(task["id"]), result=data)
         result = run_task_review(
             self.settings,
             self.ledger,
@@ -460,6 +463,12 @@ class TaskReviewTest(unittest.TestCase):
         assert stored is not None
         self.assertEqual(stored["status"], "failed")
         self.assertIn("task review failed", stored["result"]["summary"])
+        self.assertEqual(
+            stored["result"]["feedback"], ["The change does nothing"]
+        )
+        self.assertNotIn(
+            "stale controller note", stored["result"]["feedback"]
+        )
 
     def test_each_rework_records_its_own_review_event(self) -> None:
         task = self._task()

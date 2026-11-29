@@ -707,6 +707,12 @@ def _record_review(
             "message": result.summary or "task review failed",
             "retryable": False,
         }
+        # The review verdict is the task's result: it replaces any stale
+        # controller note from an earlier stop, so the next decision sees
+        # what the reviewer actually rejected.
+        data["feedback"] = [
+            str(item) for item in result.blocking if str(item).strip()
+        ] or [result.summary or "task review failed"]
     elif result.status == "error":
         data["failure"] = {
             "kind": "external",

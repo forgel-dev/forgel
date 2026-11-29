@@ -556,8 +556,20 @@ def _apply_controller_decision(
         return True
     if action == "rework":
         data["rework_count"] = int(data.get("rework_count", 0)) + 1
+        review = data.get("review") or {}
+        review_feedback: list[str] = []
+        if (
+            str(failure.get("kind") or "") == "review"
+            and str(review.get("status") or "") == "fail"
+        ):
+            review_feedback = [
+                str(item)
+                for item in (review.get("blocking") or [])
+                if str(item).strip()
+            ] or [str(review.get("summary") or "task review failed")]
         data["feedback"] = (
-            decision.feedback
+            review_feedback
+            or decision.feedback
             or ([decision.reason] if decision.reason else [])
             or _feedback_from(data)
         )

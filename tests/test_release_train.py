@@ -1975,6 +1975,43 @@ class ReleaseTrainTest(unittest.TestCase):
         assert stored is not None
         self.assertEqual(stored["status"], "running")
 
+    def test_a_resume_reworks_a_failed_review_task(self) -> None:
+        release, task = self._release()
+        update_task(
+            self.layout,
+            str(task["id"]),
+            status="failed",
+            result={
+                **dict(task.get("result") or {}),
+                "feedback": ["stale controller note"],
+                "failure": {
+                    "kind": "review",
+                    "message": "task review failed",
+                    "retryable": False,
+                },
+                "review": {
+                    "status": "fail",
+                    "summary": "Tests were deleted.",
+                    "blocking": [
+                        "Unjustified test removal: deleted test"
+                    ],
+                },
+            },
+        )
+        release["status"] = "failed"
+        release["detail"] = "a task failed"
+        save_release(self.layout, release)
+        resumed = resume_release(self.layout, str(release["id"]))
+        self.assertEqual(resumed["status"], "running")
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertEqual(
+            stored["result"]["feedback"],
+            ["Unjustified test removal: deleted test"],
+        )
+        self.assertNotIn("failure", stored["result"])
+
     def test_a_published_release_is_not_resumed(self) -> None:
         release, _task = self._release()
         release["status"] = "blocked"
