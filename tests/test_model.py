@@ -52,6 +52,77 @@ def _body(content: str = "ok") -> dict:
     }
 
 
+class NativeToolCallTest(unittest.TestCase):
+    def test_complete_with_tools_sends_tools_and_parses_calls(self) -> None:
+        captured: dict = {}
+
+        def opener(request, timeout=None):
+            captured["body"] = json.loads(request.data.decode("utf-8"))
+            return _Response(
+                {
+                    "choices": [
+                        {
+                            "finish_reason": "tool_calls",
+                            "message": {
+                                "content": None,
+                                "tool_calls": [
+                                    {
+                                        "id": "call_1",
+                                        "type": "function",
+                                        "function": {
+                                            "name": "read_file",
+                                            "arguments": json.dumps(
+                                                {"path": "a.py"}
+                                            ),
+                                        },
+                                    }
+                                ],
+                            },
+                        }
+                    ],
+                    "usage": {
+                        "prompt_tokens": 5,
+                        "completion_tokens": 2,
+                    },
+                }
+            )
+
+        client = OpenAICompatibleClient(
+            ModelConfig(
+                base_url="https://example.test/v1",
+                api_key="secret-key",
+                timeout=1,
+                retries=0,
+            ),
+            opener=opener,
+        )
+        tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": "read_file",
+                    "description": "Read a file",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {"path": {"type": "string"}},
+                    },
+                },
+            }
+        ]
+        reply = client.complete_with_tools(
+            [ModelMessage("user", "hi")], tools, model="m"
+        )
+        self.assertEqual(len(reply.tool_calls), 1)
+        self.assertEqual(reply.tool_calls[0].name, "read_file")
+        self.assertEqual(
+            json.loads(reply.tool_calls[0].arguments),
+            {"path": "a.py"},
+        )
+        self.assertEqual(captured["body"]["tool_choice"], "auto")
+        self.assertEqual(captured["body"]["tools"], tools)
+        self.assertEqual(client.last_usage["prompt_tokens"], 5)
+
+
 class ModelDeadlineTest(unittest.TestCase):
     def test_a_hanging_call_hits_the_total_deadline(self) -> None:
         def opener(_request, timeout=None):

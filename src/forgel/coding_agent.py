@@ -58,6 +58,7 @@ from .pricing import token_cost
 from .program_manifest import entries as manifest_entries
 from .proc import merge_output
 from .project_config import ConfigError, load_project_config
+from .coding_tools import TOOL_NAMES, TOOL_SPECS
 from .repo_tools import READ_DEFAULT_LINES, read_text_page
 from .runtime_model import process_model
 from .sandbox import CommandRunner, SandboxError, docker_runner
@@ -344,6 +345,15 @@ node_modules/
 .forgel/
 """
 
+_BASH_GIT_WRITE = re.compile(
+    r"\bgit\b[^;&|\n]*\b("
+    r"commit|add|push|tag|reset|checkout|clean|rebase|merge|stash|"
+    r"rm|mv|restore|switch|branch|pull|fetch|init|clone|gc|prune|"
+    r"update-ref|filter-branch|reflog"
+    r")\b"
+)
+
+
 SYSTEM_PROMPT = """You are Forgel's coding agent for exactly one repository.
 
 Work only inside the repository. Never touch `.git`, never read or write files
@@ -364,6 +374,7 @@ runtime understands only the JSON actions below.
 {"action": "write_file", "path": "relative/path", "content": "..."}
 {"action": "delete_file", "path": "relative/path"}
 {"action": "run", "command": ["python", "-m", "unittest"], "timeout": 60}
+{"action": "bash", "command": "python -m unittest 2>&1 | tail -40", "timeout": 120}
 {"action": "done", "summary": "what was implemented and how it was tested", "files": ["relative/path changed or created by this task"], "assumptions": ["what you decided where the task was silent"], "test_command": ["command", "arg"], "test_removals": [{"test": "tests/test_x.py::test_y", "reason": "removed|replaced|wrong", "replacement": "tests/test_x.py::test_z"}], "spec_issues": [{"requirement": "the requirement or contract point", "problem": "why it cannot be implemented as written", "proposal": "what the specification should say instead"}]}
 {"action": "fail", "reason": "why the task cannot be completed"}
 
@@ -490,6 +501,43 @@ Rules:
   to make the run pass.
 - Keep the change small and readable.
 """
+
+
+_PROMPT_RULES = SYSTEM_PROMPT.split("Every action may carry", 1)[-1]
+NATIVE_SYSTEM_PROMPT = (
+    "You are Forgel's coding agent for exactly one repository.\n\n"
+    "Work only inside the repository. Never touch `.git`, never read or "
+    "write files outside it, and never add secrets.\n\n"
+    "Use the provided tools. Each tool is one action; call several in one "
+    "turn when they do not depend on each other, and wait for their results "
+    "when they do. Call `done` when the task is complete and `fail` when it "
+    "cannot be completed. Do not answer with JSON text while tools are "
+    "available, and do not emit tool-call markup.\n\n"
+    "Every action may carry"
+    + _PROMPT_RULES
+)
+
+
+def _tool_action(call: Any) -> dict[str, Any] | str:
+    """Turn one native tool call into the action the runtime executes."""
+
+    name = str(getattr(call, "name", "") or "").strip()
+    if name not in TOOL_NAMES:
+        return (
+            f"unknown tool {name!r}; use one of: "
+            + ", ".join(sorted(TOOL_NAMES))
+        )
+    try:
+        arguments = json.loads(
+            getattr(call, "arguments", "") or "{}"
+        )
+    except json.JSONDecodeError as exc:
+        return f"tool arguments are not valid JSON: {exc}"
+    if not isinstance(arguments, dict):
+        return "tool arguments must be a JSON object"
+    action = dict(arguments)
+    action["action"] = name
+    return action
 
 
 class AgentError(RuntimeError):
@@ -1587,8 +1635,12 @@ class CodingAgent:
             task_prompt += (
                 "\n\n## Previous session state\n\n" + previous
             )
+        native = bool(getattr(self.client, "supports_tools", False))
+        system_prompt = (
+            NATIVE_SYSTEM_PROMPT if native else SYSTEM_PROMPT
+        )
         messages: list[ModelMessage] = [
-            ModelMessage("system", SYSTEM_PROMPT),
+            ModelMessage("system", system_prompt),
             ModelMessage("user", task_prompt),
         ]
         actions: list[str] = []
@@ -1670,7 +1722,7 @@ class CodingAgent:
             )
             return (
                 [
-                    ModelMessage("system", SYSTEM_PROMPT),
+                    ModelMessage("system", system_prompt),
                     ModelMessage("user", self._task_prompt(
                         layout, task, repo_id, repo, self._process_text
                     ) + _transcript_section(
@@ -1793,8 +1845,18 @@ class CodingAgent:
                         break
                 estimated_input_tokens += budget.usage(messages, model)
                 log(f"[agent] {task['id']}: step {steps}: model call")
+                tool_calls: list[Any] = []
                 try:
-                    raw = self.client.complete(messages, model=model)
+                    if native:
+                        reply = self.client.complete_with_tools(
+                            messages, TOOL_SPECS, model=model
+                        )
+                        raw = reply.text
+                        tool_calls = list(reply.tool_calls)
+                    else:
+                        raw = self.client.complete(
+                            messages, model=model
+                        )
                 except ModelError as exc:
                     status = "failed"
                     summary = f"model call failed: {exc}"
@@ -1817,8 +1879,30 @@ class CodingAgent:
                         cache_miss_tokens += miss
                     except (TypeError, ValueError):
                         pass
-                batch = parse_actions(raw)
+                call_ids: list[str] = []
+                if tool_calls:
+                    messages.append(
+                        ModelMessage(
+                            "assistant", raw, tool_calls=tuple(tool_calls)
+                        )
+                    )
+                    batch = []
+                    for call in tool_calls:
+                        parsed = _tool_action(call)
+                        if isinstance(parsed, str):
+                            messages.append(
+                                ModelMessage(
+                                    "tool", parsed, tool_call_id=call.id
+                                )
+                            )
+                            continue
+                        batch.append(parsed)
+                        call_ids.append(call.id)
+                else:
+                    batch = parse_actions(raw)
                 if not batch:
+                    if tool_calls:
+                        continue
                     if looks_like_tool_markup(raw):
                         messages.append(
                             ModelMessage("assistant", raw)
@@ -1844,14 +1928,16 @@ class CodingAgent:
                         )
                     )
                     continue
-                for action in batch:
+                for index, action in enumerate(batch):
+                    call_id = call_ids[index] if call_ids else ""
                     kind = str(action["action"])
-                    messages.append(
-                        ModelMessage(
-                            "assistant",
-                            json.dumps(action, ensure_ascii=False),
+                    if not tool_calls:
+                        messages.append(
+                            ModelMessage(
+                                "assistant",
+                                json.dumps(action, ensure_ascii=False),
+                            )
                         )
-                    )
                     if kind == "done":
                         status = "done"
                         summary = self._apply_done(
@@ -1875,7 +1961,13 @@ class CodingAgent:
                         break
                     signature = self._signature(action, repo)
                     repeats = 0
-                    if kind in {"read_file", "search_files", "write_file", "run"}:
+                    if kind in {
+                        "read_file",
+                        "search_files",
+                        "write_file",
+                        "run",
+                        "bash",
+                    }:
                         repeats = signatures.get(signature, 0) + 1
                         signatures[signature] = repeats
                         if repeats >= MAX_REPEATED_ACTIONS:
@@ -1903,6 +1995,16 @@ class CodingAgent:
                             recent.append(
                                 f"repeated action corrected: {signature}"
                             )
+                            if tool_calls:
+                                messages.append(
+                                    ModelMessage(
+                                        "tool",
+                                        "repeated action skipped; its result "
+                                        "is already above. Choose a different "
+                                        "action or call done.",
+                                        tool_call_id=call_id,
+                                    )
+                                )
                             continue
                     if kind == "recall":
                         observation = _recall(
@@ -1950,11 +2052,22 @@ class CodingAgent:
                         }
                         transcript.append(entry)
                         _append_transcript(transcript_path, entry)
-                    messages.append(
-                        ModelMessage(
-                            "user", f"OBSERVATION:\n{_prompt_observation(kind, observation)}"
+                    if tool_calls:
+                        messages.append(
+                            ModelMessage(
+                                "tool",
+                                _prompt_observation(kind, observation),
+                                tool_call_id=call_id,
+                            )
                         )
-                    )
+                    else:
+                        messages.append(
+                            ModelMessage(
+                                "user",
+                                "OBSERVATION:\n"
+                                + _prompt_observation(kind, observation),
+                            )
+                        )
                     if repeats >= 3:
                         warning = (
                             "You have repeated this action several times. "
@@ -2727,6 +2840,50 @@ Files:
                         "exit_code": code,
                     },
                 )
+            if kind == "bash":
+                command = action.get("command")
+                if not isinstance(command, str) or not command.strip():
+                    return "bash needs a command string", None
+                if runner is None:
+                    return (
+                        "bash runs only inside the project sandbox; use "
+                        "run for allowed argv commands",
+                        None,
+                    )
+                if _BASH_GIT_WRITE.search(command):
+                    return (
+                        "bash may not write git history; leave the change "
+                        "set for the runtime to commit",
+                        None,
+                    )
+                limit = max(
+                    60.0,
+                    limits.get(
+                        layout,
+                        "command_timeout",
+                        self.settings.command_timeout or 3_600,
+                    ),
+                )
+                timeout = action.get("timeout", limit)
+                try:
+                    timeout_value = max(5, min(int(timeout), int(limit)))
+                except (TypeError, ValueError):
+                    timeout_value = int(limit)
+                code, output = self._run_command(
+                    layout,
+                    repo,
+                    ["sh", "-c", command],
+                    timeout=timeout_value,
+                    runner=runner,
+                    extra_env=extra_env,
+                )
+                return (
+                    f"exit code {code}\n{_cap(output)}",
+                    {
+                        "command": ["sh", "-c", command],
+                        "exit_code": code,
+                    },
+                )
         except AgentError as exc:
             return f"error: {exc}", None
         except OSError as exc:
@@ -2827,6 +2984,11 @@ Files:
                 action.get("command"), sort_keys=True, ensure_ascii=False
             )
             return f"run:{command}:{_repo_fingerprint(repo)}"
+        if kind == "bash":
+            command = json.dumps(
+                action.get("command"), sort_keys=True, ensure_ascii=False
+            )
+            return f"bash:{command}:{_repo_fingerprint(repo)}"
         if kind == "search_files":
             query = json.dumps(
                 {
@@ -3122,6 +3284,8 @@ Files:
             return f"search_files: {pattern} @ {path} {glob}".rstrip()
         if kind == "run":
             return f"run: {action.get('command')}"
+        if kind == "bash":
+            return f"bash: {action.get('command')}"
         return str(kind)
 
     # --------------------------------------------------------------- output

@@ -59,9 +59,118 @@ def _answer_content(body: Mapping[str, Any]) -> str | None:
 
 
 @dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    arguments: str
+
+
+@dataclass(frozen=True)
+class ModelReply:
+    text: str
+    tool_calls: tuple[ToolCall, ...] = ()
+    finish_reason: str = ""
+
+
+@dataclass(frozen=True)
 class ModelMessage:
     role: str
     content: str
+    tool_calls: tuple[ToolCall, ...] = ()
+    tool_call_id: str = ""
+
+
+def _message_payload(message: ModelMessage) -> dict[str, Any]:
+    item: dict[str, Any] = {
+        "role": message.role,
+        "content": message.content,
+    }
+    if message.tool_calls:
+        item["tool_calls"] = [
+            {
+                "id": call.id,
+                "type": "function",
+                "function": {
+                    "name": call.name,
+                    "arguments": call.arguments,
+                },
+            }
+            for call in message.tool_calls
+        ]
+    if message.tool_call_id:
+        item["tool_call_id"] = message.tool_call_id
+    return item
+
+
+def _reply(answer: Mapping[str, Any]) -> ModelReply:
+    calls = tuple(
+        ToolCall(
+            id=str(item.get("id") or ""),
+            name=str(item.get("name") or ""),
+            arguments=str(item.get("arguments") or "{}"),
+        )
+        for item in (answer.get("tool_calls") or [])
+        if isinstance(item, Mapping)
+    )
+    return ModelReply(
+        text=str(answer.get("content") or ""),
+        tool_calls=calls,
+        finish_reason=str(answer.get("finish_reason") or ""),
+    )
+
+
+def _answer_message(body: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The first answer with text or tool calls, or ``None`` for empty."""
+
+    choices = body.get("choices")
+    if not isinstance(choices, list) or not choices:
+        return None
+    choice = choices[0]
+    if not isinstance(choice, Mapping):
+        return None
+    message = choice.get("message")
+    if not isinstance(message, Mapping):
+        return None
+    content = message.get("content")
+    if isinstance(content, list):
+        content = "".join(
+            str(part.get("text", ""))
+            for part in content
+            if isinstance(part, dict)
+        )
+    if not isinstance(content, str):
+        content = ""
+    calls: list[dict[str, str]] = []
+    raw_calls = message.get("tool_calls")
+    if isinstance(raw_calls, list):
+        for item in raw_calls:
+            if not isinstance(item, Mapping):
+                continue
+            function = item.get("function")
+            if not isinstance(function, Mapping):
+                continue
+            name = str(function.get("name") or "").strip()
+            if not name:
+                continue
+            arguments = function.get("arguments")
+            if not isinstance(arguments, str):
+                arguments = json.dumps(
+                    arguments or {}, ensure_ascii=False
+                )
+            calls.append(
+                {
+                    "id": str(item.get("id") or uuid.uuid4().hex),
+                    "name": name,
+                    "arguments": arguments,
+                }
+            )
+    if not content.strip() and not calls:
+        return None
+    return {
+        "content": content,
+        "tool_calls": calls,
+        "finish_reason": str(choice.get("finish_reason") or ""),
+    }
 
 
 @dataclass(frozen=True)
@@ -83,6 +192,8 @@ class ModelClient(Protocol):
 
 
 class OpenAICompatibleClient:
+    supports_tools = True
+
     def __init__(
         self,
         config: ModelConfig,
@@ -120,19 +231,22 @@ class OpenAICompatibleClient:
             raise errors[0]
         return str(result.get("text") or "")
 
-    def _complete(
+    def _request(
         self,
         messages: Sequence[ModelMessage],
         model: str | None = None,
-    ) -> str:
-        payload = {
+        tools: Sequence[Mapping[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
             "model": model or DEFAULT_MODEL,
             "messages": [
-                {"role": message.role, "content": message.content}
-                for message in messages
+                _message_payload(message) for message in messages
             ],
             "temperature": 0.2,
         }
+        if tools:
+            payload["tools"] = [dict(tool) for tool in tools]
+            payload["tool_choice"] = "auto"
         request_url = f"{self.config.base_url.rstrip('/')}/chat/completions"
         attempts = max(1, min(int(self.config.retries) + 1, 10))
         body: Any = None
@@ -210,9 +324,9 @@ class OpenAICompatibleClient:
             usage = body.get("usage")
             if isinstance(usage, dict):
                 self.last_usage = usage
-            content = _answer_content(body)
-            if content is not None:
-                return content
+            answer = _answer_message(body)
+            if answer is not None:
+                return answer
             # An empty answer is a transient provider failure, not a product
             # defect: ask again the same way as a dropped response.
             if attempt < attempts:
@@ -222,6 +336,46 @@ class OpenAICompatibleClient:
         if body is None:
             raise ModelError("model request failed")
         raise ModelError("model endpoint returned an empty answer")
+
+    def _complete(
+        self,
+        messages: Sequence[ModelMessage],
+        model: str | None = None,
+    ) -> str:
+        answer = self._request(messages, model)
+        return str(answer.get("content") or "")
+
+    def complete_with_tools(
+        self,
+        messages: Sequence[ModelMessage],
+        tools: Sequence[Mapping[str, Any]],
+        model: str | None = None,
+    ) -> ModelReply:
+        """One model turn with native tool definitions."""
+
+        total = float(self.config.total_timeout or 0)
+        if total <= 0:
+            answer = self._request(messages, model, tools)
+            return _reply(answer)
+        result: dict[str, Any] = {}
+        errors: list[BaseException] = []
+
+        def run() -> None:
+            try:
+                result["answer"] = self._request(messages, model, tools)
+            except BaseException as exc:  # noqa: BLE001 - re-raised below
+                errors.append(exc)
+
+        worker = threading.Thread(target=run, daemon=True)
+        worker.start()
+        worker.join(total)
+        if worker.is_alive():
+            raise ModelError(
+                f"model call exceeded the {total:g}s deadline"
+            )
+        if errors:
+            raise errors[0]
+        return _reply(result.get("answer") or {})
 
     def _retry_sleep(self, attempt: int) -> None:
         backoff = self.config.retry_backoff or (1.0,)
@@ -354,6 +508,9 @@ class UsageCounter:
 
     def __init__(self, client: ModelClient) -> None:
         self.client = client
+        self.supports_tools = bool(
+            getattr(client, "supports_tools", False)
+        )
         self.calls = 0
         self.input_tokens = 0
         self.output_tokens = 0
@@ -377,6 +534,27 @@ class UsageCounter:
             self.cache_hit_tokens += hit
             self.cache_miss_tokens += miss
         return text
+
+    def complete_with_tools(
+        self,
+        messages: Sequence[ModelMessage],
+        tools: Sequence[Mapping[str, Any]],
+        model: str | None = None,
+    ) -> ModelReply:
+        reply = self.client.complete_with_tools(
+            messages, tools, model=model
+        )
+        self.calls += 1
+        usage = getattr(self.client, "last_usage", None)
+        if isinstance(usage, dict):
+            self.input_tokens += int(usage.get("prompt_tokens") or 0)
+            self.output_tokens += int(
+                usage.get("completion_tokens") or 0
+            )
+            hit, miss = cache_tokens(usage)
+            self.cache_hit_tokens += hit
+            self.cache_miss_tokens += miss
+        return reply
 
 
 class ScriptedModelClient:

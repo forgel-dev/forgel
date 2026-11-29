@@ -37,10 +37,17 @@ def estimate_tokens(text: str, model: str = "") -> int:
 
 
 def messages_tokens(messages: Sequence[Any], model: str = "") -> int:
-    return sum(
-        count_tokens(str(getattr(message, "content", message)), model) + 4
-        for message in messages
-    )
+    total = 0
+    for message in messages:
+        total += (
+            count_tokens(str(getattr(message, "content", message)), model)
+            + 4
+        )
+        for call in getattr(message, "tool_calls", ()) or ():
+            total += count_tokens(
+                f"{call.name} {call.arguments}", model
+            )
+    return total
 
 
 @dataclass(frozen=True)

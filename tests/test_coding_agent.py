@@ -28,7 +28,7 @@ from forgel.config import Settings
 from forgel.daemon import run_daemon
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
-from forgel.model import ScriptedModelClient
+from forgel.model import ModelReply, ScriptedModelClient, ToolCall
 from forgel.project_config import render_project_config
 from forgel.repo_tools import read_text_page
 from forgel.runtime_model import process_model
@@ -678,6 +678,188 @@ class CodingAgentTest(unittest.TestCase):
             ),
             json.dumps({"commit": ["calc.py", "tests/test_calc.py", ".gitignore"], "revert": [], "ignore": [], "escalate": []}),
         ]
+
+    def test_bash_runs_in_the_sandbox_with_a_shell(self) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        calls: list[tuple[list[str], float]] = []
+
+        class Runner:
+            def run(self, command, timeout):
+                calls.append((list(command), timeout))
+                return 0, "ok"
+
+        observation, command = agent._execute(
+            self.layout,
+            self.repo,
+            {
+                "action": "bash",
+                "command": "python -m unittest 2>&1 | tail -3",
+            },
+            set(),
+            Runner(),
+        )
+        self.assertIn("exit code 0", observation)
+        self.assertEqual(
+            calls[0][0],
+            ["sh", "-c", "python -m unittest 2>&1 | tail -3"],
+        )
+        assert command is not None
+        self.assertEqual(
+            command["command"],
+            ["sh", "-c", "python -m unittest 2>&1 | tail -3"],
+        )
+        no_runner, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {"action": "bash", "command": "echo hi"},
+            set(),
+        )
+        self.assertIn("project sandbox", no_runner)
+        git_write, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {"action": "bash", "command": "git commit -m x"},
+            set(),
+            Runner(),
+        )
+        self.assertIn("git history", git_write)
+
+    def test_agent_uses_native_tools_when_the_model_supports_them(
+        self,
+    ) -> None:
+        task = self._task()
+
+        class ToolClient:
+            supports_tools = True
+
+            def __init__(self) -> None:
+                self.requests: list[list[object]] = []
+                self.last_usage = None
+                self._calls = [
+                    ModelReply(
+                        "",
+                        (
+                            ToolCall(
+                                "a",
+                                "write_file",
+                                json.dumps(
+                                    {
+                                        "path": "calc.py",
+                                        "content": (
+                                            "def add(a, b):\n"
+                                            "    return a + b\n"
+                                        ),
+                                    }
+                                ),
+                            ),
+                        ),
+                    ),
+                    ModelReply(
+                        "",
+                        (
+                            ToolCall(
+                                "b",
+                                "write_file",
+                                json.dumps(
+                                    {
+                                        "path": "tests/test_calc.py",
+                                        "content": (
+                                            "import unittest\n"
+                                            "from calc import add\n\n"
+                                            "class CalcTest(unittest.TestCase):\n"
+                                            "    def test_add(self):\n"
+                                            "        self.assertEqual(add(2, 3), 5)\n"
+                                        ),
+                                    }
+                                ),
+                            ),
+                        ),
+                    ),
+                    ModelReply(
+                        "",
+                        (
+                            ToolCall(
+                                "c",
+                                "run",
+                                json.dumps(
+                                    {
+                                        "command": [
+                                            sys.executable,
+                                            "-m",
+                                            "unittest",
+                                            "discover",
+                                            "-s",
+                                            "tests",
+                                        ]
+                                    }
+                                ),
+                            ),
+                        ),
+                    ),
+                    ModelReply(
+                        "",
+                        (
+                            ToolCall(
+                                "d",
+                                "done",
+                                json.dumps(
+                                    {
+                                        "summary": "added add and tests",
+                                        "files": [
+                                            "calc.py",
+                                            "tests/test_calc.py",
+                                        ],
+                                        "assumptions": [
+                                            "The calculator is a plain module"
+                                        ],
+                                    }
+                                ),
+                            ),
+                        ),
+                    ),
+                ]
+
+            def complete(self, messages, model=None):
+                return json.dumps(
+                    {
+                        "commit": [
+                            "calc.py",
+                            "tests/test_calc.py",
+                            ".gitignore",
+                        ],
+                        "revert": [],
+                        "ignore": [],
+                        "escalate": [],
+                    }
+                )
+
+            def complete_with_tools(self, messages, tools, model=None):
+                self.requests.append(list(messages))
+                if not self._calls:
+                    raise AssertionError("no native reply left")
+                return self._calls.pop(0)
+
+        client = ToolClient()
+        result = CodingAgent(
+            self.settings, self.ledger, client
+        ).run(self.project, task, log=lambda _m: None)
+        self.assertEqual(result.status, "done", result.summary)
+        self.assertTrue((self.repo / "calc.py").exists())
+        self.assertTrue((self.repo / "tests/test_calc.py").exists())
+        self.assertTrue(
+            any(
+                getattr(message, "role", "") == "tool"
+                for message in client.requests[1]
+            )
+        )
+        self.assertTrue(
+            any(
+                getattr(message, "tool_calls", ())
+                for message in client.requests[1]
+            )
+        )
 
     def test_agent_implements_a_task(self) -> None:
         task = self._task()
