@@ -6,7 +6,7 @@
 - Release train: `20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.1.0
 
 ## Tasks
 
