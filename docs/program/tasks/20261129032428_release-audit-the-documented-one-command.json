@@ -117,15 +117,20 @@
     }
   ],
   "language": "",
-  "status": "failed",
+  "status": "pending",
   "created_at": "2026-11-29T03:24:28+00:00",
-  "started_at": "2026-11-29T03:24:28+00:00",
-  "finished_at": "2026-11-29T03:26:51+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "specification blocked: external dependencies have no reliable documentation or source and cannot be stubbed: Engine's own installation, published with the engine source, Engine's report about itself, Published engine source archive",
-    "failure": {
+    "spec_rework_count": 1,
+    "feedback": [
+      "The specification was rewritten after an invalid check: The requirement asks that the combined installation be proven against the engine's own real installation. That installation belongs to the other repository and reaches a client only once the engine is published, so the requirement cannot be delivered or demonstrated inside this repository as written. Rewrite it as an outcome this repository alone delivers and proves: the documented default installation must behave and report correctly on its own terms, without another repository and without depending on a published engine release.",
+      "Implement the new specification. Do not change code only to satisfy the old check."
+    ],
+    "last_failure": {
       "kind": "external",
-      "message": "external dependencies have no reliable documentation or source and cannot be stubbed: Engine's own installation, published with the engine source, Engine's report about itself, Published engine source archive",
+      "message": "The requirement asks that the combined installation be proven against the engine's own real installation. That installation belongs to the other repository and reaches a client only once the engine is published, so the requirement cannot be delivered or demonstrated inside this repository as written. Rewrite it as an outcome this repository alone delivers and proves: the documented default installation must behave and report correctly on its own terms, without another repository and without depending on a published engine release.",
       "retryable": false
     }
   }
