@@ -100,10 +100,162 @@
     }
   ],
   "language": "",
-  "status": "running",
+  "status": "done",
   "created_at": "2026-11-28T23:40:52+00:00",
   "started_at": "2026-11-29T02:46:13+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-11-29T03:20:11+00:00",
+  "result": {
+    "summary": "Rewrote the project change description (CHANGELOG.md Unreleased) so the release is reviewable as a whole. The existing install-and-version items are now explicitly grouped as the release's declared scope, and the entry states that this declared scope is not the whole release. Five admitted additional changes were added, each stated as what a user of the engine observes and can verify by using it: (1) task runs — queued one at a time, the observable states, interrupt/cancel semantics with the cancelled requirements document refused and cancelled commits kept, resume/retry/restart in any state, recovery by the controlling agent from recorded evidence, completion through checks, review and acceptance, and what the run record, the durable ledger and the run transcript contain; (2) unattended runs — advancing one project at a time with idle-wait, consuming the queue while away, pause/resume, the peak-hour hold with its stated reason and override, scheduled retries with increasing waits, and a held task being blocked rather than dropped; (3) model interaction — the completion request and the text answer accepted, configurable compatible endpoint or a file bridge, retry on unavailable/unusable answers and the model failure handed to the controlling agent as an infrastructure interruption, state preserved across model failures and provider limits, and recorded call and token cost including cache share; (4) release advancement — acceptance of every task first, the audit gate, version computation from tags and change description with patch/minor/major semantics including 1.0.0, immutable published tags, non-blocking audit findings, and the release report naming the version; (5) the process description agents receive — the stages with their single owners, the human gates, the release policy, the role boundary and handoffs, and that replaced arrangements are no longer presented. The statements were checked against the current implementation (runtime process model, daemon, model client, release train, task records) and against the recorded decisions in FORGEL.md/AGENTS.md; one initially drafted statement about dependency waiting was removed because the code did not perform it. The repository test gate passed (871 tests). Foundational engine sources (release_train.py, runtime_model.py, daemon.py, model.py, tasks.py, state.py) and the release record were read only, not modified.",
+    "files_changed": [
+      "CHANGELOG.md"
+    ],
+    "commands": [
+      {
+        "command": [
+          "find",
+          "src",
+          "-maxdepth",
+          "3",
+          "-type",
+          "d"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def ",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-R",
+          "docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "CHANGELOG_SECTION",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "peak\\|pause\\|retry_moment\\|next_pending_task\\|awaiting\\|spawn\\|sandbox",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def retry_moment",
+          "src/forgel/tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "20",
+          "def blocked_pending",
+          "src/forgel/tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "[agent] 20261129031658_inspect-and-finish: context handoff to session 2 (~8231/3072 tokens)\n[agent] 20261129031705_record-the-handoff: context handoff to session 2 (~4475/3072 tokens)\n[agent] 20261129031705_record-the-handoff: context handoff to session 3 (~8750/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10368 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The release's change description is the project's existing change description file (CHANGELOG.md), following the Keep a Changelog convention already used there.",
+      "The declared scope stays the installation and version-compatibility work; all other shipped behaviour is listed under separate explicitly admitted additional changes rather than widening the declared scope.",
+      "Every additional change is described as behaviour a user observes by using the engine, without files, identifiers, timings or internal structure, per D-109.",
+      "The process description presented to agents is the code-owned runtime process model delivered with every prompt; its stages, owners, gates, control points and release policy are described as they stand after this release.",
+      "A behaviour the code does not perform was left out of the release description instead of changing behaviour, which the task's non-goals forbid."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 65,
+      "estimated_input_tokens": 19257208,
+      "provider_input_tokens": 17210789,
+      "provider_output_tokens": 575902,
+      "cache_hit_tokens": 16760704,
+      "cache_miss_tokens": 450085,
+      "estimated_tokens": 499093,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "70640027635c2fe4d6772f79010c008044692113",
+      "head": "74e7be3144cc5fb03f32b29538d053e06e03cf52",
+      "commit": "74e7be3144cc5fb03f32b29538d053e06e03cf52",
+      "commits": [
+        "74e7be3144cc5fb03f32b29538d053e06e03cf52"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261128234052_release-audit-the-release-ships-unreview.md"
+  },
   "request": ""
 }
