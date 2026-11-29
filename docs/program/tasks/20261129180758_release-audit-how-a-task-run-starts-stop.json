@@ -1,15 +1,146 @@
 {
   "id": "20261129180758_release-audit-how-a-task-run-starts-stop",
   "title": "Release audit: How a task run starts, stops, resumes and is retried, how the engine behaves una",
-  "spec": "",
+  "spec": "docs/program/specs/20261129180758_release-audit-how-a-task-run-starts-stop.md",
   "summary": "How a task run starts, stops, resumes and is retried, how the engine behaves unattended, how it talks to the model, and how a release advances all change for users, but those changes are only described in CHANGELOG and docs/engine-behaviour.md, not covered by a task whose acceptance reviews the implementation.",
   "requirements": [
-    "How a task run starts, stops, resumes and is retried, how the engine behaves unattended, how it talks to the model, and how a release advances all change for users, but those changes are only described in CHANGELOG and docs/engine-behaviour.md, not covered by a task whose acceptance reviews the implementation."
+    "A task given to the engine for a project is observably in exactly one state at a time among waiting, running, review, held back, accepted, failed and cancelled, where accepted, failed and cancelled are the only final states, and every state a task passed through stays readable afterwards from its recorded state.",
+    "At most one task per project is worked on at a time, that project's other tasks wait their turn, and a task that has finished or been interrupted does not delay the next waiting task of its project.",
+    "A task completes only after its own checks pass, then an independent review finds its change acceptable, then acceptance follows; acceptance is automatic unless a person takes it, a task left to a person stays in review until that decision is recorded, and a task whose checks or review do not pass does not complete.",
+    "Interrupting a running task stops it, removes it from the project's working task list, marks it interrupted at the top of its own requirements, makes the engine refuse those requirements on every later work path, and keeps the work it already produced for the audit of the change set.",
+    "Resume, retry and restart can each be started from a task's requirements while the task is waiting, running, in review, held back or finished, the engine locks a task against none of them, and the person sees the resulting state.",
+    "A task that failed is retried on its own schedule in which each later attempt waits longer than the one before, and the time of the next attempt is readable.",
+    "With nobody present, the engine takes the projects that have waiting work, advances one of them a step at a time, keeps taking a project's next waiting task until that queue is empty, and then waits; a project with nothing left to do is not picked up again until new work arrives for it.",
+    "The engine can be paused and resumed; while it is paused it starts no new work, and resuming lets new work start again.",
+    "When the peak-hour policy holds paid model work, the hold carries a stated reason that names the policy, the time the cheap window closes and how to override the policy, instead of remaining silent.",
+    "Work the engine cannot place is not dropped: it is held back awaiting a decision, and the project's state says so.",
+    "The engine asks the model for one answer per call, sends the role and the conversation it wants answered, accepts a single reply, and works from that reply as text without requiring the model to call tools.",
+    "A deployment chooses where the model is reached and with which credentials, and a local run can be served by a driver outside the engine that supplies the answer, so that run spends no paid model budget while the engine still makes the request and works from the reply.",
+    "An answer that is unavailable or unusable — no connection, a refused or failed response, a response that cannot be read, an empty answer — is asked for again before the engine gives up; giving up ends the run as an infrastructure interruption handed to the controlling agent, is never recorded as a fault of the task's change, and leaves the recorded state saying where the run stopped so recovery is decided from it.",
+    "What a run cost is recorded with the run: the number of model calls and the tokens the provider reported, including the share it served from its cache.",
+    "A release advances only after every task in it is accepted; its change set is then audited as a whole and only after that audit may anything be published, so nothing is published without its audit.",
+    "The next version is computed from the project's release history and the release's change description: a change carrying only fixes advances the patch position, a change carrying new behaviour advances the minor position, a major release starts the first major line and afterwards opens a new major line, and before the first product release a compatibility-breaking change still advances the minor position.",
+    "A published version never moves: a change made after a release is a new version, never a rewrite of the published one.",
+    "A critical or major audit finding sends the change set back to work through the owner of the affected stage instead of stopping the train by itself, an audit that fails without a blocking finding still publishes with its findings kept in the audit's own account, the published version is the one the release's account of its publication names, and neither a person nor an agent chooses a version in advance or assigns, promises or rewrites one.",
+    "For each of the four admitted areas the delivered behaviour is the behaviour the release announces; where they differ, the difference is either closed in favour of the announced behaviour or reported as a finding that names its area, and no announced behaviour is removed or weakened to match what is delivered."
   ],
   "acceptance": [
-    "The required behavior is present: How a task run starts, stops, resumes and is retried, how the engine behaves unattended, how it talks to the model, and how a release advances all change for users, but those changes are only described in CHANGELOG and docs/engine-behaviour.md, not covered by a task whose acceptance reviews the implementation."
+    "A reader can confirm that a submitted task is observable in exactly one of waiting, running, review, held back, accepted, failed or cancelled at a time, that accepted, failed and cancelled are its only final states, and that the states it passed through remain readable afterwards.",
+    "A reader can confirm that a project works on one task at a time, its other tasks wait, and a task that has finished or been interrupted does not delay the next waiting task of that project.",
+    "A reader can confirm that completion runs the task's own checks, then an independent review finding the change acceptable, then acceptance; that automatic acceptance completes a task with nobody present; that a task left to a person stays in review until the decision is recorded; and that a task failing its checks or review does not complete.",
+    "A reader can confirm that interrupting a running task stops it, takes it out of the project's working task list, marks it interrupted at the top of its own requirements, makes those requirements refused on every later work path, and keeps the work it already produced for the audit of the change set.",
+    "A reader can confirm that resume, retry and restart are each available from a task's requirements while the task is waiting, running, in review, held back and finished, and that the resulting state is visible.",
+    "A reader can confirm that a failed task is retried on a schedule of increasing waits and that the time of its next attempt is readable.",
+    "A reader can confirm that with nobody present the engine takes the projects with waiting work, advances one step at a time, works through a project's queue until it is empty and then waits, and does not pick a project up again until new work arrives for it.",
+    "A reader can confirm that while the engine is paused no new work starts and that resuming lets new work start again.",
+    "A reader can confirm that held paid model work states the policy, the time the cheap window closes and how to override the policy, rather than remaining silent.",
+    "A reader can confirm that work the engine cannot place is held back awaiting a decision and that the project's state says so.",
+    "A reader can confirm that the engine requests one answer, sends the role and the conversation to be answered, accepts a single text reply and works from it without the model calling tools.",
+    "A reader can confirm that a deployment chooses where the model is reached and with which credentials, and that a run served by a driver outside the engine completes while spending no paid model budget.",
+    "A reader can confirm that each of no connection, a refused or failed response, an unreadable response and an empty answer is asked for again before the engine gives up, and that giving up ends the run as an infrastructure interruption handed to the controlling agent, with no fault recorded against the task's change and the recorded state still saying where the run stopped.",
+    "A reader can confirm that the record of a run carries the number of model calls made and the tokens the provider reported, including the share served from its cache.",
+    "A reader can confirm that nothing is published while any task of the release is not accepted and that nothing is published before the whole change set has been audited.",
+    "A reader can confirm that the computed position advances the patch position for a change carrying only fixes, the minor position for a change carrying new behaviour, that a major release starts the first major line and opens a new major line afterwards, and that a compatibility-breaking change made before the first product release still advances the minor position.",
+    "A reader can confirm that a published version never moves and that a change made after a release results in a new version.",
+    "A reader can confirm that a critical or major finding sends the change set back through the owner of the affected stage instead of stopping the train on its own, that a failed audit without a blocking finding still publishes with its findings kept, that the published version is the one the release's account of its publication names, and that no version is chosen in advance by a person or assigned, promised or rewritten by an agent.",
+    "A reviewer can confirm, area by area, that the delivered behaviour and the announced behaviour are the same, that every difference is closed in favour of the announcement or reported as a finding naming its area, and that no announced behaviour was removed or weakened."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "Task run states, queueing and completion",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Interrupting, resuming and retrying a task run",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Unattended progress, pausing, holds and waiting work",
+      "requirements": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Model requests and where the model is reached",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Model failure handling and recorded cost",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        12,
+        13
+      ]
+    },
+    {
+      "title": "Release gate and computed version position",
+      "requirements": [
+        14,
+        15
+      ],
+      "acceptance": [
+        14,
+        15
+      ]
+    },
+    {
+      "title": "Immutability of a published version and audit findings",
+      "requirements": [
+        16,
+        17
+      ],
+      "acceptance": [
+        16,
+        17
+      ]
+    },
+    {
+      "title": "Delivered behaviour matches the announced behaviour",
+      "requirements": [
+        18
+      ],
+      "acceptance": [
+        18
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "main",
   "test_command": [],
@@ -19,11 +150,21 @@
   "release_id": "20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o",
   "release_class": "minor",
   "order": 0,
-  "external_dependencies": [],
+  "external_dependencies": [
+    {
+      "name": "Remote model completion service",
+      "interface": "Engine code hands the service the role it is acting in plus the conversation it wants answered (an ordered list of user/assistant messages) and reads back exactly one text answer together with the token counts the service reports: input tokens, output tokens and the share of the input it served from its own cache. No behaviour in the change may depend on a live network call, so the call site is satisfied by a deterministic in-process stub that records the request shape and returns fixed text with synthetic counts; a run served from outside the engine (a recorded/scripted answer) stands in for the live service.",
+      "docs": "— (no external documentation supplied for this dependency; the contract is taken from the repository's own description of how the engine talks to the model)",
+      "mode": "stub",
+      "evidence": "Repository instruction files declare the environment contract and name only the project repositories 'main: application' and 'code: application' — no remote model endpoint, locally installed client executable or local/test model service is declared, so there is no direct local interface to call. The repository documents the contract instead: docs/engine-behaviour.md and CHANGELOG.md are the two in-repository sources that describe 'how it talks to the model' (task summary: changes to how a run starts/stops/resumes/is retried, unattended engine behaviour, model communication and release advancement are 'only described in CHANGELOG and docs/engine-behaviour.md'). The same summary states the required behaviour 'must not need a live call to such a service; a run served from outside the engine stands in for it, and only the shape of the request and the recorded counts matter', which fixes the stub's surface: role + conversation in, one text answer + input/output/cached token counts out. FORGEL.md additionally constrains the shape: 'The orchestrator is deterministic; the LLM works only inside a step' and 'Roles have clean context', i.e. the request carries the role and that role's conversation only.",
+      "stub": "\"\"\"Deterministic in-process stand-in for the remote model completion service.\n\nContract mirrored here:\n  request  -> role + the conversation to answer (ordered user/assistant messages)\n  response -> exactly one text answer + reported token counts, including the\n              share of the input the service says it served from its cache.\n\nNo network, no clock, no randomness: identical requests produce identical\nanswers and identical counts, and every request is recorded so a test can\nassert the shape that was sent.\n\"\"\"\n\nfrom dataclasses import dataclass, field\n\n\nclass ModelServiceError(RuntimeError):\n    \"\"\"Raised when the stub has no deterministic answer for a role.\"\"\"\n\n\n@dataclass(frozen=True)\nclass CompletionRequest:\n    role: str                              # the role the caller is acting in\n    messages: tuple                        # ({\"role\": ..., \"content\": ...}, ...)\n    max_tokens: int = 4096\n    cache_key: str = \"\"                    # optional caller-supplied reuse hint\n\n\ndef _message(role, content):\n    return {\"role\": role, \"content\": content}\n\n\ndef make_request(role, messages, max_tokens=4096, cache_key=\"\"):\n    normalised = tuple(\n        _message(m[\"role\"], m[\"content\"]) for m in messages\n    )\n    return CompletionRequest(\n        role=role,\n        messages=normalised,\n        max_tokens=max_tokens,\n        cache_key=cache_key,\n    )\n\n\n@dataclass(frozen=True)\nclass CompletionResult:\n    text: str\n    input_tokens: int\n    output_tokens: int\n    cached_input_tokens: int = 0\n\n    @property\n    def total_tokens(self):\n        return self.input_tokens + self.output_tokens\n\n    @property\n    def cache_hit(self):\n        return self.cached_input_tokens > 0\n\n\nclass StubModelService:\n    \"\"\"Canned completion service: role in, one answer + counts out.\"\"\"\n\n    def __init__(self, answers=None, tokens_per_char=1):\n        # answers: {\"<role>\": \"<canned text>\"} -- one entry per role under test\n        self.answers = dict(answers or {})\n        self.tokens_per_char = max(1, int(tokens_per_char))\n        self.requests = []          # every CompletionRequest received, in order\n        self._served = {}           # request fingerprint -> times served\n\n    # -- request/response -------------------------------------------------\n    def complete(self, request):\n        if not isinstance(request, CompletionRequest):\n            request = make_request(\n                request[\"role\"], request[\"messages\"], request.get(\"max_tokens\", 4096)\n            )\n        self.requests.append(request)\n\n        if request.role not in self.answers:\n            raise ModelServiceError(\n                \"no canned answer for role %r\" % (request.role,)\n            )\n        text = self.answers[request.role]\n\n        prompt_chars = sum(len(m[\"content\"]) for m in request.messages)\n        input_tokens = max(1, prompt_chars // self.tokens_per_char)\n        output_tokens = max(1, len(text) // self.tokens_per_char)\n\n        # A repeated identical request is reported as served from cache.\n        fingerprint = (request.role, request.messages, request.max_tokens)\n        seen = self._served.get(fingerprint, 0)\n        self._served[fingerprint] = seen + 1\n        cached_input_tokens = input_tokens if seen else 0\n\n        return CompletionResult(\n            text=text,\n            input_tokens=input_tokens,\n            output_tokens=output_tokens,\n            cached_input_tokens=cached_input_tokens,\n        )\n\n    # -- test helpers -----------------------------------------------------\n    def last_request(self):\n        if not self.requests:\n            raise ModelServiceError(\"no request was sent\")\n        return self.requests[-1]\n\n    def call_count(self):\n        return len(self.requests)\n\n    def reset(self):\n        self.requests.clear()\n        self._served.clear()\n\n\ndef replay(recorded):\n    \"\"\"Build a stub from a run served outside the engine.\n\n    recorded: [{\"role\": str, \"messages\": [...], \"text\": str,\n                \"input_tokens\": int, \"output_tokens\": int,\n                \"cached_input_tokens\": int}, ...]\n    \"\"\"\n    service = StubModelService(answers={r[\"role\"]: r[\"text\"] for r in recorded})\n    service.recorded = [\n        CompletionResult(\n            text=r[\"text\"],\n            input_tokens=int(r[\"input_tokens\"]),\n            output_tokens=int(r[\"output_tokens\"]),\n            cached_input_tokens=int(r.get(\"cached_input_tokens\", 0)),\n        )\n        for r in recorded\n    ]\n    return service"
+    }
+  ],
   "language": "",
-  "status": "pending",
+  "status": "running",
   "created_at": "2026-11-29T18:07:58+00:00",
-  "started_at": "",
+  "started_at": "2026-11-29T19:22:31+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": ""
 }
