@@ -53,8 +53,8 @@
     }
   },
   "audit": {
-    "rounds": 2,
-    "verdict": "fail",
+    "rounds": 0,
+    "verdict": "",
     "summary": "The installation and version-compatibility work is delivered and its own repository checks pass, but the release is not clean as a whole: the main repository diff ships large product-code changes (daemon, coding agent, controller, release train, runtime model, model client) that no reviewed task specifies, accepts or covers, and the release's central one-command promise is verified only against a hand-written stand-in installer rather than the engine's actual installer. A shared, predictable temporary location used while fetching and executing the obtained installer is also a local security weakness. These are returned to the owning channels: unreviewed behaviours need covering tasks, and the acquisition temp location needs a fix.",
     "report": "docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/audit.md",
     "task_ids": [
@@ -126,5 +126,12 @@
   "finalized_at": "",
   "detail": "",
   "next_at": "",
-  "error_retries": 0
+  "error_retries": 1,
+  "last_error": {
+    "stage": "controller",
+    "task": "20261129032428_release-audit-the-documented-one-command",
+    "message": "the controlling model is unavailable: it did not return a decision; try again later",
+    "retries": 1,
+    "at": "2026-11-29T05:11:05+00:00"
+  }
 }
