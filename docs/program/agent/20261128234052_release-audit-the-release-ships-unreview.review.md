@@ -1,0 +1,32 @@
+# Task Review: Release audit: The release ships unreviewed changes to the engine's daemon, coding-agent, contr
+
+- Task: `20261128234052_release-audit-the-release-ships-unreview`
+- Project: `forgel-1d2bf685`
+- Verdict: **PASS**
+- Finished: 2026-11-29T03:22:57+00:00
+
+## Summary
+
+The attributed change is a documentation-only rewrite of the Unreleased section of CHANGELOG.md that does exactly what the specification asks: it keeps installation and version compatibility as the declared scope, states explicitly that this is not the whole scope of the release, and adds five explicitly admitted additional changes (task run, unattended run, model interaction, release advancement, and the process description given to agents), each written in behaviour the user can observe by using the engine. I checked the added statements against the engine's own process and behaviour sources: the eight stages, their single owners, the control handoffs, the human gates (staging approval, production approval, jurisdiction and compliance) and the release policy (immutable tags, runtime-assigned versions, no publication without audit, critical/major findings returned to work) in the process-description section match the runtime process model; the release-advancement statements match the release train's description of version selection from tags and changelog and its patch/minor/major rule with 1.0.0 as the major baseline; the peak-hour holding with a stated closing time and override, the pause/resume, the retry with increasing waits, the cancel semantics (marked at the top of the requirements document, refused on every work path, commits kept for the audit), the retry/restart from any state, the model client's completion request, retry and model-failure handling, and the cost recording (model calls and reported tokens including cache share) are all consistent with the corresponding engine code. No code, test or unrelated file is touched; the untracked task record and agent artifacts in the worktree are runtime bookkeeping and are not part of the attributed diff, and no test reading documentation was added.
+
+## Requirements
+
+- FR-1 / AC-1: The release's change description lists every user-observable behaviour change, each item inside the installation and version-compatibility scope or under an explicitly admitted additional change.: pass — The section is split into 'Installation and version compatibility' and five 'Admitted additional change: …' subsections covering task run, unattended run, model interaction, release advancement and the agent-facing process description.
+- FR-2 / AC-2: Nothing the release ships is missing and no listed item describes behaviour the release does not ship.: pass — Each stated behaviour is traceable to engine behaviour I inspected: task statuses and cancel/retry/restart rules, the daemon's unattended advancement and peak holding, the OpenAI-compatible completion client with retries and model-failure handling, cost recording in the ledger, and the release train's version and audit rules. No contradicted claim found.
+- FR-3 / AC-3: Every admitted additional change states what a user observes differently, verifiable without reading the implementation.: pass — The items are phrased as user-visible outcomes (states a task passes through, what you can interrupt/retry, when retries are due, when a window closes and how to override it, provider budget, calls and tokens recorded, what the published version is), not internal structure.
+- FR-4 / AC-4: The description no longer presents installation and version compatibility as the whole scope; the additional shipped changes are part of the release.: pass — An explicit 'Scope of this release' paragraph states that the install-and-version work stays the declared scope, that additional changes are admitted below, that they are part of the release, and that the declared scope is not the whole of it.
+- FR-5 / FR-6 / AC-5: The process description presented to agents describes the process the release performs — stages, one owner each, human gates, release policy — with no replaced arrangement presented.: pass — The eight stages and their owners, the control handoffs, the three human gates and the four release-policy rules match the runtime process model exactly; no obsolete stage, owner or policy remains in the added text.
+- FR-7 / AC-6: The description states how a task run is started, interrupted, resumed, retried and completed, what the engine does unattended with queued and failing work, and what is recorded about a run.: pass — Covers one-task-at-a-time queuing, the user-visible states, interruption with cancellation marked at the top of the requirements document and refused on every work path with commits kept for the audit, resume/retry/restart from any state, controller-led recovery, completion after checks, review and acceptance, unattended advancement and pause/resume, peak holding with a stated reason, retry with increasing waits, blocked work awaiting a decision, and the run record (identity, status, timestamps, result, stage-event ledger, agent transcript).
+- FR-8 / AC-7: The description states how the engine interacts with the model and how a release advances to a published version, including the compatibility size.: pass — Model: one text completion request built from role and conversation, own compatible endpoint and credentials, local file bridge, retry before giving up, model failure treated as infrastructure interruption handed to the controlling agent, recorded call and token cost. Release: audit-only publication, version computed from tags and change description, patch for fixes, minor for new behaviour, major from 1.0.0, immutable tags, non-blocking audit findings.
+- FR-9 / AC-9: The statements agree with each other and with recorded product decisions.: pass — The task-run, unattended-run, model-interaction and release-advancement text restates the same release policy as the agent-facing process section (immutable tags, runtime-computed versions, no publish without audit, critical/major findings returned to work), matching the project decisions and the runtime process model; no contradicting pair found.
+- Constraints: documentation only, no tests reading documentation, no unrelated or generated files committed.: pass — The single attributed file is CHANGELOG.md; no test, guard or automated check reading documentation is added, and the uncommitted task record and agent artifacts in the worktree are not part of the commit.
+
+## Blocking
+
+- none
+
+## Test Removals
+
+- none
+
+
