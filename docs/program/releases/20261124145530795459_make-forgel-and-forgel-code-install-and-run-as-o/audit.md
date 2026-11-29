@@ -1,15 +1,16 @@
 # Release audit 20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o
 
-- Round: 1
+- Round: 2
 - Verdict: fail
-- At: 2026-11-29T17:45:47+00:00
+- At: 2026-11-29T18:07:58+00:00
 
 ## Summary
 
-The release delivers the requested pair: the engine has its own installer with a read-only resolution mode, the client's default installation installs or keeps/replaces the engine by the strictly-newer rule, the client declares and enforces one minimum engine version at startup, and the documentation presents the combined install. QA and test evidence is present (code suites green, main QA green, documentation judged by review). The audit returns three findings: the main repository diff carries substantial engine product-code changes that no task owns or reviews (documented only), the new engine-source fetch uses a predictable temporary location a local user can redirect, and the documented 'leave the shell profile untouched' option still changes the profile through the engine installer. Under the release policy the process finding does not stop publication; the other findings are minor and non-blocking, and the findings are sent to the channels that fix them.
+The release delivers the three requested pieces (engine installer, combined default install mode, minimum-engine-version startup check), but the central promise — one documented command yields a working client-and-engine pair — is still only verified against a hand-written stand-in installer, never the engine's real published installer, leaving the release's key check unverified. The main repository also ships very large engine product-code changes that no reviewed task attributes to an implementation or acceptance, and the combined installer acquires its engine installer from the moving default branch rather than the release to be installed.
 
 ## Findings
 
-- [major] [process_defect] main: The release ships substantial engine product-code changes (daemon, coding agent, controller, release train, runtime model, model client and their tests) that no task's files_changed lists and no implementation task reviewed; only documentation tasks admit and describe them. — Have one task in the engine repository own and review these behaviour changes, with its own specification and acceptance, rather than only describing them in the changelog and a behaviour document.
-- [minor] [code_defect] code: The combined installer downloads and unpacks the engine source into a predictable temporary path created with a best-effort rm -rf and mkdir -p, so another local user can pre-create that path as a symlink and choose where the installer writes and extracts. — Obtain and unpack the source in a private, unpredictable location that another user cannot pre-create or redirect.
-- [minor] [requirement_gap] code: The option documented as leaving the user's shell profile untouched still changes it, because the same default run hands the engine to the engine's own installer, which always adds its start-up block and receives no opt-out. — State what the option actually guarantees when the engine is installed in the same run, or make the run leave the startup configuration alone in that case.
+- [major] [requirement_gap] code: The release's central promise is not demonstrated against the engine's real installer; the task created to demonstrate it instead changed version output. — Demonstrate the default installation producing a working pair with the engine's actual published installer and version report before publishing.
+- [major] [process_defect] main: The release ships large engine product-code changes that no task attributes to a reviewed implementation. — Open or point a task that implements and reviews these task-run, unattended, model and release-advance behaviours, rather than only describing them after the fact.
+- [major] [code_defect] code: install.sh obtains the engine installer from the default-branch archive rather than the release to be installed, so the offered and installed engine may be unreleased code. — Acquire the engine installer and the engine itself from the configured release reference, not the default branch.
+- [minor] [code_defect] code: The download/extraction directory uses a predictable name in a shared temp location. — Create the temporary directory with a securely generated unique name before downloading and extracting.

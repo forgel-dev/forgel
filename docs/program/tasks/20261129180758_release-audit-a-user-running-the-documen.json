@@ -1,0 +1,113 @@
+{
+  "id": "20261129180758_release-audit-a-user-running-the-documen",
+  "title": "Release audit: A user running the documented default installation must end up with a working cl",
+  "spec": "docs/program/specs/20261129180758_release-audit-a-user-running-the-documen.md",
+  "summary": "A user running the documented default installation must end up with a working client and a supported engine; today a divergence between the stand-in installer and the engine's actual published installer or version-report shape would pass every check while the real one-command installation fails.",
+  "requirements": [
+    "[Engine recognition and refusal] The client reads the installed engine's version from every version-report form the project permits, and a leading version marker or trailing zero components do not change the version it reads.",
+    "[Engine recognition and refusal] An engine whose version report cannot be read, carries no usable version, or names a version below the declared minimum is refused, and the message names the declared minimum, the version found when one was found, and the upgrade action available to the user.",
+    "[Engine recognition and refusal] A missing engine produces a message that names the declared minimum, states that the engine could not be started, and points at the installation action that supplies a supported engine; no bare not-found error is shown.",
+    "[Engine recognition and refusal] Asking the client about itself succeeds with no engine present and reports the client's own version together with the declared minimum supported engine version.",
+    "[One-action installation] The documented default installation is a single action that leaves both the client and a supported engine in place, and the engine version it learns and installs is the released engine the configured engine source publishes; an unreleased engine is never offered or installed.",
+    "[One-action installation] The action learns which engine version the configured source would provide without installing anything and reads the version of an engine already in place, then decides: an absent engine is installed when the offered version satisfies the declared minimum, a present engine that satisfies the minimum is kept when the offered version is not strictly newer, a strictly newer offered version replaces it in place, and a version equal to or older than the one in place is never installed.",
+    "[One-action installation] When the engine source cannot be read, no offered version can be determined, or the offered version is below the declared minimum while no suitable engine is present, the action ends as a failure that names the declared minimum, the version found or offered, and the next action available; it never reports the pair as installed.",
+    "[One-action installation] A successful action states the engine version left in place and how it was obtained — installed, kept or replaced; the engine left in place always satisfies the declared minimum; the route that installs the client alone neither queries nor changes any engine.",
+    "[Recorded engine contract] The project records, in one place, every engine interface the client depends on: how the engine's own installation is obtained, how it is asked which version it would install, which forms of the installed engine's version report are permitted, and how the engine is identified when started; the record is derived from the engine side the project publishes and states which forms are guaranteed and which are not.",
+    "[Recorded engine contract] Every part of the client, and any substitute engine used to exercise the client without a real one, expresses only what that record states; no engine interface or further report form is asserted anywhere else, and a previously assumed form that the record does not permit is removed."
+  ],
+  "acceptance": [
+    "[Engine recognition and refusal] With an engine present that reports its version in each form the recorded statement permits, an engine-backed operation succeeds and the engine is accepted at startup; a leading version marker or trailing zero components do not change the outcome.",
+    "[Engine recognition and refusal] An engine whose report cannot be read, carries no usable version, or names a version below the declared minimum makes an engine-backed operation fail, and both the human-readable and the machine-readable answer name the declared minimum, the version found, and the upgrade action.",
+    "[Engine recognition and refusal] With no engine present, an engine-backed operation fails with a message naming the declared minimum and the installation action that supplies a supported engine, and no bare not-found text appears in either answer.",
+    "[Engine recognition and refusal] With no engine present, asking the client about itself succeeds and reports the client's own version together with the declared minimum supported engine version.",
+    "[One-action installation] With no engine present and an offered version at or above the declared minimum, the action leaves a supported engine in place and reports that version and that it was installed.",
+    "[One-action installation] With a present supported engine and an offered version equal to or older than it, the action leaves that engine as it was and reports it as kept; with a strictly newer offered version the action replaces it and reports it as replaced.",
+    "[One-action installation] When the engine source cannot be read, no offered version can be determined, or the offered version is below the declared minimum with no suitable engine present, the action ends as a failure naming the declared minimum, the version found or offered, and the next action, and states nothing that presents the pair as installed.",
+    "[Recorded engine contract] Confirmed by review: the recorded statement exists in one place, covers each engine interface the client depends on, states which report forms are guaranteed and which are not, and is derived from the engine side the project publishes rather than from the client's own assumptions.",
+    "[Recorded engine contract] Confirmed by review: no engine interface or report form beyond the recorded statement is asserted anywhere in the client or in the substitute engine, and any previously assumed form the record does not permit has been removed."
+  ],
+  "work_packages": [
+    {
+      "title": "Engine recognition and actionable refusal at startup",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "One documented action leaves a supported pair, or an actionable failure",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "One recorded engine contract that everything else expresses",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Make Forgel and Forgel Code install and run as one working pair: give the engine `forgel` its own installer, add a mode of the Forgel Code installer that installs both binaries together (offered by default in the README, idempotent — when the engine is already present it compares versions and installs only a strictly newer one), and introduce a declared minimum supported engine version for Forgel Code, checked at startup, so a missing or too-old engine produces a clear actionable message instead of `engine forgel: executable not found: forgel`.",
+  "release_id": "20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Engine's published installation route",
+      "interface": "The client's installer obtains the engine's own installer from the configured engine source and delegates to it, passing only the engine's own published inputs (FORGEL_SOURCE=<the configured source>, FORGEL_REF=<the reference to install>, FORGEL_INSTALL_ROOT, FORGEL_BIN_DIR). It asks that installer which version its inputs would install, installing nothing, by running `sh <obtained>/install.sh --resolve` and reading the single plain version line on standard output; a plain `sh <obtained>/install.sh` performs the install and prints the same one-line version; `sh install.sh --uninstall` removes it. Progress and failures go to stderr; stdout carries exactly one plain value. Tests exercise the same interface through the repository's own stand-in at tests/stub_engine/install.sh, and the real installer of the sibling `main` repository can be used as the configured engine source (FORGEL_SOURCE may be a local engine source tree directory).",
+      "docs": "Engine install documentation and source: `main` repository `docs/install.md` (modes, inputs and the one-line stdout contract) and `main` repository `install.sh` (the engine's own published installer, 907 lines, MODE/SOURCE/REF/ROOT/BIN handling and the `--resolve` mode). Repository contract under test: `code` repository `install.sh` header/comments and `code/tests/stub_engine/install.sh`.",
+      "mode": "direct",
+      "evidence": "`main/docs/install.md` lines 1-18 ('Forgel has a one-command installer ... `sh install.sh` ... Standard output carries exactly one line on success: the installed engine version as a plain value'), lines 57-69 ('`sh install.sh --resolve` ... answers one question and changes nothing ... Standard output carries exactly one line, the version the same inputs would install'), lines 86-101 (the inputs table: `FORGEL_SOURCE`, `FORGEL_REF`, `FORGEL_PYTHON`, `FORGEL_INSTALL_ROOT`, `FORGEL_BIN_DIR`), lines 71-84 (`sh install.sh --uninstall`). `main/install.sh` lines 1-21 (`MODE=install`, `ROOT=${FORGEL_INSTALL_ROOT:-${HOME:-}/.local/share/forgel}`, `BIN=${FORGEL_BIN_DIR:-${HOME:-}/.local/bin}`, `SOURCE=${FORGEL_SOURCE:-pypi}`, `REF=${FORGEL_REF:-latest}`; 'Standard output carries one plain value and nothing else: the engine version for an install and for `--resolve`'). `code/install.sh` lines 27-47 (the run 'obtains that installer from the same configured engine source ... so no engine installer has to be present beforehand ... it passes the engine's own published inputs rather than options of its own') and lines 60-63 (`FORGEL_ENGINE_SOURCE`, `FORGEL_ENGINE`). `code/tests/stub_engine/install.sh` lines 1-24 (the mirrored interface: plain run, `--resolve`, `--uninstall`; inputs `FORGEL_SOURCE`, `FORGEL_REF`, `FORGEL_INSTALL_ROOT`, `FORGEL_BIN_DIR`; 'exactly one plain version line goes to standard output'). `code/tests/test_install_engine.py` lines 54-67 shows the configured source is a local directory containing `install.sh`. `main/environment.yaml` line 16 (`mounts: [code]`) and `main/tests/e2e/run_client_e2e.py` lines 1-13, 53-63 make the sibling engine/client repositories reachable to each other, so the real installer is available in this environment, not only its stand-in.",
+      "stub": ""
+    },
+    {
+      "name": "Installed engine's version report",
+      "interface": "Run the installed engine as `forgel version --json` and read the single JSON object on standard output; the installed version is the top-level `version` field of that object. The client tolerates the two shapes the project records as permitted — a top-level `version` and a nested `engine.version` — and strips one optional leading version marker (`v`/`V`) before comparing numerically component by component with its declared minimum `0.1.0`. Tests drive the same command through `tests/stub_engine.py`, which answers `{\"ok\": true, \"engine\": {\"name\": ..., \"version\": ...}}`, and through the engine written by `tests/stub_engine/install.sh`, which answers `{\"ok\": true, \"kind\": \"version\", \"version\": ...}`.",
+      "docs": "Engine source: `main` repository `src/forgel/engine_version.py` (`version_command`, `report`) and `main` repository `docs/install.md` ('Confirming the installation'). Client side: `code` repository `forgel_code/compat.py` (`reported_version`, `numeric_version`) and `code` repository `forgel_code/__init__.py` (`MIN_ENGINE_VERSION`).",
+      "mode": "direct",
+      "evidence": "`main/docs/install.md` lines 37-55: 'Ask the installed engine which version it is: `forgel version --json` ... The answer is exactly one JSON object on standard output, and its `version` field is the installed engine version ... When the engine cannot state a comparable version, the command ends unsuccessfully, names the cause and reports no version.' `main/src/forgel/engine_version.py` lines 80-118: the `forgel version [--json] [--home PATH]` command writes one envelope with `version=version` through `client_cli.envelope`/`write`, and returns 1 with no version on failure. `main/pyproject.toml` lines 5-7 and `main/src/forgel/engine_version.py` lines 1-13 show the version is `major.minor.patch` from `[project] version` (currently `0.1.0`), falling back to installed metadata. `code/forgel_code/compat.py` lines 15-16, 25-66 accept both permitted shapes ('The version the engine reports about itself, if it reports one': `payload['engine']['version']`, else `payload['version']`; a leading `v`/`V` is stripped and trailing zero components dropped) and lines 69-76 compare against `MIN_ENGINE_VERSION`. `code/forgel_code/__init__.py` lines 7-11 declare the single floor `0.1.0`. Deterministic fixtures: `code/tests/stub_engine.py` lines 33-37, 65-66 (`{\"ok\": true, \"engine\": {...\"version\"...}}` from `FORGEL_STUB_VERSION`) and `code/tests/stub_engine/install.sh` lines 62-77 (the installed stand-in answers `{\"ok\": true, \"kind\": \"version\", \"version\": ...}`); `code/tests/test_engine_confirmation.py` lines 1-9, 43-95 and `code/tests/test_version_report.py` lines 1-22, 92-110 show these run as separate child processes, exactly as the client runs the real engine.",
+      "stub": ""
+    },
+    {
+      "name": "Engine source release",
+      "interface": "The client's installer takes the engine from the same configured source it takes the installer from: when `FORGEL_ENGINE_SOURCE` names a local engine source directory, that directory is the source of the engine and of its installer; otherwise the run asks the source which release it publishes, then fetches and unpacks the source archive of exactly that release (never a default-branch tree) and locates the engine's installer inside the unpacked tree by search, without assuming the archive's top-level directory name. In this environment both routes are exercised deterministically: tests pass a local engine source directory, and other tests serve the release over a loopback HTTP server started inside the test (`/releases/latest` redirecting to the tag, `/releases/tag/<tag>`, `/archive/refs/tags/<tag>.tar.gz`), with an archive top-level directory whose name no run chooses, containing the engine's own installer and the version that installer would provide.",
+      "docs": "Acquisition contract and its fixtures: `code` repository `install.sh` (engine-side header/constants for the source, the local copy and the release archive) and `code` repository `tests/test_install_acquisition.py` plus `code/tests/stub_engine/`; engine-side source and version: `main` repository `install.sh`, `main/pyproject.toml`, `main/src/forgel/engine_version.py`.",
+      "mode": "direct",
+      "evidence": "`code/install.sh` lines 27-37: 'This run obtains that installer from the same configured engine source the engine comes from — from a local copy of the engine source when one is configured, otherwise from the source archive of the release that source publishes, never from its default branch — so no engine installer has to be present beforehand and no unreleased engine is ever offered or installed.' `code/install.sh` lines 60-63 define `FORGEL_ENGINE_SOURCE` as the source the engine and its installer come from. `code/tests/test_install_acquisition.py` lines 1-22 ('the run asks that source which release it publishes, fetches the source archive of that release over the open connection, unpacks it, and locates the engine installer inside the unpacked tree ... a run that reached for a default-branch tree instead would fetch nothing') and lines 44-125 define the served addresses (`RELEASE_PATH = \"/releases/latest\"`, `RELEASE_TAG_PATH = \"/releases/tag/v0.4.0\"`, `ARCHIVE_PATH = \"/archive/refs/tags/v0.4.0.tar.gz\"`) and the deliberately arbitrary `SERVED_TOP = \"acquired-engine-tree-8f2c1d\"`. `code/tests/test_install.py` lines 73-77 names `tests/stub_engine/install.sh` as 'the deterministic stand-in for the engine's own installer, which answers the offered version and installs a requested one', and `code/tests/test_install_engine.py` lines 54-67 shows a local engine source directory invoked as `sh <source>/install.sh`. The real engine source release is the sibling `main` repository: `main/pyproject.toml` lines 5-7 declare the released version `0.1.0`, `main/install.sh` is the engine's own installer that ships with that source, `main/docs/install.md` lines 86-108 documents that `FORGEL_SOURCE` may be 'the engine source tree directory' and that 'the version the resolution mode reports is the version that install then produces', and `main/environment.yaml` line 16 (`mounts: [code]`) exposes the client repository to the engine repository's own end-to-end gate, so the two real repositories are reachable to each other here.",
+      "stub": ""
+    }
+  ],
+  "language": "",
+  "status": "running",
+  "created_at": "2026-11-29T18:07:58+00:00",
+  "started_at": "2026-11-29T18:35:36+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}

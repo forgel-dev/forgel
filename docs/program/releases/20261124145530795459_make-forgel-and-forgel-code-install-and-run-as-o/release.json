@@ -22,7 +22,9 @@
     "20261128234052_release-audit-the-release-ships-unreview",
     "20261128234052_release-audit-the-release-s-central-prom",
     "20261129032428_release-audit-user-observable-behaviour-",
-    "20261129032428_release-audit-the-documented-one-command"
+    "20261129032428_release-audit-the-documented-one-command",
+    "20261129180758_release-audit-a-user-running-the-documen",
+    "20261129180758_release-audit-how-a-task-run-starts-stop"
   ],
   "repos": {
     "main": {
@@ -53,9 +55,9 @@
     }
   },
   "audit": {
-    "rounds": 1,
+    "rounds": 2,
     "verdict": "fail",
-    "summary": "The release delivers the requested pair: the engine has its own installer with a read-only resolution mode, the client's default installation installs or keeps/replaces the engine by the strictly-newer rule, the client declares and enforces one minimum engine version at startup, and the documentation presents the combined install. QA and test evidence is present (code suites green, main QA green, documentation judged by review). The audit returns three findings: the main repository diff carries substantial engine product-code changes that no task owns or reviews (documented only), the new engine-source fetch uses a predictable temporary location a local user can redirect, and the documented 'leave the shell profile untouched' option still changes the profile through the engine installer. Under the release policy the process finding does not stop publication; the other findings are minor and non-blocking, and the findings are sent to the channels that fix them.",
+    "summary": "The release delivers the three requested pieces (engine installer, combined default install mode, minimum-engine-version startup check), but the central promise — one documented command yields a working client-and-engine pair — is still only verified against a hand-written stand-in installer, never the engine's real published installer, leaving the release's key check unverified. The main repository also ships very large engine product-code changes that no reviewed task attributes to an implementation or acceptance, and the combined installer acquires its engine installer from the moving default branch rather than the release to be installed.",
     "report": "docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/audit.md",
     "task_ids": [
       "20261124152248_add-the-combined-engine-and-client-insta",
@@ -74,38 +76,48 @@
       "20261129032428_release-audit-the-documented-one-command",
       "20261129032428_release-audit-user-observable-behaviour-"
     ],
-    "at": "2026-11-29T17:45:47+00:00",
+    "at": "2026-11-29T18:07:58+00:00",
     "errors": 0,
     "findings": [
+      {
+        "kind": "requirement_gap",
+        "severity": "major",
+        "repo_id": "code",
+        "issue": "The release's central promise is not demonstrated against the engine's real installer; the task created to demonstrate it instead changed version output.",
+        "behavior": "A user running the documented default installation must end up with a working client and a supported engine; today a divergence between the stand-in installer and the engine's actual published installer or version-report shape would pass every check while the real one-command installation fails.",
+        "task_id": "20261129032428_release-audit-the-documented-one-command",
+        "evidence": "tests/test_install_acquisition.py `_published_installer` records inputs then `exec sh .../tests/stub_engine/install.sh`; no test executes the engine repository's install.sh. Task 20261129032428's files_changed and review cover only README/cli/compat version reporting and tests/test_engine_confirmation.py, not a run against the real engine installer.",
+        "suggestion": "Demonstrate the default installation producing a working pair with the engine's actual published installer and version report before publishing."
+      },
       {
         "kind": "process_defect",
         "severity": "major",
         "repo_id": "main",
-        "issue": "The release ships substantial engine product-code changes (daemon, coding agent, controller, release train, runtime model, model client and their tests) that no task's files_changed lists and no implementation task reviewed; only documentation tasks admit and describe them.",
-        "behavior": "Users get changed task-run lifecycle, unattended running, model interaction, release advancement and agent process-description behaviour that shipped without an owning, reviewed task.",
-        "task_id": "",
-        "evidence": "main diff base e39f637..34a524b: src/forgel/coding_agent.py +1138, controller.py +473, daemon.py +183, release_train.py +537, runtime_model.py +476, model.py +250, plus agent.py, coding_tools.py, git_ops.py, planner.py, repo_tools.py, runtime_ops.py, session_context.py, specs.py, task_review.py and tasks.py and their tests; the only accepted main code task lists src/forgel/__init__.py, engine_version.py, entry.py and tests/test_engine_version.py, and the tasks that address the rest (20261128234052_release-audit-the-release-ships-unreview, 20261129032428_release-audit-user-observable-behaviour-) are documentation-only.",
-        "suggestion": "Have one task in the engine repository own and review these behaviour changes, with its own specification and acceptance, rather than only describing them in the changelog and a behaviour document."
+        "issue": "The release ships large engine product-code changes that no task attributes to a reviewed implementation.",
+        "behavior": "How a task run starts, stops, resumes and is retried, how the engine behaves unattended, how it talks to the model, and how a release advances all change for users, but those changes are only described in CHANGELOG and docs/engine-behaviour.md, not covered by a task whose acceptance reviews the implementation.",
+        "task_id": "20261128085012_release-audit-the-main-repository-diff-c",
+        "evidence": "Main diff stat: src/forgel/coding_agent.py +1138, controller.py +473, daemon.py +183, model.py +250, release_train.py 537 changed, runtime_model.py +476, tasks.py +40, plus their tests; the main tasks in the release list only install.sh, docs, and src/forgel/engine_version.py/entry.py (emit task) and documentation-only tasks.",
+        "suggestion": "Open or point a task that implements and reviews these task-run, unattended, model and release-advance behaviours, rather than only describing them after the fact."
+      },
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "code",
+        "issue": "install.sh obtains the engine installer from the default-branch archive rather than the release to be installed, so the offered and installed engine may be unreleased code.",
+        "behavior": "The default installation can install and report an engine built from the moving default branch instead of the configured release, so the version it reports and the engine it leaves in place may not be the released version a user expects.",
+        "task_id": "20261124152248_add-the-combined-engine-and-client-insta",
+        "evidence": "install.sh ENGINE_FETCH_HELPER sets `url = source.rstrip(\"/\") + \"/archive/HEAD.tar.gz\"`, and engine_install later runs the located installer with `FORGEL_SOURCE=$ENGINE_SOURCE_DIR` (the unpacked HEAD tree), so both the resolve and the install read the default-branch tree, not the release.",
+        "suggestion": "Acquire the engine installer and the engine itself from the configured release reference, not the default branch."
       },
       {
         "kind": "code_defect",
         "severity": "minor",
         "repo_id": "code",
-        "issue": "The combined installer downloads and unpacks the engine source into a predictable temporary path created with a best-effort rm -rf and mkdir -p, so another local user can pre-create that path as a symlink and choose where the installer writes and extracts.",
-        "behavior": "On a shared machine a default installation can be made to write the downloaded engine source into a directory chosen by another user instead of a private one.",
-        "task_id": "20261128234052_release-audit-the-release-s-central-prom",
-        "evidence": "install.sh, engine_obtain_installer: ENGINE_TMP=${TMPDIR:-/tmp}/forgel-code-engine.$$, then rm -rf \"$ENGINE_TMP\" and mkdir -p \"$ENGINE_TMP\"; the helper writes engine.tar.gz into that path and extracts the archive there. In a sticky /tmp the invoking user cannot remove another user's symlink, and mkdir -p succeeds through a symlink to an existing directory.",
-        "suggestion": "Obtain and unpack the source in a private, unpredictable location that another user cannot pre-create or redirect."
-      },
-      {
-        "kind": "requirement_gap",
-        "severity": "minor",
-        "repo_id": "code",
-        "issue": "The option documented as leaving the user's shell profile untouched still changes it, because the same default run hands the engine to the engine's own installer, which always adds its start-up block and receives no opt-out.",
-        "behavior": "A user who chooses to keep their startup configuration unchanged still gets a startup entry added by the default combined installation.",
+        "issue": "The download/extraction directory uses a predictable name in a shared temp location.",
+        "behavior": "On a shared machine a local user could interfere with the installer's temporary download area, which is removed with a recursive delete.",
         "task_id": "20261124152248_add-the-combined-engine-and-client-insta",
-        "evidence": "install.sh usage text: 'Set FORGEL_CODE_NO_MODIFY_PATH=1 to leave the shell profile untouched; the script then prints the exact export PATH=... line to add yourself'; engine_install() runs the obtained installer with only FORGEL_SOURCE/FORGEL_REF (FORGEL_SOURCE=$ENGINE_SOURCE_DIR FORGEL_REF=$ENGINE_AVAILABLE sh \"$ENGINE_INSTALLER\"), and docs/install.md states that installer adds a delimited block to one start-up file; no input is passed that suppresses it.",
-        "suggestion": "State what the option actually guarantees when the engine is installed in the same run, or make the run leave the startup configuration alone in that case."
+        "evidence": "install.sh `engine_obtain_installer`: `ENGINE_TMP=${TMPDIR:-/tmp}/forgel-code-engine.$$` then `rm -rf \"$ENGINE_TMP\"`/`mkdir -p`, and the fetched archive is written into and extracted under this predictable path.",
+        "suggestion": "Create the temporary directory with a securely generated unique name before downloading and extracting."
       }
     ],
     "revisions": {
@@ -115,7 +127,7 @@
       "20261124152248_declare-the-minimum-supported-engine-ver": "done|bc13e6e136375649e419a0e5a8f3bb53b8f6c63c|0",
       "20261124152248_document-the-combined-install-and-minimu": "done|28a08ebf67947a23939260d48da2c72e0b07be2a|0",
       "20261124152248_document-the-engine-installer-and-versio": "done|36379d47194f260ab07a1b2b0846e90f1b4d4218|0",
-      "20261124152248_emit-a-machine-readable-engine-version": "done|975530c6b243bf5197f74acab87d5b9062abb732|0",
+      "20261124152248_emit-a-machine-readable-engine-version": "done|34a524bef30776a1d1a15162ab47fd0b47de1942|0",
       "20261128085012_release-audit-engine-present-version-run": "done|c505a24bfd4dcae1e16c7516d84ce31a8f326d84|0",
       "20261128085012_release-audit-the-combined-install-tests": "cancelled||0",
       "20261128085012_release-audit-the-combined-installer-inv": "cancelled||0",
