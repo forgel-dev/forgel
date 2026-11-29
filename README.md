@@ -839,6 +839,10 @@ Core, plugin SDK, official plugins and templates: Apache-2.0. Generated project 
 - [docs/scenarios.md](docs/scenarios.md) — the permanent scenario sandbox:
   real workflows, isolated home and repos, no provider, no push, no release on
   a real remote (`forgel scenario`).
+- [docs/engine-behaviour.md](docs/engine-behaviour.md) — the agreed
+  specification of the user-observable behaviour the current release delivers:
+  the task run lifecycle, unattended engine behaviour, model communication and
+  release advance, each with the acceptance by which its delivery is judged.
 
 ## Contributing
 

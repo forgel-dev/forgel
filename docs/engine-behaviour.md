@@ -1,0 +1,247 @@
+# Engine Behaviour Specification
+
+**Status:** specification of the four user-observable behaviour changes the
+current release admits. Judged by reading.
+
+## What this document covers
+
+Beside its installation and version-compatibility work, the current release
+admits four user-observable behaviour changes. Its change description names
+them as what a task run does, how the engine behaves while running unattended,
+how the engine talks to the model, and how a release advances. This document is
+the agreed specification of exactly those four changes, and of the acceptance
+by which the delivery of each is judged:
+
+1. what a task run does: how it starts, which states it passes through, when it
+   completes, and what interrupting it does;
+2. how the engine behaves while it runs unattended;
+3. how the engine talks to the model;
+4. how a release advances.
+
+It describes behaviour and outcomes as a person or another program observes
+them. It describes the behaviour this release delivers, not a proposal. It
+states no instruction for producing the behaviour and no detail that changes
+with the implementation, and it introduces no process step, gate or approval.
+The release's installation and version-compatibility work is outside its
+coverage, and so are the release's separate change to the process description
+the engine gives its agents and any behaviour that lives outside this
+repository.
+
+Model access, the sandbox, independent QA, review and release approval stay in
+the engine. A client is a view over the engine: submitting work, reading the
+state of a task and recording a person's decision are the engine's own
+operations, and no part of the behaviour described here moves out of it.
+
+Where this document and the release's own account of these changes disagree,
+the disagreement is a defect in this document.
+
+## 1. Task run lifecycle
+
+### Required behaviour
+
+**Starting a run.** A task run starts when a task is given to the engine for a
+project — as a plain change request, as a queued task, or as one of the tasks a
+milestone plan produced. The engine places it in that project's queue and runs
+at most one task per project at a time; the project's other tasks wait their
+turn in the same queue.
+
+**Observable states.** From submission to a final state, a task is observably
+in one state at a time:
+
+- *waiting* — queued for its project and not started;
+- *running* — being worked on;
+- *review* — its own checks have passed and an independent review is deciding
+  whether the change is acceptable;
+- *blocked* — held because the engine cannot place the work, with the project's
+  state saying so;
+- *accepted*, *failed* or *cancelled* — the final states.
+
+Every state change is readable afterwards from the task's recorded state.
+
+**No blocking.** A task that has finished — accepted, failed or cancelled —
+does not hold a later task back. The next task in the project's queue
+proceeds.
+
+**Completion.** A task completes only after three things, in this order: its
+own checks pass, an independent review finds the change acceptable, and
+acceptance follows. Acceptance is automatic by default. The person responsible
+may take it instead; a task left for a person stays in review until that
+decision is recorded. A task whose own checks or whose independent review do
+not pass does not complete.
+
+**Interruption.** Interrupting a running task:
+
+- stops the task;
+- removes it from the project's working task list;
+- marks it as cancelled at the top of its own requirements document;
+- makes the engine refuse that requirements document on every later work path,
+  so the cancelled task is never accepted for work again;
+- keeps any work the task already produced, which still counts when the release
+  is audited.
+
+**Resume, retry and restart.** A task can be resumed, retried or restarted from
+its requirements in any state, including while it is running, while it is in
+review and after it has finished. The engine does not lock a task against these
+operations, and a retry or a restart continues from the task's requirements
+rather than from an improvised path. The person sees the resulting state.
+
+### Acceptance
+
+Delivery of this area is judged by reading, and is accepted when a reader can
+confirm each of the following from the text above:
+
+- every observable state of a submitted task is named, and accepted, failed and
+  cancelled are its final states;
+- a finished or cancelled task does not delay the next task of its project;
+- completion requires, in order, the task's own checks, an independent review
+  and then acceptance, and acceptance is automatic by default or taken by the
+  person;
+- interrupting a running task stops it, takes it out of the working list, marks
+  it cancelled at the top of its own requirements document, makes it refused on
+  every later work path, and keeps the work it produced for the release audit;
+- resume, retry and restart are available from the task's requirements in any
+  state, running, in review and finished included.
+
+## 2. Unattended engine behaviour
+
+### Required behaviour
+
+**Progress.** Left alone, the engine takes the projects that have pending work,
+advances one of them a step at a time, and then waits. It keeps taking the next
+queued task of a project until that queue is empty, so a batch of queued tasks
+advances without a person present.
+
+**Dormancy.** A project with nothing left to do is not picked up again until
+new work arrives for it.
+
+**Pausing.** The engine can be paused and resumed. While it is paused it starts
+no new work; a resume lets new work start again.
+
+**Held paid work.** When the peak-hour policy holds paid model work, the hold
+carries a stated reason instead of silent idling: it names the policy, the time
+the cheap window closes and how to override the policy.
+
+**Retries.** A task that failed is retried on its own schedule, and each later
+attempt waits longer than the one before. The time of the next attempt is
+visible.
+
+**Held work awaiting a decision.** Work the engine cannot place is not dropped
+silently: it is held as blocked and waits for a decision, and the project's
+state says so.
+
+### Acceptance
+
+Delivery of this area is judged by reading, and is accepted when a reader can
+confirm each of the following from the text above:
+
+- the engine takes the projects with pending work, advances one step at a time
+  and then waits;
+- a project with nothing left is not picked up again until new work arrives;
+- the engine continues through a project's queue until it is empty;
+- pausing stops new work from starting and resuming lets it start again;
+- held paid work states its reason, the time the window closes and how to
+  override the policy;
+- a failed task is retried on a schedule of increasing waits, and the time of
+  the next attempt is visible;
+- work the engine cannot place is held as blocked awaiting a decision, and the
+  project's state says so.
+
+## 3. Model communication
+
+### Required behaviour
+
+**One request, one answer.** The engine asks the model for one answer: it sends
+the role and the conversation it wants answered and accepts a single reply. It
+works from that reply as text; it does not require the model to call tools.
+
+**Where the model is reached.** A deployment chooses where the model is reached
+and with which credentials. A local run can be served by a driver outside the
+engine that supplies the answer, so a local run spends no paid model budget
+while the engine still makes the request and works from the reply.
+
+**Retry and give-up.** An answer that is unavailable or unusable — no
+connection, a refused or failed response, a response that cannot be read, an
+empty answer — is asked for again before the engine gives up. Giving up ends
+the run as an infrastructure interruption that is handed to the controlling
+agent; it is never blamed on the task's change. Model failures and provider
+limits lose no work: the recorded state still says where the run stopped, and
+the recovery decision is made from it.
+
+**Recorded cost.** What a run cost is recorded with the run: the number of
+model calls and the tokens the provider reported, including the share it served
+from its cache.
+
+### Acceptance
+
+Delivery of this area is judged by reading, and is accepted when a reader can
+confirm each of the following from the text above:
+
+- one answer is requested and worked from as text, without requiring the model
+  to call tools;
+- a deployment chooses where the model is reached and with which credentials,
+  and a local run can be served by a driver outside the engine that supplies
+  the answer at no paid model budget;
+- an unavailable or unusable answer is asked for again before the engine gives
+  up;
+- giving up ends the run as an infrastructure interruption handed to the
+  controlling agent, not blamed on the task, with the recorded state still
+  saying where the run stopped so recovery is decided from it;
+- the recorded cost is the number of model calls and the reported tokens,
+  including the share served from cache.
+
+## 4. Release advance
+
+### Required behaviour
+
+**Nothing publishes unaudited.** A release advances only after every task in it
+is accepted. Its change set is then audited as a whole, and only after that
+audit may anything be published. A release without its audit is not published.
+
+**The computed version.** The engine computes the next version from the
+repository's release history and the release's change description. A release
+carrying only fixes advances the patch position. A release carrying new
+behaviour advances the minor position. A major release starts at `1.0.0`, and
+after that opens a new major line; before the first product release, a change
+that would break compatibility still advances the minor position. Neither a
+person nor an agent chooses the version in advance, and an agent never assigns,
+promises or rewrites one.
+
+**Immutable versions.** A published version never moves. A change made after a
+release is a new version, never a rewrite of the published one.
+
+**Audit findings.** A finding does not stop the train by itself. A critical or
+a major finding sends the change set back to work through the owner of the
+affected stage. An audit that fails without a blocking finding still publishes,
+and its findings stay in the audit report.
+
+**The published version.** The published version is the one the release report
+names. The engine computes it and performs the publication; no approval of a
+version is asked of a person.
+
+### Acceptance
+
+Delivery of this area is judged by reading, and is accepted when a reader can
+confirm each of the following from the text above:
+
+- nothing is published before every task in the release is accepted and the
+  whole change set has been audited, and a release without its audit is not
+  published;
+- the engine computes the version from the release history and the change
+  description, with fixes advancing the patch position, new behaviour the minor
+  position, and a major release starting at `1.0.0` and afterwards opening a new
+  major line;
+- a published version never moves, so a later change is a new version;
+- only a critical or major finding sends the change set back, to the owner of
+  the affected stage, and a failing audit without a blocking finding still
+  publishes with its findings kept in the audit report;
+- the release report names the published version, and neither a person nor an
+  agent chooses it in advance.
+
+## No open questions
+
+Every choice this document could have left open is decided above: the state a
+task is in and how it reaches a final one, what interruption does, which
+operations remain available in any state, when the engine works and when it
+waits, when it retries and what a hold states, what a model answer is and what
+giving up means, and how a version is computed and published. No alternative is
+deferred to a later decision.
