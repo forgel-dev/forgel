@@ -813,7 +813,205 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261129180758_release-audit-how-a-task-run-starts-stop.md"
+    "report": "docs/program/agent/20261129180758_release-audit-how-a-task-run-starts-stop.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261129180758_release-audit-how-a-task-run-starts-stop.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The task is a release audit: it adds `docs/engine-behaviour-audit.md`, links it from `docs/engine-behaviour.md`, and closes the one genuine divergence it found — a failed task retried by the controlling agent now records its next attempt on the task's own backoff ladder (`_next_attempt_at` + `retry_after` in `daemon.py`), so each later attempt waits longer and the moment is readable in the task record and the project state, which the existing `retry_moment`/queue gating and `project_state` already surface. The audit is organised area by area, states the vocabulary mapping between the announcement and the engine's recorded terms, names the evidence for each announced behaviour, records the one difference and how it was closed in favour of the announcement, and explicitly leaves nothing open and nothing weakened; it stays inside the four admitted areas and excludes installation, the process-description change, the client and version assignment. Supporting checks were added/updated in the attributed test files, no test was removed, and no documentation-reading test or guard was introduced. The change is coherent, in English, and the workspace leftovers are runtime task/QA artifacts, not product files.",
+      "requirements": [
+        {
+          "requirement": "AC-1: a reader can confirm a task is in exactly one of waiting, running, review, held back, accepted, failed or cancelled, that accepted, failed and cancelled are final, and that passed states stay readable.",
+          "verdict": "pass",
+          "note": "Audit area 1, row 1, states the single-status record, the timestamps, the retained result and the ledger history, and maps waiting/held back to the engine's recorded vocabulary in the 'How the audit was made' section."
+        },
+        {
+          "requirement": "AC-2: a reader can confirm one task at a time per project, others wait, and a finished or interrupted task does not delay the next.",
+          "verdict": "pass",
+          "note": "Audit area 1, row 2, states the ordered queue, one runnable task at a time, and that cancelled work leaves the list and a finished task no longer blocks the queue."
+        },
+        {
+          "requirement": "AC-3: a reader can confirm completion runs the task's own checks, then an independent review finding the change acceptable, then acceptance, with automatic and person-held acceptance and no completion on failure.",
+          "verdict": "pass",
+          "note": "Audit area 1, row 3, states the QA-then-review-then-acceptance order, automatic acceptance, the task parked in review for a person, and failure instead of completion."
+        },
+        {
+          "requirement": "AC-4: a reader can confirm interrupting a running task stops it, removes it from the working list, marks it at the top of its requirements, makes those requirements refused on every later path, and keeps produced work for the audit.",
+          "verdict": "pass",
+          "note": "Audit area 1, row 4, states the stop, the mark at the top, refusal on every path including the daemon when status alone does not say cancelled, and the kept commit range."
+        },
+        {
+          "requirement": "AC-5: a reader can confirm resume, retry and restart are each available from a task's requirements in waiting, running, review, held back and finished states, with the result visible.",
+          "verdict": "pass",
+          "note": "Audit area 1, row 5, defines resume, retry and restart in the engine's terms and states they are accepted in every status with the resulting state visible."
+        },
+        {
+          "requirement": "AC-6: a reader can confirm a failed task is retried on a schedule of increasing waits and the next attempt time is readable.",
+          "verdict": "pass",
+          "note": "Audit area 2 records this as the one difference and its closure: `_next_attempt_at` in `src/forgel/daemon.py` advances one rung of the task's backoff ladder per attempt and records the moment, which the task record and `project_state`'s retry time report; a manual retry clears it."
+        },
+        {
+          "requirement": "AC-7: a reader can confirm that unattended the engine takes projects with waiting work, advances a step at a time, drains a project's queue and then waits, and does not re-pick a project until new work arrives.",
+          "verdict": "pass",
+          "note": "Audit area 2, row 1, states one runnable step per pass, next queued task on the next pass, idling when nothing is runnable, and no advance for a finished project."
+        },
+        {
+          "requirement": "AC-8: a reader can confirm that while paused no new work starts and that resuming lets new work start again.",
+          "verdict": "pass",
+          "note": "Audit area 2, row 2, states the durable pause shared by entry points, no task started on a paused pass, and one started after clearing the pause."
+        },
+        {
+          "requirement": "AC-9: a reader can confirm held paid model work states the policy, the time the cheap window closes and how to override it.",
+          "verdict": "pass",
+          "note": "Audit area 2, row 3, states the model and peak windows, the closing moment and remaining time, and the override, plus the peak status view."
+        },
+        {
+          "requirement": "AC-10: a reader can confirm work the engine cannot place is held back awaiting a decision and the project's state says so.",
+          "verdict": "pass",
+          "note": "Audit area 2, row 5, states the blocked record with its reason, retention in the blocked set, and reporting as blocked by the project state."
+        },
+        {
+          "requirement": "AC-11: a reader can confirm the engine requests one answer, sends role and conversation, accepts a single text reply and works from it without requiring tools.",
+          "verdict": "pass",
+          "note": "Audit area 3, row 1, states the role-tagged ordered conversation, a single reply consumed as text, and tool calls optional and never required."
+        },
+        {
+          "requirement": "AC-12: a reader can confirm a deployment chooses where the model is reached and with which credentials, and that an outside driver can serve a run at no paid budget.",
+          "verdict": "pass",
+          "note": "Audit area 3, row 2, states endpoint/credential configuration and the file-bridge path where the engine writes the request and waits for an externally supplied answer without provider credential or paid call."
+        },
+        {
+          "requirement": "AC-13: a reader can confirm no connection, a refused or failed response, an unreadable response and an empty answer are each re-asked before giving up, and that giving up ends the run as an infrastructure interruption handed to the controlling agent with no fault on the task and the stop point recorded.",
+          "verdict": "pass",
+          "note": "Audit area 3, row 3, states each of the four cases is retried, that exhaustion stops the run with a model failure recorded as infrastructure, the state and transcript up to the stop kept, and the failure handed to the controlling agent rather than recorded as a code fault."
+        },
+        {
+          "requirement": "AC-14: a reader can confirm the run record carries the number of model calls and the provider-reported tokens including the cache share.",
+          "verdict": "pass",
+          "note": "Audit area 3, row 4, states model-call count, input and output tokens, and cache hit and miss tokens in the run record, the durable event and the report."
+        },
+        {
+          "requirement": "AC-15: a reader can confirm nothing is published while any task of the release is not accepted and nothing is published before the whole change set is audited.",
+          "verdict": "pass",
+          "note": "Audit area 4, row 1, states advance only after every active task is done and accepted, then a whole-change-set audit, and no publication without the audit."
+        },
+        {
+          "requirement": "AC-16: a reader can confirm fixes advance patch, new behaviour advances minor, a major release starts the first major line and opens a new one afterwards, and a pre-1.0 compatibility break still advances minor.",
+          "verdict": "pass",
+          "note": "Audit area 4, row 2, states the computation from release history and change description, patch/minor advancement, the first major line and later major lines, and the pre-first-release breaking change carried as minor."
+        },
+        {
+          "requirement": "AC-17: a reader can confirm a published version never moves and a post-release change is a new version.",
+          "verdict": "pass",
+          "note": "Audit area 4, row 3, states history is read from published tags and the change description so a later change computes a new version, an existing tag is not reused for a different change, and a published tag stays where it is."
+        },
+        {
+          "requirement": "AC-18: a reader can confirm a critical or major finding sends the change set back through the owner of the affected stage instead of stopping the train, that a failing audit without a blocking finding still publishes with its findings kept, that the published version is the one the publication names, and that no version is chosen, assigned, promised or rewritten by person or agent.",
+          "verdict": "pass",
+          "note": "Audit area 4, row 4, states only critical or major findings block and are routed to the owning channel, a failing audit without a blocking finding publishes with findings kept in the audit report, the report names the version, and the runtime computes it without person or agent assignment or promise."
+        },
+        {
+          "requirement": "AC-19: a reviewer can confirm area by area that delivered and announced behaviour are the same, every difference is closed in favour of the announcement or reported as a finding naming its area, and no announced behaviour was removed or weakened.",
+          "verdict": "pass",
+          "note": "`docs/engine-behaviour-audit.md` gives a result summary for all four areas, a per-behaviour table per area with evidence, the single closed difference named under area 2, and an explicit closing statement that nothing announced was removed or weakened and no finding is left open; `docs/engine-behaviour.md` links to it without altering any announced behaviour."
+        },
+        {
+          "requirement": "The change is one coherent change that includes every file the task needs and excludes unrelated, temporary, debug or generated files.",
+          "verdict": "pass",
+          "note": "The attributed diff adds the audit, updates the specification's cross-reference, adds the retry scheduling to the daemon and updates the corresponding checks in the attributed test files; the only uncommitted files are the runtime's own task record, QA report and transcript under `docs/program`, which are runtime artifacts, not product files."
+        },
+        {
+          "requirement": "Documentation is text and is not guarded by tests.",
+          "verdict": "pass",
+          "note": "The new and changed documentation is judged by reading only; the audit names behavioural checks as evidence rather than adding a check that reads a documentation file."
+        },
+        {
+          "requirement": "No removed or weakened test without an allowed justification.",
+          "verdict": "pass",
+          "note": "No test removal was detected and no justification was needed; the test changes accompany the additional retry-recording behaviour."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261129180758_release-audit-how-a-task-run-starts-stop.review.md"
+    },
+    "acceptance": {
+      "status": "accepted",
+      "actor": "auto",
+      "at": "2026-11-29T19:48:23+00:00",
+      "notes": ""
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
+    }
   },
   "request": ""
 }
