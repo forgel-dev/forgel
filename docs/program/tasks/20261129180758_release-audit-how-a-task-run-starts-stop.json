@@ -161,10 +161,659 @@
     }
   ],
   "language": "",
-  "status": "running",
+  "status": "done",
   "created_at": "2026-11-29T18:07:58+00:00",
   "started_at": "2026-11-29T19:22:31+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-11-29T19:42:28+00:00",
+  "result": {
+    "summary": "Delivered the release audit of the four admitted behaviour areas against what the release announces.\n\n**Audit record.** Added `docs/engine-behaviour-audit.md`, reachable from `docs/engine-behaviour.md`. It states the scope, how the audit was made, and a result per area with the announced behaviour, whether it is delivered, and the evidence that exercises it. It reads the release's `CHANGELOG.md` account and `docs/engine-behaviour.md` against the engine's task-run, unattended-run, model and release-advance behaviour. Result: areas 1, 3 and 4 are delivered as announced; area 2 had one difference, which was closed. No announced behaviour was removed or weakened and no finding is left open.\n\n**Closed difference (area 2, failed-task retry schedule).** The engine already had delayed-retry storage and a configured task backoff ladder, but a retried failure never recorded a next attempt, so the announced increasing-wait schedule was not delivered. A retry decision now records the next attempt from the task's configured ladder (`src/forgel/daemon.py`); each later attempt moves one rung further and the moment is readable in the task record and reported by the project state. A manual retry still starts immediately and clears the wait.\n\n**Evidence added.** New checks pin the behaviours the audit relies on where coverage was missing: the increasing retry wait and readable retry time; pause/resume and queue draining until empty; a failed hold awaiting a decision and its project state; the one-answer text request with role and conversation and no tool requirement; the retried refused response; the external driver path with no provider credential; the run cost (calls, provider tokens, cache hit/miss); the run record carrying that cost; and a published tag never moving while a later change gets a new version.\n\n**Verification.** `python3 -m unittest discover -s tests` — 888 tests, OK.",
+    "files_changed": [
+      "docs/engine-behaviour-audit.md",
+      "docs/engine-behaviour.md",
+      "src/forgel/daemon.py",
+      "tests/test_coding_agent.py",
+      "tests/test_daemon.py",
+      "tests/test_model.py",
+      "tests/test_release_train.py",
+      "tests/test_tasks.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "docs/program",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^## ",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases",
+          "docs/program/tasks",
+          "docs/program/requests",
+          "docs/program/escalations"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rl",
+          "20261129180758",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "src/forgel/tasks.py",
+          "src/forgel/controller.py",
+          "src/forgel/daemon.py",
+          "src/forgel/model.py",
+          "src/forgel/release_train.py",
+          "src/forgel/coding_agent.py",
+          "src/forgel/runtime_model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class \\|def test_",
+          "tests/test_tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class \\|def test_",
+          "tests/test_controller.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_model.py",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def \\|STATUS\\|status",
+          "src/forgel/tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def \\|peak\\|pause\\|blocked\\|retry\\|dormant\\|next_at",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def \\|class \\|retry\\|empty\\|cost\\|usage\\|cached",
+          "src/forgel/model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "cached_input\\|cache_hit_tokens\\|model_calls\\|input_tokens\\|usage",
+          "src/forgel/coding_agent.py",
+          "src/forgel/state.py",
+          "src/forgel/documents.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def \\|PUBLISH\\|accepted\\|audit",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "status_history\\|history\\|previous_status\\|state_history\\|transitions",
+          "src/forgel/tasks.py",
+          "src/forgel/daemon.py",
+          "src/forgel/coding_agent.py",
+          "src/forgel/state.py",
+          "src/forgel/ledger.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "attempt_history\\|\"state\"\\|state.md",
+          "src/forgel/coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "## Findings\\|finding",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "engine-behaviour",
+          "docs",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/agent/20261129180758_release-audit-how-a-task-run-starts-stop.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-c",
+          "step",
+          "docs/program/agent/20261129180758_release-audit-how-a-task-run-starts-stop.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "append_event(",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "status=\\\"review\\\"\\|status=\\\"blocked\\\"\\|status=\\\"done\\\"",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def resume\\|resume_task\\|task_resume\\|\"resume\"",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "cancelled",
+          "src/forgel/specs.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "task_retry\\|task_restart\\|task_resume\\|def task_",
+          "src/forgel/runtime_ops.py",
+          "src/forgel/agent.py",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "resume",
+          "docs/program/commands.md",
+          "docs/program/decisions.md",
+          "src/forgel/runtime_ops.py",
+          "src/forgel/control.py",
+          "src/forgel/control_flow.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "resume",
+          "README.md",
+          "docs",
+          "src/forgel/agent.py",
+          "src/forgel/prompts.py",
+          "src/forgel/runtime_model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "release_class",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "mark_cancelled\\|accept_task\\|await_acceptance",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def task_command\\|def task(\\|def render_task\\|\"result\"\\|acceptance\\|events(",
+          "src/forgel/client_cli.py",
+          "src/forgel/render.py",
+          "src/forgel/console.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "peak_defer\\|peak_override\\|peak_policy\\|peak_next_off",
+          "src/forgel/locales"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Bridge\\|bridge",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Bridge\\|bridge",
+          "tests/test_model.py",
+          "tests/test_peak.py",
+          "tests/test_controller.py",
+          "tests/test_daemon.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "UsageCounter\\|cache_hit_tokens\\|prompt_cache\\|cache_tokens",
+          "tests/test_model.py",
+          "tests/test_coding_agent.py",
+          "tests/test_tokens.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rnI",
+          "UsageCounter\\|cache_hit_tokens\\|cache_tokens\\|prompt_cache_hit",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ModelMessage(",
+          "src/forgel/coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ModelMessage(",
+          "src/forgel/controller.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "task_qa\\|task_review\\|task_accept",
+          "src/forgel/config.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "retry_after",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "next_at\\|backoff\\|retry_moment\\|retry_times\\|waiting_pending",
+          "src/forgel/daemon.py",
+          "src/forgel/tasks.py",
+          "src/forgel/controller.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "retry\\|attempts\\|wait",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "backoff\\|retry_after\\|retries\\|schedule\\|every attempt\\|wait longer",
+          "src/forgel/agent.py",
+          "src/forgel/controller.py",
+          "src/forgel/prompts.py",
+          "src/forgel/coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ModelError\\|infrastructure\\|infra",
+          "src/forgel/coding_agent.py",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def task_action\\|TASK_ACTIONS\\|retry",
+          "src/forgel/controller.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "retry\\|backoff\\|RELEASE_RETRY\\|PUSH_RETRY",
+          "src/forgel/config.py",
+          "src/forgel/limits.py",
+          "src/forgel/daemon_config.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "retry_backoff\\|TASK_RETRY_BACKOFF",
+          "src",
+          "tests",
+          "docs",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model",
+          "tests.test_daemon"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_a_published_version_never_moves"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_a_published_version_never_moves"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ModelError\\|infrastructure\\|model call failed",
+          "tests/test_coding_agent.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model",
+          "tests.test_coding_agent.CodingAgentTest.test_a_run_record_carries_calls_tokens_and_cache_share"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon.DaemonTest.test_a_paused_engine_starts_no_new_work",
+          "tests.test_daemon.DaemonTest.test_the_engine_takes_the_next_queued_task_until_the_queue_is_empty"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_\\|task_accept\\|await_acceptance\\|acceptance",
+          "tests/test_task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tasks",
+          "tests.test_model",
+          "tests.test_daemon"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "TASK_QA\\|TASK_REVIEW\\|task_qa\\|task_review",
+          "README.md",
+          "docs",
+          "src/forgel/templates/env.local.example"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "state.md\\|unlink\\|restart",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "[agent] 20261129193914_inspect-and-finish: context handoff to session 2 (~8263/3072 tokens)\n[agent] 20261129193921_record-the-handoff: context handoff to session 2 (~4504/3072 tokens)\n[agent] 20261129193921_record-the-handoff: context handoff to session 3 (~8779/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10385 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The four areas are audited against the release's own account in CHANGELOG.md and the agreed behaviour in docs/engine-behaviour.md; where those leave a detail open, the engine's current behaviour stands and is recorded as such.",
+      "The release's wording and the engine's recorded wording denote the same things: waiting is the engine's pending, accepted is a task carrying the accepted decision, held back is the engine's blocked, and resume is the retry of recorded work (the specification and run state are kept so the next attempt continues from where it stopped).",
+      "The announced completion pipeline is audited under the runtime's documented configuration, where the task's own checks and the independent review are enabled; the switches that disable them are outside the announced behaviour.",
+      "A failed task's retry schedule is the schedule of the retry the controlling agent decides: the ladder is applied when that decision requeues the task, while an explicit manual retry stays immediate and clears the recorded wait.",
+      "The audit's evidence is the project's own checks, including the checks added in this change where a delivered behaviour had no coverage; no test reads a documentation file."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 121,
+      "estimated_input_tokens": 18286919,
+      "provider_input_tokens": 22025676,
+      "provider_output_tokens": 68106,
+      "cache_hit_tokens": 21806848,
+      "cache_miss_tokens": 218828,
+      "estimated_tokens": 219666,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "0c556be7c3ecfb5cb662f5edc861e9a65c6c7c41",
+      "head": "c66ffbffd7799e2298855492c0389174dabcfeba",
+      "commit": "c66ffbffd7799e2298855492c0389174dabcfeba",
+      "commits": [
+        "c66ffbffd7799e2298855492c0389174dabcfeba"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261129180758_release-audit-how-a-task-run-starts-stop.md"
+  },
   "request": ""
 }
