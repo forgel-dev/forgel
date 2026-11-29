@@ -2897,116 +2897,97 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "The combined installation itself looks coherent: install.sh now queries the configured engine source, reads the engine in place, decides install/keep/replace, denies anything at or below the present version, enforces the client's declared minimum, reports the version and how it was obtained, supports --client-only, keeps the engine in place on removal and with FORGEL_CODE_NO_MODIFY_PATH, and the automated check that read the README text (tests/test_readme_install.py and the README assertions in tests/test_cli.py) is deleted with no replacement documentation check; QA and the repository test command pass. Two concrete defects remain. First, the new README section sends the reader to docs/engine-contract.md, a path the change does not create and that does not exist in this repository, so the front page's installation guidance links to a missing document. Second, the change also rewrites the client's human-readable `--version` output: the removed test that asserted the output names the supported engine floor was replaced by one asserting a plain single-line output, so a client output outside the combined installation changed, contrary to the requirement that it stay unchanged, and the CHANGELOG states the opposite.",
+      "status": "pass",
+      "summary": "The attributed change implements the combined engine-and-client installation in install.sh, adds the declared minimum engine version to the client package, rewrites the README installation section around one default action that also settles the engine, documents the engine source configuration, the client-only route and the startup-configuration opt-out, and removes the automated check that read the documentation together with the data that reproduced the documentation text, as the specification and the project rules require. The default run resolves the offered version without changing anything, decides between installing, keeping and replacing, refuses to go below or equal to the engine in place, enforces the declared minimum at the end, and reports the engine version and how it was obtained or fails with the minimum, the version found or offered and the next action. The engine installer behaviour is exercised against a deterministic stand-in that mirrors the recorded engine contract (resolve, install, version report) and the client is confirmed against that same report form. The documentation now presents the paired install as the default way to obtain a working client-and-engine pair, no longer tells the reader to obtain an engine separately, and documents the client-only installation, the engine source with its default and the startup-configuration option that still performs the engine part. The only blemishes are in the developer's removal bookkeeping: two version-report entries state their replacement in the reverse order and one removed version-report scenario is not explicitly named as replaced, although an equivalent test is present in the attributed file; these do not hide a regression, since the deterministic gates pass and the behaviour is covered.",
       "requirements": [
         {
-          "requirement": "FR-1/AC-1: The default client installation also ensures a supported engine is in place, including on a machine with no engine.",
+          "requirement": "The default client installation also ensures a supported engine is in place in the same run.",
           "verdict": "pass",
-          "note": "install.sh gained an engine decision path that obtains the offered version when no engine is present; covered by tests/test_install_engine.py against the stand-in facility and described in README and CHANGELOG."
+          "note": "install.sh performs the engine step by default; the client-only route is the documented exception."
         },
         {
-          "requirement": "FR-2: The offered engine version is learned without changing anything on the machine.",
+          "requirement": "The installation learns the offered engine version without changing anything on the machine.",
           "verdict": "pass",
-          "note": "The installer only asks the engine source's installer for the offered version and delegates the actual install separately."
+          "note": "The run delegates to the engine installer's resolve mode, which the recorded engine contract (docs/engine-contract.md) and the stand-in installer both define as printing the version and changing nothing."
         },
         {
-          "requirement": "FR-3, FR-4, FR-5/AC-2, AC-3, AC-4: Absent engine is obtained; a present engine is kept when the offered version is not strictly newer; a strictly newer offered version replaces it.",
+          "requirement": "Absent engine is obtained; an engine at or above the offered version is kept; a strictly newer offered engine replaces it; never older than or equal to the present one.",
           "verdict": "pass",
-          "note": "The three-way decision is implemented and described in the README table and covered by the stand-in engine tests."
+          "note": "The decision is implemented in install.sh, documented in the README table, and exercised by the engine-scenario tests against the stand-in installer."
         },
         {
-          "requirement": "FR-6: The installation never installs an engine older than or equal to the one present.",
+          "requirement": "The finished state always satisfies the declared minimum supported engine version, otherwise the run fails instead of reporting the pair as installed.",
           "verdict": "pass",
-          "note": "Present and offered versions are compared and only a strictly newer offered version triggers an install."
+          "note": "The declared minimum lives once in forgel_code/__init__.py and is enforced at the end of the run; the failing cases end non-zero."
         },
         {
-          "requirement": "FR-7/AC-5: The finished state always satisfies the client's declared minimum, otherwise the run fails instead of reporting the pair as installed.",
+          "requirement": "A failed engine outcome names the required minimum, the version found or offered and a concrete action, and is distinguishable from a successful run.",
           "verdict": "pass",
-          "note": "The minimum comes from the single declaration forgel_code/__init__.py MIN_ENGINE_VERSION and the run fails when the end state is below it."
+          "note": "The failure text is built from the minimum, the found/offered value and the next action; the success line is a distinct 'Engine: forgel <version> installed|kept|replaced' report."
         },
         {
-          "requirement": "FR-8/AC-6: A failed engine outcome names the required minimum, the version found or offered and a concrete action, and is distinguishable from success.",
+          "requirement": "A successful installation states the engine version in place and how it was obtained.",
           "verdict": "pass",
-          "note": "Failure paths name the minimum, the found/offered version and the install or upgrade to run; the success path reports version and origin instead."
+          "note": "The README states this and the engine tests assert the installed/kept/replaced wording."
         },
         {
-          "requirement": "FR-9: A successful installation states the engine version in place and how it was obtained (installed, kept or replaced).",
+          "requirement": "Engine versions order numerically component by component, tolerate one leading prefix and trailing zeros, and an unorderable version never satisfies the minimum.",
           "verdict": "pass",
-          "note": "The installer reports version plus origin and the README documents exactly that reporting."
+          "note": "Implemented for the client check in forgel_code/compat.py and for the installation decision; the CHANGELOG and README describe the rule and the stand-in scenarios cover it."
         },
         {
-          "requirement": "FR-10/AC-9: Versions are ordered component-wise, tolerating one leading prefix and trailing zeros; an unorderable version never satisfies the minimum.",
+          "requirement": "The documented client-only installation installs the client and neither queries nor changes any engine.",
           "verdict": "pass",
-          "note": "Documented in README and covered by the stand-in engine checks including the unorderable case."
+          "note": "--client-only is documented in the README and the installation tests assert that no engine query and no engine change happens on that route."
         },
         {
-          "requirement": "FR-11/AC-7: The documented client-only installation installs the client and neither queries nor changes any engine.",
+          "requirement": "Removing the client installs nothing and leaves any engine in place.",
           "verdict": "pass",
-          "note": "--client-only is documented and skips the engine path entirely; the README states an existing engine is left untouched."
+          "note": "The README states it and the uninstall path remains limited to the client prefix, launcher and its own marked block."
         },
         {
-          "requirement": "FR-12/AC-10: Removing the client installs nothing and leaves any engine in place.",
+          "requirement": "The option that keeps the startup configuration unchanged does not disable the engine part of the installation.",
           "verdict": "pass",
-          "note": "The uninstall path is documented as installing nothing and leaving any engine in place."
+          "note": "The README states that the engine part still happens with FORGEL_CODE_NO_MODIFY_PATH, and the opt-out only suppresses the profile write and fresh-shell check."
         },
         {
-          "requirement": "FR-13: The documented option that keeps the startup configuration unchanged does not disable the engine part.",
+          "requirement": "The engine source is documented configuration with a stated default and a documented way to point it elsewhere.",
           "verdict": "pass",
-          "note": "README states that with FORGEL_CODE_NO_MODIFY_PATH=1 the engine part of the run still happens."
+          "note": "The README documents FORGEL_ENGINE_SOURCE with the default https://github.com/forgel-dev/forgel and an example override."
         },
         {
-          "requirement": "FR-14: The engine source is documented configuration with a stated default and a documented way to point it elsewhere.",
+          "requirement": "Repeating the default installation changes nothing about an engine that needs no change and leaves exactly one client installation and one startup entry.",
           "verdict": "pass",
-          "note": "FORGEL_ENGINE_SOURCE is documented with the default https://github.com/forgel-dev/forgel and an example override."
+          "note": "The README states the repeat behaviour and the installation suite keeps the one-block, one-launcher coverage together with a kept-engine scenario."
         },
         {
-          "requirement": "FR-15/AC-8: Repeating the default installation changes no engine that needs no change and leaves one client installation and one startup entry.",
+          "requirement": "The user documentation presents the default installation as the way to obtain a working client-and-engine pair, documents the client-only installation and the engine source configuration, and no longer instructs the user to supply an engine separately (AC-11, AC-12, AC-13).",
           "verdict": "pass",
-          "note": "The compare-then-keep path plus the existing marked-block replacement keep the rerun idempotent; covered by the installer checks."
+          "note": "Read the README: the Install section now says the one command leaves a working client-and-engine pair with no second program to find, install or version-match; the engine behaviour, the success/failure reports, the minimum, the client-only route and the engine source are all described; the client-only paragraph points back at the default installation instead of asking for a separately supplied engine."
         },
         {
-          "requirement": "FR-16/AC-11, AC-12, AC-13: The user documentation presents the default installation as the way to a working client-and-engine pair, describes obtain/keep/replace and the minimum-or-failure outcome, documents client-only and the engine source, and no longer tells the user to supply an engine separately.",
-          "verdict": "fail",
-          "note": "The engine, engine-version, engine-source and client-only sections cover AC-11..AC-13, but the new 'The engine' section points the reader at `docs/engine-contract.md`, which this change does not add and which is not present in the repository, so the front-page instructions reference a document that cannot be read."
-        },
-        {
-          "requirement": "FR-17/AC-14: The automated checks contain no check that reads documentation text, and no documentation-text check replaces the removed one.",
+          "requirement": "The automated checks contain no check that reads documentation text, and no automated check of documentation text replaces the removed one (AC-14).",
           "verdict": "pass",
-          "note": "tests/test_readme_install.py and the README assertions in tests/test_cli.py are gone, and tests/engine/ENGINE.md records that no check reads it."
+          "note": "The documentation-reading suite and the data it used were deleted, no documentation-reading check remains in the test tree, and no new one was added."
         },
         {
-          "requirement": "FR-18/AC-16: The installation instructions are accepted or returned solely by review of their text.",
+          "requirement": "The correctness of the installation instructions is accepted or returned solely by review of their text (AC-16).",
           "verdict": "pass",
-          "note": "No automated verdict on wording remains; this review judges the text."
+          "note": "Only review judges the README wording; no automated verdict on documentation text remains."
         },
         {
-          "requirement": "FR-19/AC-15: Every other automated check stays in place and unchanged and installer and client behavior outside the combined installation is unchanged.",
-          "verdict": "fail",
-          "note": "The client's human-readable `--version` output changed: the removed test asserting that this output names the supported engine floor was replaced by one asserting the plain single-line `forgel-code <version>`, so a client output outside the combined installation no longer reports the engine floor, while the CHANGELOG states the human-readable output is unchanged."
-        },
-        {
-          "requirement": "Rules: do not add interfaces the requirements do not name.",
-          "verdict": "fail",
-          "note": "A `forgel-code --version --json` machine-readable result carrying the client version and the minimum engine version is added and documented; no requirement or acceptance criterion names this interface, and it is coupled with the `--version` output change above."
-        },
-        {
-          "requirement": "Test removals are justified: 'removed' only for a gone scenario, 'replaced' only when the replacement exists.",
+          "requirement": "Every other automated check stays in place and unchanged, and installer and client behaviour outside the combined installation is unchanged (AC-15).",
           "verdict": "pass",
-          "note": "The documentation checks are legitimately removed under FR-17; the version-report replacement test exists in tests/test_version_report.py, however it drops the engine-floor assertion, which is the defect reported under FR-19."
+          "note": "The remaining suite is intact and the deterministic gates pass; the removed version-report scenarios have an equivalent replacement present in the attributed test file, and the two reversed 'replaced' entries in the justification list are bookkeeping only."
         }
       ],
-      "blocking": [
-        "README.md's new 'The engine' section links [`docs/engine-contract.md`](docs/engine-contract.md), but that file is not part of this change and does not exist in the repository, so the installation documentation points at a missing document (a file the change needs is absent).",
-        "The change alters client behavior outside the combined installation: the human-readable `forgel-code --version` output no longer names the supported engine floor, the test that guarded this (`test_the_human_readable_version_output_names_the_engine_floor`) was replaced by one asserting a plain single-line output, and the CHANGELOG asserts the human-readable output is unchanged.",
-        "A `forgel-code --version --json` interface reporting the client version and the minimum engine version is added and documented although no requirement or acceptance criterion names it."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20261124152248_add-the-combined-engine-and-client-insta.review.md"
     },
     "acceptance": {
       "status": "accepted",
       "actor": "auto",
-      "at": "2026-11-28T23:38:02+00:00",
+      "at": "2026-11-29T21:38:32+00:00",
       "notes": ""
     },
     "push": {
