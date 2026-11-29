@@ -140,3 +140,15 @@ the release.
 - Where the release changed a stage, an owner, a gate or the release policy,
   the description presents the new arrangement and no longer presents the one
   it replaced.
+
+## [0.1.0] - 2026-11-29
+
+### Added
+
+- Add the engine's one-command installer with pre-install version resolution — Ship an installer for the engine that performs a per-user install into a private prefix, writes a `forgel` launcher on PATH through a marked profile block verified in a fresh login shell, is idempotent on re-run, supports uninstall, and prints the version it installed. Before installing, it reports the version provided by a configured target source or ref without changing anything, so another installer can compare against an installed engine and decide whether to install. Source, ref and interpreter configuration come from its environment.
+- Document the engine installer and version contract — The engine repository's README and CHANGELOG describe the one-command engine installer, the launcher and PATH behaviour, uninstall, the machine-readable version, and how the version a configured source or ref provides is obtained and compared.
+- Emit a machine-readable engine version — The `forgel` engine reports its version in a stable machine-readable form that an installer or a client can read and compare without parsing prose. This is the foundation for the version comparison and the startup check in later tasks.
+- Release audit: The main repository diff contains changes to `src/forgel/daemon.py` and `tests/t — Remove these changes from the release, or attach them to a task, specification, and review that justify and verify them.
+- Release audit: The release ships unreviewed changes to the engine's daemon, coding-agent, contr — The release ships unreviewed changes to the engine's daemon, coding-agent, controller, release-train and runtime-model behaviour — outside the install-and-version scope the release describes — so the way tasks are run, the daemon behaves, model calls are made and the release train advances can change without any specification, review or acceptance for this release.
+- Release audit: User-observable behaviour changes are delivered without a reviewed specification — User-observable behaviour changes are delivered without a reviewed specification or acceptance: how a task run is started, interrupted, resumed, retried and completed; how the engine behaves while running unattended; how it talks to the model; and how a release advances.
+- Release audit: How a task run starts, stops, resumes and is retried, how the engine behaves una — How a task run starts, stops, resumes and is retried, how the engine behaves unattended, how it talks to the model, and how a release advances all change for users, but those changes are only described in CHANGELOG and docs/engine-behaviour.md, not covered by a task whose acceptance reviews the implementation.

@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Make Forgel and Forgel Code install and run as one working pair: give the engine `forgel` its own installer, add a mode of the Forgel Code installer that installs both binaries together (offered by default in the README, idempotent — when the engine is already present it compares versions and installs only a strictly newer one), and introduce a declared minimum supported engine version for Forgel Code, checked at startup, so a missing or too-old engine produces a clear actionable message instead of `engine forgel: executable not found: forgel`.
 - Class: minor
-- Status: partial
+- Status: finalizing
 - Created: 2026-11-24T15:22:48+00:00
 - Plan: `20261124145600_make-forgel-and-forgel-code-install-and-`
 
