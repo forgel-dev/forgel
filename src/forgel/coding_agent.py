@@ -1849,6 +1849,16 @@ class CodingAgent:
                         )
                         terminal = True
                         break
+                current = tasks.get_task(layout, str(task["id"]))
+                if (
+                    current is not None
+                    and str(current.get("status") or "") == "cancelled"
+                ):
+                    status = "failed"
+                    failure_kind = "agent"
+                    summary = "task cancelled by the runtime"
+                    terminal = True
+                    break
                 estimated_input_tokens += budget.usage(messages, model)
                 log(f"[agent] {task['id']}: step {steps}: model call")
                 tool_calls: list[Any] = []

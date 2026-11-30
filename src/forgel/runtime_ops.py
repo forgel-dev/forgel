@@ -576,10 +576,20 @@ def _release_replan(
         "files": carry_files,
         "diff": "\n\n".join(item for item in diffs if item),
     }
-    if new_ids and carry_files:
-        tasks.update_task(
-            layout, new_ids[0], carry_over=carry_over
+    if new_ids:
+        old_repos = {
+            str(task.get("repo_id") or "") for task in old_tasks
+        }
+        target = next(
+            (
+                str(item["id"])
+                for item in new_tasks
+                if str(item.get("repo_id") or "") in old_repos
+            ),
+            new_ids[0],
         )
+        tasks.update_task(layout, target, carry_over=carry_over)
+    release = load_release(layout, str(release["id"])) or release
     release["tasks"] = new_ids
     release["plan_id"] = planned.plan_id
     release["status"] = "planned"

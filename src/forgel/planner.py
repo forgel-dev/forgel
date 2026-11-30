@@ -1109,6 +1109,17 @@ def plan_project(
             if review is not None
             else ""
         )
+        open_questions = [
+            str(item)
+            for spec in task_specs
+            for item in (spec.get("open_questions") or [])
+            if str(item).strip()
+        ]
+        if open_questions and not blockers:
+            blockers.append(
+                "needs the owner: " + "; ".join(open_questions[:5])
+            )
+            global_blocked = True
         if blockers or global_blocked or blocked_tasks:
             break
         if review is None or review.sufficient:
