@@ -19,10 +19,12 @@ from forgel.program_manifest import set_entries, write_program
 from forgel.projects import create_project
 from forgel.providers.github import GithubProvider
 from forgel.release_train import (
+    AUDIT_PROMPT,
     AUDIT_TOTAL_TIMEOUT,
     INITIAL_VERSION,
     UNRESOLVED_RELEASE_DETAIL,
     _audit_client,
+    _audit_observation,
     _publish_dirty_paths,
     _route_findings,
     attach_blocked_release,
@@ -2051,6 +2053,24 @@ class ReleaseTrainTest(unittest.TestCase):
             ["Unjustified test removal: deleted test"],
         )
         self.assertNotIn("failure", stored["result"])
+
+    def test_the_audit_sees_the_owner_statement(self) -> None:
+        release, _task = self._release()
+        requests = self.layout.artifact("docs/program/requests")
+        write_text(
+            requests / "20261101000000_request.md",
+            "# Feature\n\n## Owner Statement\n\nOWNER-AUDIT-MARKER\n",
+        )
+        items = release_tasks(self.layout, release)
+        observation = _audit_observation(
+            self.layout, self.project, release, items
+        )
+        self.assertIn("OWNER-AUDIT-MARKER", observation)
+        self.assertIn("owner_statement", observation)
+
+    def test_the_audit_prompt_compares_with_the_owner_statement(self) -> None:
+        self.assertIn("owner's original statement", AUDIT_PROMPT)
+        self.assertIn("requirement_gap even when", AUDIT_PROMPT)
 
     def test_release_control_files_do_not_block_publishing(self) -> None:
         release, _task = self._release()

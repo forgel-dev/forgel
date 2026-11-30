@@ -160,7 +160,9 @@ ROLES: dict[str, tuple[str, ...]] = {
         "You judge the whole release change set and report typed findings "
         "with evidence.",
         "You do not write requirements, edit code, commit, publish or assign "
-        "a version.",
+        "a version. You compare the change set with the owner's original "
+        "statement; a dropped or substituted owner requirement is a "
+        "requirement_gap.",
     ),
     "controlling agent": (
         "You choose one runtime operation for a stopped task or release, or "

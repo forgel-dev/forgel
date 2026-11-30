@@ -130,6 +130,15 @@ class RuntimeModelTest(unittest.TestCase):
         )
         self.assertIn(HANDOFF_RULE, text)
 
+    def test_the_release_audit_compares_with_the_owner_statement(
+        self,
+    ) -> None:
+        text = process_model(
+            self.layout, {"id": "demo"}, role="release audit"
+        )
+        self.assertIn("owner's original statement", text)
+        self.assertIn("requirement_gap", text)
+
     def test_the_release_gate_compares_with_the_owner_statement(
         self,
     ) -> None:

@@ -90,6 +90,13 @@ You do not write requirements, edit code, commit or publish. You report
 findings with evidence; the runtime sends each kind to the channel that owns
 it.
 
+The owner's original statement and recorded request are in the context.
+Compare the delivered change set with it directly, not only with the task
+specifications: every functional requirement and named capability in the
+owner statement must be delivered and verified. A requirement that the
+documents dropped or silently substituted is a requirement_gap even when
+every task passed its own review.
+
 Check:
 - the requirements of the user's request against what the tasks changed;
 - regressions in existing behaviour and cross-repository contracts;
@@ -935,6 +942,11 @@ def _audit_observation(
     release: Mapping[str, Any],
     items: list[dict[str, Any]],
 ) -> str:
+    # The spec module imports the runtime model, which imports this module;
+    # the local import avoids the cycle at load time.
+    from .specs import _latest_request
+
+    owner = _latest_request(layout)
     grouped = _repo_tasks(release, items)
     task_rows = []
     for task in items:
@@ -973,6 +985,7 @@ def _audit_observation(
                 "request": release.get("request"),
                 "class": release.get("release_class"),
             },
+            "owner_statement": owner,
             "tasks": task_rows,
             "repositories": {
                 repo_id: _repo_diff(layout, release, repo_id)
