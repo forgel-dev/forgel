@@ -1100,3 +1100,40 @@ class PlanCoverageTest(unittest.TestCase):
             self.assertTrue(coverage.exists())
         finally:
             planner_test.doCleanups()
+
+
+class ReviewMarkupTest(unittest.TestCase):
+    def test_the_review_recovers_from_tool_call_markup(self) -> None:
+        markup = (
+            '<｜｜DSML｜｜ calls>'
+            '<｜｜DSML｜｜ invoke name="context_page">'
+            '</｜｜DSML｜｜ invoke></｜｜DSML｜｜ calls>'
+        )
+        planner_test = PlannerTest('test_plan_creates_ordered_tasks')
+        planner_test.setUp()
+        try:
+            spec = _spec_for(PLAN["tasks"][0])
+            client = ScriptedModelClient(
+                [
+                    markup,
+                    json.dumps(
+                        {
+                            "sufficient": True,
+                            "findings": [],
+                            "coverage": [],
+                        }
+                    ),
+                ]
+            )
+            review = specs.review_release(
+                planner_test.layout,
+                "Bring the project to M1",
+                "Plan notes",
+                [spec],
+                client,
+                log=lambda _m: None,
+            )
+            self.assertTrue(review.sufficient)
+            self.assertGreaterEqual(len(client.requests), 2)
+        finally:
+            planner_test.doCleanups()

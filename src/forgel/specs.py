@@ -20,7 +20,7 @@ from .artifacts import write_text
 from .context_window import CONTEXT_ACTION, ContextWindow, Item
 from .instructions import instruction_context
 from .layout import ProjectLayout
-from .model_output import json_objects
+from .model_output import json_objects, looks_like_tool_markup
 from .model import (
     ModelClient,
     ModelError,
@@ -757,6 +757,16 @@ def write_task_spec(
                 f"{exc}; research: "
                 f"{', '.join(research_paths[-8:]) or 'none'}"
             ) from exc
+        if looks_like_tool_markup(raw):
+            messages.append(ModelMessage("assistant", raw.strip()))
+            messages.append(
+                ModelMessage(
+                    "user",
+                    "Return exactly one JSON object; do not use tool-call "
+                    "markup, XML or provider-specific function calls.",
+                )
+            )
+            continue
         objects = json_objects(raw)
         actions = [
             item
@@ -1102,6 +1112,18 @@ def review_release(
             )
         except ModelError as exc:
             raise SpecError(f"the release review failed: {exc}") from exc
+        if looks_like_tool_markup(raw):
+            messages.append(ModelMessage("assistant", raw.strip()))
+            messages.append(
+                ModelMessage(
+                    "user",
+                    "Return exactly one JSON object. To page the context "
+                    'answer only with {"action": "context_page", "key": ..., '
+                    '"page": ...}; do not use tool-call markup, XML or '
+                    "provider-specific function calls.",
+                )
+            )
+            continue
         objects = json_objects(raw)
         parsed = objects[-1] if objects else None
         if (
