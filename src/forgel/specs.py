@@ -267,6 +267,14 @@ Check the set as a whole:
    feature, one fix, one cohesive change. A plan that puts a multi-part
    request into one task is a finding: the planner must decompose it.
 
+Open questions: every open_question must be a product decision for the
+owner, phrased plainly with 2-4 concrete options and no internal terms. A
+research gap, a dependency or engine fact, an interface detail or an
+implementation choice is a finding (kind "open_question"): the writer must
+research it with list_files/read_file/search_files or web_search/web_fetch,
+then decide; it must never be asked of the owner. A behaviour the
+specification can decide is never an open question.
+
 Every finding must name the task index (use -1 for a set-level finding), the
 kind, and the concrete conflicting statements or missing outcome. Do not
 rewrite specifications. Do not report a defect you cannot point to in the
@@ -286,7 +294,7 @@ sufficient=true only when every owner requirement has such a row.
 Return exactly one JSON object:
 {"sufficient": true | false,
  "findings": [{"task": 0,
-               "kind": "contradiction | coverage | completeness | defect",
+               "kind": "contradiction | coverage | completeness | defect | open_question",
                "issue": "concrete conflicting statements or missing outcome"}],
  "coverage": [
    {"requirement": "owner requirement or capability",
