@@ -53,6 +53,7 @@ from .repo_tools import (
     RepoActionError,
     execute_repo_action,
 )
+from .web_tools import provider_for
 
 MAX_TASKS = 20
 DEFAULT_TASKS = 8
@@ -739,10 +740,13 @@ def plan_project(
             if str(item.get("action", "")) not in RESEARCH_ACTIONS
         ]
         observations: list[str] = []
+        research = provider_for(
+            settings, project_model_name(layout.control), model_client
+        )
         for action_data in actions:
             try:
                 observation = execute_repo_action(
-                    layout, repos, action_data
+                    layout, repos, action_data, research
                 )
             except RepoActionError as exc:
                 observation = f"error: {exc}"

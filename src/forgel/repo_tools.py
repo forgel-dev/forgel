@@ -10,10 +10,10 @@ from typing import Any, Mapping, Sequence
 from .layout import ProjectLayout
 from .web_tools import (
     MAX_SEARCH_RESULTS,
+    DuckDuckGoProvider,
+    ResearchProvider,
     WebError,
-    fetch_web,
     format_search,
-    search_web,
 )
 
 MAX_READ_CHARS = 200_000
@@ -150,33 +150,38 @@ def execute_repo_action(
     layout: ProjectLayout,
     repos: Sequence[Mapping[str, Any]],
     action: Mapping[str, Any],
+    research: ResearchProvider | None = None,
 ) -> str:
     """Run one read-only research action and return an observation."""
 
     kind = str(action.get("action"))
-    if kind == "web_search":
-        query = str(action.get("query") or "").strip()
-        if not query:
-            raise RepoActionError("web_search needs a query")
-        try:
-            limit = int(
-                action.get("limit") or MAX_SEARCH_RESULTS
-            )
-        except (TypeError, ValueError):
-            limit = MAX_SEARCH_RESULTS
-        try:
-            results = search_web(
-                query, limit=max(1, min(limit, MAX_SEARCH_RESULTS))
-            )
-        except WebError as exc:
-            return f"web search failed: {exc}"
-        return format_search(query, results)
-    if kind == "web_fetch":
+    if kind in {"web_search", "web_fetch"}:
+        provider: ResearchProvider = (
+            research or DuckDuckGoProvider()
+        )
+        if kind == "web_search":
+            query = str(action.get("query") or "").strip()
+            if not query:
+                raise RepoActionError("web_search needs a query")
+            try:
+                limit = int(
+                    action.get("limit") or MAX_SEARCH_RESULTS
+                )
+            except (TypeError, ValueError):
+                limit = MAX_SEARCH_RESULTS
+            try:
+                results = provider.search(
+                    query,
+                    limit=max(1, min(limit, MAX_SEARCH_RESULTS)),
+                )
+            except WebError as exc:
+                return f"web search failed: {exc}"
+            return format_search(query, results)
         url = str(action.get("url") or "").strip()
         if not url:
             raise RepoActionError("web_fetch needs a url")
         try:
-            return fetch_web(url)
+            return provider.fetch(url)
         except WebError as exc:
             return f"web fetch failed: {exc}"
     repo = _repo(layout, repos, action)

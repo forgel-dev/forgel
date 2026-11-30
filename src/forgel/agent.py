@@ -45,6 +45,7 @@ from .repo_tools import (
     RepoActionError,
     execute_repo_action,
 )
+from .web_tools import provider_for
 from .model_output import json_objects, looks_like_tool_markup
 from .model import (
     ModelClient,
@@ -1421,6 +1422,11 @@ class ProjectAgent:
                             layout,
                             repos,
                             {"action": str(data["action"]), **args},
+                            provider_for(
+                                self.settings,
+                                project_model_name(layout.control),
+                                self.client,
+                            ),
                         )
                     except RepoActionError as exc:
                         observation = f"error: {exc}"

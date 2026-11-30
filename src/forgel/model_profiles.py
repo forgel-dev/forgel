@@ -28,6 +28,9 @@ class ModelProfile:
     # Approximate USD per one million tokens; a project can override it.
     input_price: float = 0.0
     output_price: float = 0.0
+    # The research provider this model family offers natively; empty means
+    # the runtime's default research backend.
+    research: str = ""
 
     def matches(self, model: str) -> bool:
         name = model.strip().lower()
@@ -55,6 +58,7 @@ DEEPSEEK = ModelProfile(
     ),
     input_price=0.28,
     output_price=0.42,
+    research="deepseek",
 )
 
 GENERIC = ModelProfile(

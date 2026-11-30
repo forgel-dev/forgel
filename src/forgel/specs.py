@@ -29,6 +29,7 @@ from .model import (
 )
 from .program_manifest import entries as manifest_entries
 from .repo_tools import RESEARCH_ACTIONS, RepoActionError, execute_repo_action
+from .web_tools import provider_for
 from .runtime_model import (
     IMPLEMENTATION_FIELDS,
     IMPLEMENTATION_PATTERNS,
@@ -704,6 +705,7 @@ def write_task_spec(
             and _looks_like_spec(item)
         ]
         observations: list[str] = []
+        research = provider_for(settings, model, client)
         for data in actions:
             args = dict(data.get("action_args") or {})
             for key in ("path", "repo_id"):
@@ -714,6 +716,7 @@ def write_task_spec(
                     layout,
                     manifest_entries(layout),
                     {"action": str(data["action"]), **args},
+                    research,
                 )
             except RepoActionError as exc:
                 observation = f"error: {exc}"
