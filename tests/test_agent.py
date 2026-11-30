@@ -724,22 +724,40 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(result.args["goal"], "Bring it to M1")
         self.assertIsNone(result.task_id)
 
-    def test_an_unknown_action_falls_back_to_an_answer(self) -> None:
+    def test_an_unknown_action_is_corrected_before_an_answer(self) -> None:
         project = self._project("Actions", "A brief.")
-        response = {
+        unknown = {
             "kind": "action",
             "reply": "I cannot change secrets.",
             "action": "secret",
             "action_args": {},
         }
-        agent = ProjectAgent(
-            self.settings,
-            self.ledger,
-            ScriptedModelClient([json.dumps(response)]),
+        answer = {"kind": "answer", "reply": "I cannot change secrets."}
+        client = ScriptedModelClient(
+            [json.dumps(unknown), json.dumps(answer)]
         )
+        agent = ProjectAgent(self.settings, self.ledger, client)
         result = agent.handle(project, "set the key", "@tester")
         self.assertEqual(result.kind, "answer")
         self.assertEqual(result.action, "")
+        self.assertGreaterEqual(len(client.requests), 3)
+        self.assertIn("concrete action", client.requests[-1][-1].content)
+
+    def test_a_bare_action_is_corrected_not_run(self) -> None:
+        project = self._project("Actions", "A brief.")
+        bare = {"kind": "action", "reply": "I will replan now."}
+        real = {
+            "kind": "action",
+            "reply": "",
+            "action": "status",
+            "action_args": {},
+        }
+        client = ScriptedModelClient([json.dumps(bare), json.dumps(real)])
+        agent = ProjectAgent(self.settings, self.ledger, client)
+        result = agent.handle(project, "replan the release", "@tester")
+        self.assertEqual(result.kind, "action")
+        self.assertEqual(result.action, "status")
+        self.assertIn("concrete action", client.requests[-1][-1].content)
 
     def test_non_json_answer_falls_back_to_text(self) -> None:
         project = self._project("Alpha", "An alpha brief.")

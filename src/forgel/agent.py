@@ -985,7 +985,6 @@ def parse_answer(raw: str) -> dict[str, Any]:
     if not isinstance(action_args, dict):
         action_args = {}
     if kind == "action" and action not in AGENT_ACTIONS:
-        kind = "answer"
         action = ""
         action_args = {}
     actions: list[dict[str, Any]] = []
@@ -1009,7 +1008,7 @@ def parse_answer(raw: str) -> dict[str, Any]:
             {"action": action, "action_args": action_args}
         )
     if kind == "actions" and not actions:
-        kind = "answer"
+        kind = "actions"
     reply = data.get("reply")
     if not isinstance(reply, str) or not reply.strip():
         reply = ""
@@ -1504,6 +1503,7 @@ class ProjectAgent:
         raw = ""
         answer: dict[str, Any] | None = None
         returned = False
+        returned_action = False
         while True:
             try:
                 raw = self.client.complete(messages, model=model)
@@ -1630,6 +1630,29 @@ class ProjectAgent:
                         + ". Fill those fields from the project context. If a "
                         "task or a stopped release already carries this work, "
                         "use its action instead of a new change request.",
+                    )
+                )
+                continue
+            if (
+                candidate["kind"] in {"action", "actions"}
+                and not candidate.get("actions")
+            ):
+                if returned_action:
+                    return AgentResult(
+                        text=(
+                            "The agent did not return an executable action."
+                        ),
+                        kind="error",
+                    )
+                returned_action = True
+                messages.append(ModelMessage("assistant", raw.strip()))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        "A bare action kind without a concrete action cannot "
+                        "be executed. Return a concrete action from the list, "
+                        "the one clarification batch under \"questions\", or "
+                        "an answer in \"reply\".",
                     )
                 )
                 continue
