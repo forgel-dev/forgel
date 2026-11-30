@@ -770,7 +770,10 @@ def plan_project(
         ModelMessage("system", _system_prompt(max_tasks)),
         ModelMessage(
             "user",
-            f"Milestone goal:\n{goal}\n\n"
+            f"Milestone goal (a summary; the real conversation below is the "
+            f"source of truth):\n{goal}\n\n"
+            f"Real conversation history:\n"
+            f"{specs._latest_conversation(layout) or '(no conversation)'}\n\n"
             f"{intent_note}" + _context(layout, project, ledger),
         ),
     ]
@@ -1085,18 +1088,29 @@ def plan_project(
                 log(f"[plan] {project['id']}: task blocked: {exc}")
                 continue
             task_specs.append(spec)
-        if blockers or global_blocked or blocked_tasks:
+        try:
+            review = _spec_call(
+                specs.review_release,
+                layout,
+                goal,
+                notes,
+                task_specs,
+                model_client,
+                log,
+            )
+        except Exception as exc:  # noqa: BLE001 - the plan stays blocked
             review = None
-            break
-        review = _spec_call(
-            specs.review_release,
-            layout,
-            goal,
-            notes,
-            task_specs,
-            model_client,
-            log,
+            blockers.append(
+                f"the release requirements review failed: {exc}"
+            )
+            global_blocked = True
+        coverage_artifact = (
+            _write_coverage(layout, release_id, goal, review)
+            if review is not None
+            else ""
         )
+        if blockers or global_blocked or blocked_tasks:
+            break
         if review is None or review.sufficient:
             break
         details = "; ".join(
