@@ -556,6 +556,17 @@ def _release_replan(
         release_class=str(release.get("release_class") or "minor"),
         log=log,
     )
+    if getattr(planned, "blocked", False):
+        release["status"] = "blocked"
+        release["detail"] = (
+            "replan blocked: "
+            + "; ".join(planned.blockers or ["the plan needs rework"])
+        )
+        save_release(layout, release)
+        return (
+            f"Release {release['id']} replan blocked: "
+            + "; ".join(planned.blockers or ["the plan needs rework"])
+        )
     new_tasks = [dict(item) for item in planned.tasks]
     new_ids = [str(item["id"]) for item in new_tasks if item.get("id")]
     carry_over = {

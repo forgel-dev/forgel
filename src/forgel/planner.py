@@ -893,11 +893,33 @@ def plan_project(
                 continue
             preview.append(dict(spec))
         if blockers or global_blocked:
-            notes = (
-                notes
-                + "\n\n## Release review\n\n"
-                + "Skipped: the plan has blocked tasks that need a decision."
+            try:
+                review = _spec_call(specs.review_release,
+                    layout, goal, notes, preview, model_client, log
+                )
+            except Exception as exc:  # noqa: BLE001 - the plan stays blocked
+                review = None
+                blockers.append(
+                    f"the release requirements review failed: {exc}"
+                )
+            coverage_artifact = (
+                _write_coverage(layout, release_id, goal, review)
+                if review is not None
+                else ""
             )
+            notes = notes + "\n\n## Release review\n\n" + (
+                review.to_markdown() if review is not None
+                else "The review could not run; the plan stays blocked."
+            )
+            if review is not None and not review.sufficient:
+                details = "; ".join(
+                    f"task {item.get('task')} [{item.get('kind')}]: "
+                    f"{item.get('issue')}"
+                    for item in review.findings
+                ) or "no findings"
+                blockers.append(
+                    "the release requirements review found defects: " + details
+                )
             return PlanResult(
                 plan_id=plan_id,
                 goal=goal,
@@ -908,6 +930,8 @@ def plan_project(
                 dry_run=True,
                 blocked=True,
                 blockers=blockers,
+                coverage=list(review.coverage) if review is not None else [],
+                coverage_artifact=coverage_artifact,
             )
         review = _spec_call(specs.review_release,
             layout, goal, notes, preview, model_client, log
