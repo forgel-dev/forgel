@@ -1,0 +1,126 @@
+{
+  "id": "20261130212016_stream-a-live-interactive-session-from-t",
+  "title": "Stream a live interactive session from the engine",
+  "spec": "docs/program/specs/20261130212016_stream-a-live-interactive-session-from-t.md",
+  "summary": "The engine can serve one live session with the agent and emit its progress as a machine-readable event stream rather than a single final reply: assistant text as it is produced, tool calls with their arguments and results, file changes, and task and release state transitions. The client depends on this stream, so it comes first; without it no terminal client can show the agent's work while it answers.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Live session with an incremental answer",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Visible agent actions and their results",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "File changes and state transitions",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Ordering, attribution and isolation",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        8
+      ]
+    },
+    {
+      "title": "Terminal outcome and interruption",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Failure reported inside the session",
+      "requirements": [
+        12
+      ],
+      "acceptance": [
+        11
+      ]
+    },
+    {
+      "title": "Existing engine behaviour preserved",
+      "requirements": [
+        13,
+        14
+      ],
+      "acceptance": [
+        12,
+        13
+      ]
+    },
+    {
+      "title": "Long answers and action-heavy sessions",
+      "requirements": [
+        15
+      ],
+      "acceptance": [
+        14
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130205813_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [
+    {
+      "name": "The completion service the engine already uses",
+      "interface": "The live session does not call any model provider itself: it subscribes to the run that the engine already drives through its configured completion client (the same client every agent run in src/forgel/ uses today). The session code consumes what the run receives — assistant text deltas, tool calls with arguments, tool results, file changes and task/release state transitions — and re-emits them as stream events. For tests, the suite injects the repository's own deterministic completion double (the fake completion client already used by the runtime tests) instead of a network provider, so the emitted event sequence can be asserted without any new capability or credential.",
+      "docs": "Repository source: the engine's existing completion client in the src/forgel/ package, plus the deterministic completion double used by the runtime tests. No external documentation is required because this dependency is the engine's own already-wired component.",
+      "mode": "direct",
+      "evidence": "The specification itself states the contract: 'The agent run obtains the answer and the actions from the completion service already configured for the project; the live session reports what the run receives. No new capability is required beyond what the engine already uses.' The engine in src/forgel/ already performs agent runs through that configured completion client, and the repository's runtime tests already exercise runs through their injected deterministic completion double, so the live-session stream can be produced and asserted using the existing code path and the existing test fixture.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T21:20:16+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the release requirements review failed: the release review did not return a verdict; model objects: []; output: \n\n<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name=\"context_page\">\n</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ calls>",
+    "blocked_by": "decision"
+  }
+}

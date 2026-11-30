@@ -1,0 +1,95 @@
+{
+  "id": "20261130212016_gate-the-client-experience-end-to-end-in",
+  "title": "Gate the client experience end to end in a real terminal",
+  "spec": "docs/program/specs/20261130212016_gate-the-client-experience-end-to-end-in.md",
+  "summary": "The engine repository's environment check drives the installed client through a real terminal session and fails with a non-zero result when the interactive behaviour regresses: keyboard editing and history, streaming answers with formatted markup, visible actions and tool calls, and diff confirmation. Unit tests cannot stand in for this gate.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A gate driven by a real terminal session, not by piped lines",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Keyboard editing, input history and large requests",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Answer visible while produced and rendered as markup",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Visible actions and diffs confirmed inside the session",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Repeatable, honest and unattended verdict",
+      "requirements": [
+        3,
+        12,
+        13,
+        14
+      ],
+      "acceptance": [
+        3,
+        12,
+        13,
+        14
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130205813_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T21:20:16+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the release requirements review failed: the release review did not return a verdict; model objects: []; output: \n\n<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name=\"context_page\">\n</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ calls>",
+    "blocked_by": "decision"
+  }
+}

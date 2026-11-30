@@ -1,0 +1,110 @@
+{
+  "id": "20261130212016_render-the-conversation-live-with-markdo",
+  "title": "Render the conversation live with markdown and code highlighting",
+  "spec": "docs/program/specs/20261130212016_render-the-conversation-live-with-markdo.md",
+  "summary": "The session keeps a single non-linear screen: the conversation history, the current answer streamed as it arrives, and an input line with working state are visible at once, the user can keep typing and scrolling while the agent answers, and markdown structure is rendered as formatted text instead of raw symbols. This delivers the readable, live dialogue the goal requires.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "An answer shown as it becomes available",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Working while the answer arrives",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "History, current answer, work state and input on screen together",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Replies read as formatted text and as code",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Long content and an unavailable engine on the live view",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130205813_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [
+    {
+      "name": "Forgel engine",
+      "interface": "Use the engine provided by the project's sibling `main` application through its published streaming contract in `docs/engine-contract.md`: submit the session turn and consume partial answer events until completion. The client only renders the events; it does not call a model, read project files or run checks.",
+      "docs": "docs/engine-contract.md",
+      "mode": "direct",
+      "evidence": "The dependency's named contract is `docs/engine-contract.md`, which defines the engine's published way of serving work. The project repository list also identifies `main` as a sibling application repository in this project, so the engine is available locally rather than as an external provider.",
+      "stub": ""
+    },
+    {
+      "name": "The visible surface the session runs in",
+      "interface": "Use the process's local interactive terminal as the surface: take control of it for a single composed frame, query its current size, redraw on input, streamed output and resize, then restore the prior screen on exit. Tests drive the same local surface fixture with a fixed size and captured frames instead of a real TTY.",
+      "docs": "—",
+      "mode": "direct",
+      "evidence": "The dependency record lists no external documentation (`—`); the surface is local to the running process. Its required operations—taking control, learning the size, drawing one composed frame and yielding the screen back—are the terminal's local operations, and the repository's tests supply the in-memory surface fixture for deterministic frames.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T21:20:16+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the release requirements review failed: the release review did not return a verdict; model objects: []; output: \n\n<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name=\"context_page\">\n</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ calls>",
+    "blocked_by": "decision"
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "id": "20261130212016_show-the-agent-s-actions-and-tool-calls-",
+  "title": "Show the agent's actions and tool calls in the session",
+  "spec": "docs/program/specs/20261130212016_show-the-agent-s-actions-and-tool-calls-.md",
+  "summary": "While the agent works, the session lists every action and tool call it performs in order, with its state and outcome, so the user sees what is being done rather than only the final text. This makes the agent's behaviour observable inside the client.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Ordered action entries with their target, grouped by answer",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Live state and outcome of each action",
+      "requirements": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Coexistence with input and retention of every action",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Fidelity of reported content and the owner's language",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        10,
+        11,
+        12
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130205813_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [
+    {
+      "name": "Live session reporting from the side that performs the work",
+      "interface": "The side that performs the work emits ordered notifications while an answer is produced; each notification carries the action name, its target, its start, its settlement and the reported outcome. The client consumes that stream in arrival order to build the visible action list (running / settled, success or failure). Nothing external is needed: the producer is in this repository, so the code calls it directly and the tests drive it with an in-repository producer that emits the documented notification sequence.",
+      "docs": "docs/engine-contract.md",
+      "mode": "direct",
+      "evidence": "The specification names this dependency with its contract of record: 'docs: docs/engine-contract.md' — the contract document lives in this repository, so the interface is readable source rather than an external service. The project rules make in-repo, code-owned contracts and their tests the source of truth: AGENTS.md 'Artifacts in git are the source of truth' and 'Process prohibitions live in code (gates, ledger, runners), not only in prose'; repository AGENTS.md adds 'Never weaken a test to make it pass; fix the product or the test's premise', i.e. the notification contract is exercised by the repository's own tests.",
+      "stub": ""
+    },
+    {
+      "name": "Claude Code (reference product)",
+      "interface": "Behavioural reference only: the developer reads how a comparable client lists an agent's tool calls and actions, and the implemented behaviour is specified by docs/engine-contract.md. No code path imports, spawns or calls Claude Code, and no test asserts against it, so no stub is produced and no interface is guessed.",
+      "docs": "—",
+      "mode": "direct",
+      "evidence": "The specification fixes the scope itself: 'used only as a behavioural reference, never as a component of the implementation', so no code-level contract exists to implement or stub. AGENTS.md confirms Claude Code is the locally present client on this project rather than a remote component: '`CLAUDE.md` is a local compatibility shim and is not part of the public repository.'",
+      "stub": ""
+    },
+    {
+      "name": "POSIX terminal emulators on Linux and macOS",
+      "interface": "The client writes the session output (action list, states, outcomes, prompt) to the standard output/standard error of the POSIX terminal it runs in, and reads the owner's typing from standard input. Tests capture the identical byte stream deterministically through a pipe (pytest capsys/capfd) or through a pseudo-terminal created with the Python standard library (`pty` / `os.openpty`), which exists on Linux and macOS; no terminal emulator binary is required for tests.",
+      "docs": "",
+      "mode": "direct",
+      "evidence": "The specification declares the surface directly: 'POSIX terminal emulators on Linux and macOS — the surface on which the session is displayed and through which the owner scrolls and types.' AGENTS.md lists CONTRIBUTING.md as the source for the contribution and test conventions of this Linux/macOS project, and the capture interfaces used in tests (pipes, `pty`, `termios`, `os.openpty`) ship with CPython on those platforms, so the surface is available without an extra dependency.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T21:20:16+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the release requirements review failed: the release review did not return a verdict; model objects: []; output: \n\n<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name=\"context_page\">\n</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ calls>",
+    "blocked_by": "decision"
+  }
+}

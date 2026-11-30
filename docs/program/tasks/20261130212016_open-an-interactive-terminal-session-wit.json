@@ -1,0 +1,110 @@
+{
+  "id": "20261130212016_open-an-interactive-terminal-session-wit",
+  "title": "Open an interactive terminal session with full keyboard input",
+  "spec": "docs/program/specs/20261130212016_open-an-interactive-terminal-session-wit.md",
+  "summary": "Running the client without arguments opens a session that owns the terminal: arrow keys move the cursor and recall history, text is edited in place, multi-line input and large pastes are accepted without any length limit, and a running turn can be interrupted. This replaces the line-based prompt that the previous iteration shipped and is the foundation the rendering tasks build on.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Opening the session and owning the terminal",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Editing the request at the cursor and recalling earlier requests",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Requests of several lines and large pasted blocks",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Interrupting a running turn and typing while work goes on",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Session resilience, the owner's language and overall judgement",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130205813_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [
+    {
+      "name": "Terminal with keyboard and cursor-control support",
+      "interface": "The client runs attached to the owner's local terminal (TTY): it reads keystrokes from standard input in raw mode as they are pressed, decoding the terminal's escape sequences for arrow keys (cursor movement and history recall) and the interrupt key, accepts arbitrarily large and multi-line input with no length limit, writes text edits and cursor/screen state updates to standard output, and restores the terminal's ordinary (cooked) settings on exit or interrupt.",
+      "docs": "Local terminal facility of the execution environment; task specification dependency list ('The session receives what the owner presses as it is pressed ... returns the terminal to ordinary behaviour when the session ends.'), no separate repository document.",
+      "mode": "direct",
+      "evidence": "The task specification's dependency entry for the terminal states the full contract (per-keystroke input including arrows, line breaks and interrupt; cursor and screen-state control; restoration on session end); the repository AGENTS.md for code requires finishing the result with evidence and forbids weakening behaviour, and the project FORGEL.md/AGENTS.md place no restriction on using local environment facilities, so the terminal is used directly as the environment's interactive device rather than emulated.",
+      "stub": ""
+    },
+    {
+      "name": "Forgel engine operations",
+      "interface": "The client invokes an existing Forgel engine operation with the owner's request text passed through unaltered and reads back exactly one machine-readable result per operation, as described by the engine contract; it adds no new engine behaviour and no request rewriting, only forwarding the exact bytes the session collected.",
+      "docs": "docs/engine-contract.md",
+      "mode": "direct",
+      "evidence": "The task specification's dependency entry names docs/engine-contract.md as the documented contract and states that the client's side of the contract keeps the request text unaltered and needs no new engine behaviour; the engine is part of this same project (repository 'code' belongs to the Forgel project, per the repository FORGEL.md: 'This repository belongs to a Forgel project; changes go through the project workflow'), so it is reached through the project's own local operation interface.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T21:20:16+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the release requirements review failed: the release review did not return a verdict; model objects: []; output: \n\n<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name=\"context_page\">\n</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ calls>",
+    "blocked_by": "decision"
+  }
+}

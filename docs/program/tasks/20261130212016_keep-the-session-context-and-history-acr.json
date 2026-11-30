@@ -1,0 +1,91 @@
+{
+  "id": "20261130212016_keep-the-session-context-and-history-acr",
+  "title": "Keep the session context and history across restarts",
+  "spec": "docs/program/specs/20261130212016_keep-the-session-context-and-history-acr.md",
+  "summary": "A session retains its dialogue, its context and its prior turns, so a user can scroll back through the conversation, close the client and return to the same conversation and continue the work in the same context instead of starting over.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A conversation that survives a restart",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Scrollback through the kept dialogue",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Continuing in the same conversation",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Unfinished, unwritable and unreadable conversations",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130205813_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [
+    {
+      "name": "Forgel engine command surface",
+      "interface": "The client invokes the engine's published commands and consumes exactly one machine-readable answer per request. When resuming a conversation after restart, the client sends only the owner's new message; the engine retains and returns the session context and history through the same command exchange.",
+      "docs": "docs/engine-contract.md",
+      "mode": "direct",
+      "evidence": "Repository `code` contains the dependency documentation at `docs/engine-contract.md`, which defines the engine's published command surface and the one-request/one-machine-readable-answer contract. This is the cited stable interface for the client and its tests; no stub or external service is required.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T21:20:16+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the release requirements review failed: the release review did not return a verdict; model objects: []; output: \n\n<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name=\"context_page\">\n</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ calls>",
+    "blocked_by": "decision"
+  }
+}
