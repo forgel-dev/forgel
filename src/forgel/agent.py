@@ -15,6 +15,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -1507,16 +1508,31 @@ class ProjectAgent:
         raw = ""
         answer: dict[str, Any] | None = None
         returned = False
-        returned_action = False
+        action_corrections = 0
         returned_read_only = False
         while True:
-            try:
-                raw = self.client.complete(messages, model=model)
-            except ModelError as exc:
-                return AgentResult(
-                    text=f"Model call failed: {exc}",
-                    kind="error",
+            last_error: ModelError | None = None
+            for attempt in range(1, 4):
+                try:
+                    raw = self.client.complete(messages, model=model)
+                    last_error = None
+                    break
+                except ModelError as exc:
+                    last_error = exc
+                    if attempt < 3:
+                        time.sleep(min(2 ** attempt, 8))
+            if last_error is not None:
+                text = (
+                    "Model call failed after 3 attempts: "
+                    f"{last_error}"
                 )
+                append_history(
+                    layout, "assistant", text, actor, session=session
+                )
+                self._record_call(
+                    project, model, "error", error=str(last_error)
+                )
+                return AgentResult(text=text, kind="error")
             objects = json_objects(raw)
             actions = [
                 item
@@ -1642,22 +1658,28 @@ class ProjectAgent:
                 candidate["kind"] in {"action", "actions"}
                 and not candidate.get("actions")
             ):
-                if returned_action:
-                    return AgentResult(
-                        text=(
-                            "The agent did not return an executable action."
-                        ),
-                        kind="error",
+                if action_corrections >= 3:
+                    text = (
+                        "The agent did not return an executable action "
+                        "after three corrections."
                     )
-                returned_action = True
+                    append_history(
+                        layout, "assistant", text, actor, session=session
+                    )
+                    self._record_call(
+                        project, model, "error", error=text
+                    )
+                    return AgentResult(text=text, kind="error")
+                action_corrections += 1
                 messages.append(ModelMessage("assistant", raw.strip()))
                 messages.append(
                     ModelMessage(
                         "user",
                         "A bare action kind without a concrete action cannot "
-                        "be executed. Return a concrete action from the list, "
-                        "the one clarification batch under \"questions\", or "
-                        "an answer in \"reply\".",
+                        "be executed. Return a concrete action from this "
+                        "list: " + ", ".join(sorted(AGENT_ACTIONS))
+                        + "; or the one clarification batch under "
+                        "\"questions\", or an answer in \"reply\".",
                     )
                 )
                 continue
@@ -2070,6 +2092,7 @@ class ProjectAgent:
         action: str = "",
         actions: list[dict[str, Any]] | None = None,
         classification: str = "",
+        error: str = "",
     ) -> None:
         generation = self.ledger.current_generation(project["id"])
         self.ledger.append_event(
@@ -2088,6 +2111,7 @@ class ProjectAgent:
                     for item in (actions or [])
                 ],
                 "classification": classification,
+                "error": error,
             },
             generation=generation,
         )
