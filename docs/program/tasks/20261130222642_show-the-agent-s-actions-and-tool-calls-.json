@@ -1,0 +1,84 @@
+{
+  "id": "20261130222642_show-the-agent-s-actions-and-tool-calls-",
+  "title": "Show the agent's actions and tool calls in the session",
+  "spec": "docs/program/specs/20261130222642_show-the-agent-s-actions-and-tool-calls-.md",
+  "summary": "Each action and tool call the agent performs is visible in the session in the order it happens, with its result, so the dialogue shows the work and not only the final answer.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Live action display",
+      "requirements": [
+        0,
+        1,
+        7
+      ],
+      "acceptance": [
+        0,
+        1,
+        6
+      ]
+    },
+    {
+      "title": "Persistence and scroll-back",
+      "requirements": [
+        2,
+        3
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Failure state and distinguishability",
+      "requirements": [
+        4,
+        5,
+        8
+      ],
+      "acceptance": [
+        4,
+        7
+      ]
+    },
+    {
+      "title": "Resilience under many actions",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        5
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130220006_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [
+    {
+      "name": "Terminal window (TTY)",
+      "interface": "Tests inject a deterministic TTY-like object as the session terminal: styled text and moving-region escape sequences are captured by write()/output, and owner keystrokes are replayed from a queue via read_key()/read(). Real sessions use the process terminal.",
+      "docs": "Task dependency declaration: 'Terminal window (TTY): interface: The session draws styled text and moving regions to the terminal and reads the owner's keystrokes from it.; docs: —'",
+      "mode": "stub",
+      "evidence": "The task specification gives the exact behavioral contract for this dependency: writes are styled text/moving regions and reads are owner keystrokes. The repository instructions (FORGEL.md and AGENTS.md for repository 'code') contain no additional TTY API, fixture, or test contract, so the stub is based on that documented behavioral contract only.",
+      "stub": "from collections import deque\n\n\nclass FakeTTY:\n    \"\"\"Deterministic TTY stub for session tests.\n\n    Captures styled text and moving-region escape sequences written by the\n    session, and replays queued owner keystrokes.\n    \"\"\"\n\n    def __init__(self, keys: str = \"\") -> None:\n        self._keys = deque(keys)\n        self._writes: list[str] = []\n        self.closed = False\n\n    def write(self, text: str) -> int:\n        if self.closed:\n            raise ValueError(\"I/O operation on closed FakeTTY\")\n        self._writes.append(text)\n        return len(text)\n\n    def flush(self) -> None:\n        pass\n\n    def read(self, n: int = 1) -> str:\n        if self.closed:\n            raise ValueError(\"I/O operation on closed FakeTTY\")\n        if n < 0:\n            n = len(self._keys)\n        chars: list[str] = []\n        while self._keys and len(chars) < n:\n            chars.append(self._keys.popleft())\n        return \"\".join(chars)\n\n    def read_key(self) -> str:\n        return self.read(1)\n\n    def isatty(self) -> bool:\n        return True\n\n    def fileno(self) -> int:\n        raise OSError(\"FakeTTY has no file descriptor\")\n\n    @property\n    def output(self) -> str:\n        return \"\".join(self._writes)\n\n    def close(self) -> None:\n        self.closed = True"
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T22:26:42+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: needs the owner: The owner named a reference product but did not describe how it behaves for an interrupted answer or for a message typed while it is working. This specification decides the engine side — an interrupted turn is marked as interrupted and kept, and a turn delivered meanwhile is refused and delivered again after the current answer ends. The reference behaviour should be confirmed by research or one owner clarification, because a different expectation would change this part of the specification.; A recorded product decision describes each client-facing operation as one self-contained request yielding one result. That wording could be read as forbidding any capability beyond one-shot exchanges. This specification decides it covers one-shot operations only and that observing a run while it happens is an additional, non-conflicting capability; whether the owner meant the literal restricted reading cannot be settled from the record. This does not block the work — it is recorded for the review.; The available descriptions of the reference product do not say whether it confirms each change one by one or presents a single decision for a group of changes; this specification decides one change, one answer, and a group answer would be a further change. The milestone review should check that this matches the owner's expectation of that product.; The reference product the owner named could not be researched while this specification was written, so that product's exact key map for line breaking, history recall and word movement is unknown; the behaviour here is decided from the owner's description and recorded as assumptions rather than left open.; How closely the composed screen must resemble the target environment beyond the behaviour listed here is not defined; any further fidelity expectation needs one owner statement, and until then behaviour parity is what review judges.",
+    "blocked_by": "decision"
+  }
+}

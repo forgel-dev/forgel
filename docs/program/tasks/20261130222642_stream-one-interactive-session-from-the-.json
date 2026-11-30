@@ -1,0 +1,90 @@
+{
+  "id": "20261130222642_stream-one-interactive-session-from-the-",
+  "title": "Stream one interactive session from the engine",
+  "spec": "docs/program/specs/20261130222642_stream-one-interactive-session-from-the-.md",
+  "summary": "Another program can drive the engine as one session that survives many turns: a user turn is delivered, the agent's answer becomes readable while it is still being produced rather than only after it exists whole, and the same session keeps its context for the next turn. Without this the client can only fire one-shot commands and cannot show a live dialogue.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "One session across many turns",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "An answer readable while it is produced",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Interruption, failure and one turn at a time",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Faithful input and unchanged existing behaviour",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130220006_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [
+    {
+      "name": "Model service that can deliver an answer in parts",
+      "interface": "The engine remains the only caller and never moves credentials; it obtains answers through the project's own model bridge. Deterministic local/test access is declared by the environment contract: every e2e gate runs with env FORGEL_MODEL_MODE=script PYTHONPATH=src (environment.yaml lines 18-20), so the model service is exercised through the in-repository script mode instead of a network call. The same wire contract is recorded offline as request/response pairs under internal/benchmark/bridges/<variant>/ (e.g. base-real-tool_choice, base-real-2-tool_choice, base-real-3-tool_choice, current-real-2-tool_choice, each containing *-<id>.request.json, *-<id>.response.json, usage.jsonl, driver.log), which gives tests concrete fixtures for per-call request/response shape. Incremental (part-by-part) delivery must be served by the configured local model mode / deployment rather than assumed from the external documentation, which the specification itself flags as not fetched.",
+      "docs": "environment.yaml (build/test/e2e contract, lines 15-22); recorded bridge fixtures internal/benchmark/bridges/*/*.request.json and *.response.json; specification note pointing at https://platform.openai.com/docs/api-reference/chat/streaming (not fetched while writing the specification)",
+      "mode": "direct",
+      "evidence": "environment.yaml lines 18-20: \"env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py\" and \"env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py\", with lines 12-14 stating those gates touch no network, Docker or cloud resources; line 21-22 env PYTHONPATH: src. Offline per-call request/response evidence: directory listing internal/benchmark/bridges/base-real-tool_choice/20261125081625648463-8ba52fec.request.json + .response.json, base-real-2-tool_choice/20261125082107654844-769f0491.request.json + .response.json, base-real-3-tool_choice/20261125082334176691-8ba1140a.request.json + .response.json, current-real-2-tool_choice/20261125081956121737-9cd9f14b.request.json + .response.json, with usage.jsonl and driver.log alongside.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T22:26:42+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: needs the owner: The owner named a reference product but did not describe how it behaves for an interrupted answer or for a message typed while it is working. This specification decides the engine side — an interrupted turn is marked as interrupted and kept, and a turn delivered meanwhile is refused and delivered again after the current answer ends. The reference behaviour should be confirmed by research or one owner clarification, because a different expectation would change this part of the specification.; A recorded product decision describes each client-facing operation as one self-contained request yielding one result. That wording could be read as forbidding any capability beyond one-shot exchanges. This specification decides it covers one-shot operations only and that observing a run while it happens is an additional, non-conflicting capability; whether the owner meant the literal restricted reading cannot be settled from the record. This does not block the work — it is recorded for the review.; The available descriptions of the reference product do not say whether it confirms each change one by one or presents a single decision for a group of changes; this specification decides one change, one answer, and a group answer would be a further change. The milestone review should check that this matches the owner's expectation of that product.; The reference product the owner named could not be researched while this specification was written, so that product's exact key map for line breaking, history recall and word movement is unknown; the behaviour here is decided from the owner's description and recorded as assumptions rather than left open.; How closely the composed screen must resemble the target environment beyond the behaviour listed here is not defined; any further fidelity expectation needs one owner statement, and until then behaviour parity is what review judges.",
+    "blocked_by": "decision"
+  }
+}

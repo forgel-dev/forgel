@@ -1,0 +1,148 @@
+{
+  "id": "20261130222642_compose-the-session-as-separate-live-are",
+  "title": "Compose the session as separate live areas instead of one linear stream",
+  "spec": "docs/program/specs/20261130222642_compose-the-session-as-separate-live-are.md",
+  "summary": "The client stops writing one linear stream: the session shows a scrolling conversation history, the answer that keeps growing while it arrives, an input line and a status indication, and the user can keep typing or interrupt while the answer is still arriving. Without this the interaction remains one request followed by one response.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "One screen of separate live regions",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Conversation history that can be scrolled while work continues",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Typing and sending while an answer is still arriving",
+      "requirements": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Stopping an answer in progress",
+      "requirements": [
+        11,
+        12,
+        13,
+        14
+      ],
+      "acceptance": [
+        11,
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "title": "A work state that always says what is going on",
+      "requirements": [
+        15,
+        16,
+        17
+      ],
+      "acceptance": [
+        15,
+        16,
+        17
+      ]
+    },
+    {
+      "title": "The session survives a failed request",
+      "requirements": [
+        18,
+        19,
+        20,
+        21
+      ],
+      "acceptance": [
+        18,
+        19,
+        20,
+        21
+      ]
+    },
+    {
+      "title": "Fidelity of the session and preservation of existing behaviour",
+      "requirements": [
+        22,
+        23,
+        24,
+        25
+      ],
+      "acceptance": [
+        22,
+        23,
+        24,
+        25
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130220006_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [
+    {
+      "name": "Terminal emulator on the owner's system",
+      "interface": "The client writes ANSI/VT100 updates to stdout and reads keystrokes from stdin; window-size changes arrive through SIGWINCH/TIOCGWINSZ. Tests drive the same boundary through a local PTY or captured byte streams, while the session renderer owns scrollback.",
+      "docs": "No repository document (`—`); standard ANSI/VT100 terminal control.",
+      "mode": "direct",
+      "evidence": "The dependency contract states that the session draws on the terminal it runs in, receives keystrokes and window-size changes from it, and scrolls content beyond one screen inside the session. The client side is the repository `code` terminal boundary over stdio; a PTY is a local test interface, so the owner's specific emulator binary is not required.",
+      "stub": ""
+    },
+    {
+      "name": "Engine command surface",
+      "interface": "The existing engine command surface: the client consumes the engine's documented machine-readable responses and sends its existing stop request; no engine capability is added.",
+      "docs": "docs/engine-contract.md",
+      "mode": "direct",
+      "evidence": "`docs/engine-contract.md` defines the engine command/response contract. The engine is part of the project (`main`: application), so it is available as a local project dependency rather than an external stub.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T22:26:42+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: needs the owner: The owner named a reference product but did not describe how it behaves for an interrupted answer or for a message typed while it is working. This specification decides the engine side — an interrupted turn is marked as interrupted and kept, and a turn delivered meanwhile is refused and delivered again after the current answer ends. The reference behaviour should be confirmed by research or one owner clarification, because a different expectation would change this part of the specification.; A recorded product decision describes each client-facing operation as one self-contained request yielding one result. That wording could be read as forbidding any capability beyond one-shot exchanges. This specification decides it covers one-shot operations only and that observing a run while it happens is an additional, non-conflicting capability; whether the owner meant the literal restricted reading cannot be settled from the record. This does not block the work — it is recorded for the review.; The available descriptions of the reference product do not say whether it confirms each change one by one or presents a single decision for a group of changes; this specification decides one change, one answer, and a group answer would be a further change. The milestone review should check that this matches the owner's expectation of that product.; The reference product the owner named could not be researched while this specification was written, so that product's exact key map for line breaking, history recall and word movement is unknown; the behaviour here is decided from the owner's description and recorded as assumptions rather than left open.; How closely the composed screen must resemble the target environment beyond the behaviour listed here is not defined; any further fidelity expectation needs one owner statement, and until then behaviour parity is what review judges.",
+    "blocked_by": "decision"
+  }
+}

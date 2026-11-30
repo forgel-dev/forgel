@@ -1,0 +1,144 @@
+{
+  "id": "20261130222642_render-the-agent-s-answers-as-formatted-",
+  "title": "Render the agent's answers as formatted markdown with highlighted code",
+  "spec": "docs/program/specs/20261130222642_render-the-agent-s-answers-as-formatted-.md",
+  "summary": "Answers appear as formatted text - headings, lists, tables and inline markup - and code arrives with syntax highlighting instead of raw markup characters. This is the reading experience the milestone is judged on.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Block structure of an answer",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Inline emphasis and inline code",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Code blocks and telling code apart by kind",
+      "requirements": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Formatted while the answer arrives",
+      "requirements": [
+        11,
+        12
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Fitting the available width and plain output",
+      "requirements": [
+        13,
+        14
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Plain answers and re-reading earlier answers",
+      "requirements": [
+        15,
+        16
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130220006_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [
+    {
+      "name": "Markdown as the format of the agent's replies",
+      "interface": "Parse each reply string as CommonMark plus the GFM table and strikethrough extensions and produce an ordered block list (fenced code with language, ATX heading level, blockquote, bullet/ordered list, table header/rows/alignment, paragraph) with inline spans (code, strong, emphasis, strikethrough, link) for the renderer. No renderer package is named in the environment contract, so the parser is implemented deterministically against the published specifications.",
+      "docs": "https://spec.commonmark.org/ ; https://github.github.com/gfm/",
+      "mode": "stub",
+      "evidence": "The dependency's own docs field names the CommonMark specification (https://spec.commonmark.org/) and the GitHub Flavored Markdown specification (https://github.github.com/gfm/) as the normative definition of the constructs that must be displayed: headings, lists, quotes, tables, struck-through text and fenced code. These are complete normative documents (not summaries), so a deterministic parser can be written from them.",
+      "stub": "\"\"\"Deterministic CommonMark + GFM subset parser.\n\nDocs: https://spec.commonmark.org/0.31.2/ ; https://github.github.com/gfm/\nBlocks: fenced code, ATX heading, blockquote, bullet/ordered list, GFM table,\nparagraph. Inlines: code, strong, emphasis, strikethrough, link.\nNo HTML, reference links or lazy continuation.\n\"\"\"\nfrom __future__ import annotations\n\nimport re\nfrom dataclasses import dataclass, field\n\n\n@dataclass\nclass Inline:\n    text: str\n    bold: bool = False\n    italic: bool = False\n    code: bool = False\n    strike: bool = False\n    href: str | None = None\n\n\n@dataclass\nclass Block:\n    kind: str\n    text: str = \"\"\n    level: int = 0\n    lang: str = \"\"\n    ordered: bool = False\n    items: list = field(default_factory=list)\n    header: list = field(default_factory=list)\n    rows: list = field(default_factory=list)\n    align: list = field(default_factory=list)\n    children: list = field(default_factory=list)\n\n\n_FENCE = re.compile(r\"^ {0,3}(`{3,}|~{3,})\\s*([^\\s`]*)\\s*$\")\n_HEADING = re.compile(r\"^ {0,3}(#{1,6})\\s+(.*?)\\s*#*\\s*$\")\n_UL = re.compile(r\"^ {0,3}[-*+]\\s+(.*)$\")\n_OL = re.compile(r\"^ {0,3}\\d{1,9}[.)]\\s+(.*)$\")\n_QUOTE = re.compile(r\"^ {0,3}>\\s?(.*)$\")\n_DELIM = re.compile(r\"^\\s*\\|?\\s*:?-{3,}:?\\s*(\\|\\s*:?-{3,}:?\\s*)+\\|?\\s*$\")\n_INLINE = re.compile(\n    r\"(?P<code>`(?P<codetext>[^`]+)`)\"\n    r\"|(?P<strong>\\*\\*(?P<s1>[^*]+)\\*\\*|__(?P<s2>[^_]+)__)\"\n    r\"|(?P<em>\\*(?P<e1>[^*]+)\\*|_(?P<e2>[^_]+)_)\"\n    r\"|(?P<strike>~~(?P<k>[^~]+)~~)\"\n    r\"|(?P<link>\\[(?P<lt>[^\\]]+)\\]\\((?P<href>[^)]+)\\))\"\n)\n\n\ndef parse_markdown(source: str) -> list[Block]:\n    lines = source.replace(\"\\r\\n\", \"\\n\").replace(\"\\r\", \"\\n\").split(\"\\n\")\n    return _blocks(lines)\n\n\ndef _blocks(lines: list[str]) -> list[Block]:\n    out, i, n = [], 0, len(lines)\n    while i < n:\n        line = lines[i]\n        if not line.strip():\n            i += 1\n            continue\n        m = _FENCE.match(line)\n        if m:\n            fence, lang = m.group(1), m.group(2)\n            body = []\n            i += 1\n            while i < n and not lines[i].strip().startswith(fence):\n                body.append(lines[i])\n                i += 1\n            i += 1\n            out.append(Block(\"code\", \"\\n\".join(body), lang=lang))\n            continue\n        m = _HEADING.match(line)\n        if m:\n            out.append(Block(\"heading\", m.group(2), level=len(m.group(1))))\n            i += 1\n            continue\n        if _QUOTE.match(line):\n            body = []\n            while i < n and (not lines[i].strip() or _QUOTE.match(lines[i])):\n                q = _QUOTE.match(lines[i])\n                body.append(q.group(1) if q else \"\")\n                i += 1\n            out.append(Block(\"quote\", children=_blocks(body)))\n            continue\n        if _UL.match(line) or _OL.match(line):\n            ordered = bool(_OL.match(line))\n            items = []\n            while i < n:\n                m = _OL.match(lines[i]) if ordered else _UL.match(lines[i])\n                if not m:\n                    break\n                text = m.group(1)\n                i += 1\n                while i < n and lines[i].strip() and not (\n                    _UL.match(lines[i]) or _OL.match(lines[i])\n                ):\n                    text += \" \" + lines[i].strip()\n                    i += 1\n                items.append(parse_inline(text))\n            out.append(Block(\"list\", ordered=ordered, items=items))\n            continue\n        if \"|\" in line and i + 1 < n and _DELIM.match(lines[i + 1]):\n            header = _row(line)\n            align = _alignment(lines[i + 1])\n            rows = []\n            i += 2\n            while i < n and lines[i].strip() and \"|\" in lines[i]:\n                rows.append(_row(lines[i]))\n                i += 1\n            out.append(Block(\"table\", header=header, rows=rows, align=align))\n            continue\n        para = [line.strip()]\n        i += 1\n        while i < n and lines[i].strip() and not _starts(lines[i]):\n            para.append(lines[i].strip())\n            i += 1\n        out.append(Block(\"paragraph\", \" \".join(para)))\n    return out\n\n\ndef _starts(line: str) -> bool:\n    return bool(\n        _FENCE.match(line)\n        or _HEADING.match(line)\n        or _QUOTE.match(line)\n        or _UL.match(line)\n        or _OL.match(line)\n    )\n\n\ndef _row(line: str) -> list:\n    cells = re.split(r\"(?<!\\\\)\\|\", line.strip().strip(\"|\"))\n    return [parse_inline(c.strip().replace(\"\\\\|\", \"|\")) for c in cells]\n\n\ndef _alignment(delim: str) -> list:\n    out = []\n    for cell in delim.strip().strip(\"|\").split(\"|\"):\n        c = cell.strip()\n        left, right = c.startswith(\":\"), c.endswith(\":\")\n        out.append(\n            \"center\" if left and right else \"right\" if right else \"left\" if left else \"\"\n        )\n    return out\n\n\ndef parse_inline(text: str) -> list[Inline]:\n    out, pos = [], 0\n    for m in _INLINE.finditer(text):\n        if m.start() > pos:\n            out.append(Inline(text[pos:m.start()]))\n        if m.group(\"code\"):\n            out.append(Inline(m.group(\"codetext\"), code=True))\n        elif m.group(\"strong\"):\n            out.append(Inline(m.group(\"s1\") or m.group(\"s2\"), bold=True))\n        elif m.group(\"em\"):\n            out.append(Inline(m.group(\"e1\") or m.group(\"e2\"), italic=True))\n        elif m.group(\"strike\"):\n            out.append(Inline(m.group(\"k\"), strike=True))\n        elif m.group(\"link\"):\n            out.append(Inline(m.group(\"lt\"), href=m.group(\"href\")))\n        pos = m.end()\n    if pos < len(text):\n        out.append(Inline(text[pos:]))\n    return out"
+    },
+    {
+      "name": "The engine's answer text",
+      "interface": "Read the answer text field from the engine's machine-readable answer and render that text for display without altering the stored value; the client's own record of the answer is the contract reference used by tests and by the display path.",
+      "docs": "docs/engine-contract.md",
+      "mode": "direct",
+      "evidence": "The dependency's docs field points at docs/engine-contract.md in this repository, and the dependency statement says the answer arrives in the engine's machine-readable answer as text the client displays and never alters, with the client's own record of that answer being the contract reference. That is a local repository contract, so the interface is available directly rather than stubbed.",
+      "stub": ""
+    },
+    {
+      "name": "Terminal styling attributes",
+      "interface": "Emit SGR escape sequences (CSI ... m) as literal strings when styling is enabled, and emit no styling bytes at all when styling is disabled; tests assert on the exact emitted byte sequence and on the stripped visible text.",
+      "docs": "https://ecma-international.org/publications-and-standards/standards/ecma-48/",
+      "mode": "direct",
+      "evidence": "The dependency names ECMA-48 as the definition of the colour and attribute information understood by common terminal windows, and states that no such information is emitted when styling is absent. ECMA-48 defines the SGR control functions as ordinary character sequences within the output stream, so the code writes them directly with no external runtime or service; the contract is the published standard at https://ecma-international.org/publications-and-standards/standards/ecma-48/.",
+      "stub": ""
+    },
+    {
+      "name": "Box-drawing, bullet and spacing characters",
+      "interface": "Use the literal Unicode characters (box-drawing U+2500-U+257F such as -, |, +, corners and tees; bullet U+2022; ordinary spaces) directly in the rendered strings for code frames, table borders and list markers, without any font negotiation.",
+      "docs": "Unicode Standard, Box Drawing block U+2500-U+257F and Bullet U+2022 (no external spec was listed in the dependency: docs field is '-')",
+      "mode": "direct",
+      "evidence": "The dependency states that frames, table borders and list markers are drawn with box-drawing and bullet characters and that the terminal's font, not the display, is responsible for covering them. These are plain Unicode code points carried in the language's string literals; there is no external service or package to obtain, so they are available directly. The docs field is marked '-' meaning no external specification is required for this dependency.",
+      "stub": ""
+    },
+    {
+      "name": "The reference terminal agent product",
+      "interface": "Match the summarised reading experience: styled headings and lists, aligned tables, coloured code, and answers wrapped to the terminal width. Because only summary descriptions of these capabilities were reachable, tests assert the four documented properties on captured renderer output instead of guessing an unpublished API.",
+      "docs": "https://docs.anthropic.com/en/docs/claude-code/overview ; https://docs.anthropic.com/en/docs/claude-code/interactive-mode ; https://www.anthropic.com/engineering/claude-code-best-practices",
+      "mode": "stub",
+      "evidence": "The dependency states that only summary descriptions of these capabilities could be reached during research, and summarises them as: replies formatted for the terminal with styled headings and lists, aligned tables, coloured code, and answers wrapped to the terminal width. The three published pages above are the documentation base for those summaries, which is sufficient to encode deterministic property checks but not to reproduce an exact unpublished interface.",
+      "stub": "\"\"\"Deterministic stand-in for the reference terminal agent's reading experience.\n\nOnly the published summary descriptions were reachable:\n  https://docs.anthropic.com/en/docs/claude-code/overview\n  https://docs.anthropic.com/en/docs/claude-code/interactive-mode\n  https://www.anthropic.com/engineering/claude-code-best-practices\nSummary: replies are formatted for the terminal - styled headings and lists,\naligned tables, coloured code, wrapped to the terminal width.\n\nThis stub encodes those four properties as deterministic checks; it does not\nguess an unpublished API.\n\"\"\"\nfrom __future__ import annotations\n\nimport re\nfrom dataclasses import dataclass\n\n_SGR = re.compile(r\"\\x1b\\[[0-9;]*m\")\n_BOLD = \"\\x1b[1m\"\n_COLOUR = re.compile(r\"\\x1b\\[(3[0-8]|9[0-8]|38;[25];[0-9;]+)m\")\n\n\ndef visible_width(line: str) -> int:\n    return len(_SGR.sub(\"\", line))\n\n\n@dataclass(frozen=True)\nclass Experience:\n    lines: list\n    width: int\n\n\ndef styled_headings(lines: list) -> bool:\n    return any(_BOLD in line for line in lines)\n\n\ndef aligned_table(lines: list) -> bool:\n    borders = [\n        visible_width(l)\n        for l in lines\n        if \"|\" in l and set(_SGR.sub(\"\", l)) <= set(\"|+-: \")\n    ]\n    return len(set(borders)) <= 1\n\n\ndef coloured_code(lines: list) -> bool:\n    return any(_COLOUR.search(line) for line in lines)\n\n\ndef wrapped(exp: Experience) -> bool:\n    return all(visible_width(line) <= exp.width for line in exp.lines)\n\n\ndef missing_properties(exp: Experience) -> list:\n    problems = []\n    if not styled_headings(exp.lines):\n        problems.append(\"headings and lists are not styled\")\n    if not aligned_table(exp.lines):\n        problems.append(\"table borders are not aligned\")\n    if not coloured_code(exp.lines):\n        problems.append(\"code is not coloured\")\n    if not wrapped(exp):\n        problems.append(\"answer is not wrapped to the terminal width\")\n    return problems"
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T22:26:42+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: needs the owner: The owner named a reference product but did not describe how it behaves for an interrupted answer or for a message typed while it is working. This specification decides the engine side — an interrupted turn is marked as interrupted and kept, and a turn delivered meanwhile is refused and delivered again after the current answer ends. The reference behaviour should be confirmed by research or one owner clarification, because a different expectation would change this part of the specification.; A recorded product decision describes each client-facing operation as one self-contained request yielding one result. That wording could be read as forbidding any capability beyond one-shot exchanges. This specification decides it covers one-shot operations only and that observing a run while it happens is an additional, non-conflicting capability; whether the owner meant the literal restricted reading cannot be settled from the record. This does not block the work — it is recorded for the review.; The available descriptions of the reference product do not say whether it confirms each change one by one or presents a single decision for a group of changes; this specification decides one change, one answer, and a group answer would be a further change. The milestone review should check that this matches the owner's expectation of that product.; The reference product the owner named could not be researched while this specification was written, so that product's exact key map for line breaking, history recall and word movement is unknown; the behaviour here is decided from the owner's description and recorded as assumptions rather than left open.; How closely the composed screen must resemble the target environment beyond the behaviour listed here is not defined; any further fidelity expectation needs one owner statement, and until then behaviour parity is what review judges.",
+    "blocked_by": "decision"
+  }
+}

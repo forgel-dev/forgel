@@ -1,0 +1,94 @@
+{
+  "id": "20261130222642_give-the-client-real-terminal-input-inst",
+  "title": "Give the client real terminal input instead of one prompt per line",
+  "spec": "docs/program/specs/20261130222642_give-the-client-real-terminal-input-inst.md",
+  "summary": "Typing in the client becomes terminal-grade input: arrow keys move the cursor and walk the input history, the line can be edited anywhere, the input spans several lines, and a long paste is accepted whole with nothing truncated. This removes the single line-based input path that made the client behave like a plain console.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Key-driven input with a movable caret and editing at the caret",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Multiline requests and whole-block pasting without a length limit",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Recall, edit and reuse of earlier requests",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Faithful reading of terminal input, redraw stability and the interactive surface as the default",
+      "requirements": [
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130220006_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [
+    {
+      "name": "Terminal emulator input",
+      "interface": "The session consumes a byte stream that carries plain text plus control and escape sequences: cursor keys (CSI A/B/C/D, Home/End), Delete, Backspace (0x7f), Enter (CR), history/editing control bytes (Ctrl-A/E/P/N/U), and bracketed-paste blocks (ESC[200~ ... ESC[201~) whose body is literal text of any length, possibly containing newlines and possibly split at arbitrary points across reads. Nothing in this environment provides that stream: there is no TTY in a test run, no terminal-emulator executable, package or fixture is declared by the project instructions, and the specification's own dependency record states that no authoritative external source was available, so the client's description of the sequences it accepts is the contract. Tests therefore inject a deterministic scripted byte source as the session's input stream; the production path keeps reading the real terminal. The stub delivers pre-scripted bytes with explicit read boundaries (including boundaries that fall inside a single escape sequence or paste block) and a clean EOF, so history walking, mid-line editing, multi-line input and whole-paste acceptance can be asserted exactly without a live terminal.",
+      "docs": "Task specification, Dependencies section: 'Terminal emulator input: Keystrokes, cursor keys and pasted blocks arrive from the terminal as escape and control sequences, sometimes split across reads, which the session must interpret as named keys and literal pasted text' with 'No authoritative source could be fetched while this specification was written; the client's own description of the sequences it accepts covers the expected contract.' Repository instruction files read for this project (project-level FORGEL.md/AGENTS.md and repository-level code/FORGEL.md, code/AGENTS.md) declare no terminal-emulator library, executable, service or test fixture, so the terminal side has no test-time interface and must be stubbed; the accepted-sequence list in the client's own description is the only documented contract.",
+      "mode": "stub",
+      "evidence": "Specification dependency record for 'Terminal emulator input' quoted above (escape/control sequences, split reads, literal pasted text as the client-side contract). Repository instruction files present in the repository — project FORGEL.md and AGENTS.md, and code/FORGEL.md and code/AGENTS.md — which state the autonomy/testing rules ('Never weaken a test to make it pass; fix the product or the test's premise') and declare no terminal, pty, readline or emulator dependency between them; consequently the terminal side is neither a project repository, a locally installed executable nor a local/test service, and no external documentation is cited by the specification. The sequence vocabulary used by the stub is limited to that quoted contract: named keys as CSI sequences, control bytes for line editing and history, and ESC[200~/ESC[201~ framing for pasted blocks.",
+      "stub": "\"\"\"Deterministic stand-in for the terminal side of the input exchange.\n\nThe session reads bytes from a stream that emits control and escape\nsequences, often split across reads. Tests use this scripted source instead\nof a live terminal, so the byte stream and its read boundaries are exact.\n\"\"\"\n\nARROW_UP = b\"\\x1b[A\"\nARROW_DOWN = b\"\\x1b[B\"\nARROW_RIGHT = b\"\\x1b[C\"\nARROW_LEFT = b\"\\x1b[D\"\nHOME = b\"\\x1b[H\"\nEND = b\"\\x1b[F\"\nDELETE = b\"\\x1b[3~\"\nBACKSPACE = b\"\\x7f\"\nENTER = b\"\\r\"\nCTRL_A = b\"\\x01\"\nCTRL_E = b\"\\x05\"\nCTRL_P = b\"\\x10\"\nCTRL_N = b\"\\x0e\"\nCTRL_U = b\"\\x15\"\nPASTE_START = b\"\\x1b[200~\"\nPASTE_END = b\"\\x1b[201~\"\n\n\ndef paste(text):\n    \"\"\"A bracketed-paste block carrying literal text of any length.\"\"\"\n    return PASTE_START + text.encode(\"utf-8\") + PASTE_END\n\n\ndef chunks_of(data, *sizes):\n    \"\"\"Split data at the given sizes, keeping any remainder as one chunk.\"\"\"\n    out = []\n    pos = 0\n    for size in sizes:\n        out.append(data[pos:pos + size])\n        pos += size\n    if pos < len(data):\n        out.append(data[pos:])\n    return out\n\n\nclass ScriptedTerminal:\n    \"\"\"Byte source with explicit read boundaries and a clean EOF.\n\n    Each element of ``chunks`` is returned by one ``read``/``read1`` call,\n    never merged and never re-split, so a sequence that arrives in pieces is\n    reproduced exactly as the session would see it.\n    \"\"\"\n\n    def __init__(self, chunks):\n        self._chunks = [\n            chunk if isinstance(chunk, (bytes, bytearray)) else str(chunk).encode(\"utf-8\")\n            for chunk in chunks\n        ]\n        self._index = 0\n        self._offset = 0\n        self.reads = 0\n\n    def readable(self):\n        return True\n\n    def read(self, size=-1):\n        if self._index >= len(self._chunks):\n            return b\"\"\n        chunk = bytes(self._chunks[self._index])[self._offset:]\n        if size is None or size < 0 or size >= len(chunk):\n            self._index += 1\n            self._offset = 0\n            self.reads += 1\n            return chunk\n        self._offset += size\n        self.reads += 1\n        return chunk[:size]\n\n    def read1(self, size=-1):\n        return self.read(size)\n\n    def close(self):\n        self._chunks = []\n        self._index = 0\n        self._offset = 0\n\n    def fileno(self):\n        raise OSError(\"scripted terminal has no file descriptor\")"
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T22:26:42+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: needs the owner: The owner named a reference product but did not describe how it behaves for an interrupted answer or for a message typed while it is working. This specification decides the engine side — an interrupted turn is marked as interrupted and kept, and a turn delivered meanwhile is refused and delivered again after the current answer ends. The reference behaviour should be confirmed by research or one owner clarification, because a different expectation would change this part of the specification.; A recorded product decision describes each client-facing operation as one self-contained request yielding one result. That wording could be read as forbidding any capability beyond one-shot exchanges. This specification decides it covers one-shot operations only and that observing a run while it happens is an additional, non-conflicting capability; whether the owner meant the literal restricted reading cannot be settled from the record. This does not block the work — it is recorded for the review.; The available descriptions of the reference product do not say whether it confirms each change one by one or presents a single decision for a group of changes; this specification decides one change, one answer, and a group answer would be a further change. The milestone review should check that this matches the owner's expectation of that product.; The reference product the owner named could not be researched while this specification was written, so that product's exact key map for line breaking, history recall and word movement is unknown; the behaviour here is decided from the owner's description and recorded as assumptions rather than left open.; How closely the composed screen must resemble the target environment beyond the behaviour listed here is not defined; any further fidelity expectation needs one owner statement, and until then behaviour parity is what review judges.",
+    "blocked_by": "decision"
+  }
+}
