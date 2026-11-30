@@ -77,6 +77,7 @@ class PlanResult:
     coverage_artifact: str = ""
     blocked: bool = False
     blockers: list[str] = field(default_factory=list)
+    questions: list[str] = field(default_factory=list)
 
 
 def _now() -> str:
@@ -981,6 +982,7 @@ def plan_project(
         str(entry["id"]) for entry in manifest_entries(layout)
     }
     task_specs: list[dict[str, Any]] = []
+    open_questions: list[str] = []
     blocked_tasks: set[int] = set()
     review = None
     product_question = ""
@@ -1109,15 +1111,18 @@ def plan_project(
             if review is not None
             else ""
         )
-        open_questions = [
-            str(item)
-            for spec in task_specs
-            for item in (spec.get("open_questions") or [])
-            if str(item).strip()
-        ]
+        open_questions = list(
+            dict.fromkeys(
+                str(item).strip()
+                for spec in task_specs
+                for item in (spec.get("open_questions") or [])
+                if str(item).strip()
+            )
+        )
         if open_questions and not blockers:
             blockers.append(
-                "needs the owner: " + "; ".join(open_questions[:5])
+                "needs the owner: "
+                f"{len(open_questions)} open question(s)"
             )
             global_blocked = True
         if blockers or global_blocked or blocked_tasks:
@@ -1483,4 +1488,5 @@ def plan_project(
         release_id=release_id,
         blocked=bool(blockers),
         blockers=blockers,
+        questions=open_questions,
     )

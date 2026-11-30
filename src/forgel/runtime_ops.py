@@ -567,15 +567,37 @@ def _release_replan(
             release["tasks"] = blocked_ids
         release.setdefault("superseded_tasks", []).extend(old_ids)
         release["status"] = "blocked"
-        release["detail"] = (
-            "replan blocked: "
-            + "; ".join(planned.blockers or ["the plan needs rework"])
-        )
+        questions = [
+            str(item).strip()
+            for item in (getattr(planned, "questions", None) or [])
+            if str(item).strip()
+        ]
+        if questions:
+            lines = [
+                f"Release {release['id']} is waiting for one decision "
+                "from you:",
+                "",
+            ]
+            for number, question in enumerate(questions, 1):
+                lines.append(f"{number}. {question}")
+            lines.append("")
+            lines.append(
+                "Answer in one message; you can write your own answer."
+            )
+            reply = "\n".join(lines)
+            release["detail"] = (
+                f"waiting for the owner: {len(questions)} open question(s)"
+            )
+        else:
+            reply = (
+                f"Release {release['id']} replan blocked: "
+                + "; ".join(
+                    planned.blockers or ["the plan needs rework"]
+                )
+            )
+            release["detail"] = reply
         save_release(layout, release)
-        return (
-            f"Release {release['id']} replan blocked: "
-            + "; ".join(planned.blockers or ["the plan needs rework"])
-        )
+        return reply
     new_tasks = [dict(item) for item in planned.tasks]
     new_ids = [str(item["id"]) for item in new_tasks if item.get("id")]
     carry_over = {
