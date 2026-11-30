@@ -119,7 +119,7 @@ Return exactly one JSON object:
     {"decision": "binding product decision", "source": "where it was recorded"}
   ],
   "user_stories": ["as a ... I want ... so that ..."],
-  "open_questions": ["only a truly undecidable choice the owner must make; a behaviour this specification decides, a recorded assumption or a review note is never an open question"],
+  "open_questions": ["only a product decision the owner must make, phrased as a plain question with 2-4 concrete options and no internal terms; a research gap, a dependency or engine fact, an interface detail, or a behaviour this specification can decide is never an open question"],
   "related_documents": ["path"],
   "revision_history": ["version and what changed"]
 }
@@ -135,14 +135,13 @@ Rules:
   appear in requirements or acceptance, or be explicitly excluded by the
   owner in the request's non-goals. Never drop one because the task intent
   does not mention it. When the owner names a reference product whose capabilities are not
-  described, record the missing description in risks and open_questions as a
-  gap for research or one owner clarification; never silently substitute a
-  smaller product.
+  described, record the missing description in risks only; research it or decide
+  the behaviour and continue; never silently substitute a smaller product.
 - Research a reference product, an unfamiliar domain or an external
   interface before writing requirements: use web_search and web_fetch; record
   the source URLs and the capabilities that matter; never rely on memory
   alone and never silently substitute a smaller product. If the sources
-  cannot be reached, record the gap in open_questions.
+  cannot be reached, record the gap in risks and decide the behaviour.
 - Requirements, acceptance, constraints, goals, user stories, risks and open
   questions describe observable product behavior and outcomes only. Never put
   a command (shell, git, package manager), a file path, code, an identifier, a
@@ -175,8 +174,9 @@ Rules:
   record it as an assumption, and write the requirement. An open question is
   reserved for a truly undecidable choice and never stops the work. The owner
   is asked only once, at intake: after that never ask the owner. An
-  undecidable choice goes to risks/open_questions for the review, not to the
-  owner.
+  undecidable product choice goes to open_questions, phrased as a plain
+  question with concrete options; a technical gap goes to risks and is never
+  asked of the owner.
 - Give every acceptance criterion a check. Use a command when the criterion
   can be verified by one; use review only for a subjective criterion. Never
   use a vacuous check.
@@ -193,7 +193,7 @@ Rules:
 - Product decisions recorded in the project's user-decision log are binding.
   Include the decisions relevant to this task under "user_decisions" with
   their IDs and sources; do not re-open them. If the task contradicts a
-  recorded decision, say so in risks and open_questions.
+  recorded decision, say so in risks.
 - If the intent is ambiguous or cannot achieve the milestone problem, record
   the gap in risks and keep the scope honest; do not invent a solution.
 - If the task depends on an external interface (a tool, a service, a data
