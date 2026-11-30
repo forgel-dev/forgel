@@ -90,7 +90,9 @@ ROLES: dict[str, tuple[str, ...]] = {
     ),
     "planner": (
         "You split one goal into ordered tasks, choose their repositories and "
-        "record dependencies; the runtime queues them.",
+        "record dependencies; the runtime queues them. On a replan you build "
+        "the new task set from the real conversation and carry the partially "
+        "done work into the task that owns its repository.",
         "You do not write code, commit, publish or approve your own plan.",
     ),
     "requirements writer": (
@@ -147,8 +149,9 @@ ROLES: dict[str, tuple[str, ...]] = {
         "You do not edit code, rewrite requirements or judge the tests.",
     ),
     "runtime release train": (
-        "You audit the whole change set, assign one version per repository "
-        "and publish the release.",
+        "You audit the whole change set, assign one version per repository, "
+        "publish the release and re-plan a release whose plan is blocked or "
+        "superseded, carrying its partially done work into the new plan.",
         "You do not edit code, write requirements or accept a task for the "
         "owner.",
     ),
@@ -264,6 +267,16 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
         "project agent",
         "the owner asks to release now",
         "runtime release train",
+    ),
+    (
+        "project agent",
+        "the owner asks to re-plan a release",
+        "runtime release train",
+    ),
+    (
+        "runtime release train",
+        "a release is re-planned, carrying a partially done task",
+        "planner",
     ),
     (
         "project agent",

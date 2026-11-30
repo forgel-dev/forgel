@@ -223,3 +223,24 @@ class RuntimeModelTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReplanHandoffTest(unittest.TestCase):
+    def test_the_project_agent_can_hand_a_replan(self) -> None:
+        edges = set(HANDOFFS)
+        self.assertIn(
+            (
+                "project agent",
+                "the owner asks to re-plan a release",
+                "runtime release train",
+            ),
+            edges,
+        )
+        self.assertIn(
+            (
+                "runtime release train",
+                "a release is re-planned, carrying a partially done task",
+                "planner",
+            ),
+            edges,
+        )

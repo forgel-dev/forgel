@@ -21,7 +21,7 @@ from forgel.planner import (
 )
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
-from forgel.release_train import list_releases
+from forgel.release_train import list_releases, load_release
 from forgel.tasks import list_tasks, update_task
 from tests import pin_peak_always
 
@@ -1078,3 +1078,25 @@ class PlannerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PlanCoverageTest(unittest.TestCase):
+    def test_the_plan_and_coverage_share_the_release(self) -> None:
+        planner_test = PlannerTest('test_plan_creates_ordered_tasks')
+        planner_test.setUp()
+        try:
+            result = planner_test._plan()
+            self.assertTrue(result.release_id)
+            release = load_release(planner_test.layout, result.release_id)
+            assert release is not None
+            self.assertEqual(release["plan_id"], result.plan_id)
+            self.assertEqual(
+                release["tasks"],
+                [str(item.get("task_id") or item["id"]) for item in result.tasks],
+            )
+            coverage = planner_test.layout.artifact(
+                f"docs/program/releases/{result.release_id}/coverage.md"
+            )
+            self.assertTrue(coverage.exists())
+        finally:
+            planner_test.doCleanups()
