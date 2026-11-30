@@ -1,0 +1,115 @@
+{
+  "id": "20261130233039_emit-one-conversation-turn-as-an-ordered",
+  "title": "Emit one conversation turn as an ordered stream of events",
+  "spec": "docs/program/specs/20261130233039_emit-one-conversation-turn-as-an-ordered.md",
+  "summary": "The engine can run a single turn of a conversation and report what happens while it happens: answer text arriving in pieces, each action the agent starts with the parameters it acts on, each action's outcome, and the end of the turn, all delivered in the order they occur and readable by another program as they arrive. Without this the client has only a finished answer to print and can never show progress or actions live.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A live turn as it happens",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Every action visible while it happens",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "A turn never goes silent and its reports read one at a time",
+      "requirements": [
+        7,
+        10
+      ],
+      "acceptance": [
+        6,
+        10
+      ]
+    },
+    {
+      "title": "A turn ends cleanly when the reader disappears",
+      "requirements": [
+        11
+      ],
+      "acceptance": [
+        7
+      ]
+    },
+    {
+      "title": "Nothing changes for existing use of the engine",
+      "requirements": [
+        8,
+        9,
+        12
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Progress reported over the live model channel",
+      "requirements": [
+        13
+      ],
+      "acceptance": [
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130230805_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [
+    {
+      "name": "The model service's incremental answer delivery",
+      "interface": "Call the engine's existing model-client incremental completion interface and consume the returned answer pieces in order; the client's end-of-stream signal ends the answer. Tests inject the repository's deterministic scripted model client, which yields predetermined pieces and then ends.",
+      "docs": "AGENTS.md ('The orchestrator is deterministic; the LLM works only inside a step'); the engine's existing model-client source and its test double; the task specification, which states the engine already targets this service.",
+      "mode": "direct",
+      "evidence": "AGENTS.md states the orchestrator is deterministic and the LLM works only inside a step, so model access is behind a step-local client with a test double. The dependency statement says 'the engine already targets' the model service, so the incremental call is an existing engine interface rather than a new external contract. CONTRIBUTING.md is the repository's documented source for running tests.",
+      "stub": ""
+    },
+    {
+      "name": "The engine's own test environment",
+      "interface": "Run the repository's documented test command (pytest) in the existing Python environment; use in-process fixtures and fakes, with no external services.",
+      "docs": "CONTRIBUTING.md (tests); AGENTS.md read-first list.",
+      "mode": "direct",
+      "evidence": "AGENTS.md names CONTRIBUTING.md as the source for 'contribution, DCO, tests'; FORGEL.md shows the engine is Python code under src/forgel (runtime_model.py), and the dependency contract itself states no browser, container runtime, message broker, object storage or third-party account is required.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T23:30:39+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: needs the owner: 3 open question(s)",
+    "blocked_by": "decision"
+  }
+}

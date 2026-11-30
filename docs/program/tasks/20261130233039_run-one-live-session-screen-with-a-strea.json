@@ -1,0 +1,67 @@
+{
+  "id": "20261130233039_run-one-live-session-screen-with-a-strea",
+  "title": "Run one live session screen with a streaming answer",
+  "spec": "docs/program/specs/20261130233039_run-one-live-session-screen-with-a-strea.md",
+  "summary": "Starting the client opens a single session view instead of a prompt loop: finished conversation is written once and stays readable in the terminal scrollback, the answer currently being produced appears progressively in a live area above the composer, and a status line shows whether the agent is working, finished or waiting for the user. The client never waits for a whole turn before showing anything.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "One session screen with a progressively produced answer",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Status line, separate regions and an always-available input line",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Long answers and busy turns stay usable",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130230805_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T23:30:39+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: needs the owner: 3 open question(s)",
+    "blocked_by": "decision"
+  }
+}

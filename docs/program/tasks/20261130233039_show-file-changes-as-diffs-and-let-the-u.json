@@ -1,0 +1,104 @@
+{
+  "id": "20261130233039_show-file-changes-as-diffs-and-let-the-u",
+  "title": "Show file changes as diffs and let the user confirm them in the session",
+  "spec": "docs/program/specs/20261130233039_show-file-changes-as-diffs-and-let-the-u.md",
+  "summary": "When the agent proposes a change to a file, the session shows it as a diff with added and removed lines distinguished, and the user accepts or rejects it from the keyboard without leaving the session. Rejected changes are reported back as rejected, and the pending change is always visible while the user decides.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A proposed change is shown as a diff",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The pending change waits for a decision made in the session",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "The decision is conveyed truthfully",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Several changes, undecided changes and restarts",
+      "requirements": [
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Wording, scale and the session as a whole",
+      "requirements": [
+        13,
+        14
+      ],
+      "acceptance": [
+        12,
+        13,
+        14
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130230805_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [
+    {
+      "name": "Forgel engine",
+      "interface": "The session consumes engine-originated activity during an answer and sends an accept/reject decision for a proposed file change. In tests, instantiate StubEngine, call emit_change(ProposedChange(...)) to deliver a pending change to the session, and call submit_decision(change_id, accepted) (or accept/reject) to return the keyboard decision. pending_changes() keeps the undecided change visible; decision_for() reports the recorded accepted/rejected result.",
+      "docs": "docs/engine-contract.md",
+      "mode": "stub",
+      "evidence": "docs/engine-contract.md is the declared engine contract: the engine reports what the agent does during an answer and receives the owner's decisions about proposed changes. The repository/project instructions do not declare a local engine executable, service, or test fixture, so the contract is exercised through the deterministic in-memory stub below.",
+      "stub": "from __future__ import annotations\n\nfrom dataclasses import dataclass\nfrom typing import Callable\n\n\n@dataclass(frozen=True)\nclass ProposedChange:\n    change_id: str\n    path: str\n    before: str\n    after: str\n\n\n@dataclass(frozen=True)\nclass ChangeDecision:\n    change_id: str\n    accepted: bool\n\n\nclass StubEngine:\n    \"\"\"Deterministic in-memory stand-in for the Forgel engine session contract.\"\"\"\n\n    def __init__(self) -> None:\n        self._pending: dict[str, ProposedChange] = {}\n        self._decisions: list[ChangeDecision] = []\n        self._listeners: list[Callable[[ProposedChange], None]] = []\n\n    def on_change(self, listener: Callable[[ProposedChange], None]) -> None:\n        self._listeners.append(listener)\n\n    def emit_change(self, change: ProposedChange) -> None:\n        if change.change_id in self._pending:\n            raise ValueError(f\"duplicate pending change: {change.change_id}\")\n        self._pending[change.change_id] = change\n        for listener in tuple(self._listeners):\n            listener(change)\n\n    def pending_changes(self) -> tuple[ProposedChange, ...]:\n        return tuple(self._pending.values())\n\n    def submit_decision(self, change_id: str, accepted: bool) -> None:\n        if change_id not in self._pending:\n            raise KeyError(change_id)\n        del self._pending[change_id]\n        self._decisions.append(ChangeDecision(change_id, accepted))\n\n    def accept(self, change_id: str) -> None:\n        self.submit_decision(change_id, True)\n\n    def reject(self, change_id: str) -> None:\n        self.submit_decision(change_id, False)\n\n    def decision_for(self, change_id: str) -> ChangeDecision | None:\n        for decision in reversed(self._decisions):\n            if decision.change_id == change_id:\n                return decision\n        return None\n\n    def decisions(self) -> tuple[ChangeDecision, ...]:\n        return tuple(self._decisions)"
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T23:30:39+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: needs the owner: 3 open question(s)",
+    "blocked_by": "decision"
+  }
+}

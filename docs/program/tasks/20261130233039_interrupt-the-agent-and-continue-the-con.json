@@ -1,0 +1,84 @@
+{
+  "id": "20261130233039_interrupt-the-agent-and-continue-the-con",
+  "title": "Interrupt the agent and continue the conversation from the keyboard",
+  "spec": "docs/program/specs/20261130233039_interrupt-the-agent-and-continue-the-con.md",
+  "summary": "The user can stop a running answer from the keyboard, keep what was already shown as an interrupted turn in the session history, and carry on typing; a message sent while the agent is working is held, visibly queued, and delivered when the current turn ends without being dropped. The session never blocks input for the duration of a turn.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Stopping a running answer and keeping it as an interrupted turn",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Accepting a message while the agent works",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Delivery of a waiting message when a turn ends, including after a stop and after an abnormal end",
+      "requirements": [
+        6,
+        8
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "Input and dialog stay usable throughout a turn",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        6
+      ]
+    },
+    {
+      "title": "Session wording and the overall read of an interruptible session",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130230805_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 8,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T23:30:39+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: needs the owner: 3 open question(s)",
+    "blocked_by": "decision"
+  }
+}

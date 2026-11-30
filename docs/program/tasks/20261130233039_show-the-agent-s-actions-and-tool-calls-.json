@@ -1,0 +1,107 @@
+{
+  "id": "20261130233039_show-the-agent-s-actions-and-tool-calls-",
+  "title": "Show the agent's actions and tool calls in the session as they run",
+  "spec": "docs/program/specs/20261130233039_show-the-agent-s-actions-and-tool-calls-.md",
+  "summary": "Every action the agent performs appears in the session when it starts, as a readable line naming what it acts on, and its outcome appears when it finishes, including failures. Repeated or bulky output collapses to a one-line summary and expands on demand, so the user can follow what the agent is doing and in which order without losing the conversation.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Actions appear live, say what they act on, and report how they ended",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Bulky output and repeated actions fold into one line that opens on demand",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "The session keeps flowing while actions run and keeps its record",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Many entries stay navigable and speak the owner's language",
+      "requirements": [
+        11,
+        12
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    },
+    {
+      "title": "The whole session reads as an interactive agent environment",
+      "requirements": [
+        13
+      ],
+      "acceptance": [
+        10
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130230805_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [
+    {
+      "name": "Forgel engine",
+      "interface": "The engine is the local runtime that hosts this application and drives a session. During a request it emits the agent's action lifecycle: an action start event carrying the target the action works on, a finish event carrying the outcome (including failures) and the output the action produced, and an indication that an action repeats. The code only subscribes to that stream and renders it live — a readable line per action when it starts, its outcome when it finishes, and a one-line collapsed summary for repeated or bulky output that expands on demand. The code does not generate, infer or reshape the reported actions.",
+      "docs": "Engine contract documentation for the action/outcome stream, as named in the specification's dependency entry (docs: \"Engine contract documentation\"); runtime process model in `src/forgel/runtime_model.py`.",
+      "mode": "direct",
+      "evidence": "The specification's dependency entry states the contract verbatim: \"During a request the engine reports what the agent is doing: each action as it begins, what it acts on, its outcome when it finishes, the output the action produced and whether an action repeats. This task displays that information live and does not produce it.\" The engine is the in-environment runtime of this project, not an external service: FORGEL.md \"Runtime Process Model\" — \"The main chat agent receives the runtime process model from `src/forgel/runtime_model.py` on every prompt… The model is code-owned and tested\" — and AGENTS.md / FORGEL.md D-108 — \"Every runtime operation is directly available… drive, task retry/restart/cancel/process/qa/review… no stage-specific allowlist hides one.\" Hence the same runtime process that runs a request is reachable from this repository's code.",
+      "stub": ""
+    },
+    {
+      "name": "Terminal emulator",
+      "interface": "The application is an ordinary terminal program: it writes its rendered session to stdout as VT/ANSI byte sequences and reads keystrokes from stdin in raw mode. It uses the standard screen controls every xterm-class emulator on Linux and macOS provides — alt-screen enter/leave (CSI ?1049h / CSI ?1049l), erase/redraw of regions (CSI 2J, CSI K, absolute cursor addressing CSI row;colH), scrolling region (CSI top;bottomr) with scroll up/down (CSI S / CSI T), and the normal buffer for scrollback of collapsed lines. Because the emulator is the process's own terminal, the code needs no vendored library: the test interface is the same byte stream produced by the renderer and the same keystroke bytes consumed on stdin.",
+      "docs": "The specification's dependency entry (docs: \"—\"; the interface is the terminal itself, an ECMA-48/xterm-compatible emulator present on Linux and macOS).",
+      "mode": "direct",
+      "evidence": "The specification's dependency entry states the contract: \"Keystrokes, separate screen regions and scrolling for an interactive session in ordinary terminal emulators on Linux and macOS.\" The repository constraints fix the platform to that same target: the specification dependency is declared against \"ordinary terminal emulators on Linux and macOS\", and AGENTS.md/FORGEL.md require deterministic, code-owned runtime behaviour (\"The orchestrator is deterministic; the LLM works only inside a step\", \"Process prohibitions live in code\"), so rendering must go through this standard terminal surface rather than an unspecified UI toolkit. No external package is needed, so nothing has to be stubbed.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T23:30:39+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: needs the owner: 3 open question(s)",
+    "blocked_by": "decision"
+  }
+}

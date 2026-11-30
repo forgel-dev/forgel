@@ -1,0 +1,80 @@
+{
+  "id": "20261130233039_interrupt-a-running-turn-and-hold-a-mess",
+  "title": "Interrupt a running turn and hold a message delivered meanwhile",
+  "spec": "docs/program/specs/20261130233039_interrupt-a-running-turn-and-hold-a-mess.md",
+  "summary": "The engine can stop a turn on request without discarding what the turn already produced: the partial answer stays in the session and is marked as interrupted, and the turn reports that it ended early rather than as complete. A message delivered while a turn is still running is accepted and not lost — it is processed once the current turn ends. This gives the client a defined behaviour for the two moments the previous replan could not decide.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Stopping a running turn",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Messages delivered while a turn is running",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Readable session state and continuing after an interrupt",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130230805_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [
+    {
+      "name": "Claude Code interactive-mode behaviour (reference product)",
+      "interface": "Behavioural-parity reference only; no runtime import, process, socket or package is used. The determinism comes from the project's own tests, which encode the two reference behaviours: (1) an interrupt request stops the running answer, keeps the partial output, marks the turn interrupted and reports that it ended early rather than complete; (2) a message submitted while a turn is still running is accepted, queued, and handled once the current turn ends. Tests must use the local stub below (or an equivalent fake) instead of any real product, so no interactive UI, terminal, network call or model provider appears in a test.",
+      "docs": "https://code.claude.com/docs/en/interactive-mode (cited in the milestone plan notes as the parity source; supplementary notes: claude-wiki fullscreen rendering, claudcod.com interface description, docs.qcode.cc cheatsheet)",
+      "mode": "stub",
+      "evidence": "The task specification's dependency entry records that this reference product is 'Consulted for behavioural parity only: stopping a running answer from the session, and a message typed while the agent is working being queued and handled once the current answer ends', and names https://code.claude.com/docs/en/interactive-mode as the cited documentation from the milestone plan notes. That citation is the only contract in play: the reference product is not vendored, not a repository in this project, and not a locally installed executable or declared test service, so it cannot be reached through a local or test interface and must be replaced by a deterministic stub derived from the cited behaviour.",
+      "stub": "\"\"\"Deterministic stand-in for the reference product's interactive-mode behaviour.\n\nTwo observable rules are modelled, nothing else:\n  * interrupting a running answer stops it, keeps the partial output and marks\n    the turn interrupted, so it reports that it ended early rather than complete;\n  * a message submitted while an answer is still running is accepted, queued\n    and handled only once the current turn ends.\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass, field\nfrom typing import List, Optional\n\n\n@dataclass\nclass Turn:\n    text: str = \"\"\n    interrupted: bool = False\n    completed: bool = False\n\n    @property\n    def ended_early(self) -> bool:\n        return self.interrupted and not self.completed\n\n\nclass ReferenceInteractiveSession:\n    def __init__(self) -> None:\n        self.partial: str = \"\"\n        self.running: Optional[Turn] = None\n        self.queue: List[str] = []\n        self.history: List[Turn] = []\n\n    # --- producer side: the streaming answer ---\n    def begin(self) -> Turn:\n        if self.running is not None:\n            raise RuntimeError(\"a turn is already running\")\n        self.running = Turn()\n        self.partial = \"\"\n        return self.running\n\n    def emit(self, chunk: str) -> None:\n        if self.running is None:\n            raise RuntimeError(\"no running turn\")\n        self.running.text += chunk\n        self.partial = self.running.text\n\n    def finish(self) -> Turn:\n        if self.running is None:\n            raise RuntimeError(\"no running turn\")\n        turn = self.running\n        turn.completed = True\n        self.history.append(turn)\n        self.running = None\n        return turn\n\n    # --- client side ---\n    def interrupt(self) -> Turn:\n        if self.running is None:\n            raise RuntimeError(\"no running turn\")\n        turn = self.running\n        turn.interrupted = True\n        self.history.append(turn)\n        self.running = None\n        return turn\n\n    def submit(self, message: str) -> str:\n        self.queue.append(message)\n        return \"queued\" if self.running is not None else \"accepted\"\n\n    def next_message(self) -> Optional[str]:\n        if self.running is not None:\n            return None\n        return self.queue.pop(0) if self.queue else None\n\n\ndef demo_interrupt_keeping_partial_output() -> Turn:\n    session = ReferenceInteractiveSession()\n    session.begin()\n    session.emit(\"part one\")\n    session.emit(\", part two\")\n    turn = session.interrupt()\n    assert turn.ended_early is True\n    assert turn.completed is False\n    assert turn.text == \"part one, part two\"\n    assert session.partial == \"part one, part two\"\n    return turn\n\n\ndef demo_message_queued_during_running_turn() -> str:\n    session = ReferenceInteractiveSession()\n    session.begin()\n    session.emit(\"working\")\n    assert session.submit(\"held message\") == \"queued\"\n    assert session.next_message() is None\n    session.finish()\n    held = session.next_message()\n    assert held == \"held message\"\n    return held"
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T23:30:39+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: needs the owner: 3 open question(s)",
+    "blocked_by": "decision"
+  }
+}
