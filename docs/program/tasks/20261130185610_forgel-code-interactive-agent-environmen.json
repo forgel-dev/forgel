@@ -159,10 +159,13 @@
     }
   ],
   "language": "ru",
-  "status": "running",
+  "status": "cancelled",
   "created_at": "2026-11-30T18:56:10+00:00",
   "started_at": "2026-11-30T18:56:10+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-11-30T19:38:55+00:00",
+  "result": {
+    "summary": "cancelled by the user",
+    "cancelled_at": "2026-11-30T19:38:55+00:00"
+  },
   "request": "docs/program/requests/20261130185610451844_forgel-code-interactive-agent-environment-with-claude-code-l.md"
 }

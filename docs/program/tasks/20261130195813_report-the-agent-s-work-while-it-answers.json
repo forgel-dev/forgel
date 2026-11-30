@@ -1,0 +1,86 @@
+{
+  "id": "20261130195813_report-the-agent-s-work-while-it-answers",
+  "title": "Report the agent's work while it answers",
+  "spec": "docs/program/specs/20261130195813_report-the-agent-s-work-while-it-answers.md",
+  "summary": "One free-form request currently produces nothing until the whole answer exists, so no client can show activity while the agent works. The engine must report, to a caller that asks to follow the work, the answer text as it grows and each repository inspection or other agent action together with its outcome, and still end the request with exactly the one closing answer that callers which ask for nothing extra read today. This is the engine half of the live dialogue and the precondition for every visible tool call and action the owner must see.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Following the work and walking the answer to its single close",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Callers that ask for nothing extra keep today's answer and today's work",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Actions reported as they happen, with target and outcome",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Failure, volume and a reader that walks away",
+      "requirements": [
+        7,
+        10,
+        11
+      ],
+      "acceptance": [
+        5,
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130194202_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [
+    {
+      "name": "The external model service the engine uses",
+      "interface": "The engine's agent step hands the assembled prompt (a role/content message list) to the model client and consumes the model's output as it arrives, so the engine can forward text deltas to a caller that asked to follow the work and still emit exactly one closing answer. The service is a network endpoint with credentials, so the deterministic path for code and tests is an in-process stub that yields the same chunks the client would receive from the wire: incremental text pieces, then a terminal stop marker, while recording the prompt it was given.",
+      "docs": "Repository source: the model/provider client module under `src/forgel/` that defines the request the engine sends (messages, model, streaming flag) and the streaming response shape it reads; its unit and agent-loop tests that inject a fake in place of the network client.",
+      "mode": "stub",
+      "evidence": "The specification itself states the contract that must be honoured: the engine 'sends the agent's prompts to it and receives the model's output', and 'reporting the answer as it is produced depends on that output arriving while it is generated rather than only when it is complete'. The repository confirms the LLM is confined to a step ('The orchestrator is deterministic; the LLM works only inside a step', FORGEL.md/AGENTS.md Project Rules), i.e. the model is reached through a single client seam that the agent loop can substitute; the project environment contract supplies no live model endpoint, credential or local model service, so no direct call is available and no external documentation exists for a vendor interface. The stub below reproduces only the streaming message/answer contract described by the code seam, not any vendor-specific payload.",
+      "stub": "\"\"\"Deterministic stand-in for the external model service.\n\nReproduces the seam the engine uses: a prompt (role/content messages) goes\nin, output arrives incrementally and terminates with a finish marker.  No\nnetwork, no credentials, no vendor payloads; identical inputs always yield\nidentical chunk sequences so engine tests can assert on live reporting.\n\"\"\"\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\nfrom typing import Iterator, Sequence\n\n\n@dataclass(frozen=True)\nclass Message:\n    role: str\n    content: str\n\n\n@dataclass(frozen=True)\nclass Delta:\n    text: str = \"\"\n    finish_reason: str | None = None\n\n\ndef chunk(text: str, size: int = 8) -> list[str]:\n    \"\"\"Split a scripted answer into fixed-size pieces.\"\"\"\n    if size < 1:\n        raise ValueError(\"size must be >= 1\")\n    return [text[i:i + size] for i in range(0, len(text), size)] or [\"\"]\n\n\nclass StubModelService:\n    \"\"\"Replays scripted replies, one prompt at a time.\n\n    ``script`` is either a single answer (chunked automatically) or a list of\n    replies, one per call; the last reply repeats if more calls arrive.\n    ``calls`` records every prompt the engine sent, in order.\n    \"\"\"\n\n    def __init__(self, script: str | Sequence[str] | Sequence[Sequence[str]] = (),\n                 *, chunk_size: int = 8) -> None:\n        if isinstance(script, str):\n            replies: list[list[str]] = [chunk(script, chunk_size)]\n        else:\n            replies = []\n            for item in script:\n                if isinstance(item, str):\n                    replies.append(chunk(item, chunk_size))\n                else:\n                    replies.append([str(part) for part in item])\n        self._replies = replies\n        self.calls: list[list[Message]] = []\n\n    def _next_reply(self) -> list[str]:\n        index = min(len(self.calls) - 1, len(self._replies) - 1)\n        if index < 0:\n            return [\"\"]\n        return self._replies[index]\n\n    def stream(self, messages: Sequence[Message], **_: object) -> Iterator[Delta]:\n        self.calls.append(list(messages))\n        for part in self._next_reply():\n            if part:\n                yield Delta(text=part)\n        yield Delta(finish_reason=\"stop\")\n\n    def complete(self, messages: Sequence[Message], **_: object) -> str:\n        return \"\".join(d.text for d in self.stream(messages))"
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-11-30T19:58:13+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

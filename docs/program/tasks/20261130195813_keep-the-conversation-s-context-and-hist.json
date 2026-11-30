@@ -1,0 +1,95 @@
+{
+  "id": "20261130195813_keep-the-conversation-s-context-and-hist",
+  "title": "Keep the conversation's context and history",
+  "spec": "docs/program/specs/20261130195813_keep-the-conversation-s-context-and-hist.md",
+  "summary": "The session must persist the dialogue of the project the owner works in, reopen it on the next start with earlier exchanges readable, let the owner move back through them and return to the newest, recall earlier messages into the input, and send the next request as a continuation of that same conversation. A restart must not feel like a fresh conversation, and switching projects must not mix one project's dialogue into another's.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The conversation survives and continues",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Reading back through the conversation",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Bringing earlier messages back into the input",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    },
+    {
+      "title": "One conversation per project",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        10,
+        11
+      ]
+    },
+    {
+      "title": "The whole conversation is kept",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130194202_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [
+    {
+      "name": "Forgel engine",
+      "interface": "Use the existing local Forgel engine command surface documented in docs/engine-contract.md: send the engine command and parameters for the current project, consume the machine-readable answer, and rely on that project's engine session for conversation history. No new engine command or answer is required.",
+      "docs": "docs/engine-contract.md",
+      "mode": "direct",
+      "evidence": "docs/engine-contract.md is the repository's stated contract for the engine's parameterized commands and machine-readable answers. FORGEL.md also identifies the local runtime code in `src/forgel/runtime_model.py`, confirming the engine is part of the local project environment rather than an unavailable external service.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-11-30T19:58:13+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

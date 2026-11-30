@@ -1,0 +1,96 @@
+{
+  "id": "20261130195813_confirm-a-file-change-inside-the-request",
+  "title": "Confirm a file change inside the request",
+  "spec": "docs/program/specs/20261130195813_confirm-a-file-change-inside-the-request.md",
+  "summary": "A change the agent wants to apply is either applied or not at all, with no way for the owner to see it first. The engine must be able to withhold such a change, present it in a form the owner can read as a difference, wait for the owner's decision on the same running request, apply it only when accepted, leave the files untouched when refused, and continue the request afterwards with the outcome recorded. Without this, diffs cannot be presented and confirmed inside the interface.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Hold a change back and show it as a difference",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Decide the change inside the same running request",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Refuse safely and continue the request",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        4
+      ]
+    },
+    {
+      "title": "Protect newer content and record the outcome",
+      "requirements": [
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Keep every caller that does not follow the work unchanged",
+      "requirements": [
+        13,
+        14
+      ],
+      "acceptance": [
+        7
+      ]
+    },
+    {
+      "title": "Order, early ending and the overall shape of the behaviour",
+      "requirements": [
+        15,
+        16
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130194202_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-11-30T19:58:13+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

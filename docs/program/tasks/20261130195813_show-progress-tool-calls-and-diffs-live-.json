@@ -1,0 +1,29 @@
+{
+  "id": "20261130195813_show-progress-tool-calls-and-diffs-live-",
+  "title": "Show progress, tool calls and diffs live in the session",
+  "spec": "docs/program/specs/20261130195813_show-progress-tool-calls-and-diffs-live-.md",
+  "summary": "The session must turn the engine's reports into one non-serial surface: the owner's message stays on screen, the answer grows in place while it is produced, each action the agent performs is shown with its target and readable result, a withheld change is shown as a difference, and the owner confirms or refuses it from the input without leaving the session. Long messages and long answers are never cut, nothing is shown twice, and a surface that is not a terminal still reads in order.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130194202_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-11-30T19:58:13+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: The block is not a missing capability: the specification declares a comparison example (an agent environment the owner named as a behavioural benchmark) as a blocking external dependency, while the task's own text says it is \"not a runtime dependency\" and every requirement and acceptance criterion is observable in the client's own session surface against the engine's progress reports. No owner decision or new access can satisfy a dependency that the work does not need, so the defect is in the specification and must be rewritten there, not retried.",
+    "blocked_by": "decision"
+  }
+}
