@@ -78,6 +78,7 @@ def create_task(
     release_id: str = "",
     release_class: str = "",
     summary: str = "",
+    carry_over: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     title = title.strip()
     requirements = [item.strip() for item in requirements if item.strip()]
@@ -118,6 +119,7 @@ def create_task(
             if isinstance(item, dict)
         ],
         "language": language.strip().lower(),
+        "carry_over": dict(carry_over or {}),
         "status": "pending",
         "created_at": _now(),
         "started_at": "",

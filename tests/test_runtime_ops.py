@@ -90,6 +90,58 @@ class RuntimeOpsTest(unittest.TestCase):
         )
         return release_id
 
+    def test_release_replan_supersedes_and_carries_over(self) -> None:
+        task = self._task(status="running")
+        update_task(
+            self.layout,
+            str(task["id"]),
+            result={"files_changed": ["src/a.py"]},
+        )
+        release_id = self._release(status="running")
+        release = load_release(self.layout, release_id)
+        assert release is not None
+        release["tasks"] = [str(task["id"])]
+        release["request"] = "Build the feature"
+        release["release_class"] = "minor"
+        save_release(self.layout, release)
+        new_task = create_task(
+            self.layout, "New work", ["N"], ["N"], repo_id="main"
+        )
+        plan = SimpleNamespace(plan_id="plan-2", tasks=[new_task])
+        with patch(
+            "forgel.planner.plan_project", return_value=plan
+        ) as plan_project:
+            text = run_operation(
+                self.settings,
+                self.ledger,
+                self.project,
+                "release_replan",
+                {"release_id": release_id},
+                ScriptedModelClient([]),
+                log=lambda _m: None,
+            )
+        self.assertIn("replanned", text)
+        plan_project.assert_called_once()
+        old = get_task(self.layout, str(task["id"]))
+        assert old is not None
+        self.assertEqual(old["status"], "cancelled")
+        self.assertEqual(
+            old["result"]["superseded_by"], "release_replan"
+        )
+        stored = get_task(self.layout, str(new_task["id"]))
+        assert stored is not None
+        self.assertEqual(
+            stored["carry_over"]["from_tasks"], [str(task["id"])]
+        )
+        self.assertIn("src/a.py", stored["carry_over"]["files"])
+        refreshed = load_release(self.layout, release_id)
+        assert refreshed is not None
+        self.assertEqual(
+            refreshed["tasks"], [str(new_task["id"])]
+        )
+        self.assertEqual(refreshed["status"], "planned")
+        self.assertEqual(refreshed["plan_id"], "plan-2")
+
     def test_an_unknown_operation_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
             run_operation(

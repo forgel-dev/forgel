@@ -89,8 +89,8 @@ Operations:
 - cancel: the work is no longer wanted;
 - block: stop the work and keep the reason;
 - run_task, task_process, task_qa, task_review: run a task operation now;
-- release_resume, release_audit, release_finalize, release_fix: run a
-  release operation now;
+- release_resume, release_replan, release_audit, release_finalize,
+  release_fix: run a release operation now;
 - set_limit {name, seconds}: raise a runtime limit when the work
   legitimately needs more room (the limits block lists the known limits);
 - ask_user: stop and ask the owner; only when required access is missing or
@@ -161,6 +161,7 @@ TASK_ACTIONS = {
     "ask_user",
 }
 RELEASE_ACTIONS = {
+    "replan",
     "audit",
     "fix",
     "block",
@@ -204,7 +205,7 @@ def release_action(operation: str) -> str:
         return "set_limit"
     if name == "respec":
         return "respec"
-    if name in {"release_resume", "release_audit"}:
+    if name in {"release_resume", "release_replan", "release_audit"}:
         return "audit"
     if name == "ask_user":
         return "ask_user"

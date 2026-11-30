@@ -503,3 +503,20 @@ class TasksTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CarryOverTaskTest(unittest.TestCase):
+    def test_create_task_keeps_the_carry_over(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            layout = ProjectLayout.detect(tmp)
+            task = tasks.create_task(
+                layout,
+                "New",
+                ["N"],
+                ["N"],
+                carry_over={"from_tasks": ["old"], "files": ["a.py"]},
+            )
+            self.assertEqual(
+                task["carry_over"]["from_tasks"], ["old"]
+            )
+            self.assertEqual(task["carry_over"]["files"], ["a.py"])

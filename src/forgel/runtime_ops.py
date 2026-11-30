@@ -27,6 +27,7 @@ from .release_train import (
     load_release,
     release_tasks,
     resume_release,
+    save_release,
 )
 from .task_qa import run_task_qa
 from .task_review import process_task_result, rerun_review
@@ -364,6 +365,11 @@ def run_operation(
             restart=False,
         )
 
+    if name == "release_replan":
+        return _release_replan(
+            settings, ledger, project, layout, args, client, log
+        )
+
     if name == "release_resume":
         release = _release(layout, str(args.get("release_id") or ""))
         resume_release(layout, str(release["id"]))
@@ -451,4 +457,133 @@ def run_operation(
     )
     return (
         f"Release {release_id}: {updated.get('status') or 'unknown'}."
+    )
+
+
+def _release_replan(
+    settings: Settings,
+    ledger: Ledger,
+    project: Mapping[str, Any],
+    layout: ProjectLayout,
+    args: Mapping[str, Any],
+    client: ModelClient | None,
+    log: Log,
+) -> str:
+    """Re-plan a release, carrying a partially done task into the new plan."""
+
+    import subprocess
+
+    from .planner import plan_project
+
+    release = _release(layout, str(args.get("release_id") or ""))
+    if str(release.get("status") or "") in {"released", "tagged"}:
+        raise ValueError("the release is already published")
+    old_ids = [str(item) for item in release.get("tasks") or []]
+    old_tasks = [get_task(layout, item) for item in old_ids]
+    old_tasks = [task for task in old_tasks if task is not None]
+    carry_files: list[str] = []
+    specs: list[str] = []
+    states: list[str] = []
+    diffs: list[str] = []
+    for task in old_tasks:
+        result = dict(task.get("result") or {})
+        repo_id = str(task.get("repo_id") or "")
+        repo = layout.repo_path(repo_id) if repo_id else None
+        files = [
+            str(item)
+            for item in (result.get("files_changed") or [])
+            if str(item).strip()
+        ]
+        diff = ""
+        if repo is not None and (repo / ".git").exists():
+            try:
+                status = subprocess.run(
+                    ["git", "-C", str(repo), "status", "--porcelain",
+                     "--untracked-files=all"],
+                    capture_output=True, text=True, timeout=30,
+                )
+                dirty = [
+                    line[3:].strip().strip('"')
+                    for line in status.stdout.splitlines()
+                    if len(line) > 3
+                ]
+                files = sorted({*files, *dirty})
+                if files:
+                    diff_run = subprocess.run(
+                        ["git", "-C", str(repo), "diff", "--no-color",
+                         "--", *files],
+                        capture_output=True, text=True, timeout=30,
+                    )
+                    diff = diff_run.stdout
+            except (OSError, subprocess.SubprocessError):
+                pass
+        spec_ref = str(task.get("spec") or "")
+        try:
+            spec_text = layout.artifact(spec_ref).read_text(
+                encoding="utf-8"
+            ) if spec_ref else ""
+        except OSError:
+            spec_text = ""
+        state_path = layout.artifact(
+            f"docs/program/agent/{task['id']}.state.md"
+        )
+        try:
+            state_text = state_path.read_text(encoding="utf-8")
+        except OSError:
+            state_text = ""
+        carry_files.extend(item for item in files if item not in carry_files)
+        specs.append(spec_text)
+        states.append(state_text)
+        diffs.append(diff)
+        tasks.update_task(
+            layout,
+            str(task["id"]),
+            status="cancelled",
+            result={
+                **result,
+                "summary": "superseded by release replan",
+                "superseded_by": "release_replan",
+            },
+        )
+    goal = str(release.get("request") or release.get("title") or "")
+    planned = plan_project(
+        settings,
+        ledger,
+        dict(project),
+        goal,
+        client=client,
+        release_id=str(release["id"]),
+        release_class=str(release.get("release_class") or "minor"),
+        log=log,
+    )
+    new_tasks = [dict(item) for item in planned.tasks]
+    new_ids = [str(item["id"]) for item in new_tasks if item.get("id")]
+    carry_over = {
+        "from_tasks": old_ids,
+        "spec": "\n\n".join(item for item in specs if item),
+        "state": "\n\n".join(item for item in states if item),
+        "files": carry_files,
+        "diff": "\n\n".join(item for item in diffs if item),
+    }
+    if new_ids and carry_files:
+        tasks.update_task(
+            layout, new_ids[0], carry_over=carry_over
+        )
+    release["tasks"] = new_ids
+    release["plan_id"] = planned.plan_id
+    release["status"] = "planned"
+    release["detail"] = "replanned"
+    release.setdefault("superseded_tasks", []).extend(old_ids)
+    release["audit"] = {
+        "rounds": 0,
+        "verdict": "",
+        "summary": "",
+        "report": "",
+        "task_ids": new_ids,
+    }
+    save_release(layout, release)
+    return (
+        f"Release {release['id']} replanned: "
+        f"{len(old_ids)} task(s) superseded, {len(new_ids)} new task(s), "
+        f"carry-over: {len(carry_files)} file(s)."
     )

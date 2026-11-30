@@ -870,6 +870,31 @@ class CodingAgentTest(unittest.TestCase):
             )
         )
 
+    def test_the_task_prompt_includes_the_carry_over(self) -> None:
+        task = self._task()
+        task = update_task(
+            self.layout,
+            str(task["id"]),
+            carry_over={
+                "from_tasks": ["old"],
+                "files": ["carry.py"],
+                "spec": "OLD-SPEC",
+                "state": "OLD-STATE",
+                "diff": "OLD-DIFF",
+            },
+        )
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        prompt = agent._task_prompt(
+            self.layout, task, "main", self.repo
+        )
+        self.assertIn("Carry-over", prompt)
+        self.assertIn("OLD-SPEC", prompt)
+        self.assertIn("OLD-STATE", prompt)
+        self.assertIn("OLD-DIFF", prompt)
+        self.assertIn("carry.py", prompt)
+
     def test_agent_implements_a_task(self) -> None:
         task = self._task()
         client = ScriptedModelClient(self._responses())

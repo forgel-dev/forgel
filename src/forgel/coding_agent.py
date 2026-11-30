@@ -942,7 +942,13 @@ class CodingAgent:
         # and uses the attributed files, not a commit range, so unrelated
         # commits between attempts never enter the review.
         base_sha = git_ops.head_sha(repo)
-        preexisting = set(git_ops.status_paths(repo))
+        carry_over = dict(task.get("carry_over") or {})
+        carry_files = {
+            _task_path(item)
+            for item in (carry_over.get("files") or [])
+            if _task_path(item)
+        }
+        preexisting = set(git_ops.status_paths(repo)) - carry_files
         gitignore = repo / ".gitignore"
         if not gitignore.exists():
             write_text(gitignore, DEFAULT_GITIGNORE)
@@ -1003,7 +1009,7 @@ class CodingAgent:
             for item in (previous_result.get("files_changed") or [])
         ]
         dirty = set(git_ops.status_paths(repo))
-        carried: set[str] = set()
+        carried: set[str] = set(carry_files)
         for item in previous_files:
             if item.endswith("/"):
                 carried |= {
@@ -2559,6 +2565,22 @@ class CodingAgent:
             if feedback
             else ""
         )
+        carry_over = dict(task.get("carry_over") or {})
+        carry_section = ""
+        if carry_over:
+            carry_files = "\n".join(
+                f"- {item}" for item in (carry_over.get("files") or [])
+            ) or "- none"
+            carry_section = (
+                "\n## Carry-over from a superseded task\n\n"
+                "This work is already partially done. Continue it; do not "
+                "start from scratch, and do not discard the existing changes.\n\n"
+                f"Superseded task(s): {', '.join(carry_over.get('from_tasks') or []) or '—'}\n\n"
+                f"Changed files:\n{carry_files}\n\n"
+                f"Old specification:\n{carry_over.get('spec') or '—'}\n\n"
+                f"Old state:\n{carry_over.get('state') or '—'}\n\n"
+                f"Current diff:\n{carry_over.get('diff') or '—'}\n"
+            )
         test_command = task.get("test_command") or []
         repository_entry = next(
             (
@@ -2585,7 +2607,7 @@ class CodingAgent:
 
 TASK: {task['title']}
 {contract.digest(layout, task)}
-{spec_section}
+{spec_section}{carry_section}
 Requirements:
 {requirements}
 

@@ -434,3 +434,11 @@ class ControllerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReplanOperationTest(unittest.TestCase):
+    def test_release_replan_is_a_controller_operation(self) -> None:
+        from forgel.controller import OPERATIONS, release_action
+
+        self.assertIn("release_replan", OPERATIONS)
+        self.assertEqual(release_action("release_replan"), "audit")
