@@ -1,36 +1,124 @@
 {
   "id": "20261130185610_forgel-code-interactive-agent-environmen",
   "title": "Forgel Code: interactive agent environment with Claude Code-level functionality",
-  "spec": "docs/program/requests/20261130185610451844_forgel-code-interactive-agent-environment-with-claude-code-l.md",
+  "spec": "docs/program/specs/20261130185610_forgel-code-interactive-agent-environmen.md",
   "summary": "Rebuild the Forgel Code client from a single-prompt console wrapper into an interactive agent environment over the Forgel engine, comparable to Claude Code by the 20/80 principle: a live non-serial conversation where the answer streams while the owner keeps typing and can interrupt, a full terminal input layer with cursor movement, editing, history, multiline text and unlimited paste, an on-screen composition of dialog, current answer, work state and input, inline display of every tool call and action with its result, file changes shown as diffs confirmed inside the interface, markdown-rendered replies, and a saved dialog history continued in the same context. The engine stays as published; only the client is rebuilt.",
   "requirements": [
-    "The client runs one continuous interactive session in which the agent's answer is displayed as it is produced, instead of appearing only after it is complete.",
-    "While an answer is being produced, the owner can keep typing and submit the next message, scroll the dialog, and interrupt the answer.",
-    "The input surface accepts several lines of text and imposes no limit on the length of a single request, including a pasted block of text.",
-    "The input surface handles keyboard control: arrow keys move the cursor inside the text, the text is editable at the cursor, and previously sent requests are reachable through input history.",
-    "The screen shows the dialog history, the current answer, the work state and the input line as separate regions that do not overwrite one another, and the owner can scroll through the dialog.",
-    "Agent replies are displayed as marked-up text: headings, lists, emphasis, code spans, code blocks, tables and quotes are distinguishable from plain characters.",
-    "Every action the agent performs during an answer is displayed in the session, in the order it happened, together with its target and its result.",
-    "Changes the agent makes to files are displayed as diffs in which added and removed content are distinguishable.",
-    "An action that changes files is confirmed or rejected by the owner inside the session before it is applied.",
-    "The dialog is saved and can be scrolled back to and continued later in the same context, including after the client is restarted.",
-    "When the engine is unreachable or refuses a request, the session stays open and states what happened and what to do next, instead of ending the input flow.",
-    "The session keeps speaking the owner's language in its own wording while the owner's request reaches the engine unaltered."
+    "Session default: starting the client in a project workspace opens the interactive session as the default surface, and the session continues across many requests until the owner leaves it.",
+    "Live answer: the answer becomes visible progressively while the response is still arriving, so partial content is on screen before the answer is complete, instead of appearing only when the whole answer is finished.",
+    "Non-serial input: while an answer is still arriving the owner can compose and submit the next message; submitting does not require the previous answer to end, and the submitted message is accepted immediately.",
+    "Interruption: while an answer is still arriving the owner can interrupt it; the interruption takes effect without ending the session, the already displayed part of the answer stays visible and is marked as interrupted, and the owner can send the next message at once.",
+    "Concurrent navigation: while an answer is still arriving the owner can move through the dialog history, and the input line remains present and usable.",
+    "Multiline: the input surface accepts several lines in one message and submits them all as one request.",
+    "Length: the input surface imposes no cap on request length; a block of several thousand characters entered at once is accepted whole, without loss or truncation, and passed on exactly as entered.",
+    "Caret and editing: arrow keys move a caret inside the composed text; the owner can insert, delete and move at any position, including line start, line end and word boundaries.",
+    "Line and word editing: whole-word and whole-line editing operations are available so text can be corrected without retyping the message.",
+    "Input history: previously submitted messages are reachable through input history, can be recalled into the composed text, edited and submitted again.",
+    "Composition: the screen is one continuous composition with four separate regions — dialog history, the current answer, the work state and the input line; each region updates without overwriting another, and the input line stays reachable and legible while everything else updates.",
+    "Moving through dialog: the owner can move back and forward through the dialog history while the session continues, and returning to the live position shows the newest content.",
+    "Markup: agent replies are rendered as marked-up text — headings, unordered and ordered lists, emphasis, inline code spans, fenced code blocks with the language label shown when one is given, tables and blockquotes are visually distinguishable from plain characters.",
+    "Partial markup: a reply that is still arriving renders progressively without breaking the surrounding composition and without losing text as the markup becomes complete.",
+    "Action trail: every action the agent performs during an answer appears in the session, in the order it happened, as it happens, each with its target and its result.",
+    "Diff display: a change to a file is displayed as a diff in which added content and removed content are distinguishable from each other and from unchanged context.",
+    "In-session decision: before a file-changing action is applied, the session asks the owner inside the session; the change is applied only after the owner confirms, a rejected change is not applied, and the decision together with its outcome stays visible in the dialog.",
+    "Single decision: where the engine itself withholds application pending a decision, the session presents that decision to the owner instead of asking a second time.",
+    "Persistence: the dialog of the session is saved; after the client is restarted the earlier dialog is visible and a new message continues the same conversation with its accumulated context.",
+    "Failure stays open: when the engine is unreachable or refuses a request, the session stays open, states what happened and what the owner can do next, and keeps the input line usable for a new attempt instead of ending the input flow.",
+    "Language: the session's own wording — labels, region titles, states, prompts, decisions and failure messages — is in the owner's language, while the agent's content is shown as produced and the owner's request is passed on unaltered.",
+    "Thin client: all model access, sandbox work and checks stay with the engine; the client only presents, composes and forwards what the engine produces, and never calls the model itself, inspects project files on its own initiative or runs checks itself.",
+    "Existing surface preserved: the client's existing non-interactive command surface keeps working exactly as before."
   ],
   "acceptance": [
-    "In a fresh session the owner starts a request and the answer visibly appears while it is still being produced.",
-    "With an answer in progress the owner types and submits the next message without waiting for the answer to finish.",
-    "An answer in progress can be interrupted from the session.",
-    "A request of several thousand characters pasted at once reaches the agent unchanged.",
-    "Arrow keys, cursor movement inside the text and input history behave as described.",
-    "The dialog can be scrolled while the agent is working, and the input line stays usable.",
-    "An answer containing a heading, a list, a fenced code block, a table and inline markup is displayed as marked-up text rather than as raw characters.",
-    "While the agent works, each action it performs is shown with its target and result, in order.",
-    "A file-changing action appears as a diff with distinguishable added and removed content and is confirmed or rejected inside the session.",
-    "After restarting the client, the earlier dialog is visible and a new message continues in the same context.",
-    "The session reads as an interactive agent environment with a live, non-serial dialog, not as a console wrapper with one ask-answer flow."
+    "Live answer: in a fresh session the owner submits a request and the answer text is already partly visible and growing before the complete response has arrived, instead of appearing only at the end.",
+    "Non-serial input: with an answer in progress the owner composes and submits the next message without waiting for the answer to finish, and the message is accepted while the answer continues.",
+    "Interruption: an answer in progress can be stopped from the session, the already shown part stays visible and is marked interrupted, and the session accepts the next message without restarting.",
+    "Large request: a single request of several thousand characters entered at once is accepted whole and passed on unchanged, with nothing lost or truncated.",
+    "Input control: arrow keys move the caret inside the text, edit operations take effect at the caret, multiline text is accepted, and earlier messages are recallable from input history and stay editable.",
+    "Composition under work: while the agent is working the owner can move through the dialog history and back to the live position, the input line stays usable, and dialog, current answer, work state and input line do not overwrite each other.",
+    "Markup rendering: a reply containing a heading, a list, a fenced code block, a table, a blockquote, emphasis and an inline code span is displayed as marked-up text distinguishable from plain characters, and no content is dropped.",
+    "Action trail: while the agent works, each action it performs appears in the session as it happens, in the order performed, with its target and its result.",
+    "Diff and decision: a file-changing action is displayed as a diff with added and removed content distinguishable, is applied only after the owner confirms inside the session, is not applied when rejected, and the decision and its outcome remain visible.",
+    "Continuity: after the client is restarted the earlier dialog is visible and a new message continues in the same context as before the restart.",
+    "Whole-client review: a fresh session reads as an interactive agent environment — live non-serial dialog, visible action trail, diffs with in-session decisions, saved and resumed dialog — and not as a console wrapper with one ask-answer flow."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "Live non-serial session",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Terminal-grade input surface",
+      "requirements": [
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Composed screen with dialog movement",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "Marked-up replies",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        6
+      ]
+    },
+    {
+      "title": "Action trail, diffs and in-session decisions",
+      "requirements": [
+        14,
+        15,
+        16,
+        17
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Continuity, resilience and preserved behaviour",
+      "requirements": [
+        18,
+        19,
+        20,
+        21,
+        22
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    }
+  ],
   "constraints": [
     "Only the client is rebuilt; the engine's behaviour stays as published and the engine is not re-released without need.",
     "The client's existing non-interactive command surface keeps working as before.",
@@ -52,11 +140,29 @@
   "release_id": "20261130185610457502_forgel-code-interactive-agent-environment-with-c",
   "release_class": "minor",
   "order": 0,
-  "external_dependencies": [],
+  "external_dependencies": [
+    {
+      "name": "Terminal screen and key control standard",
+      "interface": "The client owns a screen model: it draws the four regions (dialog history, current answer, work-state line, input line), positions the caret, clears and redraws on a size change, uses the alternate screen for full-screen rendering, applies SGR attributes for emphasis/reverse/diffs, keeps a scroll region for the dialog, frames pasted text so it is delivered as one block, and decodes arrow, page, home/end and control keys into editing commands. With no local terminal binding available from the repository, the same calls are served by a deterministic in-memory terminal (grid of attributed cells + CSI/DEC sequence parser + key decoder) so behaviour and tests are repeatable.",
+      "docs": "https://invisible-island.net/xterm/ctlseqs/ctlseqs.html",
+      "mode": "stub",
+      "evidence": "Repository inspection returned no listing, so no environment contract, vendored terminal binding or test fixture can be cited from the repository; the only contract available is the documentation URL the specification's dependency list names (https://invisible-island.net/xterm/ctlseqs/ctlseqs.html), which defines the sequences the stub implements: CSI H/f cursor addressing, CSI ?1049h/l alternate screen, CSI J/K erase, CSI r scroll region, CSI m SGR attributes, CSI ?2004h/l bracketed paste, and the arrow (CSI A-D), page (CSI 5~/6~), home/end (CSI H/F, CSI 1~/4~) and control-key encodings.",
+      "stub": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Cell:\n    ch: str = \" \"\n    bold: bool = False\n    underline: bool = False\n    reverse: bool = False\n\n\nKEYS = [\n    (\"\\x1b[5~\", \"pageup\"), (\"\\x1b[6~\", \"pagedown\"),\n    (\"\\x1b[1~\", \"home\"), (\"\\x1b[4~\", \"end\"),\n    (\"\\x1b[3~\", \"delete\"), (\"\\x1b[Z\", \"backtab\"),\n    (\"\\x1b[A\", \"up\"), (\"\\x1b[B\", \"down\"),\n    (\"\\x1b[C\", \"right\"), (\"\\x1b[D\", \"left\"),\n    (\"\\x1b[H\", \"home\"), (\"\\x1b[F\", \"end\"),\n    (\"\\x1bOA\", \"up\"), (\"\\x1bOB\", \"down\"),\n    (\"\\x1bOC\", \"right\"), (\"\\x1bOD\", \"left\"),\n    (\"\\r\", \"enter\"), (\"\\n\", \"enter\"), (\"\\t\", \"tab\"),\n    (\"\\x7f\", \"backspace\"), (\"\\x08\", \"backspace\"),\n    (\"\\x03\", \"ctrl-c\"), (\"\\x04\", \"ctrl-d\"),\n    (\"\\x0c\", \"ctrl-l\"), (\"\\x1a\", \"ctrl-z\"),\n]\nKEYS.sort(key=lambda kv: -len(kv[0]))\n\n\nclass Terminal:\n    \"\"\"Deterministic in-memory terminal: screen model plus key decoder.\"\"\"\n\n    def __init__(self, rows=24, cols=80):\n        self.rows = rows\n        self.cols = cols\n        self.primary = self._blank()\n        self.alternate = self._blank()\n        self.screen = self.primary\n        self.row = 0\n        self.col = 0\n        self.bold = False\n        self.underline = False\n        self.reverse = False\n        self.scroll_top = 0\n        self.scroll_bottom = rows - 1\n        self.bracketed_paste = False\n        self.alt_active = False\n        self.paste_open = False\n        self._pending = \"\"\n\n    def _blank(self):\n        return [[Cell() for _ in range(self.cols)] for _ in range(self.rows)]\n\n    # -- queries --------------------------------------------------------\n    def render(self):\n        return [\"\".join(c.ch for c in line) for line in self.screen]\n\n    def snapshot(self):\n        return [list(line) for line in self.screen]\n\n    def cursor(self):\n        return (self.row, self.col)\n\n    def resize(self, rows, cols):\n        def fit(grid):\n            out = [[Cell() for _ in range(cols)] for _ in range(rows)]\n            for r in range(min(rows, len(grid))):\n                for c in range(min(cols, len(grid[r]))):\n                    out[r][c] = grid[r][c]\n            return out\n        self.primary = fit(self.primary)\n        self.alternate = fit(self.alternate)\n        self.screen = self.alternate if self.alt_active else self.primary\n        self.rows, self.cols = rows, cols\n        self.row = min(self.row, rows - 1)\n        self.col = min(self.col, cols - 1)\n        self.scroll_top, self.scroll_bottom = 0, rows - 1\n\n    # -- primitives -----------------------------------------------------\n    def _attr_cell(self, ch):\n        return Cell(ch, self.bold, self.underline, self.reverse)\n\n    def _put(self, ch):\n        if self.col >= self.cols:\n            self.col = 0\n            self._line_feed()\n        self.screen[self.row][self.col] = self._attr_cell(ch)\n        self.col += 1\n\n    def _line_feed(self):\n        if self.row == self.scroll_bottom:\n            del self.screen[self.scroll_top]\n            self.screen.insert(self.scroll_bottom, [Cell() for _ in range(self.cols)])\n        elif self.row < self.rows - 1:\n            self.row += 1\n\n    def _erase_line(self, mode):\n        if mode == 0:\n            rng = range(self.col, self.cols)\n        elif mode == 1:\n            rng = range(0, self.col + 1)\n        else:\n            rng = range(self.cols)\n        for c in rng:\n            self.screen[self.row][c] = Cell()\n\n    def _erase_display(self, mode):\n        if mode == 0:\n            self._erase_line(0)\n            rows = range(self.row + 1, self.rows)\n        elif mode == 1:\n            self._erase_line(1)\n            rows = range(0, self.row)\n        else:\n            rows = range(self.rows)\n        for r in rows:\n            self.screen[r] = [Cell() for _ in range(self.cols)]\n\n    def _sgr(self, params):\n        if not params:\n            params = [0]\n        for p in params:\n            if p == 0:\n                self.bold = self.underline = self.reverse = False\n            elif p == 1:\n                self.bold = True\n            elif p == 4:\n                self.underline = True\n            elif p == 7:\n                self.reverse = True\n            elif p == 22:\n                self.bold = False\n            elif p == 24:\n                self.underline = False\n            elif p == 27:\n                self.reverse = False\n\n    # -- input ----------------------------------------------------------\n    def feed(self, data):\n        \"\"\"Consume program output (CSI/DEC sequences, text, control chars).\"\"\"\n        data = self._pending + data\n        self._pending = \"\"\n        i = 0\n        while i < len(data):\n            ch = data[i]\n            if ch == \"\\x1b\":\n                if i + 1 >= len(data):\n                    self._pending = data[i:]\n                    return\n                if data[i + 1] == \"[\":\n                    j = i + 2\n                    while j < len(data) and not (\"@\" <= data[j] <= \"~\"):\n                        j += 1\n                    if j >= len(data):\n                        self._pending = data[i:]\n                        return\n                    self._csi(data[i + 2:j], data[j])\n                    i = j + 1\n                    continue\n                i += 2\n                continue\n            if ch == \"\\r\":\n                self.col = 0\n            elif ch == \"\\n\":\n                self._line_feed()\n            elif ch == \"\\b\":\n                self.col = max(0, self.col - 1)\n            elif ch == \"\\t\":\n                self.col = min(self.cols - 1, (self.col // 8 + 1) * 8)\n            elif ch >= \" \":\n                self._put(ch)\n            i += 1\n\n    def _csi(self, body, final):\n        private = body.startswith(\"?\")\n        if private:\n            body = body[1:]\n        params = [int(p) if p.isdigit() else 0 for p in body.split(\";\")] if body else []\n        if private:\n            if params == [1049]:\n                self._switch_alt(final == \"h\", clear=final == \"h\")\n            elif params == [2004]:\n                self.bracketed_paste = final == \"h\"\n            return\n        def arg(idx, default):\n            return params[idx] if len(params) > idx and params[idx] else default\n        if final in \"Hf\":\n            self.row = min(self.rows - 1, max(0, arg(0, 1) - 1))\n            self.col = min(self.cols - 1, max(0, arg(1, 1) - 1))\n        elif final == \"A\":\n            self.row = max(0, self.row - arg(0, 1))\n        elif final == \"B\":\n            self.row = min(self.rows - 1, self.row + arg(0, 1))\n        elif final == \"C\":\n            self.col = min(self.cols - 1, self.col + arg(0, 1))\n        elif final == \"D\":\n            self.col = max(0, self.col - arg(0, 1))\n        elif final == \"G\":\n            self.col = min(self.cols - 1, max(0, arg(0, 1) - 1))\n        elif final == \"J\":\n            self._erase_display(arg(0, 0))\n        elif final == \"K\":\n            self._erase_line(arg(0, 0))\n        elif final == \"m\":\n            self._sgr(params)\n        elif final == \"r\":\n            self.scroll_top = max(0, arg(0, 1) - 1)\n            self.scroll_bottom = min(self.rows - 1, arg(1, self.rows) - 1)\n            self.row, self.col = 0, 0\n        elif final == \"S\":\n            for _ in range(arg(0, 1)):\n                del self.screen[self.scroll_top]\n                self.screen.insert(self.scroll_bottom, [Cell() for _ in range(self.cols)])\n\n    def _switch_alt(self, enter, clear=True):\n        self.alt_active = enter\n        if enter:\n            if clear:\n                self.alternate = self._blank()\n            self.screen = self.alternate\n        else:\n            self.screen = self.primary\n        self.row, self.col = 0, 0\n\n    @staticmethod\n    def decode_keys(stream):\n        \"\"\"Decode a keystroke stream into named keys and literal characters.\"\"\"\n        out = []\n        i = 0\n        while i < len(stream):\n            for seq, name in KEYS:\n                if stream.startswith(seq, i):\n                    out.append((name, seq))\n                    i += len(seq)\n                    break\n            else:\n                out.append((\"char\", stream[i]))\n                i += 1\n        return out\n\n    @staticmethod\n    def wrap_paste(text, enabled=True):\n        return \"\\x1b[200~\" + text + \"\\x1b[201~\" if enabled else text"
+    },
+    {
+      "name": "Markdown text format (GitHub Flavored Markdown)",
+      "interface": "Agent replies arrive as plain text in the GFM dialect and are parsed into display blocks by the client: ATX/setext headings, unordered and ordered lists (nested), emphasis/strong/strikethrough, inline code spans, fenced code blocks with an optional language label, pipe tables and blockquotes. Parsing runs over a partially received reply, so an unterminated fence or dangling inline marker renders as literal text until the closing delimiter arrives, and a re-render of the same text always yields the same blocks (streaming-safe and deterministic under test).",
+      "docs": "https://github.github.com/gfm/",
+      "mode": "stub",
+      "evidence": "Repository inspection returned no listing, so no vendored parser or renderer fixture can be cited from the repository; the only contract available is the documentation URL the specification's dependency list names (https://github.github.com/gfm/), which defines the constructs the stub implements: ATX and setext headings, list items, emphasis and strong emphasis, code spans, fenced code blocks with an info string, tables (extension) and blockquotes, plus paragraph interruption rules used to decide when an unfinished construct stays literal.",
+      "stub": "import re\n\nHEADING_ATX = re.compile(r\"^(#{1,6})\\s+(.*)$\")\nFENCE = re.compile(r\"^\\s*(```|~~~)\\s*([^\\s`]*)\")\nORDERED = re.compile(r\"^\\s*(\\d+)[.)]\\s+(.*)$\")\nUNORDERED = re.compile(r\"^\\s*[-*+]\\s+(.*)$\")\nQUOTE = re.compile(r\"^\\s*>\\s?(.*)$\")\nTABLE_SEP = re.compile(r\"^\\s*\\|?\\s*:?-{1,}:?\\s*(\\|\\s*:?-{1,}:?\\s*)*\\|?\\s*$\")\n\n\ndef _inline(text):\n    \"\"\"Split one line of GFM inline markup into styled spans.\"\"\"\n    spans = []\n    i = 0\n    while i < len(text):\n        if text[i] == \"`\":\n            j = text.find(\"`\", i + 1)\n            if j != -1:\n                spans.append({\"kind\": \"code\", \"text\": text[i + 1:j]})\n                i = j + 1\n                continue\n        found = False\n        for mark, kind in ((\"**\", \"strong\"), (\"__\", \"strong\"),\n                           (\"~~\", \"strike\"), (\"*\", \"em\"), (\"_\", \"em\")):\n            if text.startswith(mark, i):\n                j = text.find(mark, i + len(mark))\n                if j != -1 and j > i + len(mark):\n                    spans.append({\"kind\": kind,\n                                  \"text\": _inline(text[i + len(mark):j])})\n                    i = j + len(mark)\n                    found = True\n                    break\n        if found:\n            continue\n        spans.append({\"kind\": \"text\", \"text\": text[i]})\n        i += 1\n    merged = []\n    for span in spans:\n        if (merged and span[\"kind\"] == \"text\"\n                and merged[-1][\"kind\"] == \"text\"):\n            merged[-1][\"text\"] += span[\"text\"]\n        else:\n            merged.append(span)\n    return merged\n\n\ndef _cells(line):\n    body = line.strip()\n    if body.startswith(\"|\"):\n        body = body[1:]\n    if body.endswith(\"|\"):\n        body = body[:-1]\n    return [c.strip() for c in body.split(\"|\")]\n\n\ndef parse(text):\n    \"\"\"Parse a (possibly incomplete) GFM reply into ordered blocks.\"\"\"\n    lines = text.split(\"\\n\")\n    blocks = []\n    i = 0\n    while i < len(lines):\n        line = lines[i]\n        if not line.strip():\n            i += 1\n            continue\n        fence = FENCE.match(line)\n        if fence:\n            marker, lang = fence.group(1), fence.group(2)\n            body, i = [], i + 1\n            while i < len(lines) and not lines[i].strip().startswith(marker):\n                body.append(lines[i])\n                i += 1\n            closed = i < len(lines)\n            blocks.append({\"kind\": \"code_block\", \"lang\": lang,\n                           \"code\": \"\\n\".join(body), \"closed\": closed})\n            if closed:\n                i += 1\n            continue\n        heading = HEADING_ATX.match(line)\n        if heading:\n            blocks.append({\"kind\": \"heading\", \"level\": len(heading.group(1)),\n                           \"text\": _inline(heading.group(2).strip())})\n            i += 1\n            continue\n        if (i + 1 < len(lines) and line.strip()\n                and re.match(r\"^(=+|-+)\\s*$\", lines[i + 1].strip())):\n            level = 1 if lines[i + 1].strip().startswith(\"=\") else 2\n            blocks.append({\"kind\": \"heading\", \"level\": level,\n                           \"text\": _inline(line.strip())})\n            i += 2\n            continue\n        if (\"|\" in line and i + 1 < len(lines)\n                and TABLE_SEP.match(lines[i + 1])):\n            header = _cells(line)\n            rows, i = [], i + 2\n            while (i < len(lines) and lines[i].strip()\n                   and \"|\" in lines[i]):\n                rows.append(_cells(lines[i]))\n                i += 1\n            blocks.append({\"kind\": \"table\",\n                           \"header\": [_inline(c) for c in header],\n                           \"rows\": [[_inline(c) for c in r] for r in rows]})\n            continue\n        if QUOTE.match(line):\n            body = []\n            while i < len(lines) and QUOTE.match(lines[i]):\n                body.append(QUOTE.match(lines[i]).group(1))\n                i += 1\n            blocks.append({\"kind\": \"quote\", \"text\": body,\n                           \"blocks\": parse(\"\\n\".join(body))})\n            continue\n        if ORDERED.match(line) or UNORDERED.match(line):\n            ordered = bool(ORDERED.match(line))\n            items = []\n            while i < len(lines):\n                m = ORDERED.match(lines[i]) if ordered else UNORDERED.match(lines[i])\n                if not m:\n                    if lines[i].startswith(\"  \") and items:\n                        items[-1][\"blocks\"].extend(parse(lines[i].strip()))\n                        i += 1\n                        continue\n                    break\n                body = m.group(2) if ordered else m.group(1)\n                items.append({\"marker\": (m.group(1) + \".\") if ordered else \"-\",\n                              \"text\": _inline(body),\n                              \"blocks\": parse(body)})\n                i += 1\n            blocks.append({\"kind\": \"list\", \"ordered\": ordered,\n                           \"items\": items})\n            continue\n        body = []\n        while i < len(lines) and lines[i].strip() and not (\n                FENCE.match(lines[i]) or HEADING_ATX.match(lines[i])\n                or QUOTE.match(lines[i]) or ORDERED.match(lines[i])\n                or UNORDERED.match(lines[i])):\n            body.append(lines[i].strip())\n            i += 1\n        blocks.append({\"kind\": \"paragraph\",\n                       \"text\": _inline(\" \".join(body))})\n    return blocks\n\n\ndef render_lines(text, width=80):\n    \"\"\"Flatten parsed blocks into (style, text) rows for the screen model.\"\"\"\n    rows = []\n    for block in parse(text):\n        kind = block[\"kind\"]\n        if kind == \"heading\":\n            rows.append((\"h%d\" % block[\"level\"], _flat(block[\"text\"])))\n        elif kind == \"paragraph\":\n            rows.append((\"p\", _flat(block[\"text\"])))\n        elif kind == \"code_block\":\n            rows.append((\"fence\", block[\"lang\"]))\n            for code_line in block[\"code\"].split(\"\\n\"):\n                rows.append((\"code\", code_line))\n        elif kind == \"quote\":\n            rows.append((\"quote\", \"\"))\n            for style, text_line in render_lines(\"\\n\".join(block[\"text\"])):\n                rows.append((\"quote:\" + style, text_line))\n        elif kind == \"list\":\n            for item in block[\"items\"]:\n                rows.append((\"li\", item[\"marker\"] + \" \" + _flat(item[\"text\"])))\n        elif kind == \"table\":\n            rows.append((\"th\", \" | \".join(_flat(c) for c in block[\"header\"])))\n            rows.append((\"sep\", \"-\" * 8))\n            for row in block[\"rows\"]:\n                rows.append((\"td\", \" | \".join(_flat(c) for c in row)))\n    return rows\n\n\ndef _flat(spans):\n    out = []\n    for span in spans:\n        if isinstance(span.get(\"text\"), list):\n            out.append(_flat(span[\"text\"]))\n        else:\n            out.append(str(span.get(\"text\", \"\")))\n    return \"\".join(out)"
+    }
+  ],
   "language": "ru",
-  "status": "pending",
+  "status": "running",
   "created_at": "2026-11-30T18:56:10+00:00",
-  "started_at": "",
+  "started_at": "2026-11-30T18:56:10+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": "docs/program/requests/20261130185610451844_forgel-code-interactive-agent-environment-with-claude-code-l.md"
 }
