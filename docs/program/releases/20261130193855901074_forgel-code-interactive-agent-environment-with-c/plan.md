@@ -4,8 +4,8 @@
 - Request: Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.
 - Class: minor
 - Status: planned
-- Created: 2026-11-30T19:58:13+00:00
-- Plan: `20261130194202_forgel-code-interactive-agent-environmen`
+- Created: 2026-11-30T21:20:16+00:00
+- Plan: `20261130205813_forgel-code-interactive-agent-environmen`
 
 ## Request
 
@@ -18,12 +18,20 @@ Forgel Code: interactive agent environment with Claude Code-level functionality 
 
 ## Tasks
 
-- `20261130195813_confirm-a-file-change-inside-the-request` — Confirm a file change inside the request (main, pending)
-- `20261130195813_document-the-live-session` — Document the live session (code, pending)
-- `20261130195813_gate-the-experience-end-to-end-in-a-real` — Gate the experience end to end in a real terminal (main, pending)
-- `20261130195813_keep-the-conversation-s-context-and-hist` — Keep the conversation's context and history (code, pending)
-- `20261130195813_report-the-agent-s-work-while-it-answers` — Report the agent's work while it answers (main, pending)
-- `20261130195813_show-progress-tool-calls-and-diffs-live-` — Show progress, tool calls and diffs live in the session (code, blocked)
+- `20261130195813_confirm-a-file-change-inside-the-request` — Confirm a file change inside the request (main, cancelled)
+- `20261130195813_document-the-live-session` — Document the live session (code, cancelled)
+- `20261130195813_gate-the-experience-end-to-end-in-a-real` — Gate the experience end to end in a real terminal (main, cancelled)
+- `20261130195813_keep-the-conversation-s-context-and-hist` — Keep the conversation's context and history (code, cancelled)
+- `20261130195813_report-the-agent-s-work-while-it-answers` — Report the agent's work while it answers (main, cancelled)
+- `20261130195813_show-progress-tool-calls-and-diffs-live-` — Show progress, tool calls and diffs live in the session (code, cancelled)
+- `20261130212016_document-the-interactive-session` — Document the interactive session (code, blocked)
+- `20261130212016_gate-the-client-experience-end-to-end-in` — Gate the client experience end to end in a real terminal (main, blocked)
+- `20261130212016_keep-the-session-context-and-history-acr` — Keep the session context and history across restarts (code, blocked)
+- `20261130212016_open-an-interactive-terminal-session-wit` — Open an interactive terminal session with full keyboard input (code, blocked)
+- `20261130212016_render-the-conversation-live-with-markdo` — Render the conversation live with markdown and code highlighting (code, blocked)
+- `20261130212016_show-file-changes-as-diffs-and-confirm-t` — Show file changes as diffs and confirm them in the session (code, blocked)
+- `20261130212016_show-the-agent-s-actions-and-tool-calls-` — Show the agent's actions and tool calls in the session (code, blocked)
+- `20261130212016_stream-a-live-interactive-session-from-t` — Stream a live interactive session from the engine (main, blocked)
 
 ## Audit
 
