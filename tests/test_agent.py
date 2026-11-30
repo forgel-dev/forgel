@@ -60,6 +60,28 @@ class AgentTest(unittest.TestCase):
         assert project is not None
         return project
 
+    def test_the_recorded_request_keeps_the_owner_statement(self) -> None:
+        project = self._project("Owner", "A brief.")
+        layout = ProjectLayout.detect(project["workspace"])
+        agent = ProjectAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        relative = agent._record_request(
+            layout,
+            project,
+            "OWNER-RAW-STATEMENT",
+            "@tester",
+            {
+                "title": "A change",
+                "summary": "A change.",
+                "requirements": ["Do it"],
+                "acceptance": ["It works"],
+            },
+        )
+        text = layout.artifact(relative).read_text(encoding="utf-8")
+        self.assertIn("## Owner Statement", text)
+        self.assertIn("OWNER-RAW-STATEMENT", text)
+
     def test_answer_builds_a_project_scoped_prompt(self) -> None:
         project = self._project("Alpha", "An alpha brief.")
         client = ScriptedModelClient(
@@ -351,7 +373,8 @@ class AgentTest(unittest.TestCase):
             "## Revision History",
         ):
             self.assertIn(heading, text)
-        self.assertNotIn("Please add dark mode.", text)
+        self.assertIn("## Owner Statement", text)
+        self.assertIn("Please add dark mode.", text)
         stages = [event["stage"] for event in self.ledger.events(project["id"])]
         self.assertIn("request", stages)
         self.assertIn("agent", stages)

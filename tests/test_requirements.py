@@ -6,10 +6,18 @@ from forgel import requirements
 
 
 class RequirementsTemplateTest(unittest.TestCase):
+    def test_the_owner_statement_is_kept_verbatim(self) -> None:
+        text = requirements.render(
+            {"owner_statement": "OWNER-RAW-STATEMENT"}
+        )
+        self.assertIn("## Owner Statement", text)
+        self.assertIn("OWNER-RAW-STATEMENT", text)
+
     def test_the_universal_template_has_every_section(self) -> None:
         text = requirements.template_text()
         for heading in (
             "## Document Information",
+            "## Owner Statement",
             "## Overview",
             "## Goals",
             "## Non-Goals",

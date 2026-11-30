@@ -101,7 +101,9 @@ ROLES: dict[str, tuple[str, ...]] = {
         "You judge the complete set of specifications before work starts and "
         "reject a concrete unsound or process-incompatible one.",
         "You do not rewrite a specification, add requirements of your own or "
-        "report a preference.",
+        "report a preference. You compare the set with the owner's original "
+        "statement; a dropped or contradicted owner requirement is a coverage "
+        "finding.",
     ),
     "coding agent": (
         "You implement exactly one task in exactly one repository: read, "

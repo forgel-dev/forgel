@@ -13,6 +13,7 @@ from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.model import ScriptedModelClient
 from forgel import specs
+from forgel.artifacts import write_text
 from forgel.planner import (
     PlanningError,
     plan_project,
@@ -382,6 +383,11 @@ class PlannerTest(unittest.TestCase):
                 ],
             }
         )
+        requests_dir = self.layout.artifact("docs/program/requests")
+        write_text(
+            requests_dir / "20261101000000_request.md",
+            "# Feature\n\n## Owner Statement\n\nOWNER-STATEMENT-MARKER\n",
+        )
         client = ScriptedModelClient(
             [json.dumps({"sufficient": True, "findings": []})]
         )
@@ -397,6 +403,7 @@ class PlannerTest(unittest.TestCase):
 
         self.assertTrue(review.sufficient)
         prompt = client.requests[0][1].content
+        self.assertIn("OWNER-STATEMENT-MARKER", prompt)
         for marker in (
             "CONSTRAINT-MARKER",
             "DECISION-MARKER",
@@ -489,6 +496,11 @@ class PlannerTest(unittest.TestCase):
             "depends_on": [],
         }
         spec = _spec_for(intent)
+        requests_dir = self.layout.artifact("docs/program/requests")
+        write_text(
+            requests_dir / "20261101000000_request.md",
+            "# Feature\n\n## Owner Statement\n\nOWNER-STATEMENT-MARKER\n",
+        )
         client = ScriptedModelClient(
             [
                 json.dumps(
@@ -509,6 +521,10 @@ class PlannerTest(unittest.TestCase):
             client,
         )
         self.assertEqual(written["requirements"], spec["requirements"])
+        self.assertIn(
+            "OWNER-STATEMENT-MARKER",
+            client.requests[0][1].content,
+        )
 
     def test_planner_records_external_dependencies(self) -> None:
         first = _spec_for(PLAN["tasks"][0])

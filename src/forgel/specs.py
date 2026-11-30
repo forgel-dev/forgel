@@ -122,6 +122,14 @@ Rules:
   result is judged. Do not add features beyond the intent, and do not
   prescribe an implementation file list: state the required behavior, the
   developer chooses the files.
+- The owner's original statement and recorded request are in the prompt.
+  Every functional requirement and named capability in it must appear in
+  requirements or acceptance, or be explicitly excluded by the owner in the
+  request's non-goals. Never drop one because the task intent does not mention
+  it. When the owner names a reference product whose capabilities are not
+  described, record the missing description in risks and open_questions as a
+  gap for research or one owner clarification; never silently substitute a
+  smaller product.
 - Requirements, acceptance, constraints, goals, user stories, risks and open
   questions describe observable product behavior and outcomes only. Never put
   a command (shell, git, package manager), a file path, code, an identifier, a
@@ -217,8 +225,12 @@ Check the set as a whole:
    non-goals or user decisions of different tasks that cannot all hold; two
    tasks owning the same behavior in conflicting ways.
 2. Intent alignment: every outcome in the milestone goal, product intent, user
-   experience and recorded decisions is covered; no task conflicts with a
-   recorded decision or adds a product choice the owner did not ask for.
+   experience and recorded decisions is covered; every functional requirement
+   and named capability in the owner's original statement is covered by a
+   task; no task conflicts with a recorded decision or adds a product choice
+   the owner did not ask for. A requirement that a task specification dropped
+   because the task intent omitted it is a coverage finding, even when the
+   remaining specifications are internally consistent.
 3. Completeness and integrity: a required behavior no task delivers; an
    assumption or promise no task delivers; a gap between tasks; a task that
    can pass while the goal remains unmet; duplicate or overlapping tasks; an
@@ -440,6 +452,25 @@ def _normalize_spec(
     }
 
 
+def _latest_request(layout: ProjectLayout) -> str:
+    """The owner's most recent recorded statement and request."""
+
+    directory = layout.artifact("docs/program/requests")
+    try:
+        files = sorted(
+            directory.glob("*.md"),
+            key=lambda path: path.stat().st_mtime,
+        )
+    except OSError:
+        return ""
+    if not files:
+        return ""
+    try:
+        return files[-1].read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
 def _context(
     layout: ProjectLayout, repo_id: str
 ) -> str:
@@ -587,13 +618,19 @@ def write_task_spec(
     instructions = instruction_context(
         layout, [repo_id] if repo_id else None
     )
+    owner = _latest_request(layout)
     messages = [
         ModelMessage("system", SPEC_SYSTEM_PROMPT),
         ModelMessage(
             "user",
             "Milestone goal:\n"
             f"{goal}\n\nPlan notes:\n{notes or '—'}\n\n"
-            f"Task intent:\n{json.dumps(dict(intent), ensure_ascii=False)}\n\n"
+            + (
+                f"Owner statement and original request:\n{owner}\n\n"
+                if owner
+                else ""
+            )
+            + f"Task intent:\n{json.dumps(dict(intent), ensure_ascii=False)}\n\n"
             f"User decision log:\n{decisions_text}\n\n"
             f"Project repositories:\n{repo_lines}\n\n"
             "Runtime process and requirement rules:\n"
@@ -917,6 +954,15 @@ def review_release(
     items.append(
         Item("decisions", "recorded user decisions", decisions_text)
     )
+    owner = _latest_request(layout)
+    if owner:
+        items.append(
+            Item(
+                "owner",
+                "the owner's original statement and recorded request",
+                owner,
+            )
+        )
     instructions = instruction_context(layout)
     if instructions:
         items.append(

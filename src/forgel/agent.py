@@ -321,8 +321,10 @@ For a change request:
   multi-step request returns the plan action with its goal and roadmap.
 - Write the change-request document in the artifact language required by the
   project and repository instructions even when the chat reply is in the
-  the user's language. State the request as requirements and decisions; do
-  not paste the user's raw message into the document.
+  the user's language. Record the owner's statement verbatim under "Owner
+  statement": it is the source of truth for the whole request. State the
+  request as requirements and decisions derived from it; never replace the
+  statement with a paraphrase and never drop a requirement it names.
 - Fill goals, non-goals, user stories, tests, risks and open questions for
   the document. Do not prescribe an implementation file list: state the
   required behavior. Leave a list empty only when the conversation truly has
@@ -1707,6 +1709,7 @@ class ProjectAgent:
             "source": f"Local console request ({actor})",
             "author": "Forgel project agent",
             "overview": answer.get("summary") or "—",
+            "owner_statement": text,
             "product_intent": answer.get("product_intent") or "None stated.",
             "user_experience": (
                 answer.get("user_experience") or "None stated."
