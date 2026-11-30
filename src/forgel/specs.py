@@ -94,7 +94,10 @@ You may inspect the repository before writing:
 {"action": "web_search", "query": "reference product capabilities"}
 {"action": "web_fetch", "url": "https://official-docs.example/page"}
 Paths are relative to the repository and may not leave it. Read the code you
-depend on instead of assuming it exists; stop once you know enough.
+depend on instead of assuming it exists; stop once you know enough. A fact
+about this repository, the recorded interface or the engine contract is
+answered by reading it with list_files/read_file/search_files; it is never
+an open question.
 
 Return exactly one JSON object:
 {
