@@ -93,6 +93,7 @@ AGENT_ACTIONS = {
     "repo_publish",
     "release",
     "release_resume",
+    "release_replan",
     "runtime",
     "control_extract",
     "peak",
@@ -272,6 +273,8 @@ the action cannot run without it):
 - release {version, repo?}: publish the project's repositories now as a manual
   release; version is the tag the user asked for without the leading `v`
   (for example "0.1.0").
+- release_replan {release_id?}: re-plan a release, carrying a partially done
+  task into the new plan;
 - release_resume {release_id?}: put a stopped release back into the release
   train so it is audited and published again.
 - runtime {operation, task_id?, release_id?, changes?, feedback?}: run one
@@ -332,7 +335,7 @@ Decide the mode of the request before acting:
 For a change request:
 - Reconcile the request with the current state first. If an open task or a
   stopped release already carries this work, act on that state (run, retry,
-  review or release_resume) instead of queueing another task. Queue a new
+  review, release_resume or release_replan) instead of queueing another task. Queue a new
   task only for work that no open task and no stopped release covers.
 - Treat the user's explicit product decisions as binding requirements. Scan
   the whole conversation — earlier messages, answers to clarifying questions,
