@@ -67,10 +67,14 @@ class SpecError(RuntimeError):
 class ReleaseReview:
     sufficient: bool
     findings: list[dict[str, Any]] = field(default_factory=list)
+    coverage: list[dict[str, Any]] = field(default_factory=list)
 
     def to_markdown(self) -> str:
         if self.sufficient:
-            return "The release review found the set sufficient."
+            return (
+                "The release review found the set sufficient. "
+                f"Covered requirements: {len(self.coverage)}."
+            )
         lines = ["The release review found defects in the set:"]
         lines.extend(
             f"- task {item.get('task')} [{item.get('kind')}]: "
@@ -263,11 +267,23 @@ The context is paged. To read any page, answer only with
 {"action": "context_page", "key": "<item key>", "page": <number>}; the runtime
 returns that page and asks again.
 
+Coverage: one row per functional requirement and per named capability in the
+owner's original statement. List every task index that delivers it, the
+acceptance criteria that verify it, and the concrete evidence (a test
+command, a QA or review verdict, an artifact). A requirement with no
+delivering task, no acceptance or no evidence is a coverage finding;
+sufficient=true only when every owner requirement has such a row.
+
 Return exactly one JSON object:
 {"sufficient": true | false,
  "findings": [{"task": 0,
                "kind": "contradiction | coverage | completeness | defect",
-               "issue": "concrete conflicting statements or missing outcome"}]}
+               "issue": "concrete conflicting statements or missing outcome"}],
+ "coverage": [
+   {"requirement": "owner requirement or capability",
+    "tasks": [0, 2],
+    "acceptance": ["the acceptance criterion that verifies it"],
+    "evidence": "test command, QA or review verdict, or artifact"}]}
 
 Use sufficient=true only when no finding above exists. Return JSON only.
 """
@@ -1095,7 +1111,33 @@ def review_release(
                 "issue": issue,
             }
         )
-    return ReleaseReview(bool(data["sufficient"]), findings)
+    coverage: list[dict[str, Any]] = []
+    for item in data.get("coverage") or []:
+        if not isinstance(item, dict):
+            continue
+        requirement = str(item.get("requirement") or "").strip()
+        if not requirement:
+            continue
+        tasks: list[int] = []
+        for value in item.get("tasks") or []:
+            try:
+                tasks.append(int(value))
+            except (TypeError, ValueError):
+                continue
+        acceptance = [
+            str(value).strip()
+            for value in (item.get("acceptance") or [])
+            if str(value).strip()
+        ]
+        coverage.append(
+            {
+                "requirement": requirement,
+                "tasks": tasks,
+                "acceptance": acceptance,
+                "evidence": str(item.get("evidence") or "").strip(),
+            }
+        )
+    return ReleaseReview(bool(data["sufficient"]), findings, coverage)
 
 
 def render_spec(

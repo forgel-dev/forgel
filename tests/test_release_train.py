@@ -2068,6 +2068,25 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertIn("OWNER-AUDIT-MARKER", observation)
         self.assertIn("owner_statement", observation)
 
+    def test_the_audit_sees_the_coverage_matrix(self) -> None:
+        release, _task = self._release()
+        coverage = self.layout.artifact(
+            f"docs/program/releases/{release['id']}/coverage.md"
+        )
+        write_text(
+            coverage,
+            "# Requirement coverage\n\nCOVERAGE-AUDIT-MARKER\n",
+        )
+        items = release_tasks(self.layout, release)
+        observation = _audit_observation(
+            self.layout, self.project, release, items
+        )
+        self.assertIn("COVERAGE-AUDIT-MARKER", observation)
+        self.assertIn("coverage", observation)
+        self.assertIn(
+            "requirement coverage matrix", AUDIT_PROMPT.lower()
+        )
+
     def test_the_audit_prompt_compares_with_the_owner_statement(self) -> None:
         self.assertIn("owner's original statement", AUDIT_PROMPT)
         self.assertIn("requirement_gap even when", AUDIT_PROMPT)

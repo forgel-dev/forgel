@@ -95,7 +95,11 @@ Compare the delivered change set with it directly, not only with the task
 specifications: every functional requirement and named capability in the
 owner statement must be delivered and verified. A requirement that the
 documents dropped or silently substituted is a requirement_gap even when
-every task passed its own review.
+every task passed its own review. The release's requirement coverage matrix
+is also in the context: verify every row against the delivered change set
+and its evidence. A row with no delivering task, no acceptance or no
+evidence is a requirement_gap, and an owner requirement missing from the
+matrix is a requirement_gap.
 
 Check:
 - the requirements of the user's request against what the tasks changed;
@@ -611,14 +615,16 @@ def plan_release(
     except Exception:  # noqa: BLE001 - a commit must not undo the plan
         pass
     if ledger is not None:
+        refs = [f"{RELEASES_DIR}/{release_id}/plan.md"]
+        coverage_ref = f"{RELEASES_DIR}/{release_id}/coverage.md"
+        if layout.artifact(coverage_ref).exists():
+            refs.append(coverage_ref)
         ledger.append_event(
             str(project["id"]),
             "release_plan",
             status="completed",
             idempotency_key=f"{project['id']}:release:{release_id}:plan",
-            artifact_refs=[
-                f"{RELEASES_DIR}/{release_id}/plan.md"
-            ],
+            artifact_refs=refs,
             payload={
                 "release": release_id,
                 "class": kind,
@@ -947,6 +953,13 @@ def _audit_observation(
     from .specs import _latest_request
 
     owner = _latest_request(layout)
+    coverage_path = layout.artifact(
+        f"docs/program/releases/{release.get('id')}/coverage.md"
+    )
+    try:
+        coverage_text = coverage_path.read_text(encoding="utf-8")
+    except OSError:
+        coverage_text = ""
     grouped = _repo_tasks(release, items)
     task_rows = []
     for task in items:
@@ -986,6 +999,7 @@ def _audit_observation(
                 "class": release.get("release_class"),
             },
             "owner_statement": owner,
+            "coverage": coverage_text,
             "tasks": task_rows,
             "repositories": {
                 repo_id: _repo_diff(layout, release, repo_id)

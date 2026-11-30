@@ -389,7 +389,22 @@ class PlannerTest(unittest.TestCase):
             "# Feature\n\n## Owner Statement\n\nOWNER-STATEMENT-MARKER\n",
         )
         client = ScriptedModelClient(
-            [json.dumps({"sufficient": True, "findings": []})]
+            [
+                json.dumps(
+                    {
+                        "sufficient": True,
+                        "findings": [],
+                        "coverage": [
+                            {
+                                "requirement": "COVERAGE-MARKER",
+                                "tasks": [0],
+                                "acceptance": ["AC-MARKER"],
+                                "evidence": "tests pass",
+                            }
+                        ],
+                    }
+                )
+            ]
         )
 
         review = specs.review_release(
@@ -402,6 +417,10 @@ class PlannerTest(unittest.TestCase):
         )
 
         self.assertTrue(review.sufficient)
+        self.assertEqual(
+            review.coverage[0]["requirement"], "COVERAGE-MARKER"
+        )
+        self.assertEqual(review.coverage[0]["tasks"], [0])
         prompt = client.requests[0][1].content
         self.assertIn("OWNER-STATEMENT-MARKER", prompt)
         for marker in (
@@ -412,6 +431,43 @@ class PlannerTest(unittest.TestCase):
             "WORK-PACKAGE-MARKER",
         ):
             self.assertIn(marker, prompt)
+
+    def test_the_coverage_matrix_is_written_for_the_release(self) -> None:
+        from forgel.planner import _write_coverage
+        from forgel.specs import ReleaseReview
+
+        review = ReleaseReview(
+            True,
+            [],
+            [
+                {
+                    "requirement": "Install both",
+                    "tasks": [0],
+                    "acceptance": ["The pair installs"],
+                    "evidence": "tests/test_install.py",
+                },
+                {
+                    "requirement": "Minimum engine",
+                    "tasks": [1, 2],
+                    "acceptance": [],
+                    "evidence": "",
+                },
+            ],
+        )
+        ref = _write_coverage(
+            self.layout,
+            "20261101000000_demo",
+            "Install the pair",
+            review,
+        )
+        text = (self.layout.root / ref).read_text(encoding="utf-8")
+        self.assertIn(
+            "| Owner requirement | Tasks | Acceptance | Evidence |",
+            text,
+        )
+        self.assertIn("Install both", text)
+        self.assertIn("tests/test_install.py", text)
+        self.assertIn("Verdict: pass", text)
 
     def test_release_review_can_page_a_specification(self) -> None:
         spec = _spec_for(PLAN["tasks"][0])

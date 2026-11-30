@@ -73,6 +73,8 @@ class PlanResult:
     artifact: str = ""
     release_id: str = ""
     dry_run: bool = False
+    coverage: list[dict[str, Any]] = field(default_factory=list)
+    coverage_artifact: str = ""
     blocked: bool = False
     blockers: list[str] = field(default_factory=list)
 
@@ -635,6 +637,59 @@ def _dependency_decision(
     return decision, ""
 
 
+def _write_coverage(
+    layout: ProjectLayout,
+    release_id: str,
+    goal: str,
+    review: Any,
+) -> str:
+    """Write the owner-requirement coverage matrix for the release."""
+
+    if not release_id:
+        return ""
+    path = layout.artifact(
+        f"docs/program/releases/{release_id}/coverage.md"
+    )
+    rows = "\n".join(
+        "| {requirement} | {tasks} | {acceptance} | {evidence} |".format(
+            requirement=str(row.get("requirement") or "—").replace(
+                "|", "\\|"
+            ),
+            tasks=", ".join(
+                str(item) for item in (row.get("tasks") or [])
+            )
+            or "—",
+            acceptance="; ".join(
+                str(item) for item in (row.get("acceptance") or [])
+            )
+            or "—",
+            evidence=str(row.get("evidence") or "—").replace("|", "\\|"),
+        )
+        for row in review.coverage
+    ) or "| — | — | — | — |"
+    findings = "\n".join(
+        f"- task {item.get('task')} [{item.get('kind')}]: {item.get('issue')}"
+        for item in review.findings
+    ) or "- none"
+    text = f"""# Requirement coverage {release_id}
+
+- Goal: {goal}
+- Verdict: {"pass" if review.sufficient else "fail"}
+
+## Coverage
+
+| Owner requirement | Tasks | Acceptance | Evidence |
+|---|---|---|---|
+{rows}
+
+## Findings
+
+{findings}
+"""
+    write_text(path, text)
+    return str(path.relative_to(layout.root))
+
+
 def plan_project(
     settings: Settings,
     ledger: Ledger,
@@ -854,6 +909,9 @@ def plan_project(
         review = _spec_call(specs.review_release,
             layout, goal, notes, preview, model_client, log
         )
+        coverage_artifact = _write_coverage(
+            layout, release_id, goal, review
+        )
         notes = notes + "\n\n## Release review\n\n" + review.to_markdown()
         if not review.sufficient:
             details = "; ".join(
@@ -873,6 +931,8 @@ def plan_project(
             repositories=repositories,
             release_id=release_id,
             dry_run=True,
+            coverage=list(review.coverage),
+            coverage_artifact=coverage_artifact,
             blocked=bool(blockers) or global_blocked,
             blockers=blockers,
         )
