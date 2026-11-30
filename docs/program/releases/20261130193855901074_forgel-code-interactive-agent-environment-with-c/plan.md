@@ -3,9 +3,9 @@
 - Project: `forgel-1d2bf685`
 - Request: Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.
 - Class: minor
-- Status: blocked
-- Created: 2026-11-30T19:58:13+00:00
-- Plan: `20261130194202_forgel-code-interactive-agent-environmen`
+- Status: planned
+- Created: 2026-11-30T23:30:40+00:00
+- Plan: `20261130230805_forgel-code-interactive-agent-environmen`
 
 ## Request
 
@@ -40,6 +40,14 @@ Forgel Code: interactive agent environment with Claude Code-level functionality 
 - `20261130222642_show-proposed-file-changes-as-diffs-and-` — Show proposed file changes as diffs and confirm them in the session (code, blocked)
 - `20261130222642_show-the-agent-s-actions-and-tool-calls-` — Show the agent's actions and tool calls in the session (code, blocked)
 - `20261130222642_stream-one-interactive-session-from-the-` — Stream one interactive session from the engine (main, blocked)
+- `20261130233039_emit-one-conversation-turn-as-an-ordered` — Emit one conversation turn as an ordered stream of events (main, blocked)
+- `20261130233039_interrupt-a-running-turn-and-hold-a-mess` — Interrupt a running turn and hold a message delivered meanwhile (main, blocked)
+- `20261130233039_interrupt-the-agent-and-continue-the-con` — Interrupt the agent and continue the conversation from the keyboard (code, blocked)
+- `20261130233039_provide-a-keyboard-composer-with-multili` — Provide a keyboard composer with multiline input, cursor control and history (code, blocked)
+- `20261130233039_render-answers-as-formatted-markdown-wit` — Render answers as formatted markdown with highlighted code (code, blocked)
+- `20261130233039_run-one-live-session-screen-with-a-strea` — Run one live session screen with a streaming answer (code, blocked)
+- `20261130233039_show-file-changes-as-diffs-and-let-the-u` — Show file changes as diffs and let the user confirm them in the session (code, blocked)
+- `20261130233039_show-the-agent-s-actions-and-tool-calls-` — Show the agent's actions and tool calls in the session as they run (code, blocked)
 
 ## Audit
 

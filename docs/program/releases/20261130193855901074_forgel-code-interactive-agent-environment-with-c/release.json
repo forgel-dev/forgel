@@ -4,20 +4,22 @@
   "title": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
   "request": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
   "release_class": "minor",
-  "plan_id": "20261130194202_forgel-code-interactive-agent-environmen",
-  "created_at": "2026-11-30T19:58:13+00:00",
-  "status": "blocked",
+  "plan_id": "20261130230805_forgel-code-interactive-agent-environmen",
+  "created_at": "2026-11-30T23:30:40+00:00",
+  "status": "planned",
   "tasks": [
-    "20261130195813_report-the-agent-s-work-while-it-answers",
-    "20261130195813_confirm-a-file-change-inside-the-request",
-    "20261130195813_show-progress-tool-calls-and-diffs-live-",
-    "20261130195813_keep-the-conversation-s-context-and-hist",
-    "20261130195813_gate-the-experience-end-to-end-in-a-real",
-    "20261130195813_document-the-live-session"
+    "20261130233039_emit-one-conversation-turn-as-an-ordered",
+    "20261130233039_interrupt-a-running-turn-and-hold-a-mess",
+    "20261130233039_run-one-live-session-screen-with-a-strea",
+    "20261130233039_provide-a-keyboard-composer-with-multili",
+    "20261130233039_show-the-agent-s-actions-and-tool-calls-",
+    "20261130233039_show-file-changes-as-diffs-and-let-the-u",
+    "20261130233039_render-answers-as-formatted-markdown-wit",
+    "20261130233039_interrupt-the-agent-and-continue-the-con"
   ],
   "repos": {
     "main": {
-      "base_sha": "af3d3fcbfbe5babd0706270b5067b040d5d13cd7",
+      "base_sha": "c65366dd61bf5a0d29da6926c7af646f983a4274",
       "base_version": "0.1.0",
       "base_source": "changelog 0.1.0",
       "preset": "python",
@@ -52,5 +54,5 @@
   },
   "control_push": {},
   "finalized_at": "",
-  "detail": "replan blocked: needs the owner: The owner named a reference product but did not describe how it behaves for an interrupted answer or for a message typed while it is working. This specification decides the engine side — an interrupted turn is marked as interrupted and kept, and a turn delivered meanwhile is refused and delivered again after the current answer ends. The reference behaviour should be confirmed by research or one owner clarification, because a different expectation would change this part of the specification.; A recorded product decision describes each client-facing operation as one self-contained request yielding one result. That wording could be read as forbidding any capability beyond one-shot exchanges. This specification decides it covers one-shot operations only and that observing a run while it happens is an additional, non-conflicting capability; whether the owner meant the literal restricted reading cannot be settled from the record. This does not block the work — it is recorded for the review.; The available descriptions of the reference product do not say whether it confirms each change one by one or presents a single decision for a group of changes; this specification decides one change, one answer, and a group answer would be a further change. The milestone review should check that this matches the owner's expectation of that product.; The reference product the owner named could not be researched while this specification was written, so that product's exact key map for line breaking, history recall and word movement is unknown; the behaviour here is decided from the owner's description and recorded as assumptions rather than left open.; How closely the composed screen must resemble the target environment beyond the behaviour listed here is not defined; any further fidelity expectation needs one owner statement, and until then behaviour parity is what review judges."
+  "detail": ""
 }
