@@ -130,6 +130,14 @@ class RuntimeModelTest(unittest.TestCase):
         )
         self.assertIn(HANDOFF_RULE, text)
 
+    def test_the_project_agent_never_restates_a_work_request(self) -> None:
+        text = process_model(
+            self.layout, {"id": "demo"}, role="project agent"
+        )
+        self.assertIn(
+            "never returned to the owner as an answer", text
+        )
+
     def test_the_owner_answers_one_clarification_batch(self) -> None:
         edges = set(HANDOFFS)
         self.assertIn(

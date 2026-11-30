@@ -712,8 +712,8 @@ class SelectionAndAgentTest(unittest.TestCase):
         self.ledger.set_session(7, beta)
         router.handle(7, "second", "@tester")
 
-        alpha_prompt = client.requests[0][1].content
-        beta_prompt = client.requests[1][1].content
+        alpha_prompt = client.requests[1][1].content
+        beta_prompt = client.requests[3][1].content
         self.assertIn("Alpha brief marker.", alpha_prompt)
         self.assertNotIn("Beta brief marker.", alpha_prompt)
         self.assertIn("Beta brief marker.", beta_prompt)

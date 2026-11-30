@@ -91,10 +91,43 @@ class AgentTest(unittest.TestCase):
         )
         self.assertTrue(result.questions[1]["free_form"])
 
+    def test_a_work_request_is_not_returned_without_work(self) -> None:
+        project = self._project("Restate", "A brief.")
+        layout = ProjectLayout.detect(project["workspace"])
+        repo_id = manifest_entries(layout)[0]["id"]
+        restatement = {
+            "kind": "answer",
+            "reply": "Понял: нужен клиент с функциональностью Claude Code.",
+        }
+        change = {
+            "kind": "change_request",
+            "reply": "Начинаю работу.",
+            "title": "Build the client",
+            "summary": "Build the client.",
+            "requirements": ["Do it"],
+            "acceptance": ["It works"],
+            "repo_id": repo_id,
+        }
+        client = ScriptedModelClient(
+            [json.dumps(restatement), json.dumps(change)],
+            classification="product_request",
+        )
+        result = ProjectAgent(
+            self.settings, self.ledger, client
+        ).handle(project, "Переделай Forgel Code", "@tester")
+        self.assertEqual(result.kind, "change_request")
+        self.assertEqual(len(client.requests), 3)
+        self.assertIn(
+            "Returning the input", client.requests[2][-1].content
+        )
+
     def test_the_agent_asks_the_owner_only_once_at_intake(self) -> None:
         prompt = " ".join(SYSTEM_PROMPT.split())
         self.assertIn("Ask at most one batch per request", prompt)
         self.assertIn("never ask the owner again", prompt)
+        self.assertIn(
+            "An answer is a valid outcome only for a question", prompt
+        )
 
     def test_the_recorded_request_keeps_the_owner_statement(self) -> None:
         project = self._project("Owner", "A brief.")
@@ -134,8 +167,8 @@ class AgentTest(unittest.TestCase):
 
         self.assertEqual(result.kind, "answer")
         self.assertEqual(result.text, "It is a demo.")
-        system = client.requests[0][0].content
-        user = client.requests[0][1].content
+        system = client.requests[1][0].content
+        user = client.requests[1][1].content
         self.assertIn("Alph", system)
         self.assertIn(project["id"], system)
         self.assertIn("An alpha brief.", user)
@@ -189,7 +222,7 @@ class AgentTest(unittest.TestCase):
 
         agent.handle(project, "next", "@tester", session="0")
 
-        prompt = client.requests[0][1].content
+        prompt = client.requests[1][1].content
         self.assertIn(
             "Report from release: REPORT-MARKER: published 1.2.3",
             prompt,
@@ -472,7 +505,7 @@ class AgentTest(unittest.TestCase):
         task = get_task(layout, result.task_id)
         assert task is not None
         self.assertEqual(task["repo_id"], "code")
-        self.assertIn("repo_id", client.requests[1][-1].content)
+        self.assertIn("repo_id", client.requests[2][-1].content)
         self.assertNotIn("Which repository", result.text)
 
     def test_an_empty_change_request_is_never_recorded(self) -> None:
@@ -490,7 +523,7 @@ class AgentTest(unittest.TestCase):
         layout = ProjectLayout.detect(project["workspace"])
         requests = layout.artifact("docs/program/requests")
         self.assertEqual(list(requests.glob("*.md")), [])
-        self.assertIn("repo_id", client.requests[1][-1].content)
+        self.assertIn("repo_id", client.requests[2][-1].content)
 
     def test_a_long_answer_keeps_the_previous_message_in_context(
         self,
@@ -513,7 +546,7 @@ class AgentTest(unittest.TestCase):
 
         agent.handle(project, "Add test dependencies", "@tester", session="0")
 
-        prompt = client.requests[0][1].content
+        prompt = client.requests[1][1].content
         self.assertIn("REPO-DECISION-MARKER", prompt)
         self.assertIn("turn truncated", prompt)
 
@@ -587,7 +620,7 @@ class AgentTest(unittest.TestCase):
         assert task is not None
         self.assertEqual(task["repo_id"], "code")
         self.assertIn(
-            "FORGEL-CODE-MARKER", client.requests[1][-1].content
+            "FORGEL-CODE-MARKER", client.requests[2][-1].content
         )
 
     def test_change_request_queues_a_task(self) -> None:
@@ -773,7 +806,7 @@ class AgentTest(unittest.TestCase):
         result = agent.handle(project, "Какой план?", "@tester")
         self.assertEqual(result.text, "Вот план работы.")
         self.assertIn(
-            "tool-call markup", client.requests[1][-1].content
+            "tool-call markup", client.requests[2][-1].content
         )
 
     def test_answer_retries_do_not_exhaust_the_research_loop(self) -> None:
@@ -840,7 +873,7 @@ class AgentTest(unittest.TestCase):
         result = agent.handle(project, "Какой план?", "@tester")
         self.assertEqual(result.text, "План: сначала M0.5.")
         self.assertIn(
-            "cannot be shown", client.requests[1][-1].content
+            "cannot be shown", client.requests[2][-1].content
         )
 
     def test_process_tool_results_are_not_replayed(self) -> None:
@@ -959,7 +992,7 @@ class AgentTest(unittest.TestCase):
         result = agent.handle(project, "Что в README?", "@tester")
 
         self.assertEqual(result.text, "Документ прочитан.")
-        observation = client.requests[1][-1].content
+        observation = client.requests[2][-1].content
         self.assertIn("PROJECT DOC MARKER", observation)
         turns = load_history(layout)
         self.assertTrue(
@@ -987,7 +1020,7 @@ class AgentTest(unittest.TestCase):
 
         agent.handle(project, "next", "@tester", session="7")
 
-        prompt = client.requests[0][1].content
+        prompt = client.requests[1][1].content
         self.assertIn("USER-0", prompt)
         self.assertIn("USER-9", prompt)
 
@@ -1007,7 +1040,7 @@ class AgentTest(unittest.TestCase):
         agent.handle(second, "SECOND-MARKER", "@tester", session="7")
         agent.handle(first, "again", "@tester", session="7")
 
-        prompt = client.requests[2][1].content
+        prompt = client.requests[5][1].content
         self.assertIn("FIRST-MARKER", prompt)
         self.assertNotIn("SECOND-MARKER", prompt)
 
@@ -1036,7 +1069,7 @@ class AgentTest(unittest.TestCase):
             agent.handle(project, "next", "@tester", session="0")
         state = load_session_state(layout, "0")
         self.assertEqual(state["summary"], "SUMMARY-MARKER")
-        prompt = client.requests[1][1].content
+        prompt = client.requests[2][1].content
         self.assertIn("SUMMARY-MARKER", prompt)
 
     def test_agent_cannot_read_outside_the_repository(self) -> None:
@@ -1066,7 +1099,7 @@ class AgentTest(unittest.TestCase):
 
         agent.handle(project, "Прочитай passwd", "@tester")
 
-        observation = client.requests[1][-1].content
+        observation = client.requests[2][-1].content
         self.assertIn("escapes the repository", observation)
         self.assertNotIn("root:", observation)
 

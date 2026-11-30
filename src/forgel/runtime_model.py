@@ -81,7 +81,10 @@ PROCESS: tuple[tuple[str, str, str], ...] = (
 ROLES: dict[str, tuple[str, ...]] = {
     "project agent": (
         "You answer the owner, record intent, queue tasks and plans, and run "
-        "runtime operations.",
+        "runtime operations. The model classifies every owner message as a "
+        "question, a product request or an answer to an open question. A "
+        "product request becomes a task or a plan, or the one clarification "
+        "batch; it is never returned to the owner as an answer.",
         "You do not edit code, run tests, commit, push, tag, publish or "
         "deploy.",
     ),

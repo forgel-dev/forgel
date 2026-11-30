@@ -101,6 +101,17 @@ AGENT_ACTIONS = {
     "approve_staging",
 }
 
+CLASSIFY_PROMPT = """You classify the owner's message for Forgel's project agent. You never answer it, plan or act. Return exactly one JSON object.
+
+The message is exactly one of:
+- "question": a question, a conversation, a research or analysis request, or another request that does not ask to change the product;
+- "product_request": a request to create, change, improve, fix or extend the product, a feature, a bug or a behaviour;
+- "answer": an answer to a question the agent asked the owner. This is possible ONLY when the context lists an open question; without one the message cannot be an answer.
+
+Return {"kind": "question" | "product_request" | "answer", "reason": "one sentence"}.
+"""
+
+
 SYSTEM_PROMPT = """You are Forgel's project agent for exactly one project.
 You must use only the context and conversation of the current project. Never
 mention, infer or request information about any other project.
@@ -219,6 +230,10 @@ the next executable step now. Answer only for questions, status, or when a
 required argument, a material fork or a human gate blocks execution. If the
 request does not name the step, choose the next step from the project
 documents. Never reply with what you intend to do later.
+- An answer is a valid outcome only for a question or conversation. A work
+  request is never returned to the owner as an answer: either start it now
+  with a change_request or plan, or ask the one material clarification
+  batch under "questions".
 - Describe only what this JSON actually executes. A change_request queues a
   request; never say that a task is restarted, a run started, work continued
   or a release published unless the matching action is present in the same
@@ -1378,9 +1393,61 @@ class ProjectAgent:
         ).strip()
         if len(combined) > HISTORY_SUMMARY_CHARS:
             combined = combined[-HISTORY_SUMMARY_CHARS:]
-        new_state = {"summary": combined, "compacted": end}
+        new_state = {
+            "summary": combined,
+            "compacted": end,
+            "open_question": str(state.get("open_question") or ""),
+        }
         save_session_state(layout, new_state, session)
         return new_state
+
+    def _classify(
+        self,
+        layout: ProjectLayout,
+        project: Mapping[str, Any],
+        text: str,
+        session: str,
+        open_question: str,
+    ) -> str:
+        """The model classifies the owner's message; the runtime never does."""
+
+        messages = [
+            ModelMessage("system", CLASSIFY_PROMPT),
+            ModelMessage(
+                "user",
+                f"Open question: {open_question or '(none)'}\n\n"
+                f"Session so far:\n"
+                f"{self._session_history(layout, session) or '(new session)'}\n\n"
+                f"Owner message:\n{text}",
+            ),
+        ]
+        try:
+            raw = self.client.complete(
+                messages, model=project_model_name(layout.control)
+            )
+        except ModelError:
+            return "product_request"
+        for item in reversed(json_objects(raw)):
+            kind = str(item.get("kind") or "").strip().lower()
+            if kind in {"question", "product_request", "answer"}:
+                return kind
+        return "product_request"
+
+    def _save_open(
+        self,
+        layout: ProjectLayout,
+        state: Mapping[str, Any],
+        session: str,
+        value: str,
+    ) -> None:
+        try:
+            save_session_state(
+                layout,
+                {**dict(state), "open_question": value},
+                session,
+            )
+        except OSError:
+            pass
 
     def handle(
         self,
@@ -1390,6 +1457,13 @@ class ProjectAgent:
         session: str = "",
     ) -> AgentResult:
         layout = ProjectLayout.detect(project["workspace"])
+        state = load_session_state(layout, session)
+        open_question = str(state.get("open_question") or "").strip()
+        classification = self._classify(
+            layout, project, text, session, open_question
+        )
+        if classification == "answer" and not open_question:
+            classification = "product_request"
         context = build_context(layout, project, self.ledger)
         history_text = self._session_history(layout, session)
         if not self._capabilities:
@@ -1407,6 +1481,7 @@ class ProjectAgent:
             ModelMessage(
                 role="user",
                 content=(
+                    f"Classification: {classification}\n\n"
                     f"Working directory: {os.getcwd()}\n\n"
                     f"Runtime capabilities (this agent):\n"
                     f"{self._capabilities}\n\n"
@@ -1423,6 +1498,7 @@ class ProjectAgent:
         repos = manifest_entries(layout)
         raw = ""
         answer: dict[str, Any] | None = None
+        returned = False
         while True:
             try:
                 raw = self.client.complete(messages, model=model)
@@ -1552,6 +1628,49 @@ class ProjectAgent:
                     )
                 )
                 continue
+            if (
+                classification == "product_request"
+                and candidate["kind"] == "answer"
+                and not candidate.get("questions")
+                and not candidate.get("actions")
+                and not candidate.get("action")
+            ):
+                if returned:
+                    return AgentResult(
+                        text=(
+                            "The work request could not be started: the agent "
+                            "returned the input instead of starting the work "
+                            "or asking a clarification."
+                        ),
+                        kind="error",
+                    )
+                returned = True
+                messages.append(ModelMessage("assistant", raw.strip()))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        "The owner's message is a product request. You must "
+                        "start it now with a change_request or plan, or ask "
+                        'the one clarification batch under "questions". '
+                        "Returning the input without work or a clarification "
+                        "is not allowed.",
+                    )
+                )
+                continue
+            if candidate.get("questions"):
+                open_text = "\n".join(
+                    str(item.get("question") or "")
+                    for item in candidate["questions"]
+                    if isinstance(item, dict)
+                )
+                self._save_open(layout, state, session, open_text)
+            elif (
+                classification == "answer"
+                or candidate.get("actions")
+                or candidate.get("action")
+                or candidate["kind"] == "change_request"
+            ):
+                self._save_open(layout, state, session, "")
             answer = candidate
             break
         if answer is None:

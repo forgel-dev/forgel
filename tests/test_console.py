@@ -640,7 +640,7 @@ class ConsoleTest(unittest.TestCase):
                 output=output.append,
             )
         self.assertIn("late answer", "\n".join(output))
-        self.assertEqual(len(client.requests), 1)
+        self.assertEqual(len(client.requests), 2)
 
     def test_help_puts_plain_language_first(self) -> None:
         text = self._run(["/help", "/quit"])

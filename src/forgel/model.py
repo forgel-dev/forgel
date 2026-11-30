@@ -560,8 +560,13 @@ class UsageCounter:
 class ScriptedModelClient:
     """Return canned responses and record the prompts for inspection."""
 
-    def __init__(self, responses: Sequence[str]) -> None:
+    def __init__(
+        self,
+        responses: Sequence[str],
+        classification: str = "question",
+    ) -> None:
         self._responses = list(responses)
+        self.classification = classification
         self.requests: list[list[ModelMessage]] = []
 
     def complete(
@@ -570,6 +575,12 @@ class ScriptedModelClient:
         model: str | None = None,
     ) -> str:
         self.requests.append(list(messages))
+        if (
+            messages
+            and messages[0].role == "system"
+            and "You classify the owner's message" in messages[0].content
+        ):
+            return json.dumps({"kind": self.classification})
         if not self._responses:
             raise ModelError("scripted model client has no response left")
         return self._responses.pop(0)
