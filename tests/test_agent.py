@@ -76,11 +76,16 @@ class AgentTest(unittest.TestCase):
                 "summary": "A change.",
                 "requirements": ["Do it"],
                 "acceptance": ["It works"],
+                "research": [
+                    "Claude Code docs — https://docs.example/claude"
+                ],
             },
         )
         text = layout.artifact(relative).read_text(encoding="utf-8")
         self.assertIn("## Owner Statement", text)
         self.assertIn("OWNER-RAW-STATEMENT", text)
+        self.assertIn("## Research", text)
+        self.assertIn("https://docs.example/claude", text)
 
     def test_answer_builds_a_project_scoped_prompt(self) -> None:
         project = self._project("Alpha", "An alpha brief.")

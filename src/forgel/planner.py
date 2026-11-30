@@ -202,6 +202,8 @@ You may inspect the repositories yourself before planning. Reply with exactly
 one JSON action per turn:
 {{"action": "list_files", "path": ".", "repo_id": "main"}}
 {{"action": "read_file", "path": "README.md", "repo_id": "main"}}
+{{"action": "web_search", "query": "reference product capabilities"}}
+{{"action": "web_fetch", "url": "https://official-docs.example/page"}}
 Paths are relative to the repository and may not leave it. Read the project's
 own documents and code instead of guessing; do not ask a human. The context
 below already includes the project documents and a file tree; read only what
@@ -268,6 +270,10 @@ Rules:
 - Follow the project and repository instructions in the context. Repository
   rules are more specific and take precedence on conflict. Write task titles,
   summaries and notes in the artifact language they require.
+- When the milestone names a reference product, an unfamiliar domain or an
+  external interface, research it before planning: use web_search and
+  web_fetch; record the sources and the capabilities that matter in the
+  notes; never rely on memory alone and never silently narrow the goal.
 - Work autonomously: do not ask questions; put assumptions in "notes".
 """
 

@@ -18,6 +18,7 @@ class RequirementsTemplateTest(unittest.TestCase):
         for heading in (
             "## Document Information",
             "## Owner Statement",
+            "## Research",
             "## Overview",
             "## Goals",
             "## Non-Goals",

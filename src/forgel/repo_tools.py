@@ -8,13 +8,26 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from .layout import ProjectLayout
+from .web_tools import (
+    MAX_SEARCH_RESULTS,
+    WebError,
+    fetch_web,
+    format_search,
+    search_web,
+)
 
 MAX_READ_CHARS = 200_000
 MAX_LIST_ENTRIES = 200
 MAX_SEARCH_RESULTS = 100
 READ_DEFAULT_LINES = 2_000
 READ_MAX_LINES = 5_000
-RESEARCH_ACTIONS = {"list_files", "read_file", "search_files"}
+RESEARCH_ACTIONS = {
+    "list_files",
+    "read_file",
+    "search_files",
+    "web_search",
+    "web_fetch",
+}
 SKIP_PARTS = {
     ".git",
     ".forgel",
@@ -140,8 +153,33 @@ def execute_repo_action(
 ) -> str:
     """Run one read-only research action and return an observation."""
 
-    repo = _repo(layout, repos, action)
     kind = str(action.get("action"))
+    if kind == "web_search":
+        query = str(action.get("query") or "").strip()
+        if not query:
+            raise RepoActionError("web_search needs a query")
+        try:
+            limit = int(
+                action.get("limit") or MAX_SEARCH_RESULTS
+            )
+        except (TypeError, ValueError):
+            limit = MAX_SEARCH_RESULTS
+        try:
+            results = search_web(
+                query, limit=max(1, min(limit, MAX_SEARCH_RESULTS))
+            )
+        except WebError as exc:
+            return f"web search failed: {exc}"
+        return format_search(query, results)
+    if kind == "web_fetch":
+        url = str(action.get("url") or "").strip()
+        if not url:
+            raise RepoActionError("web_fetch needs a url")
+        try:
+            return fetch_web(url)
+        except WebError as exc:
+            return f"web fetch failed: {exc}"
+    repo = _repo(layout, repos, action)
     if kind == "list_files":
         path = _path(repo, action.get("path") or ".")
         if not path.exists():

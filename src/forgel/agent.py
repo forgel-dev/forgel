@@ -114,6 +114,8 @@ Before answering questions about the project, its documents or its code,
 inspect the repository yourself. Reply with one or more JSON actions:
 {"kind": "action", "action": "list_files", "action_args": {"path": ".", "repo_id": "main"}}
 {"kind": "action", "action": "read_file", "action_args": {"path": "README.md", "repo_id": "main"}}
+{"kind": "action", "action": "web_search", "action_args": {"query": "reference product capabilities"}}
+{"kind": "action", "action": "web_fetch", "action_args": {"url": "https://official-docs.example/page"}}
 repo_id is any id from the repository map (for example "code"). Use
 list_files and read_file with that id to inspect any repository; the map
 itself only names the repositories.
@@ -184,6 +186,7 @@ instructions say otherwise. Return exactly one JSON object:
   "summary": "one paragraph, change_request only",
   "product_intent": "what the owner wants the product to become, in their terms; preserve a named reference product",
   "user_experience": "how the owner will use it: the main flow, the surfaces, and what the change replaces",
+  "research": ["finding — source URL", "..."],
   "roadmap": ["ordered deliverable steps of the whole request, when it has more than one"],
   "requirements": ["explicit requirement", "..."],
   "acceptance": ["criterion", "..."],
@@ -316,6 +319,12 @@ For a change request:
   "product_intent" and "user_experience". Preserve a named reference product
   and what the change replaces. If the intent is materially ambiguous between
   different products, ask one consolidated question before queueing.
+- When the owner names a reference product, an unfamiliar domain or an
+  external interface, research it before writing requirements: use
+  web_search and web_fetch, record the findings, the capabilities that
+  matter and the source URLs under "research"; never rely on memory alone
+  and never silently substitute a smaller product. If the sources cannot be
+  reached, record the gap in "open_questions".
 - Record the ordered roadmap of the whole request under "roadmap" when it has
   more than one deliverable step. A change_request is one deliverable; a
   multi-step request returns the plan action with its goal and roadmap.
@@ -1713,6 +1722,9 @@ class ProjectAgent:
             "product_intent": answer.get("product_intent") or "None stated.",
             "user_experience": (
                 answer.get("user_experience") or "None stated."
+            ),
+            "research": requirements_doc.bullets(
+                answer.get("research") or [], "None recorded."
             ),
             "roadmap": requirements_doc.bullets(
                 answer.get("roadmap") or [], "None stated."

@@ -19,6 +19,10 @@
 
 {{owner_statement}}
 
+## Research
+
+{{research}}
+
 ## Overview
 
 {{overview}}

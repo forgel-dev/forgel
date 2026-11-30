@@ -86,6 +86,8 @@ specification for one of them.
 You may inspect the repository before writing:
 {"action": "list_files", "path": ".", "repo_id": "main"}
 {"action": "read_file", "path": "relative/path", "repo_id": "main"}
+{"action": "web_search", "query": "reference product capabilities"}
+{"action": "web_fetch", "url": "https://official-docs.example/page"}
 Paths are relative to the repository and may not leave it. Read the code you
 depend on instead of assuming it exists; stop once you know enough.
 
@@ -130,6 +132,11 @@ Rules:
   described, record the missing description in risks and open_questions as a
   gap for research or one owner clarification; never silently substitute a
   smaller product.
+- Research a reference product, an unfamiliar domain or an external
+  interface before writing requirements: use web_search and web_fetch; record
+  the source URLs and the capabilities that matter; never rely on memory
+  alone and never silently substitute a smaller product. If the sources
+  cannot be reached, record the gap in open_questions.
 - Requirements, acceptance, constraints, goals, user stories, risks and open
   questions describe observable product behavior and outcomes only. Never put
   a command (shell, git, package manager), a file path, code, an identifier, a
