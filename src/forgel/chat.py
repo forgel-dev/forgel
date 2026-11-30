@@ -2090,6 +2090,29 @@ class CommandRouter:
             return self._error(
                 chat_id, "chat_agent_error", error=exc
             )
+        questions = getattr(result, "questions", None) or []
+        if questions:
+            parts: list[str] = []
+            if result.text:
+                parts.append(result.text)
+            for number, item in enumerate(questions, 1):
+                if not isinstance(item, dict):
+                    continue
+                question = str(item.get("question") or "").strip()
+                if not question:
+                    continue
+                options = [
+                    str(option).strip()
+                    for option in (item.get("options") or [])
+                    if str(option).strip()
+                ]
+                lines = [f"{number}. {question}"]
+                for index, option in enumerate(options):
+                    lines.append(f"   {chr(97 + index)}) {option}")
+                lines.append("   or write your own answer")
+                parts.append("\n".join(lines))
+            if len(parts) > 1:
+                return Reply("\n\n".join(parts), drain=False)
         if result.kind in {"action", "actions"} and result.actions:
             replies: list[Reply] = []
             narration = False

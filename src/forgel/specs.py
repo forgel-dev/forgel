@@ -168,7 +168,10 @@ Rules:
   leave the specification waiting for an answer.
 - Do not default to open questions. Decide every reversible detail yourself,
   record it as an assumption, and write the requirement. An open question is
-  reserved for a truly undecidable choice and never stops the work.
+  reserved for a truly undecidable choice and never stops the work. The owner
+  is asked only once, at intake: after that never ask the owner. An
+  undecidable choice goes to risks/open_questions for the review, not to the
+  owner.
 - Give every acceptance criterion a check. Use a command when the criterion
   can be verified by one; use review only for a subjective criterion. Never
   use a vacuous check.

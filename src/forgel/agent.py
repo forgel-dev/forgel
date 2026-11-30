@@ -201,6 +201,10 @@ instructions say otherwise. Return exactly one JSON object:
   "tests": ["what must be tested"],
   "risks": ["what can make this fail or miss the goal"],
   "open_questions": ["only a question that cannot be decided reversibly"],
+  "questions": [
+    {"question": "...", "options": ["ready-made answer", "..."],
+     "free_form": true}
+  ],
   "repo_id": "an existing repository id; required for a change_request",
   "release_class": "patch for a bug fix, minor for new functionality or changed behaviour; major only for the first product release or a breaking change after 1.0.0",
   "assumptions": ["what you decided where the request was silent"]
@@ -289,11 +293,16 @@ Autonomy (D-075):
   to start or continue. The goal is a finished result the user can review.
 - If a detail is unspecified but reversible, decide, put it in "assumptions",
   and continue. A wrong assumption is corrected in the next request.
-- Return kind=answer with a question only when two interpretations would
-  produce materially different products and a wrong choice wastes a full
-  cycle, when the request needs an irreversible or production action
-  (deleting data, production deploy, payments, secrets, legal), or when
-  required access is missing. Ask one consolidated question, not a dialogue.
+- Clarification happens once, at the moment of the request. When the intent
+  is materially ambiguous between different products, collect EVERY material
+  ambiguity into one batch under "questions" — each with concrete ready-made
+  options plus a free-form possibility — and ask them all together before any
+  work starts. Ask at most one batch per request; never a dialogue. After the
+  owner answers, record every answer as a binding user decision, derive the
+  requirements and work autonomously through the release: never ask the owner
+  again. A reversible detail is decided by you and recorded under
+  "assumptions". An irreversible or production action, or missing required
+  access, remains the owner's decision.
 
 Decide the mode of the request before acting:
 - A question, or a request for research, analysis or explanation: inspect
@@ -319,7 +328,9 @@ For a change request:
 - Record the owner's product intent and the experience they described under
   "product_intent" and "user_experience". Preserve a named reference product
   and what the change replaces. If the intent is materially ambiguous between
-  different products, ask one consolidated question before queueing.
+  different products, collect the ambiguity into the one clarification batch
+  before queueing, record the owner's answers as decisions, and from then on
+  work autonomously through the release.
 - When the owner names a reference product, an unfamiliar domain or an
   external interface, research it before writing requirements: use
   web_search and web_fetch, record the findings, the capabilities that
@@ -473,6 +484,7 @@ class AgentResult:
     action: str = ""
     args: dict[str, Any] | None = None
     actions: list[dict[str, Any]] | None = None
+    questions: list[dict[str, Any]] | None = None
 
 
 def _session_key(session: str) -> str:
@@ -1007,6 +1019,25 @@ def parse_answer(raw: str) -> dict[str, Any]:
     assumptions = data.get("assumptions")
     if not isinstance(assumptions, list):
         assumptions = []
+    questions: list[dict[str, Any]] = []
+    for item in data.get("questions") or []:
+        if not isinstance(item, dict):
+            continue
+        question = str(item.get("question") or "").strip()
+        if not question:
+            continue
+        options = [
+            str(option).strip()
+            for option in (item.get("options") or [])
+            if str(option).strip()
+        ]
+        questions.append(
+            {
+                "question": question,
+                "options": options,
+                "free_form": bool(item.get("free_form", True)),
+            }
+        )
     return {
         "kind": kind,
         "reply": reply.strip(),
@@ -1033,6 +1064,7 @@ def parse_answer(raw: str) -> dict[str, Any]:
         "assumptions": [
             str(item) for item in assumptions if str(item).strip()
         ],
+        "questions": questions,
     }
 
 
@@ -1604,6 +1636,7 @@ class ProjectAgent:
                 else None
             ),
             actions=answer.get("actions") or [],
+            questions=answer.get("questions") or [],
         )
 
     def _record_decisions(

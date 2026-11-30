@@ -130,6 +130,25 @@ class RuntimeModelTest(unittest.TestCase):
         )
         self.assertIn(HANDOFF_RULE, text)
 
+    def test_the_owner_answers_one_clarification_batch(self) -> None:
+        edges = set(HANDOFFS)
+        self.assertIn(
+            (
+                "project agent",
+                "the request needs one batch of material clarifications",
+                "human gate",
+            ),
+            edges,
+        )
+        self.assertIn(
+            (
+                "human gate",
+                "the owner answered the clarification batch",
+                "project agent",
+            ),
+            edges,
+        )
+
     def test_the_release_audit_compares_with_the_owner_statement(
         self,
     ) -> None:

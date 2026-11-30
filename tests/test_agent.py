@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from forgel.agent import (
     ProjectAgent,
+    SYSTEM_PROMPT,
     UNFORMATTED_REPLY,
     append_history,
     build_context,
@@ -59,6 +60,41 @@ class AgentTest(unittest.TestCase):
         project = self.ledger.get_project(project_id)
         assert project is not None
         return project
+
+    def test_a_change_request_can_ask_one_batch_of_clarifying_questions(
+        self,
+    ) -> None:
+        project = self._project("Clarify", "A brief.")
+        response = {
+            "kind": "answer",
+            "reply": "Two choices before I start.",
+            "questions": [
+                {
+                    "question": "Which surface?",
+                    "options": ["CLI", "TUI"],
+                },
+                {
+                    "question": "Which reference?",
+                    "options": ["A", "B"],
+                    "free_form": True,
+                },
+            ],
+        }
+        client = ScriptedModelClient([json.dumps(response)])
+        result = ProjectAgent(
+            self.settings, self.ledger, client
+        ).handle(project, "Build it.", "@tester")
+        self.assertEqual(result.kind, "answer")
+        self.assertEqual(len(result.questions or []), 2)
+        self.assertEqual(
+            result.questions[0]["options"], ["CLI", "TUI"]
+        )
+        self.assertTrue(result.questions[1]["free_form"])
+
+    def test_the_agent_asks_the_owner_only_once_at_intake(self) -> None:
+        prompt = " ".join(SYSTEM_PROMPT.split())
+        self.assertIn("Ask at most one batch per request", prompt)
+        self.assertIn("never ask the owner again", prompt)
 
     def test_the_recorded_request_keeps_the_owner_statement(self) -> None:
         project = self._project("Owner", "A brief.")

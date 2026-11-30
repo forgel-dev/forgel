@@ -148,7 +148,7 @@ ROLES: dict[str, tuple[str, ...]] = {
     ),
     "human gate": (
         "You decide staging and production approvals and the compliance "
-        "acknowledgement.",
+        "acknowledgement. You answer the one clarification batch at intake.",
         "The runtime never deploys or approves on your behalf.",
     ),
     "sync": (
@@ -234,6 +234,16 @@ RELEASE_POLICY: tuple[str, ...] = (
 # needs and does not describe the rest of the chain, because the next owner
 # receives the same map.
 HANDOFFS: tuple[tuple[str, str, str], ...] = (
+    (
+        "project agent",
+        "the request needs one batch of material clarifications",
+        "human gate",
+    ),
+    (
+        "human gate",
+        "the owner answered the clarification batch",
+        "project agent",
+    ),
     (
         "project agent",
         "the owner asks for a goal that needs a plan",

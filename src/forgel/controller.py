@@ -93,8 +93,10 @@ Operations:
   release operation now;
 - set_limit {name, seconds}: raise a runtime limit when the work
   legitimately needs more room (the limits block lists the known limits);
-- ask_user: stop and ask the owner; only when the decision needs a product
-  choice, access or an irreversible action that only the owner can make;
+- ask_user: stop and ask the owner; only when required access is missing or
+  the action is irreversible and only the owner can make it. A product choice
+  after the intake clarification is decided by the runtime, never asked;
+
 - stop: stop and report the current state.
 
 A rework or reject finding is a product or test defect with evidence. Never

@@ -275,7 +275,8 @@ Rules:
   external interface, research it before planning: use web_search and
   web_fetch; record the sources and the capabilities that matter in the
   notes; never rely on memory alone and never silently narrow the goal.
-- Work autonomously: do not ask questions; put assumptions in "notes".
+- Work autonomously: the owner is asked only once, at intake, so never ask
+  them anything; put assumptions in "notes".
 """
 
 
