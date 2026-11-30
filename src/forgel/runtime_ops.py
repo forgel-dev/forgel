@@ -557,6 +557,15 @@ def _release_replan(
         log=log,
     )
     if getattr(planned, "blocked", False):
+        blocked_ids = [
+            str(item.get("id") or item.get("task_id") or "")
+            for item in (planned.tasks or [])
+            if item.get("id") or item.get("task_id")
+        ]
+        release["plan_id"] = planned.plan_id
+        if blocked_ids:
+            release["tasks"] = blocked_ids
+        release.setdefault("superseded_tasks", []).extend(old_ids)
         release["status"] = "blocked"
         release["detail"] = (
             "replan blocked: "

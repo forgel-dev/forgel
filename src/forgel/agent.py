@@ -1809,6 +1809,8 @@ class ProjectAgent:
             model,
             answer["kind"],
             str(answer.get("action") or ""),
+            list(answer.get("actions") or []),
+            classification,
         )
         return AgentResult(
             text=result_text,
@@ -2066,6 +2068,8 @@ class ProjectAgent:
         model: str,
         kind: str,
         action: str = "",
+        actions: list[dict[str, Any]] | None = None,
+        classification: str = "",
     ) -> None:
         generation = self.ledger.current_generation(project["id"])
         self.ledger.append_event(
@@ -2075,6 +2079,15 @@ class ProjectAgent:
             idempotency_key=(
                 f"{project['id']}:g{generation}:agent:{os.urandom(6).hex()}"
             ),
-            payload={"model": model, "kind": kind, "action": action},
+            payload={
+                "model": model,
+                "kind": kind,
+                "action": action,
+                "actions": [
+                    str(item.get("action") or "")
+                    for item in (actions or [])
+                ],
+                "classification": classification,
+            },
             generation=generation,
         )

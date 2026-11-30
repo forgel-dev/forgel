@@ -119,7 +119,7 @@ Return exactly one JSON object:
     {"decision": "binding product decision", "source": "where it was recorded"}
   ],
   "user_stories": ["as a ... I want ... so that ..."],
-  "open_questions": ["only a truly undecidable choice, never a way to avoid deciding"],
+  "open_questions": ["only a truly undecidable choice the owner must make; a behaviour this specification decides, a recorded assumption or a review note is never an open question"],
   "related_documents": ["path"],
   "revision_history": ["version and what changed"]
 }
