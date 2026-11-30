@@ -15,10 +15,6 @@
 | Source | {{source}} |
 | Author | {{author}} |
 
-## Owner Statement
-
-{{owner_statement}}
-
 ## Research
 
 {{research}}

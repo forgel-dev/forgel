@@ -129,7 +129,7 @@ class AgentTest(unittest.TestCase):
             "An answer is a valid outcome only for a question", prompt
         )
 
-    def test_the_recorded_request_keeps_the_owner_statement(self) -> None:
+    def test_the_recorded_request_is_a_semantic_paraphrase(self) -> None:
         project = self._project("Owner", "A brief.")
         layout = ProjectLayout.detect(project["workspace"])
         agent = ProjectAgent(
@@ -151,8 +151,8 @@ class AgentTest(unittest.TestCase):
             },
         )
         text = layout.artifact(relative).read_text(encoding="utf-8")
-        self.assertIn("## Owner Statement", text)
-        self.assertIn("OWNER-RAW-STATEMENT", text)
+        self.assertNotIn("## Owner Statement", text)
+        self.assertIn("A change.", text)
         self.assertIn("## Research", text)
         self.assertIn("https://docs.example/claude", text)
 
@@ -447,8 +447,8 @@ class AgentTest(unittest.TestCase):
             "## Revision History",
         ):
             self.assertIn(heading, text)
-        self.assertIn("## Owner Statement", text)
-        self.assertIn("Please add dark mode.", text)
+        self.assertIn("## Overview", text)
+        self.assertIn("Support a dark theme on the landing page.", text)
         stages = [event["stage"] for event in self.ledger.events(project["id"])]
         self.assertIn("request", stages)
         self.assertIn("agent", stages)

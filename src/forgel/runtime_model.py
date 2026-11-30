@@ -104,9 +104,12 @@ ROLES: dict[str, tuple[str, ...]] = {
         "You judge the complete set of specifications before work starts and "
         "reject a concrete unsound or process-incompatible one.",
         "You do not rewrite a specification, add requirements of your own or "
-        "report a preference. You compare the set with the owner's original "
-        "statement; a dropped or contradicted owner requirement is a coverage "
-        "finding.",
+        "report a preference. You verify the semantic paraphrase and the plan "
+        "against the real conversation history; a contradiction with what the "
+        "owner actually said, or an omitted material detail, sends the plan "
+        "back to the planner or writer before any work starts. Decomposition: "
+        "a complex request must split into cohesive tasks; one task is only "
+        "correct for an atomic request.",
     ),
     "coding agent": (
         "You implement exactly one task in exactly one repository: read, "

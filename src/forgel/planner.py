@@ -254,9 +254,12 @@ Rules:
   here; put uncertainty and ordering rationale in "notes".
 - Every task must be a single repository change that a coding agent can
   implement, test and commit on its own.
-- A task is a cohesive work package, not a bundle of independent features. If
-  the goal needs several independent behaviors, split them into separate
-  tasks in execution order; do not put them in one task.
+- A single task is only correct for an atomic request: one small feature,
+  one fix, one cohesive change. A complex request — several independent
+  behaviours, surfaces or deliverables, or a milestone — must be split into
+  cohesive tasks in execution order. A task is a cohesive work package, not a
+  bundle of independent features. The release requirements gate rejects a
+  multi-part request packed into one task.
 - A task that only changes documentation is text: do not ask for a test or
   guard for it; the reviewer reads it.
 - Do not create tasks for production deploys, payments, secrets, data

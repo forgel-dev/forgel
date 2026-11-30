@@ -129,11 +129,12 @@ Rules:
   result is judged. Do not add features beyond the intent, and do not
   prescribe an implementation file list: state the required behavior, the
   developer chooses the files.
-- The owner's original statement and recorded request are in the prompt.
-  Every functional requirement and named capability in it must appear in
-  requirements or acceptance, or be explicitly excluded by the owner in the
-  request's non-goals. Never drop one because the task intent does not mention
-  it. When the owner names a reference product whose capabilities are not
+- The real conversation history and the recorded request are in the prompt.
+  The recorded request is a semantic paraphrase of the conversation. Every
+  material requirement and named capability the conversation states must
+  appear in requirements or acceptance, or be explicitly excluded by the
+  owner in the request's non-goals. Never drop one because the task intent
+  does not mention it. When the owner names a reference product whose capabilities are not
   described, record the missing description in risks and open_questions as a
   gap for research or one owner clarification; never silently substitute a
   smaller product.
@@ -240,8 +241,8 @@ Check the set as a whole:
    non-goals or user decisions of different tasks that cannot all hold; two
    tasks owning the same behavior in conflicting ways.
 2. Intent alignment: every outcome in the milestone goal, product intent, user
-   experience and recorded decisions is covered; every functional requirement
-   and named capability in the owner's original statement is covered by a
+   experience and recorded decisions is covered; every material requirement
+   and named capability in the real conversation history is covered by a
    task; no task conflicts with a recorded decision or adds a product choice
    the owner did not ask for. A requirement that a task specification dropped
    because the task intent omitted it is a coverage finding, even when the
@@ -257,6 +258,11 @@ Check the set as a whole:
    deploy, an artifact that does not exist yet, or any implementation detail
    the requirement rules forbid. Such a criterion cannot be satisfied by the
    process; report it as a defect.
+6. Decomposition: a complex request — several independent behaviours,
+   surfaces or deliverables, or a milestone — must be split into cohesive
+   tasks. A single task is only correct for an atomic request: one small
+   feature, one fix, one cohesive change. A plan that puts a multi-part
+   request into one task is a finding: the planner must decompose it.
 
 Every finding must name the task index (use -1 for a set-level finding), the
 kind, and the concrete conflicting statements or missing outcome. Do not
@@ -267,8 +273,8 @@ The context is paged. To read any page, answer only with
 {"action": "context_page", "key": "<item key>", "page": <number>}; the runtime
 returns that page and asks again.
 
-Coverage: one row per functional requirement and per named capability in the
-owner's original statement. List every task index that delivers it, the
+Coverage: one row per material requirement and per named capability stated in
+the real conversation history. List every task index that delivers it, the
 acceptance criteria that verify it, and the concrete evidence (a test
 command, a QA or review verdict, an artifact). A requirement with no
 delivering task, no acceptance or no evidence is a coverage finding;
@@ -498,6 +504,40 @@ def _latest_request(layout: ProjectLayout) -> str:
         return ""
 
 
+def _latest_conversation(layout: ProjectLayout) -> str:
+    """The owner's real conversation history: the source of truth."""
+
+    directory = layout.root / ".forgel" / "conversations"
+    try:
+        files = sorted(
+            directory.glob("*.jsonl"),
+            key=lambda path: path.stat().st_mtime,
+        )
+    except OSError:
+        return ""
+    if not files:
+        return ""
+    lines: list[str] = []
+    try:
+        raw_lines = files[-1].read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    for raw in raw_lines:
+        try:
+            item = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(item, dict):
+            continue
+        role = str(item.get("role") or "")
+        if role not in {"user", "assistant"}:
+            continue
+        text = str(item.get("text") or "").strip()
+        if text:
+            lines.append(f"{role}: {text}")
+    return "\n".join(lines)
+
+
 def _context(
     layout: ProjectLayout, repo_id: str
 ) -> str:
@@ -646,6 +686,7 @@ def write_task_spec(
         layout, [repo_id] if repo_id else None
     )
     owner = _latest_request(layout)
+    conversation = _latest_conversation(layout)
     messages = [
         ModelMessage("system", SPEC_SYSTEM_PROMPT),
         ModelMessage(
@@ -653,7 +694,12 @@ def write_task_spec(
             "Milestone goal:\n"
             f"{goal}\n\nPlan notes:\n{notes or '—'}\n\n"
             + (
-                f"Owner statement and original request:\n{owner}\n\n"
+                f"Real conversation history:\n{conversation}\n\n"
+                if conversation
+                else ""
+            )
+            + (
+                f"Recorded request (semantic paraphrase):\n{owner}\n\n"
                 if owner
                 else ""
             )
@@ -987,9 +1033,18 @@ def review_release(
     if owner:
         items.append(
             Item(
-                "owner",
-                "the owner's original statement and recorded request",
+                "request",
+                "the recorded request: a semantic paraphrase of the owner's messages",
                 owner,
+            )
+        )
+    conversation = _latest_conversation(layout)
+    if conversation:
+        items.append(
+            Item(
+                "conversation",
+                "the owner's real conversation history",
+                conversation,
             )
         )
     instructions = instruction_context(layout)

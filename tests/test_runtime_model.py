@@ -166,7 +166,7 @@ class RuntimeModelTest(unittest.TestCase):
         self.assertIn("owner's original statement", text)
         self.assertIn("requirement_gap", text)
 
-    def test_the_release_gate_compares_with_the_owner_statement(
+    def test_the_release_gate_verifies_against_the_conversation(
         self,
     ) -> None:
         text = process_model(
@@ -174,8 +174,10 @@ class RuntimeModelTest(unittest.TestCase):
             {"id": "demo"},
             role="release requirements gate",
         )
-        self.assertIn("owner's original statement", text)
-        self.assertIn("coverage finding", text)
+        self.assertIn("real conversation history", text)
+        self.assertIn("semantic paraphrase", text)
+        self.assertIn("sends the plan back", text)
+        self.assertIn("Decomposition", text)
 
     def test_the_completion_step_owns_only_the_change_set(self) -> None:
         text = process_model(
