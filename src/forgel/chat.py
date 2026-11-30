@@ -129,6 +129,7 @@ DRAIN_RUNTIME_OPERATIONS = {
     "task_rework",
     "task_process",
     "release_resume",
+    "release_replan",
     "release_audit",
     "release_finalize",
 }
@@ -2011,6 +2012,22 @@ class CommandRouter:
             return combine(
                 self._release(chat_id, " ".join(parts), actor)
             )
+        if action == "release_replan":
+            project = self._selected(chat_id)
+            if isinstance(project, Reply):
+                return project
+            try:
+                text = run_operation(
+                    self.settings,
+                    self.ledger,
+                    project,
+                    "release_replan",
+                    dict(args),
+                    self._review_client(),
+                )
+            except ValueError as exc:
+                return self._error(chat_id, "chat_error", error=exc)
+            return Reply(text)
         if action == "release_resume":
             project = self._selected(chat_id)
             if isinstance(project, Reply):
@@ -2164,7 +2181,10 @@ class CommandRouter:
                     layout, project, self.ledger
                 )
                 narrated = self.agent.narrate(
-                    project, text, observation
+                    project,
+                    text,
+                    observation,
+                    action=str(actions[0].get("action") or ""),
                 ).strip()
                 if narrated:
                     append_history(

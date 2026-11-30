@@ -1162,3 +1162,37 @@ class AgentTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ControlRequestTest(unittest.TestCase):
+    def test_a_control_request_is_not_fulfilled_by_status(self) -> None:
+        planner_test = AgentTest('test_non_json_answer_falls_back_to_text')
+        planner_test.setUp()
+        try:
+            project = planner_test._project("Actions", "A brief.")
+            status = {
+                "kind": "action",
+                "action": "status",
+                "reply": "Everything is fine.",
+            }
+            replan = {
+                "kind": "action",
+                "action": "release_replan",
+                "reply": "",
+                "action_args": {"release_id": "release-1"},
+            }
+            client = ScriptedModelClient(
+                [json.dumps(status), json.dumps(replan)],
+                classification="product_request",
+            )
+            agent = ProjectAgent(
+                planner_test.settings, planner_test.ledger, client
+            )
+            result = agent.handle(project, "Re-plan the release", "@tester")
+            self.assertEqual(result.kind, "action")
+            self.assertEqual(result.action, "release_replan")
+            self.assertIn(
+                "not a status question", client.requests[-1][-1].content
+            )
+        finally:
+            planner_test.doCleanups()

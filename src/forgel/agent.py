@@ -105,8 +105,8 @@ AGENT_ACTIONS = {
 CLASSIFY_PROMPT = """You classify the owner's message for Forgel's project agent. You never answer it, plan or act. Return exactly one JSON object.
 
 The message is exactly one of:
-- "question": a question, a conversation, a research or analysis request, or another request that does not ask to change the product;
-- "product_request": a request to create, change, improve, fix or extend the product, a feature, a bug or a behaviour;
+- "question": a question, a conversation, a research or analysis request, or another request that does not ask to change the product or to run a runtime operation;
+- "product_request": a request to create, change, improve, fix or extend the product, a feature, a bug or a behaviour, or a control instruction — release, re-plan, resume, retry, restart, rework, deploy, pause or resume work. A control instruction is never a question;
 - "answer": an answer to a question the agent asked the owner. This is possible ONLY when the context lists an open question; without one the message cannot be an answer.
 
 Return {"kind": "question" | "product_request" | "answer", "reason": "one sentence"}.
@@ -1166,6 +1166,7 @@ class ProjectAgent:
         project: Mapping[str, Any],
         question: str,
         observation: str,
+        action: str = "",
     ) -> str:
         """Turn a runtime status dump into a natural-language answer."""
 
@@ -1175,12 +1176,15 @@ class ProjectAgent:
                 role="system",
                 content=(
                     "You are Forgel's project agent. The runtime executed "
-                    "the action the user asked for. Turn the observation "
-                    "into a short natural-language answer in the user's "
-                    "language. Use only facts from the observation; never "
-                    "invent state. Do not dump raw key:value fields or "
-                    "process identifiers unless they help. Return plain "
-                    "text, not JSON."
+                    f"exactly one action: {action or 'an inspection'}. The "
+                    "observation is its complete result. Turn the "
+                    "observation into a short natural-language answer in the "
+                    "user's language. Describe only that action and its "
+                    "result; never claim, promise or describe any other "
+                    "action or future work. Use only facts from the "
+                    "observation; never invent state. Do not dump raw "
+                    "key:value fields or process identifiers unless they "
+                    "help. Return plain text, not JSON."
                 ),
             ),
             ModelMessage(
@@ -1504,6 +1508,7 @@ class ProjectAgent:
         answer: dict[str, Any] | None = None
         returned = False
         returned_action = False
+        returned_read_only = False
         while True:
             try:
                 raw = self.client.complete(messages, model=model)
@@ -1658,6 +1663,36 @@ class ProjectAgent:
                 continue
             if (
                 classification == "product_request"
+                and candidate["kind"] in {"action", "actions"}
+                and candidate.get("actions")
+                and all(
+                    str(item.get("action") or "") in {"status", "tasks"}
+                    for item in candidate["actions"]
+                )
+            ):
+                if returned_read_only:
+                    return AgentResult(
+                        text=(
+                            "The runtime action the owner instructed was not "
+                            "started."
+                        ),
+                        kind="error",
+                    )
+                returned_read_only = True
+                messages.append(ModelMessage("assistant", raw.strip()))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        "The owner instructed a runtime action, not a status "
+                        "question. Choose the matching action from the list "
+                        "(for a re-plan use release_replan with the release "
+                        "id) and describe only what the runtime did. Do not "
+                        "answer with status or tasks.",
+                    )
+                )
+                continue
+            if (
+                classification == "product_request"
                 and candidate["kind"] == "answer"
                 and not candidate.get("questions")
                 and not candidate.get("actions")
@@ -1769,7 +1804,12 @@ class ProjectAgent:
         append_history(
             layout, "assistant", result_text, actor, session=session
         )
-        self._record_call(project, model, answer["kind"])
+        self._record_call(
+            project,
+            model,
+            answer["kind"],
+            str(answer.get("action") or ""),
+        )
         return AgentResult(
             text=result_text,
             kind=answer["kind"],
@@ -2021,7 +2061,11 @@ class ProjectAgent:
         return task
 
     def _record_call(
-        self, project: Mapping[str, Any], model: str, kind: str
+        self,
+        project: Mapping[str, Any],
+        model: str,
+        kind: str,
+        action: str = "",
     ) -> None:
         generation = self.ledger.current_generation(project["id"])
         self.ledger.append_event(
@@ -2031,6 +2075,6 @@ class ProjectAgent:
             idempotency_key=(
                 f"{project['id']}:g{generation}:agent:{os.urandom(6).hex()}"
             ),
-            payload={"model": model, "kind": kind},
+            payload={"model": model, "kind": kind, "action": action},
             generation=generation,
         )
