@@ -4,20 +4,22 @@
   "title": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
   "request": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
   "release_class": "minor",
-  "plan_id": "20261130194202_forgel-code-interactive-agent-environmen",
-  "created_at": "2026-11-30T19:58:13+00:00",
-  "status": "blocked",
+  "plan_id": "20261130220006_forgel-code-interactive-agent-environmen",
+  "created_at": "2026-11-30T22:26:43+00:00",
+  "status": "planned",
   "tasks": [
-    "20261130195813_report-the-agent-s-work-while-it-answers",
-    "20261130195813_confirm-a-file-change-inside-the-request",
-    "20261130195813_show-progress-tool-calls-and-diffs-live-",
-    "20261130195813_keep-the-conversation-s-context-and-hist",
-    "20261130195813_gate-the-experience-end-to-end-in-a-real",
-    "20261130195813_document-the-live-session"
+    "20261130222642_stream-one-interactive-session-from-the-",
+    "20261130222642_report-the-agent-s-actions-and-tool-call",
+    "20261130222642_offer-proposed-file-changes-as-diffs-and",
+    "20261130222642_give-the-client-real-terminal-input-inst",
+    "20261130222642_compose-the-session-as-separate-live-are",
+    "20261130222642_render-the-agent-s-answers-as-formatted-",
+    "20261130222642_show-the-agent-s-actions-and-tool-calls-",
+    "20261130222642_show-proposed-file-changes-as-diffs-and-"
   ],
   "repos": {
     "main": {
-      "base_sha": "af3d3fcbfbe5babd0706270b5067b040d5d13cd7",
+      "base_sha": "d43aa6113d43d09483ffcff798c324409aa983fb",
       "base_version": "0.1.0",
       "base_source": "changelog 0.1.0",
       "preset": "python",
@@ -52,5 +54,5 @@
   },
   "control_push": {},
   "finalized_at": "",
-  "detail": "replan blocked: the release requirements review failed: the release review did not return a verdict; model objects: []; output: \n\n<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name=\"context_page\">\n</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ calls>"
+  "detail": ""
 }

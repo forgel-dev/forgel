@@ -3,9 +3,9 @@
 - Project: `forgel-1d2bf685`
 - Request: Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.
 - Class: minor
-- Status: blocked
-- Created: 2026-11-30T19:58:13+00:00
-- Plan: `20261130194202_forgel-code-interactive-agent-environmen`
+- Status: planned
+- Created: 2026-11-30T22:26:43+00:00
+- Plan: `20261130220006_forgel-code-interactive-agent-environmen`
 
 ## Request
 
@@ -32,6 +32,14 @@ Forgel Code: interactive agent environment with Claude Code-level functionality 
 - `20261130212016_show-file-changes-as-diffs-and-confirm-t` — Show file changes as diffs and confirm them in the session (code, blocked)
 - `20261130212016_show-the-agent-s-actions-and-tool-calls-` — Show the agent's actions and tool calls in the session (code, blocked)
 - `20261130212016_stream-a-live-interactive-session-from-t` — Stream a live interactive session from the engine (main, blocked)
+- `20261130222642_compose-the-session-as-separate-live-are` — Compose the session as separate live areas instead of one linear stream (code, blocked)
+- `20261130222642_give-the-client-real-terminal-input-inst` — Give the client real terminal input instead of one prompt per line (code, blocked)
+- `20261130222642_offer-proposed-file-changes-as-diffs-and` — Offer proposed file changes as diffs and take the decision inside the session (main, blocked)
+- `20261130222642_render-the-agent-s-answers-as-formatted-` — Render the agent's answers as formatted markdown with highlighted code (code, blocked)
+- `20261130222642_report-the-agent-s-actions-and-tool-call` — Report the agent's actions and tool calls while the session runs (main, blocked)
+- `20261130222642_show-proposed-file-changes-as-diffs-and-` — Show proposed file changes as diffs and confirm them in the session (code, blocked)
+- `20261130222642_show-the-agent-s-actions-and-tool-calls-` — Show the agent's actions and tool calls in the session (code, blocked)
+- `20261130222642_stream-one-interactive-session-from-the-` — Stream one interactive session from the engine (main, blocked)
 
 ## Audit
 
