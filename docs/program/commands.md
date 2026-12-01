@@ -56,6 +56,45 @@ as the console and Telegram and reports what the message became: an answer, a
 queued `change_request` task, a `plan` or a control `action`. The CLI never
 reimplements routing.
 
+## Live session
+
+`forgel live [<project>] [--session <key>]` opens one long-lived session bound
+to a single project and keeps it open across requests. A live session is an
+event stream, so every line it writes to stdout is one JSON object, with or
+without `--json`. The caller writes its own side to stdin, one JSON object per
+line:
+
+| line | meaning |
+|---|---|
+| `{"action": "send", "text": "..."}` | a message; it becomes a request of its own |
+| `{"action": "interrupt"}` | stop the running request |
+| `{"action": "close"}` | end the session after the work already accepted |
+
+A line that is not a JSON object is a message.
+
+The events of one request arrive in the order the work happened:
+
+| event | fields | meaning |
+|---|---|---|
+| `request` | `request`, `text` | the message was accepted as its own request |
+| `text` | `request`, `text` | a piece of the assistant's answer |
+| `step` | `request`, `action`, `target`, `ok`, `detail` | one step the agent took, what it acted on and whether it succeeded; `detail` carries the reason when it did not |
+| `outcome` | `request`, `outcome`, `kind`, `reason` | the single terminal event of the request: `completed`, `failed` or `interrupted` |
+
+A caller sees the answer in pieces while the request runs and every step as it
+happens, and each request ends with exactly one outcome, which is the last
+thing that request produces. The pieces of one answer, in arrival order,
+reproduce that answer exactly.
+
+`interrupt` stops the running request: the work it already produced stays in
+the stream, its outcome is `interrupted` rather than `completed` or `failed`,
+and nothing else arrives for it. A message sent while a request runs is
+accepted at once and starts after that request's outcome. A request that cannot
+continue ends as `failed`, its `reason` says what happened and the next step,
+and the session stays open. Every request is answered with the earlier messages
+of the session as context, including those from before a failure or an
+interruption.
+
 ## Sessions
 
 The active project is a durable engine-side session, so the client keeps no
