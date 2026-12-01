@@ -119,10 +119,253 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "created_at": "2026-12-01T20:48:57+00:00",
   "started_at": "2026-12-01T20:48:57+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-01T21:07:36+00:00",
+  "result": {
+    "summary": "Extended the project's single continuous session run so it covers the one behaviour the release evidence was missing, and reconciled the behaviour statement and delivery audit with it.\n\nWhat changed:\n- `tests/e2e/run_session_e2e.py`: the one run now ends its first session with an undecided change (`docs/changes.md`, proposed but unwritten), reopens the session, and observes that the same proposal is shown again unchanged and applies exactly its shown lines on confirmation. In the reopened session it also repeats an earlier accepted decision and observes that it reports its recorded outcome without a second write, and sends a message while the restored change is still undecided, observing that the message is accepted before the decision and its answer begins only after that request completes. The final ordered-outcome observation now includes `r7:awaiting_confirmation`, `r7:completed`, `r8:completed` (the held message), `r9:completed` (the continuation), `r10:failed` and `r11:completed`. No engine change was needed: the run shows the engine already produces these behaviours.\n- `docs/engine-behaviour-audit.md`: section 6 now names the reopened undecided change, the recorded outcome of an earlier decision and the held message, each with one bounded observation; the turn counts and outcome order match the extended run; a new \"What this evidence proves, and what remains the client's own proof\" paragraph states that the engine side of the session is proven here while the separate client's screen, keyboard handling, rendering, installer and release remain that project's own proof; a closed-difference note records that the recorded run previously decided every change before it ended.\n- `docs/engine-behaviour.md`: adds area 6, \"Interactive session behaviour\", stating the delivered session behaviour (pieces arriving while the request runs, input during a run, interruption, ordered actions with state and failure reason, in-session change proposals and decisions, continuity across reopening with an undecided change and a held message, and a model failure that keeps the session open) with its acceptance and an explicit scope of the proof.\n- `tests/e2e/README.md`: the session-gate description now lists the undecided change across the restart and the held message.\n\nVerified: `python3 -m unittest discover -s tests` — 967 tests, OK, including the declared session e2e; the session gate was also run directly more than once and is green, and the re-run of `tests.test_documents`, `tests.test_live`, `tests.test_proposed_changes` and `tests.test_e2e` after the final edits is OK.",
+    "files_changed": [
+      "docs/engine-behaviour-audit.md",
+      "docs/engine-behaviour.md",
+      "tests/e2e/README.md",
+      "tests/e2e/run_session_e2e.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "find",
+          "tests",
+          "-type",
+          "f",
+          "-name",
+          "*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "src",
+          "-maxdepth",
+          "3",
+          "-type",
+          "d"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          ".",
+          "-maxdepth",
+          "2",
+          "-name",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "awaiting_confirmation",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "proposal",
+          "src/forgel",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "pending\\|held\\|restart\\|reopen",
+          "tests/test_live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "live\\|session",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "pending_proposals\\|awaiting_decision\\|held",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"close\"\\|action == .close\\|live",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def .*live\\|live_command\\|LiveSession\\|open_session",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "engine-behaviour",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "run_session_e2e",
+          "tests",
+          "docs",
+          "README.md",
+          "AGENTS.md",
+          "INTERNAL.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.DeclaredE2ETest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.DeclaredE2ETest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_documents",
+          "tests.test_live",
+          "tests.test_proposed_changes",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "[agent] 20261201210405_inspect-and-finish: context handoff to session 2 (~8266/3072 tokens)\n[agent] 20261201210411_record-the-handoff: context handoff to session 2 (~4504/3072 tokens)\n[agent] 20261201210411_record-the-handoff: context handoff to session 3 (~8779/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10464 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The engine already produced every required session behaviour, including restoring an undecided proposal and holding a message behind an outstanding decision; per the specification, where the session already behaves, the run and its recording are the deliverable, so no engine source was changed.",
+      "The interrupted answer's exact character split varies between runs, so the recorded evidence states the behaviour (a part kept and marked interrupted) rather than a fixed split.",
+      "The held message is demonstrated after reopening, so AC-7 is judged from the reopened session's record as the criterion states."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 38,
+      "estimated_input_tokens": 2974268,
+      "provider_input_tokens": 3797140,
+      "provider_output_tokens": 42256,
+      "cache_hit_tokens": 3696640,
+      "cache_miss_tokens": 100500,
+      "estimated_tokens": 107749,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "415bc808a11940df45a44c874cecaec7924b0f57",
+      "head": "1815187a670b0595d90401d0035606dee2f49053",
+      "commit": "1815187a670b0595d90401d0035606dee2f49053",
+      "commits": [
+        "1815187a670b0595d90401d0035606dee2f49053"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261201204857_release-audit-the-owner-cannot-rely-on-t.md"
+  },
   "request": ""
 }
