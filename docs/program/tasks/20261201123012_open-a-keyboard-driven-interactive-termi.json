@@ -66,9 +66,570 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-01T12:30:12+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-01T14:14:51+00:00",
+  "finished_at": "2026-12-01T15:08:12+00:00",
+  "result": {
+    "summary": "Finished and verified the task's interactive session core in the Forgel Code client. The session stays open across messages, renders replies in a scrollback area with the prompt always live, exposes idle/running/pending work state, interrupts a running answer from the keyboard, and queues messages typed during a run for delivery in order. The input editor supports arrow-key caret movement, mid-line and word editing, history recall, multiline entry and large pasted blocks. This attempt fixed four failing session behaviours: per-request language so a queued message cannot change the language of a reply already running; work-state lines on captured streams so running/idle/pending are always visible; the running state from the moment a request starts; and an atomic busy flag that removes a race where a just-started queued request could be mistaken for idle and skipped. It also added display-cell-aware input wrapping and caret placement for wide East Asian characters, made the composed frame fit the display height while keeping the caret visible, repaints on terminal-size changes without losing the composed text, and updated the interactive-session README section. No engine change was made. The repository gate `python3 -m unittest discover -s tests` passes 477 tests.",
+    "files_changed": [
+      "README.md",
+      "forgel_code/dialog.py",
+      "forgel_code/editor.py",
+      "forgel_code/interactive.py",
+      "forgel_code/keys.py",
+      "forgel_code/markup.py",
+      "forgel_code/screen.py",
+      "forgel_code/stream.py",
+      "forgel_code/terminal.py",
+      "tests/stream_engine.py",
+      "tests/test_cli.py",
+      "tests/test_input.py",
+      "tests/test_interactive.py",
+      "tests/test_screen.py",
+      "tests/test_session_stream.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "forgel_code/interactive.py",
+          "forgel_code/session.py",
+          "forgel_code/editor.py",
+          "forgel_code/keys.py",
+          "forgel_code/screen.py",
+          "forgel_code/terminal.py",
+          "forgel_code/stream.py",
+          "forgel_code/dialog.py",
+          "forgel_code/render.py",
+          "forgel_code/cli.py",
+          "forgel_code/engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^class \\|^def \\|^    def ",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "composition.work\\|state:\\|accepted:\\|état :\\|состояние",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "reply_of_first_message\\|assertEqual(text\\|assertEqual(output\\|out.getvalue",
+          "tests/test_interactive.py",
+          "tests/test_cli.py",
+          "tests/test_extras.py",
+          "tests/test_retained_text.py",
+          "tests/test_idle_refresh.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "PROMPT\\|forgel> ",
+          "tests/test_interactive.py",
+          "tests/test_session_stream.py",
+          "tests/test_localization.py",
+          "tests/test_idle_refresh.py",
+          "tests/test_retained_text.py",
+          "tests/test_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "tests/test_interactive.py",
+          "tests/test_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); import tests.test_localization as t; c=t.OwnerLanguageTest('test_a_message_without_letters_keeps_the_current_language'); c.setUp(); c.env['SESSION_STUB_ECHO']='1'; code,text=c.run_session([t.FRENCH,'123']); print('===TEXT==='); print(text); c.doCleanups()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_localization.OwnerLanguageTest.test_a_message_without_letters_keeps_the_current_language",
+          "tests.test_localization.OwnerLanguageTest.test_a_later_message_in_another_language_moves_the_session",
+          "tests.test_session_stream.LanguageTest",
+          "tests.test_session_stream.NonSerialTest"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); import tests.test_localization as t; c=t.OwnerLanguageTest('test_a_message_without_letters_keeps_the_current_language'); c.setUp(); c.env['SESSION_STUB_ECHO']='1'; code,text=c.run_session([t.FRENCH,'123']); print('===TEXT==='); print(text); c.doCleanups()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen; orig=screen.LogPainter.paint\ndef paint(self, comp):\n    print('PAINT block=%r item=%r tail=%r blocks=%r work=%r' % (self.block,self.item,self.tail,[(b.role,b.state,len(b.items)) for b in comp.blocks],comp.work), file=sys.stderr)\n    orig(self,comp)\nscreen.LogPainter.paint=paint\nimport tests.test_localization as t; c=t.OwnerLanguageTest('test_a_message_without_letters_keeps_the_current_language'); c.setUp(); c.env['SESSION_STUB_ECHO']='1'; code,text=c.run_session([t.FRENCH,'123']); print('===TEXT==='); print(text); c.doCleanups()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "speak(\\|self.active",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_localization.OwnerLanguageTest",
+          "tests.test_session_stream.LanguageTest",
+          "tests.test_session_stream.NonSerialTest",
+          "tests.test_session_stream.LiveAnswerTest",
+          "tests.test_session_stream.InterruptTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_interactive",
+          "tests.test_localization",
+          "tests.test_idle_refresh",
+          "tests.test_retained_text",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "interactive agent environment\\|session core\\|Markup rendering",
+          "docs",
+          "releases",
+          "README.md",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Composer\\|KeyDecoder\\|wide\\|wide char\\|East Asian\\|resize\\|PAGE\\|Key(",
+          "tests/test_interactive.py",
+          "tests/test_session_stream.py",
+          "tests/test_screen.py",
+          "tests/test_extras.py",
+          "tests/test_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "editor\\|keys\\|terminal\\|wide\\|resize\\|paste",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_session_stream",
+          "tests.test_localization.OwnerLanguageTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli.NoEngineImportTest",
+          "tests.test_input",
+          "tests.test_screen",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input",
+          "tests.test_screen"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "interactive\\|session\\|console\\|forgel-code\\|chat",
+          "README.md",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_stream.InterruptTest",
+          "tests.test_session_stream.NonSerialTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_localization.OwnerLanguageTest",
+          "tests.test_session_stream.NonSerialTest",
+          "tests.test_session_stream.LanguageTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "MIN_ANSWER_ROWS",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input",
+          "tests.test_screen",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"resume\"\\|\"pause\"\\|def resolve\\|action",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive.SessionFlowTest.test_retry_pause_and_resume_reach_the_engine"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, unittest; sys.path.insert(0,'.'); import tests.test_interactive as t; bad=0\nfor i in range(25):\n    case=t.SessionFlowTest('test_retry_pause_and_resume_reach_the_engine'); result=unittest.TestResult(); case.run(result)\n    if result.failures or result.errors:\n        bad+=1; print('FAIL', i, (result.failures or result.errors)[0][1].splitlines()[-1])\nprint('bad', bad)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "from forgel_code.interactive import resolve; print(resolve('retry t-3')); print(resolve('pause')); print(resolve('resume'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, unittest; sys.path.insert(0,'.'); import tests.test_interactive as t; names=['test_retry_pause_and_resume_reach_the_engine','test_accept_and_rework_reach_the_engine','test_switching_project_applies_to_later_requests']; bad=0\nfor i in range(40):\n    for name in names:\n        case=t.SessionFlowTest(name); result=unittest.TestResult(); case.run(result)\n        if result.failures or result.errors:\n            bad+=1; print('FAIL', i, name, (result.failures or result.errors)[0][1].splitlines()[-1])\nprint('bad', bad)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_stream",
+          "tests.test_input"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 477 tests in 345.187s\n\nOK\n",
+    "assumptions": [
+      "The engine already streams reply text and accepts interruption and follow-up as stated in the specification assumptions; the client only composes and displays engine output and sends the existing parameterized commands.",
+      "Enter submits the message, while line breaks are inserted by pasted blocks and the line-break key; Up/Down move the caret inside a multiline message and recall history while it is a single line.",
+      "Ctrl+C or Escape interrupts a running answer; Ctrl+D on an empty prompt leaves the session.",
+      "The streaming, screen, markup and saved-dialog modules present in the working tree are retained as the same client session core and are listed together with the changes made in this attempt.",
+      "Live raw-terminal behaviour (raw mode, bracketed paste, resize) is covered through the terminal/session abstractions and the repository gate; a real interactive session remains the acceptance evidence described by the specification."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 92,
+      "estimated_input_tokens": 7297500,
+      "provider_input_tokens": 10549437,
+      "provider_output_tokens": 72101,
+      "cache_hit_tokens": 10445568,
+      "cache_miss_tokens": 103869,
+      "estimated_tokens": 106128,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "f31a883b2171b2ed51c99eef1e532ec16948b725",
+      "head": "66a39c6958258e0ae784dfeb92816d8ebb611877",
+      "commit": "66a39c6958258e0ae784dfeb92816d8ebb611877",
+      "commits": [
+        "66a39c6958258e0ae784dfeb92816d8ebb611877"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261201123012_open-a-keyboard-driven-interactive-termi.md"
+  }
 }
