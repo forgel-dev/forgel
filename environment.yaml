@@ -10,9 +10,9 @@
 # coding agent, QA and review, and stop at the approval gate. The second is
 # the cross-repository engine + Forgel Code gate. `mounts` exposes the client
 # repository to it as FORGEL_REPO_CODE (the real sibling path locally, /code
-# in the sandbox). The third drives one continuous interactive session over a
-# real project and records what each behaviour looked like. No command touches
-# the network, Docker or cloud resources.
+# in the sandbox). The third drives one fresh continuous interactive session
+# over a real project through an actual terminal and records what each behaviour
+# looked like. No command touches the network, Docker or cloud resources.
 build: environment
 mounts: [code]
 test: ["python3 -m unittest discover -s tests"]

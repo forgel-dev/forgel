@@ -79,18 +79,20 @@ The third `e2e` command drives one continuous interactive session:
 env PYTHONPATH=src python tests/e2e/run_session_e2e.py
 ```
 
-It runs the real `forgel live` command as its own process over its documented
-line-JSON contract, and answers its model requests through the engine's file
-bridge, so the run is offline. One session exercises, in order: an answer
-arriving in pieces, a message sent while that answer is still arriving, an
-interruption, a large multi-line request, actions reported as they begin and as
-they end (one of them failing), one answer whose two file changes are each
-decided on its own — one accepted, one rejected — a further change rejected, a
-change left undecided when the session ends, a restart in which that change is
-offered again and an earlier decision reports its recorded outcome, a message
-held by that outstanding decision and answered once it is settled, the recorded
-conversation read back, a continuation of it, and a request that fails followed
-by one that is answered normally. Every check names what it observed; the
+It runs the real `forgel live` command as its own process attached to an actual
+terminal device, speaks its documented line-JSON contract through that terminal,
+and answers its model requests through the engine's file bridge, so the run is
+offline and uses no container, cloud resource or provider credential. One fresh
+session exercises, in order: an answer arriving in pieces, a message sent while
+that answer is still arriving, an interruption, a large multi-line request,
+actions reported as they begin and as they end (one of them failing), one answer
+whose two file changes are each decided on its own — one accepted, one rejected
+— a further change rejected, a change left undecided when the session ends, a
+restart in which that change is offered again and an earlier decision reports
+its recorded outcome, a message held by that outstanding decision and answered
+once it is settled, the recorded conversation read back, a continuation of it,
+and a request that fails followed by one that is answered normally. The run
+closes its session processes on exit. Every check names what it observed; the
 observations are the evidence recorded in `docs/engine-behaviour-audit.md`.
 
 ## Where the e2e lives

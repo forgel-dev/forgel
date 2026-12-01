@@ -390,6 +390,62 @@ than as a fault of the change, and the person is told what happened and what to
 do next; the session answers the next message normally. A later retry starts a
 new answer and never continues the text the failed one left behind.
 
+### Delivered observation
+
+This area is delivered. It is observed in one fresh continuous session driven
+through an actual terminal inside the project's own verification, with no
+network access, container service, cloud resource or paid model call. The
+[behaviour delivery audit](engine-behaviour-audit.md) records exactly one named
+observation for each session behaviour this observation covers:
+
+- **S1 — a fresh session on an actual terminal:** a newly started session for a
+  new project with no earlier dialog ran as its own process attached to a
+  terminal device, its input and output went through that terminal, and its
+  model requests were answered through the engine's file bridge with no
+  provider credential.
+- **S2 — live pieces before the end:** an answer's text was read in more than
+  one live piece before the request's outcome, the pieces together equalled the
+  finished answer, and the outcome was reported after them.
+- **S3 — a message submitted while the answer arrives:** a second message was
+  accepted as its own request while the first answer was still arriving, began
+  only after that answer's outcome, and was answered in full in submission
+  order with its text unchanged.
+- **S4 — a many-line request:** a request of many lines reached the work
+  complete with its line breaks intact, and read back unaltered.
+- **S5 — an interruption:** an answer interrupted while it was arriving stopped,
+  kept the part already read marked interrupted, and the session answered the
+  next message.
+- **S6 — actions at their start and end:** every action was reported when it
+  began and again when it ended, naming its target and its outcome, in order,
+  including one that failed with its reason; the failure did not end the
+  session.
+- **S7 — proposed changes shown:** one answer raised two proposals in order,
+  each naming its file and its nature with its added and removed lines, and
+  nothing was written before the decisions; a request that only asked which
+  files were present produced no proposal.
+- **S8 — each change decided separately:** accepting the first change applied
+  exactly its file and left the other as it was, repeating that decision changed
+  nothing, rejecting the second left its file as it was, the engine recorded the
+  accepted result itself, and the request completed naming both decisions and
+  the state of each file.
+- **S9 — a reopened session and its dialog:** after reopening, the earlier
+  dialog — messages, answers, actions and decisions — read back unchanged and in
+  order with the interrupted answer marked, and a new message continued it in
+  the same context with the earlier messages present to its request.
+- **S10 — an undecided change and a held message:** a change left undecided when
+  the session ended was offered again unchanged after reopening beside the
+  earlier decision that reported its recorded outcome without applying again,
+  and a message submitted while that change was undecided was held and answered
+  once the decision was recorded.
+- **S11 — a request that could not be answered:** a refused request ended with
+  its cause and the next step, left the session open with the earlier dialog
+  intact, and the following message was answered normally as a new answer rather
+  than a continuation of the failed one.
+
+The verification passes only while every named observation is produced, and a
+run in which one of them is absent fails and names the behaviour that was not
+observed.
+
 ### Acceptance
 
 Delivery of this area is judged by reading this behaviour together with the

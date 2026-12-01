@@ -2,10 +2,11 @@
 """One continuous interactive session, recorded as bounded evidence.
 
 The driver runs the real ``forgel live`` command as its own process for one
-real project and speaks its documented line-JSON contract: it sends messages,
-interrupts an answer, decides proposed file changes and restarts the process.
-The engine's model requests are answered through its file bridge, so no
-network, provider credential or Docker is used.
+fresh project, attached to an actual terminal device, and speaks its documented
+line-JSON contract through that terminal: it sends messages, interrupts an
+answer, decides proposed file changes and restarts the process. The engine's
+model requests are answered through its file bridge, so no network, provider
+credential, container or cloud resource is used.
 
 The scenario exercises, in order: an answer arriving in pieces, a message sent
 while that answer is still arriving, an interruption, a request with a large
@@ -25,8 +26,11 @@ red when any behaviour is missing.
 
 from __future__ import annotations
 
+import codecs
+import errno
 import json
 import os
+import pty
 import queue
 import shutil
 import subprocess
@@ -34,6 +38,7 @@ import sys
 import tempfile
 import threading
 import time
+import tty
 from pathlib import Path
 from typing import Any, Callable
 
@@ -256,7 +261,15 @@ class Bridge(threading.Thread):
 
 
 class Engine:
-    """The real ``forgel live`` process, driven over its line contract."""
+    """The real ``forgel live`` process, attached to an actual terminal.
+
+    The session's input and output are the two ends of one pseudo-terminal
+    device, so the process reads the driver's lines from a terminal and writes
+    its events to that same terminal, exactly as an interactive client does.
+    The terminal is put in raw mode: no echo, no line-length limit and no
+    output translation, so a message with many lines reaches the engine whole
+    and the events read back are the session's own bytes.
+    """
 
     def __init__(self, home: Path, project_id: str) -> None:
         environment = {
@@ -281,54 +294,92 @@ class Engine:
                 "PYTHONPATH": path,
             }
         )
-        self.process = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "forgel",
-                "live",
-                "--project",
-                project_id,
-                "--home",
-                str(home),
-            ],
-            cwd=str(ROOT),
-            env=environment,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            bufsize=1,
-        )
+        self.environment = environment
+        master, slave = pty.openpty()
+        self.terminal = os.ttyname(slave)
+        self.terminal_is_tty = os.isatty(slave)
+        tty.setraw(slave)
+        try:
+            self.process = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "forgel",
+                    "live",
+                    "--project",
+                    project_id,
+                    "--home",
+                    str(home),
+                ],
+                cwd=str(ROOT),
+                env=environment,
+                stdin=slave,
+                stdout=slave,
+                stderr=subprocess.PIPE,
+                text=True,
+                bufsize=1,
+            )
+        except BaseException:
+            os.close(master)
+            raise
+        finally:
+            os.close(slave)
         self.log: list[dict[str, Any]] = []
         self.errors = ""
+        self._master = master
+        self._closed = False
         self._queue: queue.Queue[dict[str, Any] | None] = queue.Queue()
         self._cursor = 0
         self._reader = threading.Thread(target=self._read, daemon=True)
         self._reader.start()
-        threading.Thread(target=self._read_errors, daemon=True).start()
+        self._error_reader = threading.Thread(
+            target=self._read_errors, daemon=True
+        )
+        self._error_reader.start()
 
     def _read(self) -> None:
-        assert self.process.stdout is not None
-        for line in self.process.stdout:
-            text = line.strip()
-            if not text:
-                continue
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        buffer = ""
+        while True:
             try:
-                event = json.loads(text)
-            except json.JSONDecodeError:
-                event = {"event": "unreadable", "text": text}
-            self._queue.put(event)
+                chunk = os.read(self._master, 65536)
+            except OSError as exc:
+                if exc.errno in (errno.EIO, errno.EBADF):
+                    break
+                self._queue.put(
+                    {"event": "unreadable", "text": f"terminal: {exc}"}
+                )
+                break
+            if not chunk:
+                break
+            buffer += decoder.decode(chunk)
+            while "\n" in buffer:
+                line, buffer = buffer.split("\n", 1)
+                self._event(line)
+        buffer += decoder.decode(b"", final=True)
+        self._event(buffer)
         self._queue.put(None)
+
+    def _event(self, line: str) -> None:
+        text = line.strip()
+        if not text:
+            return
+        try:
+            event = json.loads(text)
+        except json.JSONDecodeError:
+            event = {"event": "unreadable", "text": text}
+        self._queue.put(event)
 
     def _read_errors(self) -> None:
         assert self.process.stderr is not None
         self.errors = self.process.stderr.read()
 
     def write(self, item: dict[str, Any]) -> None:
-        assert self.process.stdin is not None
-        self.process.stdin.write(json.dumps(item, ensure_ascii=False) + "\n")
-        self.process.stdin.flush()
+        data = (json.dumps(item, ensure_ascii=False) + "\n").encode("utf-8")
+        view = memoryview(data)
+        while view:
+            written = os.write(self._master, view)
+            view = view[written:]
 
     def send(self, text: str) -> None:
         self.write({"action": "send", "text": text})
@@ -345,13 +396,20 @@ class Engine:
         )
 
     def close(self) -> None:
-        self.write({"action": "close"})
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self.write({"action": "close"})
+        except OSError:
+            pass
         try:
             self.process.wait(timeout=60)
         except subprocess.TimeoutExpired:
             self.process.kill()
             self.process.wait(timeout=10)
         self._reader.join(timeout=10)
+        self._error_reader.join(timeout=10)
         while True:
             try:
                 event = self._queue.get_nowait()
@@ -360,6 +418,10 @@ class Engine:
             if event is None:
                 break
             self.log.append(event)
+        try:
+            os.close(self._master)
+        except OSError:
+            pass
 
     def _pull(self, timeout: float) -> dict[str, Any]:
         try:
@@ -508,8 +570,26 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
     bridge = Bridge(home / "bridge", plan())
     bridge.start()
     ledger, project_id, repo = _prepare(home)
+    engines: list[Engine] = []
     try:
         engine = Engine(home, project_id)
+        engines.append(engine)
+        fresh = _history(home)
+        _add(
+            checks,
+            "a fresh session runs on an actual terminal without network, "
+            "container or paid model",
+            engine.terminal_is_tty
+            and bool(engine.terminal)
+            and engine.environment.get("FORGEL_MODEL_MODE") == "bridge"
+            and not engine.environment.get("FORGEL_MODEL_API_KEY")
+            and engine.process.poll() is None
+            and fresh == [],
+            f"input and output went through the terminal device "
+            f"{engine.terminal}; the project began with no earlier dialog; "
+            "model requests were answered through the file bridge with no "
+            "provider credential",
+        )
         # 1. A long answer arrives in pieces while a message is submitted.
         engine.send(LONG_REQUEST)
         long_request = engine.request(LONG_REQUEST)
@@ -702,6 +782,17 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
             "completed README.md, failed missing.py, then the answer, in that "
             "order",
         )
+        _add(
+            checks,
+            "a request that only reads state produces no proposal",
+            not [
+                event
+                for event in engine.log
+                if event.get("event") == "proposal"
+                and event.get("request") == actions_request
+            ],
+            "the question about files raised no proposal",
+        )
 
         # 6. Each change of one answer is shown and decided on its own.
         engine.send(CHANGE_REQUEST)
@@ -874,6 +965,7 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
 
         # 10. A restart keeps the conversation and continues it.
         engine = Engine(home, project_id)
+        engines.append(engine)
         after_restart = _history(home)
         _add(
             checks,
@@ -1025,6 +1117,13 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
             "the following message was accepted and answered",
         )
         engine.close()
+        _add(
+            checks,
+            "the observation finishes without leaving a session process behind",
+            all(item.process.poll() is not None for item in engines),
+            f"all {len(engines)} session processes ended after their session "
+            "closed",
+        )
 
         # 15. One session produced all of it, in the recorded order.
         outcomes = [
@@ -1055,6 +1154,8 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
             "outcomes in order: " + ", ".join(outcomes),
         )
     finally:
+        for item in engines:
+            item.close()
         bridge.stop()
         ledger.close()
         shutil.rmtree(home, ignore_errors=True)
