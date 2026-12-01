@@ -72,21 +72,22 @@ Forgel Code: interactive agent environment with Claude Code-level functionality 
 - `20261201103656_report-a-session-request-s-work-as-it-ha` — Report a session request's work as it happens (main, cancelled)
 - `20261201103656_show-proposed-changes-as-diffs-and-confi` — Show proposed changes as diffs and confirm them inside the session (code, cancelled)
 - `20261201103656_show-the-agent-s-actions-and-their-resul` — Show the agent's actions and their results in the session (code, cancelled)
-- `20261201123012_keep-a-durable-session-transcript-and-co` — Keep a durable session transcript and continue the dialogue in the same context (code, done)
+- `20261201123012_keep-a-durable-session-transcript-and-co` — Keep a durable session transcript and continue the dialogue in the same context (code, pending)
 - `20261201123012_open-a-keyboard-driven-interactive-termi` — Open a keyboard-driven interactive terminal session with independent input and output (code, done)
 - `20261201123012_propose-a-session-request-s-file-changes` — Propose a session request's file changes and apply them only after confirmation (main, done)
 - `20261201123012_render-streamed-replies-as-marked-up-tex` — Render streamed replies as marked-up text with highlighted code (code, done)
 - `20261201123012_show-proposed-file-changes-as-diffs-and-` — Show proposed file changes as diffs and confirm them inside the session (code, done)
 - `20261201123012_show-the-agent-s-actions-and-tool-calls-` — Show the agent's actions and tool calls with their results in the session (code, done)
-- `20261201123012_stream-one-interactive-session-s-work-fr` — Stream one interactive session's work from the engine as ordered events (main, done)
+- `20261201123012_stream-one-interactive-session-s-work-fr` — Stream one interactive session's work from the engine as ordered events (main, pending)
 - `20261201185255_release-audit-the-owner-must-be-able-to-` — Release audit: The owner must be able to rely on the delivered session to stream answers, accep (main, done)
 - `20261201204857_release-audit-the-owner-cannot-rely-on-t` — Release audit: The owner cannot rely on the delivered client to show a streaming answer, accept (main, done)
 - `20261201204857_release-audit-with-a-slow-agent-the-owne` — Release audit: With a slow agent the owner sees no text until the entire answer exists and only (main, done)
 - `20261201215618_release-audit-the-owner-cannot-rely-on-a` — Release audit: The owner cannot rely on a fresh session to stream an answer while still typing, (main, done)
-- `20261201215618_release-audit-the-owner-is-not-shown-tha` — Release audit: The owner is not shown that the delivered client can still be installed as a sta (code, pending)
+- `20261201215618_release-audit-the-owner-is-not-shown-tha` — Release audit: The owner is not shown that the delivered client can still be installed as a sta (code, done)
+- `20261201231736_release-audit-the-owner-cannot-rely-on-t` — Release audit: The owner cannot rely on the installed client to show a streaming answer, accept (main, pending)
 
 ## Audit
 
-- Rounds: 3
+- Rounds: 4
 - Verdict: fail
 - Report: `docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md`

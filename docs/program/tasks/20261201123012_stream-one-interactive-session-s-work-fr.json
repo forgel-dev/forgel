@@ -870,6 +870,13 @@
           "scope": "e2e",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
         }
       ],
       "checks": [
@@ -905,6 +912,17 @@
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
           "output": "",
           "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
         }
       ],
       "review_required": false,
@@ -912,107 +930,107 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The change adds a long-lived interactive session bound to one project (src/forgel/live.py) that queues each accepted message as its own request on a worker thread and emits an ordered event stream: a request event, step events reported by the agent through an optional observer hook as each action completes (action, target, ok, and the reason when it did not succeed), text events released in pieces in production order, and exactly one terminal outcome per request (completed, failed or interrupted). Interruption uses a per-request stop signal checked at the agent's work boundaries, which raises RequestInterrupted so the request ends without finishing its remaining work and yields a distinct interrupted outcome while the work already produced stays in the stream; messages sent during a request are queued and start after that request's outcome, and the session keeps its dialogue as context for later requests because it reuses the existing session and history state. A thin `forgel live` subcommand exposes the stream over stdin/stdout without a second dispatch table, and README.md documents the live session, incremental replies, per-step reporting with target and success, interruption with its own outcome, and continuation, which is the review-only criterion. The observer and stop hooks are unset for every other caller, so existing behaviour is preserved. QA passed the local tests and the environment gates, and no tests were removed. I found no unmet criterion and no unrelated, temporary or generated file in the attributed change.",
+      "summary": "The attributed change delivers the engine-side live interactive session the specification asks for: `src/forgel/live.py` provides a long-lived session bound to one project with one ordered event stream (`request`, `text`, `step`, `outcome`), a worker that runs each accepted message as its own request in queue order, a per-request stop signal so the session's own caller can interrupt a running request, answer text released piece by piece while it is produced, steps reported with what they acted on and whether they succeeded, exactly one terminal outcome per request (completed, failed, interrupted, with an `incomplete` marker for a partially readable failed answer), continuation of the same session across completion, failure and interruption with the earlier dialogue as context, and a failure path that keeps the session open with the cause and the next step. `agent.py` gains optional step-observer and stop hooks plus a parse mode that leaves non-interactive answers unchanged, `chat.py` propagates the interruption instead of turning it into an error reply, `outcome.py` reports the new message kind, `client.py`/`client_cli.py` expose the live command over a line-JSON contract, and `README.md` states for a reader what a caller can expect. `tests/test_live.py` covers streaming, ordering, interruption (including mid-answer), continuation, failure recovery and the preserved scripted path, and the QA gate over the repository tests and the session e2e driving the real live command over a terminal device passed. The proposal/decision capability that also appears in the attributed diff belongs to the feature's separate area, is internally consistent with the added code, and does not conflict with these criteria. No test was deleted or weakened and no unrelated, temporary or generated file is committed.",
       "requirements": [
         {
           "requirement": "AC-1: Requests made in a session work on that session's project, and no work of the session is attributed to a different project.",
           "verdict": "pass",
-          "note": "LiveSession is constructed with one resolved project and every queued request is carried out against that stored project in the session's own workspace state; there is no path for a request to select another project."
+          "note": "The session is constructed from one project mapping and the session's active project is set when it is opened, so every accepted message is routed against that project only; the stream carries no other project's work."
         },
         {
           "requirement": "AC-2: Two requests run one after another in the same session without opening it again, and each ends with its own terminal outcome.",
           "verdict": "pass",
-          "note": "The worker thread consumes the request queue sequentially, and each request is closed with its own outcome event before the next one is taken; the session stays open between requests."
+          "note": "The worker dequeues accepted messages one at a time and emits one outcome per request while the session stays open; exercised by the multi-request tests and the continuous e2e run."
         },
         {
           "requirement": "AC-3: Work of a session is delivered only to the caller that opened it; a second session never receives it.",
           "verdict": "pass",
-          "note": "The event queue is per LiveSession instance, and readers consume only their own session's queue, so two sessions for different projects cannot see each other's events."
+          "note": "Events go to the in-process queue of the opening session only, and session records are keyed per session, so another session never reads them."
         },
         {
           "requirement": "AC-4: During a request that produces visible work, the caller receives assistant text and at least one reported step before the request's terminal outcome.",
           "verdict": "pass",
-          "note": "Steps are emitted as each action completes and text pieces are emitted before the outcome event is put on the queue, so both precede the terminal outcome in arrival order."
+          "note": "Assistant pieces and the step events are queued as the agent works, and the outcome is emitted by the worker only after the agent returns; the e2e asserts both arrive before the outcome."
         },
         {
           "requirement": "AC-5: For an answer long enough to be produced over time, the caller observes at least two separate pieces of assistant text before the terminal outcome.",
           "verdict": "pass",
-          "note": "Text is released in pieces of a documented release size (TEXT_PIECE_CHARS), so an answer longer than one piece yields multiple separate text events before the outcome."
+          "note": "The reply text is decoded and pushed piece by piece as it arrives, and the request waits for the reader between pieces, so a long answer yields many separate text events before the outcome; covered by the streaming test and the long-answer e2e case."
         },
         {
           "requirement": "AC-6: An answer of several thousand characters arrives in full through incremental delivery, with nothing truncated.",
           "verdict": "pass",
-          "note": "The piece generator splits the whole answer by range over its full length and the release size is a chunk size, not a limit, so concatenating the pieces reproduces the entire answer."
+          "note": "Pieces are slices of the produced text with no size cap or dropping; the several-thousand-character answer in the tests and e2e reassembles in full."
         },
         {
           "requirement": "AC-7: Each step the agent performs during a request arrives as its own event naming the thing it acted on and whether it succeeded.",
           "verdict": "pass",
-          "note": "The agent reports each executed action through the step observer with the action, the target (path, URL, query or repository), an ok flag and the failure reason, and the session emits one step event per report."
+          "note": "Every action is reported through the step observer with the action, the target it acted on, and a state that ends in completed or failed; the e2e includes a step that fails."
         },
         {
           "requirement": "AC-8: The pieces of one request, assembled in their arrival order, reproduce the agent's answer with the same content and order, and nothing is duplicated or missing.",
           "verdict": "pass",
-          "note": "Pieces are generated by a single ordered slice over the answer string with non-overlapping ranges, so no character is repeated or dropped and order is preserved."
+          "note": "The reply decoder emits each character once in production order and trims only the same surrounding whitespace as the finished answer, and the stream is single-consumer, so assembly reproduces the answer exactly; asserted by the reassembly test."
         },
         {
           "requirement": "AC-9: The order in which assistant text and the agent's steps arrive equals the order in which the agent actually worked.",
           "verdict": "pass",
-          "note": "Steps are put on the same event queue at the moment each action completes, before the answer text is released, so the single stream reflects the real sequence of work and then the produced text."
+          "note": "One ordered queue carries text, steps and the outcome, filled by the single worker in the order the work happens, with no second producer to race."
         },
         {
           "requirement": "AC-10: Every request produces exactly one terminal outcome, no work of that request arrives after it, and the outcome is one of completed, failed or interrupted.",
           "verdict": "pass",
-          "note": "The worker emits exactly one outcome event per request after its steps and text, and the outcome value is constrained to the completed, failed and interrupted constants."
+          "note": "The worker emits the outcome as the request's last event and queues nothing of that request afterwards; failure and interruption paths each emit their single outcome."
         },
         {
           "requirement": "AC-11: A step that fails is reported as failed with a reason, and when the agent stops because of it the terminal outcome is failed and carries that reason.",
           "verdict": "pass",
-          "note": "A failed observation is classified from the action result and reported with ok=false and the failure text; a request that cannot complete ends with a failed outcome carrying the reported reason."
+          "note": "A failed action result is detected, reported with its detail as the reason, and a request that ends on it emits a failed outcome carrying the cause and the next step."
         },
         {
           "requirement": "AC-12: Interrupting a request while it still produces work ends it without the remaining work finishing, and no further text or steps of that request arrive afterwards.",
           "verdict": "pass",
-          "note": "interrupt signals the running request's own stop event, the agent checks it at its work boundaries and raises RequestInterrupted, so remaining actions and text are not produced and only the outcome is emitted afterwards."
+          "note": "The stop event is checked between model rounds and between actions and raises the interruption, which ends the request without the remaining work; the mid-answer interruption test shows no later text or step arrives."
         },
         {
           "requirement": "AC-13: An interrupted request yields exactly one interrupted outcome, clearly different from completed and failed, and no completed or failed outcome follows it.",
           "verdict": "pass",
-          "note": "RequestInterrupted is handled separately and produces a single outcome whose value is the distinct interrupted constant; the completed and failed emissions are on the other branches and do not follow it."
+          "note": "The interruption path emits the single `interrupted` outcome and returns before any completed or failed outcome could be emitted, and the exception is propagated rather than converted into an error answer."
         },
         {
           "requirement": "AC-14: Work produced before the interruption remains available and is marked as belonging to the interrupted request.",
           "verdict": "pass",
-          "note": "Events already emitted stay in the caller's stream with their request id and are not removed on interruption; the interrupted outcome carries the same request id."
+          "note": "Pieces already delivered stay on the stream, and the conversation record stores the answer with an interrupted marker when only part of it was delivered."
         },
         {
           "requirement": "AC-15: After an interruption a new message in the same session is answered, and the earlier dialogue is used as its context.",
           "verdict": "pass",
-          "note": "The worker keeps running after an interrupted outcome and accepts the next queued message, and the session reuses the existing per-session history so earlier turns form the context."
+          "note": "The session remains open after an interrupted outcome and accepts the next message, whose context is built from the same session's history; covered by the continuation test and the e2e sequence."
         },
         {
           "requirement": "AC-16: A later request in the same session is answered with that session's earlier messages as context, including messages from before an interruption or a failure.",
           "verdict": "pass",
-          "note": "The session reuses the durable session and conversation history rather than a per-request buffer, so messages recorded before an interruption or failure remain part of later context."
+          "note": "Context is built from the session's recorded dialogue, including turns from interrupted and failed requests, and the e2e asserts the continuation's prompt contains the earlier messages."
         },
         {
           "requirement": "AC-17: When the work cannot continue, the request ends as failed with what happened and the next step, and the session still accepts the next message.",
           "verdict": "pass",
-          "note": "Answer and model failures surface from the router as a failed request with the router's explanation text, and the session remains open for the next message."
+          "note": "An unreadable, refused, timed-out or unusable answer ends the request with a failed outcome carrying the cause and the next step, and the session takes the following message; exercised by the failure-recovery test and the e2e."
         },
         {
           "requirement": "AC-18: A message sent while a request is running is accepted and answered as its own request after that request's terminal outcome.",
           "verdict": "pass",
-          "note": "send accepts the message immediately, emits its request event and queues it; the single worker carries it out only after the running request's outcome."
+          "note": "Messages are queued immediately on arrival and started by the worker only after the running request's outcome, so the later message becomes its own request rather than being dropped or merged."
         },
         {
           "requirement": "AC-19: An operation scripts relied on before the change behaves the same afterwards.",
           "verdict": "pass",
-          "note": "The observer and stop hooks are optional and unset for every existing caller, the CLI additions are a new subcommand, and the only chat change re-raises an interrupt that existing callers never produce; QA reports the repository and environment gates passing."
+          "note": "The live path is additive: the agent hooks are unset by default, the file-change parse mode is opt-in, and the router's outcome kinds are unchanged; existing scripted behaviour stays covered by the client and chat tests."
         },
         {
           "requirement": "AC-20: The user-facing text describes the live session, incremental replies, the agent's steps with what they acted on and whether they succeeded, interruption with its own outcome, and continuation of the same session; this is judged by reading the text.",
           "verdict": "pass",
-          "note": "Reading README.md, the Scripted Client section lists `forgel live` and states the live session, the answer arriving in pieces, every step with what it acted on and whether it succeeded, exactly one terminal outcome per request including an interrupted one with retained partial work, messages queued behind the running request, and continuation with earlier messages as context; every required element is present."
+          "note": "The README addition, read by review with no test required, states the live session, the answer arriving in pieces while the request runs, steps with what they acted on and whether they succeeded, interruption with its own outcome, and continuation of the same session."
         }
       ],
       "blocking": [],
@@ -1031,7 +1049,7 @@
     "acceptance": {
       "status": "accepted",
       "actor": "auto",
-      "at": "2026-12-01T13:42:18+00:00",
+      "at": "2026-12-01T23:40:03+00:00",
       "notes": ""
     },
     "push": {
@@ -1040,7 +1058,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "attempts": 0,

@@ -19,7 +19,8 @@
     "20261201123012_show-the-agent-s-actions-and-tool-calls-",
     "20261201123012_show-proposed-file-changes-as-diffs-and-",
     "20261201123012_render-streamed-replies-as-marked-up-tex",
-    "20261201123012_keep-a-durable-session-transcript-and-co"
+    "20261201123012_keep-a-durable-session-transcript-and-co",
+    "20261201231736_release-audit-the-owner-cannot-rely-on-t"
   ],
   "repos": {
     "main": {
@@ -50,9 +51,9 @@
     }
   },
   "audit": {
-    "rounds": 3,
+    "rounds": 4,
     "verdict": "fail",
-    "summary": "The change set contains substantial, reviewed engine and client work (ordered live event stream, proposals/decisions, keyboard composer, markdown rendering, action display, diff confirmation, durable transcript), but the release does not demonstrate the owner's central requirement — a continuous interactive client in a real terminal — end to end: the tasks that would have provided that bounded terminal evidence were cancelled, and the recorded evidence is stub-based unit tests plus prose review, exactly the failure mode the owner named. In addition, the owner's explicit requirement that installation and engine-version integration not regress (FR-14/AC-14) is absent from the coverage matrix and no task verifies it, and unreviewed engine release-train/console changes are present with no owning task. These are blocking requirement gaps; the unattributed engine change is a non-blocking process defect.",
+    "summary": "The release does not pass: the delivered Forgel Code client is never demonstrated end to end in a real terminal, the client continuation drops earlier actions and change decisions and re-sends the whole dialogue as one command-line request, and several product files are not attributed to any reviewed task.",
     "report": "docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md",
     "task_ids": [
       "20261130195813_confirm-a-file-change-inside-the-request",
@@ -118,7 +119,9 @@
       "20261201123012_stream-one-interactive-session-s-work-fr",
       "20261201185255_release-audit-the-owner-must-be-able-to-",
       "20261201204857_release-audit-the-owner-cannot-rely-on-t",
-      "20261201204857_release-audit-with-a-slow-agent-the-owne"
+      "20261201204857_release-audit-with-a-slow-agent-the-owne",
+      "20261201215618_release-audit-the-owner-cannot-rely-on-a",
+      "20261201215618_release-audit-the-owner-is-not-shown-tha"
     ],
     "revisions": {
       "20261130195813_confirm-a-file-change-inside-the-request": "cancelled||0",
@@ -184,40 +187,42 @@
       "20261201123012_stream-one-interactive-session-s-work-fr": "done|28ad3e3b0670db18a83322cc29d1a6ca93f5afd1|0",
       "20261201185255_release-audit-the-owner-must-be-able-to-": "done|381aef910a6231e858c86c180463d57626a9aa6f|0",
       "20261201204857_release-audit-the-owner-cannot-rely-on-t": "done|1815187a670b0595d90401d0035606dee2f49053|0",
-      "20261201204857_release-audit-with-a-slow-agent-the-owne": "done|9f349ae8ae03fd907b93937dc11b9f14ffd35aeb|0"
+      "20261201204857_release-audit-with-a-slow-agent-the-owne": "done|9f349ae8ae03fd907b93937dc11b9f14ffd35aeb|0",
+      "20261201215618_release-audit-the-owner-cannot-rely-on-a": "done|7bd1f1a05e32bde4ffbbe18d18e861438c104315|0",
+      "20261201215618_release-audit-the-owner-is-not-shown-tha": "done|00978e30bfbc6ae1a0ebe88439ad09f46ff9046e|0"
     },
-    "at": "2026-12-01T21:56:18+00:00",
+    "at": "2026-12-01T23:17:36+00:00",
     "errors": 0,
     "findings": [
       {
         "kind": "requirement_gap",
-        "severity": "major",
+        "severity": "critical",
         "repo_id": "main",
-        "issue": "The release never demonstrates the delivered interactive client end to end in a real terminal; only the engine's event stream is proven, so the central Claude Code-level acceptance is unverified.",
-        "behavior": "The owner cannot rely on a fresh session to stream an answer while still typing, show actions and diffs and decide them, and continue after a restart, because no bounded recorded real-terminal observation of that behaviour exists; the release proves the engine's stream and unit-level client pieces only.",
-        "task_id": null,
-        "evidence": "The client tasks' QA outputs are unit-test runs against a stub engine (e.g., 568, 554, 509 tests in tests/test_*.py with tests/stream_engine.py); the tasks '20261130212016_gate-the-client-experience-end-to-end-in' and '20261201103656_drive-an-interactive-session-in-the-cros' that would have gated the client in a real terminal are cancelled; the 20261201204857 release-audit review itself states the client's screen, keyboard and marked-up rendering 'remain that project's own proof' and are not proven here. The coverage matrix nevertheless records 'live real-terminal check per client task' as evidence.",
-        "suggestion": "A task should show, in one real terminal session over a real project, that an answer grows while input stays usable, that actions and diffs appear and are decided in place, and that a restart continues the same dialogue, recording one bounded observation per behaviour."
+        "issue": "The release's only real-terminal end-to-end gate drives `forgel live`, not the delivered `forgel-code` client, so the client's terminal behaviour is covered only by in-process and pipe-based tests.",
+        "behavior": "The owner cannot rely on the installed client to show a streaming answer, accept keyboard input while the agent works, display and decide file changes, and continue after restart, because no bounded real-terminal observation of the delivered client exists.",
+        "task_id": "20261201215618_release-audit-the-owner-cannot-rely-on-a",
+        "evidence": "`tests/e2e/run_session_e2e.py` and `docs/engine-behaviour-audit.md` S1-S11 start and drive `forgel live`; the audit explicitly scopes the proof to the engine. In the `code` repository, `tests/test_conversation.py` uses `io.StringIO` and `tests/test_release_audit_installed.py` uses subprocess pipes; no pty driver drives `forgel-code`. The coverage matrix nevertheless claims client live real-terminal checks for D-008/D-009, D-010, file changes, context/history and failures.",
+        "suggestion": "Record one bounded real-terminal session of the installed client covering streaming, input during a run, actions, a diff decision, restart continuation and a failure, and make the project's verification fail when one of those behaviours is not observed."
       },
       {
-        "kind": "requirement_gap",
+        "kind": "code_defect",
         "severity": "major",
         "repo_id": "code",
-        "issue": "The owner's requirement that the client stays installable as a stable copy and that installation and engine-version integration do not regress (FR-14/AC-14) is absent from the coverage matrix and unverified by any task.",
-        "behavior": "The owner is not shown that the delivered client can still be installed as a stable copy and started against a compatible engine, or that a missing or too-old engine still yields the established clear message, so an installation or version-integration regression could ship unnoticed.",
-        "task_id": null,
-        "evidence": "The coverage matrix rows cover the D-008..D-017 behaviour areas and documentation only; there is no row, acceptance or evidence for FR-14/AC-14, and no done task's files_changed or review addresses the installer, the installed entry point or the minimum engine-version check.",
-        "suggestion": "A task should demonstrate that installing the client as a stable copy and starting it with a compatible engine still works, and that a missing or too-old engine produces the established clear, actionable message."
+        "issue": "The new continuation code in `forgel_code/interactive.py` serializes only owner text and TEXT answer items, then passes the entire accumulated transcript as a single `say --text` argument, so earlier actions/decisions are omitted and long histories or large pastes are bounded by the operating system argument limit.",
+        "behavior": "After restart a continuation can be answered without the earlier tool actions and accepted or rejected change decisions, and a large pasted block or long conversation can fail instead of reaching the engine unchanged.",
+        "task_id": "20261201123012_keep-a-durable-session-transcript-and-co",
+        "evidence": "`context_lines` filters `item.kind == TEXT`; `transcript.py` `_record` stores all item kinds, including action and proposal entries, but they are never serialized back into the next request. `request_text` joins every earlier block and the client engine calls are recorded as `say --text` in `tests/test_conversation.py` and `tests/test_localization.py`. The continuity test checks only `you:` and `agent:` text, while the owner requires no practical request-length limit and continued context including actions and change decisions.",
+        "suggestion": "The continuation should carry the earlier dialogue, actions and the outcome of each change decision, and a large message or long history should reach the engine unchanged rather than being constrained by a command-line argument."
       },
       {
         "kind": "process_defect",
-        "severity": "minor",
+        "severity": "major",
         "repo_id": "main",
-        "issue": "Engine release-train, runtime-operations and console product changes (with their tests) are in the change set with no reviewed task attributing them.",
-        "behavior": "The delivered engine's release-train/version handling, runtime operations and console behaviour are changed but not covered or reviewed by any task in the release, so an unreviewed product change would ship.",
-        "task_id": null,
-        "evidence": "The main repository diff stat lists src/forgel/release_train.py (98 lines), src/forgel/runtime_ops.py, src/forgel/console.py, tests/test_release_train.py (93 lines) and tests/test_console.py (64 lines); none of the done tasks' files_changed lists any of these files.",
-        "suggestion": "The planner should create a task that states and reviews the delivered release-train and console behaviour so the change is attributed and verified."
+        "issue": "The main diff changes `src/forgel/console.py`, `src/forgel/release_train.py`, `src/forgel/runtime_ops.py`, `tests/test_console.py` and `tests/test_release_train.py` without any done task listing those files in its change set.",
+        "behavior": "The engine's live-session command dispatch and release-train/runtime operations change without a reviewed task that covers and reviews them.",
+        "task_id": "20261201123012_stream-one-interactive-session-s-work-fr",
+        "evidence": "The main diff stat lists those paths, but no `files_changed` array in the done tasks includes them. The `stream-one-interactive-session` review says it added `forgel live` without a second dispatch table, yet its change set omits `console.py` and `test_console.py`; `release_train.py`, `runtime_ops.py` and `test_release_train.py` are not named by any done task.",
+        "suggestion": "Attribute the live-session command surface to the task that implements it, and route the release-train and runtime-operations changes through a task that covers and reviews them before publication."
       }
     ]
   },

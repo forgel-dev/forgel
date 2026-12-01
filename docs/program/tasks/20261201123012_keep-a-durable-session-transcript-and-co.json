@@ -71,10 +71,10 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "created_at": "2026-12-01T12:30:12+00:00",
-  "started_at": "2026-12-01T18:01:43+00:00",
-  "finished_at": "2026-12-01T18:35:17+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "resume_count": 1,
     "resumed_at": "2026-12-01T18:01:43+00:00",
@@ -441,7 +441,6 @@
         "81df6f4266c0cbcfa6831c197011d578d57f0c64"
       ]
     },
-    "failure": {},
     "report": "docs/program/agent/20261201123012_keep-a-durable-session-transcript-and-co.md",
     "qa": {
       "status": "pass",
@@ -672,6 +671,12 @@
       },
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "feedback": [
+      "The new continuation code in `forgel_code/interactive.py` serializes only owner text and TEXT answer items, then passes the entire accumulated transcript as a single `say --text` argument, so earlier actions/decisions are omitted and long histories or large pastes are bounded by the operating system argument limit.",
+      "Evidence: `context_lines` filters `item.kind == TEXT`; `transcript.py` `_record` stores all item kinds, including action and proposal entries, but they are never serialized back into the next request. `request_text` joins every earlier block and the client engine calls are recorded as `say --text` in `tests/test_conversation.py` and `tests/test_localization.py`. The continuity test checks only `you:` and `agent:` text, while the owner requires no practical request-length limit and continued context including actions and change decisions."
+    ],
+    "attempts": 0,
+    "rework_count": 1
   }
 }
