@@ -1,0 +1,116 @@
+{
+  "id": "20261201215618_release-audit-the-owner-cannot-rely-on-a",
+  "title": "Release audit: The owner cannot rely on a fresh session to stream an answer while still typing,",
+  "spec": "docs/program/specs/20261201215618_release-audit-the-owner-cannot-rely-on-a.md",
+  "summary": "The owner cannot rely on a fresh session to stream an answer while still typing, show actions and diffs and decide them, and continue after a restart, because no bounded recorded real-terminal observation of that behaviour exists; the release proves the engine's stream and unit-level client pieces only.",
+  "requirements": [
+    "The project's own verification contains a recorded observation of one continuous interactive session over the engine, driven through an actual terminal, which runs with no network access, no container service, no cloud resource and no paid model call.",
+    "In that observation an answer is seen arriving in pieces before it is complete, and a message submitted while that answer is still arriving is accepted immediately and answered afterwards, in the order the messages were sent.",
+    "In the same observation, interrupting an answer that is still arriving stops it and leaves the session usable for the next message, and a request whose text is many lines long reaches the engine completely and unaltered.",
+    "In the same observation every action the session performs is reported both when it begins and when it ends, naming its target and its outcome and including one that fails, in the order the actions happen.",
+    "In the same observation, when a request changes files, each proposed change is presented so that a reader can tell additions from removals, each change is decided separately, an accepted change takes effect, and a rejected change does not.",
+    "In the same observation, a proposed change left undecided when the session ends is presented again beside the earlier decision that reports its recorded outcome once the session is reopened, and a message submitted while that change is undecided is held and answered once the decision is recorded.",
+    "In the same observation, after the session is reopened the earlier dialog is readable and a new message continues it in the same context, with the earlier messages of that dialog present to the request that answers the new message.",
+    "In the same observation, a request whose answer cannot be obtained ends with the cause and the next step, leaves the session open, and a later message in that same session is answered normally.",
+    "The release's behaviour specification and delivery audit state these session behaviours as delivered, each with exactly one named observation of what was seen, so a reader confirms every announced behaviour from those statements alone and no announced behaviour is removed or weakened to match a smaller delivery.",
+    "The recorded observation is part of the project's own verification: it passes only while every recorded behaviour is produced, and a run in which a behaviour is missing fails and names the behaviour that was not observed.",
+    "Repeated runs of the project's own verification produce the same recorded behaviours, and the observation finishes on its own without manual terminal input and without leaving a stray process behind.",
+    "No automated check introduced or kept by this work reads documentation text, and no previously passing check is deleted, skipped or weakened."
+  ],
+  "acceptance": [
+    "A fresh interactive session is observed end to end through an actual terminal inside the project's own verification, with no network access, no container service, no cloud resource and no paid model call involved.",
+    "In that recorded session the answer is seen arriving in pieces before completion, a message typed while it is still arriving is accepted and answered after it, an interruption stops an answer without ending the session, and a many-line request arrives complete and unaltered.",
+    "In the same recorded session every action is reported at its start and its end with target and outcome, including one that fails, and each proposed file change is shown so additions and removals are distinguishable and is decided separately, with an accepted change taking effect and a rejected one not.",
+    "In the same recorded session an undecided change is presented again after the session is reopened beside the earlier decision reporting its recorded outcome, a message held by that change is answered once it is decided, the earlier dialog is readable and a new message continues it in the same context, and a request that could not be answered leaves the session open with the cause and the next step while a later message is answered normally.",
+    "The release's behaviour specification and delivery audit state, for each announced session behaviour, one named observation of what was seen; judged by review.",
+    "A reader confirms every announced session behaviour from those named observations alone, without inspecting the change set, and no announced behaviour is shown as removed or weakened; judged by review.",
+    "Running the project's own verification exercises the session observation and passes while every recorded behaviour is produced.",
+    "Running the project's own verification after any recorded behaviour stops happening fails and names the behaviour that was not observed.",
+    "Repeated runs of the project's own verification produce the same recorded behaviours, and the observation finishes without manual terminal input and without leaving a stray process behind.",
+    "No automated check introduced or retained by this work reads documentation text, and no previously passing check is deleted, skipped or weakened; judged by running the project's own verification together with review of the change set."
+  ],
+  "work_packages": [
+    {
+      "title": "Continuous session: streaming answer, typing during it, interruption, long request",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Actions and proposed file changes shown and decided one by one",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "Reopened session: undecided change, held message, context continuation, failed request",
+      "requirements": [
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Bounded recorded evidence in the release's behaviour specification and delivery audit",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "The recorded observation is part of the project's verification and is repeatable",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "No documentation-reading checks and no weakened checks",
+      "requirements": [
+        11
+      ],
+      "acceptance": [
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "created_at": "2026-12-01T21:56:18+00:00",
+  "started_at": "2026-12-01T21:56:18+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}

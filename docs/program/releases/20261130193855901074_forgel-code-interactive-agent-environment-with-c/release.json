@@ -17,7 +17,9 @@
     "20261201123012_show-the-agent-s-actions-and-tool-calls-",
     "20261201123012_show-proposed-file-changes-as-diffs-and-",
     "20261201123012_render-streamed-replies-as-marked-up-tex",
-    "20261201123012_keep-a-durable-session-transcript-and-co"
+    "20261201123012_keep-a-durable-session-transcript-and-co",
+    "20261201215618_release-audit-the-owner-cannot-rely-on-a",
+    "20261201215618_release-audit-the-owner-is-not-shown-tha"
   ],
   "repos": {
     "main": {
@@ -48,9 +50,9 @@
     }
   },
   "audit": {
-    "rounds": 2,
+    "rounds": 3,
     "verdict": "fail",
-    "summary": "The release covers most of the owner's functional requirements with accepted tasks, but the evidence does not verify the client-level interactive environment: the only continuous end-to-end run exercises the engine's live event stream, not the installed client in a real terminal; the delivered 'streaming' is fixed-size chunking of an answer the model returns whole, so text is not shown while it is produced; the owner's FR-14 installation/engine-version non-regression is missing from the coverage matrix; and several engine product files ship without an attributing reviewed task.",
+    "summary": "The change set contains substantial, reviewed engine and client work (ordered live event stream, proposals/decisions, keyboard composer, markdown rendering, action display, diff confirmation, durable transcript), but the release does not demonstrate the owner's central requirement — a continuous interactive client in a real terminal — end to end: the tasks that would have provided that bounded terminal evidence were cancelled, and the recorded evidence is stub-based unit tests plus prose review, exactly the failure mode the owner named. In addition, the owner's explicit requirement that installation and engine-version integration not regress (FR-14/AC-14) is absent from the coverage matrix and no task verifies it, and unreviewed engine release-train/console changes are present with no owning task. These are blocking requirement gaps; the unattributed engine change is a non-blocking process defect.",
     "report": "docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md",
     "task_ids": [
       "20261130195813_confirm-a-file-change-inside-the-request",
@@ -114,7 +116,9 @@
       "20261201123012_show-proposed-file-changes-as-diffs-and-",
       "20261201123012_show-the-agent-s-actions-and-tool-calls-",
       "20261201123012_stream-one-interactive-session-s-work-fr",
-      "20261201185255_release-audit-the-owner-must-be-able-to-"
+      "20261201185255_release-audit-the-owner-must-be-able-to-",
+      "20261201204857_release-audit-the-owner-cannot-rely-on-t",
+      "20261201204857_release-audit-with-a-slow-agent-the-owne"
     ],
     "revisions": {
       "20261130195813_confirm-a-file-change-inside-the-request": "cancelled||0",
@@ -178,50 +182,42 @@
       "20261201123012_show-proposed-file-changes-as-diffs-and-": "done|4549e5f419b66ea1c3d11130a2721b77b88663c9|0",
       "20261201123012_show-the-agent-s-actions-and-tool-calls-": "done|e47ac8bdc4f1d16754f34570da695119a507f8d0|0",
       "20261201123012_stream-one-interactive-session-s-work-fr": "done|28ad3e3b0670db18a83322cc29d1a6ca93f5afd1|0",
-      "20261201185255_release-audit-the-owner-must-be-able-to-": "done|381aef910a6231e858c86c180463d57626a9aa6f|0"
+      "20261201185255_release-audit-the-owner-must-be-able-to-": "done|381aef910a6231e858c86c180463d57626a9aa6f|0",
+      "20261201204857_release-audit-the-owner-cannot-rely-on-t": "done|1815187a670b0595d90401d0035606dee2f49053|0",
+      "20261201204857_release-audit-with-a-slow-agent-the-owne": "done|9f349ae8ae03fd907b93937dc11b9f14ffd35aeb|0"
     },
-    "at": "2026-12-01T20:48:57+00:00",
+    "at": "2026-12-01T21:56:18+00:00",
     "errors": 0,
     "findings": [
       {
         "kind": "requirement_gap",
         "severity": "major",
         "repo_id": "main",
-        "issue": "The release's only continuous end-to-end evidence exercises the engine's live event stream, not the interactive client in a real terminal, so the owner's client-level acceptance is unverified.",
-        "behavior": "The owner cannot rely on the delivered client to show a streaming answer, accept keyboard input during a run, display actions and diffs, and continue after restart as one real terminal session; only the engine's event stream is demonstrated end to end.",
-        "task_id": "20261201185255_release-audit-the-owner-must-be-able-to-",
-        "evidence": "docs/engine-behaviour-audit.md section 6 and tests/e2e/run_session_e2e.py drive the engine's `forgel live` command through a file-bridged model; the coverage matrix rows for D-008/D-010/D-011 claim the client was 'observed live in a real terminal session', but the client tests cited in the matrix (tests/test_conversation.py, tests/test_actions.py, tests/test_proposal.py) use stub engines and StringIO input, not a terminal.",
-        "suggestion": "Record one continuous run of the installed client in a real terminal covering the client behaviours, so a reviewer can decide from that record."
+        "issue": "The release never demonstrates the delivered interactive client end to end in a real terminal; only the engine's event stream is proven, so the central Claude Code-level acceptance is unverified.",
+        "behavior": "The owner cannot rely on a fresh session to stream an answer while still typing, show actions and diffs and decide them, and continue after a restart, because no bounded recorded real-terminal observation of that behaviour exists; the release proves the engine's stream and unit-level client pieces only.",
+        "task_id": null,
+        "evidence": "The client tasks' QA outputs are unit-test runs against a stub engine (e.g., 568, 554, 509 tests in tests/test_*.py with tests/stream_engine.py); the tasks '20261130212016_gate-the-client-experience-end-to-end-in' and '20261201103656_drive-an-interactive-session-in-the-cros' that would have gated the client in a real terminal are cancelled; the 20261201204857 release-audit review itself states the client's screen, keyboard and marked-up rendering 'remain that project's own proof' and are not proven here. The coverage matrix nevertheless records 'live real-terminal check per client task' as evidence.",
+        "suggestion": "A task should show, in one real terminal session over a real project, that an answer grows while input stays usable, that actions and diffs appear and are decided in place, and that a restart continues the same dialogue, recording one bounded observation per behaviour."
       },
       {
         "kind": "requirement_gap",
         "severity": "major",
-        "repo_id": "main",
-        "issue": "The delivered streaming is fixed-size chunking of a model answer that has already been returned whole, so the answer is not shown while it is produced.",
-        "behavior": "With a slow agent the owner sees no text until the entire answer exists and only then sees slices printed, so the live reading experience required by the 20/80 benchmark is absent.",
-        "task_id": "20261201123012_stream-one-interactive-session-s-work-fr",
-        "evidence": "The review of task 20261201185255_release-audit-the-owner-must-be-able-to- records that 'text pieces are released by fixed-size chunking of an answer the model returns whole (a design the spec's own risk note acknowledges and the contract acceptance does not forbid)'; docs/engine-behaviour-audit.md section 6 counts 92 pieces but the model response is whole.",
-        "suggestion": "The answer should become readable while the model is still producing it, not after it is complete."
-      },
-      {
-        "kind": "requirement_gap",
-        "severity": "minor",
         "repo_id": "code",
-        "issue": "FR-14 (installation as a stable copy and engine-version integration must not regress) is absent from the coverage matrix and no task in the release verifies it.",
-        "behavior": "The owner may be unable to install and run the delivered client against a supported engine; the release never confirms that installation and version compatibility still work.",
+        "issue": "The owner's requirement that the client stays installable as a stable copy and that installation and engine-version integration do not regress (FR-14/AC-14) is absent from the coverage matrix and unverified by any task.",
+        "behavior": "The owner is not shown that the delivered client can still be installed as a stable copy and started against a compatible engine, or that a missing or too-old engine still yields the established clear message, so an installation or version-integration regression could ship unnoticed.",
         "task_id": null,
-        "evidence": "The coverage table's rows run from D-008 through documentation and contain no installation or engine-version row; no done task's files_changed includes installer or version-check work; the only statement is review prose that installation is 'untouched'.",
-        "suggestion": "Cover installation as a stable copy and engine-version compatibility as a required non-regression and record the verification."
+        "evidence": "The coverage matrix rows cover the D-008..D-017 behaviour areas and documentation only; there is no row, acceptance or evidence for FR-14/AC-14, and no done task's files_changed or review addresses the installer, the installed entry point or the minimum engine-version check.",
+        "suggestion": "A task should demonstrate that installing the client as a stable copy and starting it with a compatible engine still works, and that a missing or too-old engine produces the established clear, actionable message."
       },
       {
         "kind": "process_defect",
         "severity": "minor",
         "repo_id": "main",
-        "issue": "Engine product files appear in the release diff with no reviewed task attributing them.",
-        "behavior": "Changes to the engine's console, release-train and runtime-operations behaviour ship without a task that specifies and reviews them, so a regression in scripted engine use or release handling would pass unnoticed.",
+        "issue": "Engine release-train, runtime-operations and console product changes (with their tests) are in the change set with no reviewed task attributing them.",
+        "behavior": "The delivered engine's release-train/version handling, runtime operations and console behaviour are changed but not covered or reviewed by any task in the release, so an unreviewed product change would ship.",
         "task_id": null,
-        "evidence": "The main repository stat lists src/forgel/console.py, src/forgel/release_train.py, src/forgel/runtime_ops.py, tests/test_console.py and tests/test_release_train.py, while none of the done tasks' files_changed includes them.",
-        "suggestion": "Attribute these changes to a reviewed task that covers them, or remove them from this release change set."
+        "evidence": "The main repository diff stat lists src/forgel/release_train.py (98 lines), src/forgel/runtime_ops.py, src/forgel/console.py, tests/test_release_train.py (93 lines) and tests/test_console.py (64 lines); none of the done tasks' files_changed lists any of these files.",
+        "suggestion": "The planner should create a task that states and reviews the delivered release-train and console behaviour so the change is attributed and verified."
       }
     ]
   },
