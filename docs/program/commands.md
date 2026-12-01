@@ -81,23 +81,26 @@ The events of one request arrive in the order the work happened:
 | `request` | `request`, `text` | the message was accepted as its own request |
 | `text` | `request`, `text` | a piece of the assistant's answer |
 | `step` | `request`, `step`, `action`, `target`, `state`, `ok`, `detail` | one action of the agent: `state` is `running` when it begins and `completed` or `failed` when it finishes; `ok` and `detail` follow the finish |
-| `proposal` | `proposal`, `request`, `files`, `status` | the file changes the request intends to make, each named with its nature and its added and removed lines |
-| `decision` | `proposal`, `request`, `decision`, `ok`, `text`, `files` | what a decision did, with every file of the proposal and its state as it actually is |
-| `outcome` | `request`, `outcome`, `kind`, `reason`, `proposal` | the single terminal event of the request: `completed`, `failed`, `interrupted` or `awaiting_confirmation` |
+| `proposal` | `proposal`, `request`, `files`, `status` | one file change the request intends to make: the file, its nature, and its added and removed lines; an answer that changes several files raises one proposal per file, in the order it named them |
+| `decision` | `proposal`, `request`, `decision`, `ok`, `text`, `files` | what one decision did, with the file of that proposal and its state as it actually is |
+| `outcome` | `request`, `outcome`, `kind`, `reason`, `proposal`, `proposals`, `changes` | the request's own event: `awaiting_confirmation` while one of its changes is undecided, then `completed` or `failed` with `changes` naming each change's decision and state; `failed` or `interrupted` for a request with no change to decide |
 
 A caller sees the answer in pieces while the request runs and every action as it
-begins and as it ends, and each request ends with exactly one outcome, which is
-the last thing that request produces. The pieces of one answer, in arrival
-order, reproduce that answer exactly.
+begins and as it ends, and each request ends with exactly one final outcome,
+which is the last thing that request produces. A request whose answer proposes
+changes first reports `awaiting_confirmation` and its final outcome once every
+change of it is decided. The pieces of one answer, in arrival order, reproduce
+that answer exactly.
 
 `interrupt` stops the running request: the work it already produced stays in
 the stream, its outcome is `interrupted` rather than `completed` or `failed`,
 and nothing else arrives for it. A message sent while a request runs is
-accepted at once and starts after that request's outcome. A request that cannot
-continue ends as `failed`, its `reason` says what happened and the next step,
-and the session stays open. Every request is answered with the earlier messages
-of the session as context, including those from before a failure or an
-interruption.
+accepted at once and starts after that request's outcome; a message sent while
+a change decision is outstanding is accepted and starts once the decisions of
+the request that raised it are taken. A request that cannot continue ends as
+`failed`, its `reason` says what happened and the next step, and the session
+stays open. Every request is answered with the earlier messages of the session
+as context, including those from before a failure or an interruption.
 
 ## Sessions
 
