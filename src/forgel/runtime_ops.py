@@ -478,7 +478,12 @@ def _release_replan(
     release = _release(layout, str(args.get("release_id") or ""))
     if str(release.get("status") or "") in {"released", "tagged"}:
         raise ValueError("the release is already published")
-    old_ids = [str(item) for item in release.get("tasks") or []]
+    # The tasks that carry this release id are the source of truth; a stale
+    # or empty bookkeeping list must not make a replan duplicate work.
+    old_ids = [
+        str(task["id"])
+        for task in release_tasks(layout, str(release["id"]))
+    ]
     old_tasks = [get_task(layout, item) for item in old_ids]
     old_tasks = [task for task in old_tasks if task is not None]
     carry_files: list[str] = []

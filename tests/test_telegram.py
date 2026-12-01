@@ -308,15 +308,23 @@ class SelectionAndAgentTest(unittest.TestCase):
                             {"action": "resume"},
                         ],
                     }
-                )
+                ),
+                json.dumps(
+                    {
+                        "kind": "answer",
+                        "reply": "Paused, then running again.",
+                    }
+                ),
             ]
         )
         project = self._project("Alpha", "Alpha brief marker.")
         self.ledger.set_session(7, project)
         reply = router.handle(7, "pause and resume", "@tester")
-        self.assertIn("paused", reply.text.lower())
-        self.assertIn("running", reply.text.lower())
+        self.assertEqual(reply.text, "Paused, then running again.")
         self.assertFalse(is_paused(self.settings.home))
+        narration = self.client.requests[2][-1].content
+        self.assertIn("paused", narration.lower())
+        self.assertIn("running", narration.lower())
 
     def test_an_action_error_keeps_earlier_results(self) -> None:
         router = self._router(
@@ -362,7 +370,17 @@ class SelectionAndAgentTest(unittest.TestCase):
             "action": "review",
             "action_args": {},
         }
-        router = self._router([json.dumps(response)])
+        router = self._router(
+            [
+                json.dumps(response),
+                json.dumps(
+                    {
+                        "kind": "answer",
+                        "reply": "QA и ревью перезапущены.",
+                    }
+                ),
+            ]
+        )
         project = self._project("Review", "A brief.")
         self.ledger.set_session(7, project)
         layout = ProjectLayout.detect(
@@ -377,8 +395,10 @@ class SelectionAndAgentTest(unittest.TestCase):
             return_value={"id": task["id"], "status": "done"},
         ) as rerun:
             reply = router.handle(7, "перезапусти ревью", "@tester")
-        self.assertIn("перезапущены", reply.text)
+        self.assertEqual(reply.text, "QA и ревью перезапущены.")
         rerun.assert_called_once()
+        narration = self.client.requests[2][-1].content
+        self.assertIn("перезапущены", narration)
 
     def test_status_question_is_answered_in_natural_language(self) -> None:
         router = self._router(
@@ -461,7 +481,14 @@ class SelectionAndAgentTest(unittest.TestCase):
             "action": "plan",
             "action_args": {"goal": "Bring it to M1"},
         }
-        router = self._router([json.dumps(response)])
+        router = self._router(
+            [
+                json.dumps(response),
+                json.dumps(
+                    {"kind": "answer", "reply": "План plan-nl готов."}
+                ),
+            ]
+        )
         project = self._project("Plain", "A brief.")
         self.ledger.set_session(7, project)
         planned = SimpleNamespace(
@@ -481,8 +508,10 @@ class SelectionAndAgentTest(unittest.TestCase):
             "forgel.chat.plan_project", return_value=planned
         ) as plan:
             reply = router.handle(7, "доведи до M1", "@tester")
-        self.assertIn("План plan-nl", reply.text)
+        self.assertEqual(reply.text, "План plan-nl готов.")
         self.assertEqual(plan.call_args.args[3], "Bring it to M1")
+        narration = self.client.requests[2][-1].content
+        self.assertIn("План plan-nl", narration)
 
     def test_plain_language_accept_action(self) -> None:
         response = {
@@ -491,7 +520,14 @@ class SelectionAndAgentTest(unittest.TestCase):
             "action": "accept",
             "action_args": {},
         }
-        router = self._router([json.dumps(response)])
+        router = self._router(
+            [
+                json.dumps(response),
+                json.dumps(
+                    {"kind": "answer", "reply": "Задача принята."}
+                ),
+            ]
+        )
         project = self._project("Plain", "A brief.")
         self.ledger.set_session(7, project)
         layout = ProjectLayout.detect(
@@ -504,10 +540,12 @@ class SelectionAndAgentTest(unittest.TestCase):
         reply = router.handle(
             7, "прими последнюю задачу", "@tester"
         )
-        self.assertIn("принята", reply.text)
+        self.assertEqual(reply.text, "Задача принята.")
         stored = get_task(layout, task["id"])
         assert stored is not None
         self.assertEqual(stored["status"], "done")
+        narration = self.client.requests[2][-1].content
+        self.assertIn("принята", narration)
 
     def test_an_implicit_task_is_the_current_one_not_an_older_failure(
         self,
@@ -541,17 +579,29 @@ class SelectionAndAgentTest(unittest.TestCase):
             "action": "retry",
             "action_args": {},
         }
-        router = self._router([json.dumps(response)])
+        router = self._router(
+            [
+                json.dumps(response),
+                json.dumps(
+                    {
+                        "kind": "answer",
+                        "reply": "Задача current-work повторена.",
+                    }
+                ),
+            ]
+        )
 
         reply = router.handle(7, "повтори", "@tester")
 
-        self.assertIn("current-work", reply.text)
+        self.assertEqual(reply.text, "Задача current-work повторена.")
         current_stored = get_task(layout, current["id"])
         assert current_stored is not None
         self.assertEqual(current_stored["status"], "pending")
         stored = get_task(layout, stale["id"])
         assert stored is not None
         self.assertEqual(stored["status"], "failed")
+        narration = self.client.requests[2][-1].content
+        self.assertIn("current-work", narration)
 
     def test_plain_language_release_resume_action(self) -> None:
         response = {
@@ -560,7 +610,17 @@ class SelectionAndAgentTest(unittest.TestCase):
             "action": "release_resume",
             "action_args": {"release_id": "20260101000000_widget"},
         }
-        router = self._router([json.dumps(response)])
+        router = self._router(
+            [
+                json.dumps(response),
+                json.dumps(
+                    {
+                        "kind": "answer",
+                        "reply": "Релиз 20260101000000_widget возобновлён.",
+                    }
+                ),
+            ]
+        )
         project = self._project("Resume", "A brief.")
         self.ledger.set_session(7, project)
         with patch(
@@ -569,7 +629,11 @@ class SelectionAndAgentTest(unittest.TestCase):
         ) as resume:
             reply = router.handle(7, "возобнови релиз", "@tester")
         resume.assert_called_once()
-        self.assertIn("20260101000000_widget", reply.text)
+        self.assertEqual(
+            reply.text, "Релиз 20260101000000_widget возобновлён."
+        )
+        narration = self.client.requests[2][-1].content
+        self.assertIn("20260101000000_widget", narration)
 
     def test_plain_language_runtime_action(self) -> None:
         project = self._project("Runtime", "A brief.")
@@ -580,14 +644,26 @@ class SelectionAndAgentTest(unittest.TestCase):
             "action": "runtime",
             "action_args": {"operation": "drive"},
         }
-        router = self._router([json.dumps(response)])
+        router = self._router(
+            [
+                json.dumps(response),
+                json.dumps(
+                    {
+                        "kind": "answer",
+                        "reply": "Рантайм продвинулся.",
+                    }
+                ),
+            ]
+        )
         with patch(
             "forgel.chat.run_operation",
             return_value="The runtime advanced.",
         ) as operation:
             reply = router.handle(7, "подтолкни рантайм", "@tester")
         operation.assert_called_once()
-        self.assertIn("advanced", reply.text)
+        self.assertEqual(reply.text, "Рантайм продвинулся.")
+        narration = self.client.requests[2][-1].content
+        self.assertIn("advanced", narration)
 
     def test_the_agent_decides_whether_the_runtime_continues(self) -> None:
         project = self._project("Drain", "A brief.")

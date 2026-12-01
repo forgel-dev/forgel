@@ -1171,7 +1171,7 @@ class ProjectAgent:
         observation: str,
         action: str = "",
     ) -> str:
-        """Turn a runtime status dump into a natural-language answer."""
+        """Turn the runtime's action result into the user-facing answer."""
 
         layout = ProjectLayout.detect(project["workspace"])
         messages = [
@@ -1179,15 +1179,16 @@ class ProjectAgent:
                 role="system",
                 content=(
                     "You are Forgel's project agent. The runtime executed "
-                    f"exactly one action: {action or 'an inspection'}. The "
-                    "observation is its complete result. Turn the "
-                    "observation into a short natural-language answer in the "
-                    "user's language. Describe only that action and its "
-                    "result; never claim, promise or describe any other "
-                    "action or future work. Use only facts from the "
-                    "observation; never invent state. Do not dump raw "
-                    "key:value fields or process identifiers unless they "
-                    "help. Return plain text, not JSON."
+                    f"these actions: {action or 'an inspection'}. The "
+                    "observation is their complete result. Answer the "
+                    "user's message in the user's language: say what the "
+                    "runtime did and what its result means for the request. "
+                    "Describe only those actions and their result; never "
+                    "claim, promise or describe any other action or future "
+                    "work. Use only facts from the observation; never "
+                    "invent state. Do not dump raw key:value fields or "
+                    "process identifiers unless they help. Return plain "
+                    "text, not JSON."
                 ),
             ),
             ModelMessage(
@@ -1200,14 +1201,20 @@ class ProjectAgent:
                 ),
             ),
         ]
-        try:
-            raw = self.client.complete(
-                messages, model=project_model_name(layout.control)
-            )
-        except ModelError:
+        raw = ""
+        for attempt in range(1, 4):
+            try:
+                raw = self.client.complete(
+                    messages, model=project_model_name(layout.control)
+                )
+                break
+            except ModelError:
+                raw = ""
+                if attempt < 3:
+                    time.sleep(min(2 ** attempt, 8))
+        if not raw:
             return (
-                "I couldn't summarize the project state just now. "
-                "Please retry."
+                "I couldn't produce the answer just now. Please retry."
             )
         answer = parse_answer(raw)
         reply = str(answer.get("reply", "")).strip()
@@ -1217,8 +1224,7 @@ class ProjectAgent:
             or _looks_structured(reply)
         ):
             return (
-                "I couldn't summarize the project state just now. "
-                "Please retry."
+                "I couldn't produce the answer just now. Please retry."
             )
         return reply
 

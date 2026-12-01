@@ -98,6 +98,9 @@ class RuntimeOpsTest(unittest.TestCase):
             result={"files_changed": ["src/a.py"]},
         )
         release_id = self._release(status="running")
+        update_task(
+            self.layout, str(task["id"]), release_id=release_id
+        )
         release = load_release(self.layout, release_id)
         assert release is not None
         release["tasks"] = [str(task["id"])]

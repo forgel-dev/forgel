@@ -2144,7 +2144,6 @@ class CommandRouter:
                 return Reply("\n\n".join(parts), drain=False)
         if result.kind in {"action", "actions"} and result.actions:
             replies: list[Reply] = []
-            narration = False
             error_reply: Reply | None = None
             actions = list(result.actions)
             for index, item in enumerate(actions):
@@ -2156,8 +2155,6 @@ class CommandRouter:
                     text=result.text if index == 0 else "",
                 )
                 reply = self._execute_action(chat_id, actor, proxy)
-                if action in {"status", "tasks"}:
-                    narration = True
                 if reply.failed:
                     error_reply = reply
                     break
@@ -2184,19 +2181,24 @@ class CommandRouter:
             combined = "\n\n".join(
                 reply.text for reply in replies if reply.text
             )
-            if (
-                narration
-                and len(actions) == 1
-                and self.agent is not None
-            ):
-                observation = build_context(
-                    layout, project, self.ledger
+            if self.agent is not None:
+                names = [
+                    str(item.get("action") or "")
+                    for item in actions
+                ]
+                inspection = all(
+                    name in {"status", "tasks"} for name in names
+                )
+                observation = (
+                    build_context(layout, project, self.ledger)
+                    if inspection
+                    else combined
                 )
                 narrated = self.agent.narrate(
                     project,
                     text,
                     observation,
-                    action=str(actions[0].get("action") or ""),
+                    action=", ".join(names),
                 ).strip()
                 if narrated:
                     append_history(
@@ -2206,7 +2208,9 @@ class CommandRouter:
                         actor,
                         session=str(chat_id),
                     )
-                    return Reply(narrated, drain=False)
+                    return Reply(
+                        narrated, drain=_wants_runtime(result)
+                    )
             return Reply(
                 combined, drain=_wants_runtime(result)
             )
