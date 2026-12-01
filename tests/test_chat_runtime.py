@@ -29,6 +29,13 @@ class RuntimeDrainTest(unittest.TestCase):
             with self.subTest(operation=operation):
                 self.assertTrue(_wants_runtime(_result(operation)))
 
+    def test_a_direct_release_replan_continues_the_runtime(self) -> None:
+        result = SimpleNamespace(
+            kind="action",
+            actions=[{"action": "release_replan"}],
+        )
+        self.assertTrue(_wants_runtime(result))
+
     def test_a_runtime_respec_does_not_start_work(self) -> None:
         self.assertFalse(_wants_runtime(_result("task_respec")))
 

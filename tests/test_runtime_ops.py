@@ -107,7 +107,15 @@ class RuntimeOpsTest(unittest.TestCase):
         new_task = create_task(
             self.layout, "New work", ["N"], ["N"], repo_id="main"
         )
-        plan = SimpleNamespace(plan_id="plan-2", tasks=[new_task])
+        plan = SimpleNamespace(
+            plan_id="plan-2",
+            tasks=[
+                {
+                    "task_id": str(new_task["id"]),
+                    "repo_id": "main",
+                }
+            ],
+        )
         with patch(
             "forgel.planner.plan_project", return_value=plan
         ) as plan_project:

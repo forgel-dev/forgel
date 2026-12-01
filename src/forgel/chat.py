@@ -120,6 +120,7 @@ DRAIN_ACTIONS = {
     "reject",
     "retry",
     "release_resume",
+    "release_replan",
 }
 
 DRAIN_RUNTIME_OPERATIONS = {
@@ -2027,6 +2028,17 @@ class CommandRouter:
                 )
             except ValueError as exc:
                 return self._error(chat_id, "chat_error", error=exc)
+            # The outcome is the runtime's report, not the agent's own
+            # turn; keep it in the session so a later turn sees it.
+            layout = ProjectLayout.detect(project["workspace"])
+            append_history(
+                layout,
+                "report",
+                text,
+                actor,
+                session=str(chat_id),
+                agent="runtime",
+            )
             return Reply(text)
         if action == "release_resume":
             project = self._selected(chat_id)

@@ -622,7 +622,13 @@ def _release_replan(
         save_release(layout, release)
         return reply
     new_tasks = [dict(item) for item in planned.tasks]
-    new_ids = [str(item["id"]) for item in new_tasks if item.get("id")]
+    new_ids: list[str] = []
+    for item in new_tasks:
+        task_id = str(
+            item.get("id") or item.get("task_id") or ""
+        ).strip()
+        if task_id:
+            new_ids.append(task_id)
     carry_over = {
         "from_tasks": old_ids,
         "spec": "\n\n".join(item for item in specs if item),
@@ -636,9 +642,10 @@ def _release_replan(
         }
         target = next(
             (
-                str(item["id"])
+                str(item.get("id") or item.get("task_id"))
                 for item in new_tasks
                 if str(item.get("repo_id") or "") in old_repos
+                and (item.get("id") or item.get("task_id"))
             ),
             new_ids[0],
         )
