@@ -125,10 +125,10 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "created_at": "2026-12-01T18:52:55+00:00",
-  "started_at": "2026-12-01T18:52:55+00:00",
-  "finished_at": "2026-12-01T19:33:49+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Closed the release-audit gap on the interactive session and recorded bounded, per-behaviour evidence for it.\n\nEngine changes:\n- Actions are now reported twice: `running` with the target when an action begins, and `completed` or `failed` (with the reason) when it finishes, sharing one step name. A failed action is reported without ending the session and the answer continues.\n- A message is kept exactly as submitted (line breaks, formatting, length) through the session, the router and the live command; only whitespace-only messages are rejected. No size limit or truncation is applied.\n- Answer pieces are released one at a time and the request waits for the caller to read a piece, so an answer can be interrupted while it is still arriving. The delivered part is kept and recorded as interrupted; the session then accepts the next request.\n- The live session now records exactly the answer it delivered (completed, interrupted or failed) instead of the agent recording a whole answer; non-session callers are unchanged.\n- The restored conversation now includes the person's messages, answers, the reported actions with their outcome, interrupted-answer marks and the recorded change decisions, in order, so a restarted session reads back and continues the same dialog.\n- Step and history contracts documented in `docs/program/commands.md` and the README.\n\nEvidence:\n- New `tests/e2e/run_session_e2e.py` drives the real `forgel live` process over its line-JSON contract for one real project, answers its model requests through the engine's file bridge (offline), and exercises in order: a long answer arriving in pieces, a message sent during it, an interruption, a 7,501-character multi-line request, actions with a completed and a failed outcome, one proposal accepted (and re-decided) and one rejected, the recorded conversation, a restart with a continuation, and a refused request followed by a normal answer. Every check names what it observed.\n- Declared as an `e2e` command in `environment.yaml`; `tests/test_e2e.py` runs it and requires its green line, so a regression turns the project's own gate red.\n- `docs/engine-behaviour-audit.md` now covers the fifth behaviour area and records, per behaviour, what the one continuous run observed, plus the two differences closed (actions reported only after they ran; the session record not keeping what it delivered).\n\nVerified with the repository gate: `python3 -m unittest discover -s tests` — 963 tests, OK (includes the new session gate).",
     "files_changed": [
@@ -693,13 +693,6 @@
       "state": ""
     },
     "test_removals": [],
-    "spec_issues": [
-      {
-        "requirement": "FR-13 / AC-14: when one answer proposes several changes, each is presented and decided on its own, with an outcome stated for each.",
-        "problem": "The agreed behaviour for the same case in docs/engine-behaviour.md section 5 says a request produces at most one pending proposal and that the owner confirms or rejects the whole proposal, so deciding each change separately would contradict the recorded baseline this task must not weaken. A single answer's file changes are therefore one proposal whose every file is named with its own added/removed lines and whose decision reports each file's outcome.",
-        "proposal": "Either accept one decision for the whole proposal with an outcome stated per file (the delivered reading), or rewrite docs/engine-behaviour.md section 5 to require a separate proposal and decision per change if per-change decisions are the intended contract."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "86673abacf72de8a789a857812efd1b9b98e8d57",
@@ -709,8 +702,18 @@
         "a803886df6b202a9ae40228496124d4f20d4aff3"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261201185255_release-audit-the-owner-must-be-able-to-.md"
+    "report": "docs/program/agent/20261201185255_release-audit-the-owner-must-be-able-to-.md",
+    "spec_feedback": [
+      "the planner accepted the specification issue and rewrote the specification; implement the new version"
+    ],
+    "last_failure": {
+      "kind": "spec",
+      "message": "the planner accepted the specification issue and rewrote the specification; implement the new version",
+      "retryable": false
+    },
+    "attempts": 0,
+    "rework_count": 0,
+    "manual_retries": 1
   },
   "request": ""
 }
