@@ -167,12 +167,25 @@ dispatch table.
 `forgel live` keeps one session open and streams its work as ordered JSON
 events: the assistant's answer in pieces while the request runs, every step the
 agent takes with what it acted on and whether it succeeded, and exactly one
-terminal outcome per request — `completed`, `failed` or `interrupted`. A
-running request can be interrupted, its partial work stays in the stream with
-an `interrupted` outcome of its own, a message sent while a request runs starts
-after that request's outcome, and the session continues afterwards with its
-earlier messages as context. The event contract is in
-[docs/program/commands.md](docs/program/commands.md).
+terminal outcome per request — `completed`, `failed`, `interrupted` or
+`awaiting_confirmation`. A running request can be interrupted, its partial work
+stays in the stream with an `interrupted` outcome of its own, a message sent
+while a request runs starts after that request's outcome, and the session
+continues afterwards with its earlier messages as context. The event contract is
+in [docs/program/commands.md](docs/program/commands.md).
+
+A request that would change the project's files writes nothing by itself. It
+ends with a `proposal` event that names every affected file with its nature and
+the lines it adds and removes, and with an `awaiting_confirmation` outcome. The
+caller answers it on the same stream with
+`{"action": "accept", "proposal": "<id>"}` or
+`{"action": "reject", "proposal": "<id>"}` and reads one `decision` event that
+states the outcome and every file of the proposal as it actually is.
+Confirmation applies exactly what the proposal showed and nothing outside it; a
+rejection applies nothing and is a normal outcome that leaves the session
+usable. A proposal that is still undecided is kept with the session, so a
+restarted caller receives it again and can still decide it. `forgel say` and
+the other scripted commands keep their previous behaviour.
 
 The active project is a durable engine-side session, so the client keeps no
 state between calls. The session key defaults to `local` (the console's chat id

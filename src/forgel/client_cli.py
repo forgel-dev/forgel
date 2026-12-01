@@ -215,6 +215,8 @@ def _live_command(line: str) -> tuple[str, str]:
         return "interrupt", str(item.get("request") or "").strip()
     if action == "close":
         return "close", ""
+    if action in {"accept", "reject"}:
+        return action, str(item.get("proposal") or "").strip()
     return "send", str(item.get("text") or "").strip()
 
 
@@ -232,6 +234,8 @@ def _read_live_input(session: LiveSession) -> None:
                     return
                 if action == "interrupt":
                     session.interrupt(payload)
+                elif action in {"accept", "reject"}:
+                    session.decide(payload, accepted=action == "accept")
                 elif payload:
                     session.send(payload)
         except (LiveSessionError, OSError, ValueError):
@@ -248,9 +252,12 @@ def live(settings: Settings, ledger: Ledger, args: Any) -> int:
     """Stream one session's work as ordered JSON events.
 
     The caller writes one JSON object per line on stdin — ``send`` with
-    ``text``, ``interrupt`` and ``close``; a line that is not a JSON object is
-    a message — and reads one JSON event per line on stdout, in the order the
-    work happened, until the session ends.
+    ``text``, ``accept`` or ``reject`` with ``proposal``, ``interrupt`` and
+    ``close``; a line that is not a JSON object is a message — and reads one
+    JSON event per line on stdout, in the order the work happened, until the
+    session ends. A request that would change files ends with a ``proposal``
+    event and an ``awaiting_confirmation`` outcome; its ``decision`` event
+    states what the decision did.
     """
 
     try:

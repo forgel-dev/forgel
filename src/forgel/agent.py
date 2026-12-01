@@ -5,8 +5,10 @@ no cross-project prompt and no global conversation: isolation is enforced by
 construction in :func:`build_context` and by the per-project history file.
 
 In the current milestone the agent is the intake stage: it answers questions
-from the project context and records change requests. It does not edit code and
-must not claim that it did.
+from the project context and records change requests. A session that can show
+a proposal and take the owner's decision also lets it state the intended file
+changes; the engine applies them only after that decision. Outside such a
+session it does not edit code and must not claim that it did.
 """
 
 from __future__ import annotations
@@ -406,6 +408,35 @@ For a change request:
   code yourself.
 """ + TASK_REFERENCE_RULES
 
+# Offered in a session that can show a proposal and take the owner's decision.
+# The engine applies nothing before that decision, so the agent states the
+# intended file contents and never reports the change as done.
+CHANGE_PROPOSAL_PROMPT = """
+
+Session file changes:
+In this session you may propose a change to the project's files. The engine
+shows the proposal to the owner with every affected file and the lines it adds
+and removes, and applies it only after an explicit confirmation; nothing is
+written before that decision, and a rejection changes nothing. A question, a
+status request or an inspection is never a proposal. When the owner asks for a
+change the current state does not have, return exactly one JSON object:
+{
+  "kind": "file_changes",
+  "reply": "one or two sentences about what the change does",
+  "repo_id": "an existing repository id",
+  "files": [
+    {"path": "relative/path", "content": "the whole content of the file after the change"},
+    {"path": "relative/path", "delete": true}
+  ]
+}
+The whole proposal is accepted or rejected at once, so every file it needs is
+in the same answer. Name the complete new content of a file, never a fragment,
+and leave out a file whose content does not change. Stay inside the repository:
+no absolute paths, no .git, .forgel or docs/program, no secret-looking files.
+Do not say that the change is done or will be done now: the engine applies it
+after the owner accepts it.
+"""
+
 
 class AgentError(RuntimeError):
     """The agent could not produce a usable answer."""
@@ -512,6 +543,9 @@ class AgentResult:
     args: dict[str, Any] | None = None
     actions: list[dict[str, Any]] | None = None
     questions: list[dict[str, Any]] | None = None
+    # The file changes the agent proposed for the session to show and decide.
+    changes: list[dict[str, Any]] | None = None
+    repo_id: str = ""
 
 
 def _session_key(session: str) -> str:
@@ -970,8 +1004,13 @@ UNFORMATTED_REPLY = (
 )
 
 
-def parse_answer(raw: str) -> dict[str, Any]:
-    """Parse a model answer, falling back to plain text for non-JSON output."""
+def parse_answer(raw: str, allow_changes: bool = False) -> dict[str, Any]:
+    """Parse a model answer, falling back to plain text for non-JSON output.
+
+    A file change is read only where the session is able to show it and take
+    the owner's decision; everywhere else it stays an ordinary answer, so the
+    non-interactive path keeps its behaviour.
+    """
 
     objects = json_objects(raw)
     data = objects[-1] if objects else None
@@ -984,8 +1023,11 @@ def parse_answer(raw: str) -> dict[str, Any]:
                 else raw.strip()
             ),
         }
+    kinds = {"answer", "change_request", "action", "actions"}
+    if allow_changes:
+        kinds.add("file_changes")
     kind = data.get("kind")
-    if kind not in {"answer", "change_request", "action", "actions"}:
+    if kind not in kinds:
         kind = "answer"
     action = str(data.get("action", "")).strip()
     action_args = data.get("action_args")
@@ -1045,6 +1087,21 @@ def parse_answer(raw: str) -> dict[str, Any]:
     assumptions = data.get("assumptions")
     if not isinstance(assumptions, list):
         assumptions = []
+    changes: list[dict[str, Any]] = []
+    if allow_changes:
+        for item in data.get("files") or []:
+            if not isinstance(item, dict):
+                continue
+            path = str(item.get("path") or "").strip()
+            if not path:
+                continue
+            change: dict[str, Any] = {"path": path}
+            if item.get("delete") is True:
+                change["delete"] = True
+            else:
+                content = item.get("content")
+                change["content"] = content if isinstance(content, str) else ""
+            changes.append(change)
     questions: list[dict[str, Any]] = []
     for item in data.get("questions") or []:
         if not isinstance(item, dict):
@@ -1091,6 +1148,7 @@ def parse_answer(raw: str) -> dict[str, Any]:
             str(item) for item in assumptions if str(item).strip()
         ],
         "questions": questions,
+        "files": changes,
     }
 
 
@@ -1112,6 +1170,28 @@ def _change_request_gaps(
         gaps.append("title")
     if not (answer.get("requirements") or answer.get("acceptance")):
         gaps.append("requirements or acceptance criteria")
+    return gaps
+
+
+def _file_change_gaps(
+    answer: Mapping[str, Any], repos: Sequence[Mapping[str, Any]]
+) -> list[str]:
+    """The fields a proposed file change needs before it can be shown."""
+
+    gaps: list[str] = []
+    known = {str(entry["id"]) for entry in repos}
+    repo_id = str(answer.get("repo_id") or "").strip()
+    if not repo_id:
+        gaps.append("repo_id")
+    elif repo_id not in known:
+        gaps.append(
+            f"a known repo_id ({repo_id!r} is not a repository of this project)"
+        )
+    if not answer.get("files"):
+        gaps.append("at least one file with its path and content")
+    reply = str(answer.get("reply") or "").strip()
+    if not reply or reply == UNFORMATTED_REPLY:
+        gaps.append("a reply that describes the change")
     return gaps
 
 
@@ -1200,6 +1280,9 @@ class ProjectAgent:
         self.ledger = ledger
         self.client = client
         self._capabilities = ""
+        # A session that shows the owner's decision over a proposed change
+        # turns on; every other caller keeps the previous behaviour.
+        self.change_proposals = False
         # One optional observer of this agent's own steps. A live session sets
         # both hooks while a request runs; every other caller leaves them unset
         # and gets the same behaviour as before.
@@ -1552,6 +1635,11 @@ class ProjectAgent:
                 content=(
                     f"{SYSTEM_PROMPT}\nCurrent project: "
                     f"{project['name']} ({project['id']})."
+                    + (
+                        CHANGE_PROPOSAL_PROMPT
+                        if self.change_proposals
+                        else ""
+                    )
                 ),
             ),
             ModelMessage(
@@ -1690,7 +1778,8 @@ class ProjectAgent:
                 )
                 continue
             candidate = parse_answer(
-                json.dumps(finals[-1]) if finals else raw
+                json.dumps(finals[-1]) if finals else raw,
+                allow_changes=self.change_proposals,
             )
             unreadable = candidate["kind"] in {
                 "answer",
@@ -1716,14 +1805,23 @@ class ProjectAgent:
             gaps = (
                 _change_request_gaps(candidate, repos)
                 if candidate["kind"] == "change_request"
-                else []
+                else (
+                    _file_change_gaps(candidate, repos)
+                    if candidate["kind"] == "file_changes"
+                    else []
+                )
             )
             if gaps:
                 messages.append(ModelMessage("assistant", raw.strip()))
+                noun = (
+                    "change request"
+                    if candidate["kind"] == "change_request"
+                    else "proposed file change"
+                )
                 messages.append(
                     ModelMessage(
                         "user",
-                        "That change request cannot be queued: it is missing "
+                        f"That {noun} cannot be used: it is missing "
                         + ", ".join(gaps)
                         + ". Fill those fields from the project context. If a "
                         "task or a stopped release already carries this work, "
@@ -1830,7 +1928,7 @@ class ProjectAgent:
                 classification == "answer"
                 or candidate.get("actions")
                 or candidate.get("action")
-                or candidate["kind"] == "change_request"
+                or candidate["kind"] in {"change_request", "file_changes"}
             ):
                 self._save_open(layout, state, session, "")
             answer = candidate
@@ -1840,7 +1938,7 @@ class ProjectAgent:
         self._stopped()
         result_text = answer["reply"]
         if (
-            answer["kind"] == "change_request"
+            answer["kind"] in {"change_request", "file_changes"}
             and result_text == UNFORMATTED_REPLY
         ):
             result_text = ""
@@ -1926,6 +2024,8 @@ class ProjectAgent:
             ),
             actions=answer.get("actions") or [],
             questions=answer.get("questions") or [],
+            changes=answer.get("files") or None,
+            repo_id=str(answer.get("repo_id") or ""),
         )
 
     def _record_decisions(

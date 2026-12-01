@@ -93,6 +93,16 @@ def _message_outcome(
             },
             failed=failed,
         )
+    if result.kind == "file_changes":
+        return Outcome(
+            "file_changes",
+            reply.text,
+            {
+                "changes": list(result.changes or []),
+                "repo": str(result.repo_id or ""),
+            },
+            failed=failed,
+        )
     return Outcome("answer", reply.text, {}, failed=failed)
 
 

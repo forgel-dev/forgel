@@ -1,22 +1,24 @@
 # Engine Behaviour Specification
 
-**Status:** specification of the four user-observable behaviour changes the
+**Status:** specification of the five user-observable behaviour changes the
 current release admits. Judged by reading.
 
 ## What this document covers
 
 Beside its installation and version-compatibility work, the current release
-admits four user-observable behaviour changes. Its change description names
+admits five user-observable behaviour changes. Its change description names
 them as what a task run does, how the engine behaves while running unattended,
-how the engine talks to the model, and how a release advances. This document is
-the agreed specification of exactly those four changes, and of the acceptance
-by which the delivery of each is judged:
+how the engine talks to the model, how a release advances, and how a file change
+requested in an interactive session reaches the project's files. This document
+is the agreed specification of exactly those five changes, and of the
+acceptance by which the delivery of each is judged:
 
 1. what a task run does: how it starts, which states it passes through, when it
    completes, and what interrupting it does;
 2. how the engine behaves while it runs unattended;
 3. how the engine talks to the model;
-4. how a release advances.
+4. how a release advances;
+5. how the file changes of a session request are proposed and applied.
 
 It describes behaviour and outcomes as a person or another program observes
 them. It describes the behaviour this release delivers, not a proposal. It
@@ -239,11 +241,85 @@ confirm each of the following from the text above:
 - the release report names the published version, and neither a person nor an
   agent chooses it in advance.
 
+## 5. Proposed file changes and the owner's decision
+
+### Required behaviour
+
+**A proposal precedes application.** When a request made in an interactive
+session would change the project's files, the engine states the intended change
+as one proposal before any of it takes effect. The proposal names every file it
+would affect, states for each whether the file is created, modified or deleted,
+and shows the content that would be added and the content that would be
+removed, so that additions and removals are distinguishable. A request that
+only asks a question or reads state produces no proposal and behaves as before.
+
+**Awaiting a decision.** The proposal belongs to the session and to the request
+it came from, and says that it awaits the owner's decision. While it is
+undecided no part of it is applied and the request is not reported as done: the
+session reports the request as awaiting confirmation and keeps its dialogue
+readable. One request produces at most one pending proposal.
+
+**The decision.** The owner confirms or rejects the whole proposal from inside
+the same session. Confirmation applies exactly the files, the additions and the
+removals the proposal showed — no file, no addition and no removal outside it —
+and the request is reported as done only once that change is in effect. A
+rejection applies nothing, leaves the project's files as they were, and is
+reported as a normal outcome of the request rather than as an error. A decision
+is taken once: a second decision on an already decided proposal changes
+nothing, applies nothing twice, and reports the outcome already recorded.
+
+**An outdated proposal.** A proposal whose intended change no longer matches
+the files is not applied. The owner is told which files changed, nothing of the
+outdated proposal takes effect, and a fresh proposal for the same request is
+shown and can be decided in its place.
+
+**A failed application.** If applying a confirmed proposal fails, the session
+stays open, states what failed and what the owner can do next, reports every
+file of the proposal as it actually is, and never reports the request as done.
+
+**Continuity.** After either decision the session stays open and accepts the
+next message. A proposal that still awaits a decision remains readable and
+decidable after the client restarts and returns to the same conversation.
+
+**The engine owns the change.** A client's confirmation only expresses the
+owner's decision: running the work, applying the change, checking it and
+recording the accepted result stay with the engine, and a session writes to the
+project's files only through a confirmed proposal. The parameterized command
+surface used by scripts keeps its previous behaviour: a change submitted from a
+script produces the outcome it produced before, without a proposal.
+
+### Acceptance
+
+Delivery of this area is judged by reading, and is accepted when a reader can
+confirm each of the following from the text above:
+
+- a request that would change the project's files states one proposal before
+  anything is applied, naming every affected file with its nature and showing
+  the added and the removed content distinguishably;
+- while a proposal is undecided nothing is applied and the request is not
+  reported as done, and a request that only asks a question or reads state
+  produces no proposal;
+- an explicit confirmation applies exactly what the proposal showed and the
+  request is reported as done only then;
+- a rejection applies nothing, is a normal outcome of the request, and the
+  session continues with the next message;
+- a repeated decision changes nothing, applies nothing twice and reports the
+  outcome already recorded;
+- an outdated proposal applies nothing and a fresh proposal is shown for the
+  same request;
+- a failed application keeps the session open, states what failed and the next
+  step, reports the files as they actually are and never reports the request as
+  done;
+- a pending proposal remains readable and decidable after a client restarts;
+- the engine applies, checks and records the accepted result itself, and a
+  scripted command keeps its previous outcome.
+
 ## No open questions
 
 Every choice this document could have left open is decided above: the state a
 task is in and how it reaches a final one, what interruption does, which
 operations remain available in any state, when the engine works and when it
 waits, when it retries and what a hold states, what a model answer is and what
-giving up means, and how a version is computed and published. No alternative is
+giving up means, how a version is computed and published, and how a session
+request's file changes are proposed, decided and applied. No alternative is
 deferred to a later decision.
