@@ -129,6 +129,7 @@ text is the output, unchanged from before.
 ```text
 forgel say --project <id> --text "..." [--session <key>] [--json]
 forgel say "add a health endpoint" [--json]
+forgel live [<id>] [--session <key>]
 forgel status <id> [--json]
 forgel tasks <id> [--json]
 forgel task accept|reject|retry|cancel|add --project <id> [--task <id>] [--json]
@@ -162,6 +163,16 @@ payload never carries secrets.
 became — an `answer`, a `change_request` with the queued task id, a `plan` or a
 control `action` — together with the reply text. The CLI layer holds no second
 dispatch table.
+
+`forgel live` keeps one session open and streams its work as ordered JSON
+events: the assistant's answer in pieces while the request runs, every step the
+agent takes with what it acted on and whether it succeeded, and exactly one
+terminal outcome per request — `completed`, `failed` or `interrupted`. A
+running request can be interrupted, its partial work stays in the stream with
+an `interrupted` outcome of its own, a message sent while a request runs starts
+after that request's outcome, and the session continues afterwards with its
+earlier messages as context. The event contract is in
+[docs/program/commands.md](docs/program/commands.md).
 
 The active project is a durable engine-side session, so the client keeps no
 state between calls. The session key defaults to `local` (the console's chat id

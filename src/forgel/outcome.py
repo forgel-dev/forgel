@@ -25,6 +25,8 @@ class Outcome:
     kind: str
     text: str
     payload: dict[str, Any] = field(default_factory=dict)
+    # Whether the request could not be carried out.
+    failed: bool = False
 
 
 class _Recorder:
@@ -69,11 +71,17 @@ def _message_outcome(
     finally:
         router.agent = agent
     result = recorder.result if recorder is not None else None
+    failed = bool(reply.failed) or (
+        str(getattr(result, "kind", "")) == "error"
+    )
     if result is None:
-        return Outcome("answer", reply.text, {})
+        return Outcome("answer", reply.text, {}, failed=failed)
     if result.kind in {"action", "actions"}:
         return Outcome(
-            "action", reply.text, {"actions": list(result.actions or [])}
+            "action",
+            reply.text,
+            {"actions": list(result.actions or [])},
+            failed=failed,
         )
     if result.kind == "change_request":
         return Outcome(
@@ -83,8 +91,9 @@ def _message_outcome(
                 "task": _task_payload(router, chat_id, result.task_id),
                 "request": result.request,
             },
+            failed=failed,
         )
-    return Outcome("answer", reply.text, {})
+    return Outcome("answer", reply.text, {}, failed=failed)
 
 
 def handle_outcome(
@@ -100,7 +109,13 @@ def handle_outcome(
     command = raw.partition(" ")[0].split("@", 1)[0].lower()
     reply = router.handle(chat_id, raw, actor)
     if command == "/plan":
-        return Outcome("plan", reply.text, {"command": command})
+        return Outcome(
+            "plan", reply.text, {"command": command}, failed=reply.failed
+        )
     if command in ANSWER_COMMANDS:
-        return Outcome("answer", reply.text, {"command": command})
-    return Outcome("action", reply.text, {"command": command})
+        return Outcome(
+            "answer", reply.text, {"command": command}, failed=reply.failed
+        )
+    return Outcome(
+        "action", reply.text, {"command": command}, failed=reply.failed
+    )

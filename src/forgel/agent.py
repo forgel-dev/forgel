@@ -19,7 +19,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from . import i18n, language, requirements as requirements_doc, tasks
 from .artifacts import write_text
@@ -409,6 +409,10 @@ For a change request:
 
 class AgentError(RuntimeError):
     """The agent could not produce a usable answer."""
+
+
+class RequestInterrupted(Exception):
+    """The caller of a live session stopped the running request."""
 
 
 EXPLAIN_PROMPT = """You are Forgel's project agent. Your job is diagnosis, not
@@ -1152,6 +1156,39 @@ def _recent_turns(
     return list(reversed(selected))
 
 
+FAILED_OBSERVATION_MARKERS = (
+    "error:",
+    "file not found:",
+    "not found:",
+    "not a directory:",
+    "invalid pattern:",
+    "search_files needs",
+    "web search failed:",
+    "web fetch failed:",
+    "secret-like files",
+)
+
+
+def _failed_observation(observation: str) -> str:
+    """The reason a research action did not succeed, or an empty string."""
+
+    text = str(observation or "").strip()
+    for marker in FAILED_OBSERVATION_MARKERS:
+        if text.startswith(marker):
+            return text
+    return ""
+
+
+def _step_target(args: Mapping[str, Any], repo: str) -> str:
+    """What a step acted on: a path, a URL, a query or the repository."""
+
+    for key in ("path", "url", "query"):
+        value = str(args.get(key) or "").strip()
+        if value:
+            return value
+    return repo
+
+
 class ProjectAgent:
     def __init__(
         self,
@@ -1163,6 +1200,28 @@ class ProjectAgent:
         self.ledger = ledger
         self.client = client
         self._capabilities = ""
+        # One optional observer of this agent's own steps. A live session sets
+        # both hooks while a request runs; every other caller leaves them unset
+        # and gets the same behaviour as before.
+        self.on_step: Callable[[str, str, bool, str], None] | None = None
+        self.should_stop: Callable[[], bool] | None = None
+
+    def _stopped(self) -> None:
+        """Stop here when the caller of a live session interrupted us."""
+
+        stop = self.should_stop
+        if stop is not None and stop():
+            raise RequestInterrupted("the caller interrupted the request")
+
+    def _step_taken(
+        self, action: str, target: str, ok: bool, detail: str
+    ) -> None:
+        """Report one step of this request to the observer, if any."""
+
+        observer = self.on_step
+        if observer is not None:
+            observer(action, target, ok, detail)
+
 
     def narrate(
         self,
@@ -1519,6 +1578,7 @@ class ProjectAgent:
         action_corrections = 0
         returned_read_only = False
         while True:
+            self._stopped()
             last_error: ModelError | None = None
             for attempt in range(1, 4):
                 try:
@@ -1529,6 +1589,7 @@ class ProjectAgent:
                     last_error = exc
                     if attempt < 3:
                         time.sleep(min(2 ** attempt, 8))
+            self._stopped()
             if last_error is not None:
                 text = (
                     "Model call failed after 3 attempts: "
@@ -1555,6 +1616,7 @@ class ProjectAgent:
             if actions:
                 observations: list[str] = []
                 for data in actions:
+                    self._stopped()
                     args = dict(data.get("action_args") or {})
                     for key in ("path", "repo_id"):
                         if key in data and key not in args:
@@ -1583,6 +1645,13 @@ class ProjectAgent:
                             ),
                             str(repos[0]["id"]) if repos else "",
                         )
+                    failure = _failed_observation(observation)
+                    self._step_taken(
+                        str(data["action"]),
+                        _step_target(args, repo),
+                        not failure,
+                        failure,
+                    )
                     append_history(
                         layout,
                         "tool",
@@ -1768,6 +1837,7 @@ class ProjectAgent:
             break
         if answer is None:
             answer = parse_answer(raw)
+        self._stopped()
         result_text = answer["reply"]
         if (
             answer["kind"] == "change_request"

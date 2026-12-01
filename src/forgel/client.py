@@ -19,7 +19,15 @@ from .ledger import Ledger
 from .local_env import LocalEnvError, load_local_env
 
 # Only in the machine-readable client.
-CLIENT_COMMANDS = {"say", "projects", "session", "use", "history", "tasks"}
+CLIENT_COMMANDS = {
+    "say",
+    "projects",
+    "session",
+    "use",
+    "history",
+    "tasks",
+    "live",
+}
 # Existing commands that gain a ``--json`` form.
 JSON_COMMANDS = {"status", "task", "plan", "pause", "resume", "daemon"}
 
@@ -63,6 +71,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     tasks = common("tasks", "List the task queue of a project")
     tasks.set_defaults(func=client_cli.tasks)
+
+    live = common("live", "Stream one session's work as ordered events")
+    live.add_argument("--actor", default="owner")
+    live.set_defaults(func=client_cli.live)
 
     status = common("status", "Project status")
     status.set_defaults(func=client_cli.status)

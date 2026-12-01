@@ -30,7 +30,7 @@ from .adopt import (
     publish_repository,
     set_dependencies,
 )
-from .agent import ProjectAgent, append_history, build_context
+from .agent import ProjectAgent, RequestInterrupted, append_history, build_context
 from .approvals import ApprovalError, is_approved, latest_approval, record_approval
 from .artifacts import read_json
 from .config import Settings
@@ -225,6 +225,8 @@ class CommandRouter:
         )
         try:
             reply = self._dispatch(chat_id, text, actor)
+        except RequestInterrupted:
+            raise
         except Exception as exc:  # noqa: BLE001 - the router must stay up
             reply = self._error(
                 chat_id, "chat_error", error=exc
@@ -2109,12 +2111,15 @@ class CommandRouter:
             )
         if self.agent is None:
             return Reply(
-                self._text(chat_id, "chat_agent_missing")
+                self._text(chat_id, "chat_agent_missing"),
+                failed=True,
             )
         try:
             result = self.agent.handle(
                 project, text, actor, session=str(chat_id)
             )
+        except RequestInterrupted:
+            raise
         except Exception as exc:  # noqa: BLE001 - answer instead of crashing
             return self._error(
                 chat_id, "chat_agent_error", error=exc

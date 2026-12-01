@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
 from typing import Any
 
 from . import language
@@ -32,6 +33,7 @@ from .i18n import has as _has
 from .i18n import t as _t
 from .layout import ProjectLayout
 from .ledger import Ledger
+from .live import LiveSession, LiveSessionError, open_session
 from .model import build_model_client
 from .outcome import handle_outcome
 from .planner import PlanningError, plan_project, plan_status
@@ -196,6 +198,77 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
         payload["task"] = task_view(payload["task"])
         payload["task_id"] = payload["task"].get("id")
     emit(args, envelope(True, outcome.kind, outcome.text, **payload))
+    return 0
+
+
+def _live_command(line: str) -> tuple[str, str]:
+    """One caller line: a JSON control object, or plain message text."""
+
+    try:
+        item = json.loads(line)
+    except json.JSONDecodeError:
+        return "send", line
+    if not isinstance(item, dict):
+        return "send", line
+    action = str(item.get("action") or "send").strip().lower()
+    if action == "interrupt":
+        return "interrupt", str(item.get("request") or "").strip()
+    if action == "close":
+        return "close", ""
+    return "send", str(item.get("text") or "").strip()
+
+
+def _read_live_input(session: LiveSession) -> None:
+    """Read the caller's lines on stdin while the session streams events."""
+
+    def read() -> None:
+        try:
+            for line in sys.stdin:
+                text = line.strip()
+                if not text:
+                    continue
+                action, payload = _live_command(text)
+                if action == "close":
+                    return
+                if action == "interrupt":
+                    session.interrupt(payload)
+                elif payload:
+                    session.send(payload)
+        except (LiveSessionError, OSError, ValueError):
+            return
+        finally:
+            session.close()
+
+    threading.Thread(
+        target=read, name="forgel-live-input", daemon=True
+    ).start()
+
+
+def live(settings: Settings, ledger: Ledger, args: Any) -> int:
+    """Stream one session's work as ordered JSON events.
+
+    The caller writes one JSON object per line on stdin — ``send`` with
+    ``text``, ``interrupt`` and ``close``; a line that is not a JSON object is
+    a message — and reads one JSON event per line on stdout, in the order the
+    work happened, until the session ends.
+    """
+
+    try:
+        project = target(ledger, args)
+        session = open_session(
+            settings,
+            ledger,
+            project["id"],
+            session=session_store.session_key(
+                getattr(args, "session", None)
+            ),
+            actor=str(getattr(args, "actor", "") or "owner"),
+        )
+    except (ProjectError, LiveSessionError) as exc:
+        return fail(args, "live", str(exc))
+    _read_live_input(session)
+    for event in session.events():
+        print(json.dumps(event, ensure_ascii=False), flush=True)
     return 0
 
 
