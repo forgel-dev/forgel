@@ -82,7 +82,7 @@ Forgel Code: interactive agent environment with Claude Code-level functionality 
 - `20261201185255_release-audit-the-owner-must-be-able-to-` — Release audit: The owner must be able to rely on the delivered session to stream answers, accep (main, done)
 - `20261201204857_release-audit-the-owner-cannot-rely-on-t` — Release audit: The owner cannot rely on the delivered client to show a streaming answer, accept (main, done)
 - `20261201204857_release-audit-with-a-slow-agent-the-owne` — Release audit: With a slow agent the owner sees no text until the entire answer exists and only (main, done)
-- `20261201215618_release-audit-the-owner-cannot-rely-on-a` — Release audit: The owner cannot rely on a fresh session to stream an answer while still typing, (main, pending)
+- `20261201215618_release-audit-the-owner-cannot-rely-on-a` — Release audit: The owner cannot rely on a fresh session to stream an answer while still typing, (main, done)
 - `20261201215618_release-audit-the-owner-is-not-shown-tha` — Release audit: The owner is not shown that the delivered client can still be installed as a sta (code, pending)
 
 ## Audit

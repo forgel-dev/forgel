@@ -1,15 +1,89 @@
 {
   "id": "20261201215618_release-audit-the-owner-is-not-shown-tha",
   "title": "Release audit: The owner is not shown that the delivered client can still be installed as a sta",
-  "spec": "",
+  "spec": "docs/program/specs/20261201215618_release-audit-the-owner-is-not-shown-tha.md",
   "summary": "The owner is not shown that the delivered client can still be installed as a stable copy and started against a compatible engine, or that a missing or too-old engine still yields the established clear message, so an installation or version-integration regression could ship unnoticed.",
   "requirements": [
-    "The owner is not shown that the delivered client can still be installed as a stable copy and started against a compatible engine, or that a missing or too-old engine still yields the established clear message, so an installation or version-integration regression could ship unnoticed."
+    "Installed copy: installing the client as a stable copy places it independently of where its source lives and yields a command that starts it by name from any working directory with no further setup, states its own version when asked, and is unaffected by later edits to that source.",
+    "Installed copy: installing again over an existing installation succeeds and leaves exactly one working installed copy, needs no network access, and does not require the source afterwards.",
+    "Compatible engine: before any session work the client confirms that the engine it will use is at or above the declared minimum supported version; with a confirmed engine the session starts and no compatibility notice appears.",
+    "Compatible engine: the confirmation only reads the version the engine reports about itself, writes nothing, requires no project, no credential and no network, and leaves the engine installation it used unchanged.",
+    "Refusals: when the engine cannot be found or cannot be started, the client refuses to start a session and states that an engine at the declared minimum or newer is required together with the action that installs the engine.",
+    "Refusals: when the engine reports a version below the declared minimum, the client refuses to start a session and names both the version found and the version required, together with the action that installs a newer engine.",
+    "Refusals: when the engine's version report is absent, refused or carries no usable version, the client refuses to start a session, names the required minimum and the action, and never presents the engine as compatible.",
+    "One minimum: the minimum supported engine version is declared once, and the startup confirmation and the combined installation enforce that same value, so changing the declaration changes both and they cannot drift apart.",
+    "One minimum: the default installation still delivers the client together with a supported engine — an absent engine that meets the minimum is installed, a present engine that meets the minimum is kept untouched when the available engine is not strictly newer, a strictly newer available engine replaces it, and every other case ends as a failure naming the required minimum, the version found or offered and the action available; the installation can also be restricted to the client alone, touching no engine.",
+    "Evidence: the change carries concrete, bounded evidence for the behaviours above, so that a regression in installation or engine-version integration fails the repository gate instead of reaching the owner unnoticed."
   ],
   "acceptance": [
-    "The required behavior is present: The owner is not shown that the delivered client can still be installed as a stable copy and started against a compatible engine, or that a missing or too-old engine still yields the established clear message, so an installation or version-integration regression could ship unnoticed."
+    "A client installed as a stable copy, then started from a working directory unrelated to where its source lives, states its version and ends successfully.",
+    "Installing a second time over the same installation leaves the client startable and stating the same version, with network access unavailable.",
+    "With an engine at exactly the declared minimum, and separately with an engine above it, the installed client starts its session and shows no compatibility notice.",
+    "Starting the client leaves the engine installation it used unchanged, with the same version and the same files afterwards.",
+    "With no reachable engine, the client refuses to start a session and its message names the required minimum version and an action that installs the engine.",
+    "With an engine reporting a version below the minimum, the client refuses to start a session and its message names both the version found and the version required, with an action that installs a newer engine.",
+    "With a version report that is absent, refused or carries no usable version, the client refuses to start a session, names the required minimum and an action, and never presents the engine as compatible.",
+    "The minimum the startup confirmation enforces and the minimum the combined installation enforces are one declared value: altering the declaration alters both.",
+    "The combined installation shows each outcome — an absent engine meeting the minimum becomes installed; a present supporting engine is kept untouched when the available engine is not strictly newer; a strictly newer available engine replaces the present one; anything else fails with a message naming the required minimum, the version found or offered and the action available — and restricting the installation to the client alone touches no engine.",
+    "The change's evidence shows concretely and in bounded form the installed copy starting against a compatible engine and each of the three refusals."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "The installed copy stays startable",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "A compatible engine lets the session start",
+      "requirements": [
+        2,
+        3
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Missing, too-old and unconfirmable engines are refused with an actionable message",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "One declared minimum governs the startup confirmation and the combined installation",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Bounded evidence the owner and the audit can rely on",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        9
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "code",
   "test_command": [],
@@ -22,9 +96,10 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "created_at": "2026-12-01T21:56:18+00:00",
-  "started_at": "",
+  "started_at": "2026-12-01T22:28:38+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": ""
 }
