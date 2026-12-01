@@ -3,9 +3,9 @@
 - Project: `forgel-1d2bf685`
 - Request: Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.
 - Class: minor
-- Status: blocked
-- Created: 2026-11-30T19:58:13+00:00
-- Plan: `20261130234209_forgel-code-interactive-agent-environmen`
+- Status: planned
+- Created: 2026-12-01T00:39:35+00:00
+- Plan: `20261201001510_forgel-code-interactive-agent-environmen`
 
 ## Request
 
@@ -48,14 +48,22 @@ Forgel Code: interactive agent environment with Claude Code-level functionality 
 - `20261130233039_run-one-live-session-screen-with-a-strea` — Run one live session screen with a streaming answer (code, cancelled)
 - `20261130233039_show-file-changes-as-diffs-and-let-the-u` — Show file changes as diffs and let the user confirm them in the session (code, cancelled)
 - `20261130233039_show-the-agent-s-actions-and-tool-calls-` — Show the agent's actions and tool calls in the session as they run (code, cancelled)
-- `20261201000618_compose-messages-with-full-keyboard-edit` — Compose messages with full keyboard editing (code, blocked)
-- `20261201000618_keep-the-session-context-and-history-acr` — Keep the session context and history across restarts (code, blocked)
-- `20261201000618_paint-one-session-screen-with-separate-r` — Paint one session screen with separate regions (code, blocked)
-- `20261201000618_render-answers-as-formatted-markdown-wit` — Render answers as formatted markdown with highlighted code (code, blocked)
-- `20261201000618_report-the-agent-s-actions-and-their-res` — Report the agent's actions and their results in the session (code, blocked)
-- `20261201000618_show-file-changes-as-diffs-and-confirm-t` — Show file changes as diffs and confirm them in the session (code, blocked)
-- `20261201000618_show-the-answer-as-it-arrives-while-the-` — Show the answer as it arrives while the owner can still type (code, blocked)
-- `20261201000618_stream-a-session-request-as-live-events` — Stream a session request as live events (main, blocked)
+- `20261201000618_compose-messages-with-full-keyboard-edit` — Compose messages with full keyboard editing (code, cancelled)
+- `20261201000618_keep-the-session-context-and-history-acr` — Keep the session context and history across restarts (code, cancelled)
+- `20261201000618_paint-one-session-screen-with-separate-r` — Paint one session screen with separate regions (code, cancelled)
+- `20261201000618_render-answers-as-formatted-markdown-wit` — Render answers as formatted markdown with highlighted code (code, cancelled)
+- `20261201000618_report-the-agent-s-actions-and-their-res` — Report the agent's actions and their results in the session (code, cancelled)
+- `20261201000618_show-file-changes-as-diffs-and-confirm-t` — Show file changes as diffs and confirm them in the session (code, cancelled)
+- `20261201000618_show-the-answer-as-it-arrives-while-the-` — Show the answer as it arrives while the owner can still type (code, cancelled)
+- `20261201000618_stream-a-session-request-as-live-events` — Stream a session request as live events (main, cancelled)
+- `20261201003935_confirm-proposed-file-changes-inside-a-s` — Confirm proposed file changes inside a session (main, blocked)
+- `20261201003935_render-answers-as-formatted-markdown-wit` — Render answers as formatted markdown with highlighted code (code, blocked)
+- `20261201003935_replace-the-linear-input-loop-with-a-ful` — Replace the linear input loop with a full-screen session (code, blocked)
+- `20261201003935_report-agent-actions-and-their-results-a` — Report agent actions and their results as session events (main, blocked)
+- `20261201003935_show-proposed-changes-as-diffs-and-confi` — Show proposed changes as diffs and confirm them in the session (code, blocked)
+- `20261201003935_show-the-agent-s-actions-and-tool-calls-` — Show the agent's actions and tool calls in the session (code, blocked)
+- `20261201003935_show-the-reply-as-it-arrives-while-the-o` — Show the reply as it arrives while the owner keeps typing (code, blocked)
+- `20261201003935_stream-a-session-reply-as-live-events` — Stream a session reply as live events (main, blocked)
 
 ## Audit
 
