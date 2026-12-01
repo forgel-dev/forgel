@@ -50,93 +50,66 @@
   ],
   "work_packages": [
     {
-      "title": "Incremental answer delivery and interruption",
+      "title": "Answer streaming, concurrent input and interruption",
       "requirements": [
         0,
         1,
-        2
+        2,
+        3
       ],
       "acceptance": [
         0,
         1,
-        2
+        2,
+        3
       ]
     },
     {
-      "title": "Messages accepted during work, without a length limit",
+      "title": "Readable history, failure recovery and conversation continuity",
       "requirements": [
-        3,
-        4
-      ],
-      "acceptance": [
-        3,
         4,
-        5
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
       ]
     },
     {
-      "title": "Actions reported in order with their outcomes, and kept in the conversation",
+      "title": "Visible agent actions and the single file-change proposal",
       "requirements": [
-        5,
-        6,
         7,
-        8
+        8,
+        9
       ],
       "acceptance": [
-        6,
         7,
         8,
         9
       ]
     },
     {
-      "title": "Proposed file changes presented and decided once inside the session",
+      "title": "End-to-end session evidence and release records",
       "requirements": [
-        9,
         10,
         11,
         12
       ],
       "acceptance": [
         10,
-        11,
+        11
+      ]
+    },
+    {
+      "title": "Unchanged scripted, non-interactive use of the engine",
+      "requirements": [
+        13
+      ],
+      "acceptance": [
         12,
         13
-      ]
-    },
-    {
-      "title": "Conversation preserved and continued across a restart",
-      "requirements": [
-        13,
-        14
-      ],
-      "acceptance": [
-        14,
-        15,
-        16
-      ]
-    },
-    {
-      "title": "Failures keep the session open and explained",
-      "requirements": [
-        15,
-        16
-      ],
-      "acceptance": [
-        17,
-        18
-      ]
-    },
-    {
-      "title": "One continuous session, with bounded recorded evidence",
-      "requirements": [
-        17,
-        18
-      ],
-      "acceptance": [
-        19,
-        20,
-        21
       ]
     }
   ],

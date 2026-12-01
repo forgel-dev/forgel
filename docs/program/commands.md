@@ -71,7 +71,8 @@ line:
 | `{"action": "interrupt"}` | stop the running request |
 | `{"action": "close"}` | end the session after the work already accepted |
 
-A line that is not a JSON object is a message.
+A line that is not a JSON object is a message. A message is kept exactly as it
+was sent — line breaks, formatting and length included — and has no size limit.
 
 The events of one request arrive in the order the work happened:
 
@@ -79,13 +80,15 @@ The events of one request arrive in the order the work happened:
 |---|---|---|
 | `request` | `request`, `text` | the message was accepted as its own request |
 | `text` | `request`, `text` | a piece of the assistant's answer |
-| `step` | `request`, `action`, `target`, `ok`, `detail` | one step the agent took, what it acted on and whether it succeeded; `detail` carries the reason when it did not |
-| `outcome` | `request`, `outcome`, `kind`, `reason` | the single terminal event of the request: `completed`, `failed` or `interrupted` |
+| `step` | `request`, `step`, `action`, `target`, `state`, `ok`, `detail` | one action of the agent: `state` is `running` when it begins and `completed` or `failed` when it finishes; `ok` and `detail` follow the finish |
+| `proposal` | `proposal`, `request`, `files`, `status` | the file changes the request intends to make, each named with its nature and its added and removed lines |
+| `decision` | `proposal`, `request`, `decision`, `ok`, `text`, `files` | what a decision did, with every file of the proposal as it actually is |
+| `outcome` | `request`, `outcome`, `kind`, `reason`, `proposal` | the single terminal event of the request: `completed`, `failed`, `interrupted` or `awaiting_confirmation` |
 
-A caller sees the answer in pieces while the request runs and every step as it
-happens, and each request ends with exactly one outcome, which is the last
-thing that request produces. The pieces of one answer, in arrival order,
-reproduce that answer exactly.
+A caller sees the answer in pieces while the request runs and every action as it
+begins and as it ends, and each request ends with exactly one outcome, which is
+the last thing that request produces. The pieces of one answer, in arrival
+order, reproduce that answer exactly.
 
 `interrupt` stops the running request: the work it already produced stays in
 the stream, its outcome is `interrupted` rather than `completed` or `failed`,
@@ -103,4 +106,7 @@ state between calls. The session key defaults to `local` (the console chat id
 0) and is switched with `--session`. `forgel session <project>` and
 `forgel use <project>` set it, `forgel session` reads it back,
 `forgel projects` marks the selected one, and `forgel history` returns the
-recent conversation of the session.
+recent conversation of the session in order: the person's messages, the
+answers, the actions reported while an answer was produced with their outcome,
+and the outcomes of the decisions taken on proposed changes. An answer that was
+interrupted carries `"interrupted": true`.
