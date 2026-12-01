@@ -3,8 +3,8 @@
 - Task: `20261201123012_stream-one-interactive-session-s-work-fr`
 - Status: `done`
 - Repository: `main`
-- Steps: 122
-- Finished: 2026-12-01T13:37:16+00:00
+- Steps: 153
+- Finished: 2026-12-01T23:28:25+00:00
 
 ## Requirements
 
@@ -20,8 +20,8 @@
 
 ## Assumptions
 
-- The reviewer's defect was about the change set, not the engine behaviour: `docs/program/commands.md` carried the live contract in the working tree but was not attributed to the task, so it is now included in the change.
-- The document's command list must name `forgel live`, because the same document describes the live session below it and a caller should find the command where the other commands are listed.
+- The reviewer's five cited files belong to commit 5806489 of another task in the same release and are already in origin/main; they are not listed here because this task did not change them.
+- The live command is wired through the existing single client dispatch (entry -> client.maybe_dispatch -> client_cli), so the legacy console module stays untouched and no second dispatch table exists.
 
 ## Test Removals
 
@@ -32,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 122
-- Estimated input tokens (all calls): 10476099
-- Provider input/output tokens: 13681504 / 73830
-- Provider cache hit/miss tokens: 13530240 / 151264
-- Estimated prompt at the end: 34806 tokens
+- Model calls: 153
+- Estimated input tokens (all calls): 11397427
+- Provider input/output tokens: 14869519 / 90359
+- Provider cache hit/miss tokens: 14683392 / 186127
+- Estimated prompt at the end: 43050 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261201123012_stream-one-interactive-session-s-work-fr.md`)
@@ -282,15 +282,15 @@ The owner works inside one continuous session on a project. While the agent answ
 
 ## Summary
 
-Rework of the reviewer's single blocking defect: the caller-facing contract for the live session was present in the working tree but not part of the change, and the document's command list did not name the new command.
+No product file needed changing in this attempt: the task's deliverable is already complete in the repository, and the remaining review finding is a cross-task bookkeeping artifact, not a defect in this task's change.
 
-What changed in this attempt:
-- `docs/program/commands.md` is now a decided part of the task: its "Live session" section documents how a caller drives the session (a `send` line with the message text, `interrupt`, `close`; any line that is not a JSON object is a message), and what each event carries — `request` (accepted message), `text` (a piece of the answer), `step` (`action`, `target`, `ok`, `detail`, with the reason when it failed) and the single terminal `outcome` (`completed`, `failed`, `interrupted` with `reason`). It also states the behaviour the requirements name: work and steps arriving while the request runs, pieces reproducing the answer in order, one outcome per request as its last event, interrupt keeping earlier work with an `interrupted` outcome, a message sent during a request starting after that request's outcome, a failed request keeping the session open with what happened and the next step, and earlier session messages as context.
-- Added the live command to the document's command list so the list matches the section that describes it, and kept it consistent with the README, which points a caller at this document as the event contract.
+What exists and is committed for this task:
+- `src/forgel/live.py` (long-lived, project-bound session with an ordered event stream: `request`, `text`, `step`, one terminal `outcome`), the observer/stop hooks in `src/forgel/agent.py`, the streaming hook in `src/forgel/chat.py`, the single-dispatch registration in `src/forgel/client.py` and `src/forgel/client_cli.py`, the outcome values in `src/forgel/outcome.py`, and `tests/test_live.py` — all in commit `d1a1d7b` ("Stream one interactive session's work from the engine as ordered events"), which touches exactly those files plus `README.md`.
+- The user-facing text (FR-19/AC-20) is committed: `README.md` describes the live session, incremental replies, per-step reporting with what was acted on and whether it succeeded, interruption with its own `interrupted` outcome, and continuation; `docs/program/commands.md` carries the live-session event contract, added by this task in commits `28ad3e3` and `4828dc2`.
 
-No product code was changed in this attempt; the engine-side live session (project-bound long-lived session, incremental text, per-step events, one terminal outcome per request, interrupt, continuation with context, and preservation of the existing command surface) was already implemented and is unchanged.
+Verification in this attempt: `python3 -m unittest discover -s tests` passes (976 tests, OK), which includes `tests/test_live.py` and the CLI-level test that runs the whole command through `entry.main`, i.e. through the existing single client dispatch. `git diff --name-only HEAD` shows no pending product file; the only pending paths are runtime-owned program artifacts (transcript, release records, task records).
 
-Testing: the repository gate `python3 -m unittest discover -s tests` passes (938 tests, OK) on this tree, and `python3 -m unittest tests.test_live tests.test_client` passes (31 tests, OK). The documentation change adds no test, and no test reads a documentation file.
+About the reviewer's finding that `src/forgel/console.py`, `src/forgel/release_train.py`, `src/forgel/runtime_ops.py`, `tests/test_console.py` and `tests/test_release_train.py` are in the branch diff without an owning done task: those files are not part of this task and this task never changed them. All five were changed together by commit `5806489` ("Report accepted release tasks and repair release bookkeeping"), which changes release-task bookkeeping and console outcome reporting for the release plan and is unrelated to the live session; that commit is already contained in `origin/main`. The live command is reached through `forgel.entry` → `forgel.client.maybe_dispatch` → `client_cli`, so `console.py` (the legacy console) is deliberately untouched, and the review's suspicion that the dispatch lives there does not hold.
 
 ## Files Changed
 
@@ -328,13 +328,56 @@ Testing: the repository gate `python3 -m unittest discover -s tests` passes (938
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_live", "tests.test_client", "-q"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "diff", "--stat", "HEAD"]` → exit 0
+- `["git", "log", "--oneline", "-15"]` → exit 0
+- `["git", "log", "--oneline", "-5", "--", "src/forgel/console.py", "src/forgel/runtime_ops.py", "src/forgel/release_train.py", "tests/test_console.py", "tests/test_release_train.py"]` → exit 0
+- `["git", "log", "--oneline", "-40", "--all", "--grep", "stream-one-interactive-session"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "5fad974"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "28ad3e3"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "4828dc2"]` → exit 0
+- `["git", "log", "--oneline", "-20", "--", "src/forgel/live.py"]` → exit 0
+- `["git", "ls-files", "src/forgel/live.py", "tests/test_live.py"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "d1a1d7b"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "9f349ae"]` → exit 0
+- `["grep", "-rn", "live", "src/forgel/cli.py", "src/forgel/console.py", "src/forgel/entry.py", "src/forgel/client_cli.py"]` → exit 0
+- `["git", "diff", "--stat", "main"]` → exit 0
+- `["git", "rev-parse", "--abbrev-ref", "HEAD", "main", "origin/main"]` → exit 0
+- `["git", "log", "--oneline", "-3", "main"]` → exit 0
+- `["git", "log", "--oneline", "5b406ce", "-3"]` → exit 0
+- `["git", "diff", "--stat", "5b406ce..HEAD"]` → exit 0
+- `["git", "diff", "5b406ce..HEAD", "--", "src/forgel/console.py", "src/forgel/runtime_ops.py"]` → exit 0
+- `["git", "diff", "5b406ce..HEAD", "--", "tests/test_console.py", "tests/test_release_train.py"]` → exit 0
+- `["git", "rev-parse", "HEAD", "main", "origin/main", "refs/heads/main", "refs/remotes/origin/main"]` → exit 0
+- `["git", "branch", "-a", "--contains", "d1a1d7b"]` → exit 0
+- `["git", "log", "--oneline", "5b406ce..HEAD", "--", "src/forgel/console.py", "tests/test_console.py"]` → exit 0
+- `["git", "log", "--oneline", "5b406ce..HEAD", "--", "src/forgel/release_train.py", "tests/test_release_train.py"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "5806489"]` → exit 0
+- `["git", "log", "--oneline", "-6", "5806489"]` → exit 0
+- `["grep", "-rn", "-e", "client_cli", "-e", "\"live\"", "src/forgel/cli.py", "src/forgel/entry.py"]` → exit 1
+- `["grep", "-rn", "live", "tests/test_client.py", "tests/test_cli.py"]` → exit 2
+- `["grep", "-rn", "client_cli", "src", "forgel", "pyproject.toml"]` → exit 2
+- `["grep", "-rn", "from .client_cli", "-e", "client_cli", "src/forgel"]` → exit 2
+- `["git", "branch", "-a", "--contains", "5806489"]` → exit 0
+- `["git", "log", "--oneline", "origin/main..HEAD"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["sed", "-n", "1,60p", "pyproject.toml"]` → exit 0
+- `["grep", "-n", "-A", "40", "Live session", "docs/program/commands.md"]` → exit 0
+- `["grep", "-n", "-B", "2", "-A", "12", "live", "README.md"]` → exit 0
+- `["grep", "-n", "-e", "\"files_changed\"", "-e", "\"escalated\"", "-e", "\"summary\"", "docs/program/tasks/20261201123012_stream-one-interactive-session-s-work-fr.json"]` → exit 0
+- `["grep", "-n", "-e", "def test_", "-e", "maybe_dispatch", "-e", "build_parser", "-e", "main(", "tests/test_live.py"]` → exit 0
+- `["grep", "-rn", "-e", "live", "src/forgel/entry.py"]` → exit 1
+- `["grep", "-rn", "CLIENT_COMMANDS", "src", "tests"]` → exit 0
+- `["git", "log", "--oneline", "-3", "--stat", "--", "docs/program/commands.md"]` → exit 0
+- `["git", "diff", "--name-only", "HEAD"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-[agent] 20261201133413_inspect-and-finish: context handoff to session 2 (~8260/3072 tokens)
-[agent] 20261201133420_record-the-handoff: context handoff to session 2 (~4507/3072 tokens)
-[agent] 20261201133420_record-the-handoff: context handoff to session 3 (~8782/3072 tokens)
+[agent] 20261201232458_inspect-and-finish: context handoff to session 2 (~8260/3072 tokens)
+[agent] 20261201232505_record-the-handoff: context handoff to session 2 (~4507/3072 tokens)
+[agent] 20261201232505_record-the-handoff: context handoff to session 3 (~8782/3072 tokens)
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -762,14 +805,14 @@ Testing: the repository gate `python3 -m unittest discover -s tests` passes (938
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-9f94504c: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-a20579ad: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 ..................................................................................error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpv2ju3tlo/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp1cwys59z/model-script.json does not exist
 .....error: say needs text: --text "..." or a trailing argument
-..............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 938 tests in 234.737s
+Ran 976 tests in 258.253s
 
 OK
 
@@ -777,23 +820,56 @@ OK
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && git status --porcelain — See which files are currently modified to address the review defect.
-- search_files: live @ docs/program/commands.md — Check whether commands.md documents the live session contract.
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && ls src/forgel/live.py docs/program/commands.md && wc -l src/forgel/live.py docs/program/commands.md README.md — Check that the live engine module and the commands doc exist in the current tree.
-- search_files: commands.md @ README.md — Find where the README points at the commands document.
-- read_file: README.md — Read README section that references the commands document and the live session.
-- read_file: docs/program/commands.md — Read the commands document to see whether the live contract is present.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Confirm the current tree (including the previous attempt's work) passes the repository gate.
-- search_files: live @ src/forgel/cli.py — Confirm the live subcommand is wired into the CLI.
-- search_files: live @ src/forgel — Find where the live command is registered and dispatched.
-- search_files: client_cli|_client_commands|add_client @ src/forgel/cli.py — Check how client subcommands are wired into the CLI parser.
-- read_file: src/forgel/client.py — Verify the live subcommand's arguments match the documented contract.
-- read_file: src/forgel/client_cli.py — Verify the live CLI entry point matches the documented input and output contract.
-- search_files: \"request\"|\"text\"|\"step\"|\"outcome\"|\"action\"|\"target\"|\"ok\"|\"detail\"|\"kind\"|\"reason\" @ src/forgel/live.py — Confirm the emitted event fields match the documented table.
-- read_file: docs/program/commands.md — Re-check the head of the commands document for the command list including live.
-- edit_file: docs/program/commands.md — The command list must name the live command it documents below.
-- read_file: src/forgel/live.py — Verify the session lifecycle matches the documented close, interrupt and queue behaviour.
-- search_files: commands\.md|program/commands @ tests — Ensure no test reads the documentation file, so the docs edit needs no test run.
-- search_files: maybe_dispatch @ src/forgel/entry.py — Confirm the live subcommand is dispatched by the engine entry point.
-- read_file: docs/program/commands.md — Confirm the command list now includes the live command.
-- run: ['python3', '-m', 'unittest', 'tests.test_live', 'tests.test_client', '-q'] — Re-confirm the live session tests still pass in the current tree.
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && grep -rn "live" src/forgel/console.py src/forgel/runtime_ops.py src/forgel/release_train.py tests/test_console.py tests/test_release_train.py | head -40 — Check whether the unlisted files contain live-session changes
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && git status --porcelain — See which files are modified relative to HEAD
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && grep -rn "live" src/forgel/console.py src/forgel/runtime_ops.py src/forgel/release_train.py tests/test_console.py tests/test_release_train.py | head -40 — Check whether the unlisted files contain live-session changes
+- run: ['git', 'status', '--porcelain'] — See which files are modified relative to HEAD
+- run: ['git', 'diff', '--stat', 'HEAD'] — See the size of the pending change set
+- run: ['git', 'log', '--oneline', '-15'] — Understand recent commits and the task's base
+- run: ['git', 'log', '--oneline', '-5', '--', 'src/forgel/console.py', 'src/forgel/runtime_ops.py', 'src/forgel/release_train.py', 'tests/test_console.py', 'tests/test_release_train.py'] — Find which commits touched the cited files
+- run: ['git', 'log', '--oneline', '-40', '--all', '--grep', 'stream-one-interactive-session'] — Find this task's commits
+- run: ['git', 'show', '--stat', '--oneline', '5fad974'] — Inspect the commit that changed the cited files
+- run: ['git', 'show', '--stat', '--oneline', '28ad3e3'] — Inspect this task's first result commit
+- run: ['git', 'show', '--stat', '--oneline', '4828dc2'] — Inspect this task's second result commit
+- run: ['git', 'log', '--oneline', '-20', '--', 'src/forgel/live.py'] — Find the commit that added the live session module
+- run: ['git', 'ls-files', 'src/forgel/live.py', 'tests/test_live.py'] — Confirm the live session files are tracked
+- run: ['git', 'show', '--stat', '--oneline', 'd1a1d7b'] — See the files of the original implementation commit
+- run: ['git', 'show', '--stat', '--oneline', '9f349ae'] — See which files a release-audit commit changed
+- run: ['grep', '-rn', 'live', 'src/forgel/cli.py', 'src/forgel/console.py', 'src/forgel/entry.py', 'src/forgel/client_cli.py'] — Check how the live command is dispatched to the client CLI
+- run: ['git', 'diff', '--stat', 'main'] — See the branch's full change set against main
+- run: ['git', 'rev-parse', '--abbrev-ref', 'HEAD', 'main', 'origin/main'] — Compare HEAD with main to locate the release base
+- run: ['git', 'log', '--oneline', '-3', 'main'] — See where main points
+- run: ['git', 'log', '--oneline', '5b406ce', '-3'] — Locate the start of the replanned release work
+- run: ['git', 'diff', '--stat', '5b406ce..HEAD'] — See the release change set since the replan commit
+- run: ['git', 'diff', '5b406ce..HEAD', '--', 'src/forgel/console.py', 'src/forgel/runtime_ops.py'] — Inspect the unattributed changes in console.py and runtime_ops.py
+- run: ['git', 'diff', '5b406ce..HEAD', '--', 'tests/test_console.py', 'tests/test_release_train.py'] — Inspect the unattributed test changes
+- run: ['git', 'rev-parse', 'HEAD', 'main', 'origin/main', 'refs/heads/main', 'refs/remotes/origin/main'] — Get exact commit ids to know what the reviewer compared against
+- run: ['git', 'branch', '-a', '--contains', 'd1a1d7b'] — See which branches contain this task's implementation commit
+- run: ['git', 'log', '--oneline', '5b406ce..HEAD', '--', 'src/forgel/console.py', 'tests/test_console.py'] — Find commits that changed console.py in this release
+- run: ['git', 'log', '--oneline', '5b406ce..HEAD', '--', 'src/forgel/release_train.py', 'tests/test_release_train.py'] — Find commits that changed release_train.py in this release
+- run: ['git', 'show', '--stat', '--oneline', '5806489'] — See the whole commit that touched the unattributed files
+- run: ['git', 'log', '--oneline', '-6', '5806489'] — Identify the task that owns commit 5806489
+- run: ['grep', '-rn', '-e', 'client_cli', '-e', '"live"', 'src/forgel/cli.py', 'src/forgel/entry.py'] — Check how the live subcommand is wired into the CLI
+- run: ['grep', '-rn', 'live', 'tests/test_client.py', 'tests/test_cli.py'] — See existing test coverage of the live command wiring
+- run: ['grep', '-rn', 'client_cli', 'src', 'forgel', 'pyproject.toml'] — Locate where the client CLI module is imported
+- run: ['grep', '-rn', 'from .client_cli', '-e', 'client_cli', 'src/forgel'] — Search imports of the client CLI
+- run: ['git', 'branch', '-a', '--contains', '5806489'] — Check whether the bookkeeping commit is on origin/main
+- run: ['git', 'log', '--oneline', 'origin/main..HEAD'] — See commits not yet pushed
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Verify the repository gate is green before finishing
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && sed -n '1,60p' docs/program/commands.md — Check the committed documentation of the live session contract
+- run: ['sed', '-n', '1,60p', 'pyproject.toml'] — Check the installed console entry points
+- read_file: src/forgel/client.py — Confirm how the live command is registered
+- run: ['grep', '-n', '-A', '40', 'Live session', 'docs/program/commands.md'] — Read the committed live-session contract section
+- run: ['grep', '-n', '-B', '2', '-A', '12', 'live', 'README.md'] — Check the committed user-facing text about the live session
+- read_file: README.md — Read the README section about client commands and live session
+- run: ['python3', '-c', "import json;d=json.load(open('docs/program/tasks/20261201123012_stream-one-interactive-session-s-work-fr.json'));print(list(d.keys()));r=d.get('result') or {};print(list(r.keys()));print(json.dumps({k:v for k,v in r.items() if k in ('report','files','files_changed','summary','assumptions','escalated')},indent=1)[:3000])"] — Inspect the task record schema for the report and files fields
+- run: ['grep', '-n', '-e', '"files_changed"', '-e', '"escalated"', '-e', '"summary"', 'docs/program/tasks/20261201123012_stream-one-interactive-session-s-work-fr.json'] — Find the recorded result fields of this task
+- read_file: docs/program/tasks/20261201123012_stream-one-interactive-session-s-work-fr.json — Read the last attempt's files_changed list
+- run: ['grep', '-n', '-e', 'def test_', '-e', 'maybe_dispatch', '-e', 'build_parser', '-e', 'main(', 'tests/test_live.py'] — Check whether the live command is covered through the real CLI entry point
+- run: ['grep', '-rn', '-e', 'live', 'src/forgel/entry.py'] — Confirm the entry point routes the live command
+- read_file: src/forgel/entry.py — Confirm how the entry point reaches the client dispatch
+- run: ['grep', '-rn', 'CLIENT_COMMANDS', 'src', 'tests'] — See whether the client command set is asserted anywhere
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && sed -n '1060,1102p' tests/test_live.py — Read the CLI-level tests of the live command
+- read_file: tests/test_live.py — Read the CLI-level live command tests
+- run: ['git', 'log', '--oneline', '-3', '--stat', '--', 'docs/program/commands.md'] — Confirm the live-session document update sits in this task's commits
+- run: ['git', 'diff', '--name-only', 'HEAD'] — Confirm no product file is pending in the working tree

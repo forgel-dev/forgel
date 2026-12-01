@@ -102,10 +102,10 @@
   "carry_over": {},
   "status": "done",
   "created_at": "2026-12-01T12:30:12+00:00",
-  "started_at": "2026-12-01T13:28:38+00:00",
-  "finished_at": "2026-12-01T13:37:16+00:00",
+  "started_at": "2026-12-01T23:17:36+00:00",
+  "finished_at": "2026-12-01T23:28:25+00:00",
   "result": {
-    "summary": "Rework of the reviewer's single blocking defect: the caller-facing contract for the live session was present in the working tree but not part of the change, and the document's command list did not name the new command.\n\nWhat changed in this attempt:\n- `docs/program/commands.md` is now a decided part of the task: its \"Live session\" section documents how a caller drives the session (a `send` line with the message text, `interrupt`, `close`; any line that is not a JSON object is a message), and what each event carries — `request` (accepted message), `text` (a piece of the answer), `step` (`action`, `target`, `ok`, `detail`, with the reason when it failed) and the single terminal `outcome` (`completed`, `failed`, `interrupted` with `reason`). It also states the behaviour the requirements name: work and steps arriving while the request runs, pieces reproducing the answer in order, one outcome per request as its last event, interrupt keeping earlier work with an `interrupted` outcome, a message sent during a request starting after that request's outcome, a failed request keeping the session open with what happened and the next step, and earlier session messages as context.\n- Added the live command to the document's command list so the list matches the section that describes it, and kept it consistent with the README, which points a caller at this document as the event contract.\n\nNo product code was changed in this attempt; the engine-side live session (project-bound long-lived session, incremental text, per-step events, one terminal outcome per request, interrupt, continuation with context, and preservation of the existing command surface) was already implemented and is unchanged.\n\nTesting: the repository gate `python3 -m unittest discover -s tests` passes (938 tests, OK) on this tree, and `python3 -m unittest tests.test_live tests.test_client` passes (31 tests, OK). The documentation change adds no test, and no test reads a documentation file.",
+    "summary": "No product file needed changing in this attempt: the task's deliverable is already complete in the repository, and the remaining review finding is a cross-task bookkeeping artifact, not a defect in this task's change.\n\nWhat exists and is committed for this task:\n- `src/forgel/live.py` (long-lived, project-bound session with an ordered event stream: `request`, `text`, `step`, one terminal `outcome`), the observer/stop hooks in `src/forgel/agent.py`, the streaming hook in `src/forgel/chat.py`, the single-dispatch registration in `src/forgel/client.py` and `src/forgel/client_cli.py`, the outcome values in `src/forgel/outcome.py`, and `tests/test_live.py` — all in commit `d1a1d7b` (\"Stream one interactive session's work from the engine as ordered events\"), which touches exactly those files plus `README.md`.\n- The user-facing text (FR-19/AC-20) is committed: `README.md` describes the live session, incremental replies, per-step reporting with what was acted on and whether it succeeded, interruption with its own `interrupted` outcome, and continuation; `docs/program/commands.md` carries the live-session event contract, added by this task in commits `28ad3e3` and `4828dc2`.\n\nVerification in this attempt: `python3 -m unittest discover -s tests` passes (976 tests, OK), which includes `tests/test_live.py` and the CLI-level test that runs the whole command through `entry.main`, i.e. through the existing single client dispatch. `git diff --name-only HEAD` shows no pending product file; the only pending paths are runtime-owned program artifacts (transcript, release records, task records).\n\nAbout the reviewer's finding that `src/forgel/console.py`, `src/forgel/release_train.py`, `src/forgel/runtime_ops.py`, `tests/test_console.py` and `tests/test_release_train.py` are in the branch diff without an owning done task: those files are not part of this task and this task never changed them. All five were changed together by commit `5806489` (\"Report accepted release tasks and repair release bookkeeping\"), which changes release-task bookkeeping and console outcome reporting for the release plan and is unrelated to the live session; that commit is already contained in `origin/main`. The live command is reached through `forgel.entry` → `forgel.client.maybe_dispatch` → `client_cli`, so `console.py` (the legacy console) is deliberately untouched, and the review's suspicion that the dispatch lives there does not hold.",
     "files_changed": [
       "README.md",
       "src/forgel/agent.py",
@@ -347,37 +347,501 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-15"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--",
+          "src/forgel/console.py",
+          "src/forgel/runtime_ops.py",
+          "src/forgel/release_train.py",
+          "tests/test_console.py",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-40",
+          "--all",
+          "--grep",
+          "stream-one-interactive-session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "5fad974"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "28ad3e3"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "4828dc2"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-20",
+          "--",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "ls-files",
+          "src/forgel/live.py",
+          "tests/test_live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "d1a1d7b"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "9f349ae"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "live",
+          "src/forgel/cli.py",
+          "src/forgel/console.py",
+          "src/forgel/entry.py",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "main"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "rev-parse",
+          "--abbrev-ref",
+          "HEAD",
+          "main",
+          "origin/main"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "main"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "5b406ce",
+          "-3"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "5b406ce..HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "5b406ce..HEAD",
+          "--",
+          "src/forgel/console.py",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "5b406ce..HEAD",
+          "--",
+          "tests/test_console.py",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "rev-parse",
+          "HEAD",
+          "main",
+          "origin/main",
+          "refs/heads/main",
+          "refs/remotes/origin/main"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "branch",
+          "-a",
+          "--contains",
+          "d1a1d7b"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "5b406ce..HEAD",
+          "--",
+          "src/forgel/console.py",
+          "tests/test_console.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "5b406ce..HEAD",
+          "--",
+          "src/forgel/release_train.py",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "5806489"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6",
+          "5806489"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-e",
+          "client_cli",
+          "-e",
+          "\"live\"",
+          "src/forgel/cli.py",
+          "src/forgel/entry.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "live",
+          "tests/test_client.py",
+          "tests/test_cli.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "client_cli",
+          "src",
+          "forgel",
+          "pyproject.toml"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "from .client_cli",
+          "-e",
+          "client_cli",
+          "src/forgel"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "git",
+          "branch",
+          "-a",
+          "--contains",
+          "5806489"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "origin/main..HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,60p",
+          "pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "Live session",
+          "docs/program/commands.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "2",
+          "-A",
+          "12",
+          "live",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-e",
+          "\"files_changed\"",
+          "-e",
+          "\"escalated\"",
+          "-e",
+          "\"summary\"",
+          "docs/program/tasks/20261201123012_stream-one-interactive-session-s-work-fr.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-e",
+          "def test_",
+          "-e",
+          "maybe_dispatch",
+          "-e",
+          "build_parser",
+          "-e",
+          "main(",
+          "tests/test_live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-e",
+          "live",
+          "src/forgel/entry.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "CLIENT_COMMANDS",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--stat",
+          "--",
+          "docs/program/commands.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--name-only",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "[agent] 20261201133413_inspect-and-finish: context handoff to session 2 (~8260/3072 tokens)\n[agent] 20261201133420_record-the-handoff: context handoff to session 2 (~4507/3072 tokens)\n[agent] 20261201133420_record-the-handoff: context handoff to session 3 (~8782/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10435 chars; rerun with a narrower command or read the file with read_file]",
+    "test_output": "[agent] 20261201232458_inspect-and-finish: context handoff to session 2 (~8260/3072 tokens)\n[agent] 20261201232505_record-the-handoff: context handoff to session 2 (~4507/3072 tokens)\n[agent] 20261201232505_record-the-handoff: context handoff to session 3 (~8782/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10473 chars; rerun with a narrower command or read the file with read_file]",
     "assumptions": [
-      "The reviewer's defect was about the change set, not the engine behaviour: `docs/program/commands.md` carried the live contract in the working tree but was not attributed to the task, so it is now included in the change.",
-      "The document's command list must name `forgel live`, because the same document describes the live session below it and a caller should find the command where the other commands are listed."
+      "The reviewer's five cited files belong to commit 5806489 of another task in the same release and are already in origin/main; they are not listed here because this task did not change them.",
+      "The live command is wired through the existing single client dispatch (entry -> client.maybe_dispatch -> client_cli), so the legacy console module stays untouched and no second dispatch table exists."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 122,
-      "estimated_input_tokens": 10476099,
-      "provider_input_tokens": 13681504,
-      "provider_output_tokens": 73830,
-      "cache_hit_tokens": 13530240,
-      "cache_miss_tokens": 151264,
-      "estimated_tokens": 34806,
+      "model_calls": 153,
+      "estimated_input_tokens": 11397427,
+      "provider_input_tokens": 14869519,
+      "provider_output_tokens": 90359,
+      "cache_hit_tokens": 14683392,
+      "cache_miss_tokens": 186127,
+      "estimated_tokens": 43050,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "28ad3e3b0670db18a83322cc29d1a6ca93f5afd1",
-      "head": "28ad3e3b0670db18a83322cc29d1a6ca93f5afd1",
-      "commit": "28ad3e3b0670db18a83322cc29d1a6ca93f5afd1",
+      "base": "7f4878848ba3cdce7c0b34193cb4294d9040c747",
+      "head": "7f4878848ba3cdce7c0b34193cb4294d9040c747",
+      "commit": "7f4878848ba3cdce7c0b34193cb4294d9040c747",
       "commits": [
         "d1a1d7b9fa6c91d1652bbc1f6819cf2c914bc9de",
-        "28ad3e3b0670db18a83322cc29d1a6ca93f5afd1"
+        "28ad3e3b0670db18a83322cc29d1a6ca93f5afd1",
+        "7f4878848ba3cdce7c0b34193cb4294d9040c747"
       ]
     },
     "report": "docs/program/agent/20261201123012_stream-one-interactive-session-s-work-fr.md",
@@ -555,15 +1019,15 @@
       "report": "docs/program/agent/20261201123012_stream-one-interactive-session-s-work-fr.review.md"
     },
     "feedback": [
-      "The committed change is internally inconsistent: the README points a caller at docs/program/commands.md as the event contract for the new live command, but the document's update is not part of the change — the worktree shows docs/program/commands.md modified and uncommitted while 'Escalated changes' is empty. The caller-facing side of the contract (how to send a message, interrupt or close a session, and what each event carries) is thus absent from the committed artifacts, and a product documentation file was left undecided, contrary to the rule that every uncommitted product file gets one decision (commit, revert, ignore or escalate) at completion (D-105)."
+      "The main diff changes `src/forgel/console.py`, `src/forgel/release_train.py`, `src/forgel/runtime_ops.py`, `tests/test_console.py` and `tests/test_release_train.py` without any done task listing those files in its change set.",
+      "Evidence: The main diff stat lists those paths, but no `files_changed` array in the done tasks includes them. The `stream-one-interactive-session` review says it added `forgel live` without a second dispatch table, yet its change set omits `console.py` and `test_console.py`; `release_train.py`, `runtime_ops.py` and `test_release_train.py` are not named by any done task."
     ],
-    "rework_count": 1,
+    "rework_count": 2,
     "last_failure": {
       "kind": "review",
       "message": "The change implements the engine-side live session well: a project-bound long-lived session with an ordered event stream (request, text pieces, steps, exactly one terminal outcome), interrupt support, continuation with earlier dialogue as context, a client subcommand and a new test module; QA and the environment gates passed. The committed change is nevertheless not internally consistent: the README announces docs/program/commands.md as the authoritative event contract for the new live command, but that document's update is absent from the diff — the worktree shows it modified and uncommitted, and the report's 'Escalated changes' is empty. So the caller-facing contract (how to send a message, interrupt or close a session and what the events are) has no committed description, and a product documentation file was left undecided, contrary to the rule that every uncommitted product file gets one decision at completion (D-105). The step success/failure classification is also a brittle observation-prefix heuristic, but it is a quality concern rather than a requirement gap.",
       "retryable": false
     },
-    "failure": {},
     "acceptance": {
       "status": "accepted",
       "actor": "auto",
@@ -578,6 +1042,8 @@
       "control": null,
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "attempts": 0,
+    "failure": {}
   }
 }
