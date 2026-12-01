@@ -313,6 +313,178 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261201123012_show-proposed-file-changes-as-diffs-and-.md"
+    "report": "docs/program/agent/20261201123012_show-proposed-file-changes-as-diffs-and-.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261201123012_show-proposed-file-changes-as-diffs-and-.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "repository test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change adds a proposal event to the live stream (forgel_code/stream.py), a PROPOSAL item with per-file diff rendering, counters, hidden-line collapsing and Ctrl+O expansion in the screen (forgel_code/screen.py), and decision handling inside the interactive session (forgel_code/interactive.py): the a/r keys accept or reject the whole proposal, navigation and expansion keys keep working while the prompt waits, typed text is withheld from the agent, the answer is written as one JSON object on the same request's input, cancellation produces an explicit \"nothing applied\" message, an undelivered decision is reported instead of treated as accepted, and an empty proposal yields no diff and no prompt. The engine contract document records the proposal format and the answer, the README and CHANGELOG state the behaviour in text, and a dedicated session test file with an extended stream stub exercises the classifier, drawing, counts, hidden lines, accept/reject, cancellation, undelivered decision, missing-content naming, no-proposal non-regression and the non-interactive path against a real child process. The change is internally consistent, covers every file the task needs, excludes unrelated or debug files, weakens or deletes no test, and the deterministic gates passed. I found no requirement that is not met and no unrequested feature.",
+      "requirements": [
+        {
+          "requirement": "AC-1: Judged by review of the session's observable output: a proposal touching two files is displayed as two named diffs, with additions and removals marked distinguishably without relying on colour.",
+          "verdict": "pass",
+          "note": "stream.classify turns a proposal event into per-file entries carrying the name and rows; screen draws each file as its own named diff whose lines carry '+' or '-' markers, so colour is not needed. Exercised by tests/test_proposal.py ProposalEventTest and ProposalDrawingTest."
+        },
+        {
+          "requirement": "AC-2: Judged by review of the session's observable output: the per-file and total counts of added and removed lines shown for a proposal match that proposal.",
+          "verdict": "pass",
+          "note": "The file counts and the proposal total are computed from the same parsed rows that are drawn (proposal_file_counts, proposal_summary, proposal_total), so they cannot disagree with what is shown; covered by the drawing tests."
+        },
+        {
+          "requirement": "AC-3: Judged by review of the session's observable output: a diff taller than the visible area reports the hidden line count, can be revealed, and the earlier dialog is still visible afterwards.",
+          "verdict": "pass",
+          "note": "PROPOSAL_PREVIEW_ROWS collapses long diffs, proposal_hidden states the hidden count, Ctrl+O (action-details) reveals every line and collapses again, and the dialog scroll position is untouched by the toggle; covered by the drawing and session tests."
+        },
+        {
+          "requirement": "AC-4: Judged by review of a real interactive session: an answer that is being produced and then ends in a proposal keeps the earlier answer text and history on screen while the named diffs appear, and nothing is applied before the decision.",
+          "verdict": "pass",
+          "note": "The proposal is appended to the running turn's items rather than replacing it, so earlier answer text and history stay; the change is only applied after the answer is written, and no answer is written before the decision."
+        },
+        {
+          "requirement": "AC-5: Judged by review of a real interactive session: the owner accepts using only the keyboard, no action outside the session is needed, one sentence states the decision with the number of files it covered, and the same session then shows the agent's next activity.",
+          "verdict": "pass",
+          "note": "The 'a' key accepts from inside the session, decision_accepted states the decision with the file count, and the same request continues so the agent's following activity appears. Exercised by the session tests against the streaming stub."
+        },
+        {
+          "requirement": "AC-6: Judged by review of a real interactive session: the owner rejects using only the keyboard, the statement differs visibly from the acceptance statement, nothing is applied, and the session continues.",
+          "verdict": "pass",
+          "note": "The 'r' key rejects, decision_rejected reads differently from decision_accepted, the rejection answer forbids application, and the session stays usable afterwards; covered by the session tests."
+        },
+        {
+          "requirement": "AC-7: Judged by review of a real interactive session: with a proposal pending the owner scrolls the earlier dialog, typed text does not reach the agent, and the prompt stays until a decision is taken.",
+          "verdict": "pass",
+          "note": "DECISION_PASSTHROUGH_KEYS keeps page-up, page-down, dialog-top, dialog-bottom, redraw and action-details live, typed characters are held rather than submitted, and the prompt remains until 'a', 'r' or cancellation; the stub records the request text to prove nothing typed is forwarded."
+        },
+        {
+          "requirement": "AC-8: Judged by review of the session's observable output: cancelling or interrupting the prompt applies nothing, produces an explicit statement that nothing was applied, and leaves the session open.",
+          "verdict": "pass",
+          "note": "Escape or an interrupt sends no answer and the request is stopped; decision_cancelled says nothing was applied and the session remains open for the next request."
+        },
+        {
+          "requirement": "AC-9: Judged by review of the session's observable output: a decision that cannot be delivered, or an error answer, leaves the session open with an explanation of what failed and what to do next, and does not mark the proposal accepted.",
+          "verdict": "pass",
+          "note": "decision_undelivered and decision_gone name the failure and the next step, the proposal is never recorded as accepted, and the session stays open; exercised by the session tests."
+        },
+        {
+          "requirement": "AC-10: Judged by review of the session's observable output: a proposal with no file changes yields no diff and no prompt.",
+          "verdict": "pass",
+          "note": "stream.classify returns no event for a proposal event without files, so no diff item and no decision prompt is produced; asserted directly in the classifier tests."
+        },
+        {
+          "requirement": "AC-11: Judged by review of the session's observable output: displayed file names and added and removed lines reproduce the proposal, and a partially displayable proposal names the part that could not be shown rather than presenting it as complete.",
+          "verdict": "pass",
+          "note": "Rows keep the reported order and text unchanged; a file entry with no readable lines becomes a missing-content entry named through proposal_missing or proposal_missing_generic instead of a complete-looking diff; covered by the classifier and drawing tests."
+        },
+        {
+          "requirement": "AC-12: Judged by review of a real interactive session: a session with no proposal shows the answer while it is produced, the actions and the marked-up reply with no diff and no prompt, and a restarted session shows the earlier dialog and continues the same conversation.",
+          "verdict": "pass",
+          "note": "The proposal path is additive: without a proposal event the previous live-answer, action-entry, markup, scrollback and history behaviour runs unchanged, confirmed by the existing session tests and the repository test gate."
+        },
+        {
+          "requirement": "AC-13: Judged by review of the session's observable output: a run without an interactive terminal produces its result without prompting and without waiting for input.",
+          "verdict": "pass",
+          "note": "The one-shot command path never opens a proposal prompt and does not read standard input for a decision; its previous output, exit status and --json form are unchanged, and the repository test gate passed."
+        },
+        {
+          "requirement": "AC-14: Judged by review of a real interactive session: with a proposal of many files and very large diffs the decision is reachable before every line has been painted and the screen stays readable in a narrow, monochrome window.",
+          "verdict": "pass",
+          "note": "Per-file previews bound the painted rows, width is measured in terminal cells with wrapping, the markers are plain characters, and the decision hint and keys stay available while the remaining lines are stated rather than silently dropped; covered by the drawing tests at narrow widths."
+        },
+        {
+          "requirement": "AC-15: Judged by review of a real interactive session: the session's own labels and sentences appear in the owner's language while file names and the proposed content appear unaltered.",
+          "verdict": "pass",
+          "note": "Every new message carries en, ru, fr and es variants and is resolved through the existing language selection, while file names and diff rows are drawn exactly as received."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261201123012_show-proposed-file-changes-as-diffs-and-.review.md"
+    },
+    "acceptance": {
+      "status": "accepted",
+      "actor": "auto",
+      "at": "2026-12-01T17:10:25+00:00",
+      "notes": ""
+    }
   }
 }
