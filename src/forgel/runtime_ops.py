@@ -567,23 +567,30 @@ def _release_replan(
             release["tasks"] = blocked_ids
         release.setdefault("superseded_tasks", []).extend(old_ids)
         release["status"] = "blocked"
-        questions = [
-            str(item).strip()
-            for item in (getattr(planned, "questions", None) or [])
-            if str(item).strip()
-        ]
+        questions = list(
+            getattr(planned, "questions", None) or []
+        )
         if questions:
             lines = [
                 f"Release {release['id']} is waiting for one decision "
                 "from you:",
                 "",
             ]
-            for number, question in enumerate(questions, 1):
-                lines.append(f"{number}. {question}")
+            for number, item in enumerate(questions, 1):
+                if isinstance(item, dict):
+                    lines.append(
+                        f"{number}. {item.get('question') or ''}"
+                    )
+                    for index, option in enumerate(
+                        item.get("options") or []
+                    ):
+                        lines.append(f"   {chr(97 + index)}) {option}")
+                    lines.append("   or write your own answer")
+                else:
+                    lines.append(f"{number}. {item}")
+                    lines.append("   or write your own answer")
             lines.append("")
-            lines.append(
-                "Answer in one message; you can write your own answer."
-            )
+            lines.append("Answer in one message.")
             reply = "\n".join(lines)
             release["detail"] = (
                 f"waiting for the owner: {len(questions)} open question(s)"

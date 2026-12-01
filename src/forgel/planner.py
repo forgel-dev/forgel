@@ -1171,8 +1171,9 @@ def plan_project(
                 "(add, remove, merge or split tasks); return the complete "
                 "plan JSON with \"plan_decision\": \"revise\";\n"
                 "- \"ask\": only when a product decision the owner must "
-                "make is required; put the one question in "
-                "\"product_question\".\n"
+                "make is required; put one short plain question in "
+                "\"product_question\" and 2-4 concrete answer options in "
+                "\"product_options\".\n"
                 "Never ignore a finding. Never choose respec or revise for "
                 "a preference, a wording change, a simpler alternative or "
                 "an improvement to an already valid plan.",
@@ -1195,6 +1196,11 @@ def plan_project(
         product_question = str(
             data.get("product_question") or ""
         ).strip()
+        product_options = [
+            str(item).strip()
+            for item in (data.get("product_options") or [])
+            if str(item).strip()
+        ]
         decision = str(
             data.get("plan_decision") or ""
         ).strip().lower()
@@ -1300,6 +1306,9 @@ def plan_project(
         rewrite_all = True
     if product_question:
         global_blocked = True
+        open_questions.append(
+            {"question": product_question, "options": product_options}
+        )
         blockers.append(
             "the plan needs a product decision: " + product_question
         )
