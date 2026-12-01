@@ -115,10 +115,444 @@
   ],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "created_at": "2026-12-01T20:48:57+00:00",
   "started_at": "2026-12-01T21:14:03+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-01T21:46:49+00:00",
+  "result": {
+    "summary": "The engine now passes an answer's own text to its reader while the answer is still being written, instead of releasing the assembled answer in playback pieces.\n\nWhat changed:\n- The OpenAI-compatible client gained a streaming request that yields the source's own deltas in production order over one request, records the same usage information, and falls back to a whole body when the endpoint answers it that way. The file-bridge client can also hand an answer over in parts and is read while the driver writes it.\n- The agent extracts the answer text from the streaming reply as it is written (JSON escapes, including split surrogate pairs, decoded; leading/trailing whitespace trimmed exactly as the finished answer trims it), passes each produced piece on, and never retries a model call after text was already read, so a failed answer is not spliced.\n- The live session drops the fixed playback chunking. Text events carry `live`: true for the source's own pieces, false for an answer that only arrived whole; the whole answer is emitted at once with no pause. The runtime tail (for example the recorded-request note or clarification questions) is appended once so the pieces together equal the final answer exactly. Interruption keeps and marks the delivered part; a mid-answer failure keeps it visible and marked incomplete, reports the cause and next step, and the next request starts a fresh answer.\n- The engine's live session accepts the next message during a streaming answer, and a source that refuses streaming is asked once for the whole answer, which is then marked whole.\n\nTests: repository gate `python3 -m unittest discover -s tests` — 976 tests OK. The session e2e (`tests/e2e/run_session_e2e.py`) is green with 22 live pieces for a 10,940-character answer, an answer interrupted after 477 of 15,625 characters kept and marked interrupted, and the full recorded session intact. Added coverage for real SSE streaming through the live session (markup boundaries and a split emoji), whole-answer marking, non-streaming sources, mid-write failure without splicing, interruption, bridge streaming, and one-request/cost accounting. Documentation of the session behaviour, the bridge contract and the recorded audit numbers was updated; no test reads documentation.",
+    "files_changed": [
+      "docs/engine-behaviour-audit.md",
+      "docs/engine-behaviour.md",
+      "src/forgel/agent.py",
+      "src/forgel/client_cli.py",
+      "src/forgel/live.py",
+      "src/forgel/model.py",
+      "tests/e2e/README.md",
+      "tests/e2e/run_session_e2e.py",
+      "tests/test_live.py",
+      "tests/test_model.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "src/forgel/model.py",
+          "src/forgel/chat.py",
+          "src/forgel/live.py",
+          "src/forgel/session.py",
+          "src/forgel/client.py",
+          "src/forgel/console.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def \\|on_text\\|on_step\\|should_stop\\|complete(",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/test_live.py",
+          "tests/test_model.py",
+          "tests/test_chat_runtime.py",
+          "tests/test_client.py",
+          "src/forgel/chat.py",
+          "src/forgel/client.py",
+          "src/forgel/client_cli.py",
+          "src/forgel/outcome.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel/providers"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "stream\\|live\\|piece\\|answer",
+          "docs/engine-behaviour-audit.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "failure_default\\|failure_question\\|chat_error_word\\|failure_incomplete",
+          "src/forgel/locales/en.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "piece\\|text\\|live\\|answer",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "e2e\\|run_session",
+          "Makefile",
+          "tests/test_e2e.py",
+          "CONTRIBUTING.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class .*Test\\|UsageCounter\\|last_usage",
+          "tests/test_model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "pieces\\|interrupt\\|live",
+          "tests/test_proposed_changes.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_answer(\\|_pieces\\|TEXT_PIECE_CHARS",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel/model.py",
+          "src/forgel/agent.py",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model",
+          "tests.test_live"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model",
+          "tests.test_live"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_model"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,30p",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def looks_like_tool_markup",
+          "-A",
+          "30",
+          "src/forgel/model_output.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "TOOL_MARKUP_MARKERS",
+          "src/forgel/model_output.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_model",
+          "tests.test_client",
+          "tests.test_chat_runtime"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live.LiveSessionTest.test_the_answer_uses_the_model_s_own_stream_while_it_is_written"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          ".\\{80\\}",
+          "src/forgel/agent.py",
+          "src/forgel/model.py",
+          "src/forgel/live.py",
+          "tests/test_live.py",
+          "tests/test_model.py",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_model"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_model"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_model"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_model"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "[agent] 20261201214314_inspect-and-finish: context handoff to session 2 (~8263/3072 tokens)\n[agent] 20261201214320_record-the-handoff: context handoff to session 2 (~4504/3072 tokens)\n[agent] 20261201214320_record-the-handoff: context handoff to session 3 (~8779/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10473 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The engine's own interactive session is the live session the behaviour specification and the recorded session cover; the legacy console and the separate client's screen were left unchanged.",
+      "A source that cannot use the streaming request is asked once for the whole answer; that answer arrives at once and is marked whole rather than live.",
+      "Answers classified as work requests, and answers that carry file changes, are delivered whole and marked so, because the runtime may still send those back for correction and no discarded draft may be shown."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 155,
+      "estimated_input_tokens": 16415353,
+      "provider_input_tokens": 22967608,
+      "provider_output_tokens": 92778,
+      "cache_hit_tokens": 22825856,
+      "cache_miss_tokens": 141752,
+      "estimated_tokens": 148862,
+      "state": ""
+    },
+    "test_removals": [
+      {
+        "test": "tests/test_live.py::LiveSessionTest::test_a_long_answer_arrives_in_pieces_and_in_full",
+        "reason": "replaced",
+        "replacement": "test_a_slowly_written_answer_arrives_in_pieces_before_it_ends (live pieces from a slow source) and test_a_whole_answer_is_shown_at_once_and_marked_whole (a whole source arrives at once, marked whole)"
+      }
+    ],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "89d0c9da0b931f4fd8f6f3b40535c06e29243bc1",
+      "head": "9f349ae8ae03fd907b93937dc11b9f14ffd35aeb",
+      "commit": "9f349ae8ae03fd907b93937dc11b9f14ffd35aeb",
+      "commits": [
+        "9f349ae8ae03fd907b93937dc11b9f14ffd35aeb"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261201204857_release-audit-with-a-slow-agent-the-owne.md"
+  },
   "request": ""
 }
