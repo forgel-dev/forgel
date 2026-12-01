@@ -3,8 +3,8 @@
 - Task: `20261201185255_release-audit-the-owner-must-be-able-to-`
 - Status: `done`
 - Repository: `main`
-- Steps: 285
-- Finished: 2026-12-01T20:07:59+00:00
+- Steps: 379
+- Finished: 2026-12-01T20:38:42+00:00
 
 ## Requirements
 
@@ -20,25 +20,25 @@
 
 ## Assumptions
 
-- FR-10's 'no second proposal is raised for that session while one is pending' is applied with the specification's own stated rule (FR-12, AC-12 and the assumptions: one proposal per request, one decision for the whole proposal). The demonstration records one pending proposal for a request, no second proposal for it while undecided or after its decision, and one proposal naming every file.
-- A rejected decision reports each file's outcome as 'unchanged' because the decision applies nothing; an accepted decision reports the state each file actually reached.
-- The unreadable-answer bound applies only to interactive sessions (the step observer is set), so the scripted, non-interactive path keeps its previous behaviour exactly; a session that cannot obtain a readable answer ends the request with the cause and the next step instead of running without an outcome.
-- Observed counts quoted in the delivery record (pieces, characters delivered before an interruption) come from a real run of the session gate and vary slightly between runs.
+- Each file change of one answer is raised as its own proposal, so a decision always covers exactly one change; a request still reports `awaiting_confirmation` (with the first proposal id and the full list) while any of its changes is undecided, and its final outcome is the request's last event.
+- A message sent while a change decision is outstanding is accepted, kept, and answered once the decisions of the request that raised the changes are settled, as the requirement and the recorded assumption state.
+- Proposals are stated only after the whole answer has been delivered, so interrupting an answer never leaves a change standing that was never shown, and no undecided change is ever applied.
+- Counts quoted in the delivery record (pieces, characters delivered before an interruption, recorded turns) come from a real run of the session gate and vary slightly between runs.
 
 ## Test Removals
 
-- none
+- tests/test_proposed_changes.py::LiveCommandTest::test_the_caller_confirms_a_proposal_in_the_stream: replaced -> tests/test_proposed_changes.py::LiveCommandTest::test_the_caller_decides_each_change_in_the_stream (the scenario now raises two changes and drives one acceptance and one rejection over the live line contract)
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 285
-- Estimated input tokens (all calls): 39190457
-- Provider input/output tokens: 52166276 / 176924
-- Provider cache hit/miss tokens: 51810944 / 355332
-- Estimated prompt at the end: 162680 tokens
+- Model calls: 379
+- Estimated input tokens (all calls): 50071893
+- Provider input/output tokens: 65758321 / 246580
+- Provider cache hit/miss tokens: 65261184 / 497137
+- Estimated prompt at the end: 162131 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261201185255_release-audit-the-owner-must-be-able-to-.md`)
@@ -56,7 +56,7 @@
 | Repository | `main` |
 | Status | Specification |
 | Version | 1.0.0 |
-| Created | 2026-12-01T19:36:02+00:00 |
+| Created | 2026-12-01T20:10:59+00:00 |
 | Source | Plan `` |
 | Author | Forgel requirements writer |
 
@@ -66,17 +66,17 @@
 
 ## Overview
 
-The release that delivers an interactive Forgel Code environment over the engine admits five engine behaviour changes and one continuous session through which the environment is used, yet it cannot show end to end that the delivered session streams answers, takes typing while the agent works, reports every action and every proposed file change, and continues the same conversation after a restart. Without that demonstration a regression in the installed engine-and-client pair would ship unnoticed. The recorded statement of the file-change area also left it open whether one answer's changes are decided one by one or as one proposal, which contradicts the agreed baseline the release must not weaken.
+The running release claims a Claude Code-level interactive session over the engine, but nothing demonstrates the loop end to end in a real terminal: an answer is never shown arriving while it is produced, no run shows a further message being accepted while the agent is still working, action and file-change reporting, in-session accept or reject of changes, restart continuity and engine-failure handling are unproven, and the engine's own side of every one of these behaviours is neither guaranteed nor exercised. A regression in the installed pair would therefore reach the owner unnoticed, and the release cannot be decided on bounded observed evidence.
 
-**Outcome:** One continuous session, exercised by the project's own verification over a real project without external services or paid model budget, is observed to produce an answer in pieces, take a message typed while that answer is still arriving, interrupt an answer, carry a large multi-line request unchanged, report every action at its start and at its end with one of them failing, raise exactly one pending proposal per request that names every file it touches with its added and removed content, take one whole-proposal decision that reports each file's outcome, leave the project unchanged on rejection, read the recorded conversation back, and continue the same conversation after a restart. The release's behaviour statement says exactly that about proposed file changes, its delivery record states what was observed for every announced behaviour and which check exercises it, and a regression in any recorded behaviour turns the project's verification red.
+**Outcome:** The engine delivers, and the project's automated verification demonstrates once in a real terminal against the real engine, everything a continuous interactive session depends on: answers arriving in successive parts while they are produced, a further request accepted and answered while an earlier answer is still in progress, interruption with the partial answer kept and marked, large and multiline requests delivered unaltered, every action reported in occurrence order with target, state and result, every file change shown as a diff and accepted or rejected inside the session before application, the conversation persisted so that reopening it shows the earlier dialog and continues it, and engine failures keeping the session open with an explanation and a next step. The demonstration needs no network and no operator, reports one named observed outcome per covered behaviour, and fails naming the behaviour that broke. The non-interactive parameterized surface keeps behaving exactly as before.
 
 ## Product Intent
 
-Forgel Code must be a real interactive agent environment over the Forgel engine, comparable to Claude Code at the 20/80 level — a working slice of that interaction, not a one-stream ask-answer console. Forgel Code stays a thin view over the engine; model access, the sandbox, independent checks, review and acceptance stay in the engine; the scripted, non-interactive way of using the engine stays available for scripts.
+Forgel Code must be a real interactive agent environment on top of the Forgel engine, functionally comparable to Claude Code by the 20/80 principle: a real working slice of Claude Code behaviour, never a one-line console with a single ask-answer flow. Forgel Code remains a thin UI client; the engine remains the harness that owns the model, the sandbox, independent QA, review and release control. The non-interactive parameterized surface stays for scripts, and the interactive chat mode is what the client replaces. Engine changes are permitted in this release where required to deliver that environment. This task covers the engine side: it must actually provide, and demonstrate, the session behaviours the client depends on, so the release is decided on observed evidence instead of claims.
 
 ## User Experience
 
-The owner opens one continuous session in a project instead of a prompt loop. The answer grows on screen while it is being produced, and the owner reads, keeps typing the next message and can interrupt without waiting. Earlier conversation stays readable while the agent works and the input line stays usable. Every action the agent performs appears as it starts and as it ends, with what it targets and how it turned out. When an answer changes files, the owner sees one proposal listing every file with its added and removed content, decides once for that proposal, and sees the outcome for each file; a rejected proposal changes nothing. A failing engine keeps the session open with an explanation and the next request is answered normally. After a restart the earlier conversation is there and the owner continues it in the same context.
+The owner opens the session in a repository and works in one continuous conversation: the answer appears as it is being produced while the owner reads, scrolls back through the dialog, keeps typing and sends the next message, and interrupts the answer when it goes the wrong way. Actions the agent performs appear as they happen, with what they act on and how they ended. Each file change appears as a diff the owner accepts or rejects inside the session, and the outcome says which changes were applied and which were not. After closing and reopening the session, the earlier dialog is still there and the conversation continues in the same context. When the engine cannot reach the model, is refused, waits too long or receives something unusable, the session stays open and says what happened and what can be done. Because the whole loop runs as part of every verification pass, a regression is caught before the release reaches the owner.
 
 ## Roadmap
 
@@ -84,152 +84,151 @@ The owner opens one continuous session in a project instead of a prompt loop. Th
 
 ## Goals
 
-- Prove end to end, through the project's own verification, that the delivered session streams answers, accepts input while the agent works, interrupts, carries large requests unchanged, reports actions and file-change proposals, and continues the conversation after a restart.
-- Fix the file-change contract as one pending proposal per request decided as a whole with a per-file outcome, and state it so no reading of the recorded behaviour allows per-change decisions.
-- Record in the delivery record what was observed for every announced behaviour and which check exercises it, so the demonstration is verifiable by reading.
-- Keep the scripted, non-interactive use of the engine and the thin-client boundary intact while doing so.
-- Make a regression in any announced behaviour fail the project's own verification instead of passing unnoticed.
+- Deliver the engine-side behaviours that make a continuous, non-serial interactive session possible: incremental answers, a further request accepted mid-answer, interruption, and unaltered large and multiline requests.
+- Make every action and every file change observable in the session in order, with changes decided inside the session before application.
+- Persist the conversation so reopening it shows the earlier dialog and continues it, and keep the session open with an explanation when the engine fails.
+- Demonstrate the whole loop once, in a real terminal against the real engine, offline and unattended, with bounded evidence that lets the release be decided in one pass.
+- Keep the non-interactive parameterized surface exactly as scripts expect.
 
 ## Non-Goals
 
-- A pixel-identical reproduction of another product's screen; the requirement is behavioural comparability on the agreed core loop.
-- A minimal console or single ask-answer flow, which is explicitly rejected and would fail acceptance.
-- The client's own screen composition, key handling and Markdown rendering, which live outside this task.
-- Moving model access, sandbox execution, independent checks, review or acceptance out of the engine.
-- Removing or changing the scripted, non-interactive way scripts use the engine.
-- Advanced agent-environment features beyond the agreed core loop.
-- Engine changes that are not needed to deliver the behaviours specified here.
-- The cancelled machine-readable-failure work, which is not part of this release.
+- A pixel-identical reproduction of Claude Code's screen; the requirement is behavioural comparability on the agreed core loop.
+- Any change to the separate client, its interface or its installation; this task guarantees and demonstrates the engine side only.
+- Moving model access, sandbox execution, independent QA, review or release control into the client.
+- Removing, renaming or narrowing the non-interactive parameterized surface used by scripts.
+- Claude Code features outside the agreed core loop: slash commands, file references, permission modes beyond a change decision, subagents, external tool integration, mouse support.
+- Full Claude Code parity beyond the 20/80 slice of this milestone.
+- Rebuilding the engine beyond what the session behaviours require.
+- The cancelled machine-readable-failures work; it is not part of this milestone.
+- Installer and minimum-engine-version integration work; the pair is already released and is not re-opened here.
 
 ## User Decisions
 
 | ID | Decision | Source |
 |----|----------|--------|
-| — | The client is a thin view over the engine's parameterized commands; model access, the sandbox, independent checks, review and release approval stay in the engine. | D-002, owner 2026-11-16 18:31 |
-| — | The base parameterized command line stays in the engine; the separate client replaces only the interactive chat mode. | D-003, owner 2026-11-16 18:31 |
-| — | Forgel Code is reworked into a full interactive agent environment like Claude Code; the console utility with one input-output stream is explicitly rejected. | D-008, owner statement recorded in the decision log |
-| — | The 20/80 requirement means a real slice of Claude Code functionality, not the roughly 1% delivered by earlier console iterations. | D-009, owner statement recorded in the decision log |
-| — | The client must provide non-linear input-output, keyboard handling such as arrows, no limit on input length, and Markdown highlighting in replies. | D-010, owner statement recorded in the decision log |
-| — | The agent dialog shows tool calls and actions, diffs, Markdown-highlighted replies and context/history, and is not a single-threaded input-output loop. | D-011, owner statement recorded in the decision log |
-| — | The previously invented machine-readable-failures requirement is cancelled and the owner's feature document is the source of truth. | D-015, owner statements recorded in the decision log |
-| — | The blocked Forgel Code release is replanned, repeatedly if necessary, instead of remaining one oversized task. | D-016, owner repeated request recorded in the decision log |
-| — | The Forgel engine may be changed in this release where that is required to deliver the Claude Code-level environment. | D-017, owner statement recorded in the decision log |
+| — | The client is a thin UI over the engine's parameterized operations; model access, the sandbox, independent QA, review and release approval stay in the engine. | D-002, user 2026-11-16 18:31 |
+| — | The base parameterized surface stays in the engine; the separate client replaces the interactive chat mode. | D-003, user 2026-11-16 18:31 |
+| — | Forgel Code is a public repository in the same organization as the engine and imports nothing from the engine. | D-004, D-005, user 2026-11-16 18:34 and 21:14 |
+| — | Rework Forgel Code into a full interactive agent environment like Claude Code; the console utility with one input-output stream is explicitly rejected. | D-008, owner statement recorded in the request |
+| — | The original 20/80 requirement means a real slice of Claude Code functionality, not the approximately one percent delivered by prior console iterations. | D-009, owner statement recorded in the request |
+| — | The client must provide non-linear input and output, keyboard handling such as arrows, unlimited input length, and Markdown highlighting in replies. | D-010, owner statement recorded in the request |
+| — | The agent dialog must show tool calls and actions, diffs, Markdown-highlighted replies and context and history, and must not be a single-threaded input-output loop. | D-011, owner statement recorded in the request |
+| — | The previously invented machine-readable-failures requirement is cancelled; the owner's feature document is the source of truth. | D-015, owner statements of 2026-11-23 |
+| — | The blocked Forgel Code release must be replanned into ordered, independently verifiable tasks, repeatedly if necessary, rather than left as one oversized task. | D-016, owner repeatedly asked to replan the release |
+| — | The engine may be changed in this release where required to deliver the Claude Code-level environment. | D-017, owner: 'Да можешь менять движок в этом релизе если это требуется' |
 
 ## Functional Requirements
 
-- **FR-1**: The engine's continuous session produces the answer to a submitted request in pieces while that answer is still being produced, so it is readable before it is complete.
-- **FR-2**: While an answer is still being produced, a message the person types is accepted and becomes the next turn once that answer ends, with nothing lost, merged into the current answer or reordered.
-- **FR-3**: An answer still being produced can be interrupted; it stops, remains in the recorded conversation marked as interrupted, and the session accepts the next message.
-- **FR-4**: A large multi-line request or a pasted block of several thousand characters reaches the agent unchanged and is answered, with no truncation and no practical limit on request length.
-- **FR-5**: While the agent is working, the earlier recorded conversation can be read back and the input line stays available for typing.
-- **FR-6**: An unreachable engine, a refusal, a timeout and an unusable reply each leave the session open, state what happened and what to do next, and let the following request be answered normally.
-- **FR-7**: The conversation is recorded durably, so after a restart the earlier conversation is readable and a new message continues the same conversation with its context.
-- **FR-8**: Every action the agent performs is reported to the session when it begins and when it ends, in the order it happened, naming what it targets and its outcome, including an action that fails.
-- **FR-9**: One request whose answer changes files raises exactly one pending proposal naming every file it touches and showing each file's added and removed content as distinguishable, and no change reaches the project's files before a decision is recorded.
-- **FR-10**: That proposal is decided once, as a whole, inside the session: the decision reports the outcome for each file, an accepted proposal applies exactly the shown changes, a rejected proposal leaves the project's files unchanged, and no second proposal is raised for that session while one is pending.
-- **FR-11**: The project's end-to-end verification observes one continuous session over a real project and confirms each of: an answer produced in pieces, a message sent while an answer is still arriving, an interruption, a large multi-line request, actions reported at their start and at their end with one of them failing, one proposal accepted and another rejected, the recorded conversation read back, a restart with a continuation, and a request that fails followed by one answered normally; a regression in any of these turns that verification red.
-- **FR-12**: The release's behaviour statement of the file-change area says that one request raises at most one pending proposal, that the proposal names every file it touches with its added and removed content, and that one decision covers the proposal and reports each file's outcome, and it contradicts no other behaviour announced for this release.
-- **FR-13**: The release's delivery record states, for every behaviour announced for this release, what was observed and which check exercises it, and leaves no announced behaviour removed or weakened.
-- **FR-14**: The scripted, non-interactive way of submitting work to the engine and reading its result keeps behaving exactly as it did before the interactive behaviours were delivered.
+- **FR-1**: FR-1: While an answer to a request is being produced, the engine makes its content available to the session in successive parts as it is produced, not only when the answer is finished; the parts joined together equal the complete answer, which remains retrievable whole afterwards.
+- **FR-2**: FR-2: The engine accepts a further request from the same session while an earlier answer is still being produced; that request is held and processed once the earlier answer is complete and any change decision it raised is settled; requests are answered in submission order and none is discarded.
+- **FR-3**: FR-3: The engine accepts an interruption of an answer in progress; production stops, the partial content stays recorded and is marked as interrupted, any file change that is still undecided is not applied and is reported as not applied, and the session remains usable for further requests.
+- **FR-4**: FR-4: A request containing several lines or several thousand characters reaches the engine unaltered and is processed in full; no truncation and no request-length limit apply in normal terminal use, and leading, trailing and inner whitespace as well as long unbroken tokens are preserved exactly.
+- **FR-5**: FR-5: For every action the engine performs while answering, the session receives an event in the order the action occurred, carrying the action's target, its state (started, finished, failed) and its result; events are delivered while the answer is being produced rather than only at its end.
+- **FR-6**: FR-6: Every file change the engine proposes is presented as a diff in which added content and removed content are distinguishable from each other and from unchanged surrounding context, and which identifies the file and the place in it.
+- **FR-7**: FR-7: Each proposed file change can be accepted or rejected from inside the session before it is applied; an accepted change is applied exactly as shown in its diff, a rejected change is not applied and is reported as rejected; a change belongs to the request that proposed it, a decision on one change never applies to another, and a change is never applied twice or while undecided.
+- **FR-8**: FR-8: When a request proposes several changes and only some are accepted, the request completes with an outcome that names which changes were applied and which were rejected, and the remainder of the request proceeds on the applied set.
+- **FR-9**: FR-9: The engine persists each conversation's dialog and context; after a session ends and a new session opens the same conversation, the earlier exchanges are available for display and a new request is answered using that earlier context.
+- **FR-10**: FR-10: A conversation whose session ends abnormally retains every exchange completed before the interruption and continues from there; no completed exchange is lost, reordered or rewritten.
+- **FR-11**: FR-11: When the model cannot be reached, the answer is refused, the permitted waiting time is exceeded, or the answer is unusable, the session stays open, states what happened and what can be done next, and later requests in the same session are answered normally.
+- **FR-12**: FR-12: The project's automated verification includes one end-to-end demonstration of the interactive session that drives a real terminal against the real engine, covering incremental answers, a request submitted while an answer is in progress, an interruption, ordered action reporting, one change accepted and one change rejected, continuation after reopening the conversation, and one engine-failure case; no substitute, simulated or recorded engine takes part.
+- **FR-13**: FR-13: The end-to-end demonstration yields a finite, concrete set of named observed outcomes, one per covered behaviour, sufficient for a reviewer to decide the release in a single pass; deciding the release never requires examining the whole change set.
+- **FR-14**: FR-14: The end-to-end demonstration needs no network access and no operator input, finishes inside the verification's normal time budget, and a failure of any covered behaviour makes it fail while naming that behaviour.
+- **FR-15**: FR-15: Every non-interactive parameterized operation keeps the behaviour and result it had before this change; nothing previously supported is removed, renamed, changes meaning, or becomes dependent on a terminal being attached.
 
 ## User Stories
 
-- As the owner, I want an answer to appear while it is still being produced, so that I can read along and decide what to say next without waiting for the whole answer.
-- As the owner, I want to type my next message while the agent is still answering and to interrupt it, so that the conversation feels like a live session rather than a turn-by-turn request.
-- As the owner, I want the conversation to survive a restart, so that I can come back and continue in the same context.
-- As the owner, I want a failing engine to keep the session open with an explanation, so that a transient problem does not end my work.
-- As the owner, I want to see every action the agent performs as it starts and ends, so that I know what it did and how it turned out.
-- As the owner, I want one proposal listing every file an answer changes, with its added and removed content, so that I can accept or reject the whole change knowingly and see what happened to each file.
-- As a project maintainer, I want a regression in any announced session behaviour to fail the project's own verification, so that a broken engine-and-client pair cannot ship unnoticed.
+- As the owner, I want the answer to appear while it is being produced so I can read and react without waiting for it to finish.
+- As the owner, I want to keep typing and send the next message while the agent is still working so the conversation is continuous instead of a prompt loop.
+- As the owner, I want to see each action the agent performs, in order and with its result, so I know what it is doing rather than only what it concluded.
+- As the owner, I want file changes shown as diffs I can accept or reject in the session, so nothing is changed behind my back.
+- As the owner, I want to reopen the session and continue the same conversation in the same context, so restarting loses none of my work.
+- As the release owner, I want one bounded terminal demonstration of the whole loop, so a regression cannot ship unnoticed and the release can be decided in one pass.
 
 ## Acceptance Criteria
 
-- **AC-1**: Submitting a request in a session makes the answer appear in pieces while it is still being produced, readable before it ends.
-- **AC-2**: With an answer still arriving, a message typed by the person is accepted and becomes the next turn after that answer ends, with nothing lost or reordered.
-- **AC-3**: An answer still arriving can be interrupted: it stops, stays in the recorded conversation marked as interrupted, and the session accepts the next message.
-- **AC-4**: A multi-line request of several thousand characters reaches the agent unchanged and is answered with no truncation.
-- **AC-5**: While the agent works, the earlier conversation can be read back and the input line still accepts typing.
-- **AC-6**: Each of an unreachable engine, a refusal, a timeout and an unusable reply leaves the session open with an explanation and a next step, and the following request is answered normally.
-- **AC-7**: After a restart the earlier conversation is readable and a new message continues it in the same context.
-- **AC-8**: Every action appears in the session as it begins and as it ends, in order, with its target and its outcome, including one that fails.
-- **AC-9**: A request whose answer changes several files shows exactly one pending proposal naming every file it touches, with added and removed content distinguishable, and nothing reaches the project's files before a decision is recorded.
-- **AC-10**: One decision on that proposal is taken as a whole and reports every file's outcome, an accepted proposal applies exactly the shown changes, and a rejected proposal leaves the project's files unchanged with no second proposal raised while one is pending.
-- **AC-11**: The project's end-to-end verification observes one continuous session over a real project and confirms every behaviour listed for the session, and a regression in any of them turns that verification red.
-- **AC-12**: The release's behaviour statement states the one-pending-proposal-per-request rule with every file's added and removed content and one whole-proposal decision reporting each file's outcome, and contradicts no other announced behaviour; judged by reading.
-- **AC-13**: The release's delivery record names, for every announced behaviour, what was observed and which check exercises it, with nothing removed or weakened; judged by reading.
-- **AC-14**: The scripted, non-interactive way of submitting work to the engine and reading its result behaves exactly as it did before the interactive behaviours were delivered.
+- **AC-1**: AC-1: In a real terminal session against the engine, an answer is observed arriving in at least two successive parts before it completes, and the parts joined together equal the complete answer retained afterwards. Judged by the end-to-end terminal run's report.
+- **AC-2**: AC-2: With an answer in progress, a second request sent from the session is accepted, the first answer completes, then the second is answered; both appear in the recorded conversation in submission order and neither is lost. Judged by the end-to-end terminal run's report.
+- **AC-3**: AC-3: An interruption during production stops the answer; the recorded conversation shows the partial content kept and marked as interrupted, no undecided change is applied, and a following request is answered normally. Judged by the end-to-end terminal run's report.
+- **AC-4**: AC-4: A request of many lines and several thousand characters, containing an unbroken long token and deliberate spacing, reaches the engine unchanged and is answered as a whole. Judged by comparing the delivered text with the sent text in the end-to-end terminal run's report.
+- **AC-5**: AC-5: During an answer that performs several actions, each action appears exactly once, in the order it occurred, with its target, state and result, and at least one action appears before the answer completes. Judged by the end-to-end terminal run's report.
+- **AC-6**: AC-6: A proposed file change is shown as a diff that displays removed content and added content distinguishably and names the file and the place in it. Judged by the end-to-end terminal run's report.
+- **AC-7**: AC-7: Accepting one change inside the session leaves its file in exactly the state its diff showed, rejecting another leaves that file unchanged, and the session reports both decisions. Judged by comparing the resulting files in the end-to-end terminal run's report.
+- **AC-8**: AC-8: A request proposing two changes, one accepted and one rejected, completes with an outcome naming both, the accepted change applied and the rejected one absent from the result. Judged by the end-to-end terminal run's report.
+- **AC-9**: AC-9: After the session ends and a new session opens the same conversation, the earlier exchanges are available and a new request is answered with a detail from the earlier exchange reflected in the answer. Judged by the end-to-end terminal run's report.
+- **AC-10**: AC-10: A conversation whose session ends abnormally keeps every completed exchange, and a new session continues it without loss, reordering or rewriting. Judged by the end-to-end terminal run's report.
+- **AC-11**: AC-11: For each of unreachable model, refused answer, exceeded waiting time and unusable answer, the session stays open with an explanation and a next step, and the request that follows in the same session is answered. Judged by the end-to-end terminal run's report, which covers all four cases.
+- **AC-12**: AC-12: The end-to-end terminal run passes and reports one named observed outcome for each behaviour the session depends on, as a single bounded result. Judged by the run succeeding and its report listing one named outcome per covered behaviour.
+- **AC-13**: AC-13: A reviewer confirms from the run's evidence that a real terminal session and the real engine were driven, that no substitute or simulated engine took part, and that each covered behaviour has its own named outcome. Judged by review in one pass.
+- **AC-14**: AC-14: The end-to-end run completes with no network access, no operator input and inside the verification's time budget, and when one covered behaviour is broken the run fails while naming that behaviour. Judged by observing the run once intact and once with one covered behaviour broken.
+- **AC-15**: AC-15: Non-interactive parameterized operations behave exactly as before the change, with the same results as the existing checks of that surface record. Judged by the existing checks of the non-interactive surface passing unchanged.
 
 ## Work Packages
 
-### 1. Answer streaming, concurrent input and interruption
-- The engine's continuous session produces the answer to a submitted request in pieces while that answer is still being produced, so it is readable before it is complete.
-- While an answer is still being produced, a message the person types is accepted and becomes the next turn once that answer ends, with nothing lost, merged into the current answer or reordered.
-- An answer still being produced can be interrupted; it stops, remains in the recorded conversation marked as interrupted, and the session accepts the next message.
-- A large multi-line request or a pasted block of several thousand characters reaches the agent unchanged and is answered, with no truncation and no practical limit on request length.
-- Submitting a request in a session makes the answer appear in pieces while it is still being produced, readable before it ends.
-- With an answer still arriving, a message typed by the person is accepted and becomes the next turn after that answer ends, with nothing lost or reordered.
-- An answer still arriving can be interrupted: it stops, stays in the recorded conversation marked as interrupted, and the session accepts the next message.
-- A multi-line request of several thousand characters reaches the agent unchanged and is answered with no truncation.
+### 1. Continuous answer and continuous input
+- FR-1: While an answer to a request is being produced, the engine makes its content available to the session in successive parts as it is produced, not only when the answer is finished; the parts joined together equal the complete answer, which remains retrievable whole afterwards.
+- FR-2: The engine accepts a further request from the same session while an earlier answer is still being produced; that request is held and processed once the earlier answer is complete and any change decision it raised is settled; requests are answered in submission order and none is discarded.
+- FR-3: The engine accepts an interruption of an answer in progress; production stops, the partial content stays recorded and is marked as interrupted, any file change that is still undecided is not applied and is reported as not applied, and the session remains usable for further requests.
+- FR-4: A request containing several lines or several thousand characters reaches the engine unaltered and is processed in full; no truncation and no request-length limit apply in normal terminal use, and leading, trailing and inner whitespace as well as long unbroken tokens are preserved exactly.
+- AC-1: In a real terminal session against the engine, an answer is observed arriving in at least two successive parts before it completes, and the parts joined together equal the complete answer retained afterwards. Judged by the end-to-end terminal run's report.
+- AC-2: With an answer in progress, a second request sent from the session is accepted, the first answer completes, then the second is answered; both appear in the recorded conversation in submission order and neither is lost. Judged by the end-to-end terminal run's report.
+- AC-3: An interruption during production stops the answer; the recorded conversation shows the partial content kept and marked as interrupted, no undecided change is applied, and a following request is answered normally. Judged by the end-to-end terminal run's report.
+- AC-4: A request of many lines and several thousand characters, containing an unbroken long token and deliberate spacing, reaches the engine unchanged and is answered as a whole. Judged by comparing the delivered text with the sent text in the end-to-end terminal run's report.
 
-### 2. Readable history, failure recovery and conversation continuity
-- While the agent is working, the earlier recorded conversation can be read back and the input line stays available for typing.
-- An unreachable engine, a refusal, a timeout and an unusable reply each leave the session open, state what happened and what to do next, and let the following request be answered normally.
-- The conversation is recorded durably, so after a restart the earlier conversation is readable and a new message continues the same conversation with its context.
-- While the agent works, the earlier conversation can be read back and the input line still accepts typing.
-- Each of an unreachable engine, a refusal, a timeout and an unusable reply leaves the session open with an explanation and a next step, and the following request is answered normally.
-- After a restart the earlier conversation is readable and a new message continues it in the same context.
+### 2. Visible actions and decided file changes
+- FR-5: For every action the engine performs while answering, the session receives an event in the order the action occurred, carrying the action's target, its state (started, finished, failed) and its result; events are delivered while the answer is being produced rather than only at its end.
+- FR-6: Every file change the engine proposes is presented as a diff in which added content and removed content are distinguishable from each other and from unchanged surrounding context, and which identifies the file and the place in it.
+- FR-7: Each proposed file change can be accepted or rejected from inside the session before it is applied; an accepted change is applied exactly as shown in its diff, a rejected change is not applied and is reported as rejected; a change belongs to the request that proposed it, a decision on one change never applies to another, and a change is never applied twice or while undecided.
+- FR-8: When a request proposes several changes and only some are accepted, the request completes with an outcome that names which changes were applied and which were rejected, and the remainder of the request proceeds on the applied set.
+- AC-5: During an answer that performs several actions, each action appears exactly once, in the order it occurred, with its target, state and result, and at least one action appears before the answer completes. Judged by the end-to-end terminal run's report.
+- AC-6: A proposed file change is shown as a diff that displays removed content and added content distinguishably and names the file and the place in it. Judged by the end-to-end terminal run's report.
+- AC-7: Accepting one change inside the session leaves its file in exactly the state its diff showed, rejecting another leaves that file unchanged, and the session reports both decisions. Judged by comparing the resulting files in the end-to-end terminal run's report.
+- AC-8: A request proposing two changes, one accepted and one rejected, completes with an outcome naming both, the accepted change applied and the rejected one absent from the result. Judged by the end-to-end terminal run's report.
 
-### 3. Visible agent actions and the single file-change proposal
-- Every action the agent performs is reported to the session when it begins and when it ends, in the order it happened, naming what it targets and its outcome, including an action that fails.
-- One request whose answer changes files raises exactly one pending proposal naming every file it touches and showing each file's added and removed content as distinguishable, and no change reaches the project's files before a decision is recorded.
-- That proposal is decided once, as a whole, inside the session: the decision reports the outcome for each file, an accepted proposal applies exactly the shown changes, a rejected proposal leaves the project's files unchanged, and no second proposal is raised for that session while one is pending.
-- Every action appears in the session as it begins and as it ends, in order, with its target and its outcome, including one that fails.
-- A request whose answer changes several files shows exactly one pending proposal naming every file it touches, with added and removed content distinguishable, and nothing reaches the project's files before a decision is recorded.
-- One decision on that proposal is taken as a whole and reports every file's outcome, an accepted proposal applies exactly the shown changes, and a rejected proposal leaves the project's files unchanged with no second proposal raised while one is pending.
+### 3. Conversation continuity and engine failures
+- FR-9: The engine persists each conversation's dialog and context; after a session ends and a new session opens the same conversation, the earlier exchanges are available for display and a new request is answered using that earlier context.
+- FR-10: A conversation whose session ends abnormally retains every exchange completed before the interruption and continues from there; no completed exchange is lost, reordered or rewritten.
+- FR-11: When the model cannot be reached, the answer is refused, the permitted waiting time is exceeded, or the answer is unusable, the session stays open, states what happened and what can be done next, and later requests in the same session are answered normally.
+- AC-9: After the session ends and a new session opens the same conversation, the earlier exchanges are available and a new request is answered with a detail from the earlier exchange reflected in the answer. Judged by the end-to-end terminal run's report.
+- AC-10: A conversation whose session ends abnormally keeps every completed exchange, and a new session continues it without loss, reordering or rewriting. Judged by the end-to-end terminal run's report.
+- AC-11: For each of unreachable model, refused answer, exceeded waiting time and unusable answer, the session stays open with an explanation and a next step, and the request that follows in the same session is answered. Judged by the end-to-end terminal run's report, which covers all four cases.
 
-### 4. End-to-end session evidence and release records
-- The project's end-to-end verification observes one continuous session over a real project and confirms each of: an answer produced in pieces, a message sent while an answer is still arriving, an interruption, a large multi-line request, actions reported at their start and at their end with one of them failing, one proposal accepted and another rejected, the recorded conversation read back, a restart with a continuation, and a request that fails followed by one answered normally; a regression in any of these turns that verification red.
-- The release's behaviour statement of the file-change area says that one request raises at most one pending proposal, that the proposal names every file it touches with its added and removed content, and that one decision covers the proposal and reports each file's outcome, and it contradicts no other behaviour announced for this release.
-- The release's delivery record states, for every behaviour announced for this release, what was observed and which check exercises it, and leaves no announced behaviour removed or weakened.
-- The project's end-to-end verification observes one continuous session over a real project and confirms every behaviour listed for the session, and a regression in any of them turns that verification red.
-- The release's behaviour statement states the one-pending-proposal-per-request rule with every file's added and removed content and one whole-proposal decision reporting each file's outcome, and contradicts no other announced behaviour; judged by reading.
-
-### 5. Unchanged scripted, non-interactive use of the engine
-- The scripted, non-interactive way of submitting work to the engine and reading its result keeps behaving exactly as it did before the interactive behaviours were delivered.
-- The release's delivery record names, for every announced behaviour, what was observed and which check exercises it, with nothing removed or weakened; judged by reading.
-- The scripted, non-interactive way of submitting work to the engine and reading its result behaves exactly as it did before the interactive behaviours were delivered.
+### 4. Bounded end-to-end demonstration and preserved non-interactive surface
+- FR-12: The project's automated verification includes one end-to-end demonstration of the interactive session that drives a real terminal against the real engine, covering incremental answers, a request submitted while an answer is in progress, an interruption, ordered action reporting, one change accepted and one change rejected, continuation after reopening the conversation, and one engine-failure case; no substitute, simulated or recorded engine takes part.
+- FR-13: The end-to-end demonstration yields a finite, concrete set of named observed outcomes, one per covered behaviour, sufficient for a reviewer to decide the release in a single pass; deciding the release never requires examining the whole change set.
+- FR-14: The end-to-end demonstration needs no network access and no operator input, finishes inside the verification's normal time budget, and a failure of any covered behaviour makes it fail while naming that behaviour.
+- FR-15: Every non-interactive parameterized operation keeps the behaviour and result it had before this change; nothing previously supported is removed, renamed, changes meaning, or becomes dependent on a terminal being attached.
+- AC-12: The end-to-end terminal run passes and reports one named observed outcome for each behaviour the session depends on, as a single bounded result. Judged by the run succeeding and its report listing one named outcome per covered behaviour.
+- AC-13: A reviewer confirms from the run's evidence that a real terminal session and the real engine were driven, that no substitute or simulated engine took part, and that each covered behaviour has its own named outcome. Judged by review in one pass.
+- AC-14: The end-to-end run completes with no network access, no operator input and inside the verification's time budget, and when one covered behaviour is broken the run fails while naming that behaviour. Judged by observing the run once intact and once with one covered behaviour broken.
+- AC-15: Non-interactive parameterized operations behave exactly as before the change, with the same results as the existing checks of that surface record. Judged by the existing checks of the non-interactive surface passing unchanged.
 
 ## Scope Boundaries
 
-- The engine side of one continuous session: an answer produced in pieces, a message taken while an answer is still being produced, interruption, and a large multi-line request carried unchanged.
-- Reading the earlier conversation back while the agent works and keeping the input line available.
-- Failure handling that keeps the session open and explains what happened and what to do next.
-- Reporting every agent action at its start and at its end, in order, with its target and its outcome, including a failing action.
-- One pending proposal per request, naming every file it touches with added and removed content, decided once as a whole with each file's outcome reported, nothing applied before the decision, a rejection leaving the project unchanged, and no second proposal while one is pending.
-- Durable recording of the conversation so a restart reads the earlier conversation and continues it in the same context.
-- A project verification that observes one continuous session over a real project, confirms every announced session behaviour and turns red on any regression.
-- The release's behaviour statement of the file-change area and its delivery record, brought into agreement with the delivered and demonstrated behaviour.
-- A pixel-identical reproduction of another product's screen; the requirement is behavioural comparability on the agreed core loop.
-- A minimal console or single ask-answer flow, which is explicitly rejected and would fail acceptance.
-- The client's own screen composition, key handling and Markdown rendering, which live outside this task.
-- Moving model access, sandbox execution, independent checks, review or acceptance out of the engine.
-- Removing or changing the scripted, non-interactive way scripts use the engine.
-- Advanced agent-environment features beyond the agreed core loop.
-- Engine changes that are not needed to deliver the behaviours specified here.
-- The cancelled machine-readable-failure work, which is not part of this release.
+- The engine behaviours a continuous interactive session depends on: incremental answers, a further request accepted while an answer is in progress, interruption, unaltered delivery of large and multiline requests, ordered action reporting, file changes shown as diffs and decided inside the session, persisted dialog and context across reopenings, and resilience to engine failures.
+- One bounded end-to-end demonstration of the whole interactive loop in a real terminal against the real engine, offline and unattended, with one named observed outcome per covered behaviour.
+- Keeping the non-interactive parameterized surface behaving exactly as before.
+- A pixel-identical reproduction of Claude Code's screen; the requirement is behavioural comparability on the agreed core loop.
+- Any change to the separate client, its interface or its installation; this task guarantees and demonstrates the engine side only.
+- Moving model access, sandbox execution, independent QA, review or release control into the client.
+- Removing, renaming or narrowing the non-interactive parameterized surface used by scripts.
+- Claude Code features outside the agreed core loop: slash commands, file references, permission modes beyond a change decision, subagents, external tool integration, mouse support.
+- Full Claude Code parity beyond the 20/80 slice of this milestone.
+- Rebuilding the engine beyond what the session behaviours require.
+- The cancelled machine-readable-failures work; it is not part of this milestone.
+- Installer and minimum-engine-version integration work; the pair is already released and is not re-opened here.
 
 ## Risks
 
-- The central risk is repeating the previous failure — shipping another console wrapper or a minimal surface; the acceptance above explicitly rejects it.
-- Live session behaviour is hard to accept automatically, so evidence must be concrete and bounded per behaviour rather than spread across a large change set.
-- A mismatch between the behaviour statement, the delivery record and the engine re-opens the same defect and returns the release to work again.
-- Accepting a per-change reading of the file-change area would contradict the recorded baseline, while keeping the one-proposal wording over an engine that decides per change would be equally inconsistent.
-- Delivering answers in pieces, concurrent input and action reporting may require engine changes that the scripted, non-interactive use must survive, and the engine and client must stay compatible.
-- Terminal edge cases — pasted blocks, Unicode width, resizing, scrollback — can regress even when the recorded behaviours pass.
-- Long sessions, very long answers and many actions in one answer can degrade the session to the point of being unusable.
-- The client's own rendering work lives outside this task; if that side is not aligned with the engine's behaviour, the owner still does not see the intended product even though this side is complete.
-- Auditing the release and previously blocked work can keep looping and block publication after the product work is done.
-- Installation and version-compatibility of the installed pair can remain broken, so the owner cannot run the delivered environment as a stable installed copy.
+- The result repeats the failure this task exists to prevent: a session that still behaves as one ask-answer flow, which must be rejected outright rather than accepted because checks pass.
+- Driving a real terminal can be flaky — timing, terminal capabilities, Unicode width, resizing — so the demonstration may fail intermittently and block verification on noise instead of regressions.
+- If the model service can only deliver complete answers, incremental delivery may fake progress instead of reflecting the real answer.
+- In-session change decisions may duplicate existing engine confirmation semantics, leaving an ambiguous double confirmation or a change applied after rejection.
+- Persisting dialog and context across reopenings may conflict with existing session storage, and abnormal termination may lose exchanges the owner saw completed.
+- Very long answers with many actions may exceed the verification's time budget or degrade the session, making the demonstration unusable in practice.
+- Engine changes made for the session may break the script surface other tooling depends on, which would go unnoticed if that surface is checked only weakly.
+- The separate client is unavailable here; if it expects a different shape of these behaviours, the demonstration can pass while the installed pair still fails for the owner.
+- A reviewer may again wander beyond the bounded evidence and exhaust the inspection budget, leaving the release without a verdict.
+- Wording about concurrency must stay per request and per change; a session-wide reading would contradict the rule that a further request is accepted while an earlier one is in progress.
 
 ## Open Questions
 
@@ -237,52 +236,54 @@ The owner opens one continuous session in a project instead of a prompt loop. Th
 
 ## Assumptions
 
-- The agreed behaviour statement for this release already fixes the file-change baseline, so the specification reconciles the delivered reading instead of redefining it: one proposal per request, every file named inside it, one decision for the whole proposal, each file's outcome reported.
-- The engine already offers a continuous session over which the project's verification can observe the behaviours specified here.
-- The verification the project already performs end to end can carry these observations, so a regression is caught by the project's own verification without new tooling.
-- Recording the conversation durably is the engine's responsibility for the session it runs; the client only displays and continues it.
-- Where an arrangement of the interface would otherwise be ambiguous, the delivered reading stands: the proposal is one unit for the decision and per file for the reported outcome.
-- Advanced agent-environment features not needed for the described core loop are deferred and not required here.
-- The already-agreed installation and version-compatibility work is not re-opened by this task.
+- The engine can already run a terminal-facing interactive session; where a required behaviour is missing, this release adds it under the permission to change the engine.
+- A real terminal session can be driven without network access or an operator in the verification environment, so the demonstration is reproducible there.
+- 'Before the answer completes' means at least two successive content parts and at least one action event observed while the answer is still being produced; no exact latency is prescribed.
+- Delivery of a request is judged unchanged by comparing the delivered text with the text sent, including whitespace and long unbroken tokens.
+- A change decision belongs to the request that proposed the change; a further request arriving while a decision is pending is accepted and held, never blocked, and is answered once that decision is settled.
+- Interruption marks the partial answer as interrupted rather than discarding it, so the owner can see where the agent was stopped.
+- Dialog and context are persisted by the engine, so continuity after reopening is judged on the engine's own record.
+- The previously cancelled machine-readable-failures work is not part of this milestone.
+- Features named in the recorded request outside the agreed core loop are deferred and are not required by this task.
 
 ## Related Documents
 
+- docs/program/decisions.md
+- docs/program/state.md
+- PLAN.md
 - docs/engine-behaviour.md
 - docs/engine-behaviour-audit.md
-- PLAN.md
 
 ## Revision History
 
-- 1.0.0 — Initial specification of the release audit task covering end-to-end demonstration of the interactive session.
-- 2.0.0 — Reconciled the file-change area with the recorded baseline: one pending proposal per request, every file named with its own added and removed content, one whole-proposal decision reporting each file's outcome; removed the per-change decision reading.
-- 3.0.0 — Split the specification into cohesive work packages of at most four acceptance criteria each and removed implementation detail from requirements, acceptance, constraints, goals, user stories, risks and assumptions.
-- 4.0.0 — Gave every work package a title, bound every requirement and acceptance index to exactly one package, removed remaining interface wording about the scripted use of the engine, and kept the documentation parts review-only.
+- 1.0.0 — specification written for the release-audit behaviour gap: the engine must deliver and demonstrate the interactive session loop end to end.
+- 1.0.1 — concurrency rule stated per request and per change: a further request is accepted and held rather than blocked, a change decision belongs to the request that proposed it, and interruption leaves no undecided change applied.
+- 1.0.2 — work packages carry a title and integer indices; every requirement and acceptance criterion appears in exactly one package; no command, path, identifier, tool or provider name remains in any section.
 
 
 ## Summary
 
-Completed the release-audit task against the rewritten specification (revision 4.0.0) and kept the earlier attempt's delivered session work.
+Reworked the interactive session so each file change of one answer is its own proposal, decided on its own, and the request completes with an outcome naming each change — the contract the current specification states, replacing the previous one-proposal-per-request reading.
 
-What this attempt changed:
-- The release's behaviour statement now states the whole-proposal contract explicitly: one request raises at most one pending proposal, one decision covers the whole proposal and reports the outcome of each of its files, and no second proposal is raised for that request while its proposal is undecided.
-- A rejected decision now reports the outcome of every file of the proposal (`state: unchanged`) as well as the proposal content, so acceptance and rejection both report a per-file outcome. The live event contract documents the per-file state.
-- The continuous-session gate now additionally observes that one request raises exactly one pending proposal and that no second proposal appears while it is undecided or after its decision, and that the one decision reports the outcome of every file.
-- An answer that cannot be read no longer leaves an interactive request running without an outcome: after three corrections the request ends as `failed` with the cause and the next step and the session answers the next message. This applies to interactive sessions only, so the scripted, non-interactive path keeps its previous behaviour.
-- New live-session checks cover a model timeout and an unreadable answer (each ending as `failed` with the cause and the next step, followed by a normally answered message), and the proposal suite checks the rejection's per-file outcome.
-- The delivery record now names, for the file-change area, the one-pending-proposal rule and the per-file decision outcome with the check that exercises each; the session section records the same observations, the new failure evidence and the closed unreadable-answer difference.
+What changed:
+- `src/forgel/file_changes.py`: a request's declared changes become one proposal per file (`create_proposals`), each naming its file, its nature and its added/removed lines; nothing is applied until that proposal's own decision.
+- `src/forgel/live.py`: the answer is delivered first, then every change is raised as its own proposal and shown in order; the request reports `awaiting_confirmation` while any of its changes is undecided and, once the last one is decided, a final `completed` outcome naming each change's decision and state (or `failed`, with the cause, when an application failed). A message sent while a decision is outstanding is accepted, held, and answered in submission order once the decisions of the request that raised the changes are taken. A superseded change is replaced by a fresh proposal in the same request's change list.
+- `tests/test_proposed_changes.py`: the suite now decides each change separately, covers one answer with an accepted and a rejected change, the per-change completion outcome, held messages, per-change rejection/repeat/outdated/failed application, restart continuity, and the live line contract driving an accept and a reject.
+- `tests/e2e/run_session_e2e.py`: the continuous-session gate observes two proposals from one answer in order, nothing applied before the decisions, accepting one change applying only its file, rejecting the other leaving its file as it was, a repeated decision changing nothing, a further rejection absent from the files, the request's completion naming both changes, and the full outcome order; the recorded conversation is read in full (limit raised) and the first session's log is snapshotted after its stream ended, so no late event is missed.
+- Documentation states the per-change contract and the two-stage request outcome: `docs/engine-behaviour.md` (file-change area and its acceptance list), `docs/engine-behaviour-audit.md` (delivery record rows and the recorded session evidence), `docs/program/commands.md` (live event contract), `README.md` and `tests/e2e/README.md`.
 
-Verified with the repository gate: `python3 -m unittest discover -s tests` — 965 tests, OK, including the declared session e2e gate (`tests/e2e/run_session_e2e.py`), which passes with every observation green.
+Verified: `python3 -m unittest discover -s tests` — 967 tests, OK, including the declared session gate (`tests/e2e/run_session_e2e.py`), whose 28 named observations are all green, and a direct run of that gate.
 
 ## Files Changed
 
 - `README.md`
 - `docs/engine-behaviour-audit.md`
 - `docs/engine-behaviour.md`
-- `src/forgel/agent.py`
+- `src/forgel/client_cli.py`
+- `src/forgel/file_changes.py`
 - `src/forgel/live.py`
 - `tests/e2e/README.md`
 - `tests/e2e/run_session_e2e.py`
-- `tests/test_live.py`
 - `tests/test_proposed_changes.py`
 
 ## Commands
@@ -398,13 +399,44 @@ Verified with the repository gate: `python3 -m unittest discover -s tests` — 9
 - `["grep", "-rn", "_FlakyClient(", "tests"]` → exit 0
 - `["grep", "-rn", "unreadable_replies\\|no_readable_answer", "src/forgel/agent.py"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-n", "Version\\|Revision\\|^\\- \\*\\*FR-\\|^\\- \\*\\*AC-", "docs/program/specs/20261201185255_release-audit-the-owner-must-be-able-to-.md"]` → exit 0
+- `["grep", "-rn", "-i", "one pending proposal\\|single proposal\\|whole proposal\\|whole-proposal\\|at most one pending\\|one proposal per request\\|each proposed change\\|each change\\|separately", "README.md", "docs/engine-behaviour.md", "docs/engine-behaviour-audit.md", "docs/program/commands.md", "tests/e2e/run_session_e2e.py", "tests/e2e/README.md", "src/forgel/live.py", "tests/test_proposed_changes.py", "tests/test_live.py"]` → exit 0
+- `["grep", "-n", "-i", "proposal\\|decid\\|pending", "src/forgel/live.py"]` → exit 0
+- `["grep", "-rln", "20261201185255", "docs/program"]` → exit 0
+- `["grep", "-rn", "pending_proposals\\|_proposals\\b\\|awaiting", "src/forgel/live.py"]` → exit 0
+- `["grep", "-rn", "create_proposal", "src", "tests"]` → exit 0
+- `["grep", "-n", "live\\|proposal\\|decision\\|outcome", "src/forgel/client_cli.py"]` → exit 0
+- `["grep", "-rn", "awaiting_confirmation\\|files_count\\|pending_proposals\\|proposal\\]", "tests", "--include=*.py"]` → exit 0
+- `["grep", "-rn", "-i", "proposal", "README.md", "docs/program/commands.md", "docs/engine-behaviour-audit.md", "tests/e2e/README.md"]` → exit 0
+- `["grep", "-n", "proposal", "src/forgel/locales/en.json", "src/forgel/locales/ru.json"]` → exit 0
+- `["grep", "-rn", "no second\\|at most one pending\\|whole proposal\\|every file of the proposal\\|files_count\\|one decision", "docs", "README.md", "tests/e2e/README.md"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_proposed_changes", "-v"]` → exit 0
+- `["python3", "tests/e2e/run_session_e2e.py"]` → exit 1
+- `["grep", "-rn", "def history\\|HISTORY\\|limit", "src/forgel/client_cli.py", "src/forgel/session.py", "src/forgel/agent.py"]` → exit 0
+- `["python3", "tests/e2e/run_session_e2e.py"]` → exit 1
+- `["python3", "tests/e2e/run_session_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-n", "-i", "proposal\\|every file\\|one decision\\|files of", "docs/engine-behaviour-audit.md"]` → exit 0
+- `["grep", "-n", "-i", "proposal\\|decid", "tests/e2e/README.md"]` → exit 0
+- `["grep", "-rn", "whole proposal\\|every file of the proposal\\|files_count\\|at most one pending\\|one pending proposal\\|every affected file", "README.md", "docs/engine-behaviour.md", "docs/engine-behaviour-audit.md", "docs/program/commands.md", "tests/e2e/README.md", "environment.yaml"]` → exit 1
+- `["grep", "-n", "e2e\\|session", "environment.yaml"]` → exit 0
+- `["grep", "-rn", "awaiting_confirmation", "README.md", "docs/engine-behaviour.md", "docs/engine-behaviour-audit.md", "docs/program/commands.md", "tests/e2e/README.md"]` → exit 0
+- `["grep", "-n", "-i", "proposal", "docs/engine-behaviour.md"]` → exit 0
+- `["grep", "-n", "Unreleased\\|## \\[", "CHANGELOG.md"]` → exit 0
+- `["grep", "-n", "interactive\\|session\\|live\\|propos", "CHANGELOG.md"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-n", "16 \\|16 recorded\\|one-proposal\\|per-file\\|every file", "docs/engine-behaviour-audit.md"]` → exit 1
+- `["grep", "-rn", "one proposal\\|one decision\\|every file of the", "README.md", "docs/engine-behaviour.md", "docs/engine-behaviour-audit.md", "docs/program/commands.md", "tests/e2e/README.md"]` → exit 0
+- `["grep", "-n", "-i", "interrupt", "docs/engine-behaviour.md", "docs/program/commands.md", "README.md"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-[agent] 20261201200425_inspect-and-finish: context handoff to session 2 (~8263/3072 tokens)
-[agent] 20261201200431_record-the-handoff: context handoff to session 2 (~4498/3072 tokens)
-[agent] 20261201200431_record-the-handoff: context handoff to session 3 (~8773/3072 tokens)
+[agent] 20261201203441_inspect-and-finish: context handoff to session 2 (~8263/3072 tokens)
+[agent] 20261201203448_record-the-handoff: context handoff to session 2 (~4504/3072 tokens)
+[agent] 20261201203448_record-the-handoff: context handoff to session 3 (~8779/3072 tokens)
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -832,14 +864,14 @@ Verified with the repository gate: `python3 -m unittest discover -s tests` — 9
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-5bf23484: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-d271b1df: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 ..................................................................................error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp15lwlq1r/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpb591ax9s/model-script.json does not exist
 .....error: say needs text: --text "..." or a trailing argument
-.........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+...........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 965 tests in 260.496s
+Ran 967 tests in 260.870s
 
 OK
 
@@ -847,130 +879,113 @@ OK
 
 ## Actions
 
-- run: ['ls', 'docs/program/agent'] — Find this task's recorded QA/review artifacts to learn the remaining failure
-- list_files — Inspect current test layout
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Check the current gate state before changing anything
-- read_file: docs/program/agent/20261201185255_release-audit-the-owner-must-be-able-to-.md — Read the task artifact for status and prior notes
-- run: ['grep', '-n', 'proposal\\|decid\\|propose', 'docs/engine-behaviour.md'] — Check the behaviour statement's file-change wording against FR-12
-- run: ['grep', '-rn', 'each change\\|per change\\|each proposed\\|separately', 'README.md', 'docs/engine-behaviour.md', 'docs/program/commands.md', 'docs/engine-behaviour-audit.md'] — Find contradictory per-change wording
-- run: ['grep', '-n', 'session\\|Session', 'docs/engine-behaviour-audit.md'] — Locate the session evidence in the delivery record
-- read_file: docs/program/tasks/20261201185255_release-audit-the-owner-must-be-able-to-.json — Read the audit finding text that defines the obligation
-- read_file: docs/engine-behaviour-audit.md — Check the delivery record section for per-behaviour observations and the exercising check
-- run: ['grep', '-n', 'def check_\\|CHECKS\\|def main\\|observation', 'tests/e2e/run_session_e2e.py'] — List the observations the session gate checks
-- search_files: 20261201185255_release-audit-the-owner-must-be-able-to- @ docs/program — Find spec-issue records about this task
-- list_files — See the program artifact directories
-- run: ['grep', '-rln', 'respec\\|spec issue\\|spec_issue', 'docs/program'] — Locate the accepted specification issue
-- run: ['grep', '-n', 'FR-9\\|FR-10\\|FR-11\\|FR-12\\|FR-13\\|FR-14\\|AC-9\\|AC-10\\|AC-11\\|AC-12\\|AC-13\\|AC-14\\|Revision', 'docs/program/specs/20261201185255_release-audit-the-owner-must-be-able-to-.md'] — Compare the on-disk spec with the prompt version
-- read_file: tests/test_e2e.py — Check how the session gate is wired into the repository gate
-- run: ['grep', '-n', 'def \\|observe\\|check(', 'tests/e2e/run_session_e2e.py'] — Outline the session demonstration driver
-- read_file: tests/e2e/run_session_e2e.py — Read the demonstration checks against the new requirements
-- run: ['grep', '-rn', 'each change\\|per change\\|per-change\\|one by one\\|individual change\\|each proposed change\\|separate decision', 'README.md', 'CHANGELOG.md', 'docs'] — Find any remaining wording that allows per-change decisions
-- read_file: docs/engine-behaviour.md — Read the file-change behaviour statement in full
-- run: ['grep', '-rn', 'pending\\|proposal', 'src/forgel/live.py'] — Check whether a session blocks a second proposal while one is pending
-- run: ['grep', '-rn', 'pending', 'src/forgel/session.py', 'src/forgel/file_changes.py', 'src/forgel/client_cli.py'] — Find the pending-proposal guard in the engine
-- read_file: src/forgel/live.py — Read the live request and proposal path to judge the no-second-pending-proposal rule
-- run: ['grep', '-rn', 'pending_proposals\\|awaiting_confirmation\\|AWAITING', 'src/forgel'] — Find any guard that blocks a second proposal while one is pending
-- run: ['grep', '-rn', 'proposal', 'src/forgel/client_cli.py'] — Check how the live command handles a pending proposal
-- read_file: docs/program/specs/20261201185255_release-audit-the-owner-must-be-able-to-.md — Read the whole current specification to resolve the pending-proposal rule
-- read_file: docs/engine-behaviour-audit.md — Read the delivery record opening and the release's announced session behaviours
-- run: ['grep', '-n', 'proposal\\|pending\\|decision', 'docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md'] — See the audit finding that demanded the file-change contract
-- run: ['grep', '-n', '-i', 'session\\|file change\\|change', 'docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md'] — Locate the release audit finding about the session
-- read_file: docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md — Read the findings that produced this task
-- run: ['grep', '-n', 'files\\|state\\|decision', 'tests/test_proposed_changes.py'] — Find the proposal-decision checks that the delivery record can name
-- run: ['grep', '-n', 'def test_.*propos\\|def test_.*decision\\|def test_.*confirm\\|def test_.*reject', 'tests/test_proposals.py'] — List the existing proposal checks
-- read_file: docs/engine-behaviour.md — Read the behaviour statement's framing to keep a consistent edit
-- run: ['grep', '-n', '-i', 'proposal\\|decision\\|decide', 'README.md', 'docs/program/commands.md'] — Check user documentation wording about proposals and decisions
-- run: ['grep', '-n', 'def view', '-A', '25', 'src/forgel/file_changes.py'] — Check the proposal event fields used by the demonstration
-- edit_file: docs/engine-behaviour.md
-- edit_file: docs/engine-behaviour.md
-- run: ['grep', '-rn', 'several changes of one answer\\|a proposed change appears before', 'tests', 'docs', 'README.md'] — Check whether the demonstration's check names are asserted elsewhere
-- edit_file: tests/e2e/run_session_e2e.py
-- edit_file: tests/e2e/run_session_e2e.py
-- run: ['python3', 'tests/e2e/run_session_e2e.py'] — Verify the added proposal checks in the session demonstration
-- edit_file: docs/engine-behaviour-audit.md
-- edit_file: docs/engine-behaviour-audit.md
-- edit_file: docs/engine-behaviour.md
-- edit_file: docs/engine-behaviour-audit.md
-- read_file: docs/engine-behaviour.md — Review the edited behaviour statement section
-- read_file: docs/engine-behaviour-audit.md — Review the edited delivery record section
-- read_file: tests/e2e/run_session_e2e.py — Review the edited demonstration checks
-- read_file: tests/e2e/README.md — Check whether the e2e README needs the new checks
-- edit_file: tests/e2e/README.md
-- edit_file: docs/engine-behaviour-audit.md
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository gate after the evidence and documentation changes
-- run: ['grep', '-n', 'unreachable\\|timeout\\|unreadable\\|refus\\|failed', 'tests/test_live.py'] — Check coverage of the four failure kinds required by AC-6
-- run: ['grep', '-rn', 'unreachable\\|unusable\\|unreadable\\|timeout', 'src/forgel/live.py', 'src/forgel/agent.py'] — Check the engine's failure handling for each required kind
-- run: ['grep', '-rn', 'unreadable\\|unusable\\|garbled\\|cannot be read\\|not readable', 'tests'] — Find tests covering an unreadable engine answer
-- read_file: tests/e2e/run_session_e2e.py — Inspect the engine driver and how model failures are produced
-- read_file: tests/e2e/run_session_e2e.py — Inspect the scripted model plan including failure cases
-- read_file: tests/e2e/run_session_e2e.py — Read the failure answer definition
-- read_file: tests/e2e/run_session_e2e.py — Read how the bridge produces a failed model answer
-- read_file: tests/test_live.py — Check the failure tests in the live session suite
-- read_file: src/forgel/agent.py — See how an unreadable model answer becomes a request failure
-- run: ['grep', '-rn', 'kind.*unreadable\\|unreadable.*kind\\|kind": "error\\|could not read\\|cannot read', 'tests', 'src/forgel/agent.py'] — Find existing coverage of an unreadable answer
-- run: ['grep', '-rn', 'unreadable\\|readable answer\\|gave up\\|no answer\\|MAX_ROUNDS\\|rounds', 'src/forgel/agent.py', 'src/forgel/locales/en.json'] — Find the failure text for an answer that never becomes readable
-- read_file: src/forgel/agent.py — Read how the unreadable-answer failure is raised
-- run: ['grep', '-rn', 'no readable answer\\|Return one JSON\\|UNFORMATTED_REPLY\\|ModelError', 'tests'] — Find the test that covers an unusable model reply
-- run: ['grep', '-n', 'raise ModelError\\|for round\\|range(MAX\\|max_rounds\\|rounds_left', 'src/forgel/agent.py'] — Find the round limit and its failure
-- run: ['grep', '-n', 'while True\\|for .* in range\\|ModelError(', 'src/forgel/agent.py'] — Locate the agent loop and its error raises
-- read_file: src/forgel/agent.py — Read the loop's stopping condition for repeated unreadable answers
-- read_file: src/forgel/agent.py — Check whether the answer loop has any bound on unusable replies
-- run: ['grep', '-rn', 'timeout', 'src/forgel/model.py', 'src/forgel/providers', 'src/forgel/config.py'] — Find how a too-slow model or engine is bounded
-- run: ['grep', '-n', 'MAX_\\|iterations\\|corrections', 'src/forgel/agent.py'] — Check for existing loop bounds or correction counters
-- read_file: tests/test_agent.py — Check existing tests around unformatted replies
-- read_file: tests/test_agent.py — Read the unformatted-answer parsing test
-- run: ['grep', '-n', 'def _failure_text', '-A', '30', 'src/forgel/live.py'] — Read how a failed request's explanation is composed
-- run: ['grep', '-n', 'failure_default', 'src/forgel/locales/en.json', 'src/forgel/locales/ru.json'] — Read the failure explanation wording
-- read_file: tests/test_live.py — Read the live session test helpers before adding failure coverage
-- read_file: tests/test_live.py — Read the run helpers used by the failure tests
-- read_file: src/forgel/agent.py — See the loop counters before adding the unreadable bound
-- edit_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py — Get exact text of the tool-markup and unreadable branches to bound them
-- edit_file: src/forgel/agent.py
-- edit_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py — Verify the tool-markup branch now has one bounded correction path
-- edit_file: src/forgel/agent.py
-- run: ['grep', '-n', 'class ScriptedModelClient', '-A', '60', 'src/forgel/model.py'] — Read how the scripted client consumes replies
-- edit_file: tests/test_live.py
-- edit_file: tests/test_live.py
-- run: ['python3', '-m', 'unittest', 'tests.test_live', '-v'] — Run the live session suite with the new failure coverage
-- run: ['grep', '-rn', 'no response left\\|no readable answer\\|three corrections', 'tests'] — Check for tests that depend on the previous unbounded retry
-- edit_file: docs/engine-behaviour-audit.md
-- read_file: README.md — Check the session documentation for failure behaviour that the new bound touches
-- read_file: docs/program/commands.md — Check the live-session contract documentation for failure wording
-- edit_file: README.md
-- run: ['python3', '-m', 'unittest', 'tests.test_agent', 'tests.test_client', 'tests.test_chat_runtime', 'tests.test_proposed_changes'] — Check the agent bound against the surrounding suites
-- edit_file: docs/engine-behaviour-audit.md
-- edit_file: docs/engine-behaviour-audit.md
-- edit_file: docs/engine-behaviour-audit.md
-- edit_file: src/forgel/agent.py
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository gate with the failure bound and documentation changes
-- edit_file: docs/engine-behaviour-audit.md
-- read_file: docs/engine-behaviour.md — Review the edited acceptance list
-- read_file: src/forgel/agent.py — Review the unreadable-answer failure helper
-- run: ['grep', '-n', 'two\\|both are\\|Several changes\\|each presented and decided', 'docs/engine-behaviour-audit.md'] — Check for stale wording left by the edits
-- run: ['grep', '-rn', 'Several changes\\|each presented and decided\\|each change is decided\\|decided separately', 'README.md', 'docs', 'tests/e2e'] — Check remaining per-change decision wording in delivered documents
-- read_file: docs/engine-behaviour-audit.md — Review the final session evidence and difference notes
-- edit_file: docs/engine-behaviour-audit.md
-- edit_file: docs/engine-behaviour-audit.md
-- run: ['grep', '-rn', 'on_step =', 'src/forgel'] — Check which callers set the step observer
-- edit_file: src/forgel/agent.py
-- edit_file: src/forgel/agent.py
-- edit_file: src/forgel/agent.py
-- run: ['python3', '-m', 'unittest', 'tests.test_live', 'tests.test_agent'] — Verify the interactive-only bound
-- read_file: src/forgel/live.py — Read how decision events report each file's outcome
-- run: ['grep', '-n', 'def describe', '-A', '40', 'src/forgel/live.py'] — Read how a file's actual state is described
-- run: ['grep', '-rn', 'def describe', '-A', '40', 'src/forgel/file_changes.py'] — Find the describe helper used for decision outcomes
-- run: ['grep', '-n', 'def _state', '-A', '25', 'src/forgel/file_changes.py'] — Read the file state vocabulary
-- run: ['grep', '-rn', 'rejected', 'tests'] — Find tests that inspect a rejected decision event
-- edit_file: src/forgel/live.py
-- edit_file: tests/e2e/run_session_e2e.py
-- read_file: tests/test_proposed_changes.py — Read the rejection test to add the per-file outcome assertion
-- edit_file: tests/test_proposed_changes.py
-- edit_file: docs/program/commands.md
-- run: ['python3', '-m', 'unittest', 'tests.test_proposed_changes', 'tests.test_live'] — Verify the rejection outcome change in unit tests
-- run: ['python3', 'tests/e2e/run_session_e2e.py'] — Verify the rejection outcome in the continuous session run
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Final repository gate after all engine, test and documentation changes
-- run: ['grep', '-rn', '_FlakyClient(', 'tests'] — Confirm the helper's signature change has no other callers
-- run: ['grep', '-rn', 'unreadable_replies\\|no_readable_answer', 'src/forgel/agent.py'] — Confirm the final shape of the unreadable-answer bound
-- read_file: src/forgel/live.py — Judge whether holding a request behind a pending proposal is simple
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && python3 -m unittest discover -s tests 2>&1 | tail -30 — see the current state of the test gate
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && head -40 docs/program/agent/20261201185255_release-audit-the-owner-must-be-able-to-.md — check task state notes for remaining failure
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the repository gate to see current state
+- read_file: docs/program/agent/20261201185255_release-audit-the-owner-must-be-able-to-.md — read task state notes
+- run: ['grep', '-n', 'Version\\|Revision\\|^\\- \\*\\*FR-\\|^\\- \\*\\*AC-', 'docs/program/specs/20261201185255_release-audit-the-owner-must-be-able-to-.md'] — compare the on-disk specification version and requirements with the prompt
+- read_file: docs/program/specs/20261201185255_release-audit-the-owner-must-be-able-to-.md — read the on-disk spec's revision history
+- read_file: docs/program/specs/20261201185255_release-audit-the-owner-must-be-able-to-.md — read the on-disk spec header and overview
+- run: ['grep', '-rn', '-i', 'one pending proposal\\|single proposal\\|whole proposal\\|whole-proposal\\|at most one pending\\|one proposal per request\\|each proposed change\\|each change\\|separately', 'README.md', 'docs/engine-behaviour.md', 'docs/engine-behaviour-audit.md', 'docs/program/commands.md', 'tests/e2e/run_session_e2e.py', 'tests/e2e/README.md', 'src/forgel/live.py', 'tests/test_proposed_changes.py', 'tests/test_live.py'] — locate the whole-proposal wording that now contradicts the restored specification
+- read_file: docs/engine-behaviour.md — read the file-change behaviour statement that must match per-change decisions
+- run: ['grep', '-n', '-i', 'proposal\\|decid\\|pending', 'src/forgel/live.py'] — find the engine's proposal and decision handling
+- read_file: src/forgel/file_changes.py — read the proposal model to judge per-change decisions
+- read_file: src/forgel/live.py — read how a proposal is created and finished
+- run: ['grep', '-rln', '20261201185255', 'docs/program'] — find program artifacts about this task, including spec issues
+- run: ['grep', '-rn', 'pending_proposals\\|_proposals\\b\\|awaiting', 'src/forgel/live.py'] — see all proposal bookkeeping in the session
+- run: ['python3', '-c', "import json;d=json.load(open('docs/program/tasks/20261201185255_release-audit-the-owner-must-be-able-to-.json'));print(json.dumps({k:v for k,v in d.items() if k not in ('spec','description')},indent=1)[:4000])"] — read the task record for the current finding and status
+- read_file: docs/program/tasks/20261201185255_release-audit-the-owner-must-be-able-to-.json — read the task record for status and findings
+- read_file: src/forgel/live.py — read the session module header and API before reworking decisions
+- read_file: src/forgel/live.py — read decision handling, recording and event shapes
+- read_file: tests/test_proposed_changes.py — read the live proposal tests to rework them for per-change decisions
+- run: ['grep', '-rn', 'create_proposal', 'src', 'tests'] — find every caller of create_proposal
+- run: ['grep', '-n', 'live\\|proposal\\|decision\\|outcome', 'src/forgel/client_cli.py'] — see how the live command reports proposals and waits
+- read_file: src/forgel/client_cli.py — read the live command loop to keep it consistent
+- read_file: tests/e2e/run_session_e2e.py — read the e2e driver's engine adapter
+- read_file: tests/e2e/run_session_e2e.py — read the e2e driver's plan and helpers
+- read_file: tests/e2e/run_session_e2e.py — read the engine driver methods
+- read_file: tests/e2e/run_session_e2e.py — read the scenario and checks of the session gate
+- read_file: tests/e2e/run_session_e2e.py — read the remaining proposal and restart checks
+- run: ['grep', '-rn', 'awaiting_confirmation\\|files_count\\|pending_proposals\\|proposal\\]', 'tests', '--include=*.py'] — find every test that depends on the proposal shape
+- run: ['grep', '-rn', '-i', 'proposal', 'README.md', 'docs/program/commands.md', 'docs/engine-behaviour-audit.md', 'tests/e2e/README.md'] — find every document stating the proposal contract
+- run: ['grep', '-n', 'proposal', 'src/forgel/locales/en.json', 'src/forgel/locales/ru.json'] — read the locale strings for proposals
+- run: ['grep', '-rn', 'no second\\|at most one pending\\|whole proposal\\|every file of the proposal\\|files_count\\|one decision', 'docs', 'README.md', 'tests/e2e/README.md'] — find all documentation asserting the whole-proposal rule
+- edit_file: src/forgel/file_changes.py — state the per-change proposal contract in the module
+- edit_file: src/forgel/file_changes.py — create one proposal per file change
+- edit_file: src/forgel/file_changes.py — name the proposal as one file change
+- edit_file: src/forgel/live.py — document the per-change proposal and the two-stage outcome
+- edit_file: src/forgel/live.py — use the per-change proposal factory
+- read_file: src/forgel/live.py — place the new session state beside the existing proposal bookkeeping
+- edit_file: src/forgel/live.py — track the changes of each request and messages held behind a decision
+- read_file: src/forgel/live.py — edit the worker loop to hold requests behind a decision
+- edit_file: src/forgel/live.py — hold accepted messages until the outstanding change decision is settled
+- read_file: src/forgel/live.py — rework the proposal path
+- edit_file: src/forgel/live.py — raise one proposal per file change and deliver the answer first
+- read_file: src/forgel/live.py — update the retire path to keep the request's change list
+- edit_file: src/forgel/live.py — keep the request's change list pointing at the fresh proposal
+- read_file: src/forgel/live.py — add the request completion and record the decision text
+- edit_file: src/forgel/live.py — keep each decision text for the request's completion
+- edit_file: src/forgel/live.py — add the per-request completion outcome naming each change
+- edit_file: src/forgel/live.py — keep the decision text per proposal
+- read_file: src/forgel/live.py — update the finish event and add the changes report helper
+- edit_file: src/forgel/live.py — report every proposal of a request that awaits its decisions
+- edit_file: src/forgel/live.py — placeholder
+- read_file: src/forgel/live.py — add the changes report helper at the module level
+- edit_file: src/forgel/live.py — add the per-change completion line
+- edit_file: tests/test_proposed_changes.py — assert one proposal per change of the answer
+- edit_file: tests/test_proposed_changes.py — decide each change on its own
+- edit_file: tests/test_proposed_changes.py — show an outdated change decided on its own
+- edit_file: tests/test_proposed_changes.py — decide each change and check its own repeat
+- edit_file: tests/test_proposed_changes.py — decide each change separately, including after a restart
+- edit_file: tests/test_proposed_changes.py — fail one change while the other applies
+- edit_file: tests/test_proposed_changes.py — cover per-change decisions of one answer and holding a message behind a decision
+- edit_file: tests/test_proposed_changes.py — drive an accept and a reject of two changes over the live line contract
+- run: ['python3', '-m', 'unittest', 'tests.test_proposed_changes', '-v'] — run the reworked proposal tests
+- edit_file: tests/e2e/run_session_e2e.py — demonstrate per-change proposals and decisions in the session
+- edit_file: tests/e2e/run_session_e2e.py — reflect the per-change completions in the session outcome order
+- edit_file: tests/e2e/run_session_e2e.py — state the per-change decisions in the gate description
+- run: ['python3', 'tests/e2e/run_session_e2e.py'] — run the continuous-session gate with per-change decisions
+- run: ['grep', '-rn', 'def history\\|HISTORY\\|limit', 'src/forgel/client_cli.py', 'src/forgel/session.py', 'src/forgel/agent.py'] — check whether the history command truncates the record
+- edit_file: tests/e2e/run_session_e2e.py — read the whole recorded conversation, not only its most recent turns
+- edit_file: tests/e2e/run_session_e2e.py — name the request of each outcome so a missing one is visible
+- run: ['python3', 'tests/e2e/run_session_e2e.py'] — rerun the session gate to identify the remaining failure
+- edit_file: tests/e2e/run_session_e2e.py — consume the reject request's completion and assert it names the change
+- edit_file: tests/e2e/run_session_e2e.py — snapshot the first session's log after its stream ended
+- run: ['python3', 'tests/e2e/run_session_e2e.py'] — verify the session gate is green again
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the repository gate after the engine rework
+- edit_file: docs/engine-behaviour.md — state the per-change contract in the behaviour statement
+- read_file: docs/engine-behaviour.md — update the acceptance list of the file-change area
+- edit_file: docs/engine-behaviour.md — accept the per-change contract by reading
+- read_file: docs/program/commands.md — update the live event contract documentation
+- read_file: README.md — update the live session section of the README
+- edit_file: docs/program/commands.md — document the per-change proposals and the two-stage request outcome
+- read_file: docs/program/commands.md — check the following paragraph for proposal wording
+- read_file: docs/program/commands.md — check the live command description above the event table
+- edit_file: docs/program/commands.md — tidy the paragraph wrapping
+- edit_file: README.md — state the per-change decision contract in the README
+- read_file: docs/engine-behaviour-audit.md — update the delivery record for per-change decisions
+- edit_file: docs/engine-behaviour-audit.md — record the per-change contract in the delivery record
+- edit_file: docs/engine-behaviour-audit.md — record per-change decisions in the session evidence
+- run: ['grep', '-n', '-i', 'proposal\\|every file\\|one decision\\|files of', 'docs/engine-behaviour-audit.md'] — check remaining proposal wording in the delivery record
+- run: ['grep', '-n', '-i', 'proposal\\|decid', 'tests/e2e/README.md'] — check the session gate README wording
+- read_file: tests/e2e/README.md — update the session gate description
+- edit_file: tests/e2e/README.md — describe the per-change decisions of the gate
+- run: ['grep', '-rn', 'whole proposal\\|every file of the proposal\\|files_count\\|at most one pending\\|one pending proposal\\|every affected file', 'README.md', 'docs/engine-behaviour.md', 'docs/engine-behaviour-audit.md', 'docs/program/commands.md', 'tests/e2e/README.md', 'environment.yaml'] — find stale whole-proposal wording in delivered documents
+- run: ['grep', '-n', 'e2e\\|session', 'environment.yaml'] — check the declared gate description
+- read_file: environment.yaml — check the gate description text
+- run: ['grep', '-rn', 'awaiting_confirmation', 'README.md', 'docs/engine-behaviour.md', 'docs/engine-behaviour-audit.md', 'docs/program/commands.md', 'tests/e2e/README.md'] — check the awaiting-confirmation wording is consistent
+- read_file: README.md — update the request outcome description in the README
+- edit_file: README.md — describe the awaiting step before the final outcome
+- edit_file: src/forgel/client_cli.py — document the per-change decision contract of the live command
+- run: ['grep', '-n', '-i', 'proposal', 'docs/engine-behaviour.md'] — review the behaviour statement for stale proposal wording
+- run: ['grep', '-n', 'Unreleased\\|## \\[', 'CHANGELOG.md'] — check whether the changelog has an unreleased section for this change
+- read_file: CHANGELOG.md — see how the unreleased section records this release's work
+- run: ['grep', '-n', 'interactive\\|session\\|live\\|propos', 'CHANGELOG.md'] — find the changelog entry for the session work
+- read_file: src/forgel/live.py — review the worker loop and holding logic
+- read_file: src/forgel/live.py — review the request completion code
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — final repository gate after engine, tests and documentation changes
+- run: ['grep', '-n', '16 \\|16 recorded\\|one-proposal\\|per-file\\|every file', 'docs/engine-behaviour-audit.md'] — find stale counts or whole-proposal references in the delivery record
+- run: ['grep', '-rn', 'one proposal\\|one decision\\|every file of the', 'README.md', 'docs/engine-behaviour.md', 'docs/engine-behaviour-audit.md', 'docs/program/commands.md', 'tests/e2e/README.md'] — confirm no whole-proposal wording remains in delivered docs
+- run: ['grep', '-n', '-i', 'interrupt', 'docs/engine-behaviour.md', 'docs/program/commands.md', 'README.md'] — check interruption wording against the change
+- read_file: src/forgel/live.py — review the proposal path once more
+- read_file: tests/test_e2e.py — confirm the suite wiring does not assert the gate's check count

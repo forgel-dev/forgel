@@ -120,12 +120,12 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-01T18:52:55+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-01T20:11:47+00:00",
+  "finished_at": "2026-12-01T20:38:42+00:00",
   "result": {
-    "summary": "Completed the release-audit task against the rewritten specification (revision 4.0.0) and kept the earlier attempt's delivered session work.\n\nWhat this attempt changed:\n- The release's behaviour statement now states the whole-proposal contract explicitly: one request raises at most one pending proposal, one decision covers the whole proposal and reports the outcome of each of its files, and no second proposal is raised for that request while its proposal is undecided.\n- A rejected decision now reports the outcome of every file of the proposal (`state: unchanged`) as well as the proposal content, so acceptance and rejection both report a per-file outcome. The live event contract documents the per-file state.\n- The continuous-session gate now additionally observes that one request raises exactly one pending proposal and that no second proposal appears while it is undecided or after its decision, and that the one decision reports the outcome of every file.\n- An answer that cannot be read no longer leaves an interactive request running without an outcome: after three corrections the request ends as `failed` with the cause and the next step and the session answers the next message. This applies to interactive sessions only, so the scripted, non-interactive path keeps its previous behaviour.\n- New live-session checks cover a model timeout and an unreadable answer (each ending as `failed` with the cause and the next step, followed by a normally answered message), and the proposal suite checks the rejection's per-file outcome.\n- The delivery record now names, for the file-change area, the one-pending-proposal rule and the per-file decision outcome with the check that exercises each; the session section records the same observations, the new failure evidence and the closed unreadable-answer difference.\n\nVerified with the repository gate: `python3 -m unittest discover -s tests` — 965 tests, OK, including the declared session e2e gate (`tests/e2e/run_session_e2e.py`), which passes with every observation green.",
+    "summary": "Reworked the interactive session so each file change of one answer is its own proposal, decided on its own, and the request completes with an outcome naming each change — the contract the current specification states, replacing the previous one-proposal-per-request reading.\n\nWhat changed:\n- `src/forgel/file_changes.py`: a request's declared changes become one proposal per file (`create_proposals`), each naming its file, its nature and its added/removed lines; nothing is applied until that proposal's own decision.\n- `src/forgel/live.py`: the answer is delivered first, then every change is raised as its own proposal and shown in order; the request reports `awaiting_confirmation` while any of its changes is undecided and, once the last one is decided, a final `completed` outcome naming each change's decision and state (or `failed`, with the cause, when an application failed). A message sent while a decision is outstanding is accepted, held, and answered in submission order once the decisions of the request that raised the changes are taken. A superseded change is replaced by a fresh proposal in the same request's change list.\n- `tests/test_proposed_changes.py`: the suite now decides each change separately, covers one answer with an accepted and a rejected change, the per-change completion outcome, held messages, per-change rejection/repeat/outdated/failed application, restart continuity, and the live line contract driving an accept and a reject.\n- `tests/e2e/run_session_e2e.py`: the continuous-session gate observes two proposals from one answer in order, nothing applied before the decisions, accepting one change applying only its file, rejecting the other leaving its file as it was, a repeated decision changing nothing, a further rejection absent from the files, the request's completion naming both changes, and the full outcome order; the recorded conversation is read in full (limit raised) and the first session's log is snapshotted after its stream ended, so no late event is missed.\n- Documentation states the per-change contract and the two-stage request outcome: `docs/engine-behaviour.md` (file-change area and its acceptance list), `docs/engine-behaviour-audit.md` (delivery record rows and the recorded session evidence), `docs/program/commands.md` (live event contract), `README.md` and `tests/e2e/README.md`.\n\nVerified: `python3 -m unittest discover -s tests` — 967 tests, OK, including the declared session gate (`tests/e2e/run_session_e2e.py`), whose 28 named observations are all green, and a direct run of that gate.",
     "files_changed": [
       "README.md",
       "docs/engine-behaviour-audit.md",
@@ -134,6 +134,7 @@
       "src/forgel/agent.py",
       "src/forgel/chat.py",
       "src/forgel/client_cli.py",
+      "src/forgel/file_changes.py",
       "src/forgel/live.py",
       "src/forgel/outcome.py",
       "src/forgel/session.py",
@@ -1193,38 +1194,368 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Version\\|Revision\\|^\\- \\*\\*FR-\\|^\\- \\*\\*AC-",
+          "docs/program/specs/20261201185255_release-audit-the-owner-must-be-able-to-.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "one pending proposal\\|single proposal\\|whole proposal\\|whole-proposal\\|at most one pending\\|one proposal per request\\|each proposed change\\|each change\\|separately",
+          "README.md",
+          "docs/engine-behaviour.md",
+          "docs/engine-behaviour-audit.md",
+          "docs/program/commands.md",
+          "tests/e2e/run_session_e2e.py",
+          "tests/e2e/README.md",
+          "src/forgel/live.py",
+          "tests/test_proposed_changes.py",
+          "tests/test_live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "proposal\\|decid\\|pending",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "20261201185255",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "pending_proposals\\|_proposals\\b\\|awaiting",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "create_proposal",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "live\\|proposal\\|decision\\|outcome",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "awaiting_confirmation\\|files_count\\|pending_proposals\\|proposal\\]",
+          "tests",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "proposal",
+          "README.md",
+          "docs/program/commands.md",
+          "docs/engine-behaviour-audit.md",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "proposal",
+          "src/forgel/locales/en.json",
+          "src/forgel/locales/ru.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "no second\\|at most one pending\\|whole proposal\\|every file of the proposal\\|files_count\\|one decision",
+          "docs",
+          "README.md",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposed_changes",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def history\\|HISTORY\\|limit",
+          "src/forgel/client_cli.py",
+          "src/forgel/session.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "proposal\\|every file\\|one decision\\|files of",
+          "docs/engine-behaviour-audit.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "proposal\\|decid",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "whole proposal\\|every file of the proposal\\|files_count\\|at most one pending\\|one pending proposal\\|every affected file",
+          "README.md",
+          "docs/engine-behaviour.md",
+          "docs/engine-behaviour-audit.md",
+          "docs/program/commands.md",
+          "tests/e2e/README.md",
+          "environment.yaml"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "e2e\\|session",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "awaiting_confirmation",
+          "README.md",
+          "docs/engine-behaviour.md",
+          "docs/engine-behaviour-audit.md",
+          "docs/program/commands.md",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "proposal",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Unreleased\\|## \\[",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "interactive\\|session\\|live\\|propos",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "16 \\|16 recorded\\|one-proposal\\|per-file\\|every file",
+          "docs/engine-behaviour-audit.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "one proposal\\|one decision\\|every file of the",
+          "README.md",
+          "docs/engine-behaviour.md",
+          "docs/engine-behaviour-audit.md",
+          "docs/program/commands.md",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "interrupt",
+          "docs/engine-behaviour.md",
+          "docs/program/commands.md",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "[agent] 20261201200425_inspect-and-finish: context handoff to session 2 (~8263/3072 tokens)\n[agent] 20261201200431_record-the-handoff: context handoff to session 2 (~4498/3072 tokens)\n[agent] 20261201200431_record-the-handoff: context handoff to session 3 (~8773/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10462 chars; rerun with a narrower command or read the file with read_file]",
+    "test_output": "[agent] 20261201203441_inspect-and-finish: context handoff to session 2 (~8263/3072 tokens)\n[agent] 20261201203448_record-the-handoff: context handoff to session 2 (~4504/3072 tokens)\n[agent] 20261201203448_record-the-handoff: context handoff to session 3 (~8779/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10464 chars; rerun with a narrower command or read the file with read_file]",
     "assumptions": [
-      "FR-10's 'no second proposal is raised for that session while one is pending' is applied with the specification's own stated rule (FR-12, AC-12 and the assumptions: one proposal per request, one decision for the whole proposal). The demonstration records one pending proposal for a request, no second proposal for it while undecided or after its decision, and one proposal naming every file.",
-      "A rejected decision reports each file's outcome as 'unchanged' because the decision applies nothing; an accepted decision reports the state each file actually reached.",
-      "The unreadable-answer bound applies only to interactive sessions (the step observer is set), so the scripted, non-interactive path keeps its previous behaviour exactly; a session that cannot obtain a readable answer ends the request with the cause and the next step instead of running without an outcome.",
-      "Observed counts quoted in the delivery record (pieces, characters delivered before an interruption) come from a real run of the session gate and vary slightly between runs."
+      "Each file change of one answer is raised as its own proposal, so a decision always covers exactly one change; a request still reports `awaiting_confirmation` (with the first proposal id and the full list) while any of its changes is undecided, and its final outcome is the request's last event.",
+      "A message sent while a change decision is outstanding is accepted, kept, and answered once the decisions of the request that raised the changes are settled, as the requirement and the recorded assumption state.",
+      "Proposals are stated only after the whole answer has been delivered, so interrupting an answer never leaves a change standing that was never shown, and no undecided change is ever applied.",
+      "Counts quoted in the delivery record (pieces, characters delivered before an interruption, recorded turns) come from a real run of the session gate and vary slightly between runs."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 285,
-      "estimated_input_tokens": 39190457,
-      "provider_input_tokens": 52166276,
-      "provider_output_tokens": 176924,
-      "cache_hit_tokens": 51810944,
-      "cache_miss_tokens": 355332,
-      "estimated_tokens": 162680,
+      "model_calls": 379,
+      "estimated_input_tokens": 50071893,
+      "provider_input_tokens": 65758321,
+      "provider_output_tokens": 246580,
+      "cache_hit_tokens": 65261184,
+      "cache_miss_tokens": 497137,
+      "estimated_tokens": 162131,
       "state": ""
     },
-    "test_removals": [],
+    "test_removals": [
+      {
+        "test": "tests/test_proposed_changes.py::LiveCommandTest::test_the_caller_confirms_a_proposal_in_the_stream",
+        "reason": "replaced",
+        "replacement": "tests/test_proposed_changes.py::LiveCommandTest::test_the_caller_decides_each_change_in_the_stream (the scenario now raises two changes and drives one acceptance and one rejection over the live line contract)"
+      }
+    ],
     "escalated": [],
     "git": {
-      "base": "91fd5eb6faf9fd8e219578897cc2c44f347f9ae2",
-      "head": "696ab322931246e6a407edfc22c588591df029b5",
-      "commit": "696ab322931246e6a407edfc22c588591df029b5",
+      "base": "760c72a4d54e19fc4fe778a6e3902b34ba77f174",
+      "head": "381aef910a6231e858c86c180463d57626a9aa6f",
+      "commit": "381aef910a6231e858c86c180463d57626a9aa6f",
       "commits": [
         "a803886df6b202a9ae40228496124d4f20d4aff3",
-        "696ab322931246e6a407edfc22c588591df029b5"
+        "696ab322931246e6a407edfc22c588591df029b5",
+        "381aef910a6231e858c86c180463d57626a9aa6f"
       ]
     },
     "report": "docs/program/agent/20261201185255_release-audit-the-owner-must-be-able-to-.md",
@@ -1238,7 +1569,9 @@
     },
     "attempts": 0,
     "rework_count": 0,
-    "manual_retries": 2
+    "manual_retries": 2,
+    "spec_issues": [],
+    "failure": {}
   },
   "request": ""
 }
