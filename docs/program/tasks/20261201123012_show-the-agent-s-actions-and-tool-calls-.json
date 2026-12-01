@@ -87,9 +87,164 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-01T12:30:12+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-01T15:49:11+00:00",
+  "finished_at": "2026-12-01T16:14:05+00:00",
+  "result": {
+    "summary": "The interactive session now shows the agent's actions and tool calls with their results. While a request runs, every action the engine reports becomes its own entry in the turn it belongs to: the entry names the action, what it acted on and how it ended, in the order the reports arrive. A started entry settles into its final outcome in the same entry when the report tied to it by identifier arrives, so there is no duplicate line and no stale started line. A failed or refused action keeps its place and states the short reason the run gave, and the session keeps accepting messages. When a request ends without a final outcome (interrupted, engine failure, timeout, unreadable answer) its started entries are marked as not completed and the session explains what happened and what to do next. Entries persist in the scrollback with their turn, read as their own kind of content (a marker, action, target, outcome), keep their relative position against the owner's message, the answer and later turns, and the session's own state labels follow the owner's language while the action, target and result stay exactly as the run reported them. A long target is shortened in the compact entry with the whole target and result one key away (Ctrl+O, which toggles back), and a dialog the owner has scrolled back to is pinned so incoming entries never move it; the input line, the current answer and the scrollback remain usable throughout. The captured, non-terminal stream writes each entry once, in its final state.\n\nTesting: `tests/test_actions.py` (22 cases) covers stream classification of started/final/single/failing action reports and of text and the closing answer, entry order, in-place settling, an entry being a distinct kind of content, no entries for a request without actions, long-target shortening plus whole-text reachability, not-completed marking, localization, a stable scrolled-back view, live appearance of a started entry before the request ends, many actions in order, a failed action followed by a usable session, retention across turns, interrupted and failed requests with the explanation and next step, non-interference with typing/scrolling, and the full target one key away — all against a real child stand-in engine via the stream, plus the composition the terminal is painted from. The full repository gate (`python3 -m unittest discover -s tests`) passes: 482 tests, OK.\n\nDocumentation is text, accepted by review: the engine contract record gained the request-event section (text and action reports and the spellings the client accepts), the README interactive section describes the action display, the shortened target with Ctrl+O, the localized state labels and the non-interference guarantee, and CHANGELOG records the change.",
+    "files_changed": [
+      "CHANGELOG.md",
+      "README.md",
+      "docs/engine-contract.md",
+      "forgel_code/interactive.py",
+      "forgel_code/keys.py",
+      "forgel_code/screen.py",
+      "forgel_code/stream.py",
+      "tests/stream_engine.py",
+      "tests/test_actions.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_actions",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_actions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import forgel_code.stream, forgel_code.interactive, forgel_code.screen; print('ok')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_actions",
+          "tests.test_screen",
+          "tests.test_input",
+          "tests.test_session_stream",
+          "tests.test_localization"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_actions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_actions.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "from forgel_code import interactive, screen\nc=screen.Composition(interactive._screen_labels('fr'))\nc.set_work(['état : prêt pour le message suivant'])\nc.add_owner('regarde le projet')\nc.add_answer()\nc.report_action({'id':'c-1','name':'read_file','target':'src/'+'dossier-tres-profond/'*4+'app.py','outcome':screen.ACTION_DONE})\nc.report_action({'id':'c-2','name':'write_file','target':'src/app.py','outcome':screen.ACTION_STARTED})\nc.append_text('réponse')\nprint('\\n'.join(c.frame(64,20,'','forgel> ',0)[0]))\nprint('--- expanded ---')\nc.toggle_action_details()\nprint('\\n'.join(c.conversation(64)))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "..................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 482 tests in 352.953s\n\nOK\n",
+    "assumptions": [
+      "The engine's live event stream has no authoritative record reachable from this repository, so the client reads action reports tolerantly — several accepted spellings for the action, target, state, reason and identifier — and the accepted set is recorded in docs/engine-contract.md; the client never invents an action the engine did not report.",
+      "A single action report carrying no state is shown as its final outcome; a started report is settled only by a report with the same identifier, since arrival order alone cannot tell a start from an end.",
+      "Action names come from the run and are shown unaltered; only the session's own state labels (and the target/result field labels of the expanded entry) are localized, which is the check AC-9 states.",
+      "Ctrl+O is the key that reveals the whole target and result of every entry and toggles back, so a shortened target is never permanently hidden; the README documents it.",
+      "Live-terminal acceptance checks are judged by review; the tests exercise the same composition frame the terminal is painted from and the captured-stream path end to end."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 75,
+      "estimated_input_tokens": 8497259,
+      "provider_input_tokens": 10671740,
+      "provider_output_tokens": 57308,
+      "cache_hit_tokens": 10546816,
+      "cache_miss_tokens": 124924,
+      "estimated_tokens": 137172,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "f09c26824dce9afa43b064fb531152edb8173b99",
+      "head": "e47ac8bdc4f1d16754f34570da695119a507f8d0",
+      "commit": "e47ac8bdc4f1d16754f34570da695119a507f8d0",
+      "commits": [
+        "e47ac8bdc4f1d16754f34570da695119a507f8d0"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261201123012_show-the-agent-s-actions-and-tool-calls-.md"
+  }
 }
