@@ -15,7 +15,9 @@
     "20261201123012_show-the-agent-s-actions-and-tool-calls-",
     "20261201123012_show-proposed-file-changes-as-diffs-and-",
     "20261201123012_render-streamed-replies-as-marked-up-tex",
-    "20261201123012_keep-a-durable-session-transcript-and-co"
+    "20261201123012_keep-a-durable-session-transcript-and-co",
+    "20261201204857_release-audit-the-owner-cannot-rely-on-t",
+    "20261201204857_release-audit-with-a-slow-agent-the-owne"
   ],
   "repos": {
     "main": {
@@ -46,9 +48,9 @@
     }
   },
   "audit": {
-    "rounds": 1,
+    "rounds": 2,
     "verdict": "fail",
-    "summary": "The change set delivers substantial interactive-client and engine work, but the release is not acceptable as it stands: the owner-required installed client/engine pairing and minimum engine version are neither planned nor covered, the live terminal experience has no end-to-end real-terminal acceptance (the gate tasks were cancelled and QA evidence is unit tests plus the pre-existing one-shot environment gate), and the engine change set contains release-train/runtime/console changes no task claims or reviews.",
+    "summary": "The release covers most of the owner's functional requirements with accepted tasks, but the evidence does not verify the client-level interactive environment: the only continuous end-to-end run exercises the engine's live event stream, not the installed client in a real terminal; the delivered 'streaming' is fixed-size chunking of an answer the model returns whole, so text is not shown while it is produced; the owner's FR-14 installation/engine-version non-regression is missing from the coverage matrix; and several engine product files ship without an attributing reviewed task.",
     "report": "docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md",
     "task_ids": [
       "20261130195813_confirm-a-file-change-inside-the-request",
@@ -111,7 +113,8 @@
       "20261201123012_render-streamed-replies-as-marked-up-tex",
       "20261201123012_show-proposed-file-changes-as-diffs-and-",
       "20261201123012_show-the-agent-s-actions-and-tool-calls-",
-      "20261201123012_stream-one-interactive-session-s-work-fr"
+      "20261201123012_stream-one-interactive-session-s-work-fr",
+      "20261201185255_release-audit-the-owner-must-be-able-to-"
     ],
     "revisions": {
       "20261130195813_confirm-a-file-change-inside-the-request": "cancelled||0",
@@ -174,40 +177,51 @@
       "20261201123012_render-streamed-replies-as-marked-up-tex": "done|5576f92950e2eb6543f9fd75c38fdebf85591b58|0",
       "20261201123012_show-proposed-file-changes-as-diffs-and-": "done|4549e5f419b66ea1c3d11130a2721b77b88663c9|0",
       "20261201123012_show-the-agent-s-actions-and-tool-calls-": "done|e47ac8bdc4f1d16754f34570da695119a507f8d0|0",
-      "20261201123012_stream-one-interactive-session-s-work-fr": "done|28ad3e3b0670db18a83322cc29d1a6ca93f5afd1|0"
+      "20261201123012_stream-one-interactive-session-s-work-fr": "done|28ad3e3b0670db18a83322cc29d1a6ca93f5afd1|0",
+      "20261201185255_release-audit-the-owner-must-be-able-to-": "done|381aef910a6231e858c86c180463d57626a9aa6f|0"
     },
-    "at": "2026-12-01T18:52:55+00:00",
+    "at": "2026-12-01T20:48:57+00:00",
     "errors": 0,
     "findings": [
       {
         "kind": "requirement_gap",
         "severity": "major",
-        "repo_id": "code",
-        "issue": "The release does not deliver or verify the owner-required installation and engine-version pairing for the client/engine pair, and this requirement is absent from the coverage matrix.",
-        "behavior": "The owner must be able to install and update Forgel Code as a stable copy paired with an engine that supports the session's live answers, tool/action events and file-change proposals, and an engine without those capabilities must be refused with a clear next step; as shipped, the new client can be paired with an older engine that lacks the capabilities this release's client depends on, so answers will not stream and diffs cannot be shown or confirmed.",
-        "task_id": "",
-        "evidence": "Owner statement FR-14 ('The client remains installable as a stable copy ... installation and engine-version integration requirements must not regress') and scope boundary ('Forgel Code and the Forgel engine remain an installed pair; the engine binary must be discoverable or its path explicitly provided'). The coverage table has no row for this requirement, and the `code` change set contains only CHANGELOG.md, README.md, forgel_code/interactive.py, forgel_code/transcript.py and tests — no change raising or verifying the declared minimum engine version — while `main` adds `forgel live`, proposal events and the `awaiting_confirmation` outcome the client relies on.",
-        "suggestion": "Cover the installed pair as a reviewed task: the owner installs/updates the client together with an engine that supports the interactive session, and an incompatible older engine is refused with a clear, actionable message."
+        "repo_id": "main",
+        "issue": "The release's only continuous end-to-end evidence exercises the engine's live event stream, not the interactive client in a real terminal, so the owner's client-level acceptance is unverified.",
+        "behavior": "The owner cannot rely on the delivered client to show a streaming answer, accept keyboard input during a run, display actions and diffs, and continue after restart as one real terminal session; only the engine's event stream is demonstrated end to end.",
+        "task_id": "20261201185255_release-audit-the-owner-must-be-able-to-",
+        "evidence": "docs/engine-behaviour-audit.md section 6 and tests/e2e/run_session_e2e.py drive the engine's `forgel live` command through a file-bridged model; the coverage matrix rows for D-008/D-010/D-011 claim the client was 'observed live in a real terminal session', but the client tests cited in the matrix (tests/test_conversation.py, tests/test_actions.py, tests/test_proposal.py) use stub engines and StringIO input, not a terminal.",
+        "suggestion": "Record one continuous run of the installed client in a real terminal covering the client behaviours, so a reviewer can decide from that record."
       },
       {
         "kind": "requirement_gap",
         "severity": "major",
         "repo_id": "main",
-        "issue": "The release has no concrete end-to-end acceptance of the interactive terminal experience, because every task that would drive the real engine and installed client in a real terminal was cancelled and no remaining task produces that evidence.",
-        "behavior": "The owner must be able to rely on the delivered session to stream answers, accept keyboard input while the agent works, show tool calls and diffs and continue the conversation after restart in a real terminal; the release does not demonstrate any of that end to end, so a regression in the installed pair would ship unnoticed.",
-        "task_id": "",
-        "evidence": "Cancelled tasks `20261130195813_gate-the-experience-end-to-end-in-a-real`, `20261230212016_gate-the-client-experience-end-to-end-in` and `20261201103656_drive-an-interactive-session-in-the-cros` describe exactly this gate; the cancelled gate summary states the current cross-repository gate 'only drives one-shot machine-readable commands in captured output'. The done code tasks' QA/test evidence is unit-test runs (460–568 tests) plus the pre-existing environment test/e2e, and the review summaries cite no real-terminal transcript; the coverage table's 'live real-terminal check' evidence therefore has no delivering task.",
-        "suggestion": "Cover the experience with one bounded real-terminal acceptance run of the installed client against the engine that proves streaming, keyboard input, tool/action display, diff confirmation and restart continuation."
+        "issue": "The delivered streaming is fixed-size chunking of a model answer that has already been returned whole, so the answer is not shown while it is produced.",
+        "behavior": "With a slow agent the owner sees no text until the entire answer exists and only then sees slices printed, so the live reading experience required by the 20/80 benchmark is absent.",
+        "task_id": "20261201123012_stream-one-interactive-session-s-work-fr",
+        "evidence": "The review of task 20261201185255_release-audit-the-owner-must-be-able-to- records that 'text pieces are released by fixed-size chunking of an answer the model returns whole (a design the spec's own risk note acknowledges and the contract acceptance does not forbid)'; docs/engine-behaviour-audit.md section 6 counts 92 pieces but the model response is whole.",
+        "suggestion": "The answer should become readable while the model is still producing it, not after it is complete."
+      },
+      {
+        "kind": "requirement_gap",
+        "severity": "minor",
+        "repo_id": "code",
+        "issue": "FR-14 (installation as a stable copy and engine-version integration must not regress) is absent from the coverage matrix and no task in the release verifies it.",
+        "behavior": "The owner may be unable to install and run the delivered client against a supported engine; the release never confirms that installation and version compatibility still work.",
+        "task_id": null,
+        "evidence": "The coverage table's rows run from D-008 through documentation and contain no installation or engine-version row; no done task's files_changed includes installer or version-check work; the only statement is review prose that installation is 'untouched'.",
+        "suggestion": "Cover installation as a stable copy and engine-version compatibility as a required non-regression and record the verification."
       },
       {
         "kind": "process_defect",
         "severity": "minor",
         "repo_id": "main",
-        "issue": "The engine change set contains product and test changes to the release train, runtime operations and console that no release task claims or reviews.",
-        "behavior": "These changes alter engine release-train/runtime and command-dispatch behaviour without a task describing or accepting what they make the product do, so the release audit cannot tell which reviewed requirement they serve.",
-        "task_id": "",
-        "evidence": "`main` diff stat shows `src/forgel/release_train.py` (98 lines), `src/forgel/runtime_ops.py` (6 lines), `src/forgel/console.py` (18 lines), `tests/test_console.py` (64 lines) and `tests/test_release_train.py` (93 lines). The only done `main` tasks (`20261201123012_stream-one-interactive-session-s-work-fr`, `20261201123012_propose-a-session-request-s-file-changes`) list README, docs/engine-behaviour.md, agent.py, client_cli.py, file_changes.py, live.py, locales, outcome.py and their tests; none of these files is listed.",
-        "suggestion": "Have a reviewed task cover and accept these engine changes, or remove them from this release if they are not required by the interactive client."
+        "issue": "Engine product files appear in the release diff with no reviewed task attributing them.",
+        "behavior": "Changes to the engine's console, release-train and runtime-operations behaviour ship without a task that specifies and reviews them, so a regression in scripted engine use or release handling would pass unnoticed.",
+        "task_id": null,
+        "evidence": "The main repository stat lists src/forgel/console.py, src/forgel/release_train.py, src/forgel/runtime_ops.py, tests/test_console.py and tests/test_release_train.py, while none of the done tasks' files_changed includes them.",
+        "suggestion": "Attribute these changes to a reviewed task that covers them, or remove them from this release change set."
       }
     ]
   },

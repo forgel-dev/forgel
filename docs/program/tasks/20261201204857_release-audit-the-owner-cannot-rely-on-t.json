@@ -1,0 +1,128 @@
+{
+  "id": "20261201204857_release-audit-the-owner-cannot-rely-on-t",
+  "title": "Release audit: The owner cannot rely on the delivered client to show a streaming answer, accept",
+  "spec": "docs/program/specs/20261201204857_release-audit-the-owner-cannot-rely-on-t.md",
+  "summary": "The owner cannot rely on the delivered client to show a streaming answer, accept keyboard input during a run, display actions and diffs, and continue after restart as one real terminal session; only the engine's event stream is demonstrated end to end.",
+  "requirements": [
+    "In an open session the answer to a message reaches the reader in readable pieces while the request is still in progress, each piece readable before the next is produced.",
+    "A message sent while a request is running is accepted into the same session and answered after that request's outcome; nothing sent is dropped, moved ahead of the running work or merged into it.",
+    "An answer in progress can be interrupted from the same session: it stops, the part already delivered is kept, it is recorded as interrupted, and the session remains usable for the next message.",
+    "Every action the agent takes appears in the session in the order it happened, naming what it acts on and whether it is running, completed or failed, with the reason when it failed.",
+    "A request that would change the project's files writes nothing by itself: it states each change as its own proposal naming the file and the lines it adds and removes, and waits for a decision.",
+    "Each proposal is confirmed or rejected inside the same session; only a confirmation applies exactly what that proposal showed, a rejection applies nothing, and the request's outcome names every change of it with its decision and state.",
+    "A change left undecided when the session ends is offered again on reopening and can still be decided; an already decided change reports its recorded outcome instead of being applied a second time; a message sent while a decision is outstanding is held and answered once that decision is settled.",
+    "Reopening a session for the same project restores the dialog it already had — messages, answers, actions and decision outcomes in the order they happened, with an interrupted answer marked — and a new message continues in the same context.",
+    "When the model cannot be reached, refuses, times out or answers nothing usable, the session stays open, the cause is recorded with that request's outcome rather than as a fault of the change, and the person is told what happened and what to do next.",
+    "One continuous session, driven the way a terminal client drives it — reading each piece as it arrives, sending input during a run, deciding changes, interrupting, reopening and meeting a model failure — is exercised over a real project from start to end in a single run covering every behaviour of this specification.",
+    "That single run is exercised as part of the project's own verification, so a missing demonstrated behaviour is a failure of that verification rather than an unchecked claim.",
+    "The release's delivery evidence records the single run and names, once per demonstrated behaviour, one bounded observation that proves it, so a reader judges the behaviour from the evidence rather than from an open-ended inspection of the change set.",
+    "The release's behaviour statement describes the session behaviour as delivered and how it is accepted, agrees with the recorded evidence and with the existing delivery audit, and the evidence states what it proves here and what remains the client's own proof; where the single run cannot produce one of these behaviours, the session behaviour is extended until it can.",
+    "The parameterized command surface that scripts use keeps its behaviour unchanged, and the project's existing verification passes after the change."
+  ],
+  "acceptance": [
+    "With a request running, more than one piece of its answer is read before the request's own outcome; judged by running one session and reading the order of what it shows.",
+    "A message sent during a running request appears as its own request, is answered only after that request's outcome, and its text arrives exactly as sent; judged by running one session and reading what it shows.",
+    "An interrupted answer ends marked as interrupted with the part already delivered kept, and the next message is answered in the same session; judged by running one session and reading what it shows.",
+    "While a request runs, its actions are read in the order they happened with what they act on and their state, and a failed action states its reason; judged by reading the session's own record.",
+    "A file-changing request reaches no file before a decision and states one proposal per file with the lines it adds and removes; judged by reading the session's record together with the project's files.",
+    "Confirming one proposal applies exactly its shown content, rejecting another applies nothing, and the request's outcome names both with their decisions; judged by reading the project's files and the session's record.",
+    "After reopening, an undecided change is offered again and can be decided, a decided change reports its recorded outcome without a second application, and a message held by an outstanding decision is answered once it is settled; judged by reading the reopened session's record.",
+    "After reopening, the earlier dialog is read in the order it happened with the interrupted answer marked, and a new message is answered in that same context; judged by reading the reopened session's record.",
+    "An unreachable, refused, timed-out or unusable answer leaves the session open, records the cause with that request's outcome rather than as a fault of the change, and states what happened and what to do next; judged by reading the session's record.",
+    "The recorded evidence shows one continuous session in a single run over a real project, covering a streaming answer with input accepted during the run, its actions, a decided change together with a rejected one, an interruption, a reopened session continuing the dialog and a model failure kept open; judged by reading the recorded evidence.",
+    "The demonstration is exercised as part of the project's own verification, and a demonstrated behaviour that is missing is reported as a failure of that verification; judged by reading the verification result.",
+    "The recorded evidence names each demonstrated behaviour once with one bounded observation, and no proof depends on reading the whole change set; judged by reading.",
+    "The behaviour statement, the recorded evidence and the existing delivery audit show no contradiction and no missing statement of what is proven here and what remains the client's own proof; judged by reading.",
+    "The script-facing command surface reports the same results as before and the project's existing verification passes; judged by the verification result and by reading."
+  ],
+  "work_packages": [
+    {
+      "title": "Streaming answer with input during the run",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Actions and file changes decided inside the session",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Continuity across reopening and a model failure",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "One continuous run exercised by the project's verification",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Bounded recorded evidence and the reconciled behaviour statement",
+      "requirements": [
+        11,
+        12
+      ],
+      "acceptance": [
+        11,
+        12
+      ]
+    },
+    {
+      "title": "Unchanged script-facing surface",
+      "requirements": [
+        13
+      ],
+      "acceptance": [
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "created_at": "2026-12-01T20:48:57+00:00",
+  "started_at": "2026-12-01T20:48:57+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
