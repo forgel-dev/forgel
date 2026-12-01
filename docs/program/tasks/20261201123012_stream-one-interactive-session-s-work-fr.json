@@ -100,9 +100,257 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-01T12:30:12+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-01T12:57:03+00:00",
+  "finished_at": "2026-12-01T13:23:25+00:00",
+  "result": {
+    "summary": "Added an engine-side live interactive session that streams one request's work as ordered events.\n\n**What the engine now offers**\n- `forgel live [<project>] [--session <key>]` opens one long-lived session bound to exactly one project and keeps it open across requests. The caller writes JSON control lines on stdin (`send`, `interrupt`, `close`; a plain line is a message) and reads one JSON event per line on stdout, in the order the work happened.\n- Events: `request` (a message accepted as its own request), `text` (a piece of the assistant's answer), `step` (`action`, `target`, `ok`, `detail` — what the agent acted on and whether it succeeded, with the reason when it did not) and exactly one terminal `outcome` per request: `completed`, `failed` or `interrupted`. The outcome is always the last event of its request.\n- Text pieces and steps share one stream, so their order matches the real order of work; the pieces of one answer, in arrival order, reproduce the answer exactly; long answers are released progressively with no truncation.\n- A running request can be interrupted by its own caller: the agent stops between steps and model calls, no further text or steps are produced for that request, the work already produced stays in the stream, and the single outcome is `interrupted` (distinct from `completed` and `failed`).\n- A message sent while a request runs is accepted at once and becomes its own request after the running request's outcome — never dropped, never merged.\n- A request that cannot continue (no model configured, model failure, refused or unusable answer) ends `failed` with the reason and the next step in `reason`, and the session stays open for the next message.\n- The session uses the engine's existing dialogue store and durable session key, so every later request is answered with the earlier messages as context — including messages from before a failure or an interruption — and `forgel history` shows the same conversation.\n- Existing behaviour is preserved: the agent's step/stop hooks are unset for every other caller, `forgel say` and the console/Telegram paths route exactly as before, and the earlier one-shot envelope is untouched.\n- User-facing text (README and `docs/program/commands.md`) now describes the live session: work visible while it runs, incremental replies, the agent's steps with what they acted on and whether they succeeded, interruption with its own outcome, and continuation of the same session.\n\n**How it was tested**\n- New `tests/test_live.py` (13 tests) covers, end to end: project binding and that no work is attributed to another project; several requests in one session; two sessions never mixing their work; text and a step arriving before the outcome; steps naming their target and reporting failure with a reason; a ~4800-character answer arriving in more than one piece and reassembling exactly; interruption keeping the work and yielding only an `interrupted` outcome with no later text; a message sent mid-request starting after the running outcome; a failed request with what happened and the next step while the session continues; a later request carrying the earlier dialogue (including after an interruption); the `forgel live` command streaming ordered JSON lines, and a plain stdin line being a message.\n- Full gate `python3 -m unittest discover -s tests`: 938 tests, OK (baseline was 925). Lint target (`compileall`) passes.",
+    "files_changed": [
+      "README.md",
+      "src/forgel/agent.py",
+      "src/forgel/chat.py",
+      "src/forgel/client.py",
+      "src/forgel/client_cli.py",
+      "src/forgel/live.py",
+      "src/forgel/outcome.py",
+      "tests/test_live.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-c",
+          "print(1)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          ".venv/lib/python3.14/site-packages/forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'src'); import forgel.live, forgel.client_cli, forgel.agent, forgel.chat, forgel.outcome; print('ok')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-a"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_agent",
+          "tests.test_client",
+          "tests.test_chat",
+          "-q"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_chat_runtime",
+          "tests.test_console",
+          "tests.test_telegram",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "-q"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_chat_runtime",
+          "tests.test_console",
+          "tests.test_telegram",
+          "tests.test_client",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_client",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "[agent] 20261201131956_inspect-and-finish: context handoff to session 2 (~8260/3072 tokens)\n[agent] 20261201132004_record-the-handoff: context handoff to session 2 (~4507/3072 tokens)\n[agent] 20261201132004_record-the-handoff: context handoff to session 3 (~8782/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10435 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The terminal client lives in another repository, so the caller-facing form of the session is an engine command: `forgel live` reads JSON control lines on stdin and writes one JSON event per line on stdout. The in-process `forgel.live.open_session` API is the same behaviour, reused by the command.",
+      "Assistant text is released in pieces as it becomes known. The engine's answer source returns a complete answer, which is the recorded assumption of the specification; no provider streaming was added.",
+      "The steps reported are the agent's own research actions (list files, read file, search files, web search, web fetch), each naming its path, URL, query or repository, and whether it succeeded. Runtime control actions the router executes on the agent's instruction are not reported as agent steps.",
+      "An interruption takes effect between the agent's steps and model calls, so a model call already in flight completes before the request stops; the rest of the request's work does not run.",
+      "A request with no model configured but routable as a command (for example a status command) still runs; only a free-text request that cannot be answered ends failed.",
+      "A failed request states what happened and the next step using the engine's existing localized failure text, in the language of the caller's message.",
+      "The live session uses the same durable session key as `forgel say`, so the session's dialogue is shared with the existing client commands."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 108,
+      "estimated_input_tokens": 10079219,
+      "provider_input_tokens": 13220627,
+      "provider_output_tokens": 68446,
+      "cache_hit_tokens": 13095296,
+      "cache_miss_tokens": 125331,
+      "estimated_tokens": 135846,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "5fad9740b86cde32b65e0f1f4734a5b09c44dec6",
+      "head": "d1a1d7b9fa6c91d1652bbc1f6819cf2c914bc9de",
+      "commit": "d1a1d7b9fa6c91d1652bbc1f6819cf2c914bc9de",
+      "commits": [
+        "d1a1d7b9fa6c91d1652bbc1f6819cf2c914bc9de"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261201123012_stream-one-interactive-session-s-work-fr.md"
+  }
 }
