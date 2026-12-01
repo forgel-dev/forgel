@@ -56,9 +56,13 @@ recorded run are kept, so the next attempt continues from where it stopped;
 - Area 5, proposed file changes and the owner's decision: delivered as
   announced.
 - Interactive session: delivered; one continuous session was observed to
-  produce every behaviour recorded in section 6. One difference in failure
-  handling was found and closed: an unreadable answer now ends the request with
-  the cause and the next step instead of continuing without an outcome.
+  produce every behaviour recorded in section 6. The recorded run was extended
+  so the reopened session carries an undecided change, an earlier decision that
+  reports its recorded outcome, and a message held by that outstanding decision.
+  The evidence also states what the engine proves here and what remains the
+  separate client's own proof. One difference in failure handling was found and
+  closed: an unreadable answer now ends the request with the cause and the next
+  step instead of continuing without an outcome.
 - No announced behaviour was removed or weakened, and no finding is left open.
 
 ## 1. Task run lifecycle
@@ -126,9 +130,9 @@ The observation below was produced by one run of the project's own session
 gate — `tests/e2e/run_session_e2e.py`, declared as an `e2e` command in
 `environment.yaml` and executed by `tests/test_e2e.py`. It drove the real live
 session command for one project, answered its model requests through the file
-bridge, and restarted it once. Each line names what that run observed; the
-gate's named checks cover exactly these observations and it fails when any of
-them does not hold.
+bridge, and restarted it once with an undecided change still waiting. Each line
+names what that run observed; the gate's named checks cover exactly these
+observations and it fails when any of them does not hold.
 
 | Behaviour | Observed in the recorded run | Result |
 |---|---|---|
@@ -137,7 +141,7 @@ them does not hold.
 | A message submitted while an answer is in progress is answered after that answer, in submission order, with nothing merged. | The message was accepted during the first answer, its first work came after that answer's outcome, and it produced its own answer unchanged. | Confirmed |
 | A long and a short request are handled the same way. | 7,501 and 25 characters, both completed and answered in full; neither was rejected or shortened. | Confirmed |
 | A request is accepted without truncation, its line breaks and formatting intact. | The 7,501-character multi-line message reached the work unchanged and read back unaltered from the recorded conversation. | Confirmed |
-| An answer in progress can be interrupted; its delivered part stays readable, marked interrupted, and the session stays ready. | Interrupted after 480 of 15,625 characters; the recorded answer carried the interrupted mark at its place, and the next request was answered normally. | Confirmed |
+| An answer in progress can be interrupted; its delivered part stays readable, marked interrupted, and the session stays ready. | Interrupted partway through a 15,625-character answer; the delivered part was kept with the interrupted mark at its place, and the next request was answered normally. | Confirmed |
 | Every action appears as it begins, naming its target, in the order it happened. | `running` on `README.md`, then `running` on `missing.py`, in that order. | Confirmed |
 | Each action's state moves to its outcome, and failed actions are distinguishable. | `README.md` completed; `missing.py` failed with its reason; each begin and finish shared one step name. | Confirmed |
 | A failed action does not end the session. | The answer continued after the failed action and completed. | Confirmed |
@@ -147,19 +151,37 @@ them does not hold.
 | Recording the same decision twice leaves the file content as it was after the first decision. | The second decision on the accepted change reported the recorded outcome and both files stayed identical. | Confirmed |
 | Each change of one answer is decided on its own, and a decision on one never applies or discards another. | The session showed two proposals for the one request; accepting the first applied `app/greeting.py` and left `README.md` as it was, and rejecting the second left the accepted file in place. | Confirmed |
 | The request completes with an outcome naming each of its changes. | Its completion named `app/greeting.py` accepted and applied and `README.md` rejected and unchanged. | Confirmed |
-| After a restart the earlier conversation is readable in its original order. | All 17 recorded turns — messages, answers, actions, an interrupted answer and the decisions — read back unchanged after the restart. | Confirmed |
-| A message after a restart is answered in the same context and appended without altering earlier entries. | The continuation's request carried the earlier messages and decisions, and the 17 earlier turns were unchanged with the new message and answer appended. | Confirmed |
-| Earlier history stays readable while a new answer is produced. | All 17 earlier turns were readable while the continuation was answering. | Confirmed |
+| After a restart the earlier conversation is readable in its original order. | All 19 recorded turns — messages, answers, actions, an interrupted answer and the decisions — read back unchanged after the restart, the interrupted answer still marked. | Confirmed |
+| After a restart, a change left undecided when the session ended is offered again unchanged and can still be decided. | `docs/changes.md` was proposed with its added lines and left unwritten when the first session ended; after the restart the same proposal was shown again with the same added lines and no file on disk, and confirming it wrote exactly them and completed the request. | Confirmed |
+| After a restart, a change decided earlier reports its recorded outcome instead of being applied a second time. | Repeating the accepted greeting decision after the restart reported its recorded accepted outcome without applying it, and the file kept the content of its single application. | Confirmed |
+| A message sent while a change awaits its decision is held and answered once that decision is settled. | The message was accepted while the reopened proposal still awaited its decision; its first work came after that request completed and its answer arrived in full. | Confirmed |
+| A message after a restart is answered in the same context and appended without altering earlier entries. | The continuation's request carried the earlier messages and decisions, and the 22 earlier turns were unchanged with the new message and answer appended. | Confirmed |
+| Earlier history stays readable while a new answer is produced. | All 22 earlier turns were readable while the continuation was answering. | Confirmed |
 | A failure of the work behind the session leaves the session open, states the cause and the next step, and keeps the earlier dialog intact. | The refused request ended `failed` with its cause and the next step, and every earlier turn was intact; the session checks observe the same for an unavailable model, a model timeout and an answer that cannot be read. Exercised by the recorded run and by the unavailable-model, timeout and unreadable-answer checks. | Confirmed |
 | After such a failure the next message is accepted and answered normally. | The following message completed and delivered its answer. | Confirmed |
-| One continuous session exercises the whole set in order. | The outcomes, in order: `r1:completed`, `r2:completed`, `r3:interrupted`, `r4:completed`, `r5:awaiting_confirmation`, `r5:completed`, `r6:awaiting_confirmation`, `r6:completed`, `r7:completed`, `r8:failed`, `r9:completed`. | Confirmed |
+| One continuous session exercises the whole set in order. | The outcomes, in order: `r1:completed`, `r2:completed`, `r3:interrupted`, `r4:completed`, `r5:awaiting_confirmation`, `r5:completed`, `r6:awaiting_confirmation`, `r6:completed`, `r7:awaiting_confirmation`, `r7:completed`, `r8:completed`, `r9:completed`, `r10:failed`, `r11:completed`. | Confirmed |
 
-The three open defects this section closed are recorded in the difference notes
-below the area tables: an action was reported only when it finished, a session
-did not keep what it delivered as its own conversation record, and an
-unreadable answer could keep a request running without an outcome. All three are
-exercised by the session checks in the suite, and the first two also by the
-recorded run above.
+**What this evidence proves, and what remains the client's own proof.** The run
+proves the engine side of one continuous session: an answer read piece by piece
+while input is accepted, actions and their outcomes in order, file changes
+proposed and decided inside the session, an interruption that keeps its
+delivered part, a reopened session that restores its dialog and an undecided
+change, and a model failure that leaves the session open with its cause and next
+step. It does not prove the separate client's screen, keyboard handling,
+marked-up rendering, installer or release: those belong to the client project
+and remain that project's own proof. This repository delivers the session
+behaviour a client reads and drives; whether that client presents it faithfully
+is judged there, not here.
+
+The differences this section closed are recorded in the notes below the area
+tables: an action was reported only when it finished, a session did not keep
+what it delivered as its own conversation record, an unreadable answer could
+keep a request running without an outcome, and the recorded run decided every
+change before it ended so nothing showed the owner returning to a change that
+still waited. All are exercised by the session checks in the suite, and the
+recorded run above exercises the reported actions, the kept and marked
+interrupted answer, the refused model and the undecided change carried across a
+restart.
 
 **Closed difference: actions were reported only when they finished.** The
 earlier session reported one event for an action after it had already run, so
@@ -181,6 +203,16 @@ not be shown left the request without an outcome, so the session could not say
 what happened or take the next message. The request now ends as `failed` after
 the corrections, with the cause and the next step, and the session answers the
 next message normally.
+
+**Closed difference: the recorded run carried no undecided change across a
+restart.** The engine already kept an undecided proposal with its session and
+decided it once, but the single recorded run decided every change before it
+ended, so the evidence never showed the owner returning to a change that was
+still waiting. The run now ends a session with an undecided change, shows the
+same proposal offered again on reopening and applied exactly on confirmation,
+shows an earlier decision reporting its recorded outcome instead of applying a
+second time, and shows a message held by that outstanding decision answered once
+it was settled. The session checks cover the same behaviour on their own.
 
 ## Delivered against announced, area by area
 

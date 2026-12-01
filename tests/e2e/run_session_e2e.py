@@ -11,9 +11,12 @@ The scenario exercises, in order: an answer arriving in pieces, a message sent
 while that answer is still arriving, an interruption, a request with a large
 multi-line body, actions reported as they begin and as they end (one of them
 failing), one answer whose two file changes are each decided on their own (one
-accepted, one rejected), a further change rejected, the recorded conversation
-read back, a restart with a continuation, and a request that fails followed by
-one that is answered normally.
+accepted, one rejected), a further change rejected, a change left undecided when
+the session ends, a restart in which that change is offered again beside an
+earlier decision that reports its recorded outcome, a message held by that
+outstanding decision and answered once it is settled, the recorded conversation
+read back, a continuation of it, and a request that fails followed by one that
+is answered normally.
 
 Every check names what was observed, and its observations are the evidence
 recorded with the project in ``docs/engine-behaviour-audit.md``. The gate is
@@ -62,6 +65,7 @@ README_AFTER = "# the app\n\n## Greeting\n\nThe app greets a visitor.\n"
 GREETING = "def greet() -> str:\n    return 'hi'\n"
 NOTES_BEFORE = "notes\n"
 NOTES_AFTER = "notes changed\n"
+CHANGES = "# Changes\n\n- The greeting module is added.\n"
 
 LONG_REQUEST = (
     "\n".join(
@@ -75,11 +79,13 @@ PARTIAL_REQUEST = "Write a very long report."
 ACTIONS_REQUEST = "Which files are here?"
 CHANGE_REQUEST = "Add a greeting module."
 REJECT_REQUEST = "Rewrite the notes."
+UNDECIDED_REQUEST = "Add a changelog entry."
+HELD_REQUEST = "What is still waiting?"
 CONTINUE_REQUEST = "What did we cover so far?"
 FAIL_REQUEST = "Summarize the release."
 RECOVER_REQUEST = "Answer once more."
 # What the continuation must see of the earlier dialog in its own prompt.
-EARLIER_MESSAGES = ("Rewrite the notes.", "Rejected")
+EARLIER_MESSAGES = ("Rewrite the notes.", "Rejected", "Add a changelog entry.")
 
 LONG_ANSWER = (
     "Here is the long answer.\n"
@@ -98,6 +104,7 @@ PARTIAL_ANSWER = (
 )
 ACTIONS_ANSWER = "README.md is here; missing.py is not."
 CONTINUE_ANSWER = "We asked a few questions and changed two files."
+HELD_ANSWER = "One change was waiting for your decision."
 RECOVER_ANSWER = "Recovered answer."
 BROKEN = {"error": "bridge driver error: the provider refused the request"}
 
@@ -154,6 +161,13 @@ def plan() -> dict[str, list[dict[str, str]]]:
                 [{"path": "notes.txt", "content": NOTES_AFTER}],
             )
         ],
+        UNDECIDED_REQUEST: [
+            _changes(
+                "Adds a changelog entry.",
+                [{"path": "docs/changes.md", "content": CHANGES}],
+            )
+        ],
+        HELD_REQUEST: [_answer(HELD_ANSWER)],
         CONTINUE_REQUEST: [_answer(CONTINUE_ANSWER)],
         FAIL_REQUEST: [BROKEN],
         RECOVER_REQUEST: [_answer(RECOVER_ANSWER)],
@@ -796,7 +810,23 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
             "rejected in the request's outcome",
         )
 
-        # 8. The recorded conversation is readable and in order.
+        # 8. A change is proposed and left undecided when the session ends.
+        engine.send(UNDECIDED_REQUEST)
+        undecided_request = engine.request(UNDECIDED_REQUEST)
+        undecided = engine.proposal(undecided_request)
+        _add(
+            checks,
+            "a change is still undecided when the session ends",
+            undecided["status"] == "awaiting_confirmation"
+            and undecided["files"][0]["path"] == "docs/changes.md"
+            and undecided["files"][0]["change"] == "created"
+            and undecided["files"][0]["added"] == CHANGES.splitlines()
+            and not (repo / "docs/changes.md").exists(),
+            f"{undecided['proposal']} proposed docs/changes.md with its added "
+            "lines and wrote nothing before the session ended",
+        )
+
+        # 9. The recorded conversation is readable and in order.
         before_restart = _history(home)
         roles = _roles(before_restart)
         _add(
@@ -822,7 +852,7 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
         engine.close()
         first_log = list(engine.log)
 
-        # 9. A restart keeps the conversation and continues it.
+        # 10. A restart keeps the conversation and continues it.
         engine = Engine(home, project_id)
         after_restart = _history(home)
         _add(
@@ -831,6 +861,85 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
             after_restart == before_restart,
             f"all {len(before_restart)} turns read back unchanged",
         )
+
+        # 11. The undecided change is offered again, and an earlier decision
+        # reports its recorded outcome instead of applying a second time.
+        restored = engine.take(
+            lambda event: event.get("event") == "proposal"
+            and event.get("request") == undecided_request
+        )
+        untouched = not (repo / "docs/changes.md").exists()
+        before_repeat = (repo / "app/greeting.py").read_text(encoding="utf-8")
+        engine.decide(first["proposal"], accepted=True)
+        repeated_after = engine.decision(first["proposal"])
+        _add(
+            checks,
+            "after reopening a decided change reports its recorded outcome",
+            not repeated_after["ok"]
+            and repeated_after["decision"] == "accepted"
+            and bool(repeated_after["text"])
+            and (repo / "app/greeting.py").read_text(encoding="utf-8")
+            == before_repeat
+            == GREETING,
+            "the earlier accepted change reported its recorded outcome and its "
+            "file was not written again",
+        )
+
+        # 12. A message sent while the reopened change is undecided is held.
+        engine.send(HELD_REQUEST)
+        held_request = engine.request(HELD_REQUEST)
+        held_accepted = next(
+            index
+            for index, event in enumerate(engine.log)
+            if event["event"] == "request"
+            and event.get("request") == held_request
+        )
+        engine.decide(restored["proposal"], accepted=True)
+        applied = engine.decision(restored["proposal"])
+        undecided_outcome = engine.outcome(undecided_request)
+        _add(
+            checks,
+            "a change left undecided is offered again after reopening and "
+            "applied exactly",
+            restored["proposal"] == undecided["proposal"]
+            and restored["status"] == "awaiting_confirmation"
+            and restored["files"][0]["path"] == "docs/changes.md"
+            and restored["files"][0]["added"] == CHANGES.splitlines()
+            and untouched
+            and applied["ok"]
+            and applied["decision"] == "accepted"
+            and (repo / "docs/changes.md").read_text(encoding="utf-8") == CHANGES
+            and undecided_outcome["outcome"] == "completed"
+            and [
+                (item["path"], item["decision"], item["state"])
+                for item in undecided_outcome.get("changes", [])
+            ]
+            == [("docs/changes.md", "accepted", "applied")],
+            f"{undecided['proposal']} was shown again unchanged as "
+            f"{restored['proposal']} with no file on disk, and confirming it "
+            "wrote exactly its added lines and completed the request",
+        )
+        held_outcome = engine.outcome(held_request)
+        first_held_work = min(
+            index
+            for index, event in enumerate(engine.log)
+            if event.get("request") == held_request
+            and event["event"] != "request"
+        )
+        _add(
+            checks,
+            "a message held by an outstanding decision is answered after it",
+            held_accepted < engine.log.index(applied)
+            and first_held_work > engine.log.index(applied)
+            and first_held_work > engine.log.index(undecided_outcome)
+            and held_outcome["outcome"] == "completed"
+            and engine.texts(held_request) == HELD_ANSWER,
+            f"the message was accepted while {restored['proposal']} awaited "
+            "its decision and its answer began after that request completed",
+        )
+
+        # 13. A message after the restart continues the same dialog.
+        settled = _history(home)
         engine.send(CONTINUE_REQUEST)
         continue_request = engine.request(CONTINUE_REQUEST)
         engine.take(_is("text", request=continue_request))
@@ -838,8 +947,8 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
         _add(
             checks,
             "earlier history stays readable while a new answer is produced",
-            during[: len(before_restart)] == before_restart,
-            f"all {len(before_restart)} earlier turns readable while "
+            during[: len(settled)] == settled,
+            f"all {len(settled)} earlier turns readable while "
             f"{continue_request} was answering",
         )
         continue_outcome = engine.outcome(continue_request)
@@ -863,14 +972,14 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
         _add(
             checks,
             "the continuation is appended without altering earlier entries",
-            grown[: len(before_restart)] == before_restart
-            and [row["text"] for row in grown[len(before_restart) :]]
+            grown[: len(settled)] == settled
+            and [row["text"] for row in grown[len(settled) :]]
             == [CONTINUE_REQUEST, CONTINUE_ANSWER],
-            f"{len(before_restart)} earlier turns unchanged and the new "
+            f"{len(settled)} earlier turns unchanged and the new "
             "message and answer appended",
         )
 
-        # 10. A failure keeps the session open and the next message is answered.
+        # 14. A failure keeps the session open and the next message is answered.
         engine.send(FAIL_REQUEST)
         fail_request = engine.request(FAIL_REQUEST)
         fail_outcome = engine.outcome(fail_request)
@@ -897,7 +1006,7 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
         )
         engine.close()
 
-        # 11. One session produced all of it, in the recorded order.
+        # 15. One session produced all of it, in the recorded order.
         outcomes = [
             f"{event['request']}:{event['outcome']}"
             for event in first_log + engine.log
@@ -916,9 +1025,12 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
                 "r5:completed",
                 "r6:awaiting_confirmation",
                 "r6:completed",
+                "r7:awaiting_confirmation",
                 "r7:completed",
-                "r8:failed",
+                "r8:completed",
                 "r9:completed",
+                "r10:failed",
+                "r11:completed",
             ],
             "outcomes in order: " + ", ".join(outcomes),
         )

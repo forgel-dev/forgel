@@ -1,7 +1,8 @@
 # Engine Behaviour Specification
 
 **Status:** specification of the five user-observable behaviour changes the
-current release admits. Judged by reading.
+current release admits, and of the interactive session the delivered
+environment is used through. Judged by reading.
 
 ## What this document covers
 
@@ -10,7 +11,8 @@ admits five user-observable behaviour changes. Its change description names
 them as what a task run does, how the engine behaves while running unattended,
 how the engine talks to the model, how a release advances, and how a file change
 requested in an interactive session reaches the project's files. This document
-is the agreed specification of exactly those five changes, and of the
+is the agreed specification of exactly those five changes, together with the
+interactive session the delivered environment is used through, and of the
 acceptance by which the delivery of each is judged:
 
 1. what a task run does: how it starts, which states it passes through, when it
@@ -18,7 +20,11 @@ acceptance by which the delivery of each is judged:
 2. how the engine behaves while it runs unattended;
 3. how the engine talks to the model;
 4. how a release advances;
-5. how the file changes of a session request are proposed and applied.
+5. how the file changes of a session request are proposed and applied;
+6. what the interactive session does while it is used: how an answer arrives,
+   how input during a run and interruption behave, how actions and file changes
+   are shown and decided, how the session continues after it is reopened, and
+   how a model failure leaves it open.
 
 It describes behaviour and outcomes as a person or another program observes
 them. It describes the behaviour this release delivers, not a proposal. It
@@ -26,8 +32,9 @@ states no instruction for producing the behaviour and no detail that changes
 with the implementation, and it introduces no process step, gate or approval.
 The release's installation and version-compatibility work is outside its
 coverage, and so are the release's separate change to the process description
-the engine gives its agents and any behaviour that lives outside this
-repository.
+the engine gives its agents, the separate client's own screen, keyboard
+handling, marked-up rendering, installer and release, and any behaviour that
+lives outside this repository.
 
 Model access, the sandbox, independent QA, review and release approval stay in
 the engine. A client is a view over the engine: submitting work, reading the
@@ -330,12 +337,96 @@ confirm each of the following from the text above:
 - the engine applies, checks and records the accepted result itself, and a
   scripted command keeps its previous outcome.
 
+## 6. Interactive session behaviour
+
+### Required behaviour
+
+**An answer arrives while it is produced.** In an open session the answer to a
+message reaches the reader in readable pieces while the request is still in
+progress. Each piece is readable before the next is produced, and the request's
+own outcome is reported after the pieces it produced.
+
+**Input during a run.** A message sent while a request is running is accepted
+into the same session. It is kept exactly as it was sent — its line breaks and
+formatting included — and it is answered only after that request's outcome;
+nothing sent is dropped, moved ahead of the running work or merged into it.
+
+**Interruption.** An answer in progress can be interrupted from the same
+session. It stops, the part already delivered stays readable and is marked
+interrupted, the request is recorded as interrupted, and the session remains
+usable for the next message.
+
+**Actions.** Every action the session takes appears in the order it happened,
+naming what it acts on and whether it is running, completed or failed. A failed
+action states the reason it failed, and a failed action does not end the
+session.
+
+**File changes.** A request that would change the project's files writes
+nothing by itself. The session states each change as its own proposal naming the
+file and the lines it adds and removes, and waits for a decision. Each proposal
+is confirmed or rejected inside the same session; only a confirmation applies
+exactly what that proposal showed, a rejection applies nothing, and the
+request's outcome names every change of it with its decision and state. The
+engine applies, checks and records the accepted result itself.
+
+**Continuity.** Reopening a session for the same project restores the dialog it
+already had — messages, answers, actions, interrupted answers and decision
+outcomes in the order they happened, with an interrupted answer marked — and a
+new message continues in that same context. A change left undecided when the
+session ended is offered again and can still be decided; an already decided
+change reports its recorded outcome instead of being applied a second time; and
+a message sent while a decision is outstanding is held and answered once that
+decision is settled.
+
+**A model failure keeps the session open.** When the model cannot be reached,
+refuses, times out or answers nothing usable, the session stays open. The cause
+is recorded with that request's outcome rather than as a fault of the change,
+and the person is told what happened and what to do next; the session answers
+the next message normally.
+
+### Acceptance
+
+Delivery of this area is judged by reading this behaviour together with the
+recorded session in the [behaviour delivery audit](engine-behaviour-audit.md),
+and is accepted when a reader can confirm each of the following:
+
+- with a request running, more than one piece of its answer is read before the
+  request's own outcome;
+- a message sent during a running request appears as its own request, is
+  answered only after that request's outcome, and its text arrives exactly as
+  sent;
+- an interrupted answer ends marked as interrupted with the part already
+  delivered kept, and the next message is answered in the same session;
+- while a request runs, its actions are read in the order they happened with
+  what they act on and their state, and a failed action states its reason;
+- a file-changing request reaches no file before a decision and states one
+  proposal per file with the lines it adds and removes;
+- confirming one proposal applies exactly its shown content, rejecting another
+  applies nothing, and the request's outcome names both with their decisions;
+- after reopening, the earlier dialog is read in the order it happened with the
+  interrupted answer marked, and a new message is answered in that same context;
+- after reopening, an undecided change is offered again and can be decided, a
+  decided change reports its recorded outcome without a second application, and
+  a message held by an outstanding decision is answered once it is settled;
+- an unreachable, refused, timed-out or unusable answer leaves the session open,
+  records the cause with that request's outcome rather than as a fault of the
+  change, and states what happened and what to do next.
+
+### Scope of the proof
+
+The engine's side of the session is what this area specifies and what the
+recorded session proves. The separate client's screen, keyboard handling,
+marked-up rendering, installer and release are that project's own proof and are
+not claimed here.
+
 ## No open questions
 
 Every choice this document could have left open is decided above: the state a
 task is in and how it reaches a final one, what interruption does, which
 operations remain available in any state, when the engine works and when it
 waits, when it retries and what a hold states, what a model answer is and what
-giving up means, how a version is computed and published, and how a session
-request's file changes are proposed, decided and applied. No alternative is
-deferred to a later decision.
+giving up means, how a version is computed and published, how a session
+request's file changes are proposed, decided and applied, and how a session
+delivers an answer, takes input during a run, shows its actions and changes,
+survives interruption and reopening, and stays open on a model failure. No
+alternative is deferred to a later decision.
