@@ -35,9 +35,310 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-01T12:30:12+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-01T13:42:38+00:00",
+  "finished_at": "2026-12-01T14:08:53+00:00",
+  "result": {
+    "summary": "Implemented the engine side of \"propose a session request's file changes and apply them only after confirmation\" (spec 20261201123012).\n\nWhat the engine now does:\n- A request made in an interactive session that would change files declares the whole new content of every affected file. Nothing is written: the engine builds one proposal naming each file with its nature (created / modified / deleted) plus the lines it adds and the lines it removes, and reports the request as awaiting confirmation rather than done.\n- The proposal is attached to the session and to the request, is stored with the session record, and is emitted as a `proposal` event on the session stream. A request that only asks or reads produces no proposal and behaves as before.\n- The owner confirms or rejects the whole proposal from inside the same session with `accept` / `reject` control lines carrying the proposal id. Confirmation applies exactly the files and content that were shown, in the proposal's order, and the decision event states the outcome with every file as it actually is; only then is the change reported as applied.\n- A rejection applies nothing, is recorded as a normal outcome, and leaves the session usable for the next message.\n- A proposal whose base content no longer matches the files on confirmation applies nothing, tells the owner which files changed, and shows a fresh proposal for the same request.\n- A repeated decision on an already decided proposal changes nothing and reports the recorded outcome; an application failure keeps the session open, states what failed, the next step and the per-file actual states, and never reports the request as done.\n- A pending proposal is re-emitted when a session reopens, so a restarted client can still read and decide it; the accepted or rejected result is recorded by the engine (session history plus a ledger event) as its own work.\n- The scripted parameterized surface (`forgel say` and the other commands) is untouched: it keeps its previous outcome and never proposes a change.\n\nTests: added tests/test_proposed_changes.py (14 tests) covering the proposal before any change, no proposal for a question, exact application on confirmation, an outdated proposal plus a fresh one, a repeated decision, rejection with the session continuing, a pending proposal across a restart and its later application, a failed application keeping the session open, a deleted file's nature, a refused path outside the repository, confirmation with nothing left to change, the scripted command's previous outcome, and the accept control line through `forgel live`. The repository gate (`python3 -m unittest discover -s tests`, 952 tests) passes.\n\nDocumentation: docs/engine-behaviour.md gained area 5 stating that a proposal precedes application, confirmation applies exactly what was shown, rejection is a normal outcome that continues the session, a pending proposal outlives a client restart, a failed application keeps the session open, and the engine owns applying and recording; README's `forgel live` section documents the proposal/decision exchange.",
+    "files_changed": [
+      "README.md",
+      "docs/engine-behaviour.md",
+      "src/forgel/agent.py",
+      "src/forgel/client_cli.py",
+      "src/forgel/file_changes.py",
+      "src/forgel/live.py",
+      "src/forgel/locales/en.json",
+      "src/forgel/locales/ru.json",
+      "src/forgel/outcome.py",
+      "tests/test_proposed_changes.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-la"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "src/forgel/proposals.py",
+          "src/forgel/session.py",
+          "src/forgel/client.py",
+          "src/forgel/protocol.py",
+          "src/forgel/client_cli.py",
+          "src/forgel/approvals.py",
+          "tests/test_proposals.py",
+          "tests/test_client.py",
+          "tests/test_protocol.py",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "src/forgel/agent.py",
+          "src/forgel/coding_agent.py",
+          "src/forgel/coding_tools.py",
+          "src/forgel/repo_tools.py",
+          "src/forgel/chat.py",
+          "src/forgel/outcome.py",
+          "tests/test_live.py",
+          "tests/test_coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-15"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposed_changes",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposed_changes",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposed_changes",
+          "tests.test_live",
+          "tests.test_client",
+          "tests.test_chat_runtime"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposed_changes",
+          "tests.test_i18n",
+          "tests.test_language"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposed_changes",
+          "tests.test_live"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposed_changes",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "src/forgel/file_changes.py",
+          "src/forgel/live.py",
+          "src/forgel/agent.py",
+          "src/forgel/outcome.py",
+          "src/forgel/client_cli.py",
+          "tests/test_proposed_changes.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          ".venv/bin/python",
+          "-m",
+          "ruff",
+          "check",
+          "src/forgel/file_changes.py",
+          "src/forgel/live.py",
+          "tests/test_proposed_changes.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposed_changes",
+          "tests.test_live",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposed_changes"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "[agent] 20261201140525_inspect-and-finish: context handoff to session 2 (~8260/3072 tokens)\n[agent] 20261201140532_record-the-handoff: context handoff to session 2 (~4504/3072 tokens)\n[agent] 20261201140532_record-the-handoff: context handoff to session 3 (~8779/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10449 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The intended change is declared by the session agent as the whole content of each affected file; the engine computes the diffs, keeps the base and the target content, and applies exactly those contents, so a client only displays the proposal and forwards the decision (D-002, D-012).",
+      "Proposals are offered only in the interactive session (`forgel live`); the scripted `say` and other parameterized commands keep their previous outcome and never propose a change (R13, A11).",
+      "A decision travels on the same live stream as an `accept` or `reject` control object carrying the proposal id, so no new command was added for the decision; the stream's existing control objects were extended.",
+      "A session may hold more than one pending proposal (one per request) and each is decided by its own id; a decision on an unknown or already decided proposal reports that instead of changing anything.",
+      "A pending proposal is stored as engine state beside the session conversation record under `.forgel/`, which is what makes the restart path work, and is re-emitted when the session reopens.",
+      "Paths outside the repository, under `.git`, `.forgel` or `docs/program`, and secret-looking files are refused rather than proposed; a declared change that would not alter any file produces no proposal and answers normally.",
+      "Applying a session proposal writes exactly the shown content and records the accepted result (session history plus a ledger event); it does not run the repository's test command. The specification's 'checking it' was read as the engine keeping ownership of checks rather than as a required check run for every session change, and no acceptance criterion requires one."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 111,
+      "estimated_input_tokens": 13667157,
+      "provider_input_tokens": 17345241,
+      "provider_output_tokens": 88664,
+      "cache_hit_tokens": 17195520,
+      "cache_miss_tokens": 149721,
+      "estimated_tokens": 177252,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "4828dc2c2dc0d0b62c8aaa22a62090b10966bc27",
+      "head": "21022c35437c50e8af21ee11f9d70cf1ab10730f",
+      "commit": "21022c35437c50e8af21ee11f9d70cf1ab10730f",
+      "commits": [
+        "21022c35437c50e8af21ee11f9d70cf1ab10730f"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261201123012_propose-a-session-request-s-file-changes.md"
+  }
 }
