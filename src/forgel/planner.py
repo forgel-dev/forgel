@@ -278,11 +278,16 @@ Rules:
   rules are more specific and take precedence on conflict. Write task titles,
   summaries and notes in the artifact language they require.
 - When the milestone names a reference product, an unfamiliar domain or an
-  external interface, research it before planning: use web_search and
-  web_fetch; record the sources and the capabilities that matter in the
-  notes; never rely on memory alone and never silently narrow the goal.
-- Work autonomously: the owner is asked only once, at intake, so never ask
-  them anything; put assumptions in "notes".
+  external interface, establish the facts before planning: use what you
+  already know, then web_search and web_fetch; record the sources and the
+  capabilities that matter in the notes. Missing documentation is normal,
+  and a reference product is behaviour to copy, not an external dependency.
+  Never silently narrow the goal.
+- Work autonomously: decide reversible details yourself and put assumptions
+  in "notes". Never ask the owner for a fact you can research. A product
+  decision that research cannot answer is asked only through the correction
+  step below, with the research justification, and never as a way to avoid
+  reworking a specification defect.
 """
 
 
@@ -532,9 +537,13 @@ def _spec_call(func, *args, **kwargs):
 
 
 def _blocked_spec(
-    intent: Mapping[str, Any], error: Exception
+    intent: Mapping[str, Any], error: Exception, question: str = ""
 ) -> dict[str, Any]:
-    """A specification placeholder for a task that needs a decision."""
+    """A specification placeholder for a task the runtime could not write.
+
+    Only a question the model itself formulated is carried to the owner; a
+    runtime error is never turned into an owner question.
+    """
 
     title = str(intent.get("title") or "Task")
     reason = str(error)
@@ -561,7 +570,9 @@ def _blocked_spec(
         "goals": [],
         "user_decisions": [],
         "user_stories": [],
-        "open_questions": [reason],
+        "open_questions": (
+            [question.strip()] if question.strip() else []
+        ),
         "related_documents": [],
         "revision_history": [
             "1.0.0 — blocked: the specification needs a decision"
@@ -1025,6 +1036,23 @@ def plan_project(
                     decision is not None
                     and decision.operation == "respec"
                 ):
+                    guidance = str(
+                        decision.reason
+                        or decision.summary
+                        or decision.question
+                        or ""
+                    ).strip()
+                    issue = (
+                        f"{exc}\n\n{guidance}" if guidance else str(exc)
+                    )
+                    issue += (
+                        "\n\nA reference product whose behaviour is copied "
+                        "is not an external dependency: if the rejected item "
+                        "is one, remove it from external_dependencies and "
+                        "establish the behaviour from what you know or from "
+                        "research, asking the owner only when neither gives "
+                        "any information."
+                    )
                     try:
                         revised = _spec_call(specs.write_task_spec,
                             settings,
@@ -1034,8 +1062,10 @@ def plan_project(
                             item,
                             model_client,
                             log,
-                            review_issue=str(exc),
+                            review_issue=issue,
+                            current_spec=specs.spec_text(spec),
                         )
+                        spec = revised
                         revised = _dependency_call(
                             layout, item, revised, model_client, log
                         )
@@ -1047,13 +1077,19 @@ def plan_project(
                     else:
                         task_specs.append(revised)
                         continue
+                question = ""
                 if decision is not None and decision.operation == "ask_user":
-                    note = str(
+                    question = str(
                         decision.question
                         or decision.reason
                         or exc
-                    )
-                    detail = "needs the owner: " + note
+                    ).strip()
+                    justification = str(decision.reason or "").strip()
+                    if justification and justification not in question:
+                        question = (
+                            f"{question}\n\nResearch: {justification}"
+                        )
+                    detail = "needs the owner: " + question
                 elif decision is not None:
                     detail = str(
                         decision.reason or decision.summary or exc
@@ -1066,7 +1102,7 @@ def plan_project(
                     )
                 blockers.append(f"task {item.get('title')}: {detail}")
                 blocked_tasks.add(index)
-                blocked = _blocked_spec(item, exc)
+                blocked = _blocked_spec(item, exc, question=question)
                 blocked["blocked"] = detail
                 task_specs.append(blocked)
                 notes = (
@@ -1171,9 +1207,13 @@ def plan_project(
                 "(add, remove, merge or split tasks); return the complete "
                 "plan JSON with \"plan_decision\": \"revise\";\n"
                 "- \"ask\": only when a product decision the owner must "
-                "make is required; put one short plain question in "
-                "\"product_question\" and 2-4 concrete answer options in "
-                "\"product_options\".\n"
+                "make is required and research gave no answer; put one "
+                "short plain question in \"product_question\", 2-4 concrete "
+                "answer options in \"product_options\", and in "
+                "\"product_justification\" what was researched, what it "
+                "returned and why that is not enough to answer. Never turn "
+                "a specification defect that can be reworked into a "
+                "question.\n"
                 "Never ignore a finding. Never choose respec or revise for "
                 "a preference, a wording change, a simpler alternative or "
                 "an improvement to an already valid plan.",
@@ -1201,6 +1241,9 @@ def plan_project(
             for item in (data.get("product_options") or [])
             if str(item).strip()
         ]
+        product_justification = str(
+            data.get("product_justification") or ""
+        ).strip()
         decision = str(
             data.get("plan_decision") or ""
         ).strip().lower()
@@ -1252,6 +1295,9 @@ def plan_project(
                         model_client,
                         log,
                         review_issue=issue,
+                        current_spec=specs.spec_text(
+                            task_specs[index]
+                        ),
                     )
                     revised = _dependency_call(
                         layout, items[index], revised, model_client, log
@@ -1307,12 +1353,22 @@ def plan_project(
     if product_question:
         global_blocked = True
         open_questions.append(
-            {"question": product_question, "options": product_options}
+            {
+                "question": product_question,
+                "options": product_options,
+                "justification": product_justification,
+            }
         )
         blockers.append(
             "the plan needs a product decision: " + product_question
         )
         notes = notes + "\n\n## Product decision\n\n" + product_question
+        if product_justification:
+            notes = (
+                notes
+                + "\n\nResearch: "
+                + product_justification
+            )
         log("[plan] product decision required: " + product_question)
     if review is not None and not review.sufficient and not global_blocked:
         details = "; ".join(

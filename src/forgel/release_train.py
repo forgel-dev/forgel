@@ -623,7 +623,10 @@ def plan_release(
             str(project["id"]),
             "release_plan",
             status="completed",
-            idempotency_key=f"{project['id']}:release:{release_id}:plan",
+            idempotency_key=(
+                f"{project['id']}:release:{release_id}:plan:"
+                f"{plan_id or 'initial'}"
+            ),
             artifact_refs=refs,
             payload={
                 "release": release_id,

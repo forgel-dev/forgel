@@ -281,6 +281,42 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(next_version("0.5.0", "major"), "1.0.0")
         self.assertEqual(next_version("1.8.5", "major"), "2.0.0")
 
+    def test_each_replan_records_its_own_release_plan_event(self) -> None:
+        release_id = "20261120120000_widget"
+        task = create_task(
+            self.layout,
+            "Add a widget",
+            ["Add a widget"],
+            ["The widget is rendered"],
+            repo_id="web",
+            release_id=release_id,
+            release_class="minor",
+            summary="Adds a widget to the page",
+        )
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        for plan_id in ("plan-1", "plan-2"):
+            plan_release(
+                self.layout,
+                self.project,
+                release_id,
+                title="Add a widget",
+                request="Add a widget",
+                release_class="minor",
+                task_items=[stored],
+                plan_id=plan_id,
+                ledger=self.ledger,
+                settings=self.settings,
+            )
+        rows = [
+            event
+            for event in self.ledger.events(str(self.project["id"]))
+            if event["stage"] == "release_plan"
+        ]
+        self.assertEqual(len(rows), 2)
+        self.assertIn("plan-1", rows[0]["idempotency_key"])
+        self.assertIn("plan-2", rows[1]["idempotency_key"])
+
     def test_a_published_version_never_moves(self) -> None:
         release, _task = self._release()
         repo = self.layout.repo_path("web")

@@ -142,6 +142,63 @@ class RuntimeOpsTest(unittest.TestCase):
         self.assertEqual(refreshed["status"], "planned")
         self.assertEqual(refreshed["plan_id"], "plan-2")
 
+    def test_a_blocked_replan_keeps_the_planned_release_record(
+        self,
+    ) -> None:
+        release_id = self._release(status="running")
+        release = load_release(self.layout, release_id)
+        assert release is not None
+        release["request"] = "Build the feature"
+        release["release_class"] = "minor"
+        release["created_at"] = "2026-11-30T19:58:13+00:00"
+        save_release(self.layout, release)
+        planned = {
+            **release,
+            "created_at": "2026-12-01T10:00:00+00:00",
+            "status": "planned",
+            "plan_id": "plan-9",
+            "repos": {
+                "main": {
+                    "base_sha": "abc123",
+                    "base_version": "0.1.0",
+                }
+            },
+        }
+
+        def blocked_plan(*_args, **_kwargs):
+            save_release(self.layout, planned)
+            return SimpleNamespace(
+                blocked=True,
+                plan_id="plan-9",
+                tasks=[],
+                questions=["Which behaviour should this copy?"],
+                blockers=["needs the owner"],
+            )
+
+        with patch(
+            "forgel.planner.plan_project", side_effect=blocked_plan
+        ):
+            text = run_operation(
+                self.settings,
+                self.ledger,
+                self.project,
+                "release_replan",
+                {"release_id": release_id},
+                ScriptedModelClient([]),
+                log=lambda _m: None,
+            )
+        self.assertIn("Which behaviour should this copy?", text)
+        refreshed = load_release(self.layout, release_id)
+        assert refreshed is not None
+        self.assertEqual(refreshed["status"], "blocked")
+        self.assertEqual(refreshed["plan_id"], "plan-9")
+        self.assertEqual(
+            refreshed["created_at"], "2026-12-01T10:00:00+00:00"
+        )
+        self.assertEqual(
+            refreshed["repos"]["main"]["base_sha"], "abc123"
+        )
+
     def test_an_unknown_operation_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
             run_operation(

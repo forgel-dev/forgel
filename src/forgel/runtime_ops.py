@@ -565,6 +565,9 @@ def _release_replan(
         log=log,
     )
     if getattr(planned, "blocked", False):
+        # Planning rewrote the release record; reload it so the blocked
+        # branch keeps the fields the plan stage produced.
+        release = load_release(layout, str(release["id"])) or release
         blocked_ids = [
             str(item.get("id") or item.get("task_id") or "")
             for item in (planned.tasks or [])
@@ -593,6 +596,11 @@ def _release_replan(
                         item.get("options") or []
                     ):
                         lines.append(f"   {chr(97 + index)}) {option}")
+                    justification = str(
+                        item.get("justification") or ""
+                    ).strip()
+                    if justification:
+                        lines.append(f"   Research: {justification}")
                     lines.append("   or write your own answer")
                 else:
                     lines.append(f"{number}. {item}")

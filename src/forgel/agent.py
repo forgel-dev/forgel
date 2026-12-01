@@ -213,7 +213,7 @@ instructions say otherwise. Return exactly one JSON object:
   "user_stories": ["as a ... I want ... so that ..."],
   "tests": ["what must be tested"],
   "risks": ["what can make this fail or miss the goal"],
-  "open_questions": ["only a question that cannot be decided reversibly"],
+  "open_questions": ["a product decision only the owner can make, asked only after research gave no answer; state the question, the research performed and why that result is insufficient; for a reference product ask the owner to describe the expected behaviour, never for documentation"],
   "questions": [
     {"question": "...", "options": ["ready-made answer", "..."],
      "free_form": true}
@@ -351,11 +351,13 @@ For a change request:
   before queueing, record the owner's answers as decisions, and from then on
   work autonomously through the release.
 - When the owner names a reference product, an unfamiliar domain or an
-  external interface, research it before writing requirements: use
-  web_search and web_fetch, record the findings, the capabilities that
-  matter and the source URLs under "research"; never rely on memory alone
-  and never silently substitute a smaller product. If the sources cannot be
-  reached, record the gap in "open_questions".
+  external interface, establish the facts before writing requirements: use
+  what you already know, then web_search and web_fetch, and record the
+  findings, the capabilities that matter and the source URLs under
+  "research". Missing documentation is normal. Ask the owner only when the
+  research gives no answer, and for a reference product ask them to describe
+  the expected behaviour rather than to supply documentation. Never silently
+  substitute a smaller product.
 - Record the ordered roadmap of the whole request under "roadmap" when it has
   more than one deliverable step. A change_request is one deliverable; a
   multi-step request returns the plan action with its goal and roadmap.

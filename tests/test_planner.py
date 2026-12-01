@@ -257,6 +257,10 @@ class PlannerTest(unittest.TestCase):
         self.assertIn("Deliver the corrected result", first)
         self.assertIn("Deliver: Add an index page", second)
         self.assertNotIn("Deliver the corrected result", second)
+        rework = client.requests[5][1].content
+        self.assertIn("the result conflicts with task 1", rework)
+        self.assertIn("The current specification is:", rework)
+        self.assertIn("Deliver: Add a health endpoint", rework)
 
     def test_release_review_blocks_after_one_correction(self) -> None:
         specs = [_spec_for(item) for item in PLAN["tasks"]]
@@ -677,6 +681,70 @@ class PlannerTest(unittest.TestCase):
         blockers = " ".join(result.blockers)
         self.assertIn("needs the owner", blockers)
         self.assertIn("weather", blockers)
+        self.assertEqual(
+            result.questions,
+            ["Where can the weather API contract be found?"],
+        )
+        self.assertNotIn(
+            "external dependencies", " ".join(result.questions)
+        )
+        self.assertEqual(
+            result.tasks[0]["open_questions"],
+            ["Where can the weather API contract be found?"],
+        )
+
+    def test_a_dependency_respec_carries_the_controller_reason(self) -> None:
+        first = _spec_for(PLAN["tasks"][0])
+        first["external_dependencies"] = [
+            {
+                "name": "weather",
+                "interface": "HTTP forecast",
+                "docs": "",
+            }
+        ]
+        revised = _spec_for(PLAN["tasks"][0])
+        scout = {
+            "dependencies": [
+                {
+                    "name": "weather",
+                    "mode": "unavailable",
+                    "interface": "HTTP forecast",
+                    "docs": "",
+                    "evidence": "",
+                    "stub": "",
+                }
+            ]
+        }
+        client = ScriptedModelClient(
+            [
+                json.dumps(PLAN),
+                json.dumps(first),
+                json.dumps(scout),
+                json.dumps(
+                    {
+                        "operation": "respec",
+                        "reason": "REFERENCE-MARKER: copy the behaviour",
+                    }
+                ),
+                json.dumps(revised),
+                json.dumps(_spec_for(PLAN["tasks"][1])),
+                json.dumps(CRITIC),
+            ]
+        )
+        result = plan_project(
+            self.settings,
+            self.ledger,
+            self.project,
+            "Bring the project to M1",
+            client=client,
+            log=lambda _m: None,
+        )
+        self.assertFalse(result.blocked)
+        request = client.requests[4][1].content
+        self.assertIn("REFERENCE-MARKER", request)
+        self.assertIn("not an external dependency", request)
+        self.assertIn("Deliver: Add a health endpoint", request)
+        self.assertEqual(result.tasks[0]["external_dependencies"], [])
 
     def test_spec_writer_recovers_from_tool_call_markup(self) -> None:
         markup = "<｜｜DSML｜｜ calls>"
@@ -718,6 +786,8 @@ class PlannerTest(unittest.TestCase):
         text = " ".join(result.blockers) + " " + result.notes
         self.assertTrue(result.blocked)
         self.assertIn(PLAN["tasks"][0]["title"], text)
+        self.assertEqual(result.tasks[0]["open_questions"], [])
+        self.assertEqual(result.questions, [])
         self.assertIn("model call", text)
 
 

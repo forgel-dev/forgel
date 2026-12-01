@@ -122,7 +122,7 @@ Return exactly one JSON object:
     {"decision": "binding product decision", "source": "where it was recorded"}
   ],
   "user_stories": ["as a ... I want ... so that ..."],
-  "open_questions": ["only a product decision the owner must make, phrased as a plain question with 2-4 concrete options and no internal terms; a research gap, a dependency or engine fact, an interface detail, or a behaviour this specification can decide is never an open question"],
+  "open_questions": ["a product decision only the owner can make, asked only after research gave no answer; each entry states the question, the research performed (which actions, sources or queries and what they returned) and why that result is insufficient; for a reference product ask the owner to describe the expected behaviour, never for documentation; a research gap, a dependency or engine fact, an interface detail, or a behaviour this specification can decide is never an open question"],
   "related_documents": ["path"],
   "revision_history": ["version and what changed"]
 }
@@ -137,14 +137,22 @@ Rules:
   material requirement and named capability the conversation states must
   appear in requirements or acceptance, or be explicitly excluded by the
   owner in the request's non-goals. Never drop one because the task intent
-  does not mention it. When the owner names a reference product whose capabilities are not
-  described, record the missing description in risks only; research it or decide
-  the behaviour and continue; never silently substitute a smaller product.
-- Research a reference product, an unfamiliar domain or an external
-  interface before writing requirements: use web_search and web_fetch; record
-  the source URLs and the capabilities that matter; never rely on memory
-  alone and never silently substitute a smaller product. If the sources
-  cannot be reached, record the gap in risks and decide the behaviour.
+  does not mention it.
+- A reference product is not an external dependency. Reference means copying
+  behaviour, not calling a public interface; its documentation may not exist
+  and that is normal. Never list a reference product under
+  external_dependencies, and never treat missing documentation as a blocker.
+- Research before you decide or ask. Use what you already know, the
+  repository actions and web_search/web_fetch; record what you relied on in
+  assumptions. Ask the owner only when the research gives no answer.
+- When the owner names a reference product, the same research order applies.
+  The question asks the owner to describe the expected behaviour, never to
+  supply documentation: the owner does not own the external product and may
+  have none. Never silently substitute a smaller product.
+- Research an unfamiliar domain or an external interface before writing
+  requirements: use web_search and web_fetch; record the source URLs and the
+  capabilities that matter. If the sources cannot be reached, record the gap
+  in risks and decide the behaviour.
 - Requirements, acceptance, constraints, goals, user stories, risks and open
   questions describe observable product behavior and outcomes only. Never put
   a command (shell, git, package manager), a file path, code, an identifier, a
@@ -175,11 +183,13 @@ Rules:
   leave the specification waiting for an answer.
 - Do not default to open questions. Decide every reversible detail yourself,
   record it as an assumption, and write the requirement. An open question is
-  reserved for a truly undecidable choice and never stops the work. The owner
-  is asked only once, at intake: after that never ask the owner. An
-  undecidable product choice goes to open_questions, phrased as a plain
-  question with concrete options; a technical gap goes to risks and is never
-  asked of the owner.
+  reserved for a product decision only the owner can make, and it is asked
+  only after research gave no answer. Phrase it plainly with concrete
+  options when they exist, and attach the justification: what you did to
+  research it, what each action or source returned, and why that result is
+  not enough to answer. If the research already answers the question, close
+  it with that result and do not ask. A technical gap goes to risks and is
+  never asked of the owner.
 - Give every acceptance criterion a check. Use a command when the criterion
   can be verified by one; use review only for a subjective criterion. Never
   use a vacuous check.
@@ -214,11 +224,13 @@ Rules:
   reported; keep unrelated scope stable and never treat a preference, a
   simpler path or a wording change as a defect.
 - List every external dependency the task touches — a service, tool, binary,
-  API, schema or data format from outside this project that is available to
-  this repository. The standard library or a package already provided by the
-  project environment is not external; use it directly. Give the
-  documentation source; leave it empty when none is known. Do not invent the
-  interface; the dependency scout investigates it.
+  API, schema or data format from outside this project that the code or its
+  tests actually call or consume. A reference product the code only imitates
+  is behaviour, not an external dependency, and never belongs in this list.
+  The standard library or a package already provided by the project
+  environment is not external; use it directly. Give the documentation
+  source when one exists; leave it empty when none is known. Do not invent
+  the interface; the dependency scout investigates it.
 - Follow the project and repository instructions in the prompt. Repository
   rules are more specific and take precedence on conflict. Write the
   specification in the artifact language they require.
@@ -267,13 +279,29 @@ Check the set as a whole:
    feature, one fix, one cohesive change. A plan that puts a multi-part
    request into one task is a finding: the planner must decompose it.
 
-Open questions: every open_question must be a product decision for the
-owner, phrased plainly with 2-4 concrete options and no internal terms. A
-research gap, a dependency or engine fact, an interface detail or an
-implementation choice is a finding (kind "open_question"): the writer must
-research it with list_files/read_file/search_files or web_search/web_fetch,
-then decide; it must never be asked of the owner. A behaviour the
-specification can decide is never an open question.
+Open questions and external dependencies: check both lists in every task.
+- An open_question is valid only for a product decision the owner alone can
+  make, and only when the specification shows research that tried every
+  available means and still gave no answer. The question must carry the
+  justification: which actions, sources or queries were used, what each
+  returned, and why that result cannot answer it. If the research already
+  answers the question, the specification must close it with that result
+  instead of asking (kind "open_question"). If not every available research
+  action was used, the finding must send it back for the missing research
+  first, not to the owner. A missing document alone, a dependency or engine
+  fact, an interface detail or an implementation choice is never an open
+  question. For a reference product the question asks the owner to describe
+  the expected behaviour and never to supply documentation.
+- external_dependencies must contain only services, tools, binaries, APIs,
+  schemas or data formats the task's code or tests actually call or consume.
+  A reference product whose behaviour is copied is not an external
+  dependency; a dependency no requirement or check touches is also a
+  finding. Missing documentation alone is not a defect.
+- For an open-question or dependency finding the issue must state the
+  concrete correction: which research to run or which result closes the
+  question, which dependency entry to remove, what the question must ask
+  instead, or how to restate the affected requirement. The writer must know
+  exactly what to redo; a finding without that instruction is not usable.
 
 Every finding must name the task index (use -1 for a set-level finding), the
 kind, and the concrete conflicting statements or missing outcome. Do not
@@ -938,8 +966,8 @@ def write_task_spec(
     return parsed
 
 
-def _review_spec_text(spec: Mapping[str, Any]) -> str:
-    """Every review-relevant field of one specification."""
+def spec_text(spec: Mapping[str, Any]) -> str:
+    """Every review-relevant field of one specification as plain text."""
 
     def values(key: str) -> list[str]:
         raw = spec.get(key) or []
@@ -1097,7 +1125,7 @@ def review_release(
             Item(
                 f"spec:{index}",
                 f"task {index}: {spec.get('title') or '—'}",
-                _review_spec_text(spec),
+                spec_text(spec),
             )
         )
     window = ContextWindow(items)
