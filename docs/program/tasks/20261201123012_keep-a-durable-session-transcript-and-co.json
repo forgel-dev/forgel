@@ -71,9 +71,377 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-01T12:30:12+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-01T18:01:43+00:00",
+  "finished_at": "2026-12-01T18:35:17+00:00",
+  "result": {
+    "resume_count": 1,
+    "resumed_at": "2026-12-01T18:01:43+00:00",
+    "summary": "The interactive client now keeps its conversation per working place and continues it in the same context.\n\nImplementation:\n- `forgel_code/transcript.py` (new) keeps the dialogue on the owner's machine, one whole JSONL line per completed turn, in the client's own session directory under a name derived from the working place. It reads the turns back on start, never writes a turn twice (a cursor), writes each turn with a flush and fsync so an abrupt end leaves every completed exchange, and cuts a half-written last turn before appending so a torn tail cannot hide later turns. What it keeps is the text the session showed, which is already masked.\n- `forgel_code/interactive.py` restores the kept turns when the session is constructed (so starting in a working place shows the earlier dialogue automatically), keeps each turn as it completes (owner message, finished answer, and the session's own notices), and sends the owner's message followed by the earlier turns of that conversation in order, with an interrupted reply still marked as interrupted. The message reaches the engine first and unaltered; the turns follow it. A conversation that cannot be written still shows and still takes the next message.\n- Rendering, speaker distinction and scrollback needed no change: restored turns are the same blocks the live session draws, so a restored reply is formatted with the same markup renderer and the whole history stays scrollable.\n\nTests: `tests/test_conversation.py` (new, 14 tests) covers restore in order and once, automatic restore on start, a cut-short last turn surviving an abrupt end and the conversation continuing after it, no duplicated turns, the earlier dialogue reaching the agent in order, a faithful non-Latin/newline/5000+ character message restored and carried, another working place never taking part, no secret in the kept file, an interrupted reply kept and marked live and after a restart and still carried in the next request, restored marked-up appearance equal to the live rendering, speaker distinction, an answer that arrived in pieces restored whole, and full-length scrollback. Four existing tests that asserted a later message is the *whole* request now assert the message reaches the engine unaltered as the start of the request and that the earlier turns follow it, which is the new contract. `README.md` no longer says the session keeps no transcript and describes the kept, restored and continued conversation; `CHANGELOG.md` records it under Unreleased.\n\nRepository gate: `python3 -m unittest discover -s tests` — 568 tests, OK.",
+    "files_changed": [
+      "CHANGELOG.md",
+      "README.md",
+      "forgel_code/interactive.py",
+      "forgel_code/transcript.py",
+      "tests/test_actions.py",
+      "tests/test_conversation.py",
+      "tests/test_interactive.py",
+      "tests/test_localization.py",
+      "tests/test_proposal.py",
+      "tests/test_session_stream.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "FORGEL_CODE_HOME\\|forgel_code_home\\|config_dir\\|home",
+          "--include=*.py",
+          "forgel_code/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class InteractiveSession\\|def run\\|def _turn\\|def ask\\|self.history\\|Composition(\\|self.composition\\|def __init__",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "history\\|session",
+          "--include=*.py",
+          "tests/stub_engine.py",
+          "tests/stream_engine.py",
+          "forgel_code/cli.py",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "say",
+          "tests/stub_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "say",
+          "tests/",
+          "--include=*.py",
+          "-l"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "transcript\\|retain\\|history\\|session.json\\|FORGEL_CODE_HOME",
+          "tests/test_interactive.py",
+          "tests/test_retained_text.py",
+          "tests/test_cli.py",
+          "tests/test_cli_extra.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/test_interactive.py",
+          "tests/test_retained_text.py",
+          "tests/test_session_stream.py",
+          "tests/test_screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"--text\"\\|\"say\"",
+          "tests/",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\\.speak(\\|speak(",
+          "forgel_code/",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "SAY_LOG\\|\"text\": request\\|said\\[",
+          "tests/",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-B3",
+          "-A12",
+          "STREAM_SAY_LOG",
+          "tests/test_session_stream.py",
+          "tests/test_actions.py",
+          "tests/test_proposal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "say_log",
+          "tests/",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "session_state\\|last_total\\|blocks\\[",
+          "tests/test_screen.py",
+          "tests/test_session_stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "self.said()\\|said()",
+          "tests/test_session_stream.py",
+          "tests/test_actions.py",
+          "tests/test_proposal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"interrupted\"",
+          "forgel_code/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def session(\\|= self.session(\\|InteractiveSession(",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def resolve",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "interactive\\._",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "modules\\|packages\\|forgel_code\\.",
+          "pyproject.toml",
+          "_build_backend.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^#\\|^##",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "forgel_code/interactive.py",
+          "forgel_code/transcript.py",
+          "tests/test_conversation.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "transcript\\|keep()\\|request_text\\|context_lines\\|earlier",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "tests.test_interactive",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 568 tests in 362.681s\n\nOK\n",
+    "assumptions": [
+      "The engine publishes no separate conversation input, so the earlier turns travel inside the existing free-form request: the owner's message comes first and unaltered, the earlier turns of that working place follow in order. The engine contract is unchanged.",
+      "The kept conversation holds the text the session showed, which is already masked, so the existing expectations about key material are not relaxed; the current message still reaches the engine exactly as the owner submitted it.",
+      "One conversation is kept per working place, in the client's own session directory, and it is always the one that is restored and continued: no picker, naming, search or pruning.",
+      "A reply that never finished when the client ended abruptly is not a completed exchange and is not restored; the owner message it answered stays, and the conversation continues from there."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 64,
+      "estimated_input_tokens": 4954724,
+      "provider_input_tokens": 6868420,
+      "provider_output_tokens": 62374,
+      "cache_hit_tokens": 6781568,
+      "cache_miss_tokens": 86852,
+      "estimated_tokens": 106592,
+      "state": ""
+    },
+    "test_removals": [
+      {
+        "test": "tests/test_interactive.py::SecretTest::test_the_session_keeps_no_transcript",
+        "reason": "replaced",
+        "replacement": "tests/test_interactive.py::SecretTest::test_no_key_material_is_kept_in_the_conversation — the conversation is now kept, so the same assertions guard the masking and additionally assert the kept file exists and holds only the masked text."
+      }
+    ],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "5576f92950e2eb6543f9fd75c38fdebf85591b58",
+      "head": "81df6f4266c0cbcfa6831c197011d578d57f0c64",
+      "commit": "81df6f4266c0cbcfa6831c197011d578d57f0c64",
+      "commits": [
+        "81df6f4266c0cbcfa6831c197011d578d57f0c64"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261201123012_keep-a-durable-session-transcript-and-co.md"
+  }
 }
