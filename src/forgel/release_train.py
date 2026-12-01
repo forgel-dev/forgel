@@ -398,6 +398,100 @@ def release_tasks(
     ]
 
 
+def release_task_ids(
+    layout: ProjectLayout, release: Mapping[str, Any]
+) -> list[str]:
+    """The tasks of the current plan, derived from the release id.
+
+    A task that carries the release id belongs to it; a replanned task is
+    excluded both by the release's superseded list and by its own result.
+    The recorded list is bookkeeping and must not be trusted over this.
+    """
+
+    release_id = str(release.get("id") or "")
+    if not release_id:
+        return []
+    plan_id = str(release.get("plan_id") or "")
+    superseded = {
+        str(item) for item in release.get("superseded_tasks") or []
+    }
+    items: list[dict[str, Any]] = []
+    for task in release_tasks(layout, release_id):
+        task_id = str(task.get("id") or "")
+        result = task.get("result") or {}
+        if task_id in superseded:
+            continue
+        if str(result.get("superseded_by") or "") == "release_replan":
+            continue
+        task_plan = str(task.get("plan_id") or "")
+        if plan_id and task_plan and task_plan != plan_id:
+            # A task of an abandoned earlier plan, not the current one.
+            continue
+        items.append(task)
+    items.sort(
+        key=lambda task: (
+            int(task.get("order") or 0),
+            str(task.get("id") or ""),
+        )
+    )
+    return [str(task["id"]) for task in items]
+
+
+def sync_release_tasks(
+    layout: ProjectLayout, release: dict[str, Any]
+) -> bool:
+    """Repair a release's task bookkeeping from the release id.
+
+    Tasks of an abandoned earlier plan are cancelled and recorded as
+    superseded; the task list becomes the current plan's tasks. A stale or
+    lost list therefore cannot duplicate work or keep ghost tasks in the
+    train.
+    """
+
+    release_id = str(release.get("id") or "")
+    if not release_id:
+        return False
+    plan_id = str(release.get("plan_id") or "")
+    superseded = [
+        str(item) for item in release.get("superseded_tasks") or []
+    ]
+    known = set(superseded)
+    changed = False
+    if plan_id:
+        for task in release_tasks(layout, release_id):
+            task_id = str(task.get("id") or "")
+            task_plan = str(task.get("plan_id") or "")
+            if (
+                not task_plan
+                or task_plan == plan_id
+                or task_id in known
+            ):
+                continue
+            result = dict(task.get("result") or {})
+            if (
+                str(result.get("superseded_by") or "")
+                == "release_replan"
+            ):
+                continue
+            result["summary"] = "superseded by release replan"
+            result["superseded_by"] = "release_replan"
+            tasks.update_task(
+                layout, task_id, status="cancelled", result=result
+            )
+            superseded.append(task_id)
+            known.add(task_id)
+            changed = True
+    if changed:
+        release["superseded_tasks"] = superseded
+    derived = release_task_ids(layout, release)
+    if [str(item) for item in release.get("tasks") or []] != derived:
+        release["tasks"] = derived
+        changed = True
+    if changed:
+        save_release(layout, release)
+    return changed
+
+
 def cancel_empty_release(
     layout: ProjectLayout, task_id: str
 ) -> str:
@@ -791,7 +885,7 @@ def resume_release(
         raise ValueError("the release is already published")
     # A failed review is not bypassed by resuming the release: the task goes
     # back to work with the reviewer's blocking findings.
-    for task_id in list(release.get("tasks") or []):
+    for task_id in release_task_ids(layout, release):
         task = tasks.get_task(layout, str(task_id))
         if task is None:
             continue
@@ -2062,6 +2156,8 @@ def process_releases(
     for release in list_releases(layout):
         release_id = str(release["id"])
         status = str(release.get("status") or "")
+        if status not in {"released", "tagged"}:
+            sync_release_tasks(layout, release)
         if status == "released":
             push = dict(release.get("control_push") or {})
             if push.get("status") == "failed" and _due(

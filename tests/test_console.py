@@ -16,6 +16,7 @@ from forgel.console import (
     _explain_release_outcome,
     _peak_wait,
     _release_fallback,
+    _report_task_change,
     _task_observation,
     _task_snapshot,
     run_console,
@@ -66,6 +67,28 @@ class ConsoleTest(unittest.TestCase):
             agent=agent,
         )
         return "\n".join(output)
+
+    def test_a_release_task_is_reported_only_when_accepted(self) -> None:
+        def task(status: str, accepted: bool = False) -> dict:
+            return {
+                "id": "task",
+                "release_id": "release",
+                "status": status,
+                "result": {
+                    "acceptance": {
+                        "status": "accepted" if accepted else ""
+                    }
+                },
+            }
+
+        self.assertFalse(_report_task_change(task("running")))
+        self.assertFalse(_report_task_change(task("review")))
+        self.assertFalse(_report_task_change(task("done")))
+        self.assertFalse(_report_task_change(task("cancelled")))
+        self.assertTrue(_report_task_change(task("done", accepted=True)))
+        loose = task("review")
+        loose["release_id"] = ""
+        self.assertTrue(_report_task_change(loose))
 
     def test_banner_stays_out_of_captured_output(self) -> None:
         text = self._run(["/quit"])
@@ -443,11 +466,11 @@ class ConsoleTest(unittest.TestCase):
             _release_fallback("ru", stopped),
         )
 
-    def test_a_task_in_a_release_is_not_reported_separately(self) -> None:
+    def test_an_accepted_task_in_a_release_is_reported(self) -> None:
         project_id = create_project(
             self.settings,
             self.ledger,
-            "No task report",
+            "Task report",
             "A brief.",
             mode="brownfield",
         )
@@ -476,6 +499,43 @@ class ConsoleTest(unittest.TestCase):
                 }
             },
         )
+        client = ScriptedModelClient(
+            [json.dumps({"kind": "answer", "reply": "Виджет добавлен."})]
+        )
+
+        answer = _explain_outcomes(
+            ProjectAgent(self.settings, self.ledger, client),
+            project,
+            layout,
+            {},
+            "ru",
+            "Добавь виджет",
+        )
+
+        self.assertEqual(answer, "Виджет добавлен.")
+        self.assertTrue(client.requests)
+
+    def test_a_review_stage_in_a_release_is_not_reported(self) -> None:
+        project_id = create_project(
+            self.settings,
+            self.ledger,
+            "No stage report",
+            "A brief.",
+            mode="brownfield",
+        )
+        project = self.ledger.get_project(project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        task = create_task(
+            layout,
+            "Add a widget",
+            ["Add a widget"],
+            ["The widget works"],
+            repo_id="web",
+            release_id="20261120120000_widget",
+            release_class="minor",
+        )
+        update_task(layout, str(task["id"]), status="review", result={})
         client = ScriptedModelClient([])
 
         answer = _explain_outcomes(

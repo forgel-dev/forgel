@@ -25,6 +25,7 @@ from .release_train import (
     finalize_release,
     list_releases,
     load_release,
+    release_task_ids,
     release_tasks,
     resume_release,
     save_release,
@@ -480,10 +481,7 @@ def _release_replan(
         raise ValueError("the release is already published")
     # The tasks that carry this release id are the source of truth; a stale
     # or empty bookkeeping list must not make a replan duplicate work.
-    old_ids = [
-        str(task["id"])
-        for task in release_tasks(layout, str(release["id"]))
-    ]
+    old_ids = release_task_ids(layout, release)
     old_tasks = [get_task(layout, item) for item in old_ids]
     old_tasks = [task for task in old_tasks if task is not None]
     carry_files: list[str] = []

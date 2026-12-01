@@ -332,6 +332,22 @@ def _outcome_observation(task: dict) -> dict:
     }
 
 
+def _report_task_change(task: dict) -> bool:
+    """Whether a changed task is a user-visible outcome worth reporting.
+
+    A task inside a release is reported only when it is accepted: its
+    running, review, QA, rework and cancellation stages are process, not an
+    outcome the owner asked to hear about.
+    """
+
+    if not task.get("release_id"):
+        return True
+    return (
+        str(task.get("status") or "") == "done"
+        and _task_is_accepted(task)
+    )
+
+
 def _explain_outcomes(
     agent: ProjectAgent | None,
     project: dict | None,
@@ -346,7 +362,7 @@ def _explain_outcomes(
     changed = [
         task
         for task in _changed_tasks(layout, before)
-        if not task.get("release_id")
+        if _report_task_change(task)
     ]
     if not changed:
         return ""

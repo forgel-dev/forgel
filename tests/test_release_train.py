@@ -35,7 +35,9 @@ from forgel.release_train import (
     next_version,
     plan_release,
     process_releases,
+    release_task_ids,
     release_tasks,
+    sync_release_tasks,
     resume_release,
     save_release,
 )
@@ -316,6 +318,97 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         self.assertIn("plan-1", rows[0]["idempotency_key"])
         self.assertIn("plan-2", rows[1]["idempotency_key"])
+
+    def test_release_task_ids_derive_the_current_plan(self) -> None:
+        release_id = "20261120120000_widget"
+        plan_id = "20261201000000_plan"
+        first = create_task(
+            self.layout,
+            "First",
+            ["A"],
+            ["B"],
+            repo_id="web",
+            release_id=release_id,
+            plan_id=plan_id,
+            order=1,
+        )
+        second = create_task(
+            self.layout,
+            "Second",
+            ["A"],
+            ["B"],
+            repo_id="web",
+            release_id=release_id,
+            plan_id=plan_id,
+            order=2,
+        )
+        ghost = create_task(
+            self.layout,
+            "Abandoned plan",
+            ["A"],
+            ["B"],
+            repo_id="web",
+            release_id=release_id,
+            plan_id="20261130000000_old",
+            task_id="20260101000000_ghost",
+            order=9,
+        )
+        update_task(self.layout, str(ghost["id"]), status="blocked")
+        listed = create_task(
+            self.layout,
+            "Listed superseded",
+            ["A"],
+            ["B"],
+            repo_id="web",
+            release_id=release_id,
+            plan_id=plan_id,
+            task_id="20260101000001_listed",
+            order=0,
+        )
+        reworked = create_task(
+            self.layout,
+            "Result superseded",
+            ["A"],
+            ["B"],
+            repo_id="web",
+            release_id=release_id,
+            plan_id=plan_id,
+            task_id="20260101000002_reworked",
+            order=0,
+        )
+        update_task(
+            self.layout,
+            str(reworked["id"]),
+            status="cancelled",
+            result={"superseded_by": "release_replan"},
+        )
+        release = {
+            "id": release_id,
+            "title": "A release",
+            "status": "planned",
+            "plan_id": plan_id,
+            "repos": {},
+            "tasks": [],
+            "superseded_tasks": [str(listed["id"])],
+        }
+        self.assertEqual(
+            release_task_ids(self.layout, release),
+            [str(first["id"]), str(second["id"])],
+        )
+        sync_release_tasks(self.layout, release)
+        self.assertEqual(
+            release["tasks"], [str(first["id"]), str(second["id"])]
+        )
+        stored = get_task(self.layout, str(ghost["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "cancelled")
+        self.assertEqual(
+            (stored.get("result") or {}).get("superseded_by"),
+            "release_replan",
+        )
+        self.assertIn(
+            str(ghost["id"]), release["superseded_tasks"]
+        )
 
     def test_a_published_version_never_moves(self) -> None:
         release, _task = self._release()
