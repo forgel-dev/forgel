@@ -442,6 +442,223 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261201123012_keep-a-durable-session-transcript-and-co.md"
+    "report": "docs/program/agent/20261201123012_keep-a-durable-session-transcript-and-co.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261201123012_keep-a-durable-session-transcript-and-co.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "repository test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change implements a per-working-place durable conversation for the interactive client: a new transcript store writes one completed turn per line and reads back whole turns only, so an abrupt end loses nothing that was completed; the session loads the stored turns into the same composition used live, continues to write them as turns end, and hands the earlier turns of the conversation to the engine together with the new message. Interrupted, failed and done answers keep their state, owner messages are kept as the already-masked text the session showed, the store is keyed by the absolute working place so other places never mix in, and every other client behaviour (parameterised commands, install, startup engine check, no model access) is untouched. The README, CHANGELOG and tests were updated coherently, and the one removed test is replaced by a test that keeps the same masking assertions and adds the assertion that only masked text is kept.",
+      "requirements": [
+        {
+          "requirement": "FR-1 Durable conversation: completed exchanges of an interactive session survive the client ending, the terminal closing and a machine restart.",
+          "verdict": "pass",
+          "note": "forgel_code/transcript.py appends each completed turn as one line and the session keeps after every finished turn; nothing is deleted when the client ends."
+        },
+        {
+          "requirement": "FR-2 Automatic restore of the conversation in the same working place, without a separate action.",
+          "verdict": "pass",
+          "note": "InteractiveSession loads the stored turns into the composition at construction, so the dialogue is there as soon as the session starts."
+        },
+        {
+          "requirement": "FR-3 Every owner message and agent reply restored exactly once, in order.",
+          "verdict": "pass",
+          "note": "One line per turn appended in composition order, and the written cursor prevents a turn from being written twice; load returns them in file order."
+        },
+        {
+          "requirement": "FR-4 Robust keeping under an abrupt end: only completed exchanges are guaranteed and the rest must read back.",
+          "verdict": "pass",
+          "note": "Text after the last whole line is treated as an unfinished turn and skipped, so a partial write never corrupts the readable history; a still-arriving answer is not written until it ends."
+        },
+        {
+          "requirement": "FR-5 Keeping does not disturb the dialogue.",
+          "verdict": "pass",
+          "note": "Keeping is guarded by a lock and a failure to write is swallowed by sync, which returns 0 and lets the dialogue continue."
+        },
+        {
+          "requirement": "FR-6 Context continuity: earlier turns of the conversation reach the agent in order with the new message.",
+          "verdict": "pass",
+          "note": "speak and the say intent capture the earlier blocks before the new turn and prepend the new message to a request that lists the earlier turns in order."
+        },
+        {
+          "requirement": "FR-7 Conversation scoping by working place.",
+          "verdict": "pass",
+          "note": "The store file name is the hash of the absolute working directory, so another place's turns are never read or sent."
+        },
+        {
+          "requirement": "FR-8 Owner text kept and restored unaltered, including non-Latin text, line breaks and long messages.",
+          "verdict": "pass",
+          "note": "Owner turns are stored as their text in JSON with ensure_ascii disabled, and the new message is passed first and unchanged in the request."
+        },
+        {
+          "requirement": "FR-9 Interrupted replies are kept, shown and marked distinguishably from completed and failed ones.",
+          "verdict": "pass",
+          "note": "INTERRUPTED is among the kept states and the labels are used for display, with the interrupted wording also appended to the turn the agent receives."
+        },
+        {
+          "requirement": "FR-10 Interruption survives a restart in its place, earlier exchanges unaffected.",
+          "verdict": "pass",
+          "note": "The stored state is restored with the turn and earlier turns are read independently of it."
+        },
+        {
+          "requirement": "FR-11 A message after an interrupted reply continues the same conversation, with the interrupted reply among what the agent receives.",
+          "verdict": "pass",
+          "note": "Interrupted agent blocks are turned into context lines that include their text and the interrupted marker."
+        },
+        {
+          "requirement": "FR-12 Restored replies keep the marked-up appearance of the live session.",
+          "verdict": "pass",
+          "note": "The stored items are replayed into the same composition and rendering path used live, so no raw markup is reintroduced."
+        },
+        {
+          "requirement": "FR-13 Speaker distinction in restored history.",
+          "verdict": "pass",
+          "note": "Restored turns keep their owner/agent role, which the composition already uses for the live distinction."
+        },
+        {
+          "requirement": "FR-14 An incrementally produced reply is restored as its finished reply.",
+          "verdict": "pass",
+          "note": "A live answer is not written until it has ended, and its final items are stored as a whole."
+        },
+        {
+          "requirement": "FR-15 Full-length restored scrollback with long conversations and large pasted messages.",
+          "verdict": "pass",
+          "note": "The restored turns go into the existing block list and scrolling, so all of them are reachable; the new conversation test covers long and multi-exchange restoration."
+        },
+        {
+          "requirement": "FR-16 Preserved behaviour and thin client.",
+          "verdict": "pass",
+          "note": "The parameterised commands, install and startup engine check are untouched; the change only adds a local store and context passed as say text, and adds no model call or project-file read."
+        },
+        {
+          "requirement": "AC-1/AC-2 restore after normal and abrupt end, observed in tests and by review.",
+          "verdict": "pass",
+          "note": "tests/test_conversation.py drives two sessions in the same place against the stub engine and asserts the stored order; the abrupt-end path is covered by whole-line reading."
+        },
+        {
+          "requirement": "AC-3/AC-4 follow-up depends on an earlier turn, owner text faithful, and other working places never mix in.",
+          "verdict": "pass",
+          "note": "The request carries the earlier turns and the store is keyed on the absolute place; the test checks the request text reaching the stub."
+        },
+        {
+          "requirement": "AC-5 interrupted reply kept, marked and continued after.",
+          "verdict": "pass",
+          "note": "The interrupted state is stored and its text participates in the next request."
+        },
+        {
+          "requirement": "AC-6 marked-up reply restored with speaker distinction and complete.",
+          "verdict": "pass",
+          "note": "Restored items are replayed through the same renderer as the live reply and a live answer is stored only when finished."
+        },
+        {
+          "requirement": "AC-7 scrollback and usability with many exchanges and large messages, judged by review.",
+          "verdict": "pass",
+          "note": "The restored history uses the existing scrollback; the conversation test exercises repeated exchanges and a large pasted message."
+        },
+        {
+          "requirement": "AC-8 preserved scripted usage, stable installation, startup engine check, thin client.",
+          "verdict": "pass",
+          "note": "No change to cli/commands/engine startup; the store is the only client-side addition and nothing calls a model or reads project files."
+        },
+        {
+          "requirement": "Sensitive content: the kept conversation is subject to the same masking expectations as the live session.",
+          "verdict": "pass",
+          "note": "Owner turns are stored as the already-masked text; the removed test was replaced by test_no_key_material_is_kept_in_the_conversation, which keeps the masking assertions and adds the kept-file assertion."
+        },
+        {
+          "requirement": "Documentation states behaviour and stable interfaces, and is judged by reading.",
+          "verdict": "pass",
+          "note": "README and CHANGELOG describe restore, continuation, interruption, scoping and preserved behaviour without volatile implementation detail."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261201123012_keep-a-durable-session-transcript-and-co.review.md"
+    },
+    "acceptance": {
+      "status": "accepted",
+      "actor": "auto",
+      "at": "2026-12-01T18:48:13+00:00",
+      "notes": ""
+    }
   }
 }

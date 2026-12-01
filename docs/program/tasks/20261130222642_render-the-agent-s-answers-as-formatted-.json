@@ -133,12 +133,13 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "blocked",
+  "status": "cancelled",
   "created_at": "2026-11-30T22:26:42+00:00",
   "started_at": "",
   "finished_at": "",
   "result": {
-    "summary": "blocked: needs the owner: The owner named a reference product but did not describe how it behaves for an interrupted answer or for a message typed while it is working. This specification decides the engine side — an interrupted turn is marked as interrupted and kept, and a turn delivered meanwhile is refused and delivered again after the current answer ends. The reference behaviour should be confirmed by research or one owner clarification, because a different expectation would change this part of the specification.; A recorded product decision describes each client-facing operation as one self-contained request yielding one result. That wording could be read as forbidding any capability beyond one-shot exchanges. This specification decides it covers one-shot operations only and that observing a run while it happens is an additional, non-conflicting capability; whether the owner meant the literal restricted reading cannot be settled from the record. This does not block the work — it is recorded for the review.; The available descriptions of the reference product do not say whether it confirms each change one by one or presents a single decision for a group of changes; this specification decides one change, one answer, and a group answer would be a further change. The milestone review should check that this matches the owner's expectation of that product.; The reference product the owner named could not be researched while this specification was written, so that product's exact key map for line breaking, history recall and word movement is unknown; the behaviour here is decided from the owner's description and recorded as assumptions rather than left open.; How closely the composed screen must resemble the target environment beyond the behaviour listed here is not defined; any further fidelity expectation needs one owner statement, and until then behaviour parity is what review judges.",
-    "blocked_by": "decision"
+    "summary": "superseded by release replan",
+    "blocked_by": "decision",
+    "superseded_by": "release_replan"
   }
 }

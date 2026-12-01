@@ -7,7 +7,15 @@
   "plan_id": "20261201121303_forgel-code-interactive-agent-environmen",
   "created_at": "2026-12-01T12:30:13+00:00",
   "status": "planned",
-  "tasks": [],
+  "tasks": [
+    "20261201123012_stream-one-interactive-session-s-work-fr",
+    "20261201123012_propose-a-session-request-s-file-changes",
+    "20261201123012_open-a-keyboard-driven-interactive-termi",
+    "20261201123012_show-the-agent-s-actions-and-tool-calls-",
+    "20261201123012_show-proposed-file-changes-as-diffs-and-",
+    "20261201123012_render-streamed-replies-as-marked-up-tex",
+    "20261201123012_keep-a-durable-session-transcript-and-co"
+  ],
   "repos": {
     "main": {
       "base_sha": "07b0ad412b8c5b90cbf295597bb74c8b71d39d2c",
@@ -54,6 +62,22 @@
     "20261201103656_show-the-agent-s-actions-and-their-resul",
     "20261201103656_show-proposed-changes-as-diffs-and-confi",
     "20261201103656_drive-an-interactive-session-in-the-cros",
-    "20261201103656_document-the-interactive-session"
+    "20261201103656_document-the-interactive-session",
+    "20261130212016_document-the-interactive-session",
+    "20261130212016_gate-the-client-experience-end-to-end-in",
+    "20261130212016_keep-the-session-context-and-history-acr",
+    "20261130212016_open-an-interactive-terminal-session-wit",
+    "20261130212016_render-the-conversation-live-with-markdo",
+    "20261130212016_show-file-changes-as-diffs-and-confirm-t",
+    "20261130212016_show-the-agent-s-actions-and-tool-calls-",
+    "20261130212016_stream-a-live-interactive-session-from-t",
+    "20261130222642_compose-the-session-as-separate-live-are",
+    "20261130222642_give-the-client-real-terminal-input-inst",
+    "20261130222642_offer-proposed-file-changes-as-diffs-and",
+    "20261130222642_render-the-agent-s-answers-as-formatted-",
+    "20261130222642_report-the-agent-s-actions-and-tool-call",
+    "20261130222642_show-proposed-file-changes-as-diffs-and-",
+    "20261130222642_show-the-agent-s-actions-and-tool-calls-",
+    "20261130222642_stream-one-interactive-session-from-the-"
   ]
 }
