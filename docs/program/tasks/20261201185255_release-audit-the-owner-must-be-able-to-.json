@@ -1,0 +1,161 @@
+{
+  "id": "20261201185255_release-audit-the-owner-must-be-able-to-",
+  "title": "Release audit: The owner must be able to rely on the delivered session to stream answers, accep",
+  "spec": "docs/program/specs/20261201185255_release-audit-the-owner-must-be-able-to-.md",
+  "summary": "The owner must be able to rely on the delivered session to stream answers, accept keyboard input while the agent works, show tool calls and diffs and continue the conversation after restart in a real terminal; the release does not demonstrate any of that end to end, so a regression in the installed pair would ship unnoticed.",
+  "requirements": [
+    "While work on a request is in progress in an interactive session, the answer is delivered in successive pieces as it is produced, so the person reads text that grows before the answer is complete.",
+    "The end of an answer is reported separately from its pieces, so a finished answer is distinguishable from one that is still arriving.",
+    "An answer in progress can be interrupted from the session; delivery of that answer stops, the part already delivered stays readable and is marked as interrupted, and the session stays ready for the next request.",
+    "A request submitted while an answer is in progress is accepted, kept, and handled after the answer in progress ends, in the order the messages were submitted.",
+    "A request is accepted without truncation and without a size limit: multi-line text, large pasted blocks and long single paragraphs reach the work unchanged, with their line breaks and formatting intact.",
+    "Every action taken while producing an answer is reported to the session at the moment it begins, in the order it happens, naming what it works on.",
+    "Each action's outcome is reported when the action finishes — completed, failed, or still in progress — so the state of the work is readable while the answer is still being produced.",
+    "A failed action does not end the session: the failure is reported, and either the answer continues or the session states why it stopped and what can be done next.",
+    "Actions and their outcomes stay in the recorded conversation in the order they happened, readable later beside the answer they belong to.",
+    "A change to project files proposed during a session is presented in the session before it is applied, with the file it applies to named and with added and removed content distinguishable.",
+    "A proposed change is applied only after a decision is recorded from the session; accepting applies it, rejecting leaves the file content as it was, and either outcome is stated in the session.",
+    "A decision is applied exactly once for a proposed change, so recording the same decision again neither applies nor discards it a second time.",
+    "When one answer proposes several changes, each is presented and decided on its own, and the session states the outcome of each.",
+    "The conversation of a session — the person's messages, the answers, the reported actions and the recorded change decisions — is preserved and readable again after a restart.",
+    "A new message after a restart continues the same conversation: it is answered with the earlier dialog in view and is appended to the same history without altering earlier entries.",
+    "When the work behind a session is unreachable, refuses, takes too long, or produces an answer that cannot be read, the session stays open, states what happened and what can be done next, and the earlier dialog remains intact.",
+    "After such a failure the session accepts the next message and answers it normally once the work behind it responds again.",
+    "The whole set of behaviours above is produced in one continuous interactive session over a project, so the delivered environment is demonstrated as a whole rather than as separate fragments.",
+    "The demonstration's evidence is recorded with the project and is bounded: for each behaviour it names what was observed, so a reviewer reaches a verdict from the recorded result rather than from an unbounded inspection of the change."
+  ],
+  "acceptance": [
+    "A request whose work takes time shows text appearing in successive pieces before the answer is complete, and the finished answer contains everything that was delivered piece by piece.",
+    "No piece of an answer arrives after that answer's end has been reported.",
+    "After an interruption the partial text remains readable and is marked interrupted, and the next request is answered normally.",
+    "A message submitted while an answer is in progress is answered after that answer ends, in submission order, with nothing lost and nothing merged into the earlier answer.",
+    "A multi-line request of several thousand characters is worked on exactly as submitted and reads back unaltered in the recorded conversation.",
+    "Two requests differing only in size are handled the same way, with no rejection and no shortening because of length.",
+    "While an answer is produced, each action appears as it begins, naming its target, in the order it happened.",
+    "Each action's reported state moves to its outcome, and failed actions are distinguishable from completed ones and from those still running.",
+    "A failed action is reported without ending the session, and the session either continues the answer or states the reason it stopped and the next step.",
+    "Reported actions and their outcomes are readable in the recorded conversation in their original order, beside the answer they belong to.",
+    "A proposed change appears in the session before it is applied, naming the file, with added and removed content distinguishable.",
+    "Nothing in the project files changes until a decision is recorded; accepting applies the change, rejecting leaves the file content as it was, and the session states which happened.",
+    "Recording the same decision twice leaves the file content the same as after the first decision.",
+    "Several changes proposed by one answer are each presented and decided separately, with an outcome stated for each.",
+    "After a restart the earlier conversation is readable in its original order, including messages, answers, reported actions and recorded change decisions.",
+    "A message sent after a restart is answered in the same context and appended to the same history, with the earlier entries unchanged.",
+    "Earlier history stays readable while a new answer is being produced.",
+    "A failure of unreachability, refusal, excessive delay or an unreadable answer leaves the session open with the earlier dialog intact and states both the cause and the next step.",
+    "After such a failure the next message is accepted and answered normally.",
+    "One continuous session exercises, in order: an answer arriving in pieces, a message submitted during that answer, an interruption, actions shown with their outcomes, one proposed file change accepted and another rejected, and a restart followed by a continuation, with the results recorded.",
+    "For every behaviour above the recorded result names what was observed, so a reviewer can reach a verdict without inspecting the change set without limit.",
+    "A regression in any of these behaviours makes the project's own verification fail or its recorded evidence show the missing behaviour, instead of passing unnoticed."
+  ],
+  "work_packages": [
+    {
+      "title": "Incremental answer delivery and interruption",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Messages accepted during work, without a length limit",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Actions reported in order with their outcomes, and kept in the conversation",
+      "requirements": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Proposed file changes presented and decided once inside the session",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "title": "Conversation preserved and continued across a restart",
+      "requirements": [
+        13,
+        14
+      ],
+      "acceptance": [
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "title": "Failures keep the session open and explained",
+      "requirements": [
+        15,
+        16
+      ],
+      "acceptance": [
+        17,
+        18
+      ]
+    },
+    {
+      "title": "One continuous session, with bounded recorded evidence",
+      "requirements": [
+        17,
+        18
+      ],
+      "acceptance": [
+        19,
+        20,
+        21
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "created_at": "2026-12-01T18:52:55+00:00",
+  "started_at": "2026-12-01T18:52:55+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}

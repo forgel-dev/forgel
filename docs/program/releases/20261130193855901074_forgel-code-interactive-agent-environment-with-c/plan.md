@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-01T12:30:13+00:00
 - Plan: `20261201121303_forgel-code-interactive-agent-environmen`
 
@@ -72,16 +72,17 @@ Forgel Code: interactive agent environment with Claude Code-level functionality 
 - `20261201103656_report-a-session-request-s-work-as-it-ha` — Report a session request's work as it happens (main, cancelled)
 - `20261201103656_show-proposed-changes-as-diffs-and-confi` — Show proposed changes as diffs and confirm them inside the session (code, cancelled)
 - `20261201103656_show-the-agent-s-actions-and-their-resul` — Show the agent's actions and their results in the session (code, cancelled)
-- `20261201123012_keep-a-durable-session-transcript-and-co` — Keep a durable session transcript and continue the dialogue in the same context (code, pending)
+- `20261201123012_keep-a-durable-session-transcript-and-co` — Keep a durable session transcript and continue the dialogue in the same context (code, done)
 - `20261201123012_open-a-keyboard-driven-interactive-termi` — Open a keyboard-driven interactive terminal session with independent input and output (code, done)
 - `20261201123012_propose-a-session-request-s-file-changes` — Propose a session request's file changes and apply them only after confirmation (main, done)
 - `20261201123012_render-streamed-replies-as-marked-up-tex` — Render streamed replies as marked-up text with highlighted code (code, done)
 - `20261201123012_show-proposed-file-changes-as-diffs-and-` — Show proposed file changes as diffs and confirm them inside the session (code, done)
 - `20261201123012_show-the-agent-s-actions-and-tool-calls-` — Show the agent's actions and tool calls with their results in the session (code, done)
 - `20261201123012_stream-one-interactive-session-s-work-fr` — Stream one interactive session's work from the engine as ordered events (main, done)
+- `20261201185255_release-audit-the-owner-must-be-able-to-` — Release audit: The owner must be able to rely on the delivered session to stream answers, accep (main, pending)
 
 ## Audit
 
-- Rounds: 0
-- Verdict: not run
-- Report: `—`
+- Rounds: 1
+- Verdict: fail
+- Report: `docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md`
