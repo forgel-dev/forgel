@@ -1,0 +1,80 @@
+{
+  "id": "20261201003935_show-the-agent-s-actions-and-tool-calls-",
+  "title": "Show the agent's actions and tool calls in the session",
+  "spec": "docs/program/specs/20261201003935_show-the-agent-s-actions-and-tool-calls-.md",
+  "summary": "Each action the agent performs appears as a visible transcript entry with its order and outcome, so the owner follows what the agent did rather than inferring it from the final answer alone.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Every action visible, in order, with its target and its outcome",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Steps appear during the answer, and the session stays honest when steps are unavailable",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "The steps live in the dialog and survive extreme results",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201001510_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [
+    {
+      "name": "Report of the agent's actions while an answer is produced",
+      "interface": "Record one user-visible report per action in the existing session conversation store, labeled with the agent as producer; the store preserves the order of entries and the session renders only entries that were reported. Each report contains the action performed, what it was applied to and how it ended.",
+      "docs": "FORGEL.md (project) — Prompts; AGENTS.md (project) — Prompt Rules",
+      "mode": "direct",
+      "evidence": "FORGEL.md: \"The conversation stores the user's dialogue, this agent's own turns and the user-visible reports, each labeled by producer.\" AGENTS.md repeats the same contract: \"The conversation stores the user's dialogue, this agent's own turns and the user-visible reports, each labeled by producer.\"",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T00:39:35+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the respec correction is invalid: task index -1 is outside the plan",
+    "blocked_by": "decision"
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "id": "20261201003935_confirm-proposed-file-changes-inside-a-s",
+  "title": "Confirm proposed file changes inside a session",
+  "spec": "docs/program/specs/20261201003935_confirm-proposed-file-changes-inside-a-s.md",
+  "summary": "When a session proposes changes to files, the engine presents them as a reviewable proposal and accepts an approval or rejection from the same session, applying the change only after that decision. This gives the client a real confirmation step to offer rather than an unreviewable side effect.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A change is reviewable before it takes effect",
+      "requirements": [
+        0,
+        1,
+        2,
+        9
+      ],
+      "acceptance": [
+        0,
+        1,
+        8
+      ]
+    },
+    {
+      "title": "The decision is taken inside the session and reaches the agent",
+      "requirements": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Decisions are recorded and taken once",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Unattended runs advance and approvals that no longer apply do not land",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201001510_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T00:39:35+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the respec correction is invalid: task index -1 is outside the plan",
+    "blocked_by": "decision"
+  }
+}

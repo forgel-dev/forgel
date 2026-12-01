@@ -51,12 +51,13 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "blocked",
+  "status": "cancelled",
   "created_at": "2026-12-01T00:06:18+00:00",
   "started_at": "",
   "finished_at": "",
   "result": {
-    "summary": "blocked: the plan needs a product decision: The recorded request says twice that the engine stays as published and only the client is rebuilt, yet the same request asks for a Claude Code-level environment (partial answers as they are produced, visible tool calls, in-session confirmation of changes) that the published engine surface cannot supply, because one session request answers with exactly one finished object. May this milestone change the engine's program-facing surface so a running request reports the parts of its answer, each action as it starts and ends, and a pending confirmation — or must the engine stay exactly as published, in which case the milestone has to be narrowed to what that single finished answer supports and the live answer, action trace and in-session confirmation are dropped from it?",
-    "blocked_by": "decision"
+    "summary": "superseded by release replan",
+    "blocked_by": "decision",
+    "superseded_by": "release_replan"
   }
 }

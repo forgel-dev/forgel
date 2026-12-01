@@ -1,0 +1,95 @@
+{
+  "id": "20261201003935_show-proposed-changes-as-diffs-and-confi",
+  "title": "Show proposed changes as diffs and confirm them in the session",
+  "spec": "docs/program/specs/20261201003935_show-proposed-changes-as-diffs-and-confi.md",
+  "summary": "Proposed file changes appear as readable diffs with their additions and removals, the owner approves or rejects them inside the session, and the interface reflects the outcome. This closes the last piece of the requested Claude Code-level parity for this milestone.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Presenting a proposed change as a readable diff",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Deciding the change inside the session",
+      "requirements": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Outcome, ordering and resilience",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Language, composition and the overall read",
+      "requirements": [
+        13,
+        14
+      ],
+      "acceptance": [
+        10,
+        11,
+        12
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201001510_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 8,
+  "external_dependencies": [
+    {
+      "name": "Ordinary terminal window on macOS and Linux",
+      "interface": "The session never touches a terminal device directly; it goes through the in-repository adapter `forgel_code/terminal.py` `Terminal`, which supplies exactly the listed facilities: (1) key input including arrow keys and pasted blocks via `Terminal.read()` plus `forgel_code/keys.py` `KeyDecoder` (CSI/SS3 sequences `ESC [ A|B|C|D`, `ESC O ...`, bracketed paste `ESC [200~`), decoded incrementally so a sequence split across reads still lands; (2) cursor addressing and in-place painting via `Terminal.paint(lines, cursor)` which emits `ESC [ r ; c H`, `ESC [ H ESC [ 2 J`, alt-screen `ESC [ ? 1049 h/l`, cursor hide/show — the exact call `form frame -> paint` loop lives in `forgel_code/interactive.py`/`forgel_code/session.py`; (3) window size via `Terminal.size()` reading `shutil.get_terminal_size(FALLBACK_SIZE)` with `FALLBACK_SIZE = (80, 24)` and floors `max(20, columns), max(6, lines)`; (4) colour output via `forgel_code/markup.py` `stylise(runs, styled=True)` emitting `STYLE_CODES` SGR escapes, and (5) a usable monochrome fallback: `Terminal.styled()` returns True only when both streams are TTYs or `FORGEL_CODE_STYLE` is set, and `markup.stylise(runs, styled=False)` returns plain concatenated text. In this environment the terminal is exercised deterministically without a real TTY: `Terminal.is_tty()` returns False for non-terminal streams, `Terminal.read()` falls back to `_read_stream()` (select + `os.read` / plain `.read(1)`), `Terminal.paint/enter/leave` become no-ops, and the same composition is written as text. Tests drive this with plain `io.StringIO` streams passed as `out`/`inp` (tests/test_interactive.py `InteractiveCase.run_session`, `io.StringIO(\"\".join(...))` for input and `out = io.StringIO()` for output) and by fixing the geometry with the `size=(columns, lines)` override in `Terminal.__init__` instead of the real window, so width/height, colours, cursor placement and key decoding are all reproducible fixtures.",
+      "docs": "forgel_code/terminal.py (module docstring lines 1-9: 'A terminal is the ordinary one the client was started from. When both its input and its output are terminals the session takes the whole screen ... When they are not — a redirected run, a test — the same composition is written as text and the keys are read from the stream'), constant block lines 20-32, `is_tty`/`styled`/`size` lines 55-73, `enter`/`leave`/`paint` lines 82-108, `read` lines 112-148; forgel_code/keys.py lines 1-8 and 14-73 (arrow-key CSI/SS3 tables, bracketed paste); forgel_code/markup.py lines 1-9 and 18-70 (`STYLE_CODES`, `stylise(..., styled)`); forgel_code/screen.py lines 1-9 and 18-28 (four-region composition drawn for a given width/height); tests/test_interactive.py lines 1108-1124 (StringIO streams), tests/test_screen.py lines 31-57 (`comp.frame(60, 20, ...)` with explicit width/height and a monochrome `markup.visible` view).",
+      "mode": "direct",
+      "evidence": "forgel_code/terminal.py lines 1-9 ('A terminal is the ordinary one the client was started from ... the same composition is written as text and the keys are read from the stream, so the session behaves the same way without a terminal attached') together with lines 55-73, which define the whole capability surface and its deterministic overrides: `is_tty()` returns `bool(self.out.isatty() and self.inp.isatty())` and False on AttributeError/ValueError; `styled()` returns True for a TTY else `bool(os.environ.get(\"FORGEL_CODE_STYLE\"))` (the monochrome fallback); `size()` returns `self.size_override` when given, otherwise `shutil.get_terminal_size(FALLBACK_SIZE)` with `FALLBACK_SIZE = (80, 24)` and `max(20, columns), max(6, lines)`. Lines 82-108 prove cursor addressing and in-place painting are plain escape sequences on `self.out`: `ENTER_SCREEN + CLEAR + HIDE_CURSOR` on enter, `RESET + SHOW_CURSOR + LEAVE_SCREEN` on leave, and `HIDE_CURSOR + CLEAR + frame + \"\\x1b[%d;%dH\" % (row + 1, column + 1) + SHOW_CURSOR` on paint. Lines 112-148 prove key input is read through `read(timeout)` with a non-TTY path that waits at most `READ_TIMEOUT` via `select.select`/`os.read` or falls back to `self.inp.read(1)` and decodes with an incremental UTF-8 decoder, feeding forgel_code/keys.py, whose tables (lines 14-73: CONTROL, FINAL_KEYS 'A'->up/'B'->down/'C'->right/'D'->left, TILDE_KEYS, ALT_KEYS, PASTE_START/PASTE_END) are the arrow keys and paste the dependency requires. forgel_code/markup.py lines 18-36 and 62-70 prove colour is optional and removable: `STYLE_CODES` holds the SGR escapes and `stylise(runs, styled=False)` returns the bare text, which is the monochrome fallback. The test fixtures that make this deterministic inside this environment are visible in tests/test_interactive.py lines 1108-1124 (`out = io.StringIO()` and `io.StringIO(\"\".join(line + \"\\n\" for line in lines))` passed to `InteractiveSession`) and tests/test_screen.py lines 31-57, which call `comp.frame(60, 20, False, ...)` with an explicit width, height and styled=False and assert the caret row/column, i.e. window size and cursor addressing are supplied as inputs rather than probed from the real terminal.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T00:39:35+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the respec correction is invalid: task index -1 is outside the plan",
+    "blocked_by": "decision"
+  }
+}

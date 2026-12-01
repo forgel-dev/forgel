@@ -1,0 +1,126 @@
+{
+  "id": "20261201003935_render-answers-as-formatted-markdown-wit",
+  "title": "Render answers as formatted markdown with highlighted code",
+  "spec": "docs/program/specs/20261201003935_render-answers-as-formatted-markdown-wit.md",
+  "summary": "Assistant answers read as formatted text in the terminal — headings, lists, tables, inline markup and syntax-highlighted code blocks — instead of raw markup characters, matching the expected look of a coding-agent terminal.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Reply block structure: headings, lists and quotes",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Inline markup inside the reply",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Tables keep their shape and fit the width",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Fenced code is framed and highlighted",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Faithful rendering while arriving, without styling, at any width and in any script",
+      "requirements": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "title": "One rendering everywhere in the session, including after a restart and a width change",
+      "requirements": [
+        16,
+        17
+      ],
+      "acceptance": [
+        16,
+        17,
+        18
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201001510_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [
+    {
+      "name": "Markdown as the reply format the agent writes",
+      "interface": "Use the declared `rich` package: `rich.markdown.Markdown` recognises headings, lists, quotes, emphasis, inline code, fenced code with a language, and tables; print it with `rich.console.Console.print`. Fenced code uses Rich's Pygments-backed code renderer. Constructs Rich does not recognise remain literal text.",
+      "docs": "https://spec.commonmark.org/; rich.markdown.Markdown API",
+      "mode": "direct",
+      "evidence": "The `code` repository is a Python application whose `pyproject.toml` declares `rich` in the runtime dependencies; `rich` provides `rich.markdown.Markdown` and pulls in `markdown-it-py`/`pygments`. The terminal output path already uses `rich.console.Console`.",
+      "stub": ""
+    },
+    {
+      "name": "Terminal text styling carried in a character stream",
+      "interface": "Emit rendered text through `rich.console.Console`, which writes ANSI SGR styling when the stream is a terminal and plain text when it is not (`no_color`/non-TTY detection). Rich resets active attributes after each render so the shell is not left styled.",
+      "docs": "rich.console.Console and rich.terminal_theme (declared project dependency)",
+      "mode": "direct",
+      "evidence": "`pyproject.toml` in repository `code` declares `rich`, and the CLI's console output uses `rich.console.Console`; this installed package provides the character-stream styling interface locally without a service.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T00:39:35+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the respec correction is invalid: task index -1 is outside the plan",
+    "blocked_by": "decision"
+  }
+}

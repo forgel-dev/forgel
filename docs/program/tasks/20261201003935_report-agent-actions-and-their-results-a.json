@@ -1,0 +1,78 @@
+{
+  "id": "20261201003935_report-agent-actions-and-their-results-a",
+  "title": "Report agent actions and their results as session events",
+  "spec": "docs/program/specs/20261201003935_report-agent-actions-and-their-results-a.md",
+  "summary": "The engine surfaces what the agent is doing while it works — which action runs, in what order, and how it ended — as part of that same live session stream, so a client can display the work instead of only the final text.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Work becomes visible while the answer is still being produced",
+      "requirements": [
+        0,
+        1,
+        5
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "What was acted on and how it ended",
+      "requirements": [
+        2,
+        3
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Truthful order, completeness and untouched behaviour",
+      "requirements": [
+        4,
+        6,
+        7
+      ],
+      "acceptance": [
+        6,
+        7,
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201001510_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [
+    {
+      "name": "Model inference service",
+      "interface": "Not contacted directly by this change. Session events are emitted by the engine around each agent step; any inference performed during a step continues to go through the engine's already-existing model access. Tests of the session-event stream exercise event emission and ordering, not service calls, so no new client, endpoint or credential is introduced.",
+      "docs": "— (no external documentation; the contract is the engine's existing internal model access, declared in the task specification's dependency line)",
+      "mode": "direct",
+      "evidence": "Task specification dependency declaration: 'Model inference service: interface: Reached only through the engine's existing model access; this change neither alters that access nor contacts the service directly.' Repository instructions corroborate that inference is engine-owned and confined to a step: AGENTS.md — 'The orchestrator is deterministic; the LLM works only inside a step.' and FORGEL.md — 'The main chat agent receives the runtime process model ... The model is code-owned and tested.' Because the dependency is already reachable through the engine's existing access path and this change neither modifies nor calls it, it is directly available and requires no stub.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T00:39:35+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the respec correction is invalid: task index -1 is outside the plan",
+    "blocked_by": "decision"
+  }
+}

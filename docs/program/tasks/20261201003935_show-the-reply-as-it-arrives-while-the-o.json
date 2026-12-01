@@ -1,0 +1,58 @@
+{
+  "id": "20261201003935_show-the-reply-as-it-arrives-while-the-o",
+  "title": "Show the reply as it arrives while the owner keeps typing",
+  "spec": "docs/program/specs/20261201003935_show-the-reply-as-it-arrives-while-the-o.md",
+  "summary": "The client renders the answer incrementally as events arrive, keeps the surrounding state visible, and leaves the input usable during the run so the owner can keep composing, interrupt or follow up without waiting for the reply to finish.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "All requirements",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201001510_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [
+    {
+      "name": "Forgel engine (parameterized command surface)",
+      "interface": "The client drives the engine through its parameterized command surface and parses one structured object per response; for this task the client subscribes to the session's answer events and renders them as they arrive, keeping session state (surrounding state) and an input path usable while the run is in flight.",
+      "docs": "docs/engine-contract.md (repository: code)",
+      "mode": "direct",
+      "evidence": "The project repository list in the task context declares main and code as repositories of this same project, and the dependency entry names `docs/engine-contract.md` inside repository `code` as the contract for the engine's parameterized command surface and its one-structured-object-per-response rule. Because the engine is a repository of this project rather than an external service, it is reachable through the local interface described by that contract, so no stub is needed.",
+      "stub": ""
+    },
+    {
+      "name": "Claude Code (reference product behaviour)",
+      "interface": "Used only as a behavioural reference for an interactive terminal agent environment: streamed replies, a non-serial dialog, composable input during a run, interruptible answers and visible session state. It is never invoked at runtime or in tests; the behaviour is exercised through a deterministic local fixture that replays a fixed frame sequence into the client's event callback.",
+      "docs": "https://docs.claude.com/en/docs/claude-code/overview",
+      "mode": "stub",
+      "evidence": "The dependency declaration states this entry is a behavioural reference, not an implementation source, and points at https://docs.claude.com/en/docs/claude-code/overview for the described behaviour (streamed replies, composable input during a run, interruptible answers, visible session state). No local executable or service for this product is declared in the environment contract, so the behaviour is reproduced with a deterministic fixture instead of the product itself.",
+      "stub": "\"\"\"Deterministic behavioural fixture for the interactive-agent reference.\n\nIt replays a fixed sequence of frames through the same callback the client\nuses for live answer events. It models the referenced behaviour (incremental\ndeltas, a terminal completion, an independent input channel) and does not\nimitate or claim any external product API.\n\"\"\"\nfrom dataclasses import dataclass\nfrom typing import Callable, Tuple\n\n\n@dataclass(frozen=True)\nclass Frame:\n    kind: str            # \"start\" | \"delta\" | \"complete\" | \"interrupt\"\n    text: str = \"\"\n    session_id: str = \"fixture-session\"\n\n\nSCRIPT: Tuple[Frame, ...] = (\n    Frame(\"start\"),\n    Frame(\"delta\", \"Hello\"),\n    Frame(\"delta\", \", \"),\n    Frame(\"delta\", \"owner\"),\n    Frame(\"delta\", \".\"),\n    Frame(\"complete\"),\n)\n\n\ndef replay(emit: Callable[[Frame], None]) -> None:\n    \"\"\"Emit every scripted frame in order; deterministic, no I/O, no clock.\"\"\"\n    for frame in SCRIPT:\n        emit(frame)\n\n\ndef frames() -> Tuple[Frame, ...]:\n    return SCRIPT\n\n\nclass InterruptibleRun:\n    \"\"\"Tracks a replay that can be interrupted while deltas still arrive.\"\"\"\n\n    def __init__(self, emit: Callable[[Frame], None]) -> None:\n        self._emit = emit\n        self.interrupted = False\n        self.received: list = []\n\n    def _handle(self, frame: Frame) -> None:\n        self.received.append(frame)\n        self._emit(frame)\n\n    def run(self) -> None:\n        for frame in frames():\n            if self.interrupted:\n                self._handle(Frame(\"interrupt\"))\n                return\n            self._handle(frame)\n\n    def interrupt(self) -> None:\n        self.interrupted = True"
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T00:39:35+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the respec correction is invalid: task index -1 is outside the plan",
+    "blocked_by": "decision"
+  }
+}

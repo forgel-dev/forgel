@@ -1,0 +1,134 @@
+{
+  "id": "20261201003935_replace-the-linear-input-loop-with-a-ful",
+  "title": "Replace the linear input loop with a full-screen session",
+  "spec": "docs/program/specs/20261201003935_replace-the-linear-input-loop-with-a-ful.md",
+  "summary": "The client stops being a single linear stream of prompt and print: it takes over the screen and keeps separate areas for the running reply, the conversation and the input line. Input gains genuine keyboard handling — arrow keys, cursor movement and editing within the line, input history, multi-line entry and long pasted text with no length cut-off. This is the foundation the remaining client tasks draw into.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Full-screen session and its separate regions",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "Scrolling the conversation and surviving a resize",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        1,
+        3
+      ]
+    },
+    {
+      "title": "Keyboard editing at the cursor",
+      "requirements": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Input history of the session",
+      "requirements": [
+        10
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Multi-line and unlimited message composition",
+      "requirements": [
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Work state and responsiveness during work",
+      "requirements": [
+        16,
+        17
+      ],
+      "acceptance": [
+        12,
+        13
+      ]
+    },
+    {
+      "title": "Resilience, clean exit and the owner's language",
+      "requirements": [
+        18,
+        19,
+        20
+      ],
+      "acceptance": [
+        14,
+        15,
+        16
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201001510_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [
+    {
+      "name": "Terminal emulator with full-screen display and keyboard control",
+      "interface": "Use the process's controlling terminal/PTY: write full-screen ANSI/ECMA-48 frames to stdout, read raw key sequences from stdin, and restore the terminal state on exit. Tests can drive a PTY using Python's standard-library pty/termios/tty/select support.",
+      "docs": "Task specification terminal dependency; ANSI/ECMA-48 terminal control sequences; Python standard library pty/termios/tty/select",
+      "mode": "direct",
+      "evidence": "The task specification defines the terminal contract: the session draws the whole screen, reads individual key presses including arrow keys, line-start/end, deletion and pasted text, and restores the normal terminal state on exit. The runtime supplies the controlling terminal/PTY, so no external terminal-emulator package is required.",
+      "stub": ""
+    },
+    {
+      "name": "Forgel engine session interface",
+      "interface": "Submit the owner's free-text request through the engine session entrance defined by docs/engine-contract.md and read back either a reply or a failure. The client does not call the model directly.",
+      "docs": "docs/engine-contract.md",
+      "mode": "direct",
+      "evidence": "The repository document docs/engine-contract.md is the named engine session contract. The project repository list also places the client and engine within the same Forgel project, so the interface is available directly rather than needing a stub.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T00:39:35+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the respec correction is invalid: task index -1 is outside the plan",
+    "blocked_by": "decision"
+  }
+}
