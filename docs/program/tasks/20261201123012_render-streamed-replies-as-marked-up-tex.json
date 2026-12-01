@@ -1,0 +1,78 @@
+{
+  "id": "20261201123012_render-streamed-replies-as-marked-up-tex",
+  "title": "Render streamed replies as marked-up text with highlighted code",
+  "spec": "docs/program/specs/20261201123012_render-streamed-replies-as-marked-up-tex.md",
+  "summary": "Replies streamed into the session read as formatted text: headings, lists, tables, emphasis and inline code display as markup, fenced code blocks are highlighted, and the formatting holds while the reply streams in and in the scrollback. This is the reading experience expected from a Claude Code-level client rather than raw text.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Formatted reading of a completed reply",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Code blocks and content wider than the window",
+      "requirements": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Stable presentation while the answer streams in",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Scrollback, restored conversation and unchanged scripted output",
+      "requirements": [
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201121303_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-01T12:30:12+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

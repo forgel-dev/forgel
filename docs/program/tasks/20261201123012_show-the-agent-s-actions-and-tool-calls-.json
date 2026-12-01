@@ -1,0 +1,95 @@
+{
+  "id": "20261201123012_show-the-agent-s-actions-and-tool-calls-",
+  "title": "Show the agent's actions and tool calls with their results in the session",
+  "spec": "docs/program/specs/20261201123012_show-the-agent-s-actions-and-tool-calls-.md",
+  "summary": "Every action the agent performs during a request appears in the session in the order it happens, with what it acted on and whether it succeeded, updated as the run proceeds and kept in the scrollback, so the owner sees the agent's work rather than only the final answer.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Live action stream during a request",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Honest outcomes for failed, refused and unfinished actions",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Scrollback retention and non-interference with the session",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Readable, distinct and localised presentation",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Compatibility with existing behaviour and documentation",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201121303_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [
+    {
+      "name": "Owner's terminal emulator",
+      "interface": "The client renders the live action list (one line per agent action/tool call with target and result status) to the terminal's output stream and reads discrete keystrokes from its input stream; tests drive those two streams directly instead of attaching a real terminal. The stub provides a deterministic screen buffer that captures written text (ANSI escape sequences stripped, text split into scrollback lines) and a deterministic input queue that replays pre-seeded keystrokes.",
+      "docs": "Project specification dependency entry for 'Owner's terminal emulator' (interface: 'The client draws the live action list into the owner's terminal and reads the owner's keystrokes from it; behaviour is confirmed by running the installed client in a real terminal session.'); repository `code` FORGEL.md/AGENTS.md (work autonomously, never weaken a test to make it pass — so the terminal boundary is stubbed rather than replaced by a weaker assertion). The dependency's own `docs` field is empty ('—'): no vendor documentation for a specific emulator is present.",
+      "mode": "stub",
+      "evidence": "The dependency description itself is the only contract in the repository: output = the drawn action list (what the agent acted on, in order, with success status, kept in scrollback), input = the owner's keystrokes. No specific emulator product, escape-sequence dialect or terminal API is named anywhere in the inspected instruction files (FORGEL.md, AGENTS.md), so the stub must implement exactly the two documented streams — a line-oriented render target and a key source — and nothing product-specific.",
+      "stub": "import re\n\n_ANSI = re.compile(r\"\\x1b\\[[0-9;?]*[ -/]*[@-~]\")\n\n\nclass StubTerminal:\n    \"\"\"Deterministic stand-in for the owner's terminal emulator.\n\n    Implements only the documented contract:\n      * output: text written by the client is appended to a scrollback buffer;\n        escape sequences are stripped and the buffer is line based, so the\n        rendered action list can be asserted in order;\n      * input: keystrokes are replayed from a pre-seeded queue.\n    \"\"\"\n\n    def __init__(self, width=120, height=40, keys=\"\"):\n        self.width = width\n        self.height = height\n        self._buffer = \"\"\n        self._keys = list(keys)\n\n    # ---- output stream -------------------------------------------------\n    def write(self, text):\n        self._buffer += _ANSI.sub(\"\", text)\n        return len(text)\n\n    def flush(self):\n        return None\n\n    def isatty(self):\n        return True\n\n    def lines(self):\n        \"\"\"Scrollback as rendered lines (trailing blank line dropped).\"\"\"\n        rendered = self._buffer.replace(\"\\r\\n\", \"\\n\").replace(\"\\r\", \"\\n\")\n        out = rendered.split(\"\\n\")\n        if out and out[-1] == \"\":\n            out.pop()\n        return out\n\n    def text(self):\n        return \"\\n\".join(self.lines())\n\n    # ---- input stream --------------------------------------------------\n    def feed(self, keys):\n        \"\"\"Queue keystrokes the owner would have typed.\"\"\"\n        self._keys.extend(keys)\n\n    def read_key(self):\n        \"\"\"Next keystroke, or '' when the owner typed nothing more.\"\"\"\n        return self._keys.pop(0) if self._keys else \"\"\n\n    def read_line(self):\n        chars = []\n        while self._keys:\n            ch = self._keys.pop(0)\n            if ch in (\"\\n\", \"\\r\"):\n                break\n            chars.append(ch)\n        return \"\".join(chars)"
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-01T12:30:12+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

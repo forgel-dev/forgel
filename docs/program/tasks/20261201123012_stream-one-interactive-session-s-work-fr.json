@@ -1,0 +1,108 @@
+{
+  "id": "20261201123012_stream-one-interactive-session-s-work-fr",
+  "title": "Stream one interactive session's work from the engine as ordered events",
+  "spec": "docs/program/specs/20261201123012_stream-one-interactive-session-s-work-fr.md",
+  "summary": "The engine serves a long-lived interactive session for one repository: a caller opens the session, sends a user message, and receives the request's work as it happens — assistant text arriving incrementally, every action the agent takes with what it acted on and whether it succeeded, and a final completion or failure — and the caller can interrupt a running request and receive an unambiguous interrupted outcome. This is the foundation of the terminal client: without a live session the client can only show one completed reply and cannot be an agent environment.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A live session bound to one project",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Work visible while the request runs",
+      "requirements": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Consistent order and one terminal outcome",
+      "requirements": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Interrupting a running request",
+      "requirements": [
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "title": "A session that survives failure and interruption and carries its context",
+      "requirements": [
+        14,
+        15,
+        16
+      ],
+      "acceptance": [
+        14,
+        15,
+        16,
+        17
+      ]
+    },
+    {
+      "title": "Scripts keep working and the behaviour is stated for the user",
+      "requirements": [
+        17,
+        18
+      ],
+      "acceptance": [
+        18,
+        19
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201121303_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-01T12:30:12+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

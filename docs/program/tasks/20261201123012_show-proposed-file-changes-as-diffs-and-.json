@@ -1,0 +1,102 @@
+{
+  "id": "20261201123012_show-proposed-file-changes-as-diffs-and-",
+  "title": "Show proposed file changes as diffs and confirm them inside the session",
+  "spec": "docs/program/specs/20261201123012_show-proposed-file-changes-as-diffs-and-.md",
+  "summary": "When the agent proposes file changes, the session shows them as per-file diffs with the additions and removals, and the owner accepts or rejects the proposal from inside the session; the decision is reported to the engine and the session continues with an unambiguous outcome. This keeps the review loop in the terminal client instead of a separate command.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Proposed file changes shown as readable per-file diffs",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Acceptance and rejection taken inside the session",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Undecided prompt and failure outcomes",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Fidelity of the displayed diff and non-regression of the session",
+      "requirements": [
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "title": "Owner's language and usability with very large proposals",
+      "requirements": [
+        14,
+        15
+      ],
+      "acceptance": [
+        13,
+        14
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201121303_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [
+    {
+      "name": "Interactive terminal provided by the operating system",
+      "interface": "Run the session in an ordinary OS-provided interactive terminal or pseudo-terminal: read keyboard input from the terminal and write rendered screen output to it, including scrolling and window-resize handling. Live acceptance is observed in that same session.",
+      "docs": "Project environment dependency declaration for the session; no separate repository documentation is provided (docs: —).",
+      "mode": "direct",
+      "evidence": "The dependency contract states: 'Interactive terminal provided by the operating system' and defines the interface as reading keyboard input (arrows, editing, history, paste) and writing the screen of an ordinary interactive terminal, including scrolling and window resizing, with live acceptance criteria observed in such a session. This is an OS-provided local interface, so it is directly available.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-01T12:30:12+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

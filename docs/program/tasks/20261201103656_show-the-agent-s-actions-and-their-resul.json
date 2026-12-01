@@ -18,12 +18,13 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "blocked",
+  "status": "cancelled",
   "created_at": "2026-12-01T10:36:56+00:00",
   "started_at": "",
   "finished_at": "",
   "result": {
-    "summary": "blocked: The stop is caused by the specification itself: it declares the agent's work reporting as an external dependency with no retrievable contract and no usable stand-in, so the task is written as unbuildable and unverifiable before any code was attempted. The work-reporting capability is part of this project's own product and is surfaced to the client at runtime, so the block comes from how the requirement was written, not from a missing tool, environment or limit. Repeating or reworking the same attempt cannot change that; the requirements must be rewritten so the client's own observable behavior is the whole requirement.",
-    "blocked_by": "decision"
+    "summary": "superseded by release replan",
+    "blocked_by": "decision",
+    "superseded_by": "release_replan"
   }
 }

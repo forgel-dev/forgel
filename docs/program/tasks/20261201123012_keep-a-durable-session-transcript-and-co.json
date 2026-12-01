@@ -1,0 +1,79 @@
+{
+  "id": "20261201123012_keep-a-durable-session-transcript-and-co",
+  "title": "Keep a durable session transcript and continue the dialogue in the same context",
+  "spec": "docs/program/specs/20261201123012_keep-a-durable-session-transcript-and-co.md",
+  "summary": "The session keeps a transcript that survives a client restart and can be scrolled back and continued in the same context; a reply interrupted by the owner stays in the transcript marked as interrupted, and returning to the session restores the conversation rather than starting over. Without this the client is again a stream of one-off requests.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Durable conversation and complete restore",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Continuity of context across restarts",
+      "requirements": [
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Interrupted replies kept and continued",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        4
+      ]
+    },
+    {
+      "title": "Restored appearance, scrollback and preserved behaviour",
+      "requirements": [
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        5,
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201121303_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-01T12:30:12+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
