@@ -228,7 +228,25 @@ class Bridge(threading.Thread):
                 name, json.dumps({"error": answer["error"]}), suffix=".error.json"
             )
             return
+        if request.get("stream"):
+            self._write_parts(name, answer["text"])
+            return
         self._write(name, answer["text"])
+
+    def _write_parts(self, name: str, text: str) -> None:
+        """Write an answer while it is produced, then finish it."""
+
+        path = self.directory / f"{name}.response.txt"
+        with path.open("w", encoding="utf-8") as handle:
+            for start in range(0, len(text), 512):
+                handle.write(text[start : start + 512])
+                handle.flush()
+                time.sleep(0.1)
+        self._write(
+            name,
+            json.dumps({"content": text}),
+            suffix=".response.json",
+        )
 
     def _write(self, name: str, text: str, suffix: str = ".response.txt") -> None:
         path = self.directory / f"{name}{suffix}"
@@ -508,10 +526,12 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
             checks,
             "answer arrives in pieces before its end",
             len(pieces) > 1
+            and all(piece.get("live") for piece in pieces)
             and long_outcome["outcome"] == "completed"
             and long_text == LONG_ANSWER,
-            f"{len(pieces)} pieces, first piece {first_piece['text'][:24]!r}, "
-            f"assembled {len(long_text)} characters equal to the answer",
+            f"{len(pieces)} live pieces, first piece "
+            f"{first_piece['text'][:24]!r}, assembled {len(long_text)} "
+            "characters equal to the answer",
         )
         _add(
             checks,

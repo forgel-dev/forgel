@@ -136,12 +136,12 @@ observations and it fails when any of them does not hold.
 
 | Behaviour | Observed in the recorded run | Result |
 |---|---|---|
-| An answer arrives in pieces before it ends, and the finished answer contains every piece. | 92 pieces; the assembled text was 10,940 characters and equalled the answer exactly. | Confirmed |
+| An answer arrives in live pieces before it ends, and the finished answer contains every piece. | 22 live pieces; the assembled text was 10,940 characters and equalled the answer exactly. | Confirmed |
 | The end of an answer is reported separately, and no piece arrives after it. | One outcome, `completed`, after the last piece; no event of that answer followed it. | Confirmed |
 | A message submitted while an answer is in progress is answered after that answer, in submission order, with nothing merged. | The message was accepted during the first answer, its first work came after that answer's outcome, and it produced its own answer unchanged. | Confirmed |
 | A long and a short request are handled the same way. | 7,501 and 25 characters, both completed and answered in full; neither was rejected or shortened. | Confirmed |
 | A request is accepted without truncation, its line breaks and formatting intact. | The 7,501-character multi-line message reached the work unchanged and read back unaltered from the recorded conversation. | Confirmed |
-| An answer in progress can be interrupted; its delivered part stays readable, marked interrupted, and the session stays ready. | Interrupted partway through a 15,625-character answer; the delivered part was kept with the interrupted mark at its place, and the next request was answered normally. | Confirmed |
+| An answer in progress can be interrupted; its delivered part stays readable, marked interrupted, and the session stays ready. | Interrupted after 477 of the 15,625 characters had been delivered live; the delivered part was kept with the interrupted mark at its place, and the next request was answered normally. | Confirmed |
 | Every action appears as it begins, naming its target, in the order it happened. | `running` on `README.md`, then `running` on `missing.py`, in that order. | Confirmed |
 | Each action's state moves to its outcome, and failed actions are distinguishable. | `README.md` completed; `missing.py` failed with its reason; each begin and finish shared one step name. | Confirmed |
 | A failed action does not end the session. | The answer continued after the failed action and completed. | Confirmed |

@@ -342,9 +342,13 @@ confirm each of the following from the text above:
 ### Required behaviour
 
 **An answer arrives while it is produced.** In an open session the answer to a
-message reaches the reader in readable pieces while the request is still in
-progress. Each piece is readable before the next is produced, and the request's
-own outcome is reported after the pieces it produced.
+message reaches the reader while the answer is still being written: its
+already-produced text is readable piece by piece before the answer completes, in
+the order the model produced it, and the pieces together are exactly the
+finished answer. When the model can only hand the answer over whole, the answer
+reaches the reader as soon as it exists, with nothing added, and the session
+states that it arrived whole rather than live. The request's own outcome is
+reported after the answer's text.
 
 **Input during a run.** A message sent while a request is running is accepted
 into the same session. It is kept exactly as it was sent — its line breaks and
@@ -379,10 +383,12 @@ a message sent while a decision is outstanding is held and answered once that
 decision is settled.
 
 **A model failure keeps the session open.** When the model cannot be reached,
-refuses, times out or answers nothing usable, the session stays open. The cause
-is recorded with that request's outcome rather than as a fault of the change,
-and the person is told what happened and what to do next; the session answers
-the next message normally.
+refuses, times out or answers nothing usable, the session stays open. An answer
+that fails while it is being written keeps its already-produced text readable
+and marked incomplete. The cause is recorded with that request's outcome rather
+than as a fault of the change, and the person is told what happened and what to
+do next; the session answers the next message normally. A later retry starts a
+new answer and never continues the text the failed one left behind.
 
 ### Acceptance
 
@@ -390,13 +396,18 @@ Delivery of this area is judged by reading this behaviour together with the
 recorded session in the [behaviour delivery audit](engine-behaviour-audit.md),
 and is accepted when a reader can confirm each of the following:
 
-- with a request running, more than one piece of its answer is read before the
-  request's own outcome;
+- with a request running, the answer's text is read before the request's own
+  outcome; a model that writes in parts yields more than one live piece, the
+  pieces together equal the finished answer, and a whole answer arrives at once
+  and is marked whole;
 - a message sent during a running request appears as its own request, is
   answered only after that request's outcome, and its text arrives exactly as
   sent;
 - an interrupted answer ends marked as interrupted with the part already
   delivered kept, and the next message is answered in the same session;
+- a failure while an answer is being written leaves the part already read
+  marked incomplete, states what happened and what to do next, and a later
+  request starts a new answer instead of continuing that part;
 - while a request runs, its actions are read in the order they happened with
   what they act on and their state, and a failed action states its reason;
 - a file-changing request reaches no file before a decision and states one

@@ -256,7 +256,9 @@ def live(settings: Settings, ledger: Ledger, args: Any) -> int:
     ``text``, ``accept`` or ``reject`` with ``proposal``, ``interrupt`` and
     ``close``; a line that is not a JSON object is a message — and reads one
     JSON event per line on stdout, in the order the work happened, until the
-    session ends. A request whose answer would change files raises one
+    session ends. A ``text`` event carries ``live``: ``True`` for the answer's
+    own text while it is written, ``False`` for an answer that could only be
+    obtained whole. A request whose answer would change files raises one
     ``proposal`` per change and reports ``awaiting_confirmation`` until every
     change of it is decided; each ``decision`` event states what one decision
     did, and the request's final outcome names each change. A message sent while

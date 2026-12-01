@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
 import tempfile
 import threading
 import time
@@ -301,6 +302,171 @@ class ModelRetryTest(unittest.TestCase):
             answer = client.complete([ModelMessage("user", "hi")])
         self.assertEqual(answer, "ok")
         self.assertEqual(len(calls), 2)
+
+
+class _StreamResponse:
+    def __init__(self, lines: list[bytes]) -> None:
+        self._lines = list(lines)
+
+    def __enter__(self) -> "_StreamResponse":
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        return None
+
+    def __iter__(self):
+        yield from self._lines
+
+
+def _sse(content: str) -> bytes:
+    return (
+        b"data: "
+        + json.dumps({"choices": [{"delta": {"content": content}}]}).encode(
+            "utf-8"
+        )
+        + b"\n\n"
+    )
+
+
+class ModelStreamTest(unittest.TestCase):
+    def _client(self, opener) -> OpenAICompatibleClient:
+        return OpenAICompatibleClient(
+            ModelConfig(
+                base_url="https://example.test/v1",
+                api_key="secret-key",
+                timeout=1,
+                retries=0,
+            ),
+            opener=opener,
+        )
+
+    def test_one_stream_request_yields_the_source_s_own_pieces(self) -> None:
+        captured: dict = {}
+        calls: list[int] = []
+
+        def opener(request, timeout=None):
+            calls.append(1)
+            captured["body"] = json.loads(request.data.decode("utf-8"))
+            return _StreamResponse(
+                [
+                    _sse("Hello"),
+                    _sse(", "),
+                    _sse("world"),
+                    (
+                        b"data: "
+                        + json.dumps(
+                            {
+                                "choices": [],
+                                "usage": {
+                                    "prompt_tokens": 7,
+                                    "completion_tokens": 3,
+                                },
+                            }
+                        ).encode("utf-8")
+                        + b"\n\n"
+                    ),
+                    b"data: [DONE]\n\n",
+                ]
+            )
+
+        client = self._client(opener)
+        pieces = list(
+            client.stream([ModelMessage("user", "hi")], model="m")
+        )
+
+        self.assertEqual(pieces, ["Hello", ", ", "world"])
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(captured["body"]["stream"])
+        self.assertFalse(client.last_stream_whole)
+        self.assertEqual(client.last_usage["prompt_tokens"], 7)
+
+    def test_a_whole_body_is_still_one_answer_piece(self) -> None:
+        def opener(_request, timeout=None):
+            return _StreamResponse(
+                [json.dumps(_body("whole answer")).encode("utf-8")]
+            )
+
+        client = self._client(opener)
+        pieces = list(client.stream([ModelMessage("user", "hi")]))
+        self.assertEqual(pieces, ["whole answer"])
+        self.assertTrue(client.last_stream_whole)
+
+    def test_the_bridge_hands_an_answer_over_in_parts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "model-bridge"
+            client = BridgeModelClient(
+                directory, timeout=5, poll_interval=0.01
+            )
+            written: dict = {}
+
+            def driver() -> None:
+                while not list(directory.glob("*.request.json")):
+                    time.sleep(0.01)
+                request_path = sorted(
+                    directory.glob("*.request.json")
+                )[-1]
+                request = json.loads(
+                    request_path.read_text(encoding="utf-8")
+                )
+                written.update(request)
+                text_path = directory / f"{request['id']}.response.txt"
+                text_path.write_text("part one", encoding="utf-8")
+                time.sleep(0.2)
+                with text_path.open("a", encoding="utf-8") as handle:
+                    handle.write(" and two")
+                final = directory / f"{request['id']}.response.tmp"
+                final.write_text(
+                    json.dumps({"content": "part one and two"}),
+                    encoding="utf-8",
+                )
+                os.replace(
+                    final,
+                    directory / f"{request['id']}.response.json",
+                )
+
+            worker = threading.Thread(target=driver)
+            worker.start()
+            pieces = list(
+                client.stream([ModelMessage("user", "hello")])
+            )
+            worker.join()
+
+            self.assertTrue(written["stream"])
+            self.assertEqual(pieces, ["part one", " and two"])
+
+    def test_the_stream_cost_is_recorded_like_a_completed_call(self) -> None:
+        def opener(_request, timeout=None):
+            return _StreamResponse(
+                [
+                    _sse("an answer"),
+                    (
+                        b"data: "
+                        + json.dumps(
+                            {
+                                "choices": [],
+                                "usage": {
+                                    "prompt_tokens": 12,
+                                    "completion_tokens": 5,
+                                    "prompt_cache_hit_tokens": 4,
+                                },
+                            }
+                        ).encode("utf-8")
+                        + b"\n\n"
+                    ),
+                    b"data: [DONE]\n\n",
+                ]
+            )
+
+        counter = UsageCounter(self._client(opener))
+        self.assertEqual(
+            list(counter.stream([ModelMessage("user", "hi")])),
+            ["an answer"],
+        )
+        self.assertEqual(counter.calls, 1)
+        self.assertEqual(counter.input_tokens, 12)
+        self.assertEqual(counter.output_tokens, 5)
+        self.assertEqual(counter.cache_hit_tokens, 4)
+        self.assertEqual(counter.cache_miss_tokens, 8)
 
 
 class AnnouncedModelBehaviourTest(unittest.TestCase):

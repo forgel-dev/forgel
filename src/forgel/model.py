@@ -18,7 +18,7 @@ import urllib.request
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Mapping, Protocol, Sequence
+from typing import Any, Callable, Iterator, Mapping, Protocol, Sequence
 
 from .artifacts import write_json
 
@@ -202,6 +202,7 @@ class OpenAICompatibleClient:
         self.config = config
         self._opener = opener or urllib.request.urlopen
         self.last_usage: dict[str, Any] | None = None
+        self.last_stream_whole = False
 
     def complete(
         self,
@@ -345,6 +346,134 @@ class OpenAICompatibleClient:
         answer = self._request(messages, model)
         return str(answer.get("content") or "")
 
+    supports_stream = True
+
+    def stream(
+        self,
+        messages: Sequence[ModelMessage],
+        model: str | None = None,
+    ) -> Iterator[str]:
+        """One request whose answer is yielded as its source produces it.
+
+        The endpoint's own deltas are passed on in the order it writes them;
+        nothing is buffered until the answer is complete. A source that hands
+        the whole answer over in one body yields it as one piece.
+        """
+
+        payload: dict[str, Any] = {
+            "model": model or DEFAULT_MODEL,
+            "messages": [
+                _message_payload(message) for message in messages
+            ],
+            "temperature": 0.2,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+        }
+        request_url = f"{self.config.base_url.rstrip('/')}/chat/completions"
+        attempts = max(1, min(int(self.config.retries) + 1, 10))
+        self.last_usage = None
+        self.last_stream_whole = False
+        for attempt in range(1, attempts + 1):
+            request = urllib.request.Request(
+                request_url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {self.config.api_key}",
+                },
+            )
+            produced = False
+            try:
+                with self._opener(
+                    request, timeout=self.config.timeout
+                ) as response:
+                    for raw in response:
+                        line = (
+                            raw.decode("utf-8")
+                            if isinstance(raw, bytes)
+                            else str(raw)
+                        ).strip()
+                        if not line or line.startswith(":"):
+                            continue
+                        if line.startswith("data:"):
+                            line = line[5:].strip()
+                        if line == "[DONE]":
+                            break
+                        try:
+                            body = json.loads(line)
+                        except json.JSONDecodeError:
+                            continue
+                        if not isinstance(body, Mapping):
+                            continue
+                        usage = body.get("usage")
+                        if isinstance(usage, Mapping):
+                            self.last_usage = dict(usage)
+                        choices = body.get("choices")
+                        if not isinstance(choices, list) or not choices:
+                            continue
+                        choice = choices[0]
+                        if not isinstance(choice, Mapping):
+                            continue
+                        content: Any = None
+                        whole = False
+                        delta = choice.get("delta")
+                        if isinstance(delta, Mapping):
+                            content = delta.get("content")
+                        else:
+                            message = choice.get("message")
+                            if isinstance(message, Mapping):
+                                content = message.get("content")
+                                whole = True
+                        if isinstance(content, list):
+                            content = "".join(
+                                str(part.get("text", ""))
+                                for part in content
+                                if isinstance(part, dict)
+                            )
+                        if isinstance(content, str) and content:
+                            produced = True
+                            self.last_stream_whole = whole
+                            yield content
+            except urllib.error.HTTPError as exc:
+                if (
+                    exc.code in {429, 500, 502, 503, 504}
+                    and attempt < attempts
+                    and not produced
+                ):
+                    self._retry_sleep(attempt)
+                    continue
+                raise ModelError(
+                    self._redact(
+                        f"model request failed after {attempt} attempt(s): "
+                        f"HTTP {exc.code}"
+                    )
+                ) from exc
+            except (
+                http.client.HTTPException,
+                urllib.error.URLError,
+                OSError,
+            ) as exc:
+                if attempt < attempts and not produced:
+                    self._retry_sleep(attempt)
+                    continue
+                raise ModelError(
+                    self._redact(
+                        "model request failed after "
+                        f"{attempts} attempts: {exc}"
+                    )
+                ) from exc
+            except UnicodeDecodeError as exc:
+                if attempt < attempts and not produced:
+                    self._retry_sleep(attempt)
+                    continue
+                raise ModelError(
+                    "model endpoint returned an unreadable body"
+                ) from exc
+            if not produced:
+                raise ModelError("model endpoint returned an empty answer")
+            return
+        raise ModelError("model request failed")
+
     def complete_with_tools(
         self,
         messages: Sequence[ModelMessage],
@@ -401,12 +530,13 @@ class BridgeModelClient:
         self,
         directory: Path,
         timeout: float = 900.0,
-        poll_interval: float = 0.5,
+        poll_interval: float = 0.05,
     ) -> None:
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
         self.timeout = timeout
         self.poll_interval = poll_interval
+        self.last_stream_whole = False
 
     def complete(
         self,
@@ -473,6 +603,105 @@ class BridgeModelClient:
             f"request {request_id} is in {self.directory}"
         )
 
+    supports_stream = True
+
+    def stream(
+        self,
+        messages: Sequence[ModelMessage],
+        model: str | None = None,
+    ) -> Iterator[str]:
+        """Read the driver's answer while it writes it into the bridge.
+
+        The driver appends the answer to the response text file and finishes
+        it with the response file. A driver that only writes the whole text
+        file is read as one piece once that file stops growing.
+        """
+
+        request_id = datetime_stamp() + "-" + uuid.uuid4().hex[:8]
+        request = {
+            "id": request_id,
+            "model": model or "",
+            "messages": [
+                {"role": message.role, "content": message.content}
+                for message in messages
+            ],
+            "stream": True,
+            "created_at": unix_now(),
+        }
+        write_json(self.directory / f"{request_id}.request.json", request)
+        text_path = self.directory / f"{request_id}.response.txt"
+        response_path = self.directory / f"{request_id}.response.json"
+        error_path = self.directory / f"{request_id}.error.json"
+        deadline = time.monotonic() + self.timeout
+        emitted = 0
+        self.last_stream_whole = False
+        quiet_since: float | None = None
+        quiet = max(0.5, self.poll_interval * 4)
+        while time.monotonic() < deadline:
+            if error_path.exists():
+                try:
+                    data = json.loads(
+                        error_path.read_text(encoding="utf-8")
+                    )
+                    detail = (
+                        data.get("error", data)
+                        if isinstance(data, dict)
+                        else data
+                    )
+                except (OSError, json.JSONDecodeError):
+                    detail = "driver reported an error"
+                raise ModelError(f"bridge driver error: {detail}")
+            content = self._read_text(text_path)
+            if content is not None:
+                if len(content) > emitted:
+                    piece = content[emitted:]
+                    emitted = len(content)
+                    quiet_since = None
+                    yield piece
+                elif quiet_since is None:
+                    quiet_since = time.monotonic()
+            if response_path.exists():
+                try:
+                    data = json.loads(
+                        response_path.read_text(encoding="utf-8")
+                    )
+                except (OSError, json.JSONDecodeError) as exc:
+                    raise ModelError(
+                        f"bridge response is invalid: {exc}"
+                    ) from exc
+                content = (
+                    data.get("content")
+                    if isinstance(data, dict)
+                    else data
+                )
+                if not isinstance(content, str):
+                    raise ModelError("bridge response is empty")
+                if emitted == 0:
+                    # The driver finished the answer without ever writing it
+                    # in parts: it is one whole answer.
+                    self.last_stream_whole = True
+                if len(content) > emitted:
+                    yield content[emitted:]
+                return
+            if (
+                content is not None
+                and quiet_since is not None
+                and time.monotonic() - quiet_since >= quiet
+            ):
+                return
+            time.sleep(self.poll_interval)
+        raise ModelError(
+            f"bridge timed out after {self.timeout:g}s; "
+            f"request {request_id} is in {self.directory}"
+        )
+
+    @staticmethod
+    def _read_text(path: Path) -> str | None:
+        try:
+            return path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return None
+
 
 def datetime_stamp() -> str:
     from datetime import datetime, timezone
@@ -511,19 +740,16 @@ class UsageCounter:
         self.supports_tools = bool(
             getattr(client, "supports_tools", False)
         )
+        self.supports_stream = bool(
+            getattr(client, "supports_stream", False)
+        )
         self.calls = 0
         self.input_tokens = 0
         self.output_tokens = 0
         self.cache_hit_tokens = 0
         self.cache_miss_tokens = 0
 
-    def complete(
-        self,
-        messages: Sequence[ModelMessage],
-        model: str | None = None,
-    ) -> str:
-        text = self.client.complete(messages, model=model)
-        self.calls += 1
+    def _count_usage(self) -> None:
         usage = getattr(self.client, "last_usage", None)
         if isinstance(usage, dict):
             self.input_tokens += int(usage.get("prompt_tokens") or 0)
@@ -533,7 +759,30 @@ class UsageCounter:
             hit, miss = cache_tokens(usage)
             self.cache_hit_tokens += hit
             self.cache_miss_tokens += miss
+
+    def complete(
+        self,
+        messages: Sequence[ModelMessage],
+        model: str | None = None,
+    ) -> str:
+        text = self.client.complete(messages, model=model)
+        self.calls += 1
+        self._count_usage()
         return text
+
+    def stream(
+        self,
+        messages: Sequence[ModelMessage],
+        model: str | None = None,
+    ) -> Iterator[str]:
+        stream = getattr(self.client, "stream", None)
+        if stream is None:
+            raise ModelError("the model client cannot stream an answer")
+        self.calls += 1
+        try:
+            yield from stream(messages, model=model)
+        finally:
+            self._count_usage()
 
     def complete_with_tools(
         self,
@@ -545,15 +794,7 @@ class UsageCounter:
             messages, tools, model=model
         )
         self.calls += 1
-        usage = getattr(self.client, "last_usage", None)
-        if isinstance(usage, dict):
-            self.input_tokens += int(usage.get("prompt_tokens") or 0)
-            self.output_tokens += int(
-                usage.get("completion_tokens") or 0
-            )
-            hit, miss = cache_tokens(usage)
-            self.cache_hit_tokens += hit
-            self.cache_miss_tokens += miss
+        self._count_usage()
         return reply
 
 

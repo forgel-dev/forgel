@@ -170,6 +170,10 @@ python tests/e2e/run_blog_e2e.py --mode bridge --strict \
 The bridge protocol is files: `<id>.request.json` in
 `$FORGEL_HOME/model-bridge`, answered with `<id>.response.json`
 (`{"content": "..."}`), a raw `<id>.response.txt`, or `<id>.error.json`.
+A request that asks for a streamed answer carries `"stream": true`; the driver
+may append the answer to `<id>.response.txt` while it produces it and finish it
+with `<id>.response.json`. A driver that writes only the whole text file is
+read as one piece once that file stops growing.
 `subagent_driver.py` implements the watching loop. `scripted_responder.py` is a
 bridge test double, not a model. A manual run can start the e2e with
 `--home <empty-dir> --mode bridge` and write `response.txt` files itself (for

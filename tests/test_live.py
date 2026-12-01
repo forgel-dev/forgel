@@ -17,7 +17,13 @@ from forgel.config import Settings
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.live import LiveSession, open_session
-from forgel.model import ModelError, ModelMessage, ScriptedModelClient
+from forgel.model import (
+    ModelConfig,
+    ModelError,
+    ModelMessage,
+    OpenAICompatibleClient,
+    ScriptedModelClient,
+)
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
 from forgel.session import conversation
@@ -91,6 +97,121 @@ class _FlakyClient:
             self.failures -= 1
             raise ModelError(self.error)
         return self.answer
+
+
+class _StreamingClient:
+    """Hand an answer over in the pieces its source produces, under test control.
+
+    ``rounds`` holds one list of pieces per answer request; a value that is an
+    exception is raised after the pieces before it were produced. ``hold_at``
+    blocks before that piece until the test releases ``gate``.
+    """
+
+    supports_stream = True
+    last_stream_whole = False
+
+    def __init__(
+        self,
+        rounds: Sequence[Any],
+        gate: threading.Event | None = None,
+        hold_at: int = -1,
+        whole: str = "",
+        whole_stream: bool = False,
+    ) -> None:
+        self.rounds = list(rounds)
+        self.gate = gate or threading.Event()
+        self.hold_at = hold_at
+        self.whole = whole
+        self.whole_stream = whole_stream
+        self.last_stream_whole = False
+        self.requests: list[list[ModelMessage]] = []
+
+    def complete(
+        self, messages: Sequence[ModelMessage], model: str | None = None
+    ) -> str:
+        self.requests.append(list(messages))
+        if _classifying(messages):
+            return json.dumps({"kind": "question"})
+        if self.whole:
+            return self.whole
+        raise ModelError("the answer must arrive in parts")
+
+    def stream(
+        self, messages: Sequence[ModelMessage], model: str | None = None
+    ):
+        self.requests.append(list(messages))
+        self.last_stream_whole = self.whole_stream
+        item = self.rounds.pop(0) if self.rounds else []
+        if isinstance(item, BaseException):
+            raise item
+        for index, piece in enumerate(item):
+            if isinstance(piece, BaseException):
+                raise piece
+            if index == self.hold_at:
+                self.gate.wait(20)
+            yield piece
+
+
+class _JSONResponse:
+    def __init__(self, body: dict[str, Any]) -> None:
+        self._data = json.dumps(body).encode("utf-8")
+
+    def __enter__(self) -> "_JSONResponse":
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        return self._data
+
+
+class _SSEResponse:
+    """A model answer written as server-sent events, held under test control."""
+
+    def __init__(self, pieces: Sequence[str], gate: threading.Event) -> None:
+        self.pieces = list(pieces)
+        self.gate = gate
+
+    def __enter__(self) -> "_SSEResponse":
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        return None
+
+    def __iter__(self):
+        for index, piece in enumerate(self.pieces):
+            if index == 1:
+                self.gate.wait(20)
+            body = {"choices": [{"delta": {"content": piece}}]}
+            yield b"data: " + json.dumps(body).encode("utf-8") + b"\n\n"
+        yield (
+            b"data: "
+            + json.dumps(
+                {
+                    "choices": [],
+                    "usage": {
+                        "prompt_tokens": 9,
+                        "completion_tokens": 4,
+                    },
+                }
+            ).encode("utf-8")
+            + b"\n\n"
+        )
+        yield b"data: [DONE]\n\n"
+
+
+def _reply_pieces(text: str, cuts: Sequence[int]) -> list[str]:
+    """One JSON answer split at the given character positions."""
+
+    raw = json.dumps({"kind": "answer", "reply": text})
+    pieces: list[str] = []
+    start = 0
+    for cut in cuts:
+        pieces.append(raw[start:cut])
+        start = cut
+    pieces.append(raw[start:])
+    return pieces
 
 
 class _Base(unittest.TestCase):
@@ -283,16 +404,162 @@ class LiveSessionTest(_Base):
         self.assertLess(events.index(finished), kinds.index("text"))
         self.assertEqual(self._texts(events), "Three files.")
 
-    def test_a_long_answer_arrives_in_pieces_and_in_full(self) -> None:
+    def test_a_whole_answer_is_shown_at_once_and_marked_whole(self) -> None:
         answer = "".join(
             f"Line {number} of the answer.\n" for number in range(200)
         )
         client = ScriptedModelClient([_answer(answer)])
         events = self._run(client, "write a long answer")
-        pieces = [item["text"] for item in events if item["event"] == "text"]
-        self.assertGreaterEqual(len(pieces), 2)
-        self.assertEqual("".join(pieces), answer.strip())
+        pieces = [item for item in events if item["event"] == "text"]
+        self.assertEqual(len(pieces), 1)
+        self.assertFalse(pieces[0]["live"])
+        self.assertEqual(pieces[0]["text"], answer.strip())
         self.assertEqual(self._outcomes(events)[-1]["outcome"], "completed")
+
+    def test_a_stream_that_holds_a_whole_answer_marks_it_whole(self) -> None:
+        client = _StreamingClient(
+            [[json.dumps({"kind": "answer", "reply": "Held whole."})]],
+            whole_stream=True,
+        )
+        events = self._run(client, "answer the question")
+        pieces = [item for item in events if item["event"] == "text"]
+        self.assertEqual(len(pieces), 1)
+        self.assertFalse(pieces[0]["live"])
+        self.assertEqual(pieces[0]["text"], "Held whole.")
+        self.assertEqual(self._outcomes(events)[-1]["outcome"], "completed")
+
+    def test_a_slowly_written_answer_arrives_in_pieces_before_it_ends(
+        self,
+    ) -> None:
+        answer = "".join(
+            f"Line {number} of the answer.\n" for number in range(200)
+        )
+        gate = threading.Event()
+        raw = json.dumps({"kind": "answer", "reply": answer})
+        pieces = [raw[:40], raw[40:91], raw[91:]]
+        client = _StreamingClient([pieces], gate=gate, hold_at=1)
+        session = self._open(client=client)
+        request = session.send("write a long answer")
+        self.assertEqual(self._next(session)["event"], "request")
+        first = self._next(session)
+        self.assertEqual(first["event"], "text")
+        self.assertTrue(first["live"])
+        # The source is still writing: it is held before its second piece.
+        self.assertFalse(gate.is_set())
+        gate.set()
+        events = [first] + self._run_until_outcome(session, request)
+        delivered = "".join(
+            item["text"]
+            for item in events
+            if item["event"] == "text" and item["request"] == request
+        )
+        self.assertEqual(delivered, answer.strip())
+        self.assertGreater(
+            len(
+                [
+                    item
+                    for item in events
+                    if item["event"] == "text"
+                    and item["request"] == request
+                ]
+            ),
+            1,
+        )
+        self.assertEqual(events[-1]["outcome"], "completed")
+        session.close()
+        self._drain(session)
+
+    def test_a_source_that_cannot_stream_is_answered_whole(self) -> None:
+        client = _StreamingClient(
+            [[ModelError("the source does not stream")]],
+            whole=_answer("The whole answer."),
+        )
+        events = self._run(client, "answer the question")
+        pieces = [item for item in events if item["event"] == "text"]
+        self.assertEqual(len(pieces), 1)
+        self.assertFalse(pieces[0]["live"])
+        self.assertEqual(pieces[0]["text"], "The whole answer.")
+        self.assertEqual(self._outcomes(events)[-1]["outcome"], "completed")
+
+    def test_the_answer_uses_the_model_s_own_stream_while_it_is_written(
+        self,
+    ) -> None:
+        answer = (
+            "# Heading\n\n"
+            "A **bold** claim and `inline code`.\n\n"
+            "- one\n- two\n\n"
+            "```py\nprint('x')\n```\n\n"
+            "| a | b |\n|---|---|\n| 1 | 2 |\n\n"
+            "> quoted\n\n"
+            "An emoji 🙂 stays whole.\n"
+        )
+        raw = json.dumps({"kind": "answer", "reply": answer})
+        cuts = sorted(
+            {
+                raw.index("**") + 1,
+                raw.index("```") + 2,
+                raw.rindex("```") + 2,
+                raw.index("- two"),
+                raw.index("> quoted"),
+                # Between the two escapes of the emoji's surrogate pair.
+                raw.index("\\ud83d") + 6,
+            }
+        )
+        gate = threading.Event()
+        pieces = _reply_pieces(answer, cuts)
+
+        def opener(request, timeout=None):
+            body = json.loads(request.data.decode("utf-8"))
+            if not body.get("stream"):
+                return _JSONResponse(
+                    {
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": json.dumps(
+                                        {"kind": "question"}
+                                    )
+                                }
+                            }
+                        ]
+                    }
+                )
+            return _SSEResponse(pieces, gate)
+
+        client = OpenAICompatibleClient(
+            ModelConfig(
+                base_url="https://example.test/v1",
+                api_key="secret-key",
+                timeout=5,
+                retries=0,
+                total_timeout=0,
+            ),
+            opener=opener,
+        )
+        session = self._open(client=client)
+        request = session.send("explain the change")
+        self.assertEqual(self._next(session)["event"], "request")
+        first = self._next(session)
+        self.assertEqual(first["event"], "text")
+        self.assertTrue(first["live"])
+        self.assertTrue(answer.startswith(first["text"]))
+        self.assertLess(len(first["text"]), len(answer))
+        self.assertFalse(gate.is_set())
+        gate.set()
+        events = [first] + self._run_until_outcome(session, request)
+        streamed = [
+            item
+            for item in events
+            if item["event"] == "text" and item["request"] == request
+        ]
+        self.assertGreater(len(streamed), 1)
+        self.assertTrue(all(item["live"] for item in streamed))
+        self.assertEqual(
+            "".join(item["text"] for item in streamed), answer.strip()
+        )
+        self.assertEqual(events[-1]["outcome"], "completed")
+        session.close()
+        self._drain(session)
 
     def test_a_failed_step_is_reported_with_its_reason(self) -> None:
         client = ScriptedModelClient(
@@ -497,13 +764,24 @@ class LiveSessionTest(_Base):
         answer = "".join(
             f"Line {number:03d} of a long answer.\n" for number in range(600)
         )
-        client = ScriptedModelClient([_answer(answer), _answer("Next answer.")])
+        raw = json.dumps({"kind": "answer", "reply": answer})
+        gate = threading.Event()
+        client = _StreamingClient(
+            [
+                [raw[:60], raw[60:140], raw[140:]],
+                [json.dumps({"kind": "answer", "reply": "Next answer."})],
+            ],
+            gate=gate,
+            hold_at=1,
+        )
         session = self._open(client=client)
         request = session.send("write a long answer")
         self.assertEqual(self._next(session)["event"], "request")
         first = self._next(session)
         self.assertEqual(first["event"], "text")
+        self.assertTrue(first["live"])
         self.assertTrue(session.interrupt(request))
+        gate.set()
         events = [first] + self._run_until_outcome(session, request)
         outcome = self._outcomes(events, request)[-1]
         self.assertEqual(outcome["outcome"], "interrupted")
@@ -528,6 +806,64 @@ class LiveSessionTest(_Base):
         after = self._run_until_outcome(session, second)
         self.assertEqual(after[-1]["outcome"], "completed")
         self.assertEqual(self._texts(after), "Next answer.")
+        session.close()
+        self._drain(session)
+
+    def test_a_failure_mid_answer_keeps_what_was_read_and_does_not_splice(
+        self,
+    ) -> None:
+        answer = "First paragraph that was read.\n\nAnd more text after it."
+        raw = json.dumps({"kind": "answer", "reply": answer})
+        gate = threading.Event()
+        gate.set()
+        client = _StreamingClient(
+            [
+                [raw[:50], ModelError("connection reset while answering")],
+                [
+                    json.dumps(
+                        {
+                            "kind": "answer",
+                            "reply": "The answer after the retry.",
+                        }
+                    )
+                ],
+            ],
+            gate=gate,
+        )
+        session = self._open(client=client)
+        request = session.send("write an answer")
+        self.assertEqual(self._next(session)["event"], "request")
+        first = self._next(session)
+        self.assertEqual(first["event"], "text")
+        self.assertTrue(first["live"])
+        events = [first] + self._run_until_outcome(session, request)
+        outcome = self._outcomes(events, request)[-1]
+        self.assertEqual(outcome["outcome"], "failed")
+        self.assertIn("connection reset while answering", outcome["reason"])
+        self.assertIn("retry", outcome["reason"])
+        self.assertTrue(outcome.get("incomplete"))
+        partial = self._texts(events)
+        self.assertTrue(answer.startswith(partial))
+
+        # The produced part stays readable and marked incomplete.
+        assistant = [
+            turn
+            for turn in load_history(
+                self._layout(self.project_id), session="0"
+            )
+            if turn["role"] == "assistant"
+        ]
+        self.assertEqual(assistant[0]["text"], partial)
+        self.assertEqual(assistant[0]["state"], "incomplete")
+
+        # The next request starts a fresh answer and does not continue it.
+        second = session.send("answer once more")
+        after = self._run_until_outcome(session, second)
+        self.assertEqual(after[-1]["outcome"], "completed")
+        self.assertEqual(
+            self._texts(after), "The answer after the retry."
+        )
+        self.assertFalse(self._texts(after).startswith(partial))
         session.close()
         self._drain(session)
 

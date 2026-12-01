@@ -4,7 +4,11 @@ A session is opened for exactly one project and stays open across requests.
 A caller sends a message and reads events while that request runs:
 
 - ``request`` — the message was accepted as its own request;
-- ``text`` — a piece of the assistant's answer, in production order;
+- ``text`` — a piece of the assistant's answer, in production order. It
+  carries ``live``: ``True`` when the piece is the answer's own text as its
+  source produced it, and ``False`` when the source could only hand the
+  answer over whole, in which case the answer arrives at once as one such
+  piece and nothing waits for a reader;
 - ``step`` — one step the agent takes: ``action`` is what it does, ``target``
   is what it acts on, ``step`` names the step, and ``state`` is ``running``
   when it begins and ``completed`` or ``failed`` when it finishes; ``detail``
@@ -20,20 +24,22 @@ A caller sends a message and reads events while that request runs:
   its changes still awaits a decision, then ``completed`` or ``failed`` once
   every change of it is decided, naming each change's decision and state, or
   ``failed`` or ``interrupted`` for a request with no change to decide.
+  ``incomplete`` marks a failed request whose answer was already readable in
+  part when it stopped.
 
 Text pieces and steps share one stream, so their order matches the order in
-which the work happened. Text is released one piece at a time and the request
-waits for the caller to read a piece before producing the next, so a caller can
-interrupt an answer while it is still arriving. Only the caller that opened the
-session reads its stream. A message sent while a request runs is accepted into
-the same session and starts after the running request's outcome; a message sent
-while a change decision is outstanding is held and starts once that decision is
-settled. Interrupting stops the running request and keeps the work it already
-produced. The session survives completion, failure and interruption: the
-dialogue it already has stays the context of the next request, and the
-conversation record keeps each answer — marked interrupted when only part of it
-was delivered — the steps it took and the outcomes of the decisions taken in
-it.
+which the work happened. A piece of the source's own answer is passed on while
+it is written, and the request waits for the caller to read it before taking
+the next, so a caller can interrupt an answer while it is still arriving. Only
+the caller that opened the session reads its stream. A message sent while a
+request runs is accepted into the same session and starts after the running
+request's outcome; a message sent while a change decision is outstanding is
+held and starts once that decision is settled. Interrupting stops the running
+request and keeps the text it already passed on. The session survives
+completion, failure and interruption: the dialogue it already has stays the
+context of the next request, and the conversation record keeps each answer —
+marked interrupted when only part of it was delivered — the steps it took and
+the outcomes of the decisions taken in it.
 
 A request that would change the project's files writes nothing by itself. The
 engine states each change as its own proposal, the caller confirms or rejects
@@ -92,9 +98,10 @@ INTERRUPTED = "interrupted"
 # The request produced a proposal and is not done until the owner decides it.
 AWAITING = PENDING
 
-# A piece of assistant text is released once this many characters are known.
-# It is a release size, not a limit: nothing of an answer is ever dropped.
-TEXT_PIECE_CHARS = 120
+# How one answer reached its reader.
+DELIVERED = "delivered"
+PARTIAL = "partial"
+ANSWER_FAILED = "answer_failed"
 
 
 class LiveSessionError(RuntimeError):
@@ -116,12 +123,6 @@ class _Decision:
 
     proposal: str
     accepted: bool
-
-
-def _pieces(text: str) -> Iterator[str]:
-    value = str(text or "")
-    for start in range(0, len(value), TEXT_PIECE_CHARS):
-        yield value[start : start + TEXT_PIECE_CHARS]
 
 
 class LiveSession:
@@ -156,6 +157,8 @@ class LiveSession:
         self._lock = threading.Lock()
         self._current: _Request | None = None
         self._agent: ProjectAgent | None = None
+        self._streamed: list[str] = []
+        self._answer_live = False
         self._step_number = 0
         self._step_open = ""
         self._counter = counter
@@ -373,11 +376,16 @@ class LiveSession:
         agent = self._agent
         self._step_number = 0
         self._step_open = ""
+        self._streamed = []
+        self._answer_live = False
         if agent is not None:
             agent.on_step = (
                 lambda action, target, state, detail: self._step(
                     request, action, target, state, detail
                 )
+            )
+            agent.on_text = (
+                lambda piece, live: self._text(request, piece, live)
             )
             agent.should_stop = request.stop.is_set
         try:
@@ -386,12 +394,14 @@ class LiveSession:
                     router, self._key, request.text, self.actor
                 )
             except RequestInterrupted:
+                self._keep_partial()
                 self._finish(request, INTERRUPTED)
                 return
             except Exception as exc:  # noqa: BLE001 - the request fails
                 self._fail(request, str(exc))
                 return
             if request.stop.is_set():
+                self._keep_partial()
                 self._finish(request, INTERRUPTED)
                 return
             if outcome.failed:
@@ -401,16 +411,19 @@ class LiveSession:
                 self._propose(request, outcome)
                 return
             # A routed command records its own reply; an answer does not.
-            complete = self._answer(
+            delivered = self._answer(
                 request, outcome.text, record=outcome.kind != "action"
             )
-            if not complete:
+            if delivered == ANSWER_FAILED:
+                return
+            if delivered != DELIVERED:
                 self._finish(request, INTERRUPTED)
                 return
             self._finish(request, COMPLETED, kind=outcome.kind)
         finally:
             if agent is not None:
                 agent.on_step = None
+                agent.on_text = None
                 agent.should_stop = None
 
     def _propose(self, request: _Request, outcome: Any) -> None:
@@ -437,14 +450,19 @@ class LiveSession:
             self._fail(request, str(exc))
             return
         if not proposals:
-            complete = self._answer(request, outcome.text)
+            delivered = self._answer(request, outcome.text)
+            if delivered == ANSWER_FAILED:
+                return
             self._finish(
                 request,
-                COMPLETED if complete else INTERRUPTED,
+                COMPLETED if delivered == DELIVERED else INTERRUPTED,
                 kind=outcome.kind,
             )
             return
-        if not self._answer(request, outcome.text):
+        delivered = self._answer(request, outcome.text)
+        if delivered == ANSWER_FAILED:
+            return
+        if delivered != DELIVERED:
             self._finish(request, INTERRUPTED)
             return
         for proposal in proposals:
@@ -469,37 +487,85 @@ class LiveSession:
             proposals=[item.id for item in proposals],
         )
 
-    def _answer(self, request: _Request, text: str, record: bool = True) -> bool:
-        """Release an answer piece by piece; true when all of it was delivered."""
+    def _answer(self, request: _Request, text: str, record: bool = True) -> str:
+        """Pass on the answer's text and say how it reached its reader.
 
-        delivered: list[str] = []
-        interrupted = False
-        for piece in _pieces(text):
-            if request.stop.is_set():
-                interrupted = True
-                break
-            delivered.append(piece)
-            self._read.clear()
-            self._events.put(
-                {"event": TEXT, "request": request.id, "text": piece}
+        The text the source already produced is delivered live. Whatever the
+        runtime adds to it, and an answer the source could only hand over
+        whole, follows as one more piece with no pause added.
+        """
+
+        value = str(text or "")
+        streamed = "".join(self._streamed)
+        if streamed and not value.startswith(streamed):
+            # The answer changed after part of it was read. Keep that part and
+            # never splice the changed answer onto it.
+            self._fail(
+                request, "the answer changed while it was being written"
             )
-            # Wait for the caller to read this piece before producing the
-            # next one, so the answer can be interrupted while it arrives.
-            self._read.wait(timeout=5)
-        if not interrupted and request.stop.is_set():
-            interrupted = True
-        if record:
-            self._record_answer("".join(delivered), interrupted)
-        return not interrupted
+            return ANSWER_FAILED
+        if request.stop.is_set():
+            self._keep_partial()
+            return PARTIAL
+        remaining = value[len(streamed) :]
+        if remaining:
+            self._deliver(request, remaining, live=self._answer_live)
+            streamed += remaining
+        if record and streamed.strip():
+            self._record_answer(streamed, False)
+        return DELIVERED
+
+    def _text(self, request: _Request, piece: str, live: bool) -> None:
+        """Pass one piece of the answer on while it is still being written."""
+
+        if request.stop.is_set():
+            raise RequestInterrupted("the caller interrupted the request")
+        if not piece:
+            return
+        if live:
+            self._answer_live = True
+        self._streamed.append(piece)
+        self._deliver(request, piece, live=live)
+
+    def _deliver(self, request: _Request, piece: str, live: bool) -> None:
+        """Release one readable piece and let the caller read it."""
+
+        if not piece:
+            return
+        self._read.clear()
+        self._events.put(
+            {
+                "event": TEXT,
+                "request": request.id,
+                "text": piece,
+                "live": bool(live),
+            }
+        )
+        # Wait for the caller to read this piece before producing the next
+        # one, so the answer can be interrupted while it arrives.
+        self._read.wait(timeout=5)
+
+    def _keep_partial(self) -> None:
+        """Keep the text an interrupted answer already passed on."""
+
+        partial = "".join(self._streamed)
+        if partial.strip():
+            self._record_answer(partial, True)
 
     def _fail(self, request: _Request, error: str) -> None:
         """Report a request that could not be answered, and keep it readable."""
 
+        partial = "".join(self._streamed)
+        incomplete = bool(partial.strip())
+        if incomplete:
+            self._record_answer(partial, False, state="incomplete")
         text = self._failure_text(request.text, error)
         self._record_answer(text, False)
-        self._finish(request, FAILED, text)
+        self._finish(request, FAILED, text, incomplete=incomplete)
 
-    def _record_answer(self, text: str, interrupted: bool) -> None:
+    def _record_answer(
+        self, text: str, interrupted: bool, state: str = ""
+    ) -> None:
         """Keep the answer this session delivered in the conversation record."""
 
         if not text.strip():
@@ -512,6 +578,7 @@ class LiveSession:
                 self.actor,
                 session=self._store,
                 interrupted=interrupted,
+                state=state,
             )
         except OSError:
             pass
@@ -876,6 +943,7 @@ class LiveSession:
         kind: str = "",
         proposal: str = "",
         proposals: list[str] | None = None,
+        incomplete: bool = False,
     ) -> None:
         event: dict[str, Any] = {
             "event": OUTCOME,
@@ -890,6 +958,8 @@ class LiveSession:
             event["proposal"] = proposal
         if proposals:
             event["proposals"] = list(proposals)
+        if incomplete:
+            event["incomplete"] = True
         self._events.put(event)
 
     @staticmethod

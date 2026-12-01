@@ -1158,6 +1158,184 @@ def parse_answer(raw: str, allow_changes: bool = False) -> dict[str, Any]:
     }
 
 
+def _json_value_start(raw: str, key: str) -> int | None:
+    """Where the string value of ``key`` starts, or ``None`` if not yet."""
+
+    marker = f'"{key}"'
+    index = raw.find(marker)
+    if index < 0:
+        return None
+    index += len(marker)
+    while index < len(raw) and raw[index] in " \t\r\n":
+        index += 1
+    if index >= len(raw) or raw[index] != ":":
+        return None
+    index += 1
+    while index < len(raw) and raw[index] in " \t\r\n":
+        index += 1
+    if index >= len(raw) or raw[index] != '"':
+        return None
+    return index + 1
+
+
+_JSON_ESCAPES = {
+    '"': '"',
+    "\\": "\\",
+    "/": "/",
+    "b": "\b",
+    "f": "\f",
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+}
+
+
+def _json_string_prefix(
+    raw: str, start: int
+) -> tuple[str, int, bool]:
+    """Decode a JSON string from ``start`` as far as it is complete."""
+
+    out: list[str] = []
+    index = start
+    while index < len(raw):
+        character = raw[index]
+        if character == '"':
+            return "".join(out), index + 1, True
+        if character != "\\":
+            out.append(character)
+            index += 1
+            continue
+        if index + 1 >= len(raw):
+            break
+        escape = raw[index + 1]
+        if escape == "u":
+            if index + 6 > len(raw):
+                break
+            try:
+                code = int(raw[index + 2 : index + 6], 16)
+            except ValueError:
+                break
+            index += 6
+            if 0xD800 <= code <= 0xDBFF:
+                # A surrogate pair may still be split across two pieces.
+                if index + 2 > len(raw):
+                    index -= 6
+                    break
+                if raw[index : index + 2] != "\\u":
+                    out.append(chr(code))
+                    continue
+                if index + 6 > len(raw):
+                    index -= 6
+                    break
+                try:
+                    low = int(raw[index + 2 : index + 6], 16)
+                except ValueError:
+                    low = 0
+                if 0xDC00 <= low <= 0xDFFF:
+                    code = (
+                        0x10000
+                        + ((code - 0xD800) << 10)
+                        + (low - 0xDC00)
+                    )
+                    index += 6
+            out.append(chr(code))
+            continue
+        mapped = _JSON_ESCAPES.get(escape)
+        if mapped is None:
+            break
+        out.append(mapped)
+        index += 2
+    return "".join(out), index, False
+
+
+class _ReplyStream:
+    """The answer's own text, taken from a reply while it is still written.
+
+    A model reply is one JSON object whose ``reply`` field is what the reader
+    sees. The field is decoded as its characters arrive, so the beginning of
+    the answer is readable before the object is complete. The same surrounding
+    whitespace is trimmed as the finished answer, so the pieces together equal
+    that answer exactly. A reply that is not an answer object yields nothing.
+    """
+
+    def __init__(self) -> None:
+        self.raw = ""
+        self._mode = ""
+        self._position = 0
+        self._started = False
+        self._pending = ""
+        self._finished = False
+
+    def feed(self, chunk: str) -> str:
+        """Take one produced piece and return the answer text it revealed."""
+
+        if self._finished:
+            return ""
+        self.raw += chunk
+        if not self._mode:
+            visible = self.raw.lstrip()
+            if not visible:
+                return ""
+            if visible.startswith("{"):
+                self._mode = "json"
+            elif visible.startswith(("[", "`", "<")):
+                # A structure or provider tool markup is not an answer; it is
+                # taken whole and never passed on as the answer's own text.
+                self._mode = "silent"
+                self._finished = True
+                return ""
+            else:
+                self._mode = "plain"
+                self._position = len(self.raw) - len(visible)
+        if self._mode == "plain":
+            text = self.raw[self._position :]
+            self._position = len(self.raw)
+            return self._push(text)
+        if self._mode != "json":
+            return ""
+        kind_start = _json_value_start(self.raw, "kind")
+        if kind_start is None:
+            return ""
+        kind, _, complete = _json_string_prefix(self.raw, kind_start)
+        if not complete:
+            return ""
+        if kind != "answer":
+            self._mode = "silent"
+            self._finished = True
+            return ""
+        reply_start = _json_value_start(self.raw, "reply")
+        if reply_start is None:
+            return ""
+        if self._position < reply_start:
+            self._position = reply_start
+        text, self._position, complete = _json_string_prefix(
+            self.raw, self._position
+        )
+        if complete:
+            self._finished = True
+        return self._push(text)
+
+    def _push(self, text: str) -> str:
+        """Keep the answer's text, minus the whitespace around it."""
+
+        out: list[str] = []
+        for character in text:
+            if not self._started:
+                if character.isspace():
+                    continue
+                self._started = True
+                out.append(character)
+                continue
+            if character.isspace():
+                self._pending += character
+                continue
+            if self._pending:
+                out.append(self._pending)
+                self._pending = ""
+            out.append(character)
+        return "".join(out)
+
+
 def _change_request_gaps(
     answer: Mapping[str, Any], repos: Sequence[Mapping[str, Any]]
 ) -> list[str]:
@@ -1294,6 +1472,9 @@ class ProjectAgent:
         # and gets the same behaviour as before.
         self.on_step: Callable[[str, str, str, str], None] | None = None
         self.should_stop: Callable[[], bool] | None = None
+        # One optional observer of the answer's text while it is written.
+        self.on_text: Callable[[str, bool], None] | None = None
+        self._emitted = False
 
     def _stopped(self) -> None:
         """Stop here when the caller of a live session interrupted us."""
@@ -1301,6 +1482,60 @@ class ProjectAgent:
         stop = self.should_stop
         if stop is not None and stop():
             raise RequestInterrupted("the caller interrupted the request")
+
+    def _text_taken(self, piece: str, live: bool) -> None:
+        """Pass one produced piece of the answer on to the observer, if any."""
+
+        if not piece:
+            return
+        observer = self.on_text
+        if observer is None:
+            return
+        self._emitted = True
+        observer(piece, bool(live))
+
+    def _answer_round(
+        self,
+        messages: Sequence[ModelMessage],
+        model: str,
+        classification: str,
+    ) -> str:
+        """Ask for the answer, passing its text on as the source produces it.
+
+        Only a reply that can become the request's own answer is passed on
+        live: one classified as a question or as the owner's answer, which the
+        runtime never sends back for correction. Anything else is obtained as
+        a whole reply, so no discarded draft is ever read.
+        """
+
+        stream = getattr(self.client, "stream", None)
+        if (
+            self.on_text is None
+            or not callable(stream)
+            or not getattr(self.client, "supports_stream", False)
+            or classification not in {"question", "answer"}
+        ):
+            return self.client.complete(messages, model=model)
+        reply = _ReplyStream()
+        source = stream(messages, model=model)
+        try:
+            for chunk in source:
+                self._stopped()
+                live = not getattr(
+                    self.client, "last_stream_whole", False
+                )
+                self._text_taken(reply.feed(str(chunk)), live)
+        except ModelError:
+            if self._emitted:
+                raise
+            # The source refused or could not use the streaming request. Ask
+            # for the answer whole, and let it arrive as a whole answer.
+            return self.client.complete(messages, model=model)
+        finally:
+            close = getattr(source, "close", None)
+            if close is not None:
+                close()
+        return reply.raw
 
     def _step_taken(
         self, action: str, target: str, state: str, detail: str
@@ -1670,6 +1905,7 @@ class ProjectAgent:
         append_history(layout, "user", text, actor, session=session)
         model = project_model_name(layout.control)
         repos = manifest_entries(layout)
+        self._emitted = False
         raw = ""
         answer: dict[str, Any] | None = None
         returned = False
@@ -1699,18 +1935,27 @@ class ProjectAgent:
             last_error: ModelError | None = None
             for attempt in range(1, 4):
                 try:
-                    raw = self.client.complete(messages, model=model)
+                    raw = self._answer_round(
+                        messages, model, classification
+                    )
                     last_error = None
                     break
                 except ModelError as exc:
                     last_error = exc
+                    # Once the answer is being read, a fresh request would
+                    # splice a second answer onto the part already shown.
+                    if self._emitted:
+                        break
                     if attempt < 3:
                         time.sleep(min(2 ** attempt, 8))
             self._stopped()
             if last_error is not None:
                 text = (
-                    "Model call failed after 3 attempts: "
-                    f"{last_error}"
+                    "The model stopped while answering: "
+                    + f"{last_error}"
+                    if self._emitted
+                    else "Model call failed after 3 attempts: "
+                    + f"{last_error}"
                 )
                 if self.on_step is None:
                     append_history(
