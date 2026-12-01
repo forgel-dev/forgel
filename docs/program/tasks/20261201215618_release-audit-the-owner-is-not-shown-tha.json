@@ -96,10 +96,145 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "created_at": "2026-12-01T21:56:18+00:00",
   "started_at": "2026-12-01T22:28:38+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-01T22:59:14+00:00",
+  "result": {
+    "summary": "Added bounded, end-to-end gate evidence for the release-audit gap: the delivered client installs as a stable copy, starts a session against a compatible engine, and refuses missing, too-old and unconfirmable engines with an actionable message. The product code already held every required behaviour, so the change is verification only (as the specification's risk section anticipates) and no product file was altered.\n\nNew module `tests/test_release_audit_installed.py` (13 scenarios, all through the real `install.sh` and the installed launcher run from a directory unrelated to the source tree):\n- Installed copy: the installed command starts by name and by path from an unrelated directory and states its version; the copy is outside the source tree and ignores later edits to that source; a second installation with no index and every proxy pointing nowhere succeeds, leaves one dist-info, one launcher and one PATH block, states the same version, and still works after the source is deleted.\n- Compatible engine: an engine at exactly the declared minimum and one above it both start the session, with the version confirmation recorded before the session work and no compatibility notice; a fingerprint (mode + content digest) of the engine installation and the version it reports are identical before and after the run.\n- Refusals: no reachable engine, an engine that cannot be started, an engine below the minimum (names found and required), and absent / refused / unusable version reports all refuse the session, name the required minimum and the installing action, and never let the session work reach the engine.\n- One declared minimum: with the declaration altered in a source copy, the combined installation fails naming the altered minimum and the offered version, while the installed client's own report and its startup confirmation enforce the same altered value against an engine below it.\n\nEvidence that the gate really catches a regression: with the startup confirmation temporarily removed from the client, all refusal scenarios plus the one-minimum startup scenario failed (including the bare `engine forgel: executable not found: forgel`); the product file was restored byte-for-byte to its original content afterwards. The combined installation's four outcomes and the client-only restriction are already evidenced by `tests/test_install_engine.py` and were not duplicated; the new module's docstring names that coverage.\n\nVerification: `python3 -m unittest tests.test_release_audit_installed -v` (13 tests, OK) and the repository gate `python3 -m unittest discover -s tests` (581 tests, OK).",
+    "files_changed": [
+      "tests/test_release_audit_installed.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_installed",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_installed",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_installed",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_installed.RefusalTest",
+          "tests.test_release_audit_installed.OneDeclaredMinimumTest.test_the_startup_confirmation_enforces_the_same_declaration"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_installed",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_installed",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 581 tests in 371.400s\n\nOK\n",
+    "assumptions": [
+      "The product behaviours already held, so this task contributes gate evidence only and changes no product code; the change was validated by removing the startup confirmation and observing the new scenarios fail.",
+      "The engine in the scenarios is a deterministic child process answering the version report in the recorded contract form, because the engine is delivered separately and only the client's side of the contract is guaranteed by this repository.",
+      "'Network unavailable' is represented by disabling the package index and pointing every proxy variable at an unreachable local address during the repeated installation.",
+      "The combined installation's four outcomes and the client-only restriction are evidenced by the existing tests/test_install_engine.py rather than duplicated in the new module."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 36,
+      "estimated_input_tokens": 2115367,
+      "provider_input_tokens": 2937752,
+      "provider_output_tokens": 37047,
+      "cache_hit_tokens": 2870272,
+      "cache_miss_tokens": 67480,
+      "estimated_tokens": 72283,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "81df6f4266c0cbcfa6831c197011d578d57f0c64",
+      "head": "00978e30bfbc6ae1a0ebe88439ad09f46ff9046e",
+      "commit": "00978e30bfbc6ae1a0ebe88439ad09f46ff9046e",
+      "commits": [
+        "00978e30bfbc6ae1a0ebe88439ad09f46ff9046e"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261201215618_release-audit-the-owner-is-not-shown-tha.md"
+  },
   "request": ""
 }
