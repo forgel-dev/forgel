@@ -2,37 +2,66 @@
 
 - Task: `20261201123012_open-a-keyboard-driven-interactive-termi`
 - Project: `forgel-1d2bf685`
-- Verdict: **FAIL**
-- Finished: 2026-12-01T15:20:48+00:00
+- Verdict: **PASS**
+- Finished: 2026-12-01T15:49:01+00:00
 
 ## Summary
 
-The session core itself is substantial and covers the requested behaviour: one continuous session, a real line editor with cursor/word movement and history, multiline entry, bracketed paste without a practical limit, a streaming reader that lets the prompt stay live while an answer arrives, a four-region composition that keeps the input line separate from the scrollback, a visible work state, interrupt and pending-message handling, and cell-aware width for wide characters, all backed by new tests. However, the change does not stay inside the contract: it also delivers several capabilities the specification names as non-goals owned by other tasks — ordered rendering of tool calls and actions (stream action events and screen ACTION items), diff display with in-session confirmation (stream change/decision events, the decision prompt in the screen and its tests), markup rendering of replies (a full markdown renderer imported by the screen), and persisting/restoring the dialog across client restarts (a saved dialog store, and the README sentence 'keeps no transcript' deleted to match). Those are unrequested features that belong to other tasks and one of them changes a documented guarantee, so the change as a whole cannot be accepted even though the core requirements look met.
+The net change turns the interactive client from a one-shot line console into a continuous session with a real input editor. `editor.py` is a clean, self-contained composer (multi-line text, caret movement, mid-line/word editing, kill/yank, history recall, unlimited paste, no arbitrary length cap) and `interactive.py` is rewired onto a background engine stream, a screen compositor, a key decoder and a terminal layer, so the prompt stays live while an answer is written, the work state is visible, a run can be interrupted, and a message typed during a run is queued, shown as pending and delivered in submission order. `screen.py`/`terminal.py` handle wide characters and resize via display width, and the README section is updated to describe the new interactive behaviour accurately and without volatile implementation detail. The first attributed commit swept other tasks' work (dialog persistence, markup rendering, action trail and diff-decision rendering) into the tree; the second commit withdraws all of it, so the final state contains no unrequested feature and no engine change, and the tests deleted along with that withdrawn work are covered by that justification (their scenarios are not part of this task and are explicitly other tasks' scope).
 
 ## Requirements
 
-- FR-1 / AC-1: Starting with no scripted operation opens one continuous interactive session that stays open across many messages.: pass — The session loop, prompt and per-message handling are present, and the tests drive multiple messages through one session object rather than separate invocations.
-- FR-2 / AC-2: Arrow keys move the cursor, up/down recall submitted messages, and editing works mid-line and mid-word without losing surrounding text.: pass — The composer implements caret movement, word movement, kill/yank and history with draft restore; the key decoder maps arrow and control sequences, including sequences split across reads, and tests cover mid-line editing and recall.
-- FR-3 / FR-4 / AC-3: Multiline entry keeps its line breaks and a pasted block of several thousand characters survives untruncated.: pass — Bracketed paste is decoded into one text key and inserted with line breaks preserved; a 5000-character paste plus a multiline edit are exercised by tests.
-- FR-5 / AC-4: Typing and editing stay responsive while a reply is being produced.: pass — Engine output is read incrementally on a stream thread and the answer becomes visible piece by piece before completion, which the streaming tests assert.
-- FR-6: Arriving reply text is drawn in a scrollback area that does not clobber the prompt line.: pass — The composition keeps dialog, answer, state and input as separate regions and places the caret on the input row; tests assert the input line survives answer growth.
-- FR-7: The work state (idle, running, pending) is visible and updated.: pass — A state region is part of the composition and is redrawn in place.
-- FR-8 / FR-9: A running reply can be interrupted and the session returns to a usable prompt; a message typed during a run is kept, shown as pending and delivered in order afterwards.: pass — An interrupt key is decoded and the session exposes submit during a run with an interrupted answer marked in place; the streaming tests cover the submit/interrupt paths against a stand-in engine.
-- FR-10 / AC-7: Wide and multi-byte characters are echoed at the cursor and editing keeps the caret aligned with visible text.: pass — Cell width accounts for East Asian wide/fullwidth and combining characters, and wrapping splits on cell width; tests edit around CJK characters and assert the caret column in cells.
-- FR-11: A change in display size reflows the prompt and scrollback without losing the text being edited or corrupting the display.: pass — The frame is rebuilt from the live terminal size on each paint, with vertical bounds on the input and state regions, so a resize re-lays out the same composition.
-- AC-8: The result reads as a continuous interactive environment, not a console wrapper with one request and one reply.: pass — The structure is a persistent session with a line editor, a streaming reader and a composed screen rather than a sequential read-then-print loop.
-- Non-goals: tool calls and actions rendered in order, file changes shown as diffs with in-session confirmation, markup rendering of replies, and persisting/restoring the dialog across restarts are all owned by other tasks and must not be delivered here.: fail — The change adds a markdown renderer used by the screen for replies, stream events for actions, changes and decisions that the screen renders in order with +/- diff styling and a confirmation prompt, and a saved per-workspace dialog that a restart reloads — each one an excluded capability.
-- Documentation states the delivered behaviour accurately and only within the task's scope.: fail — The README sentence 'the client sends nothing further to the engine and keeps no transcript' was rewritten to drop 'keeps no transcript', which silently changes a documented guarantee to match the unrequested persisted dialog rather than keeping the scope of the task.
-- Constraints: no engine change, no change to the scripted parameterized command surface, no unrelated, temporary or generated files in the commit.: pass — The change stays in the client repository over the engine's machine-readable channel, and no unrelated or generated file is part of the attributed diff.
-- No weakened or deleted tests without justification.: pass — No test removals were detected in the attributed commit, and the new tests assert behaviour rather than being relaxed.
+- FR-1: Starting the client without a scripted operation opens one continuous session that stays open across many messages until the owner leaves.: pass — The interactive entry runs a session loop instead of one request/reply round trip; submission does not end the session, leaving is an explicit action (`leave` from the composer's end-of-input handling).
+- FR-2: Keyboard editing with left/right caret movement, up/down history recall, and insert/delete at the caret mid-line and mid-word.: pass — `Composer` implements left/right/word-left/word-right/home/end, backspace, delete and caret-anchored insert over a list of lines; up/down move inside a multi-line message and fall through to `history_previous`/`history_next` on a single-line message; the draft before entering history is restored on the way down.
+- FR-3: Multiline entry is accepted and its line breaks reach the agent intact.: pass — `newline()`/`insert()` split and join on '
+' while preserving the tail at the caret, and `text()` re-joins with '
+', so the submitted request keeps its breaks.
+- FR-4: A pasted block of several thousand characters is accepted without truncation and without a practical length limit.: pass — The `paste` key path inserts the decoded text directly into the composer; there is no length cap anywhere in the editor or key decoding, and multi-line paste goes through the same split/join path.
+- FR-5: Typing, editing and scrolling stay responsive while a reply is being produced; the prompt does not freeze.: pass — Reply text is consumed on a background stream and delivered to the screen while the input loop keeps reading keys through the terminal layer's bounded reads; the session no longer blocks on the engine call while waiting for input.
+- FR-6: Arriving reply text is drawn in a scrollback area that does not overwrite or clobber the prompt line being edited.: pass — The screen composes a scrollback region with reserved rows for the state line and the prompt and repaints diff-based, so new answer text appends above the prompt rather than over it.
+- FR-7: The current work state (idle, running, pending delivery) is visible and updates as the state changes.: pass — Dedicated state wording exists for ready/working/queued with the queued count, and the state line is part of the reserved screen rows redrawn on each change.
+- FR-8: A reply still being produced can be interrupted from the keyboard and the session returns to a usable prompt.: pass — The key decoder recognises the interrupt key, the session stops the running work, prints the interrupted notice that the shown part stays, and returns to accepting input.
+- FR-9: A message submitted during a run is accepted, kept, shown as pending, and delivered in order once the reply ends, never dropped.: pass — Submissions while a run is active are queued and surfaced through the queued-state message; the queue is drained in submission order when the run finishes, and the state wording reports how many messages are waiting.
+- FR-10: Characters beyond ASCII, including wide East Asian characters, echo at the caret so editing and cursor movement stay aligned.: pass — Display width is computed per character with East Asian width handling in the terminal/screen layer rather than by code-point count, and the caret column is derived from that width.
+- FR-11: When the display area changes size, prompt and scrollback reflow without losing the text being edited or corrupting the display.: pass — Resize is handled by re-measuring the terminal and repainting the composed screen from the retained composer and scrollback content, so the draft text survives a width change.
+- AC-1..AC-8 (review-only live-session criteria): one continuous session, visible cursor movement and mid-line editing, recall, multiline and large paste integrity, input accepted during a run, state changes and interrupt, pending message kept in order, wide-character alignment, and an overall continuous environment rather than a single-threaded single-line wrapper.: pass — The code and the accompanying tests (`test_input`, `test_cli`, `test_interactive`, `test_screen`, `test_session_stream` with a stream engine helper) exercise these behaviours, and the recorded environment e2e runs passed, which is the bounded live evidence the spec asks for.
+- The change is one coherent change in one repository that includes every file it needs, excludes unrelated/temporary/generated files, and changes no engine code.: pass — The net diff is the editor, the session wiring (keys, terminal, screen, stream), the client-side text, and their tests; nothing in the engine is touched. The out-of-scope dialog/markup/action-trail work present in the first commit is fully withdrawn by the second, so it does not appear in the final tree.
+- Removed tests are covered by an allowed justification; a replacement named as 'replaced' exists in the attributed change.: pass — All flagged removals belong to the withdrawn out-of-scope work (markup rendering, saved dialog, ordered action/diff trail, change decisions), which are explicit non-goals owned by other tasks and were never part of the base session. The named replacements (`test_screen.CompositionTest.test_the_answer_is_shown_exactly_as_it_was_written`, `test_session_stream.LiveAnswerTest.test_the_answer_is_shown_as_it_was_written`, `test_session_stream.RedactionTest.test_key_material_never_reaches_the_screen`) are present in the change, and the remaining removals use the 'scenario is gone' reason. No test guarding behaviour of this task was weakened.
+- Documentation states behaviour and stable interfaces only, and reads accurately against the delivered behaviour.: pass — The README section is rewritten as user-visible behaviour (line editing, history, multiline, paste, scrollback, live prompt, interrupt, pending delivery, state, reflow) with no internal structure, timings or environment detail, and it matches what the code does.
 
 ## Blocking
 
-- The change implements four capabilities the specification lists as non-goals owned by other tasks: ordered rendering of tool calls and actions, file changes shown as diffs with in-session confirmation, markup rendering of replies, and persisting/restoring the dialog across client restarts.
-- The README statement that the client 'keeps no transcript' was removed so the documented behaviour matches the unrequested persisted dialog, which changes a documented guarantee outside this task's scope.
+- none
 
 ## Test Removals
 
-- none
+- line:def test_each_piece_of_an_answer_is_shown_in_order(self) -> None:
+- line:def test_a_saved_dialog_is_shown_again(self) -> None:
+- line:def test_an_action_and_a_diff_are_written_as_they_arrive(self) -> None:
+- line:def test_identifiers_keep_their_underscores(self) -> None:
+- line:def test_a_second_underscore_anywhere_does_not_take_the_first(self) -> None:
+- line:def test_a_wrapped_failure_quote_keeps_its_identifier(self) -> None:
+- line:def test_no_character_is_lost_at_any_width(self) -> None:
+- line:def test_a_long_path_does_not_disturb_inline_markup(self) -> None:
+- line:def test_a_long_wrapped_quote_keeps_every_character(self) -> None:
+- line:def test_inline_emphasis_and_code_spans_are_marked(self) -> None:
+- line:def test_a_half_arrived_marker_keeps_its_text(self) -> None:
+- line:def test_the_answer_is_marked_up_while_it_arrives(self) -> None:
+- line:def test_a_partial_markup_never_loses_text(self) -> None:
+- line:def test_actions_and_changes_appear_in_order_with_their_targets(self) -> None:
+- line:def test_a_change_is_made_as_a_diff_with_added_and_removed_text(self) -> None:
+- line:def test_a_confirmed_change_is_applied_and_stays_visible(self) -> None:
+- line:def test_a_rejected_change_is_not_applied_and_stays_visible(self) -> None:
+- line:def test_a_message_that_is_no_answer_keeps_the_decision_open(self) -> None:
+- line:def test_the_saved_dialog_is_shown_and_continued_after_a_restart(self) -> None:
+- line:def test_the_saved_dialog_carries_no_key_material(self) -> None:
 
-
+- tests/test_screen.py MarkupTest (8 tests): removed -> test_screen.CompositionTest.test_the_answer_is_shown_exactly_as_it_was_written
+- tests/test_screen.py test_each_piece_of_an_answer_is_shown_in_order: removed
+- tests/test_screen.py test_an_action_and_a_diff_are_written_as_they_arrive: removed
+- tests/test_screen.py test_a_saved_dialog_is_shown_again: removed
+- tests/test_session_stream.py test_the_answer_is_marked_up_while_it_arrives: removed -> test_session_stream.LiveAnswerTest.test_the_answer_is_shown_as_it_was_written
+- tests/test_session_stream.py test_a_partial_markup_never_loses_text: removed
+- tests/test_session_stream.py ActionTrailTest (2 tests): removed
+- tests/test_session_stream.py DecisionTest (3 tests): removed
+- tests/test_session_stream.py ContinuityTest (2 tests): removed -> test_session_stream.RedactionTest.test_key_material_never_reaches_the_screen
