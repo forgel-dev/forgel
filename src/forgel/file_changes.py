@@ -1,10 +1,11 @@
 """Proposed file changes of one session request.
 
 A request made in a session that would change the project's files does not
-write them: the engine states the intended change as one proposal. The proposal
-names every affected file, whether it is created, modified or deleted, and the
-lines it adds and removes. It waits for the owner's decision, outlives the
-client, is decided once, and is applied exactly as it was shown.
+write them: the engine states each intended change as its own proposal. A
+proposal names the file it changes, whether it is created, modified or deleted,
+and the lines it adds and removes. Every proposal waits for the owner's own
+decision, outlives the client, is decided once, and is applied exactly as it
+was shown; deciding one change never applies another.
 
 Nothing here talks to a model or a client. A proposal is built from the change
 the session agent declared, kept beside the session record, and applied by the
@@ -99,7 +100,7 @@ class FileChange:
 
 @dataclass(frozen=True)
 class Proposal:
-    """A reviewable change set of one session request."""
+    """One reviewable file change of a session request."""
 
     id: str
     session: str
@@ -322,7 +323,7 @@ def plan_changes(
     return files
 
 
-def create_proposal(
+def create_proposals(
     layout: Any,
     session: str,
     request: str,
@@ -330,23 +331,29 @@ def create_proposal(
     changes: Sequence[Any],
     lang: str = "en",
     number: int = 1,
-) -> Proposal | None:
-    """The proposal for one request, or ``None`` when nothing would change."""
+) -> list[Proposal]:
+    """One proposal per file the request would change, in the declared order.
+
+    An empty list means nothing would change. Each proposal carries its own id,
+    so each change of the request is shown and decided on its own.
+    """
 
     name, root = repo_for(layout, repo_id)
     files = plan_changes(root, changes)
-    if not files:
-        return None
-    return Proposal(
-        id=f"p{number}",
-        session=str(session),
-        request=str(request),
-        repo_id=name,
-        status=PENDING,
-        lang=lang,
-        created=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        files=tuple(files),
-    )
+    created = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return [
+        Proposal(
+            id=f"p{number + index}",
+            session=str(session),
+            request=str(request),
+            repo_id=name,
+            status=PENDING,
+            lang=lang,
+            created=created,
+            files=(item,),
+        )
+        for index, item in enumerate(files)
+    ]
 
 
 def refresh_proposal(proposal: Proposal, repo_root: Path) -> Proposal | None:

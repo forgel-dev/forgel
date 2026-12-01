@@ -245,43 +245,51 @@ confirm each of the following from the text above:
 
 ### Required behaviour
 
-**A proposal precedes application.** When a request made in an interactive
-session would change the project's files, the engine states the intended change
-as one proposal before any of it takes effect. The proposal names every file it
-would affect, states for each whether the file is created, modified or deleted,
-and shows the content that would be added and the content that would be
-removed, so that additions and removals are distinguishable. A request that
-only asks a question or reads state produces no proposal and behaves as before.
+**A proposal per change, before application.** When a request made in an
+interactive session would change the project's files, the engine states each
+change as its own proposal before any of it takes effect. A proposal names the
+file it would change, states whether that file is created, modified or deleted,
+and shows the content that would be added and the content that would be removed,
+so that additions and removals are distinguishable. An answer that changes
+several files raises one proposal per file, in the order the answer named them.
+A request that only asks a question or reads state produces no proposal and
+behaves as before.
 
-**Awaiting a decision.** The proposal belongs to the session and to the request
-it came from, and says that it awaits the owner's decision. While it is
+**Awaiting a decision.** Each proposal belongs to the session and to the request
+it came from, and says that it awaits the owner's decision. While a proposal is
 undecided no part of it is applied and the request is not reported as done: the
 session reports the request as awaiting confirmation and keeps its dialogue
-readable. One request produces at most one pending proposal.
+readable.
 
-**The decision.** The owner confirms or rejects the whole proposal from inside
-the same session. The decision reports the outcome for each file of the
-proposal, so the owner sees from that one decision what happened to every file
-it touches. Confirmation applies exactly the files, the additions and the
-removals the proposal showed — no file, no addition and no removal outside it —
-and the request is reported as done only once that change is in effect. A
-rejection applies nothing, leaves the project's files as they were, and is
-reported as a normal outcome of the request rather than as an error. A decision
-is taken once: a second decision on an already decided proposal changes
-nothing, applies nothing twice, and reports the outcome already recorded.
+**The decision.** The owner confirms or rejects each proposal from inside the
+same session, one decision for one change. A decision never applies, discards or
+reports another change of the same request. Confirmation applies exactly the
+file, the additions and the removals that proposal showed — no file, no addition
+and no removal outside it — and reports the outcome for that file. A rejection
+applies nothing, leaves that file as it was, and is reported as a normal outcome
+of the request rather than as an error. A decision is taken once: a second
+decision on an already decided proposal changes nothing, applies nothing twice,
+and reports the outcome already recorded.
+
+**The request's outcome.** When every change of a request is decided, the session
+reports the request as completed together with the outcome of each of its
+changes — which files were applied and which were rejected. A request one of
+whose changes could not be applied is not reported as done.
 
 **An outdated proposal.** A proposal whose intended change no longer matches
-the files is not applied. The owner is told which files changed, nothing of the
-outdated proposal takes effect, and a fresh proposal for the same request is
+the file is not applied. The owner is told which file changed, nothing of the
+outdated proposal takes effect, and a fresh proposal for the same change is
 shown and can be decided in its place.
 
 **A failed application.** If applying a confirmed proposal fails, the session
-stays open, states what failed and what the owner can do next, reports every
-file of the proposal as it actually is, and never reports the request as done.
+stays open, states what failed and what the owner can do next, reports that
+file as it actually is, and never reports the request as done.
 
-**Continuity.** After either decision the session stays open and accepts the
-next message. A proposal that still awaits a decision remains readable and
-decidable after the client restarts and returns to the same conversation.
+**Continuity.** After a decision the session stays open and accepts the next
+message; a message sent while a change still awaits its decision is accepted,
+kept, and answered once the decisions of the request that raised it are taken. A
+proposal that still awaits a decision remains readable and decidable after the
+client restarts and returns to the same conversation.
 
 **The engine owns the change.** A client's confirmation only expresses the
 owner's decision: running the work, applying the change, checking it and
@@ -295,28 +303,30 @@ script produces the outcome it produced before, without a proposal.
 Delivery of this area is judged by reading, and is accepted when a reader can
 confirm each of the following from the text above:
 
-- a request that would change the project's files states one proposal before
-  anything is applied, naming every affected file with its nature and showing
-  the added and the removed content distinguishably;
-- a request raises at most one pending proposal — one proposal names every file
-  it touches with the added and the removed content — and it raises no second
-  proposal while that one is undecided;
-- while a proposal is undecided nothing is applied and the request is not
+- an answer that would change the project's files states one proposal per change
+  before anything is applied, naming the file with its nature and showing the
+  added and the removed content distinguishably;
+- while a proposal is undecided nothing of it is applied and the request is not
   reported as done, and a request that only asks a question or reads state
   produces no proposal;
-- an explicit confirmation applies exactly what the proposal showed and the
-  request is reported as done only then, and one decision covers the whole
-  proposal and reports the outcome of each of its files;
-- a rejection applies nothing, is a normal outcome of the request, and the
-  session continues with the next message;
+- an explicit confirmation applies exactly what its proposal showed and nothing
+  of another change, and a decision on one change never applies or discards
+  another;
+- when every change of a request is decided, the request is reported as
+  completed with the outcome of each of its changes — which files were applied
+  and which were rejected;
+- a rejection applies nothing, leaves that file as it was, is a normal outcome
+  of the request, and the session continues with the next message;
 - a repeated decision changes nothing, applies nothing twice and reports the
   outcome already recorded;
 - an outdated proposal applies nothing and a fresh proposal is shown for the
-  same request;
+  same change;
 - a failed application keeps the session open, states what failed and the next
-  step, reports the files as they actually are and never reports the request as
+  step, reports the file as it actually is and never reports the request as
   done;
-- a pending proposal remains readable and decidable after a client restarts;
+- a pending proposal remains readable and decidable after a client restarts,
+  and a message sent while a decision is outstanding is answered once the
+  decisions of the request that raised it are taken;
 - the engine applies, checks and records the accepted result itself, and a
   scripted command keeps its previous outcome.
 

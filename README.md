@@ -167,8 +167,9 @@ dispatch table.
 `forgel live` keeps one session open and streams its work as ordered JSON
 events: the assistant's answer in pieces while the request runs, every action
 of the agent as it begins and again when it finishes — with what it acted on
-and whether it succeeded — and exactly one terminal outcome per request —
-`completed`, `failed`, `interrupted` or `awaiting_confirmation`. A message is
+and whether it succeeded — and one final outcome per request: `completed`,
+`failed` or `interrupted`, with `awaiting_confirmation` while a change of that
+request still waits for a decision. A message is
 taken exactly as it was sent, with no length limit. A running request can be
 interrupted: its delivered part stays in the stream, marked as interrupted, and
 its outcome is `interrupted`. A message sent while a request runs starts after
@@ -179,18 +180,20 @@ ends as `failed` with the cause and the next step; the session stays open and
 takes the next message. The event contract is in
 [docs/program/commands.md](docs/program/commands.md).
 
-A request that would change the project's files writes nothing by itself. It
-ends with a `proposal` event that names every affected file with its nature and
-the lines it adds and removes, and with an `awaiting_confirmation` outcome. The
-caller answers it on the same stream with
+A request that would change the project's files writes nothing by itself. Each
+change it intends becomes its own `proposal` event, naming the file with its
+nature and the lines it adds and removes, and the request reports
+`awaiting_confirmation`. The caller answers each change on the same stream with
 `{"action": "accept", "proposal": "<id>"}` or
-`{"action": "reject", "proposal": "<id>"}` and reads one `decision` event that
-states the outcome and every file of the proposal as it actually is.
-Confirmation applies exactly what the proposal showed and nothing outside it; a
-rejection applies nothing and is a normal outcome that leaves the session
-usable. A proposal that is still undecided is kept with the session, so a
-restarted caller receives it again and can still decide it. `forgel say` and
-the other scripted commands keep their previous behaviour.
+`{"action": "reject", "proposal": "<id>"}` and reads one `decision` event per
+change that states its outcome and the file as it actually is. Confirmation
+applies exactly what that proposal showed and nothing else; a rejection applies
+nothing and is a normal outcome that leaves the session usable. Once every
+change of a request is decided, its final outcome names what happened to each
+file. A change that is still undecided is kept with the session, so a restarted
+caller receives it again and can still decide it. A message sent while a change
+is undecided is accepted and answered once the decisions are taken. `forgel say`
+and the other scripted commands keep their previous behaviour.
 
 The active project is a durable engine-side session, so the client keeps no
 state between calls. The session key defaults to `local` (the console's chat id

@@ -10,9 +10,10 @@ network, provider credential or Docker is used.
 The scenario exercises, in order: an answer arriving in pieces, a message sent
 while that answer is still arriving, an interruption, a request with a large
 multi-line body, actions reported as they begin and as they end (one of them
-failing), a proposed change accepted, another rejected, the recorded
-conversation read back, a restart with a continuation, and a request that
-fails followed by one that is answered normally.
+failing), one answer whose two file changes are each decided on their own (one
+accepted, one rejected), a further change rejected, the recorded conversation
+read back, a restart with a continuation, and a request that fails followed by
+one that is answered normally.
 
 Every check names what was observed, and its observations are the evidence
 recorded with the project in ``docs/engine-behaviour-audit.md``. The gate is
@@ -409,6 +410,8 @@ def _history(home: Path) -> list[dict[str, Any]]:
             "history",
             "--session",
             "local",
+            "--limit",
+            "200",
             "--json",
             "--home",
             str(home),
@@ -666,66 +669,58 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
             "order",
         )
 
-        # 6. A proposed change is shown, decided once, and only then applied.
+        # 6. Each change of one answer is shown and decided on its own.
         engine.send(CHANGE_REQUEST)
         change_request = engine.request(CHANGE_REQUEST)
-        proposal = engine.proposal(change_request)
-        files = {item["path"]: item for item in proposal["files"]}
+        first = engine.proposal(change_request)
+        second = engine.proposal(change_request)
+        greeting_change = first["files"][0]
+        readme_change = second["files"][0]
         _add(
             checks,
-            "a proposed change appears before it is applied",
-            proposal["status"] == "awaiting_confirmation"
-            and set(files) == {"app/greeting.py", "README.md"}
-            and files["app/greeting.py"]["change"] == "created"
-            and files["README.md"]["change"] == "modified"
-            and files["app/greeting.py"]["added"] == GREETING.splitlines()
-            and "# app" in files["README.md"]["removed"],
-            "app/greeting.py created and README.md modified, each with its "
-            "added and removed lines",
+            "each change of one answer appears before it is applied",
+            first["status"] == "awaiting_confirmation"
+            and second["status"] == "awaiting_confirmation"
+            and greeting_change["path"] == "app/greeting.py"
+            and greeting_change["change"] == "created"
+            and greeting_change["added"] == GREETING.splitlines()
+            and readme_change["path"] == "README.md"
+            and readme_change["change"] == "modified"
+            and "# the app" in readme_change["added"]
+            and "# app" in readme_change["removed"],
+            "one proposal per change, in order: app/greeting.py created and "
+            "README.md modified, each with its added and removed lines",
         )
         _add(
             checks,
-            "nothing changes before the decision is recorded",
+            "nothing changes before the decisions are recorded",
             not (repo / "app/greeting.py").exists()
             and (repo / "README.md").read_text(encoding="utf-8")
             == README_BEFORE,
-            "both files still as they were while the proposal awaited a "
+            "both files still as they were while their changes awaited a "
             "decision",
         )
-        shown = [event for event in engine.log if event["event"] == "proposal"]
+        engine.decide(first["proposal"], accepted=True)
+        accepted = engine.decision(first["proposal"])
         _add(
             checks,
-            "one request raises one pending proposal and no second one",
-            [event["request"] for event in shown] == [change_request]
-            and shown[0]["status"] == "awaiting_confirmation"
-            and len(shown[0]["files"]) == 2,
-            "the session showed one pending proposal for the request, naming "
-            "both files, and no other proposal while it was undecided",
-        )
-        engine.decide(proposal["proposal"], accepted=True)
-        accepted = engine.decision(proposal["proposal"])
-        applied = {
-            item["path"]: item["state"] for item in accepted.get("files", [])
-        }
-        _add(
-            checks,
-            "accepting applies exactly the proposed change",
+            "accepting one change applies only that change",
             accepted["ok"]
             and accepted["decision"] == "accepted"
             and (repo / "app/greeting.py").read_text(encoding="utf-8")
             == GREETING
             and (repo / "README.md").read_text(encoding="utf-8")
-            == README_AFTER
-            and applied
-            == {"app/greeting.py": "applied", "README.md": "applied"},
-            "both proposed files applied and reported as applied",
+            == README_BEFORE
+            and [item["state"] for item in accepted.get("files", [])]
+            == ["applied"],
+            "app/greeting.py applied and README.md left as it was",
         )
         before = (
             (repo / "app/greeting.py").read_text(encoding="utf-8"),
             (repo / "README.md").read_text(encoding="utf-8"),
         )
-        engine.decide(proposal["proposal"], accepted=True)
-        repeated = engine.decision(proposal["proposal"])
+        engine.decide(first["proposal"], accepted=True)
+        repeated = engine.decision(first["proposal"])
         after = (
             (repo / "app/greeting.py").read_text(encoding="utf-8"),
             (repo / "README.md").read_text(encoding="utf-8"),
@@ -740,21 +735,40 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
             f"ok={repeated.get('ok')} and the files are unchanged: "
             f"{before == after}",
         )
+        engine.decide(second["proposal"], accepted=False)
+        rejected_change = engine.decision(second["proposal"])
         _add(
             checks,
-            "one decision reports the outcome of every file of the proposal",
-            len(proposal["files"]) == 2
-            and len(accepted.get("files", [])) == 2
-            and all(item["state"] == "applied" for item in accepted["files"])
+            "rejecting one change leaves its file as it was and says so",
+            rejected_change["ok"]
+            and rejected_change["decision"] == "rejected"
             and [
-                event for event in engine.log if event["event"] == "proposal"
+                item["state"] for item in rejected_change.get("files", [])
             ]
-            == shown,
-            "one decision reported both files as applied, and no second "
-            "proposal was raised",
+            == ["unchanged"]
+            and (repo / "README.md").read_text(encoding="utf-8")
+            == README_BEFORE,
+            "README.md reported unchanged and left as it was, with its "
+            "rejection stated",
+        )
+        change_outcome = engine.outcome(change_request)
+        _add(
+            checks,
+            "the request completes with an outcome naming each change",
+            change_outcome["outcome"] == "completed"
+            and [
+                (item["path"], item["decision"], item["state"])
+                for item in change_outcome.get("changes", [])
+            ]
+            == [
+                ("app/greeting.py", "accepted", "applied"),
+                ("README.md", "rejected", "unchanged"),
+            ],
+            "the request completed naming the accepted and the rejected "
+            "change with the state of each file",
         )
 
-        # 7. A second proposal is rejected and leaves the files as they were.
+        # 7. A further change is rejected and leaves the file as it was.
         engine.send(REJECT_REQUEST)
         reject_request = engine.request(REJECT_REQUEST)
         rejected_proposal = engine.proposal(reject_request)
@@ -763,16 +777,23 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
         rejected_states = {
             item["path"]: item["state"] for item in rejected.get("files", [])
         }
+        rejected_outcome = engine.outcome(reject_request)
         _add(
             checks,
-            "rejecting leaves the file as it was and says so",
+            "a rejected change is absent from the files",
             rejected["ok"]
             and rejected["decision"] == "rejected"
             and rejected_states == {"notes.txt": "unchanged"}
             and (repo / "notes.txt").read_text(encoding="utf-8")
-            == NOTES_BEFORE,
-            "notes.txt reported unchanged and left as it was, with the "
-            "rejection stated",
+            == NOTES_BEFORE
+            and rejected_outcome["outcome"] == "completed"
+            and [
+                (item["path"], item["decision"])
+                for item in rejected_outcome.get("changes", [])
+            ]
+            == [("notes.txt", "rejected")],
+            "notes.txt reported unchanged, left as it was, and named as "
+            "rejected in the request's outcome",
         )
 
         # 8. The recorded conversation is readable and in order.
@@ -799,6 +820,7 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
         )
         first_log = list(engine.log)
         engine.close()
+        first_log = list(engine.log)
 
         # 9. A restart keeps the conversation and continues it.
         engine = Engine(home, project_id)
@@ -877,7 +899,7 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
 
         # 11. One session produced all of it, in the recorded order.
         outcomes = [
-            event["outcome"]
+            f"{event['request']}:{event['outcome']}"
             for event in first_log + engine.log
             if event["event"] == "outcome"
         ]
@@ -886,15 +908,17 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
             "one continuous session exercises the whole set in order",
             outcomes
             == [
-                "completed",
-                "completed",
-                "interrupted",
-                "completed",
-                "awaiting_confirmation",
-                "awaiting_confirmation",
-                "completed",
-                "failed",
-                "completed",
+                "r1:completed",
+                "r2:completed",
+                "r3:interrupted",
+                "r4:completed",
+                "r5:awaiting_confirmation",
+                "r5:completed",
+                "r6:awaiting_confirmation",
+                "r6:completed",
+                "r7:completed",
+                "r8:failed",
+                "r9:completed",
             ],
             "outcomes in order: " + ", ".join(outcomes),
         )

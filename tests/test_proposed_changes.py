@@ -155,29 +155,34 @@ class ProposalTest(_Base):
         )
         request = session.send("add a greeting module")
         events = self._until(session, "outcome", request=request)
-        proposal = self._proposal_events(events)[0]
+        proposals = self._proposal_events(events)
 
-        self.assertEqual(proposal["request"], request)
-        self.assertEqual(proposal["status"], "awaiting_confirmation")
-        self.assertEqual(proposal["files_count"], 2)
-        files = {item["path"]: item for item in proposal["files"]}
-        self.assertEqual(files["app/greeting.py"]["change"], "created")
-        self.assertEqual(files["README.md"]["change"], "modified")
-        self.assertEqual(files["app/greeting.py"]["added"], GREETING.splitlines())
-        self.assertIn("# the app", files["README.md"]["added"])
-        self.assertIn("# app", files["README.md"]["removed"])
+        # Each change of the answer is shown as its own proposal, in order.
+        self.assertEqual(len(proposals), 2)
         self.assertEqual(
-            proposal["added_lines"],
-            sum(item["added_lines"] for item in proposal["files"]),
+            [item["files"][0]["path"] for item in proposals],
+            ["app/greeting.py", "README.md"],
         )
-        self.assertGreater(proposal["added_lines"], 0)
-        self.assertGreater(proposal["removed_lines"], 0)
+        first, second = proposals
+        self.assertEqual(first["request"], request)
+        self.assertEqual(first["status"], "awaiting_confirmation")
+        self.assertEqual(first["files_count"], 1)
+        greeting = first["files"][0]
+        self.assertEqual(greeting["change"], "created")
+        self.assertEqual(greeting["added"], GREETING.splitlines())
+        readme = second["files"][0]
+        self.assertEqual(readme["change"], "modified")
+        self.assertIn("# the app", readme["added"])
+        self.assertIn("# app", readme["removed"])
+        self.assertGreater(readme["removed_lines"], 0)
 
         # Nothing is applied and the request is not done.
         self.assertFalse(self._exists("app/greeting.py"))
         self.assertEqual(self._text("README.md"), README_BEFORE)
         self.assertEqual(events[-1]["outcome"], "awaiting_confirmation")
-        self.assertEqual(events[-1]["proposal"], proposal["proposal"])
+        self.assertEqual(
+            events[-1]["proposals"], [first["proposal"], second["proposal"]]
+        )
         self.assertEqual(list_tasks(self.layout), [])
 
         # The dialogue is still there and the session still reads it.
@@ -188,7 +193,7 @@ class ProposalTest(_Base):
         self.assertTrue(
             any("Adds a greeting module." in item["text"] for item in turns)
         )
-        self.assertEqual(len(session.pending_proposals()), 1)
+        self.assertEqual(len(session.pending_proposals()), 2)
         session.close()
         self._drain(session)
 
@@ -274,30 +279,34 @@ class ProposalTest(_Base):
     def test_confirming_applies_exactly_what_was_shown(self) -> None:
         session = self._open(ScriptedModelClient([_greeting_proposal()]))
         request = session.send("add a greeting module")
-        proposal = self._proposal_events(
+        first, second = self._proposal_events(
             self._until(session, "outcome", request=request)
-        )[0]
+        )
 
-        session.decide(proposal["proposal"], accepted=True)
-        events = self._until(session, "decision", proposal=proposal["proposal"])
-        decision = events[-1]
+        states: dict[str, str] = {}
+        for proposal in (first, second):
+            session.decide(proposal["proposal"], accepted=True)
+            decision = self._until(
+                session, "decision", proposal=proposal["proposal"]
+            )[-1]
+            self.assertTrue(decision["ok"], decision)
+            self.assertEqual(decision["decision"], "accepted")
+            self.assertTrue(decision["text"])
+            states.update(
+                {item["path"]: item["state"] for item in decision["files"]}
+            )
 
-        self.assertTrue(decision["ok"], decision)
-        self.assertEqual(decision["decision"], "accepted")
-        self.assertTrue(decision["text"])
         self.assertEqual(self._text("app/greeting.py"), GREETING)
         self.assertEqual(self._text("README.md"), README_AFTER)
-        # No file outside the proposal was touched.
+        # No file outside the proposals was touched.
         self.assertEqual(self._text("notes.txt"), "notes\n")
-        states = {item["path"]: item["state"] for item in decision["files"]}
         self.assertEqual(
             states, {"app/greeting.py": "applied", "README.md": "applied"}
         )
-        # The engine recorded the accepted result as its own work.
+        # The engine recorded the accepted result of each change as its own work.
         accepted = self._recorded("accepted")
-        self.assertTrue(accepted)
         self.assertEqual(
-            sorted(json.loads(accepted[0]["payload"])["files"]),
+            sorted(json.loads(item["payload"])["files"][0] for item in accepted),
             ["README.md", "app/greeting.py"],
         )
         self.assertEqual(session.pending_proposals(), [])
@@ -307,41 +316,50 @@ class ProposalTest(_Base):
     def test_an_outdated_proposal_applies_nothing_and_a_fresh_one_appears(self) -> None:
         session = self._open(ScriptedModelClient([_greeting_proposal()]))
         request = session.send("add a greeting module")
-        first = self._proposal_events(
+        greeting, readme = self._proposal_events(
             self._until(session, "outcome", request=request)
-        )[0]
+        )
         (self.repo / "README.md").write_text(
             "# app\n\nEdited by hand.\n", encoding="utf-8"
         )
 
-        session.decide(first["proposal"], accepted=True)
-        events = self._until(session, "decision", proposal=first["proposal"])
-        decision = events[-1]
+        session.decide(readme["proposal"], accepted=True)
+        decision = self._until(
+            session, "decision", proposal=readme["proposal"]
+        )[-1]
         self.assertFalse(decision["ok"])
         self.assertEqual(decision["decision"], "superseded")
         self.assertIn("README.md", decision["text"])
-        # Nothing of the outdated proposal was applied.
+        # Nothing of the outdated change was applied, and the other change of
+        # the same request is still waiting for its own decision.
         self.assertFalse(self._exists("app/greeting.py"))
         self.assertEqual(
             self._text("README.md"), "# app\n\nEdited by hand.\n"
         )
-        # A fresh proposal for the same request follows the decision.
         fresh = self._next(session)
         self.assertEqual(fresh["event"], "proposal")
         self.assertEqual(fresh["request"], request)
-        self.assertNotEqual(fresh["proposal"], first["proposal"])
+        self.assertNotEqual(fresh["proposal"], readme["proposal"])
         self.assertEqual(fresh["status"], "awaiting_confirmation")
         self.assertEqual(
-            {item["path"] for item in fresh["files"]},
-            {"app/greeting.py", "README.md"},
+            [item["path"] for item in fresh["files"]], ["README.md"]
         )
 
-        session.decide(fresh["proposal"], accepted=True)
+        session.decide(greeting["proposal"], accepted=True)
         applied = self._until(
-            session, "decision", proposal=fresh["proposal"]
+            session, "decision", proposal=greeting["proposal"]
         )[-1]
         self.assertTrue(applied["ok"], applied)
         self.assertEqual(self._text("app/greeting.py"), GREETING)
+        self.assertEqual(
+            self._text("README.md"), "# app\n\nEdited by hand.\n"
+        )
+
+        session.decide(fresh["proposal"], accepted=True)
+        renewed = self._until(
+            session, "decision", proposal=fresh["proposal"]
+        )[-1]
+        self.assertTrue(renewed["ok"], renewed)
         self.assertEqual(self._text("README.md"), README_AFTER)
         session.close()
         self._drain(session)
@@ -349,21 +367,22 @@ class ProposalTest(_Base):
     def test_a_confirmation_with_nothing_left_to_change_applies_nothing(self) -> None:
         session = self._open(ScriptedModelClient([_greeting_proposal()]))
         request = session.send("add a greeting module")
-        proposal = self._proposal_events(
+        proposals = self._proposal_events(
             self._until(session, "outcome", request=request)
-        )[0]
-        # The same content arrives by hand before the decision is taken.
+        )
+        # The same content arrives by hand before the decisions are taken.
         (self.repo / "app").mkdir()
         (self.repo / "app/greeting.py").write_text(GREETING, encoding="utf-8")
         (self.repo / "README.md").write_text(README_AFTER, encoding="utf-8")
 
-        session.decide(proposal["proposal"], accepted=True)
-        decision = self._until(
-            session, "decision", proposal=proposal["proposal"]
-        )[-1]
-        self.assertFalse(decision["ok"])
-        self.assertEqual(decision["decision"], "superseded")
-        self.assertTrue(decision["text"])
+        for proposal in proposals:
+            session.decide(proposal["proposal"], accepted=True)
+            decision = self._until(
+                session, "decision", proposal=proposal["proposal"]
+            )[-1]
+            self.assertFalse(decision["ok"])
+            self.assertEqual(decision["decision"], "superseded")
+            self.assertTrue(decision["text"])
         self.assertEqual(session.pending_proposals(), [])
         self.assertEqual(self._text("app/greeting.py"), GREETING)
         self.assertEqual(self._text("README.md"), README_AFTER)
@@ -387,7 +406,7 @@ class ProposalTest(_Base):
         self.assertEqual(again["decision"], "accepted")
         self.assertTrue(again["text"])
         self.assertEqual(self._text("app/greeting.py"), GREETING)
-        self.assertEqual(self._text("README.md"), README_AFTER)
+        self.assertEqual(self._text("README.md"), README_BEFORE)
         self.assertEqual(len(self._recorded("accepted")), 1)
         session.close()
         self._drain(session)
@@ -397,27 +416,36 @@ class ProposalTest(_Base):
     def test_a_decision_is_readable_in_the_conversation(self) -> None:
         session = self._open(ScriptedModelClient([_greeting_proposal()]))
         request = session.send("add a greeting module")
-        proposal = self._proposal_events(
+        proposals = self._proposal_events(
             self._until(session, "outcome", request=request)
-        )[0]
-        session.decide(proposal["proposal"], accepted=True)
-        decision = self._until(
-            session, "decision", proposal=proposal["proposal"]
-        )[-1]
+        )
+        decisions = []
+        for proposal in proposals:
+            session.decide(proposal["proposal"], accepted=True)
+            decisions.append(
+                self._until(
+                    session, "decision", proposal=proposal["proposal"]
+                )[-1]
+            )
         turns = conversation(self.ledger, "local", limit=20)
         self.assertEqual(
             [turn["role"] for turn in turns],
-            ["user", "assistant", "assistant"],
+            ["user", "assistant", "assistant", "assistant"],
         )
         self.assertTrue(turns[0]["text"].startswith("add a greeting module"))
-        self.assertEqual(
-            sum(1 for turn in turns if turn["text"] == decision["text"]), 1
-        )
-        self.assertIn("app/greeting.py", decision["text"])
+        for decision in decisions:
+            self.assertEqual(
+                sum(1 for turn in turns if turn["text"] == decision["text"]), 1
+            )
+            self.assertIn(
+                decision["files"][0]["path"], decision["text"]
+            )
 
         # A repeated decision changes nothing, the record included.
-        session.decide(proposal["proposal"], accepted=True)
-        self._until(session, "decision", proposal=proposal["proposal"])
+        session.decide(proposals[0]["proposal"], accepted=True)
+        self._until(
+            session, "decision", proposal=proposals[0]["proposal"]
+        )
         self.assertEqual(
             conversation(self.ledger, "local", limit=20), turns
         )
@@ -429,25 +457,26 @@ class ProposalTest(_Base):
             ScriptedModelClient([_greeting_proposal(), _answer("It is an app.")])
         )
         request = session.send("add a greeting module")
-        proposal = self._proposal_events(
+        proposals = self._proposal_events(
             self._until(session, "outcome", request=request)
-        )[0]
-
-        session.decide(proposal["proposal"], accepted=False)
-        decision = self._until(
-            session, "decision", proposal=proposal["proposal"]
-        )[-1]
-        self.assertTrue(decision["ok"], decision)
-        self.assertEqual(decision["decision"], "rejected")
-        self.assertTrue(decision["text"])
-        self.assertEqual(
-            {item["path"]: item["state"] for item in decision["files"]},
-            {"app/greeting.py": "unchanged", "README.md": "unchanged"},
         )
+
+        for proposal in proposals:
+            session.decide(proposal["proposal"], accepted=False)
+            decision = self._until(
+                session, "decision", proposal=proposal["proposal"]
+            )[-1]
+            self.assertTrue(decision["ok"], decision)
+            self.assertEqual(decision["decision"], "rejected")
+            self.assertTrue(decision["text"])
+            self.assertEqual(
+                {item["path"]: item["state"] for item in decision["files"]},
+                {proposal["files"][0]["path"]: "unchanged"},
+            )
         self.assertFalse(self._exists("app/greeting.py"))
         self.assertEqual(self._text("README.md"), README_BEFORE)
         # A rejection is a normal outcome, recorded as such.
-        self.assertTrue(self._recorded("rejected"))
+        self.assertEqual(len(self._recorded("rejected")), 2)
         self.assertFalse(self._recorded("failed"))
 
         # The session accepts the next message.
@@ -460,27 +489,33 @@ class ProposalTest(_Base):
     def test_a_pending_proposal_survives_a_client_restart(self) -> None:
         first = self._open(ScriptedModelClient([_greeting_proposal()]))
         request = first.send("add a greeting module")
-        proposal = self._proposal_events(
+        proposals = self._proposal_events(
             self._until(first, "outcome", request=request)
-        )[0]
+        )
         first.close()
         self._drain(first)
 
         second = self._open(ScriptedModelClient([_answer("It is an app.")]))
-        restored = self._next(second)
-        self.assertEqual(restored["event"], "proposal")
-        self.assertEqual(restored["proposal"], proposal["proposal"])
-        self.assertEqual(restored["status"], "awaiting_confirmation")
-        files = {item["path"]: item for item in restored["files"]}
+        restored = [self._next(second), self._next(second)]
+        self.assertEqual([item["event"] for item in restored], ["proposal"] * 2)
+        self.assertEqual(
+            [item["proposal"] for item in restored],
+            [item["proposal"] for item in proposals],
+        )
+        for item in restored:
+            self.assertEqual(item["status"], "awaiting_confirmation")
+            self.assertEqual(len(item["files"]), 1)
+        files = {item["files"][0]["path"]: item["files"][0] for item in restored}
         self.assertEqual(set(files), {"app/greeting.py", "README.md"})
         self.assertIn("# the app", files["README.md"]["added"])
         self.assertIn("# app", files["README.md"]["removed"])
 
-        second.decide(proposal["proposal"], accepted=True)
-        decision = self._until(
-            second, "decision", proposal=proposal["proposal"]
-        )[-1]
-        self.assertTrue(decision["ok"], decision)
+        for proposal in proposals:
+            second.decide(proposal["proposal"], accepted=True)
+            decision = self._until(
+                second, "decision", proposal=proposal["proposal"]
+            )[-1]
+            self.assertTrue(decision["ok"], decision)
         self.assertEqual(self._text("app/greeting.py"), GREETING)
         self.assertEqual(self._text("README.md"), README_AFTER)
 
@@ -493,6 +528,70 @@ class ProposalTest(_Base):
         )
         second.close()
         self._drain(second)
+
+    # ----------------------------------------- one answer, several changes
+
+    def test_each_change_of_one_answer_is_decided_on_its_own(self) -> None:
+        session = self._open(ScriptedModelClient([_greeting_proposal()]))
+        request = session.send("add a greeting module")
+        greeting, readme = self._proposal_events(
+            self._until(session, "outcome", request=request)
+        )
+
+        session.decide(greeting["proposal"], accepted=True)
+        accepted = self._until(
+            session, "decision", proposal=greeting["proposal"]
+        )[-1]
+        self.assertTrue(accepted["ok"], accepted)
+        self.assertEqual(self._text("app/greeting.py"), GREETING)
+        self.assertEqual(self._text("README.md"), README_BEFORE)
+
+        session.decide(readme["proposal"], accepted=False)
+        rejected = self._until(
+            session, "decision", proposal=readme["proposal"]
+        )[-1]
+        self.assertTrue(rejected["ok"], rejected)
+        self.assertEqual(rejected["decision"], "rejected")
+        self.assertEqual(self._text("README.md"), README_BEFORE)
+
+        outcome = self._until(session, "outcome", request=request)[-1]
+        self.assertEqual(outcome["outcome"], "completed")
+        self.assertEqual(
+            [
+                (item["path"], item["decision"], item["state"])
+                for item in outcome["changes"]
+            ],
+            [
+                ("app/greeting.py", "accepted", "applied"),
+                ("README.md", "rejected", "unchanged"),
+            ],
+        )
+        session.close()
+        self._drain(session)
+
+    def test_a_message_sent_while_a_change_is_undecided_runs_after_it(self) -> None:
+        session = self._open(
+            ScriptedModelClient([_greeting_proposal(), _answer("It is an app.")])
+        )
+        request = session.send("add a greeting module")
+        greeting, readme = self._proposal_events(
+            self._until(session, "outcome", request=request)
+        )
+
+        # The message is accepted while the change is undecided, and kept.
+        second = session.send("what is this?")
+        session.decide(greeting["proposal"], accepted=True)
+        self._until(session, "decision", proposal=greeting["proposal"])
+        session.decide(readme["proposal"], accepted=False)
+        self._until(session, "decision", proposal=readme["proposal"])
+
+        # Only then is it answered, and both changes are in effect.
+        outcome = self._until(session, "outcome", request=second)[-1]
+        self.assertEqual(outcome["outcome"], "completed")
+        self.assertEqual(self._text("app/greeting.py"), GREETING)
+        self.assertEqual(self._text("README.md"), README_BEFORE)
+        session.close()
+        self._drain(session)
 
     # -------------------------------------------------------- failed applying
 
@@ -515,31 +614,46 @@ class ProposalTest(_Base):
             )
         )
         request = session.send("change the notes")
-        proposal = self._proposal_events(
+        proposals = self._proposal_events(
             self._until(session, "outcome", request=request)
-        )[0]
-        self.assertEqual(proposal["files_count"], 2)
+        )
+        self.assertEqual(
+            [item["files"][0]["path"] for item in proposals],
+            ["notes.txt", "README.md/inner.txt"],
+        )
 
-        session.decide(proposal["proposal"], accepted=True)
-        events = self._until(session, "decision", proposal=proposal["proposal"])
-        decision = events[-1]
+        session.decide(proposals[0]["proposal"], accepted=True)
+        applied = self._until(
+            session, "decision", proposal=proposals[0]["proposal"]
+        )[-1]
+        self.assertTrue(applied["ok"], applied)
+        self.assertEqual(self._text("notes.txt"), "notes changed\n")
+
+        session.decide(proposals[1]["proposal"], accepted=True)
+        decision = self._until(
+            session, "decision", proposal=proposals[1]["proposal"]
+        )[-1]
         self.assertFalse(decision["ok"], decision)
         self.assertEqual(decision["decision"], "accepted")
         self.assertIn("README.md/inner.txt", decision["text"])
         self.assertIn("send the request again", decision["text"])
-        self.assertNotIn(
-            "completed",
+        self.assertEqual(decision["files"][0]["state"], "missing")
+        self.assertTrue(self._recorded("failed"))
+
+        # The request completes as failed, naming what happened to each change.
+        outcome = self._until(session, "outcome", request=request)[-1]
+        self.assertEqual(outcome["outcome"], "failed")
+        self.assertIn("README.md/inner.txt", outcome.get("reason", ""))
+        self.assertEqual(
             [
-                item["outcome"]
-                for item in events
-                if item["event"] == "outcome"
+                (item["path"], item["decision"])
+                for item in outcome["changes"]
+            ],
+            [
+                ("notes.txt", "accepted"),
+                ("README.md/inner.txt", "failed"),
             ],
         )
-        states = {item["path"]: item["state"] for item in decision["files"]}
-        self.assertEqual(states["notes.txt"], "applied")
-        self.assertEqual(states["README.md/inner.txt"], "missing")
-        self.assertEqual(self._text("notes.txt"), "notes changed\n")
-        self.assertTrue(self._recorded("failed"))
 
         # The session stays open for the next message.
         second = session.send("what is this?")
@@ -605,13 +719,14 @@ class ScriptedCommandTest(_Base):
 
 
 class LiveCommandTest(_Base):
-    def test_the_caller_confirms_a_proposal_in_the_stream(self) -> None:
+    def test_the_caller_decides_each_change_in_the_stream(self) -> None:
         (self.home / "model-script.json").write_text(
             json.dumps({"responses": [_greeting_proposal()]}), encoding="utf-8"
         )
         stdin = (
             '{"action": "send", "text": "add a greeting module"}\n'
             '{"action": "accept", "proposal": "p1"}\n'
+            '{"action": "reject", "proposal": "p2"}\n'
         )
         out = io.StringIO()
         environment = {
@@ -638,14 +753,30 @@ class LiveCommandTest(_Base):
             if line.strip()
         ]
         kinds = [item["event"] for item in events]
-        self.assertIn("proposal", kinds)
-        self.assertIn("decision", kinds)
+        self.assertEqual(kinds.count("proposal"), 2)
+        self.assertEqual(kinds.count("decision"), 2)
         self.assertLess(kinds.index("proposal"), kinds.index("decision"))
-        decision = next(item for item in events if item["event"] == "decision")
-        self.assertTrue(decision["ok"], decision)
-        self.assertEqual(decision["decision"], "accepted")
+        decisions = {
+            item["proposal"]: item
+            for item in events
+            if item["event"] == "decision"
+        }
+        self.assertTrue(decisions["p1"]["ok"], decisions["p1"])
+        self.assertEqual(decisions["p1"]["decision"], "accepted")
+        self.assertTrue(decisions["p2"]["ok"], decisions["p2"])
+        self.assertEqual(decisions["p2"]["decision"], "rejected")
         self.assertEqual(self._text("app/greeting.py"), GREETING)
-        self.assertEqual(self._text("README.md"), README_AFTER)
+        self.assertEqual(self._text("README.md"), README_BEFORE)
+        done = [
+            item
+            for item in events
+            if item["event"] == "outcome" and item.get("changes")
+        ][-1]
+        self.assertEqual(done["outcome"], "completed")
+        self.assertEqual(
+            [(item["path"], item["decision"]) for item in done["changes"]],
+            [("app/greeting.py", "accepted"), ("README.md", "rejected")],
+        )
 
 
 if __name__ == "__main__":

@@ -9,36 +9,39 @@ A caller sends a message and reads events while that request runs:
   is what it acts on, ``step`` names the step, and ``state`` is ``running``
   when it begins and ``completed`` or ``failed`` when it finishes; ``detail``
   carries the reason when it failed;
-- ``proposal`` — the file changes the request intends to make, as one
-  reviewable proposal: every affected file with its nature and the lines it
-  adds and removes, and the fact that it awaits the owner's decision;
-- ``decision`` — the outcome of a decision: ``decision`` is what was decided,
+- ``proposal`` — one file change the request intends to make: the file it
+  touches with its nature and the lines it adds and removes, and the fact that
+  it awaits the owner's decision. A request that changes several files raises
+  one proposal per file, in the order the answer declared them;
+- ``decision`` — the outcome of one decision: ``decision`` is what was decided,
   ``ok`` says whether it took effect, ``text`` states the outcome for the owner
-  and ``files`` reports every file of the proposal as it actually is;
-- ``outcome`` — the single terminal event of the request: ``completed``,
-  ``failed``, ``interrupted`` or ``awaiting_confirmation``, which says the
-  request produced a proposal that is not decided and therefore not done.
+  and ``files`` reports the file of the proposal as it actually is;
+- ``outcome`` — the request's own event: ``awaiting_confirmation`` while one of
+  its changes still awaits a decision, then ``completed`` or ``failed`` once
+  every change of it is decided, naming each change's decision and state, or
+  ``failed`` or ``interrupted`` for a request with no change to decide.
 
 Text pieces and steps share one stream, so their order matches the order in
-which the work happened, and the outcome is the last event of its request.
-Text is released one piece at a time and the request waits for the caller to
-read a piece before producing the next, so a caller can interrupt an answer
-while it is still arriving. Only the caller that opened the session reads its
-stream. A message sent while a request runs is accepted into the same session
-and starts after the running request's outcome; interrupting stops the running
-request and keeps the work it already produced. The session survives
-completion, failure and interruption: the dialogue it already has stays the
-context of the next request, and the conversation record keeps each answer —
-marked interrupted when only part of it was delivered — the steps it took and
-the outcomes of the decisions taken in it.
+which the work happened. Text is released one piece at a time and the request
+waits for the caller to read a piece before producing the next, so a caller can
+interrupt an answer while it is still arriving. Only the caller that opened the
+session reads its stream. A message sent while a request runs is accepted into
+the same session and starts after the running request's outcome; a message sent
+while a change decision is outstanding is held and starts once that decision is
+settled. Interrupting stops the running request and keeps the work it already
+produced. The session survives completion, failure and interruption: the
+dialogue it already has stays the context of the next request, and the
+conversation record keeps each answer — marked interrupted when only part of it
+was delivered — the steps it took and the outcomes of the decisions taken in
+it.
 
 A request that would change the project's files writes nothing by itself. The
-engine states it as a proposal, the caller confirms or rejects the whole
-proposal with :meth:`LiveSession.decide`, and only a confirmation applies
-exactly what the proposal showed. The pending proposal is kept with the session
-record, so a caller that restarts receives it again and can still decide it; a
-proposal that was already decided reports its recorded outcome instead of
-changing anything a second time.
+engine states each change as its own proposal, the caller confirms or rejects
+each proposal with :meth:`LiveSession.decide`, and only a confirmation applies
+exactly what that proposal showed. Pending proposals are kept with the session
+record, so a caller that restarts receives them again and can still decide
+them; a proposal that was already decided reports its recorded outcome instead
+of changing anything a second time.
 """
 
 from __future__ import annotations
@@ -60,7 +63,7 @@ from .file_changes import (
     ChangeError,
     Proposal,
     apply_proposal,
-    create_proposal,
+    create_proposals,
     describe,
     load_proposals,
     refresh_proposal,
@@ -160,6 +163,19 @@ class LiveSession:
         self._proposals: dict[str, Proposal] = {
             item.id: item for item in recorded
         }
+        # The changes of each request still awaiting a decision, by proposal id
+        # in the order the answer declared them. A request completes once all
+        # of them are decided. Restored for a session that reopens with a
+        # pending change.
+        self._changes: dict[str, list[str]] = {}
+        for item in sorted(
+            (item for item in recorded if item.pending), key=lambda it: _number(it.id)
+        ):
+            self._changes.setdefault(item.request, []).append(item.id)
+        # Messages accepted while a change decision is outstanding run after it.
+        self._held: list[_Request] = []
+        # The text of each decision taken, so a failed change can state its cause.
+        self._notes: dict[str, str] = {}
         self._closed = False
         self._worker: threading.Thread | None = None
 
@@ -301,20 +317,45 @@ class LiveSession:
                     if item is None:
                         return
                     if isinstance(item, _Decision):
+                        proposal = self._proposals.get(item.proposal)
                         self._decide(ledger, item)
+                        if proposal is not None:
+                            self._settle_request(proposal.request)
+                        self._resume(ledger, router)
                         continue
-                    with self._lock:
-                        self._current = item
-                    try:
-                        self._run(router, item)
-                    finally:
-                        with self._lock:
-                            self._current = None
+                    if self._awaiting_decision():
+                        # The message is accepted and kept; it runs once the
+                        # change decision raised before it is settled.
+                        self._held.append(item)
+                        continue
+                    self._carry(router, item)
             finally:
                 ledger.close()
         finally:
             # The stream ends with the worker, after every queued request.
             self._events.put(None)
+
+    def _awaiting_decision(self) -> bool:
+        """Whether any change of this session still awaits a decision."""
+
+        return any(item.pending for item in self._proposals.values())
+
+    def _carry(self, router: CommandRouter, item: _Request) -> None:
+        """Run one accepted message as the session's current request."""
+
+        with self._lock:
+            self._current = item
+        try:
+            self._run(router, item)
+        finally:
+            with self._lock:
+                self._current = None
+
+    def _resume(self, ledger: Ledger, router: CommandRouter) -> None:
+        """Run the messages held behind a decision, in submission order."""
+
+        while self._held and not self._awaiting_decision():
+            self._carry(router, self._held.pop(0))
 
     def _make_agent(self, ledger: Ledger) -> ProjectAgent | None:
         client = self._client
@@ -373,12 +414,17 @@ class LiveSession:
                 agent.should_stop = None
 
     def _propose(self, request: _Request, outcome: Any) -> None:
-        """State the request's file changes, or answer when nothing changes."""
+        """State each file change of the request, or answer when nothing changes.
+
+        The answer is delivered first, so an interrupted answer never leaves a
+        change standing that was never shown in full. Each file change then
+        becomes its own proposal and is shown in the order the answer named it.
+        """
 
         changes = list(outcome.payload.get("changes") or [])
         repo = str(outcome.payload.get("repo") or "")
         try:
-            proposal = create_proposal(
+            proposals = create_proposals(
                 self.layout,
                 self.session,
                 request.id,
@@ -390,7 +436,7 @@ class LiveSession:
         except ChangeError as exc:
             self._fail(request, str(exc))
             return
-        if proposal is None:
+        if not proposals:
             complete = self._answer(request, outcome.text)
             self._finish(
                 request,
@@ -398,20 +444,30 @@ class LiveSession:
                 kind=outcome.kind,
             )
             return
-        self._proposal_counter += 1
-        self._proposals[proposal.id] = proposal
-        try:
-            self._save()
-        except OSError as exc:
-            self._proposals.pop(proposal.id, None)
-            self._proposal_counter -= 1
-            self._fail(request, str(exc))
-            return
         if not self._answer(request, outcome.text):
             self._finish(request, INTERRUPTED)
             return
-        self._events.put(self._proposal_event(proposal))
-        self._finish(request, AWAITING, proposal=proposal.id)
+        for proposal in proposals:
+            self._proposals[proposal.id] = proposal
+        self._proposal_counter += len(proposals)
+        self._changes[request.id] = [item.id for item in proposals]
+        try:
+            self._save()
+        except OSError as exc:
+            for proposal in proposals:
+                self._proposals.pop(proposal.id, None)
+            self._proposal_counter -= len(proposals)
+            self._changes.pop(request.id, None)
+            self._fail(request, str(exc))
+            return
+        for proposal in proposals:
+            self._events.put(self._proposal_event(proposal))
+        self._finish(
+            request,
+            AWAITING,
+            proposal=proposals[0].id,
+            proposals=[item.id for item in proposals],
+        )
 
     def _answer(self, request: _Request, text: str, record: bool = True) -> bool:
         """Release an answer piece by piece; true when all of it was delivered."""
@@ -636,6 +692,11 @@ class LiveSession:
             files=fresh.files,
         )
         self._proposals[renewed.id] = renewed
+        ids = self._changes.get(proposal.request)
+        if ids:
+            self._changes[proposal.request] = [
+                renewed.id if item == proposal.id else item for item in ids
+            ]
         self._settle(superseded)
         self._record(ledger, proposal, "superseded", text)
         self._events.put(
@@ -663,6 +724,7 @@ class LiveSession:
     ) -> None:
         """Record the accepted result as the engine's own work."""
 
+        self._notes[proposal.id] = text
         append_history(
             self.layout, "assistant", text, self.actor, session=self._store
         )
@@ -686,6 +748,57 @@ class LiveSession:
             )
         except Exception:  # noqa: BLE001 - the artifact is the record
             pass
+
+    def _settle_request(self, request: str) -> None:
+        """Report the request's completion once every change of it is decided."""
+
+        ids = self._changes.get(request)
+        if not ids:
+            return
+        known = [self._proposals.get(item) for item in ids]
+        if any(item is None or item.pending for item in known):
+            return
+        settled = [item for item in known if item is not None]
+        del self._changes[request]
+        changes = [
+            {
+                "proposal": item.id,
+                "path": item.paths[0] if item.paths else "",
+                "decision": item.status,
+                "state": self._change_state(item),
+            }
+            for item in settled
+        ]
+        failed = next(
+            (
+                self._notes.get(item.id, "")
+                for item in settled
+                if item.status == PROPOSAL_FAILED
+            ),
+            "",
+        )
+        event: dict[str, Any] = {
+            "event": OUTCOME,
+            "request": request,
+            "outcome": FAILED if failed else COMPLETED,
+            "kind": "file_changes",
+            "changes": changes,
+            "text": _changes_report(settled),
+        }
+        if failed:
+            event["reason"] = failed
+        self._events.put(event)
+
+    def _change_state(self, proposal: Proposal) -> str:
+        """What the file of a decided proposal actually is now."""
+
+        if proposal.status in (REJECTED, SUPERSEDED):
+            return "unchanged"
+        try:
+            files = describe(self.layout, proposal)
+        except Exception:  # noqa: BLE001 - the state is the report
+            return "unknown"
+        return files[0]["state"] if files else "unknown"
 
     def _save(self) -> None:
         save_proposals(
@@ -762,6 +875,7 @@ class LiveSession:
         reason: str = "",
         kind: str = "",
         proposal: str = "",
+        proposals: list[str] | None = None,
     ) -> None:
         event: dict[str, Any] = {
             "event": OUTCOME,
@@ -774,6 +888,8 @@ class LiveSession:
             event["reason"] = reason
         if proposal:
             event["proposal"] = proposal
+        if proposals:
+            event["proposals"] = list(proposals)
         self._events.put(event)
 
     @staticmethod
@@ -798,6 +914,16 @@ def _state_text(files: list[dict[str, Any]]) -> str:
     return "; ".join(
         f"{item['path']}: {item['state']}" for item in files
     ) or "unknown"
+
+
+def _changes_report(proposals: list[Proposal]) -> str:
+    """What happened to each change of one request, in the order they were shown."""
+
+    return ", ".join(
+        f"{item.paths[0]}: {_t(item.lang, f'proposal_status_{item.status}')}"
+        for item in proposals
+        if item.paths
+    )
 
 
 def open_session(
