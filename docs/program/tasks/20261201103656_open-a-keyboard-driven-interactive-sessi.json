@@ -1,0 +1,103 @@
+{
+  "id": "20261201103656_open-a-keyboard-driven-interactive-sessi",
+  "title": "Open a keyboard-driven interactive session",
+  "spec": "docs/program/specs/20261201103656_open-a-keyboard-driven-interactive-sessi.md",
+  "summary": "Starting the client with no arguments opens a full-screen session instead of a single prompt: a composer that handles arrows, cursor movement, line editing, input history, multiline and pasted text with no length limit, a transcript region that scrolls independently, a region where the current answer appears, and a status line showing what the session is doing. The composer stays usable while an answer is arriving.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Opening one session and its separate areas",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Typing with a real keyboard, history and large pasted messages",
+      "requirements": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Scrolling the transcript and typing while the agent works",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Reading the session without a terminal and keeping scripted use",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201100841_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [
+    {
+      "name": "Terminal window on Linux and macOS",
+      "interface": "Use the client process's controlling terminal: write the composer, transcript, answer and status regions to stdout; put stdin into cbreak/raw mode with the platform terminal API (Python standard library termios/tty or curses), read single keys, and restore the original terminal state on every exit. When stdin/stdout is not a TTY, write the same session as plain text and read line-oriented input from stdin. Tests exercise the terminal path through a PTY such as pty.openpty() and the non-TTY path through pipes/StringIO.",
+      "docs": "Task specification 'Open a keyboard-driven interactive session'; Python standard library termios, tty, pty and curses interfaces.",
+      "mode": "direct",
+      "evidence": "The repository instructions establish a Linux/macOS client process, and the specified interface is the terminal it was started in, with an explicit stdin/stdout text fallback when not attached to a terminal. The terminal is the process's own local interface; a PTY is available as a deterministic test fixture and no external package or service is required.",
+      "stub": ""
+    },
+    {
+      "name": "Forgel engine's parameterized command surface",
+      "interface": "Invoke the locally available Forgel engine through the operation names and parameter schema published in docs/engine-contract.md: pass the composed message as the operation payload and render the returned answer. The client does not import engine internals and does not call a model. Tests use a fake engine executable on PATH implementing the same operation contract and returning canned answers.",
+      "docs": "docs/engine-contract.md",
+      "mode": "direct",
+      "evidence": "The dependency manifest identifies docs/engine-contract.md as the engine's parameterized command-surface contract. The project also includes the main application repository that supplies the Forgel engine, and the project runtime is the local Forgel application referenced by FORGEL.md (src/forgel/runtime_model.py). The contract is therefore callable locally without guessing or depending on engine internals.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T10:36:56+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: task Show the agent's actions and their results in the session: The stop is caused by the specification itself: it declares the agent's work reporting as an external dependency with no retrievable contract and no usable stand-in, so the task is written as unbuildable and unverifiable before any code was attempted. The work-reporting capability is part of this project's own product and is surfaced to the client at runtime, so the block comes from how the requirement was written, not from a missing tool, environment or limit. Repeating or reworking the same attempt cannot change that; the requirements must be rewritten so the client's own observable behavior is the whole requirement.; the release requirements review found defects: task 4 [defect]: The specification delivers nothing: 'Outcome: The owner decides this task's scope before it can be implemented', 'Scope: - none', 'Requirements: - none', 'Acceptance: - none', 'User experience: —', and 'Constraints: - Blocked on a product decision'. It is written as unbuildable because 'external dependencies have no reliable documentation or source and cannot be stubbed: Claude Code'. That premise contradicts the plan itself: the action items with target, result and outcome are delivered inside this project by task 0 ('Each action the agent performs while working on the request is reported as its own item naming what the action was taken on, the result it produced and whether it succeeded'), so the client side has a usable upstream contract ordered before it. A task with no requirement and no acceptance cannot be judged by any gate.; task 4 [open_question]: 'external dependencies have no reliable documentation or source and cannot be stubbed: Claude Code' is a research/dependency fact, not a product decision, it offers no concrete options for the owner to choose between, and the writer is required to resolve it (the engine's action events are already specified by task 0) instead of asking the owner.; task 4 [coverage]: D-011 ('отображение tool calls и действий') and the request goal 'Tool calls and actions are visible in the session in the order they occur, with their target and result' have no delivering task: task 4 is the only task whose surface is agent actions, and it carries no requirement, no acceptance criterion and no evidence, so a plan in which task 4 is blocked leaves the owner's named capability undelivered while the rest of the set stays internally consistent.; task -1 [completeness]: The set is handed over in a state it cannot start from: one of its eight tasks is blocked with empty scope, requirements and acceptance, and the plan notes still place '5) client shows each agent action with target and result in order' between task 3 and task 5. Task 5 (diff confirmation inside the session) and task 6 (e2e gate must turn red on 'action reporting' regressions) both assume the action display exists, so the promised end-to-end coverage of action reporting has no behavior to regress.",
+    "blocked_by": "decision"
+  }
+}

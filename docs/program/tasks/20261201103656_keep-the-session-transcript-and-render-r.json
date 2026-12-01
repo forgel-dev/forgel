@@ -1,0 +1,128 @@
+{
+  "id": "20261201103656_keep-the-session-transcript-and-render-r",
+  "title": "Keep the session transcript and render replies as formatted markdown",
+  "spec": "docs/program/specs/20261201103656_keep-the-session-transcript-and-render-r.md",
+  "summary": "The session opens with the earlier conversation of the same session so the owner can continue in context, keeps the new turns as it runs, and renders each reply as formatted markdown with highlighted code as it arrives rather than printing raw characters. Text typed while an answer is still arriving is kept and handled after it, and an interrupted reply stays in the transcript marked as interrupted.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Conversation opened in context and kept across restarts",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Interrupted replies and input waiting behind an answer",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Markdown constructs and code presentation",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Fidelity and safe degradation of the presented reply",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Formatted presentation while the reply is still arriving",
+      "requirements": [
+        12,
+        13,
+        14
+      ],
+      "acceptance": [
+        12,
+        13,
+        14
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201100841_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [
+    {
+      "name": "Agent reply stream for one request",
+      "interface": "The client opens one request against the harness engine that runs locally in this environment and consumes the reply stream it returns: reply text as it is produced, the end of that reply, and whether the reply completed or was interrupted. The transcript appends each text chunk to the current reply, closes it on the end event, and marks it as interrupted when the stream reports an interrupted outcome instead of completed.",
+      "docs": "docs/engine-contract.md",
+      "mode": "direct",
+      "evidence": "code:docs/engine-contract.md is the declared contract for this dependency: it defines the reply stream of a single request (reply text delivered incrementally, the end-of-reply signal, and the completed/interrupted outcome of that reply). The engine is the harness the client is attached to in this environment, not a remote provider, so the stream is exercised through the same interface in code and in tests.",
+      "stub": ""
+    },
+    {
+      "name": "Session context of the running harness",
+      "interface": "The client addresses the active session when it sends a message and does not resend the conversation history itself; the harness holds the conversation context, so a message sent after the client restarts continues the same session conversation. The transcript is reconstructed from what the session already contains plus the turns of the current run.",
+      "docs": "docs/engine-contract.md",
+      "mode": "direct",
+      "evidence": "code:docs/engine-contract.md states that the harness keeps the conversation context of the active session and that a request on an existing session continues that conversation rather than starting a new one. This is the running harness in this environment, so it is available directly.",
+      "stub": ""
+    },
+    {
+      "name": "Markdown reply text (base specification plus the widely used table extension)",
+      "interface": "Agent replies are markdown text. The renderer turns markdown into terminal-ready styled lines: fenced code blocks (with deterministic syntax highlighting), ATX headings, block quotes, unordered and ordered lists, emphasis (bold/italic), inline code, horizontal rules and pipe tables. render() is a pure function of its input, so it can be re-run on the partial text after every streamed chunk and produce a stable, progressively growing rendering.",
+      "docs": "https://spec.commonmark.org/ (base specification: paragraphs, ATX headings, fenced code blocks, block quotes, lists, emphasis, inline code, thematic breaks); https://github.github.com/gfm/ (GitHub Flavored Markdown, table extension and strikethrough)",
+      "mode": "stub",
+      "evidence": "The dependency is documented by the two specifications themselves: the CommonMark specification at https://spec.commonmark.org/ defines the block and inline syntax the replies use, and the GitHub Flavored Markdown specification at https://github.github.com/gfm/ defines the table extension (header row, alignment delimiter row, body rows) that the replies use. No local markdown package or vendored parser is declared for this dependency, so the deterministic implementation below is written directly from those two specifications.",
+      "stub": "\"\"\"Deterministic markdown -> styled terminal lines (CommonMark subset + GFM tables).\n\nrender(markdown) -> list[str] is pure: the same input always yields the same\nlines, so it can be called on the partial text after every streamed chunk.\n\"\"\"\n\nimport re\n\nRESET = \"\\x1b[0m\"\nBOLD = \"\\x1b[1m\"\nITALIC = \"\\x1b[3m\"\nDIM = \"\\x1b[2m\"\nHEADING = \"\\x1b[1;34m\"\nCODE = \"\\x1b[36m\"\nQUOTE = \"\\x1b[2;3m\"\nKW = \"\\x1b[35m\"\nSTR = \"\\x1b[32m\"\nNUM = \"\\x1b[33m\"\nCOMMENT = \"\\x1b[2;37m\"\n\nFENCE_RE = re.compile(r\"^\\s*(`{3,}|~{3,})\\s*(\\S*)\\s*$\")\nFENCE_END_RE = re.compile(r\"^\\s*(`{3,}|~{3,})\\s*$\")\nHEADING_RE = re.compile(r\"^(#{1,6})\\s+(.*?)\\s*#*\\s*$\")\nITEM_RE = re.compile(r\"^(\\s*)([-*+]|\\d{1,9}[.)])\\s+(.*)$\")\nRULE_RE = re.compile(r\"^\\s*((-\\s*){3,}|(\\*\\s*){3,}|(_\\s*){3,})$\")\nTABLE_DELIM_RE = re.compile(r\"^\\s*\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*$\")\nINLINE_CODE_RE = re.compile(r\"(`+)(.+?)\\1\")\nANSI_RE = re.compile(r\"\\x1b\\[[0-9;]*m\")\n\nKEYWORDS = {\n    \"python\": set(\"def class return if elif else for while in not and or import from as with try except finally raise yield lambda None True False pass break continue async await global nonlocal\".split()),\n    \"javascript\": set(\"const let var function return if else for while class import export from new await async try catch finally throw typeof this\".split()),\n    \"typescript\": set(\"const let var function return if else for while class interface type import export from new await async try catch finally throw this\".split()),\n    \"go\": set(\"func var const type struct interface return if else for range go defer chan map package import select switch case default\".split()),\n    \"rust\": set(\"fn let mut pub struct enum impl trait use mod match if else for while loop return self Self where async await\".split()),\n    \"bash\": set(\"if then else fi for do done while case esac function export local return echo cd\".split()),\n    \"sh\": set(\"if then else fi for do done while case esac function export local return echo cd\".split()),\n}\n\nTOKEN_RE = re.compile(\n    r\"(?P<comment>#[^\\n]*|//[^\\n]*)\"\n    r\"|(?P<string>\\\"(?:[^\\\"\\\\\\n]|\\\\.)*\\\"|'(?:[^'\\\\\\n]|\\\\.)*')\"\n    r\"|(?P<number>\\b\\d+(?:\\.\\d+)?\\b)\"\n    r\"|(?P<word>[A-Za-z_][A-Za-z0-9_]*)\"\n)\n\n\ndef visible_len(text):\n    return len(ANSI_RE.sub(\"\", text))\n\n\ndef _emphasis(text):\n    text = re.sub(r\"\\*\\*(?=\\S)(.+?)(?<=\\S)\\*\\*\", lambda m: BOLD + m.group(1) + RESET, text)\n    text = re.sub(r\"__(?=\\S)(.+?)(?<=\\S)__\", lambda m: BOLD + m.group(1) + RESET, text)\n    text = re.sub(r\"(?<![\\w*])\\*(?=\\S)(.+?)(?<=\\S)\\*(?![\\w*])\", lambda m: ITALIC + m.group(1) + RESET, text)\n    text = re.sub(r\"(?<![\\w_])_(?=\\S)(.+?)(?<=\\S)_(?![\\w_])\", lambda m: ITALIC + m.group(1) + RESET, text)\n    text = re.sub(r\"~~(?=\\S)(.+?)(?<=\\S)~~\", lambda m: DIM + m.group(1) + RESET, text)\n    return text\n\n\ndef inline(text):\n    out, pos = [], 0\n    for m in INLINE_CODE_RE.finditer(text):\n        out.append(_emphasis(text[pos:m.start()]))\n        out.append(CODE + m.group(2).strip() + RESET)\n        pos = m.end()\n    out.append(_emphasis(text[pos:]))\n    return \"\".join(out)\n\n\ndef highlight_line(line, lang):\n    words = KEYWORDS.get(lang, set())\n    out, pos = [], 0\n    for m in TOKEN_RE.finditer(line):\n        out.append(line[pos:m.start()])\n        tok = m.group(0)\n        if m.lastgroup == \"comment\":\n            out.append(COMMENT + tok + RESET)\n        elif m.lastgroup == \"string\":\n            out.append(STR + tok + RESET)\n        elif m.lastgroup == \"number\":\n            out.append(NUM + tok + RESET)\n        elif tok in words:\n            out.append(KW + tok + RESET)\n        else:\n            out.append(tok)\n        pos = m.end()\n    out.append(line[pos:])\n    return \"\".join(out)\n\n\ndef highlight_block(lines, lang):\n    if not lines:\n        return [DIM + \"  \" + RESET]\n    if lang not in KEYWORDS:\n        return [DIM + \"  \" + line + RESET for line in lines]\n    return [\"  \" + highlight_line(line, lang) for line in lines]\n\n\ndef _split_row(row):\n    row = row.strip()\n    if row.startswith(\"|\"):\n        row = row[1:]\n    if row.endswith(\"|\"):\n        row = row[:-1]\n    return [cell.strip() for cell in row.split(\"|\")]\n\n\ndef _alignments(delim):\n    out = []\n    for cell in _split_row(delim):\n        left, right = cell.startswith(\":\"), cell.endswith(\":\")\n        out.append(\"center\" if left and right else \"right\" if right else \"left\")\n    return out\n\n\ndef _pad(styled, width, align):\n    pad = max(0, width - visible_len(styled))\n    if align == \"right\":\n        return \" \" * pad + styled\n    if align == \"center\":\n        left = pad // 2\n        return \" \" * left + styled + \" \" * (pad - left)\n    return styled + \" \" * pad\n\n\ndef render_table(header, aligns, rows):\n    ncol = len(header)\n    body = [row + [\"\"] * (ncol - len(row)) for row in rows]\n    widths = []\n    for c in range(ncol):\n        candidates = [header[c]] + [row[c] for row in body]\n        widths.append(max(1, max(visible_len(inline(x)) for x in candidates)))\n\n    def fmt(row, bold):\n        cells = []\n        for c in range(ncol):\n            styled = inline(row[c])\n            if bold and styled:\n                styled = BOLD + styled + RESET\n            cells.append(_pad(styled, widths[c], aligns[c] if c < len(aligns) else \"left\"))\n        return \"| \" + \" | \".join(cells) + \" |\"\n\n    out = [fmt(header, True), \"| \" + \" | \".join(\"-\" * w for w in widths) + \" |\"]\n    out.extend(fmt(row, False) for row in body)\n    return out\n\n\ndef render(markdown):\n    lines = markdown.replace(\"\\r\\n\", \"\\n\").replace(\"\\r\", \"\\n\").split(\"\\n\")\n    out, i = [], 0\n    while i < len(lines):\n        line = lines[i]\n        fence = FENCE_RE.match(line)\n        if fence:\n            lang = fence.group(2).strip().lower()\n            i += 1\n            block = []\n            while i < len(lines) and not FENCE_END_RE.match(lines[i]):\n                block.append(lines[i])\n                i += 1\n            i += 1\n            out.extend(highlight_block(block, lang))\n            continue\n        if (\"|\" in line and i + 1 < len(lines) and \"|\" in lines[i + 1]\n                and TABLE_DELIM_RE.match(lines[i + 1])):\n            header = _split_row(line)\n            aligns = _alignments(lines[i + 1])\n            i += 2\n            rows = []\n            while i < len(lines) and \"|\" in lines[i] and lines[i].strip():\n                rows.append(_split_row(lines[i]))\n                i += 1\n            out.extend(render_table(header, aligns, rows))\n            continue\n        heading = HEADING_RE.match(line)\n        if heading:\n            out.append(HEADING + inline(heading.group(2)) + RESET)\n            i += 1\n            continue\n        if RULE_RE.match(line):\n            out.append(DIM + \"-\" * 40 + RESET)\n            i += 1\n            continue\n        if line.strip().startswith(\">\"):\n            quoted = []\n            while i < len(lines) and lines[i].strip().startswith(\">\"):\n                quoted.append(re.sub(r\"^\\s*>\\s?\", \"\", lines[i]))\n                i += 1\n            for inner in render(\"\\n\".join(quoted)):\n                out.append(QUOTE + \"\\u2502 \" + inner + RESET)\n            continue\n        item = ITEM_RE.match(line)\n        if item:\n            depth = len(item.group(1)) // 2\n            marker = item.group(2)\n            bullet = marker[:-1] + \".\" if marker[0].isdigit() else \"\\u2022\"\n            out.append(\"  \" * depth + bullet + \" \" + inline(item.group(3)))\n            i += 1\n            continue\n        if not line.strip():\n            if out and out[-1] != \"\":\n                out.append(\"\")\n            i += 1\n            continue\n        out.append(inline(line))\n        i += 1\n    while out and out[-1] == \"\":\n        out.pop()\n    return out"
+    },
+    {
+      "name": "Terminal support on the host system",
+      "interface": "The client writes UTF-8 text with ANSI SGR styling and cursor addressing to the stdout of the terminal the process is attached to, and reads keystrokes from its stdin in raw mode. No package, service or fixture sits in between: the host terminal itself is the interface on Linux and macOS.",
+      "docs": "—",
+      "mode": "direct",
+      "evidence": "Host capability, not a repository artifact: the specification lists this dependency as 'Terminal support on the host system' with no documentation source because the terminal is the environment the program itself runs in — its own stdin/stdout stream, not an external package. The session is started on Linux/macOS under an ordinary terminal, so the same byte stream (SGR escapes, cursor addressing, UTF-8) is what the client writes and what a test captures.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T10:36:56+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: task Show the agent's actions and their results in the session: The stop is caused by the specification itself: it declares the agent's work reporting as an external dependency with no retrievable contract and no usable stand-in, so the task is written as unbuildable and unverifiable before any code was attempted. The work-reporting capability is part of this project's own product and is surfaced to the client at runtime, so the block comes from how the requirement was written, not from a missing tool, environment or limit. Repeating or reworking the same attempt cannot change that; the requirements must be rewritten so the client's own observable behavior is the whole requirement.; the release requirements review found defects: task 4 [defect]: The specification delivers nothing: 'Outcome: The owner decides this task's scope before it can be implemented', 'Scope: - none', 'Requirements: - none', 'Acceptance: - none', 'User experience: —', and 'Constraints: - Blocked on a product decision'. It is written as unbuildable because 'external dependencies have no reliable documentation or source and cannot be stubbed: Claude Code'. That premise contradicts the plan itself: the action items with target, result and outcome are delivered inside this project by task 0 ('Each action the agent performs while working on the request is reported as its own item naming what the action was taken on, the result it produced and whether it succeeded'), so the client side has a usable upstream contract ordered before it. A task with no requirement and no acceptance cannot be judged by any gate.; task 4 [open_question]: 'external dependencies have no reliable documentation or source and cannot be stubbed: Claude Code' is a research/dependency fact, not a product decision, it offers no concrete options for the owner to choose between, and the writer is required to resolve it (the engine's action events are already specified by task 0) instead of asking the owner.; task 4 [coverage]: D-011 ('отображение tool calls и действий') and the request goal 'Tool calls and actions are visible in the session in the order they occur, with their target and result' have no delivering task: task 4 is the only task whose surface is agent actions, and it carries no requirement, no acceptance criterion and no evidence, so a plan in which task 4 is blocked leaves the owner's named capability undelivered while the rest of the set stays internally consistent.; task -1 [completeness]: The set is handed over in a state it cannot start from: one of its eight tasks is blocked with empty scope, requirements and acceptance, and the plan notes still place '5) client shows each agent action with target and result in order' between task 3 and task 5. Task 5 (diff confirmation inside the session) and task 6 (e2e gate must turn red on 'action reporting' regressions) both assume the action display exists, so the promised end-to-end coverage of action reporting has no behavior to regress.",
+    "blocked_by": "decision"
+  }
+}

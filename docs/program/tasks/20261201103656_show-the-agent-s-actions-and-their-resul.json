@@ -1,0 +1,29 @@
+{
+  "id": "20261201103656_show-the-agent-s-actions-and-their-resul",
+  "title": "Show the agent's actions and their results in the session",
+  "spec": "docs/program/specs/20261201103656_show-the-agent-s-actions-and-their-resul.md",
+  "summary": "Each action the agent performs appears in the session in the order it happened, with what it targeted and what came back, so the owner can see the work rather than only the final reply. The list scrolls with the transcript and survives the answer that produced it.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261201100841_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T10:36:56+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: The stop is caused by the specification itself: it declares the agent's work reporting as an external dependency with no retrievable contract and no usable stand-in, so the task is written as unbuildable and unverifiable before any code was attempted. The work-reporting capability is part of this project's own product and is surfaced to the client at runtime, so the block comes from how the requirement was written, not from a missing tool, environment or limit. Repeating or reworking the same attempt cannot change that; the requirements must be rewritten so the client's own observable behavior is the whole requirement.",
+    "blocked_by": "decision"
+  }
+}

@@ -5,8 +5,8 @@
   "request": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
   "release_class": "minor",
   "plan_id": "20261201001510_forgel-code-interactive-agent-environmen",
-  "created_at": "2026-12-01T00:39:35+00:00",
-  "status": "planned",
+  "created_at": "2026-11-30T19:58:13+00:00",
+  "status": "blocked",
   "tasks": [
     "20261201003935_stream-a-session-reply-as-live-events",
     "20261201003935_report-agent-actions-and-their-results-a",
@@ -19,7 +19,7 @@
   ],
   "repos": {
     "main": {
-      "base_sha": "a6813ada44645ae150f7038a38abee136237d144",
+      "base_sha": "af3d3fcbfbe5babd0706270b5067b040d5d13cd7",
       "base_version": "0.1.0",
       "base_source": "changelog 0.1.0",
       "preset": "python",
@@ -54,5 +54,29 @@
   },
   "control_push": {},
   "finalized_at": "",
-  "detail": ""
+  "detail": "Release 20261130193855901074_forgel-code-interactive-agent-environment-with-c replan blocked: the respec correction is invalid: task index -1 is outside the plan",
+  "superseded_tasks": [
+    "20261130195813_report-the-agent-s-work-while-it-answers",
+    "20261130195813_confirm-a-file-change-inside-the-request",
+    "20261130195813_show-progress-tool-calls-and-diffs-live-",
+    "20261130195813_keep-the-conversation-s-context-and-hist",
+    "20261130195813_gate-the-experience-end-to-end-in-a-real",
+    "20261130195813_document-the-live-session",
+    "20261130233039_emit-one-conversation-turn-as-an-ordered",
+    "20261130233039_interrupt-a-running-turn-and-hold-a-mess",
+    "20261130233039_run-one-live-session-screen-with-a-strea",
+    "20261130233039_provide-a-keyboard-composer-with-multili",
+    "20261130233039_show-the-agent-s-actions-and-tool-calls-",
+    "20261130233039_show-file-changes-as-diffs-and-let-the-u",
+    "20261130233039_render-answers-as-formatted-markdown-wit",
+    "20261130233039_interrupt-the-agent-and-continue-the-con",
+    "20261201000618_stream-a-session-request-as-live-events",
+    "20261201000618_compose-messages-with-full-keyboard-edit",
+    "20261201000618_paint-one-session-screen-with-separate-r",
+    "20261201000618_show-the-answer-as-it-arrives-while-the-",
+    "20261201000618_report-the-agent-s-actions-and-their-res",
+    "20261201000618_render-answers-as-formatted-markdown-wit",
+    "20261201000618_show-file-changes-as-diffs-and-confirm-t",
+    "20261201000618_keep-the-session-context-and-history-acr"
+  ]
 }
