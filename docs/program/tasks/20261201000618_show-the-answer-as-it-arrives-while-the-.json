@@ -1,0 +1,88 @@
+{
+  "id": "20261201000618_show-the-answer-as-it-arrives-while-the-",
+  "title": "Show the answer as it arrives while the owner can still type",
+  "spec": "docs/program/specs/20261201000618_show-the-answer-as-it-arrives-while-the-.md",
+  "summary": "The answer to a request appears progressively in the session as the engine reports it, and the owner is not blocked meanwhile: the composer stays usable, a second message is accepted and handled after the current answer, and the owner can interrupt the running answer, which stays in the session marked as interrupted. This removes the one-request-one-response flow that made the client look like a console wrapper.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Live arrival of the answer",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The owner keeps working during an answer",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Interrupting a running answer",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Session integrity and overall impression",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130234209_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [
+    {
+      "name": "Interactive terminal",
+      "interface": "Use the Python standard-library terminal interface: `curses.wrapper()` for the production display/input loop; `stdscr.get_wch()` returns a one-character string for ordinary keys and a `curses.KEY_*` integer for cursor/control keys; `stdscr.addstr()`/`refresh()` render progressive answer updates and the composer. Run tests under a deterministic local pseudo-terminal fixture: `master_fd, slave_fd = pty.openpty()`, launch the client with `slave_fd` attached to stdin/stdout/stderr, set `TERM=xterm-256color` and `LANG=C.UTF-8`, write fixed byte sequences such as `b\"hello\\r\"`, `b\"\\x1b[A\"`, and `b\"\\x03\"`, then read output with `select.select()`.",
+      "docs": "Python 3 standard library documentation for `curses`, `pty`, `termios`, `tty`, `select`, and `os`; POSIX `termios(3)` and `pty(4)`.",
+      "mode": "direct",
+      "evidence": "The dependency contract explicitly specifies ordinary terminals on Linux and macOS and requires distinguishing ordinary characters from cursor/control keys. Those platforms provide POSIX terminal facilities, and Python exposes deterministic local access through the standard-library `curses` and `pty` modules. Repository instructions `FORGEL.md` and `AGENTS.md` declare no vendored terminal package or separate terminal service, so no third-party terminal dependency is required.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T00:06:18+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the plan needs a product decision: The recorded request says twice that the engine stays as published and only the client is rebuilt, yet the same request asks for a Claude Code-level environment (partial answers as they are produced, visible tool calls, in-session confirmation of changes) that the published engine surface cannot supply, because one session request answers with exactly one finished object. May this milestone change the engine's program-facing surface so a running request reports the parts of its answer, each action as it starts and ends, and a pending confirmation — or must the engine stay exactly as published, in which case the milestone has to be narrowed to what that single finished answer supports and the live answer, action trace and in-session confirmation are dropped from it?",
+    "blocked_by": "decision"
+  }
+}

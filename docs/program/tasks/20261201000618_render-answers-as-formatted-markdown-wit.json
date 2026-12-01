@@ -1,0 +1,97 @@
+{
+  "id": "20261201000618_render-answers-as-formatted-markdown-wit",
+  "title": "Render answers as formatted markdown with highlighted code",
+  "spec": "docs/program/specs/20261201000618_render-answers-as-formatted-markdown-wit.md",
+  "summary": "The agent's answers are displayed as formatted text: headings, lists, emphasis, quotes, tables, inline code and fenced code blocks with syntax highlighting, wrapped to the terminal width and readable inside the session screen instead of raw punctuation. Answers are already markdown, so this is what makes them legible.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Structured text of an answer",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Owner's message that passes through, and code blocks",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Fitting structured content to the terminal",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Answers arriving in parts, screen regions and plain terminals",
+      "requirements": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130234209_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [
+    {
+      "name": "Terminal emulator",
+      "interface": "Render to the process's attached terminal/TTY: write styled text and colour, use the terminal's current column count for wrapping, and fall back to plain readable text when colour or a reliable width is unavailable.",
+      "docs": "Project dependency contract for Terminal emulator: attached terminal; text and colour output; terminal column count; readable fallback when colour or width is unavailable.",
+      "mode": "direct",
+      "evidence": "The dependency declaration states: 'The session shows text and colour inside the attached terminal, takes its current column count for fitting, and must remain readable when colour or a reliable width is unavailable.' Repository FORGEL.md and AGENTS.md define no vendored terminal package or separate emulator service; the attached terminal is the environment interface.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T00:06:18+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the plan needs a product decision: The recorded request says twice that the engine stays as published and only the client is rebuilt, yet the same request asks for a Claude Code-level environment (partial answers as they are produced, visible tool calls, in-session confirmation of changes) that the published engine surface cannot supply, because one session request answers with exactly one finished object. May this milestone change the engine's program-facing surface so a running request reports the parts of its answer, each action as it starts and ends, and a pending confirmation — or must the engine stay exactly as published, in which case the milestone has to be narrowed to what that single finished answer supports and the live answer, action trace and in-session confirmation are dropped from it?",
+    "blocked_by": "decision"
+  }
+}

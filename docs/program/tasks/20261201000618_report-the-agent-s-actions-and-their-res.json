@@ -1,0 +1,82 @@
+{
+  "id": "20261201000618_report-the-agent-s-actions-and-their-res",
+  "title": "Report the agent's actions and their results in the session",
+  "spec": "docs/program/specs/20261201000618_report-the-agent-s-actions-and-their-res.md",
+  "summary": "While the agent works, the session shows which actions and tools it performs, in order, with a running or finished marker and a short result or failure, so the owner can follow the work rather than only read the final prose. This is the visible trace of what the engine is doing on the owner's behalf.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Actions appear as they happen, in order and with their answer",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Each started action settles into exactly one finished entry",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Failures and long outcomes stay readable",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Nothing invented, nothing lost, and a failed run leaves the session open",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130234209_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T00:06:18+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the plan needs a product decision: The recorded request says twice that the engine stays as published and only the client is rebuilt, yet the same request asks for a Claude Code-level environment (partial answers as they are produced, visible tool calls, in-session confirmation of changes) that the published engine surface cannot supply, because one session request answers with exactly one finished object. May this milestone change the engine's program-facing surface so a running request reports the parts of its answer, each action as it starts and ends, and a pending confirmation — or must the engine stay exactly as published, in which case the milestone has to be narrowed to what that single finished answer supports and the live answer, action trace and in-session confirmation are dropped from it?",
+    "blocked_by": "decision"
+  }
+}

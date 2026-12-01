@@ -1,0 +1,62 @@
+{
+  "id": "20261201000618_keep-the-session-context-and-history-acr",
+  "title": "Keep the session context and history across restarts",
+  "spec": "docs/program/specs/20261201000618_keep-the-session-context-and-history-acr.md",
+  "summary": "The conversation, the decisions taken in it and the selected project survive leaving and reopening the client, so the owner resumes where they stopped instead of starting from an empty screen, and older exchanges remain reachable inside the session. This is the context continuity the milestone requires of an agent environment.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "All requirements",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130234209_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 8,
+  "external_dependencies": [
+    {
+      "name": "Forgel engine (the installed program the client drives)",
+      "interface": "The client starts the locally installed engine program as a separate process for each operation, writes the request, and reads exactly one structured answer (JSON) from its output. Session identity/state and the active project are taken from that answer and persisted by the client; restore replays them back into the session. No new engine command, flag, field or release is introduced.",
+      "docs": "docs/engine-contract.md (code repository)",
+      "mode": "direct",
+      "evidence": "The dependency contract names docs/engine-contract.md in this repository as the engine interface. The project's repository list shows the engine is the application produced by this same project ('main: application', 'code: application'), i.e. the installed program rather than an external service. The task statement fixes the boundary: 'This work adds no engine capability and must not require an engine change or a new engine release; it uses only what the engine already reports about the session and the active project.' FORGEL.md/AGENTS.md confirm the orchestrator is deterministic with the LLM confined to a step and that artifacts/state in git are the source of truth, so session and active-project reporting is an existing engine responsibility.",
+      "stub": ""
+    },
+    {
+      "name": "Terminal emulator on Linux and macOS",
+      "interface": "The session renders to its own controlling terminal by writing standard VT100/ANSI control sequences to stdout: cursor addressing (CUP/CUU/CUD/CUF/CUB), region erase/draw (ED/EL) and scrolling (SU/SD, DECSTBM). The terminal emulator on the host consumes those sequences; nothing else is required from it. For deterministic tests the byte stream is captured through the platform pseudo-terminal (pty.openpty / posix_openpt on Linux and macOS) and replayed through a small screen model, so tests never depend on a particular GUI terminal.",
+      "docs": "ECMA-48 / ISO-IEC 6429 control functions; xterm control sequences reference; POSIX pty(7) and openpty(3), available by default on Linux and macOS",
+      "mode": "direct",
+      "evidence": "The dependency contract states the target is the 'Terminal emulator on Linux and macOS' and that the required interface is only 'Cursor addressing, region drawing and scrolling that the session uses to present the restored dialogue and keep the input line usable'. Those capabilities are part of the default VT100/xterm-compatible terminal shipped with both platforms and of the pty device the OS provides, so no third-party package or vendored emulator is needed; the client's contract is limited to the ANSI stream it writes to stdout.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T00:06:18+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the plan needs a product decision: The recorded request says twice that the engine stays as published and only the client is rebuilt, yet the same request asks for a Claude Code-level environment (partial answers as they are produced, visible tool calls, in-session confirmation of changes) that the published engine surface cannot supply, because one session request answers with exactly one finished object. May this milestone change the engine's program-facing surface so a running request reports the parts of its answer, each action as it starts and ends, and a pending confirmation — or must the engine stay exactly as published, in which case the milestone has to be narrowed to what that single finished answer supports and the live answer, action trace and in-session confirmation are dropped from it?",
+    "blocked_by": "decision"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "id": "20261201000618_show-file-changes-as-diffs-and-confirm-t",
+  "title": "Show file changes as diffs and confirm them in the session",
+  "spec": "docs/program/specs/20261201000618_show-file-changes-as-diffs-and-confirm-t.md",
+  "summary": "When the agent proposes a change to the owner's files, the session shows it as a diff with added and removed lines distinguishable, and the owner confirms or rejects it in place with the keyboard; the session reports the outcome of that decision. This closes the loop between what the agent wants to do and what the owner allows.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "All requirements",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130234209_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [
+    {
+      "name": "Forgel engine command interface",
+      "interface": "Tests launch `python tests/fake_engine.py` as one child process per request, write one JSON request object to its stdin, and read JSON objects from its stdout. The script is a JSON array: {\"emit\": <exact contract object>} writes one object, {\"read\": true} consumes one JSON line (the owner's answer) from stdin, and the final emit is the contract's closing object. Read answers can be appended to FORGEL_ENGINE_ANSWER_LOG for assertions. This reproduces text, action, changed-file diff, and decision-withholding sequences without a live engine.",
+      "docs": "docs/engine-contract.md (sections 4, 5 and 6)",
+      "mode": "stub",
+      "evidence": "docs/engine-contract.md sections 4-6 define the engine as a child process that emits one JSON object per line on stdout and reads the owner's answer from stdin; section 6 states that no other engine interface, field or report form is used or assumed. The replay stub below implements that documented process boundary and leaves the exact object fields to the contract-based transcript fixture.",
+      "stub": "#!/usr/bin/env python3\n\"\"\"Deterministic replay engine for the Forgel engine command interface.\n\nThe process reads JSON lines from stdin and writes JSON lines to stdout.\nThe transcript is a JSON array. Each item is either:\n  {\"emit\": <exact engine output object>}\nor\n  {\"read\": true}\nA read item consumes one JSON line (the owner's decision answer) from stdin\nbefore the next emit. The transcript must include the engine's closing\nobject as its final emit. No engine field names are assumed here; emitted\nobjects come from a test fixture that follows docs/engine-contract.md\nsections 4-6.\n\"\"\"\nimport json\nimport os\nimport sys\n\n\ndef fail(message):\n    print(message, file=sys.stderr)\n    return 2\n\n\ndef main():\n    transcript_path = os.environ.get(\"FORGEL_ENGINE_TRANSCRIPT\")\n    if not transcript_path:\n        return fail(\"FORGEL_ENGINE_TRANSCRIPT is required\")\n    try:\n        with open(transcript_path, \"r\", encoding=\"utf-8\") as handle:\n            transcript = json.load(handle)\n    except (OSError, ValueError) as exc:\n        return fail(\"cannot read transcript: \" + str(exc))\n    if not isinstance(transcript, list):\n        return fail(\"transcript must be a JSON array\")\n\n    answer_log = os.environ.get(\"FORGEL_ENGINE_ANSWER_LOG\")\n    for step in transcript:\n        if not isinstance(step, dict):\n            return fail(\"transcript steps must be objects\")\n        if step.get(\"read\") is True:\n            line = sys.stdin.readline()\n            if not line:\n                return fail(\"client closed stdin before answering\")\n            try:\n                answer = json.loads(line)\n            except ValueError:\n                return fail(\"owner answer is not JSON\")\n            if answer_log:\n                with open(answer_log, \"a\", encoding=\"utf-8\") as log:\n                    log.write(json.dumps(answer, separators=(\",\", \":\"), sort_keys=True) + chr(10))\n            continue\n        if \"emit\" not in step:\n            return fail(\"transcript step must contain emit or read\")\n        sys.stdout.write(json.dumps(step[\"emit\"], separators=(\",\", \":\"), sort_keys=True) + chr(10))\n        sys.stdout.flush()\n    return 0\n\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())"
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T00:06:18+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the plan needs a product decision: The recorded request says twice that the engine stays as published and only the client is rebuilt, yet the same request asks for a Claude Code-level environment (partial answers as they are produced, visible tool calls, in-session confirmation of changes) that the published engine surface cannot supply, because one session request answers with exactly one finished object. May this milestone change the engine's program-facing surface so a running request reports the parts of its answer, each action as it starts and ends, and a pending confirmation — or must the engine stay exactly as published, in which case the milestone has to be narrowed to what that single finished answer supports and the live answer, action trace and in-session confirmation are dropped from it?",
+    "blocked_by": "decision"
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "id": "20261201000618_compose-messages-with-full-keyboard-edit",
+  "title": "Compose messages with full keyboard editing",
+  "spec": "docs/program/specs/20261201000618_compose-messages-with-full-keyboard-edit.md",
+  "summary": "The owner composes a message in a real editor rather than a single line: moving with the arrow keys, editing anywhere in the text, pasting and typing long multi-line messages with no length limit, recalling earlier messages from a history, and sending without losing a partially typed message. This is the input foundation the rest of the environment stands on.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Editing at the cursor",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Long and multi-line composition",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Recalling earlier messages",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Sending the composed message",
+      "requirements": [
+        7,
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        7,
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "title": "Special input and failure of the composer",
+      "requirements": [
+        6,
+        14,
+        15
+      ],
+      "acceptance": [
+        6,
+        15,
+        16,
+        17
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130234209_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [
+    {
+      "name": "Forgel engine free-text request interface",
+      "interface": "The composed message leaves the editor as one unaltered free-text request to the running Forgel engine and the engine's answer is returned to the session; the engine keeps the model, sandbox, checks and release approval. The client submits through its engine client exactly as the contract in docs/engine-contract.md states (one request per send, text delivered byte-for-byte, including newlines and any length), and the client's tests drive the same entry point the contract documents rather than a re-implemented engine.",
+      "docs": "docs/engine-contract.md",
+      "mode": "direct",
+      "evidence": "The specification's dependency entry declares the contract source as docs/engine-contract.md: 'The client submits the owner's free text as one request to the running engine and receives the answer; the text is delivered unaltered and the engine keeps the model, sandbox, checks and release approval.' That document is the repository-owned contract, so the interface is known and callable without guessing.",
+      "stub": ""
+    },
+    {
+      "name": "Interactive terminal emulator",
+      "interface": "The session reads keyboard input and pasted content from, and draws its screen in, an ordinary terminal: raw-mode bytes in, escape/control sequences out. Because the byte stream is nondeterministic (one logical key may arrive as different sequences; a paste may arrive as one or several read bursts) and CI has no controlling TTY to depend on, the session is written against a narrow terminal interface (input byte stream with arbitrary read boundaries, output byte sink, fixed size) and tests inject the deterministic stub below: feed() queues input with explicit burst boundaries, read() hands it to the session, write() captures what is drawn, text() renders the visible screen with control sequences removed.",
+      "docs": "Project environment contract, dependency entry 'Interactive terminal emulator' (docs: —); no external terminal library is vendored or documented in the repository.",
+      "mode": "stub",
+      "evidence": "The environment contract states the exact behaviour the stub must reproduce: 'The session reads keyboard input and pasted content from, and draws its screen in, an ordinary terminal on Linux and macOS; the same key can arrive as different sequences and a pasted block can arrive in one or several bursts.' No documentation or vendored emulator exists beyond this contract (docs field is empty), so a stub built on this stated contract is the only reliable interface; the stub implements precisely those two properties (sequence variance and burst variance) and nothing else.",
+      "stub": "\"\"\"Deterministic stand-in for an ordinary terminal (Linux/macOS).\n\nImplements only what the session needs from the environment contract:\n  * an input byte stream that delivers keys and pastes in arbitrary read\n    boundaries (one key may span several reads; a paste may arrive as one\n    burst or as several),\n  * an output sink that captures what the session draws, plus a readable\n    rendering of the visible screen with control sequences removed.\n\"\"\"\n\nimport re\n\n# Canonical encodings for logical keys; the stub also accepts the\n# alternative sequences listed in ALTERNATES so sequence variance is testable.\nKEY = {\n    \"up\": b\"\\x1b[A\",\n    \"down\": b\"\\x1b[B\",\n    \"right\": b\"\\x1b[C\",\n    \"left\": b\"\\x1b[D\",\n    \"home\": b\"\\x1b[H\",\n    \"end\": b\"\\x1b[F\",\n    \"delete\": b\"\\x1b[3~\",\n    \"page_up\": b\"\\x1b[5~\",\n    \"page_down\": b\"\\x1b[6~\",\n    \"enter\": b\"\\r\",\n    \"backspace\": b\"\\x7f\",\n    \"tab\": b\"\\t\",\n    \"escape\": b\"\\x1b\",\n    \"ctrl_a\": b\"\\x01\",\n    \"ctrl_b\": b\"\\x02\",\n    \"ctrl_c\": b\"\\x03\",\n    \"ctrl_d\": b\"\\x04\",\n    \"ctrl_e\": b\"\\x05\",\n    \"ctrl_f\": b\"\\x06\",\n    \"ctrl_k\": b\"\\x0b\",\n    \"ctrl_u\": b\"\\x15\",\n    \"ctrl_w\": b\"\\x17\",\n    \"ctrl_y\": b\"\\x19\",\n}\n\n# Same logical key, different byte sequence (e.g. application cursor mode).\nALTERNATES = {\n    \"up\": [b\"\\x1bOA\"],\n    \"down\": [b\"\\x1bOB\"],\n    \"right\": [b\"\\x1bOC\"],\n    \"left\": [b\"\\x1bOD\"],\n    \"home\": [b\"\\x1b[1~\", b\"\\x1bOH\"],\n    \"end\": [b\"\\x1b[4~\", b\"\\x1bOF\"],\n    \"backspace\": [b\"\\x08\"],\n    \"enter\": [b\"\\n\"],\n}\n\n_CSI = re.compile(rb\"\\x1b\\[[0-9;?]*[ -/]*[@-~]\")\n_OSC = re.compile(rb\"\\x1b\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\)\")\n_OTHER_ESC = re.compile(rb\"\\x1b[@-Z\\\\-_]\")\n_CONTROL = re.compile(rb\"[\\x00-\\x08\\x0b-\\x1f\\x7f]\")\n\n\nclass BlockingRead(RuntimeError):\n    \"\"\"Raised when the session reads and no input has been queued.\"\"\"\n\n\nclass StubTerminal:\n    \"\"\"In-memory terminal: byte-exact input, captured output, no TTY.\"\"\"\n\n    def __init__(self, columns=80, rows=24):\n        self.columns = columns\n        self.rows = rows\n        self._input = bytearray()\n        self._eof = False\n        self._output = bytearray()\n\n    # -- input side ----------------------------------------------------\n    def feed(self, *chunks):\n        \"\"\"Queue input. Each argument is one read boundary (one burst).\"\"\"\n        for chunk in chunks:\n            if isinstance(chunk, str):\n                chunk = chunk.encode(\"utf-8\")\n            self._input.extend(chunk)\n        return self\n\n    def feed_key(self, name):\n        \"\"\"Queue one logical key by name (see KEY).\"\"\"\n        return self.feed(KEY[name])\n\n    def feed_keys(self, *names):\n        for name in names:\n            self.feed_key(name)\n        return self\n\n    def eof(self):\n        \"\"\"Mark the input stream closed; read() then returns b''.\"\"\"\n        self._eof = True\n        return self\n\n    def pending(self):\n        return len(self._input)\n\n    def read(self, size=4096):\n        \"\"\"Return up to size bytes, honouring the queued burst boundaries.\n\n        A short read is a legal outcome whenever the next burst is larger\n        than the remaining request, mirroring a real terminal.\n        \"\"\"\n        if self._input:\n            data = bytes(self._input[:size])\n            del self._input[:size]\n            return data\n        if self._eof:\n            return b\"\"\n        raise BlockingRead(\"no input queued; call feed() first\")\n\n    # -- output side ---------------------------------------------------\n    def write(self, data):\n        if isinstance(data, str):\n            data = data.encode(\"utf-8\")\n        self._output.extend(data)\n        return len(data)\n\n    def flush(self):\n        pass\n\n    @property\n    def output(self):\n        \"\"\"Raw bytes the session has drawn so far.\"\"\"\n        return bytes(self._output)\n\n    def clear_output(self):\n        self._output = bytearray()\n\n    def text(self):\n        \"\"\"Visible screen text: control/escape sequences removed.\"\"\"\n        data = self.output\n        data = _OSC.sub(b\"\", data)\n        data = _CSI.sub(b\"\", data)\n        data = _OTHER_ESC.sub(b\"\", data)\n        data = _CONTROL.sub(b\"\", data)\n        return data.decode(\"utf-8\", \"replace\")\n\n    def lines(self):\n        return self.text().split(\"\\n\")\n\n    # -- terminal protocol ---------------------------------------------\n    def isatty(self):\n        return True\n\n    def size(self):\n        return (self.columns, self.rows)\n\n    def fileno(self):\n        raise OSError(\"StubTerminal has no file descriptor\")\n\n\nif __name__ == \"__main__\":\n    term = StubTerminal(columns=20, rows=5)\n    # A paste in three bursts, then arrow keys arriving in two encodings.\n    term.feed(\"line one\\n\", \"line two\\n\", \"line three\")\n    term.feed(KEY[\"left\"], ALTERNATES[\"left\"][0], KEY[\"enter\"])\n    assert term.read(5) == b\"line \"\n    assert term.read() == b\"one\\nline two\\nline three\\x1b[D\\x1bOD\\r\"\n    term.write(\"hello\\x1b[1;31m world\\x1b[0m\\n\")\n    assert term.text() == \"hello world\\n\"\n    term.eof()\n    assert term.read() == b\"\"\n    print(\"StubTerminal self-check passed\")"
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T00:06:18+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the plan needs a product decision: The recorded request says twice that the engine stays as published and only the client is rebuilt, yet the same request asks for a Claude Code-level environment (partial answers as they are produced, visible tool calls, in-session confirmation of changes) that the published engine surface cannot supply, because one session request answers with exactly one finished object. May this milestone change the engine's program-facing surface so a running request reports the parts of its answer, each action as it starts and ends, and a pending confirmation — or must the engine stay exactly as published, in which case the milestone has to be narrowed to what that single finished answer supports and the live answer, action trace and in-session confirmation are dropped from it?",
+    "blocked_by": "decision"
+  }
+}

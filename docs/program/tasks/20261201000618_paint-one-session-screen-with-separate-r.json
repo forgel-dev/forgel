@@ -1,0 +1,97 @@
+{
+  "id": "20261201000618_paint-one-session-screen-with-separate-r",
+  "title": "Paint one session screen with separate regions",
+  "spec": "docs/program/specs/20261201000618_paint-one-session-screen-with-separate-r.md",
+  "summary": "The session occupies the terminal as one screen with distinct areas — the conversation history, the answer being produced, the composer with its cursor, and a state line — that redraw without tearing, wrap to the terminal width, and scroll so earlier conversation stays reachable while the newest part is visible. This replaces the append-only line stream with an application-like layout.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "One composed screen with separate regions",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Layout that follows the available width",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Scrolling the conversation inside the screen",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Work state, owner's language and heavy sessions",
+      "requirements": [
+        12,
+        13,
+        14
+      ],
+      "acceptance": [
+        12,
+        13,
+        14
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261130234209_forgel-code-interactive-agent-environmen",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [
+    {
+      "name": "The terminal environment where the session runs",
+      "interface": "The session writes its complete composed screen to the terminal stream of the process it runs in on every redraw (full-frame repaint instead of appending lines), so history, in-progress answer, composer with cursor and state line appear as one screen; the frame is laid out to the terminal width read from the environment at render time, wrapping long content to that width and scrolling the history region so earlier conversation stays reachable while the newest part remains visible. Tests drive the same frame composition against a fixed-width screen so wrapping, scrolling and cursor placement are deterministic.",
+      "docs": "Specification dependency declaration, quoted verbatim: \"The terminal environment where the session runs: interface: The session presents the whole visible screen at once rather than only adding new lines, and it adapts its layout to the width currently available.; docs: —\" (Dependencies section of the task specification for repository code).",
+      "mode": "direct",
+      "evidence": "The task specification's dependency list declares this dependency with an explicit interface statement and no external documentation (docs: —): the session runs *inside* this terminal, so it is the local runtime environment of the process itself rather than an external service to be obtained. The quoted contract — whole visible screen presented at once, layout adapted to the currently available width — is the complete interface the feature needs, and it is the same contract the task summary restates (\"The session occupies the terminal as one screen with distinct areas ... that redraw without tearing, wrap to the terminal width, and scroll so earlier conversation stays reachable while the newest part is visible\"). No vendored terminal library, environment-contract file, test service or documentation file for this dependency was found in the repository during inspection, which is consistent with the spec recording docs as '—': the interface is supplied by the environment the process already runs in.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "blocked",
+  "created_at": "2026-12-01T00:06:18+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "blocked: the plan needs a product decision: The recorded request says twice that the engine stays as published and only the client is rebuilt, yet the same request asks for a Claude Code-level environment (partial answers as they are produced, visible tool calls, in-session confirmation of changes) that the published engine surface cannot supply, because one session request answers with exactly one finished object. May this milestone change the engine's program-facing surface so a running request reports the parts of its answer, each action as it starts and ends, and a pending confirmation — or must the engine stay exactly as published, in which case the milestone has to be narrowed to what that single finished answer supports and the live answer, action trace and in-session confirmation are dropped from it?",
+    "blocked_by": "decision"
+  }
+}

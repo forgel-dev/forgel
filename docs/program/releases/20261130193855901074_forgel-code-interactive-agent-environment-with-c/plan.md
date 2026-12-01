@@ -3,8 +3,8 @@
 - Project: `forgel-1d2bf685`
 - Request: Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.
 - Class: minor
-- Status: planned
-- Created: 2026-11-30T23:30:40+00:00
+- Status: blocked
+- Created: 2026-11-30T19:58:13+00:00
 - Plan: `20261130230805_forgel-code-interactive-agent-environmen`
 
 ## Request
