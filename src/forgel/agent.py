@@ -1917,6 +1917,57 @@ class ProjectAgent:
             )
         return rows
 
+    def refresh_request(
+        self,
+        layout: ProjectLayout,
+        project: Mapping[str, Any],
+        actor: str = "local",
+        log: Callable[[str], None] = print,
+    ) -> str:
+        """Rewrite the recorded request from the real conversation."""
+
+        from .specs import _latest_conversation, _latest_request
+
+        conversation = _latest_conversation(layout)
+        if not conversation:
+            return ""
+        current = _latest_request(layout)
+        messages = [
+            ModelMessage(
+                "system",
+                "You maintain the recorded product request for one "
+                "milestone. The real conversation is the source of truth. "
+                "Rewrite the request as a semantic paraphrase of the "
+                "owner's current intent: replace anything the owner "
+                "changed, drop non-goals that no longer hold, and record "
+                "the owner's explicit decisions with their source. Return "
+                'exactly one JSON object with keys "title", "summary", '
+                '"product_intent", "user_experience", "goals", '
+                '"non_goals", "requirements", "acceptance", '
+                '"constraints", "assumptions", "user_decisions" (list of '
+                '{"decision", "source"}), "risks", "open_questions".',
+            ),
+            ModelMessage(
+                "user",
+                f"Recorded request:\n{current or '(none)'}\n\n"
+                f"Real conversation history:\n{conversation}",
+            ),
+        ]
+        raw = self.client.complete(
+            messages, model=project_model_name(layout.control)
+        )
+        objects = json_objects(raw)
+        data = objects[-1] if objects else None
+        if not isinstance(data, dict):
+            raise ValueError(
+                "the request refresh did not return a JSON object"
+            )
+        path = self._record_request(
+            layout, project, "release replan", actor, data
+        )
+        log(f"[release] recorded request refreshed: {path}")
+        return path
+
     def _record_request(
         self,
         layout: ProjectLayout,

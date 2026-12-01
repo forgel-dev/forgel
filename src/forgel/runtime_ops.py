@@ -545,6 +545,14 @@ def _release_replan(
                 "superseded_by": "release_replan",
             },
         )
+    try:
+        from .agent import ProjectAgent
+
+        ProjectAgent(settings, ledger, client).refresh_request(
+            layout, dict(project), "local", log
+        )
+    except Exception as exc:  # noqa: BLE001 - the refresh is best effort
+        log(f"[release] request refresh failed: {exc}")
     goal = str(release.get("request") or release.get("title") or "")
     planned = plan_project(
         settings,
