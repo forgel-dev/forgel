@@ -3,8 +3,8 @@
 - Task: `20261201123012_stream-one-interactive-session-s-work-fr`
 - Status: `done`
 - Repository: `main`
-- Steps: 108
-- Finished: 2026-12-01T13:23:25+00:00
+- Steps: 122
+- Finished: 2026-12-01T13:37:16+00:00
 
 ## Requirements
 
@@ -20,13 +20,8 @@
 
 ## Assumptions
 
-- The terminal client lives in another repository, so the caller-facing form of the session is an engine command: `forgel live` reads JSON control lines on stdin and writes one JSON event per line on stdout. The in-process `forgel.live.open_session` API is the same behaviour, reused by the command.
-- Assistant text is released in pieces as it becomes known. The engine's answer source returns a complete answer, which is the recorded assumption of the specification; no provider streaming was added.
-- The steps reported are the agent's own research actions (list files, read file, search files, web search, web fetch), each naming its path, URL, query or repository, and whether it succeeded. Runtime control actions the router executes on the agent's instruction are not reported as agent steps.
-- An interruption takes effect between the agent's steps and model calls, so a model call already in flight completes before the request stops; the rest of the request's work does not run.
-- A request with no model configured but routable as a command (for example a status command) still runs; only a free-text request that cannot be answered ends failed.
-- A failed request states what happened and the next step using the engine's existing localized failure text, in the language of the caller's message.
-- The live session uses the same durable session key as `forgel say`, so the session's dialogue is shared with the existing client commands.
+- The reviewer's defect was about the change set, not the engine behaviour: `docs/program/commands.md` carried the live contract in the working tree but was not attributed to the task, so it is now included in the change.
+- The document's command list must name `forgel live`, because the same document describes the live session below it and a caller should find the command where the other commands are listed.
 
 ## Test Removals
 
@@ -37,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 108
-- Estimated input tokens (all calls): 10079219
-- Provider input/output tokens: 13220627 / 68446
-- Provider cache hit/miss tokens: 13095296 / 125331
-- Estimated prompt at the end: 135846 tokens
+- Model calls: 122
+- Estimated input tokens (all calls): 10476099
+- Provider input/output tokens: 13681504 / 73830
+- Provider cache hit/miss tokens: 13530240 / 151264
+- Estimated prompt at the end: 34806 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261201123012_stream-one-interactive-session-s-work-fr.md`)
@@ -287,22 +282,15 @@ The owner works inside one continuous session on a project. While the agent answ
 
 ## Summary
 
-Added an engine-side live interactive session that streams one request's work as ordered events.
+Rework of the reviewer's single blocking defect: the caller-facing contract for the live session was present in the working tree but not part of the change, and the document's command list did not name the new command.
 
-**What the engine now offers**
-- `forgel live [<project>] [--session <key>]` opens one long-lived session bound to exactly one project and keeps it open across requests. The caller writes JSON control lines on stdin (`send`, `interrupt`, `close`; a plain line is a message) and reads one JSON event per line on stdout, in the order the work happened.
-- Events: `request` (a message accepted as its own request), `text` (a piece of the assistant's answer), `step` (`action`, `target`, `ok`, `detail` — what the agent acted on and whether it succeeded, with the reason when it did not) and exactly one terminal `outcome` per request: `completed`, `failed` or `interrupted`. The outcome is always the last event of its request.
-- Text pieces and steps share one stream, so their order matches the real order of work; the pieces of one answer, in arrival order, reproduce the answer exactly; long answers are released progressively with no truncation.
-- A running request can be interrupted by its own caller: the agent stops between steps and model calls, no further text or steps are produced for that request, the work already produced stays in the stream, and the single outcome is `interrupted` (distinct from `completed` and `failed`).
-- A message sent while a request runs is accepted at once and becomes its own request after the running request's outcome — never dropped, never merged.
-- A request that cannot continue (no model configured, model failure, refused or unusable answer) ends `failed` with the reason and the next step in `reason`, and the session stays open for the next message.
-- The session uses the engine's existing dialogue store and durable session key, so every later request is answered with the earlier messages as context — including messages from before a failure or an interruption — and `forgel history` shows the same conversation.
-- Existing behaviour is preserved: the agent's step/stop hooks are unset for every other caller, `forgel say` and the console/Telegram paths route exactly as before, and the earlier one-shot envelope is untouched.
-- User-facing text (README and `docs/program/commands.md`) now describes the live session: work visible while it runs, incremental replies, the agent's steps with what they acted on and whether they succeeded, interruption with its own outcome, and continuation of the same session.
+What changed in this attempt:
+- `docs/program/commands.md` is now a decided part of the task: its "Live session" section documents how a caller drives the session (a `send` line with the message text, `interrupt`, `close`; any line that is not a JSON object is a message), and what each event carries — `request` (accepted message), `text` (a piece of the answer), `step` (`action`, `target`, `ok`, `detail`, with the reason when it failed) and the single terminal `outcome` (`completed`, `failed`, `interrupted` with `reason`). It also states the behaviour the requirements name: work and steps arriving while the request runs, pieces reproducing the answer in order, one outcome per request as its last event, interrupt keeping earlier work with an `interrupted` outcome, a message sent during a request starting after that request's outcome, a failed request keeping the session open with what happened and the next step, and earlier session messages as context.
+- Added the live command to the document's command list so the list matches the section that describes it, and kept it consistent with the README, which points a caller at this document as the event contract.
 
-**How it was tested**
-- New `tests/test_live.py` (13 tests) covers, end to end: project binding and that no work is attributed to another project; several requests in one session; two sessions never mixing their work; text and a step arriving before the outcome; steps naming their target and reporting failure with a reason; a ~4800-character answer arriving in more than one piece and reassembling exactly; interruption keeping the work and yielding only an `interrupted` outcome with no later text; a message sent mid-request starting after the running outcome; a failed request with what happened and the next step while the session continues; a later request carrying the earlier dialogue (including after an interruption); the `forgel live` command streaming ordered JSON lines, and a plain stdin line being a message.
-- Full gate `python3 -m unittest discover -s tests`: 938 tests, OK (baseline was 925). Lint target (`compileall`) passes.
+No product code was changed in this attempt; the engine-side live session (project-bound long-lived session, incremental text, per-step events, one terminal outcome per request, interrupt, continuation with context, and preservation of the existing command surface) was already implemented and is unchanged.
+
+Testing: the repository gate `python3 -m unittest discover -s tests` passes (938 tests, OK) on this tree, and `python3 -m unittest tests.test_live tests.test_client` passes (31 tests, OK). The documentation change adds no test, and no test reads a documentation file.
 
 ## Files Changed
 
@@ -337,13 +325,16 @@ Added an engine-side live interactive session that streams one request's work as
 - `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_live", "tests.test_client", "-q"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_live", "tests.test_client", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-[agent] 20261201131956_inspect-and-finish: context handoff to session 2 (~8260/3072 tokens)
-[agent] 20261201132004_record-the-handoff: context handoff to session 2 (~4507/3072 tokens)
-[agent] 20261201132004_record-the-handoff: context handoff to session 3 (~8782/3072 tokens)
+[agent] 20261201133413_inspect-and-finish: context handoff to session 2 (~8260/3072 tokens)
+[agent] 20261201133420_record-the-handoff: context handoff to session 2 (~4507/3072 tokens)
+[agent] 20261201133420_record-the-handoff: context handoff to session 3 (~8782/3072 tokens)
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -771,14 +762,14 @@ Added an engine-side live interactive session that streams one request's work as
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-04ddfd6f: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-9f94504c: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 ..................................................................................error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5u3mx0dh/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpv2ju3tlo/model-script.json does not exist
 .....error: say needs text: --text "..." or a trailing argument
 ..............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 938 tests in 236.378s
+Ran 938 tests in 234.737s
 
 OK
 
@@ -786,135 +777,23 @@ OK
 
 ## Actions
 
-- bash: ls -la /Users/okalistratov/Documents/sites/metaharness/src/forgel/ 2>/dev/null | head -60 — Inspect the engine source layout
-- bash: ls -la /Users/okalistratov/Documents/sites/metaharness/tests 2>/dev/null | head -80 — Inspect the test layout
-- list_files — Inspect engine source layout
-- list_files — Inspect test layout
-- search_files: interactive @ src *.py — Locate existing interactive/session code
-- search_files: def .*session @ . *.py — Find session-related functions
-- bash: ls .venv/lib/python3.14/site-packages/forgel_code/ — Inspect the installed client package
-- run: ['python3', '-c', 'print(1)'] — check python availability
-- run: ['ls', '.venv/lib/python3.14/site-packages/forgel_code'] — Inspect installed client package layout
-- run: ['ls', 'src/forgel'] — Inspect engine package layout
-- read_file: .venv/lib/python3.14/site-packages/forgel_code/engine.py — Read the client's engine contract
-- read_file: docs/engine-behaviour.md — Read engine behaviour doc referenced by the spec
-- run: ['ls', 'docs/program/specs'] — List task specs in this plan
-- read_file: src/forgel/chat.py — Read the engine chat surface
-- search_files: stream @ src/forgel *.py — Find existing streaming code
-- search_files: 20261201121303 @ . — Locate the plan for this release
-- search_files: forgel session|session stream|--stream|stream-events @ . — Look for references to a session streaming command
-- read_file: src/forgel/client_cli.py — Read the client-facing command surface
-- search_files: \"event\"|'event' @ src/forgel *.py — Look for existing event emission
-- read_file: src/forgel/outcome.py — Read the free-text entry point
-- search_files: ^class |^def |    def  @ src/forgel/agent.py — Map agent.py structure
-- read_file: src/forgel/agent.py — Read ProjectAgent.narrate/handle entry points
-- read_file: src/forgel/agent.py — Read the rest of ProjectAgent.handle
-- search_files: client_cli|add_parser\( @ src/forgel/cli.py — Find CLI subcommand wiring
-- search_files: client_cli|client_session|--session @ src/forgel/cli.py — Find client command dispatch
-- search_files: client_cli @ . — Locate usage of client_cli module
-- read_file: src/forgel/client.py — Read the client CLI entry
-- search_files: class |def complete|def stream @ src/forgel/model.py — Read model client interface
-- read_file: src/forgel/model.py — Read ModelClient protocol
-- read_file: src/forgel/model.py — Read BridgeModelClient
-- read_file: src/forgel/session.py — Read session store
-- read_file: tests/test_client.py — Read client command tests for conventions
-- read_file: src/forgel/model.py — Read ScriptedModelClient
-- search_files: live session|streaming|ordered events|D-008|interactive session @ PLAN.md — Check product plan for the engine session design
-- search_files: live session|stream-a-session|ordered events @ docs/program — Check prior agent reports for this feature
-- read_file: README.md — Read the README client command documentation
-- run: ['ls', 'docs/program'] — List program docs
-- read_file: docs/program/commands.md — Read the command contract doc
-- search_files: RESEARCH_ACTIONS|def execute_repo_action|class RepoActionError|def _action @ src/forgel/repo_tools.py — Read repo action execution interface
-- search_files: RESEARCH_ACTIONS|class AgentResult|UNFORMATTED_REPLY = @ src/forgel/agent.py — Check agent constants
-- read_file: src/forgel/repo_tools.py — Read research action names
-- read_file: src/forgel/agent.py — Read AgentResult
-- search_files: def _message\( @ src/forgel/chat.py — Read the router's message path to the agent
-- read_file: src/forgel/chat.py — Read the router message handler
-- read_file: src/forgel/chat.py — Read the rest of the router message handler
-- search_files: failure_ @ src/forgel/locales/en.json — Read failure texts
-- read_file: src/forgel/repo_tools.py — Read execute_repo_action
-- search_files: class Ledger|def __init__|connect @ src/forgel/ledger.py — Check ledger threading constraints
-- read_file: src/forgel/ledger.py — Read ledger connection setup
-- search_files: return AgentResult|continue$ @ src/forgel/agent.py — Find all exits of the agent loop
-- read_file: src/forgel/agent.py — Read the tail of the agent loop
-- read_file: src/forgel/entry.py — Read the entry dispatch
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-v'] — Baseline test gate run
-- read_file: tests/test_agent.py — Read agent test setup conventions
-- search_files: peak_policy|peak_hours|class Settings @ src/forgel/config.py — Check Settings peak fields
-- search_files: def project_policy|def should_defer @ src/forgel/peak.py — Check peak policy defaults
-- search_files: def detect @ src/forgel/language.py — Read language detection signature
-- search_files: def t\(|def has\( @ src/forgel/i18n.py — Read the i18n API
-- read_file: src/forgel/i18n.py — Read i18n implementation
-- read_file: src/forgel/language.py — Read language detection
-- search_files: daemon_enabled @ src/forgel/chat.py — Check daemon_enabled usage
-- write_file: src/forgel/live.py — Add the engine live session with ordered events
-- search_files: "chat_error_word"|"chat_error" @ src/forgel/locales — Confirm the fallback locale key exists
-- read_file: src/forgel/agent.py — Read agent imports
-- read_file: src/forgel/agent.py — Read AgentError
-- edit_file: src/forgel/agent.py — Type the step observer callback
-- edit_file: src/forgel/agent.py — Give the session's stop signal its own exception
-- read_file: src/forgel/agent.py — Locate the insertion point before ProjectAgent
-- edit_file: src/forgel/agent.py — Add the step observer and stop hooks to the agent
-- edit_file: src/forgel/agent.py — Add step naming and failure detection helpers
-- read_file: src/forgel/agent.py — Read the model call and action block after edits
-- edit_file: src/forgel/agent.py — Stop the loop when the request is interrupted
-- edit_file: src/forgel/agent.py — Report each research action as a step
-- edit_file: src/forgel/agent.py — Do not finish recording work after an interruption
-- edit_file: src/forgel/chat.py — Import the interrupt signal in the router
-- edit_file: src/forgel/chat.py — Let an interruption reach the session instead of becoming an error reply
-- edit_file: src/forgel/chat.py — Propagate the interrupt from the agent path too
-- edit_file: src/forgel/outcome.py — Let a caller tell a failed request from a completed one
-- edit_file: src/forgel/outcome.py — Mark failed message outcomes
-- read_file: src/forgel/outcome.py — Read the command outcome path
-- edit_file: src/forgel/outcome.py — Carry the failure flag for command replies too
-- edit_file: src/forgel/client.py — Make the live session reachable as an engine command
-- edit_file: src/forgel/client.py — Add the live subcommand parser
-- edit_file: src/forgel/client_cli.py — Import the live session into the client commands
-- edit_file: src/forgel/client_cli.py — Add the live session command
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'src'); import forgel.live, forgel.client_cli, forgel.agent, forgel.chat, forgel.outcome; print('ok')"] — Check the modules import cleanly
-- read_file: src/forgel/agent.py — Read load_history signature
-- search_files: CLASSIFY_PROMPT =  @ src/forgel/agent.py — Confirm the classification prompt marker
-- read_file: src/forgel/ledger.py — Check session row write commits
-- edit_file: src/forgel/live.py — Bind the durable session to the project it was opened for
-- edit_file: src/forgel/live.py — Import the session binding helper
-- write_file: tests/test_live.py — Test the session's project binding, streaming, ordering, interruption and continuation
-- write_file: tests/test_live.py — Rewrite the tests cleanly before running them
-- run: ['python3', '-m', 'unittest', 'tests.test_live', '-v'] — Run the new live session tests
-- run: ['python3', '-c', "import json,sys,tempfile;sys.path.insert(0,'src');\nfrom pathlib import Path;\nfrom forgel.config import Settings;\nfrom forgel.ledger import Ledger;\nfrom forgel.layout import ProjectLayout;\nfrom forgel.projects import create_project;\nfrom forgel.program_manifest import set_entries, entries;\nfrom forgel.repo_tools import execute_repo_action;\nt=tempfile.mkdtemp();home=Path(t);s=Settings(home=home,registry_path=Path('registry/recipes.json'),templates_path=Path('src/forgel/templates'),jurisdiction_path=Path('jurisdiction'),qa_runtime='local');l=Ledger(s.db_path);pid=create_project(s,l,'Live','A brief.',mode='brownfield');p=l.get_project(pid);lay=ProjectLayout.detect(p['workspace']);set_entries(lay,[{'id':'main','role':'application','provider':'local','url':'','depends_on':[]}]);print(lay.root, lay.repo_path('main'), lay.repo_path('main').exists());print(entries());print(execute_repo_action(lay,entries(),{'action':'list_files','action_args':{'path':'.'}})[:100])"] — Debug why list_files on the repo root reports not found
-- search_files: def repo_path @ src/forgel/layout.py — Check where a repository lives in a layout
-- read_file: src/forgel/layout.py — Read repo_path and its surroundings
-- edit_file: tests/test_live.py — Give the project a real repository for research steps
-- edit_file: tests/test_live.py — Compare against the answer the agent produced
-- edit_file: tests/test_live.py — Keep the already-read step in the interrupted stream
-- edit_file: tests/test_live.py — Drop a redundant assertion
-- run: ['python3', '-m', 'unittest', 'tests.test_live', '-v'] — Re-run the live session tests
-- edit_file: docs/program/commands.md — Document the live session contract
-- edit_file: README.md — List the live session command in the README
-- edit_file: README.md — Describe the live session in the README user-facing text
-- read_file: src/forgel/live.py — Review the new module
-- read_file: Makefile — Check the project's test and lint targets
-- run: ['ls', '-a'] — Check for config files such as pyproject
-- edit_file: src/forgel/live.py — Keep the line within the file's width
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate
-- read_file: CHANGELOG.md — Check whether tasks add changelog entries
-- read_file: CHANGELOG.md — Read the rest of the unreleased section
-- read_file: src/forgel/agent.py — Review the agent observer hooks
-- read_file: src/forgel/agent.py — Review the instrumented action loop
-- edit_file: src/forgel/agent.py — Compute the failure reason once
-- run: ['python3', '-m', 'unittest', 'tests.test_live', 'tests.test_agent', 'tests.test_client', 'tests.test_chat', '-q'] — Re-run the affected test modules after the cleanup
-- run: ['ls', 'tests'] — List test modules to pick the router coverage ones
-- run: ['python3', '-m', 'unittest', 'tests.test_chat_runtime', 'tests.test_console', 'tests.test_telegram', '-q'] — Verify router and console behaviour is unchanged
-- edit_file: tests/test_live.py — Cover the no-answer failure case
-- run: ['python3', '-m', 'unittest', 'tests.test_live', '-q'] — Run the new failure test
-- search_files: reply\.failed|\.failed\b @ src/forgel — See what the Reply failure flag drives
-- search_files: chat_agent_missing|chat_agent_error @ src/forgel/locales/en.json — Read the missing-agent text
-- edit_file: src/forgel/chat.py — Report a request with no agent as failed instead of answered
-- run: ['python3', '-m', 'unittest', 'tests.test_live', 'tests.test_chat_runtime', 'tests.test_console', 'tests.test_telegram', 'tests.test_client', '-q'] — Verify the no-agent failure and unchanged router behaviour
-- read_file: README.md — Review the README documentation change
-- read_file: docs/program/commands.md — Review the live session contract text
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Final full repository test gate
-- read_file: src/forgel/live.py — Review the module tail
-- read_file: src/forgel/client_cli.py — Review the live command in the client CLI
-- edit_file: src/forgel/client_cli.py — Keep the input thread from dying on a closed stdin
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Run the repository lint target
-- run: ['python3', '-m', 'unittest', 'tests.test_live', 'tests.test_client', '-q'] — Re-run the live and client tests after the last edit
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && git status --porcelain — See which files are currently modified to address the review defect.
+- search_files: live @ docs/program/commands.md — Check whether commands.md documents the live session contract.
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && ls src/forgel/live.py docs/program/commands.md && wc -l src/forgel/live.py docs/program/commands.md README.md — Check that the live engine module and the commands doc exist in the current tree.
+- search_files: commands.md @ README.md — Find where the README points at the commands document.
+- read_file: README.md — Read README section that references the commands document and the live session.
+- read_file: docs/program/commands.md — Read the commands document to see whether the live contract is present.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Confirm the current tree (including the previous attempt's work) passes the repository gate.
+- search_files: live @ src/forgel/cli.py — Confirm the live subcommand is wired into the CLI.
+- search_files: live @ src/forgel — Find where the live command is registered and dispatched.
+- search_files: client_cli|_client_commands|add_client @ src/forgel/cli.py — Check how client subcommands are wired into the CLI parser.
+- read_file: src/forgel/client.py — Verify the live subcommand's arguments match the documented contract.
+- read_file: src/forgel/client_cli.py — Verify the live CLI entry point matches the documented input and output contract.
+- search_files: \"request\"|\"text\"|\"step\"|\"outcome\"|\"action\"|\"target\"|\"ok\"|\"detail\"|\"kind\"|\"reason\" @ src/forgel/live.py — Confirm the emitted event fields match the documented table.
+- read_file: docs/program/commands.md — Re-check the head of the commands document for the command list including live.
+- edit_file: docs/program/commands.md — The command list must name the live command it documents below.
+- read_file: src/forgel/live.py — Verify the session lifecycle matches the documented close, interrupt and queue behaviour.
+- search_files: commands\.md|program/commands @ tests — Ensure no test reads the documentation file, so the docs edit needs no test run.
+- search_files: maybe_dispatch @ src/forgel/entry.py — Confirm the live subcommand is dispatched by the engine entry point.
+- read_file: docs/program/commands.md — Confirm the command list now includes the live command.
+- run: ['python3', '-m', 'unittest', 'tests.test_live', 'tests.test_client', '-q'] — Re-confirm the live session tests still pass in the current tree.
