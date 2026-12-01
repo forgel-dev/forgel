@@ -33,6 +33,7 @@ payload never carries secrets.
 forgel version [--json]
 forgel say --project <id> --text "..." [--session <key>] [--json]
 forgel say "add a health endpoint" [--json]
+forgel live [<project>] [--session <key>]
 forgel projects [--json]
 forgel session [<project>] [--session <key>] [--json]
 forgel use <project> [--session <key>] [--json]
