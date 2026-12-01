@@ -513,7 +513,10 @@ class LiveSession:
                     "rejected",
                     True,
                     text,
-                    [item.view() for item in proposal.files],
+                    [
+                        dict(item.view(), state="unchanged")
+                        for item in proposal.files
+                    ],
                 )
             )
             return

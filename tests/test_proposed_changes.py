@@ -440,6 +440,10 @@ class ProposalTest(_Base):
         self.assertTrue(decision["ok"], decision)
         self.assertEqual(decision["decision"], "rejected")
         self.assertTrue(decision["text"])
+        self.assertEqual(
+            {item["path"]: item["state"] for item in decision["files"]},
+            {"app/greeting.py": "unchanged", "README.md": "unchanged"},
+        )
         self.assertFalse(self._exists("app/greeting.py"))
         self.assertEqual(self._text("README.md"), README_BEFORE)
         # A rejection is a normal outcome, recorded as such.

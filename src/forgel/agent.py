@@ -1674,7 +1674,26 @@ class ProjectAgent:
         answer: dict[str, Any] | None = None
         returned = False
         action_corrections = 0
+        unreadable_replies = 0
         returned_read_only = False
+
+        # A session ends a request it cannot get a readable answer for; the
+        # scripted, non-interactive path keeps its previous behaviour.
+        def no_readable_answer() -> AgentResult:
+            """End the request when no readable answer arrives, and say why."""
+
+            reason = (
+                "The model returned no readable answer after three "
+                "corrections: the reply was empty or could not be shown to "
+                "the user"
+            )
+            if self.on_step is None:
+                append_history(
+                    layout, "assistant", reason, actor, session=session
+                )
+            self._record_call(project, model, "error", error=reason)
+            return AgentResult(text=reason, kind="error")
+
         while True:
             self._stopped()
             last_error: ModelError | None = None
@@ -1780,6 +1799,9 @@ class ProjectAgent:
                 if not finals:
                     continue
             if looks_like_tool_markup(raw):
+                if self.on_step is not None and unreadable_replies >= 3:
+                    return no_readable_answer()
+                unreadable_replies += 1
                 messages.append(ModelMessage("assistant", raw.strip()))
                 messages.append(
                     ModelMessage(
@@ -1804,6 +1826,9 @@ class ProjectAgent:
                 or candidate["reply"] == UNFORMATTED_REPLY
             )
             if unreadable:
+                if self.on_step is not None and unreadable_replies >= 3:
+                    return no_readable_answer()
+                unreadable_replies += 1
                 messages.append(ModelMessage("assistant", raw.strip()))
                 messages.append(
                     ModelMessage(

@@ -84,11 +84,11 @@ line-JSON contract, and answers its model requests through the engine's file
 bridge, so the run is offline. One session exercises, in order: an answer
 arriving in pieces, a message sent while that answer is still arriving, an
 interruption, a large multi-line request, actions reported as they begin and as
-they end (one of them failing), one proposed file change accepted and another
-rejected, the recorded conversation read back, a restart with a continuation,
-and a request that fails followed by one that is answered normally. Every check
-names what it observed; the observations are the evidence recorded in
-`docs/engine-behaviour-audit.md`.
+they end (one of them failing), one proposal naming every changed file accepted
+and another rejected, the recorded conversation read back, a restart with a
+continuation, and a request that fails followed by one that is answered
+normally. Every check names what it observed; the observations are the evidence
+recorded in `docs/engine-behaviour-audit.md`.
 
 ## Where the e2e lives
 

@@ -173,7 +173,10 @@ taken exactly as it was sent, with no length limit. A running request can be
 interrupted: its delivered part stays in the stream, marked as interrupted, and
 its outcome is `interrupted`. A message sent while a request runs starts after
 that request's outcome, and the session continues afterwards with its earlier
-messages, answers, actions and decisions as context. The event contract is in
+messages, answers, actions and decisions as context. A request whose work is
+unreachable, refuses, takes too long or returns an answer that cannot be read
+ends as `failed` with the cause and the next step; the session stays open and
+takes the next message. The event contract is in
 [docs/program/commands.md](docs/program/commands.md).
 
 A request that would change the project's files writes nothing by itself. It

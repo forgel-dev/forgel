@@ -56,7 +56,9 @@ recorded run are kept, so the next attempt continues from where it stopped;
 - Area 5, proposed file changes and the owner's decision: delivered as
   announced.
 - Interactive session: delivered; one continuous session was observed to
-  produce every behaviour recorded in section 6.
+  produce every behaviour recorded in section 6. One difference in failure
+  handling was found and closed: an unreadable answer now ends the request with
+  the cause and the next step instead of continuing without an outcome.
 - No announced behaviour was removed or weakened, and no finding is left open.
 
 ## 1. Task run lifecycle
@@ -111,7 +113,9 @@ recorded wait.
 | Announced behaviour | Result | Evidence |
 |---|---|---|
 | A request that would change the project's files states one proposal before anything is applied, naming every affected file with its nature and showing the added and the removed content distinguishably; a request that only asks a question or reads state produces no proposal. | Confirmed | The session's file-change outcome becomes a proposal of every affected file, each with its change and its added and removed lines, and nothing is written while it awaits the decision; an answer with no file change produces none. Exercised by the proposal checks and by the recorded session in section 6. |
+| A request raises at most one pending proposal, which names every file it touches with the added and the removed content, and it raises no second proposal while that one is undecided. | Confirmed | The session's file-change outcome becomes one proposal of every affected file; a second proposal is not raised for that request while its proposal awaits a decision or after the decision, and an answer with no file change produces none. Exercised by the one-proposal check and the recorded session. |
 | While a proposal is undecided nothing is applied and the request is not reported as done; an explicit confirmation applies exactly what the proposal showed and the request is reported as done only then. | Confirmed | The record keeps the pending proposal beside the session; confirmation writes exactly the recorded files and content, and the accepted result is recorded by the engine only after that write. Exercised by the confirm-exactly check and the recorded session. |
+| One decision covers the whole proposal and reports the outcome of each of its files. | Confirmed | The session's decision carries every file of the proposal with its own state: the recorded run reported both files as applied from the one acceptance, and the proposal-decision checks report the state of every file, including a file that could not be applied. Exercised by the exactly-the-proposal, failed-application and recorded-session checks. |
 | A rejection applies nothing, is a normal outcome and the session continues; a repeated decision changes nothing, applies nothing twice and reports the outcome already recorded. | Confirmed | A rejection records its outcome without writing, and a second decision on a decided proposal reports the recorded outcome and changes no file. Exercised by the rejection, repeated-decision and recorded-session checks. |
 | A pending proposal remains readable and decidable after a client restarts, an outdated proposal applies nothing and a fresh one is shown, and a failed application keeps the session open and reports the files as they actually are. | Confirmed | The pending proposal is reloaded from the session record, an outdated one is reported and replaced by a fresh proposal, and a failed write keeps the session open with the real state of every file. Exercised by the restart, outdated-proposal and failed-application checks. |
 | The engine applies, checks and records the accepted result itself, and a scripted command keeps its previous outcome. | Confirmed | Applying, reporting and recording stay in the engine; the scripted command keeps its previous outcome and produces no proposal. Exercised by the recorded-acceptance check and the scripted-command checks. |
@@ -122,7 +126,9 @@ The observation below was produced by one run of the project's own session
 gate — `tests/e2e/run_session_e2e.py`, declared as an `e2e` command in
 `environment.yaml` and executed by `tests/test_e2e.py`. It drove the real live
 session command for one project, answered its model requests through the file
-bridge, and restarted it once. Each line names what that run observed.
+bridge, and restarted it once. Each line names what that run observed; the
+gate's named checks cover exactly these observations and it fails when any of
+them does not hold.
 
 | Behaviour | Observed in the recorded run | Result |
 |---|---|---|
@@ -139,18 +145,21 @@ bridge, and restarted it once. Each line names what that run observed.
 | A proposed change appears before it is applied, naming the file, with added and removed content distinguishable. | Two files: `app/greeting.py` created with its added lines and `README.md` modified with added and removed lines. | Confirmed |
 | Nothing changes until a decision; accepting applies the change, rejecting leaves the file as it was, and the session says which happened. | Both files were unchanged while the proposal awaited the decision, applied on acceptance, and the rejected file was left unchanged with its rejection stated. | Confirmed |
 | Recording the same decision twice leaves the file content as it was after the first decision. | The second decision reported the recorded outcome and both files stayed identical. | Confirmed |
-| Several changes proposed by one answer are each presented and decided with an outcome stated. | Both files of the proposal were named with their own lines and each reported its own applied state after the one decision. | Confirmed |
+| One request raises one pending proposal and no second proposal is raised while it is undecided. | The session showed one `awaiting_confirmation` proposal for the request, naming both files, and no other proposal appeared while it was undecided or after its decision. | Confirmed |
+| One decision covers the whole proposal and reports the outcome of each file. | The one acceptance reported both files of the proposal as applied, and the one rejection reported the outcome of its own file without changing it. | Confirmed |
 | After a restart the earlier conversation is readable in its original order. | All 16 recorded turns — messages, answers, actions, an interrupted answer and both decisions — read back unchanged after the restart. | Confirmed |
 | A message after a restart is answered in the same context and appended without altering earlier entries. | The continuation's request carried the earlier messages and decisions, and the 16 earlier turns were unchanged with the new message and answer appended. | Confirmed |
 | Earlier history stays readable while a new answer is produced. | All 16 earlier turns were readable while the continuation was answering. | Confirmed |
-| A failure of the work behind the session leaves the session open, states the cause and the next step, and keeps the earlier dialog intact. | The refused request ended `failed` with its cause and the next step, and every earlier turn was intact. | Confirmed |
+| A failure of the work behind the session leaves the session open, states the cause and the next step, and keeps the earlier dialog intact. | The refused request ended `failed` with its cause and the next step, and every earlier turn was intact; the session checks observe the same for an unavailable model, a model timeout and an answer that cannot be read. Exercised by the recorded run and by the unavailable-model, timeout and unreadable-answer checks. | Confirmed |
 | After such a failure the next message is accepted and answered normally. | The following message completed and delivered its answer. | Confirmed |
 | One continuous session exercises the whole set in order. | The outcomes, in order: `completed`, `completed`, `interrupted`, `completed`, `awaiting_confirmation`, `awaiting_confirmation`, `completed`, `failed`, `completed`. | Confirmed |
 
-The two open defects this section closed are recorded in the difference notes
-below the area tables: an action was reported only when it finished, and a
-session did not keep what it delivered as its own conversation record. Both are
-exercised by the recorded run above and by the session checks in the suite.
+The three open defects this section closed are recorded in the difference notes
+below the area tables: an action was reported only when it finished, a session
+did not keep what it delivered as its own conversation record, and an
+unreadable answer could keep a request running without an outcome. All three are
+exercised by the session checks in the suite, and the first two also by the
+recorded run above.
 
 **Closed difference: actions were reported only when they finished.** The
 earlier session reported one event for an action after it had already run, so
@@ -165,6 +174,13 @@ interrupted part-way, and the conversation it restored left out the reported
 actions. The session now records exactly the answer it delivered, marks a
 delivered part that was interrupted, and the restored conversation keeps
 messages, answers, actions and decisions in the order they happened.
+
+**Closed difference: an unreadable answer could keep a request running without
+an outcome.** A model that repeatedly returned an empty reply or one that could
+not be shown left the request without an outcome, so the session could not say
+what happened or take the next message. The request now ends as `failed` after
+the corrections, with the cause and the next step, and the session answers the
+next message normally.
 
 ## Delivered against announced, area by area
 

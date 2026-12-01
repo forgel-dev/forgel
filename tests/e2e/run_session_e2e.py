@@ -692,6 +692,16 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
             "both files still as they were while the proposal awaited a "
             "decision",
         )
+        shown = [event for event in engine.log if event["event"] == "proposal"]
+        _add(
+            checks,
+            "one request raises one pending proposal and no second one",
+            [event["request"] for event in shown] == [change_request]
+            and shown[0]["status"] == "awaiting_confirmation"
+            and len(shown[0]["files"]) == 2,
+            "the session showed one pending proposal for the request, naming "
+            "both files, and no other proposal while it was undecided",
+        )
         engine.decide(proposal["proposal"], accepted=True)
         accepted = engine.decision(proposal["proposal"])
         applied = {
@@ -732,12 +742,16 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
         )
         _add(
             checks,
-            "several changes of one answer are each presented and reported",
+            "one decision reports the outcome of every file of the proposal",
             len(proposal["files"]) == 2
             and len(accepted.get("files", [])) == 2
-            and all(item["state"] == "applied" for item in accepted["files"]),
-            "each of the two files was named with its own lines and its own "
-            "outcome",
+            and all(item["state"] == "applied" for item in accepted["files"])
+            and [
+                event for event in engine.log if event["event"] == "proposal"
+            ]
+            == shown,
+            "one decision reported both files as applied, and no second "
+            "proposal was raised",
         )
 
         # 7. A second proposal is rejected and leaves the files as they were.
@@ -746,14 +760,19 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
         rejected_proposal = engine.proposal(reject_request)
         engine.decide(rejected_proposal["proposal"], accepted=False)
         rejected = engine.decision(rejected_proposal["proposal"])
+        rejected_states = {
+            item["path"]: item["state"] for item in rejected.get("files", [])
+        }
         _add(
             checks,
             "rejecting leaves the file as it was and says so",
             rejected["ok"]
             and rejected["decision"] == "rejected"
+            and rejected_states == {"notes.txt": "unchanged"}
             and (repo / "notes.txt").read_text(encoding="utf-8")
             == NOTES_BEFORE,
-            "notes.txt unchanged and the rejection reported as the outcome",
+            "notes.txt reported unchanged and left as it was, with the "
+            "rejection stated",
         )
 
         # 8. The recorded conversation is readable and in order.

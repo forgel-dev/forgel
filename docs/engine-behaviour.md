@@ -260,7 +260,9 @@ session reports the request as awaiting confirmation and keeps its dialogue
 readable. One request produces at most one pending proposal.
 
 **The decision.** The owner confirms or rejects the whole proposal from inside
-the same session. Confirmation applies exactly the files, the additions and the
+the same session. The decision reports the outcome for each file of the
+proposal, so the owner sees from that one decision what happened to every file
+it touches. Confirmation applies exactly the files, the additions and the
 removals the proposal showed — no file, no addition and no removal outside it —
 and the request is reported as done only once that change is in effect. A
 rejection applies nothing, leaves the project's files as they were, and is
@@ -296,11 +298,15 @@ confirm each of the following from the text above:
 - a request that would change the project's files states one proposal before
   anything is applied, naming every affected file with its nature and showing
   the added and the removed content distinguishably;
+- a request raises at most one pending proposal — one proposal names every file
+  it touches with the added and the removed content — and it raises no second
+  proposal while that one is undecided;
 - while a proposal is undecided nothing is applied and the request is not
   reported as done, and a request that only asks a question or reads state
   produces no proposal;
 - an explicit confirmation applies exactly what the proposal showed and the
-  request is reported as done only then;
+  request is reported as done only then, and one decision covers the whole
+  proposal and reports the outcome of each of its files;
 - a rejection applies nothing, is a normal outcome of the request, and the
   session continues with the next message;
 - a repeated decision changes nothing, applies nothing twice and reports the

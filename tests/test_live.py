@@ -70,9 +70,15 @@ class _GatedClient:
 class _FlakyClient:
     """Fail a number of calls, then answer; records what it was asked."""
 
-    def __init__(self, answer: str, failures: int) -> None:
+    def __init__(
+        self,
+        answer: str,
+        failures: int,
+        error: str = "the model is unavailable",
+    ) -> None:
         self.answer = answer
         self.failures = failures
+        self.error = error
         self.requests: list[list[ModelMessage]] = []
 
     def complete(
@@ -83,7 +89,7 @@ class _FlakyClient:
             return json.dumps({"kind": "question"})
         if self.failures:
             self.failures -= 1
-            raise ModelError("the model is unavailable")
+            raise ModelError(self.error)
         return self.answer
 
 
@@ -392,6 +398,49 @@ class LiveSessionTest(_Base):
         self.assertEqual(outcome["event"], "outcome")
         self.assertEqual(outcome["outcome"], "failed")
         self.assertIn("the model is unavailable", outcome["reason"])
+        self.assertIn("retry", outcome["reason"])
+        second = session.send("try once more")
+        events = self._run_until_outcome(session, second)
+        self.assertEqual(events[-1]["outcome"], "completed")
+        self.assertEqual(self._texts(events), "Recovered.")
+        session.close()
+        self._drain(session)
+
+    def test_a_slow_model_ends_failed_and_the_session_continues(self) -> None:
+        client = _FlakyClient(
+            _answer("Recovered."),
+            failures=3,
+            error="bridge timed out after 900s",
+        )
+        session = self._open(client=client)
+        with patch("forgel.agent.time.sleep"):
+            failed = session.send("do the work")
+            self.assertEqual(self._next(session)["event"], "request")
+            outcome = self._next(session)
+        self.assertEqual(outcome["event"], "outcome")
+        self.assertEqual(outcome["outcome"], "failed")
+        self.assertIn("timed out", outcome["reason"])
+        self.assertIn("retry", outcome["reason"])
+        second = session.send("try once more")
+        events = self._run_until_outcome(session, second)
+        self.assertEqual(events[-1]["outcome"], "completed")
+        self.assertEqual(self._texts(events), "Recovered.")
+        session.close()
+        self._drain(session)
+
+    def test_an_unreadable_answer_ends_failed_and_the_session_continues(
+        self,
+    ) -> None:
+        client = ScriptedModelClient(
+            ["", "", "", "", _answer("Recovered.")]
+        )
+        session = self._open(client=client)
+        failed = session.send("do the work")
+        self.assertEqual(self._next(session)["event"], "request")
+        outcome = self._next(session)
+        self.assertEqual(outcome["event"], "outcome")
+        self.assertEqual(outcome["outcome"], "failed")
+        self.assertIn("no readable answer", outcome["reason"])
         self.assertIn("retry", outcome["reason"])
         second = session.send("try once more")
         events = self._run_until_outcome(session, second)
