@@ -1162,7 +1162,7 @@ def plan_project(
                 + details
                 + "\n\nChoose the smallest correction that fixes exactly "
                 "these defects:\n"
-                "- \"respec\": rewrite only the listed task specifications; "
+                "- \"respec\": rewrite only the listed task specifications; every entry task index must be >= 0, and a set-level finding (task -1) requires the complete plan JSON with \"plan_decision\": \"revise\"; "
                 "return {\"plan_decision\": \"respec\", \"respec\": "
                 "[{\"task\": 0, \"issue\": \"the concrete defect\"}]}. "
                 "Do not change other tasks or add requirements beyond the "
