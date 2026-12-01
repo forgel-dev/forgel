@@ -3,8 +3,8 @@
 - Task: `20261201123012_open-a-keyboard-driven-interactive-termi`
 - Status: `done`
 - Repository: `code`
-- Steps: 92
-- Finished: 2026-12-01T15:08:12+00:00
+- Steps: 143
+- Finished: 2026-12-01T15:37:39+00:00
 
 ## Requirements
 
@@ -20,26 +20,33 @@
 
 ## Assumptions
 
-- The engine already streams reply text and accepts interruption and follow-up as stated in the specification assumptions; the client only composes and displays engine output and sends the existing parameterized commands.
-- Enter submits the message, while line breaks are inserted by pasted blocks and the line-break key; Up/Down move the caret inside a multiline message and recall history while it is a single line.
-- Ctrl+C or Escape interrupts a running answer; Ctrl+D on an empty prompt leaves the session.
-- The streaming, screen, markup and saved-dialog modules present in the working tree are retained as the same client session core and are listed together with the changes made in this attempt.
-- Live raw-terminal behaviour (raw mode, bracketed paste, resize) is covered through the terminal/session abstractions and the repository gate; a real interactive session remains the acceptance evidence described by the specification.
+- The committed files of the earlier attempt (editor.py, keys.py, tests/test_cli.py, tests/test_interactive.py) are already in the previous commit of this task and needed no further change.
+- The scrollback region keeps its wording 'dialog' for the conversation history; what the specification excludes is saving and restoring it across restarts, not the history area itself.
+- Replies are rendered as plain text wrapped to the display width, because markup rendering and in-session diff confirmation belong to other tasks.
+- Keyboard scrolling of the scrollback (page up/down, Ctrl+Home/End) stays, since reading and scrolling while an answer arrives is part of this task.
 
 ## Test Removals
 
-- none
+- tests/test_screen.py MarkupTest (8 tests): removed -> test_screen.CompositionTest.test_the_answer_is_shown_exactly_as_it_was_written
+- tests/test_screen.py test_each_piece_of_an_answer_is_shown_in_order: removed
+- tests/test_screen.py test_an_action_and_a_diff_are_written_as_they_arrive: removed
+- tests/test_screen.py test_a_saved_dialog_is_shown_again: removed
+- tests/test_session_stream.py test_the_answer_is_marked_up_while_it_arrives: removed -> test_session_stream.LiveAnswerTest.test_the_answer_is_shown_as_it_was_written
+- tests/test_session_stream.py test_a_partial_markup_never_loses_text: removed
+- tests/test_session_stream.py ActionTrailTest (2 tests): removed
+- tests/test_session_stream.py DecisionTest (3 tests): removed
+- tests/test_session_stream.py ContinuityTest (2 tests): removed -> test_session_stream.RedactionTest.test_key_material_never_reaches_the_screen
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 92
-- Estimated input tokens (all calls): 7297500
-- Provider input/output tokens: 10549437 / 72101
-- Provider cache hit/miss tokens: 10445568 / 103869
-- Estimated prompt at the end: 106128 tokens
+- Model calls: 143
+- Estimated input tokens (all calls): 11320054
+- Provider input/output tokens: 15161379 / 109120
+- Provider cache hit/miss tokens: 14971392 / 189987
+- Estimated prompt at the end: 109620 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261201123012_open-a-keyboard-driven-interactive-termi.md`)
@@ -242,23 +249,30 @@ The owner launches Forgel Code in a working environment and lands in one continu
 
 ## Summary
 
-Finished and verified the task's interactive session core in the Forgel Code client. The session stays open across messages, renders replies in a scrollback area with the prompt always live, exposes idle/running/pending work state, interrupts a running answer from the keyboard, and queues messages typed during a run for delivery in order. The input editor supports arrow-key caret movement, mid-line and word editing, history recall, multiline entry and large pasted blocks. This attempt fixed four failing session behaviours: per-request language so a queued message cannot change the language of a reply already running; work-state lines on captured streams so running/idle/pending are always visible; the running state from the moment a request starts; and an atomic busy flag that removes a race where a just-started queued request could be mistaken for idle and skipped. It also added display-cell-aware input wrapping and caret placement for wide East Asian characters, made the composed frame fit the display height while keeping the caret visible, repaints on terminal-size changes without losing the composed text, and updated the interactive-session README section. No engine change was made. The repository gate `python3 -m unittest discover -s tests` passes 477 tests.
+Removed the four capabilities the specification assigns to other tasks and kept the session core intact.
+
+Removed, matching the review findings:
+- Markup rendering of replies: deleted `forgel_code/markup.py` (markdown/blocks/diff renderer) and the terminal style switch it needed; replies are now shown as plain text wrapped to the display width by character cells.
+- Ordered rendering of tool calls and actions: the stream no longer classifies or emits action events, and the screen has no action region content.
+- File changes as diffs with in-session confirmation: the stream no longer classifies change or decision events, the interactive session no longer asks the owner to accept or reject a change, and the screen has no diff or decision rendering.
+- Persisting and restoring the dialog: deleted `forgel_code/dialog.py` and the session's save/restore of owner messages and answers, so a restart starts an empty session.
+- README: restored the documented guarantee that the client sends nothing further to the engine after leaving "and keeps no transcript", which now matches the behaviour again.
+
+Kept and unchanged in behaviour: one continuous session across messages, a live prompt while an answer arrives, the four-region screen with the input line separate from the scrollback, the idle/running/pending work state, keyboard interrupt, ordering and later delivery of messages typed during a run, arrow-key and word editing, history recall, multiline entry, large paste, display-cell width for wide characters, and repaint on display resize.
+
+Tests: the repository gate `python3 -m unittest discover -s tests` passes (460 tests). The stand-in streaming engine was reduced to the incremental text and interruption contract the session reads, and the screen and session tests for the removed capabilities were replaced by tests that the session core still holds: replies are shown exactly as written, the four regions stay separate and scroll, and key material still never reaches the screen.
 
 ## Files Changed
 
 - `README.md`
 - `forgel_code/dialog.py`
-- `forgel_code/editor.py`
 - `forgel_code/interactive.py`
-- `forgel_code/keys.py`
 - `forgel_code/markup.py`
 - `forgel_code/screen.py`
 - `forgel_code/stream.py`
 - `forgel_code/terminal.py`
 - `tests/stream_engine.py`
-- `tests/test_cli.py`
 - `tests/test_input.py`
-- `tests/test_interactive.py`
 - `tests/test_screen.py`
 - `tests/test_session_stream.py`
 
@@ -315,13 +329,42 @@ Finished and verified the task's interactive session core in the Forgel Code cli
 - `["git", "diff", "--check"]` → exit 0
 - `["git", "status", "--short"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--numstat"]` → exit 0
+- `["git", "log", "--oneline", "-8"]` → exit 0
+- `["git", "show", "--stat", "HEAD"]` → exit 0
+- `["grep", "-rn", "markup\\|Markup", "--include=*.py", "."]` → exit 0
+- `["grep", "-rn", "dialog\\|Dialog", "--include=*.py", "."]` → exit 0
+- `["grep", "-n", "ACTION\\|CHANGE\\|DECISION\\|decision\\|decide\\|action\\|change\\|markup\\|dialog\\|Dialog", "forgel_code/interactive.py"]` → exit 0
+- `["wc", "-l", "forgel_code/interactive.py", "forgel_code/editor.py", "forgel_code/keys.py", "forgel_code/terminal.py", "forgel_code/dialog.py"]` → exit 0
+- `["grep", "-rn", "styled\\|x1b\\|\\\\033", "tests"]` → exit 0
+- `["grep", "-rn", "session_home\\|\\.answer()\\|answer_before\\|state_deciding\\|decision_expected\\|decision_gone\\|\"accepted\"\\|\"rejected\"", "forgel_code", "tests"]` → exit 0
+- `["grep", "-n", "interactive\\|session\\|transcript\\|dialog\\|history\\|forgel-code", "README.md"]` → exit 0
+- `["git", "diff", "HEAD~1", "HEAD", "--", "README.md"]` → exit 0
+- `["grep", "-n", "diff\\|tool call\\|markup\\|highlight\\|transcript\\|saved\\|restart", "README.md"]` → exit 0
+- `["grep", "-rn", "interactive\\|session core\\|Session\\|transcript", "docs", "CHANGELOG.md"]` → exit 0
+- `["grep", "-rn", "FORGEL_CODE_STYLE\\|styled\\|markup", "--include=*.md", "--include=*.toml", "--include=*.sh", "."]` → exit 1
+- `["grep", "-rn", "markup\\|dialog\\|screen", "pyproject.toml", "_build_backend.py", "forgel_code/__init__.py"]` → exit 1
+- `["grep", "-n", "\\bTEXT\\b\\|\\bItem\\b\\|NOTICE", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "_save_owner\\|_save_last\\|decision\\|_masked\\|restored\\|Dialog\\|markup", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-c", "import sys; sys.path.insert(0,'.'); import forgel_code.interactive"]` → exit 0
+- `["grep", "-rn", "markup\\|from .dialog\\|from forgel_code.dialog\\|Dialog(\\|styled()", "forgel_code", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-rn", "ACTION\\|CHANGE\\|DECISION\\|decision\\|diff\\|restore\\|saved dialog\\|transcript", "forgel_code/interactive.py", "forgel_code/screen.py", "forgel_code/stream.py", "forgel_code/terminal.py"]` → exit 0
+- `["grep", "-rn", "decision\\|diff\\|markup\\|dialog.jsonl\\|restore_dialog\\|STREAM_DECISIONS\\|STREAM_APPLY", "tests"]` → exit 0
+- `["git", "diff", "HEAD~1", "HEAD", "--", "tests/test_cli.py", "tests/test_interactive.py"]` → exit 0
+- `["grep", "-n", "action\\|decision\\|diff\\|markup\\|event", "docs/engine-contract.md"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--check"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_input", "tests.test_screen", "tests.test_session_stream", "tests.test_localization", "tests.test_retained_text", "tests.test_idle_refresh"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-.............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+............................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 477 tests in 345.187s
+Ran 460 tests in 338.185s
 
 OK
 
@@ -329,116 +372,86 @@ OK
 
 ## Actions
 
-- read_file: /Users/okalistratov/Documents/sites/code/pyproject.toml — Check dependencies and package layout.
-- bash: git log --oneline -12 && git status --short | head -40 && wc -l forgel_code/*.py | tail -30 — Understand repository state and file sizes.
-- read_file: pyproject.toml — Check dependencies and package layout.
-- run: ['git', 'log', '--oneline', '-12'] — Check recent history for context on what has been done.
-- run: ['wc', '-l', 'forgel_code/interactive.py', 'forgel_code/session.py', 'forgel_code/editor.py', 'forgel_code/keys.py', 'forgel_code/screen.py', 'forgel_code/terminal.py', 'forgel_code/stream.py', 'forgel_code/dialog.py', 'forgel_code/render.py', 'forgel_code/cli.py', 'forgel_code/engine.py'] — Size up the modules before reading relevant ones.
-- run: ['git', 'status', '--short'] — Check uncommitted state.
-- run: ['grep', '-n', '^class \\|^def \\|^    def ', 'forgel_code/interactive.py'] — Get the structure of the large interactive module.
-- run: ['ls', 'docs/program/agent'] — Check whether a prior transcript exists for this task.
-- read_file: forgel_code/editor.py — Read the keyboard editor implementation.
-- read_file: forgel_code/keys.py — Read key-sequence handling.
-- read_file: forgel_code/screen.py — Read the scrollback and prompt rendering module.
-- read_file: forgel_code/terminal.py — Read the terminal abstraction (raw mode, size).
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Check whether the current working tree passes the repository gate.
-- run: ['git', 'diff', '--stat'] — See the size of modifications to tracked files.
-- run: ['git', 'diff', 'forgel_code/interactive.py'] — Inspect how the interactive session was changed.
-- read_file: tests/test_localization.py — Read the failing localization tests.
-- read_file: tests/test_session_stream.py — Read the session stream tests, including the failing non-serial test.
-- read_file: forgel_code/interactive.py — Read the InteractiveSession implementation in full.
-- read_file: forgel_code/interactive.py — Read the remaining session methods.
-- read_file: forgel_code/stream.py — Read the streaming runner the session uses.
-- read_file: tests/test_localization.py — Read wording constants used by localization tests.
-- read_file: tests/test_session_stream.py — Read the remaining session stream tests.
-- run: ['grep', '-rn', 'composition.work\\|state:\\|accepted:\\|état :\\|состояние', 'tests'] — Find test expectations about the work-state region.
-- run: ['grep', '-rn', 'reply_of_first_message\\|assertEqual(text\\|assertEqual(output\\|out.getvalue', 'tests/test_interactive.py', 'tests/test_cli.py', 'tests/test_extras.py', 'tests/test_retained_text.py', 'tests/test_idle_refresh.py'] — Find output-sensitive assertions in the older tests.
-- read_file: tests/test_idle_refresh.py — Read idle refresh expectations about repeated state output.
-- read_file: tests/test_retained_text.py — Read retained output expectations.
-- read_file: tests/test_cli.py — Check CLI interactive output expectations.
-- read_file: tests/test_interactive.py — Check older interactive output expectations.
-- read_file: tests/test_screen.py — Read the screen tests to understand intended composition and log behavior.
-- run: ['grep', '-rn', 'PROMPT\\|forgel> ', 'tests/test_interactive.py', 'tests/test_session_stream.py', 'tests/test_localization.py', 'tests/test_idle_refresh.py', 'tests/test_retained_text.py', 'tests/test_cli.py'] — Find prompt-related expectations that the new continuous renderer must satisfy.
-- run: ['git', 'diff', 'tests/test_interactive.py', 'tests/test_cli.py'] — See what prior work changed in existing tests.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); import tests.test_localization as t; c=t.OwnerLanguageTest('test_a_message_without_letters_keeps_the_current_language'); c.setUp(); c.env['SESSION_STUB_ECHO']='1'; code,text=c.run_session([t.FRENCH,'123']); print('===TEXT==='); print(text); c.doCleanups()"] — Inspect the actual captured output of the failing localization case.
-- edit_file: forgel_code/interactive.py — Track the accepted language separately from the language of the running reply.
-- edit_file: forgel_code/interactive.py — Encapsulate the language switch and the stale-state handling.
-- edit_file: forgel_code/interactive.py — Show the work state on every surface, including a captured stream.
-- edit_file: forgel_code/interactive.py — Resolve the message language without moving a reply that is already running.
-- edit_file: forgel_code/interactive.py — Attach the message language to its request and switch at once when idle.
-- edit_file: forgel_code/interactive.py — Use each queued request's own language when its answer starts.
-- run: ['python3', '-m', 'unittest', 'tests.test_localization.OwnerLanguageTest.test_a_message_without_letters_keeps_the_current_language', 'tests.test_localization.OwnerLanguageTest.test_a_later_message_in_another_language_moves_the_session', 'tests.test_session_stream.LanguageTest', 'tests.test_session_stream.NonSerialTest'] — Verify the targeted fixes before running the full gate.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); import tests.test_localization as t; c=t.OwnerLanguageTest('test_a_message_without_letters_keeps_the_current_language'); c.setUp(); c.env['SESSION_STUB_ECHO']='1'; code,text=c.run_session([t.FRENCH,'123']); print('===TEXT==='); print(text); c.doCleanups()"] — Inspect the resulting output after the work-state change.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen; orig=screen.LogPainter.paint\ndef paint(self, comp):\n    print('PAINT block=%r item=%r tail=%r blocks=%r work=%r' % (self.block,self.item,self.tail,[(b.role,b.state,len(b.items)) for b in comp.blocks],comp.work), file=sys.stderr)\n    orig(self,comp)\nscreen.LogPainter.paint=paint\nimport tests.test_localization as t; c=t.OwnerLanguageTest('test_a_message_without_letters_keeps_the_current_language'); c.setUp(); c.env['SESSION_STUB_ECHO']='1'; code,text=c.run_session([t.FRENCH,'123']); print('===TEXT==='); print(text); c.doCleanups()"] — Trace the log painter's paint order to find why the final state precedes the answer.
-- run: ['grep', '-rn', 'speak(\\|self.active', 'forgel_code/interactive.py'] — Check whether the older speak path is still used and where an active flag belongs.
-- edit_file: forgel_code/interactive.py — Track a request as running from its start rather than from the engine process.
-- edit_file: forgel_code/interactive.py — Let the visible state say running as soon as a request starts.
-- edit_file: forgel_code/interactive.py — Mark the request running at its start.
-- edit_file: forgel_code/interactive.py — Return the visible state to idle once the answer has ended.
-- run: ['python3', '-m', 'unittest', 'tests.test_localization.OwnerLanguageTest', 'tests.test_session_stream.LanguageTest', 'tests.test_session_stream.NonSerialTest', 'tests.test_session_stream.LiveAnswerTest', 'tests.test_session_stream.InterruptTest'] — Verify the language, work-state and live-answer behaviour together.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_interactive', 'tests.test_localization', 'tests.test_idle_refresh', 'tests.test_retained_text', 'tests.test_session_stream'] — Run the session, screen and localization suites after the changes.
-- run: ['grep', '-rln', 'interactive agent environment\\|session core\\|Markup rendering', 'docs', 'releases', 'README.md', 'CHANGELOG.md'] — Find the plan and sibling task descriptions to confirm which files belong to this task.
-- run: ['git', 'status', '--short'] — Re-check the working tree file set.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the full repository gate after the fixes.
-- run: ['grep', '-rn', 'Composer\\|KeyDecoder\\|wide\\|wide char\\|East Asian\\|resize\\|PAGE\\|Key(', 'tests/test_interactive.py', 'tests/test_session_stream.py', 'tests/test_screen.py', 'tests/test_extras.py', 'tests/test_cli.py'] — Check test coverage for the keyboard editor, wide characters and resizing.
-- run: ['grep', '-rn', 'editor\\|keys\\|terminal\\|wide\\|resize\\|paste', 'tests'] — Find all tests of the new input and terminal modules.
-- read_file: forgel_code/markup.py — Check display-width handling for wide characters and wrapping.
-- edit_file: forgel_code/screen.py — Use Unicode display widths for input wrapping and the caret column.
-- edit_file: forgel_code/screen.py — Add cell-width helpers used by the input region.
-- read_file: forgel_code/screen.py — Read the current input_lines body before replacing it.
-- edit_file: forgel_code/screen.py — Make input wrapping and the caret column follow display cells.
-- edit_file: forgel_code/interactive.py — Repaint promptly when the terminal size changes, preserving the composed text.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_session_stream', 'tests.test_localization.OwnerLanguageTest'] — Check the cell-aware input and resize change against existing tests.
-- write_file: tests/test_input.py — Add key, editor, wide-character and resize tests for the requirements.
-- run: ['python3', '-m', 'unittest', 'tests.test_input'] — Run the new input, key and resize tests.
-- edit_file: tests/test_input.py — Correct the test's caret expectations to the editor's actual positions.
-- run: ['python3', '-m', 'unittest', 'tests.test_input'] — Re-run the new input tests after correcting expectations.
-- edit_file: tests/test_input.py — Match the readline-style word deletion behavior.
-- run: ['python3', '-m', 'unittest', 'tests.test_input'] — Confirm the input tests now pass.
-- edit_file: tests/test_input.py — Delete the word the caret is on rather than moving past it first.
-- run: ['python3', '-m', 'unittest', 'tests.test_input'] — Confirm the input tests pass.
-- read_file: tests/test_cli.py — Check the import allowlist affected by the new unicodedata dependency.
-- edit_file: tests/test_cli.py — Allow the stdlib module used for display widths.
-- run: ['python3', '-m', 'unittest', 'tests.test_cli.NoEngineImportTest', 'tests.test_input', 'tests.test_screen', 'tests.test_session_stream'] — Verify the import allowlist, screen and session suites after the width change.
-- edit_file: forgel_code/screen.py — Never wrap the input wider than the available display area.
-- edit_file: tests/test_input.py — Use a width where the prompt plus four cells fits exactly.
-- run: ['python3', '-m', 'unittest', 'tests.test_input', 'tests.test_screen'] — Verify input rendering after the width clamp.
-- run: ['grep', '-n', 'interactive\\|session\\|console\\|forgel-code\\|chat', 'README.md', 'docs/engine-contract.md'] — Check whether user documentation still describes the old line-based console.
-- run: ['git', 'diff', '--stat'] — Review the total tracked-file change size before final verification.
-- read_file: README.md — Read the interactive session documentation for accuracy against the new behavior.
-- edit_file: README.md — Document the continuous keyboard-driven session behavior the task delivers.
-- edit_file: README.md — Remove the now-inaccurate transcript statement.
-- edit_file: tests/test_session_stream.py — Assert the visible work state moves between running and idle.
-- edit_file: tests/test_session_stream.py — Cover interrupting a run from the keyboard and continuing in the same session.
-- run: ['python3', '-m', 'unittest', 'tests.test_session_stream.InterruptTest', 'tests.test_session_stream.NonSerialTest'] — Verify keyboard interruption and the work-state assertions.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the complete repository gate with the new input tests and documentation change.
-- run: ['git', 'diff', '--check'] — Check for whitespace errors before finishing.
-- run: ['git', 'status', '--short'] — List the change set for the completion report.
-- read_file: forgel_code/interactive.py — Review the language helper and constructor additions.
-- read_file: forgel_code/interactive.py — Review the accept path after the language and queue changes.
-- edit_file: forgel_code/interactive.py — Refresh the work region at once when a language change drops the retained state.
-- run: ['python3', '-m', 'unittest', 'tests.test_localization.OwnerLanguageTest', 'tests.test_session_stream.NonSerialTest', 'tests.test_session_stream.LanguageTest'] — Check that immediate work-state sync keeps language ordering intact.
-- read_file: forgel_code/screen.py — Review the frame layout before making it fit every display height.
-- edit_file: forgel_code/screen.py — Keep the composed frame within every display height while the caret stays visible.
-- run: ['grep', '-rn', 'MIN_ANSWER_ROWS', '.'] — Check whether the now-unused layout constant is referenced anywhere.
-- edit_file: forgel_code/screen.py — Drop the layout constant the height-aware frame no longer uses.
-- edit_file: tests/test_input.py — Cover the frame staying within a small display and keeping the caret visible.
-- run: ['python3', '-m', 'unittest', 'tests.test_input', 'tests.test_screen', 'tests.test_session_stream'] — Verify the height-aware frame and interaction tests.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Final full repository gate after layout, width and documentation changes.
-- read_file: tests/test_interactive.py — Read the flaky retry/pause/resume test.
-- run: ['grep', '-n', '"resume"\\|"pause"\\|def resolve\\|action', 'forgel_code/interactive.py'] — Check how pause and resume intents are resolved.
-- run: ['python3', '-m', 'unittest', 'tests.test_interactive.SessionFlowTest.test_retry_pause_and_resume_reach_the_engine'] — Try to reproduce the intermittent missing resume call in isolation.
-- run: ['python3', '-c', "import sys, unittest; sys.path.insert(0,'.'); import tests.test_interactive as t; bad=0\nfor i in range(25):\n    case=t.SessionFlowTest('test_retry_pause_and_resume_reach_the_engine'); result=unittest.TestResult(); case.run(result)\n    if result.failures or result.errors:\n        bad+=1; print('FAIL', i, (result.failures or result.errors)[0][1].splitlines()[-1])\nprint('bad', bad)"] — Stress the intermittent session action test to expose the race.
-- run: ['python3', '-c', "from forgel_code.interactive import resolve; print(resolve('retry t-3')); print(resolve('pause')); print(resolve('resume'))"] — Confirm the three action phrases resolve deterministically.
-- edit_file: forgel_code/interactive.py — Make a request busy atomically with taking it from the queue.
-- edit_file: forgel_code/interactive.py — Check the running flag and the queue under one lock.
-- edit_file: forgel_code/interactive.py — Do not read the engine state while a request is starting or running.
-- edit_file: forgel_code/interactive.py — Treat a request that has just been started as running, not idle.
-- edit_file: forgel_code/interactive.py — Keep the visible state accurate on the direct answer path too.
-- run: ['python3', '-c', "import sys, unittest; sys.path.insert(0,'.'); import tests.test_interactive as t; names=['test_retry_pause_and_resume_reach_the_engine','test_accept_and_rework_reach_the_engine','test_switching_project_applies_to_later_requests']; bad=0\nfor i in range(40):\n    for name in names:\n        case=t.SessionFlowTest(name); result=unittest.TestResult(); case.run(result)\n        if result.failures or result.errors:\n            bad+=1; print('FAIL', i, name, (result.failures or result.errors)[0][1].splitlines()[-1])\nprint('bad', bad)"] — Stress the session action paths after fixing the start race.
-- run: ['python3', '-m', 'unittest', 'tests.test_session_stream', 'tests.test_input'] — Check the session and input suites after the busy-state change.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the full gate again after fixing the worker-start race.
-- run: ['git', 'diff', '--check'] — Final whitespace check.
-- run: ['git', 'status', '--short'] — Confirm the final change set.
-- read_file: forgel_code/dialog.py — Understand the saved-dialog module included in the change set.
-- read_file: tests/stub_engine.py — Understand the streaming stub used by the session tests.
+- bash: git status --short && echo ---- && git log --oneline -5 && echo ---- && wc -l forgel_code/*.py tests/*.py — Inspect which files are new versus committed before removing out-of-scope capabilities.
+- bash: git diff --stat && echo ==== && git diff --numstat — See scope of the uncommitted change.
+- run: ['git', 'status', '--short'] — See which files the change touches.
+- run: ['git', 'diff', '--numstat'] — Quantify the uncommitted change per file.
+- run: ['git', 'log', '--oneline', '-8'] — Confirm the previous attempt's work is committed.
+- run: ['git', 'show', '--stat', 'HEAD'] — See the files in the last commit.
+- run: ['grep', '-rn', 'markup\\|Markup', '--include=*.py', '.'] — Find every use of markup rendering to remove it from the scope.
+- run: ['grep', '-rn', 'dialog\\|Dialog', '--include=*.py', '.'] — Find every use of the persisted dialog to remove it.
+- read_file: forgel_code/stream.py
+- read_file: forgel_code/markup.py
+- read_file: forgel_code/screen.py
+- run: ['grep', '-n', 'ACTION\\|CHANGE\\|DECISION\\|decision\\|decide\\|action\\|change\\|markup\\|dialog\\|Dialog', 'forgel_code/interactive.py'] — Locate out-of-scope handling in the session core.
+- run: ['wc', '-l', 'forgel_code/interactive.py', 'forgel_code/editor.py', 'forgel_code/keys.py', 'forgel_code/terminal.py', 'forgel_code/dialog.py'] — Size up the files to edit.
+- read_file: forgel_code/interactive.py
+- read_file: tests/test_screen.py
+- read_file: tests/test_input.py
+- read_file: tests/test_session_stream.py
+- read_file: tests/stream_engine.py
+- read_file: forgel_code/terminal.py
+- run: ['grep', '-rn', 'styled\\|x1b\\|\\\\033', 'tests'] — Find every test that depends on styled output or escape codes.
+- run: ['grep', '-rn', 'session_home\\|\\.answer()\\|answer_before\\|state_deciding\\|decision_expected\\|decision_gone\\|"accepted"\\|"rejected"', 'forgel_code', 'tests'] — Find remaining references to functions and labels being removed.
+- read_file: forgel_code/keys.py
+- read_file: forgel_code/editor.py
+- run: ['grep', '-n', 'interactive\\|session\\|transcript\\|dialog\\|history\\|forgel-code', 'README.md'] — Locate the README statements about the interactive session.
+- read_file: README.md
+- run: ['git', 'diff', 'HEAD~1', 'HEAD', '--', 'README.md'] — See exactly what the previous attempt changed in the README.
+- run: ['grep', '-n', 'diff\\|tool call\\|markup\\|highlight\\|transcript\\|saved\\|restart', 'README.md'] — Check whether the README documents any of the removed capabilities.
+- run: ['grep', '-rn', 'interactive\\|session core\\|Session\\|transcript', 'docs', 'CHANGELOG.md'] — Check the docs and changelog for descriptions of the removed capabilities.
+- run: ['grep', '-rn', 'FORGEL_CODE_STYLE\\|styled\\|markup', '--include=*.md', '--include=*.toml', '--include=*.sh', '.'] — Check external references to styling and markup before removing them.
+- run: ['grep', '-rn', 'markup\\|dialog\\|screen', 'pyproject.toml', '_build_backend.py', 'forgel_code/__init__.py'] — Check packaging lists for the modules being deleted.
+- write_file: forgel_code/screen.py — Replace the styled markup composition with the plain four-region screen the session needs, without actions, diffs, decisions or saved dialog.
+- edit_file: forgel_code/stream.py
+- edit_file: forgel_code/stream.py
+- edit_file: forgel_code/stream.py
+- edit_file: forgel_code/stream.py
+- edit_file: forgel_code/stream.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- run: ['grep', '-n', '\\bTEXT\\b\\|\\bItem\\b\\|NOTICE', 'forgel_code/interactive.py'] — Check which screen symbols the session still uses.
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- run: ['grep', '-n', '_save_owner\\|_save_last\\|decision\\|_masked\\|restored\\|Dialog\\|markup', 'forgel_code/interactive.py'] — Check for leftovers of the removed capabilities.
+- read_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); import forgel_code.interactive"] — Check the session module still imports after the removals.
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/terminal.py
+- delete_file: forgel_code/markup.py — Markup rendering of replies is a non-goal owned by another task.
+- delete_file: forgel_code/dialog.py — Persisting and restoring the dialog is a non-goal owned by another task.
+- write_file: tests/stream_engine.py — Reduce the stand-in engine to the incremental text and interruption contract the session reads.
+- write_file: tests/test_screen.py — Keep the screen tests for the four regions and drop the markup, action, diff and saved-dialog tests.
+- edit_file: tests/test_input.py
+- edit_file: tests/test_input.py
+- write_file: tests/test_session_stream.py — Keep the session tests for live answers, non-serial input, interrupt, large paste, failures, redaction and language; drop actions, diffs, decisions and the saved dialog.
+- edit_file: README.md
+- edit_file: tests/test_session_stream.py
+- run: ['grep', '-rn', 'markup\\|from .dialog\\|from forgel_code.dialog\\|Dialog(\\|styled()', 'forgel_code', 'tests'] — Confirm no references to the removed modules remain.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate.
+- run: ['grep', '-rn', 'ACTION\\|CHANGE\\|DECISION\\|decision\\|diff\\|restore\\|saved dialog\\|transcript', 'forgel_code/interactive.py', 'forgel_code/screen.py', 'forgel_code/stream.py', 'forgel_code/terminal.py'] — Check the product code for leftovers of the removed capabilities.
+- run: ['grep', '-rn', 'decision\\|diff\\|markup\\|dialog.jsonl\\|restore_dialog\\|STREAM_DECISIONS\\|STREAM_APPLY', 'tests'] — Check the tests for leftovers of the removed capabilities.
+- read_file: tests/test_cli.py
+- run: ['git', 'diff', 'HEAD~1', 'HEAD', '--', 'tests/test_cli.py', 'tests/test_interactive.py'] — See what the earlier attempt added to the shared tests.
+- run: ['grep', '-n', 'action\\|decision\\|diff\\|markup\\|event', 'docs/engine-contract.md'] — Check whether the client docs describe the removed event kinds.
+- run: ['git', 'status', '--short'] — See the change set this attempt produced.
+- run: ['git', 'diff', '--check'] — Check the change for whitespace errors before finishing.
+- run: ['python3', '-m', 'unittest', 'tests.test_input', 'tests.test_screen', 'tests.test_session_stream', 'tests.test_localization', 'tests.test_retained_text', 'tests.test_idle_refresh'] — Re-confirm the session tests and the untouched session-dependent suites after the removals.

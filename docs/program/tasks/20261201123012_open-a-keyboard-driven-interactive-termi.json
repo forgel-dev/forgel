@@ -66,12 +66,12 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-01T12:30:12+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-01T15:21:10+00:00",
+  "finished_at": "2026-12-01T15:37:39+00:00",
   "result": {
-    "summary": "Finished and verified the task's interactive session core in the Forgel Code client. The session stays open across messages, renders replies in a scrollback area with the prompt always live, exposes idle/running/pending work state, interrupts a running answer from the keyboard, and queues messages typed during a run for delivery in order. The input editor supports arrow-key caret movement, mid-line and word editing, history recall, multiline entry and large pasted blocks. This attempt fixed four failing session behaviours: per-request language so a queued message cannot change the language of a reply already running; work-state lines on captured streams so running/idle/pending are always visible; the running state from the moment a request starts; and an atomic busy flag that removes a race where a just-started queued request could be mistaken for idle and skipped. It also added display-cell-aware input wrapping and caret placement for wide East Asian characters, made the composed frame fit the display height while keeping the caret visible, repaints on terminal-size changes without losing the composed text, and updated the interactive-session README section. No engine change was made. The repository gate `python3 -m unittest discover -s tests` passes 477 tests.; task review failed",
+    "summary": "Removed the four capabilities the specification assigns to other tasks and kept the session core intact.\n\nRemoved, matching the review findings:\n- Markup rendering of replies: deleted `forgel_code/markup.py` (markdown/blocks/diff renderer) and the terminal style switch it needed; replies are now shown as plain text wrapped to the display width by character cells.\n- Ordered rendering of tool calls and actions: the stream no longer classifies or emits action events, and the screen has no action region content.\n- File changes as diffs with in-session confirmation: the stream no longer classifies change or decision events, the interactive session no longer asks the owner to accept or reject a change, and the screen has no diff or decision rendering.\n- Persisting and restoring the dialog: deleted `forgel_code/dialog.py` and the session's save/restore of owner messages and answers, so a restart starts an empty session.\n- README: restored the documented guarantee that the client sends nothing further to the engine after leaving \"and keeps no transcript\", which now matches the behaviour again.\n\nKept and unchanged in behaviour: one continuous session across messages, a live prompt while an answer arrives, the four-region screen with the input line separate from the scrollback, the idle/running/pending work state, keyboard interrupt, ordering and later delivery of messages typed during a run, arrow-key and word editing, history recall, multiline entry, large paste, display-cell width for wide characters, and repaint on display resize.\n\nTests: the repository gate `python3 -m unittest discover -s tests` passes (460 tests). The stand-in streaming engine was reduced to the incremental text and interruption contract the session reads, and the screen and session tests for the removed capabilities were replaced by tests that the session core still holds: replies are shown exactly as written, the four regions stay separate and scroll, and key material still never reaches the screen.",
     "files_changed": [
       "README.md",
       "forgel_code/dialog.py",
@@ -594,39 +594,372 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--numstat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "markup\\|Markup",
+          "--include=*.py",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "dialog\\|Dialog",
+          "--include=*.py",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ACTION\\|CHANGE\\|DECISION\\|decision\\|decide\\|action\\|change\\|markup\\|dialog\\|Dialog",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "forgel_code/interactive.py",
+          "forgel_code/editor.py",
+          "forgel_code/keys.py",
+          "forgel_code/terminal.py",
+          "forgel_code/dialog.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "styled\\|x1b\\|\\\\033",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "session_home\\|\\.answer()\\|answer_before\\|state_deciding\\|decision_expected\\|decision_gone\\|\"accepted\"\\|\"rejected\"",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "interactive\\|session\\|transcript\\|dialog\\|history\\|forgel-code",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "HEAD~1",
+          "HEAD",
+          "--",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "diff\\|tool call\\|markup\\|highlight\\|transcript\\|saved\\|restart",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "interactive\\|session core\\|Session\\|transcript",
+          "docs",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "FORGEL_CODE_STYLE\\|styled\\|markup",
+          "--include=*.md",
+          "--include=*.toml",
+          "--include=*.sh",
+          "."
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "markup\\|dialog\\|screen",
+          "pyproject.toml",
+          "_build_backend.py",
+          "forgel_code/__init__.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\\bTEXT\\b\\|\\bItem\\b\\|NOTICE",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_save_owner\\|_save_last\\|decision\\|_masked\\|restored\\|Dialog\\|markup",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); import forgel_code.interactive"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "markup\\|from .dialog\\|from forgel_code.dialog\\|Dialog(\\|styled()",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "ACTION\\|CHANGE\\|DECISION\\|decision\\|diff\\|restore\\|saved dialog\\|transcript",
+          "forgel_code/interactive.py",
+          "forgel_code/screen.py",
+          "forgel_code/stream.py",
+          "forgel_code/terminal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "decision\\|diff\\|markup\\|dialog.jsonl\\|restore_dialog\\|STREAM_DECISIONS\\|STREAM_APPLY",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "HEAD~1",
+          "HEAD",
+          "--",
+          "tests/test_cli.py",
+          "tests/test_interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "action\\|decision\\|diff\\|markup\\|event",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input",
+          "tests.test_screen",
+          "tests.test_session_stream",
+          "tests.test_localization",
+          "tests.test_retained_text",
+          "tests.test_idle_refresh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 477 tests in 345.187s\n\nOK\n",
+    "test_output": "............................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 460 tests in 338.185s\n\nOK\n",
     "assumptions": [
-      "The engine already streams reply text and accepts interruption and follow-up as stated in the specification assumptions; the client only composes and displays engine output and sends the existing parameterized commands.",
-      "Enter submits the message, while line breaks are inserted by pasted blocks and the line-break key; Up/Down move the caret inside a multiline message and recall history while it is a single line.",
-      "Ctrl+C or Escape interrupts a running answer; Ctrl+D on an empty prompt leaves the session.",
-      "The streaming, screen, markup and saved-dialog modules present in the working tree are retained as the same client session core and are listed together with the changes made in this attempt.",
-      "Live raw-terminal behaviour (raw mode, bracketed paste, resize) is covered through the terminal/session abstractions and the repository gate; a real interactive session remains the acceptance evidence described by the specification."
+      "The committed files of the earlier attempt (editor.py, keys.py, tests/test_cli.py, tests/test_interactive.py) are already in the previous commit of this task and needed no further change.",
+      "The scrollback region keeps its wording 'dialog' for the conversation history; what the specification excludes is saving and restoring it across restarts, not the history area itself.",
+      "Replies are rendered as plain text wrapped to the display width, because markup rendering and in-session diff confirmation belong to other tasks.",
+      "Keyboard scrolling of the scrollback (page up/down, Ctrl+Home/End) stays, since reading and scrolling while an answer arrives is part of this task."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 92,
-      "estimated_input_tokens": 7297500,
-      "provider_input_tokens": 10549437,
-      "provider_output_tokens": 72101,
-      "cache_hit_tokens": 10445568,
-      "cache_miss_tokens": 103869,
-      "estimated_tokens": 106128,
+      "model_calls": 143,
+      "estimated_input_tokens": 11320054,
+      "provider_input_tokens": 15161379,
+      "provider_output_tokens": 109120,
+      "cache_hit_tokens": 14971392,
+      "cache_miss_tokens": 189987,
+      "estimated_tokens": 109620,
       "state": ""
     },
-    "test_removals": [],
+    "test_removals": [
+      {
+        "test": "tests/test_screen.py MarkupTest (8 tests)",
+        "reason": "removed",
+        "replacement": "test_screen.CompositionTest.test_the_answer_is_shown_exactly_as_it_was_written"
+      },
+      {
+        "test": "tests/test_screen.py test_each_piece_of_an_answer_is_shown_in_order",
+        "reason": "removed",
+        "replacement": ""
+      },
+      {
+        "test": "tests/test_screen.py test_an_action_and_a_diff_are_written_as_they_arrive",
+        "reason": "removed",
+        "replacement": ""
+      },
+      {
+        "test": "tests/test_screen.py test_a_saved_dialog_is_shown_again",
+        "reason": "removed",
+        "replacement": ""
+      },
+      {
+        "test": "tests/test_session_stream.py test_the_answer_is_marked_up_while_it_arrives",
+        "reason": "removed",
+        "replacement": "test_session_stream.LiveAnswerTest.test_the_answer_is_shown_as_it_was_written"
+      },
+      {
+        "test": "tests/test_session_stream.py test_a_partial_markup_never_loses_text",
+        "reason": "removed",
+        "replacement": ""
+      },
+      {
+        "test": "tests/test_session_stream.py ActionTrailTest (2 tests)",
+        "reason": "removed",
+        "replacement": ""
+      },
+      {
+        "test": "tests/test_session_stream.py DecisionTest (3 tests)",
+        "reason": "removed",
+        "replacement": ""
+      },
+      {
+        "test": "tests/test_session_stream.py ContinuityTest (2 tests)",
+        "reason": "removed",
+        "replacement": "test_session_stream.RedactionTest.test_key_material_never_reaches_the_screen"
+      }
+    ],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "f31a883b2171b2ed51c99eef1e532ec16948b725",
-      "head": "66a39c6958258e0ae784dfeb92816d8ebb611877",
-      "commit": "66a39c6958258e0ae784dfeb92816d8ebb611877",
+      "base": "66a39c6958258e0ae784dfeb92816d8ebb611877",
+      "head": "f09c26824dce9afa43b064fb531152edb8173b99",
+      "commit": "f09c26824dce9afa43b064fb531152edb8173b99",
       "commits": [
-        "66a39c6958258e0ae784dfeb92816d8ebb611877"
+        "66a39c6958258e0ae784dfeb92816d8ebb611877",
+        "f09c26824dce9afa43b064fb531152edb8173b99"
       ]
     },
     "report": "docs/program/agent/20261201123012_open-a-keyboard-driven-interactive-termi.md",
@@ -803,6 +1136,7 @@
       "kind": "review",
       "message": "The session core itself is substantial and covers the requested behaviour: one continuous session, a real line editor with cursor/word movement and history, multiline entry, bracketed paste without a practical limit, a streaming reader that lets the prompt stay live while an answer arrives, a four-region composition that keeps the input line separate from the scrollback, a visible work state, interrupt and pending-message handling, and cell-aware width for wide characters, all backed by new tests. However, the change does not stay inside the contract: it also delivers several capabilities the specification names as non-goals owned by other tasks — ordered rendering of tool calls and actions (stream action events and screen ACTION items), diff display with in-session confirmation (stream change/decision events, the decision prompt in the screen and its tests), markup rendering of replies (a full markdown renderer imported by the screen), and persisting/restoring the dialog across client restarts (a saved dialog store, and the README sentence 'keeps no transcript' deleted to match). Those are unrequested features that belong to other tasks and one of them changes a documented guarantee, so the change as a whole cannot be accepted even though the core requirements look met.",
       "retryable": false
-    }
+    },
+    "failure": {}
   }
 }
