@@ -111,13 +111,15 @@ def handle_outcome(
 ) -> Outcome:
     """Route one message exactly like the console and report its kind."""
 
-    raw = str(text or "").strip()
-    if not raw:
+    raw = str(text or "")
+    stripped = raw.strip()
+    if not stripped:
         return Outcome("answer", "Send a command or a message. /help", {})
-    if not raw.startswith("/"):
+    if not stripped.startswith("/"):
+        # A message reaches the work exactly as it was submitted.
         return _message_outcome(router, chat_id, raw, actor)
-    command = raw.partition(" ")[0].split("@", 1)[0].lower()
-    reply = router.handle(chat_id, raw, actor)
+    command = stripped.partition(" ")[0].split("@", 1)[0].lower()
+    reply = router.handle(chat_id, stripped, actor)
     if command == "/plan":
         return Outcome(
             "plan", reply.text, {"command": command}, failed=reply.failed

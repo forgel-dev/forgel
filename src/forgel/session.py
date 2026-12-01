@@ -85,7 +85,12 @@ def conversation(
     session: int | str | None = None,
     limit: int = 20,
 ) -> list[dict[str, Any]]:
-    """Recent turns of the session, read through the engine."""
+    """Recent turns of the session, read through the engine.
+
+    The turns are the person's messages, the answers, the actions reported
+    while an answer was produced and the outcomes of decisions, in the order
+    they happened. An answer that was interrupted is marked as such.
+    """
 
     from .agent import load_history
 
@@ -99,13 +104,25 @@ def conversation(
     rows = load_history(
         layout, limit=max(1, int(limit)), session=str(ledger_key(session))
     )
-    return [
-        {
-            "role": str(row.get("role")),
-            "text": str(row.get("text") or ""),
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        role = str(row.get("role") or "")
+        if role not in {"user", "assistant", "tool"}:
+            continue
+        text = str(row.get("text") or "")
+        if role != "tool" and not text.strip():
+            continue
+        item: dict[str, Any] = {
+            "role": role,
+            "text": text,
             "at": str(row.get("at") or ""),
         }
-        for row in rows
-        if row.get("role") in {"user", "assistant"}
-        and str(row.get("text") or "").strip()
-    ]
+        if role == "tool":
+            for key in ("tool", "path", "repo", "state"):
+                value = str(row.get(key) or "")
+                if value:
+                    item[key] = value
+        if row.get("interrupted"):
+            item["interrupted"] = True
+        items.append(item)
+    return items

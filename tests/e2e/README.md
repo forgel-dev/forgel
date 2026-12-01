@@ -1,11 +1,13 @@
 # Forgel E2E
 
-Three end-to-end drivers live here:
+Four end-to-end drivers live here:
 
 - `run_self_hosting_e2e.py` — the offline self-hosting gate declared in
   `environment.yaml`.
 - `run_client_e2e.py` — the cross-repository engine + Forgel Code gate declared
   in `environment.yaml`.
+- `run_session_e2e.py` — the one-continuous-session gate declared in
+  `environment.yaml`.
 - `run_blog_e2e.py` — a manual end-to-end test of the Forgel harness.
 
 ## Self-hosting gate
@@ -68,6 +70,25 @@ phrase as a positional argument to `forgel say`, but the engine reserves that
 positional for the project key, so the phrase was consumed and the call failed
 with `say needs text`. The client now sends `--text`; its unit tests alone could
 not see this because they run against a fake engine.
+
+## Session gate
+
+The third `e2e` command drives one continuous interactive session:
+
+```bash
+env PYTHONPATH=src python tests/e2e/run_session_e2e.py
+```
+
+It runs the real `forgel live` command as its own process over its documented
+line-JSON contract, and answers its model requests through the engine's file
+bridge, so the run is offline. One session exercises, in order: an answer
+arriving in pieces, a message sent while that answer is still arriving, an
+interruption, a large multi-line request, actions reported as they begin and as
+they end (one of them failing), one proposed file change accepted and another
+rejected, the recorded conversation read back, a restart with a continuation,
+and a request that fails followed by one that is answered normally. Every check
+names what it observed; the observations are the evidence recorded in
+`docs/engine-behaviour-audit.md`.
 
 ## Where the e2e lives
 

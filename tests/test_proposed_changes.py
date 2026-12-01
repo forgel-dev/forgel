@@ -19,6 +19,7 @@ from forgel.live import LiveSession, open_session
 from forgel.model import ScriptedModelClient
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
+from forgel.session import conversation
 from forgel.tasks import list_tasks
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -392,6 +393,36 @@ class ProposalTest(_Base):
         self._drain(session)
 
     # ------------------------------------------------- rejection and restart
+
+    def test_a_decision_is_readable_in_the_conversation(self) -> None:
+        session = self._open(ScriptedModelClient([_greeting_proposal()]))
+        request = session.send("add a greeting module")
+        proposal = self._proposal_events(
+            self._until(session, "outcome", request=request)
+        )[0]
+        session.decide(proposal["proposal"], accepted=True)
+        decision = self._until(
+            session, "decision", proposal=proposal["proposal"]
+        )[-1]
+        turns = conversation(self.ledger, "local", limit=20)
+        self.assertEqual(
+            [turn["role"] for turn in turns],
+            ["user", "assistant", "assistant"],
+        )
+        self.assertTrue(turns[0]["text"].startswith("add a greeting module"))
+        self.assertEqual(
+            sum(1 for turn in turns if turn["text"] == decision["text"]), 1
+        )
+        self.assertIn("app/greeting.py", decision["text"])
+
+        # A repeated decision changes nothing, the record included.
+        session.decide(proposal["proposal"], accepted=True)
+        self._until(session, "decision", proposal=proposal["proposal"])
+        self.assertEqual(
+            conversation(self.ledger, "local", limit=20), turns
+        )
+        session.close()
+        self._drain(session)
 
     def test_a_rejection_applies_nothing_and_the_session_continues(self) -> None:
         session = self._open(

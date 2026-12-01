@@ -59,6 +59,12 @@ class DeclaredE2ETest(unittest.TestCase):
                 for command in environment.e2e
             )
         )
+        self.assertTrue(
+            any(
+                "run_session_e2e.py" in command
+                for command in environment.e2e
+            )
+        )
         for command in environment.e2e:
             argv = command_argv(command)
             self.assertTrue(argv)
@@ -84,6 +90,10 @@ class DeclaredE2ETest(unittest.TestCase):
             if "run_client_e2e.py" in command:
                 self.assertIn(
                     "client e2e is green", completed.stdout
+                )
+            if "run_session_e2e.py" in command:
+                self.assertIn(
+                    "session e2e is green", completed.stdout
                 )
 
 

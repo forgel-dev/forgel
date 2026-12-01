@@ -1,21 +1,24 @@
 # Engine Behaviour Delivery Audit
 
-**Status:** delivery audit of the four behaviour areas the current release
-admits. Judged by reading.
+**Status:** delivery audit of the five behaviour areas the current release
+admits, and of the interactive session the delivered environment is used
+through. Judged by reading.
 
 ## What this audit covers
 
-The current release admits four user-observable behaviour changes beside its
+The current release admits five user-observable behaviour changes beside its
 installation and version-compatibility work: what a task run does, how the
-engine behaves while running unattended, how it talks to the model, and how a
-release advances. Its change description in `CHANGELOG.md` announces them, and
-`docs/engine-behaviour.md` states the agreed behaviour and acceptance for each.
+engine behaves while running unattended, how it talks to the model, how a
+release advances, and how a session request's file changes are proposed and
+decided. `docs/engine-behaviour.md` states the agreed behaviour and acceptance
+for each. The delivered environment is used through one interactive session, so
+this audit also records what that session was observed to do end to end.
 
-This document records the delivery check for those four areas: for every
-announced behaviour, whether the engine produces it, and where the difference
-was found, how it was closed. The release's installation and
-version-compatibility work, its separate change to the process description the
-engine gives its agents, the separate client and any behaviour of another
+This document records the delivery check for those areas: for every announced
+behaviour, whether the engine produces it, and where the difference was found,
+how it was closed. The release's installation and version-compatibility work,
+its separate change to the process description the engine gives its agents, the
+separate client's own screen and keyboard work, and any behaviour of another
 project are outside this audit.
 
 A difference found here is either closed in favour of the announcement or
@@ -26,9 +29,16 @@ weakened to match a weaker engine.
 
 Each announced item was compared with what the engine does and with the record
 it leaves, and the behaviour is exercised by the project's own checks. The
-evidence below names the behaviour and the check that exercises it. Where the
-release's wording and the engine's recorded wording differ, they were read as
-the same thing: *waiting* is the engine's `pending`, *accepted* is a task whose
+interactive session is additionally exercised as a whole: one continuous
+session is driven through the engine's own live command over a real project,
+with its model requests answered through the engine's file bridge, and one
+observation per behaviour is recorded in section 6. `tests/test_e2e.py` runs
+that demonstration with the rest of the declared environment gate, so a
+regression in any recorded behaviour turns the project's own verification red
+instead of passing unnoticed. The evidence below names the behaviour and the
+check that exercises it. Where the release's wording and the engine's recorded
+wording differ, they were read as the same thing: *waiting* is the engine's
+`pending`, *accepted* is a task whose
 record carries the accepted decision, and *held back* is the engine's `blocked`.
 *Resume* is the engine's retry of the recorded work: the specification and the
 recorded run are kept, so the next attempt continues from where it stopped;
@@ -43,6 +53,10 @@ recorded run are kept, so the next attempt continues from where it stopped;
   delivered as announced.
 - Area 3, model communication: delivered as announced.
 - Area 4, release advance: delivered as announced.
+- Area 5, proposed file changes and the owner's decision: delivered as
+  announced.
+- Interactive session: delivered; one continuous session was observed to
+  produce every behaviour recorded in section 6.
 - No announced behaviour was removed or weakened, and no finding is left open.
 
 ## 1. Task run lifecycle
@@ -92,9 +106,70 @@ recorded wait.
 | A published version never moves, and a change made after a release results in a new version. | Confirmed | Release history is read from the published tags and the change description, so a change after a release computes a new version; the train refuses to reuse an existing tag for a different change, and a published tag is left where it is. Exercised by the immutability check and the base-version check. |
 | A critical or major finding sends the change set back through the owner of the affected stage instead of stopping the train; a failed audit without a blocking finding still publishes with its findings kept; the published version is the one the release's account of its publication names; and no version is chosen in advance by a person or assigned, promised or rewritten by an agent. | Confirmed | Only a critical or major finding is blocking; every blocking finding is routed back to work through the owning channel, while a failed audit with no blocking finding publishes with its findings kept in the audit report. The release report records the version the publication names; the version number is computed by the runtime from the release history and the change description, and no person or agent assigns, promises or rewrites one. Exercised by the finding-routing, non-blocking-audit and release-record checks. |
 
+## 5. Proposed file changes and the owner's decision
+
+| Announced behaviour | Result | Evidence |
+|---|---|---|
+| A request that would change the project's files states one proposal before anything is applied, naming every affected file with its nature and showing the added and the removed content distinguishably; a request that only asks a question or reads state produces no proposal. | Confirmed | The session's file-change outcome becomes a proposal of every affected file, each with its change and its added and removed lines, and nothing is written while it awaits the decision; an answer with no file change produces none. Exercised by the proposal checks and by the recorded session in section 6. |
+| While a proposal is undecided nothing is applied and the request is not reported as done; an explicit confirmation applies exactly what the proposal showed and the request is reported as done only then. | Confirmed | The record keeps the pending proposal beside the session; confirmation writes exactly the recorded files and content, and the accepted result is recorded by the engine only after that write. Exercised by the confirm-exactly check and the recorded session. |
+| A rejection applies nothing, is a normal outcome and the session continues; a repeated decision changes nothing, applies nothing twice and reports the outcome already recorded. | Confirmed | A rejection records its outcome without writing, and a second decision on a decided proposal reports the recorded outcome and changes no file. Exercised by the rejection, repeated-decision and recorded-session checks. |
+| A pending proposal remains readable and decidable after a client restarts, an outdated proposal applies nothing and a fresh one is shown, and a failed application keeps the session open and reports the files as they actually are. | Confirmed | The pending proposal is reloaded from the session record, an outdated one is reported and replaced by a fresh proposal, and a failed write keeps the session open with the real state of every file. Exercised by the restart, outdated-proposal and failed-application checks. |
+| The engine applies, checks and records the accepted result itself, and a scripted command keeps its previous outcome. | Confirmed | Applying, reporting and recording stay in the engine; the scripted command keeps its previous outcome and produces no proposal. Exercised by the recorded-acceptance check and the scripted-command checks. |
+
+## 6. Interactive session, recorded from one continuous run
+
+The observation below was produced by one run of the project's own session
+gate — `tests/e2e/run_session_e2e.py`, declared as an `e2e` command in
+`environment.yaml` and executed by `tests/test_e2e.py`. It drove the real live
+session command for one project, answered its model requests through the file
+bridge, and restarted it once. Each line names what that run observed.
+
+| Behaviour | Observed in the recorded run | Result |
+|---|---|---|
+| An answer arrives in pieces before it ends, and the finished answer contains every piece. | 92 pieces; the assembled text was 10,940 characters and equalled the answer exactly. | Confirmed |
+| The end of an answer is reported separately, and no piece arrives after it. | One outcome, `completed`, after the last piece; no event of that answer followed it. | Confirmed |
+| A message submitted while an answer is in progress is answered after that answer, in submission order, with nothing merged. | The message was accepted during the first answer, its first work came after that answer's outcome, and it produced its own answer unchanged. | Confirmed |
+| A long and a short request are handled the same way. | 7,501 and 25 characters, both completed and answered in full; neither was rejected or shortened. | Confirmed |
+| A request is accepted without truncation, its line breaks and formatting intact. | The 7,501-character multi-line message reached the work unchanged and read back unaltered from the recorded conversation. | Confirmed |
+| An answer in progress can be interrupted; its delivered part stays readable, marked interrupted, and the session stays ready. | Interrupted after 480 of 15,625 characters; the recorded answer carried the interrupted mark at its place, and the next request was answered normally. | Confirmed |
+| Every action appears as it begins, naming its target, in the order it happened. | `running` on `README.md`, then `running` on `missing.py`, in that order. | Confirmed |
+| Each action's state moves to its outcome, and failed actions are distinguishable. | `README.md` completed; `missing.py` failed with its reason; each begin and finish shared one step name. | Confirmed |
+| A failed action does not end the session. | The answer continued after the failed action and completed. | Confirmed |
+| Actions and their outcomes stay in the recorded conversation, beside the answer, in their original order. | A completed `README.md` record, a failed `missing.py` record with its reason, then the answer, in that order. | Confirmed |
+| A proposed change appears before it is applied, naming the file, with added and removed content distinguishable. | Two files: `app/greeting.py` created with its added lines and `README.md` modified with added and removed lines. | Confirmed |
+| Nothing changes until a decision; accepting applies the change, rejecting leaves the file as it was, and the session says which happened. | Both files were unchanged while the proposal awaited the decision, applied on acceptance, and the rejected file was left unchanged with its rejection stated. | Confirmed |
+| Recording the same decision twice leaves the file content as it was after the first decision. | The second decision reported the recorded outcome and both files stayed identical. | Confirmed |
+| Several changes proposed by one answer are each presented and decided with an outcome stated. | Both files of the proposal were named with their own lines and each reported its own applied state after the one decision. | Confirmed |
+| After a restart the earlier conversation is readable in its original order. | All 16 recorded turns — messages, answers, actions, an interrupted answer and both decisions — read back unchanged after the restart. | Confirmed |
+| A message after a restart is answered in the same context and appended without altering earlier entries. | The continuation's request carried the earlier messages and decisions, and the 16 earlier turns were unchanged with the new message and answer appended. | Confirmed |
+| Earlier history stays readable while a new answer is produced. | All 16 earlier turns were readable while the continuation was answering. | Confirmed |
+| A failure of the work behind the session leaves the session open, states the cause and the next step, and keeps the earlier dialog intact. | The refused request ended `failed` with its cause and the next step, and every earlier turn was intact. | Confirmed |
+| After such a failure the next message is accepted and answered normally. | The following message completed and delivered its answer. | Confirmed |
+| One continuous session exercises the whole set in order. | The outcomes, in order: `completed`, `completed`, `interrupted`, `completed`, `awaiting_confirmation`, `awaiting_confirmation`, `completed`, `failed`, `completed`. | Confirmed |
+
+The two open defects this section closed are recorded in the difference notes
+below the area tables: an action was reported only when it finished, and a
+session did not keep what it delivered as its own conversation record. Both are
+exercised by the recorded run above and by the session checks in the suite.
+
+**Closed difference: actions were reported only when they finished.** The
+earlier session reported one event for an action after it had already run, so
+the person could not see what the agent was working on while it worked, and a
+failed action was not distinguishable before its result. The session now
+reports each action when it begins, naming its target, and again when it
+finishes as completed or failed with the reason.
+
+**Closed difference: the session's own record did not keep what it delivered.**
+The earlier session left the whole answer in the conversation even when it was
+interrupted part-way, and the conversation it restored left out the reported
+actions. The session now records exactly the answer it delivered, marks a
+delivered part that was interrupted, and the restored conversation keeps
+messages, answers, actions and decisions in the order they happened.
+
 ## Delivered against announced, area by area
 
 A reader can compare each area above with `docs/engine-behaviour.md` and the
 release's change description: every announced behaviour has a confirmed
-delivery and the one difference found was closed in favour of the
-announcement. Nothing announced was removed or weakened.
+delivery, every recorded session behaviour names what was observed, and the
+differences found were closed in favour of the announcement. Nothing announced
+was removed or weakened.

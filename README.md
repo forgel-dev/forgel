@@ -165,14 +165,16 @@ control `action` — together with the reply text. The CLI layer holds no second
 dispatch table.
 
 `forgel live` keeps one session open and streams its work as ordered JSON
-events: the assistant's answer in pieces while the request runs, every step the
-agent takes with what it acted on and whether it succeeded, and exactly one
-terminal outcome per request — `completed`, `failed`, `interrupted` or
-`awaiting_confirmation`. A running request can be interrupted, its partial work
-stays in the stream with an `interrupted` outcome of its own, a message sent
-while a request runs starts after that request's outcome, and the session
-continues afterwards with its earlier messages as context. The event contract is
-in [docs/program/commands.md](docs/program/commands.md).
+events: the assistant's answer in pieces while the request runs, every action
+of the agent as it begins and again when it finishes — with what it acted on
+and whether it succeeded — and exactly one terminal outcome per request —
+`completed`, `failed`, `interrupted` or `awaiting_confirmation`. A message is
+taken exactly as it was sent, with no length limit. A running request can be
+interrupted: its delivered part stays in the stream, marked as interrupted, and
+its outcome is `interrupted`. A message sent while a request runs starts after
+that request's outcome, and the session continues afterwards with its earlier
+messages, answers, actions and decisions as context. The event contract is in
+[docs/program/commands.md](docs/program/commands.md).
 
 A request that would change the project's files writes nothing by itself. It
 ends with a `proposal` event that names every affected file with its nature and
@@ -191,7 +193,8 @@ The active project is a durable engine-side session, so the client keeps no
 state between calls. The session key defaults to `local` (the console's chat id
 0) and is switched with `--session`: `forgel session <id>` and `forgel use <id>`
 set it, `forgel session` reads it back, `forgel projects` marks the selected one,
-and `forgel history` returns the recent conversation of the session as JSON.
+and `forgel history` returns the recent conversation of the session as JSON,
+including the reported actions and the change decisions, in order.
 The full contract is in
 [docs/program/commands.md](docs/program/commands.md).
 

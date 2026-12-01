@@ -20,6 +20,7 @@ from forgel.live import LiveSession, open_session
 from forgel.model import ModelError, ModelMessage, ScriptedModelClient
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
+from forgel.session import conversation
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CLASSIFY_MARKER = "You classify the owner's message"
@@ -262,11 +263,18 @@ class LiveSessionTest(_Base):
         self.assertEqual(kinds[1], "step")
         self.assertIn("text", kinds)
         self.assertEqual(kinds[-1], "outcome")
-        step = events[1]
-        self.assertEqual(step["action"], "list_files")
-        self.assertEqual(step["target"], ".")
-        self.assertTrue(step["ok"])
-        self.assertLess(kinds.index("step"), kinds.index("text"))
+        started, finished = [
+            item for item in events if item["event"] == "step"
+        ]
+        self.assertEqual(started["action"], "list_files")
+        self.assertEqual(started["target"], ".")
+        self.assertEqual(started["state"], "running")
+        self.assertNotIn("ok", started)
+        self.assertEqual(finished["step"], started["step"])
+        self.assertEqual(finished["state"], "completed")
+        self.assertTrue(finished["ok"])
+        self.assertLess(events.index(started), events.index(finished))
+        self.assertLess(events.index(finished), kinds.index("text"))
         self.assertEqual(self._texts(events), "Three files.")
 
     def test_a_long_answer_arrives_in_pieces_and_in_full(self) -> None:
@@ -285,10 +293,19 @@ class LiveSessionTest(_Base):
             [_action("read_file", path="missing.py"), _answer("Not there.")]
         )
         events = self._run(client, "read missing.py")
-        step = next(item for item in events if item["event"] == "step")
-        self.assertFalse(step["ok"])
-        self.assertEqual(step["target"], "missing.py")
-        self.assertIn("file not found", step["detail"])
+        steps = [item for item in events if item["event"] == "step"]
+        self.assertEqual(
+            [item["state"] for item in steps], ["running", "failed"]
+        )
+        started, failed = steps
+        self.assertEqual(failed["step"], started["step"])
+        self.assertFalse(failed["ok"])
+        self.assertEqual(failed["target"], "missing.py")
+        self.assertIn("file not found", failed["detail"])
+        # A failed action does not end the session: the answer still arrives.
+        self.assertEqual(events[-1]["event"], "outcome")
+        self.assertEqual(events[-1]["outcome"], "completed")
+        self.assertEqual(self._texts(events), "Not there.")
 
     # ----------------------------------------------------------- interruption
 
@@ -302,9 +319,14 @@ class LiveSessionTest(_Base):
         first = self._next(session)
         events.append(first)
         self.assertEqual(first["event"], "request")
+        started = self._next(session)
+        events.append(started)
+        self.assertEqual(started["event"], "step")
+        self.assertEqual(started["state"], "running")
         step = self._next(session)
         events.append(step)
         self.assertEqual(step["event"], "step")
+        self.assertEqual(step["state"], "completed")
         self.assertTrue(step["ok"])
         self.assertTrue(session.interrupt(request))
         client.release.set()
@@ -390,6 +412,233 @@ class LiveSessionTest(_Base):
         self.assertEqual(
             [item for item in events if item["event"] == "text"], []
         )
+
+    def test_no_answer_piece_arrives_after_the_outcome(self) -> None:
+        answer = "".join(
+            f"Line {number} of the answer.\n" for number in range(80)
+        )
+        client = ScriptedModelClient([_answer(answer)])
+        events = self._run(client, "write a long answer")
+        outcome = self._outcomes(events)[-1]
+        end = events.index(outcome)
+        self.assertEqual(
+            [
+                item
+                for item in events[end + 1 :]
+                if item.get("request") == outcome["request"]
+            ],
+            [],
+        )
+        self.assertTrue(
+            [item for item in events[:end] if item["event"] == "text"]
+        )
+        self.assertEqual(
+            len(
+                [
+                    item
+                    for item in events
+                    if item["event"] == "outcome"
+                    and item["request"] == outcome["request"]
+                ]
+            ),
+            1,
+        )
+
+    def test_an_interrupted_answer_keeps_the_part_it_delivered(self) -> None:
+        answer = "".join(
+            f"Line {number:03d} of a long answer.\n" for number in range(600)
+        )
+        client = ScriptedModelClient([_answer(answer), _answer("Next answer.")])
+        session = self._open(client=client)
+        request = session.send("write a long answer")
+        self.assertEqual(self._next(session)["event"], "request")
+        first = self._next(session)
+        self.assertEqual(first["event"], "text")
+        self.assertTrue(session.interrupt(request))
+        events = [first] + self._run_until_outcome(session, request)
+        outcome = self._outcomes(events, request)[-1]
+        self.assertEqual(outcome["outcome"], "interrupted")
+        partial = self._texts(events)
+        self.assertTrue(partial)
+        self.assertLess(len(partial), len(answer.strip()))
+        self.assertTrue(answer.strip().startswith(partial))
+
+        # The delivered part is readable and marked interrupted.
+        assistant = [
+            turn
+            for turn in load_history(
+                self._layout(self.project_id), session="0"
+            )
+            if turn["role"] == "assistant"
+        ]
+        self.assertEqual(assistant[-1]["text"], partial)
+        self.assertTrue(assistant[-1].get("interrupted"))
+
+        # The session stays ready for the next request.
+        second = session.send("the next question")
+        after = self._run_until_outcome(session, second)
+        self.assertEqual(after[-1]["outcome"], "completed")
+        self.assertEqual(self._texts(after), "Next answer.")
+        session.close()
+        self._drain(session)
+
+    def test_messages_sent_during_an_answer_run_after_it_in_order(self) -> None:
+        answer = "".join(
+            f"Line {number} of the first answer.\n" for number in range(200)
+        )
+        client = ScriptedModelClient(
+            [_answer(answer), _answer("Answer two."), _answer("Answer three.")]
+        )
+        session = self._open(client=client)
+        first = session.send("the first question")
+        seen = [self._next(session), self._next(session)]
+        self.assertEqual(seen[0]["event"], "request")
+        self.assertEqual(seen[1]["event"], "text")
+        second = session.send("the second question")
+        third = session.send("the third question")
+        events = self._run_until_outcome(session, first)
+        events += self._run_until_outcome(session, second)
+        events += self._run_until_outcome(session, third)
+        events = seen + events
+
+        outcomes = self._outcomes(events)
+        self.assertEqual(
+            [item["request"] for item in outcomes], [first, second, third]
+        )
+        self.assertEqual(
+            [item["outcome"] for item in outcomes],
+            ["completed", "completed", "completed"],
+        )
+        self.assertEqual(
+            "".join(
+                item["text"]
+                for item in events
+                if item["event"] == "text" and item["request"] == first
+            ),
+            answer.strip(),
+        )
+        self.assertEqual(
+            "".join(
+                item["text"]
+                for item in events
+                if item["event"] == "text" and item["request"] == second
+            ),
+            "Answer two.",
+        )
+        self.assertEqual(
+            "".join(
+                item["text"]
+                for item in events
+                if item["event"] == "text" and item["request"] == third
+            ),
+            "Answer three.",
+        )
+        session.close()
+        self._drain(session)
+
+    def test_a_multiline_request_reaches_the_work_unaltered(self) -> None:
+        request_text = (
+            "\n".join(
+                f"line {number}: " + "content " * 5
+                for number in range(140)
+            )
+            + "\n\n"
+        )
+        self.assertGreater(len(request_text), 3000)
+        client = ScriptedModelClient([_answer("First."), _answer("Second.")])
+        events = self._run(client, request_text, "a short one")
+        self.assertEqual(
+            [item["outcome"] for item in self._outcomes(events)],
+            ["completed", "completed"],
+        )
+        prompts = [
+            messages[-1].content
+            for messages in client.requests
+            if not _classifying(messages)
+        ]
+        self.assertTrue(
+            prompts[0].endswith("New message:\n" + request_text), prompts[0][-200:]
+        )
+        entries = [
+            turn
+            for turn in load_history(
+                self._layout(self.project_id), session="0"
+            )
+            if turn["role"] == "user"
+        ]
+        self.assertEqual(
+            [turn["text"] for turn in entries],
+            [request_text, "a short one"],
+        )
+
+    def test_a_reported_action_is_kept_beside_its_answer(self) -> None:
+        client = ScriptedModelClient(
+            [_action("list_files", path="."), _answer("Three files.")]
+        )
+        events = self._run(client, "what files are here?")
+        turns = conversation(self.ledger, "local", limit=20)
+        self.assertEqual(
+            [turn["role"] for turn in turns],
+            ["user", "tool", "assistant"],
+        )
+        self.assertEqual(turns[1]["tool"], "list_files")
+        self.assertEqual(turns[1]["path"], ".")
+        self.assertEqual(turns[1]["state"], "completed")
+        self.assertEqual(turns[2]["text"], "Three files.")
+        self.assertEqual(self._texts(events), "Three files.")
+
+    def test_after_a_restart_the_earlier_conversation_continues(self) -> None:
+        first = self._open(client=ScriptedModelClient([_answer("First answer.")]))
+        request = first.send("the first message")
+        self._run_until_outcome(first, request)
+        first.close()
+        self._drain(first)
+        before = conversation(self.ledger, "local", limit=20)
+        self.assertEqual([turn["role"] for turn in before], ["user", "assistant"])
+
+        client = ScriptedModelClient([_answer("Second answer.")])
+        second = self._open(client=client)
+        request = second.send("the second message")
+        after = self._run_until_outcome(second, request)
+        self.assertEqual(after[-1]["outcome"], "completed")
+        second.close()
+        self._drain(second)
+
+        prompts = [
+            messages[-1].content
+            for messages in client.requests
+            if not _classifying(messages)
+        ]
+        self.assertTrue(
+            any(
+                "the first message" in prompt
+                and "First answer." in prompt
+                and "the second message" in prompt
+                for prompt in prompts
+            ),
+            prompts,
+        )
+        grown = conversation(self.ledger, "local", limit=20)
+        self.assertEqual(grown[: len(before)], before)
+        self.assertEqual(
+            [turn["role"] for turn in grown[len(before) :]],
+            ["user", "assistant"],
+        )
+        self.assertEqual(grown[-1]["text"], "Second answer.")
+
+    def test_a_failure_is_readable_in_the_conversation(self) -> None:
+        client = _FlakyClient(_answer("Recovered."), failures=3)
+        session = self._open(client=client)
+        with patch("forgel.agent.time.sleep"):
+            request = session.send("do the work")
+            events = self._run_until_outcome(session, request)
+        self.assertEqual(events[-1]["outcome"], "failed")
+        turns = conversation(self.ledger, "local", limit=20)
+        self.assertEqual([turn["role"] for turn in turns], ["user", "assistant"])
+        self.assertIn("the model is unavailable", turns[-1]["text"])
+        self.assertIn("retry", turns[-1]["text"])
+        session.close()
+        self._drain(session)
 
     def test_a_later_request_uses_the_earlier_dialogue_as_context(self) -> None:
         client = _GatedClient(

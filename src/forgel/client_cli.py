@@ -217,7 +217,8 @@ def _live_command(line: str) -> tuple[str, str]:
         return "close", ""
     if action in {"accept", "reject"}:
         return action, str(item.get("proposal") or "").strip()
-    return "send", str(item.get("text") or "").strip()
+    # A message is kept exactly as the caller sent it, line breaks included.
+    return "send", str(item.get("text") or "")
 
 
 def _read_live_input(session: LiveSession) -> None:
@@ -226,8 +227,8 @@ def _read_live_input(session: LiveSession) -> None:
     def read() -> None:
         try:
             for line in sys.stdin:
-                text = line.strip()
-                if not text:
+                text = line.rstrip("\r\n")
+                if not text.strip():
                     continue
                 action, payload = _live_command(text)
                 if action == "close":

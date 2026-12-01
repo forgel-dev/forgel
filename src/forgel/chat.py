@@ -245,12 +245,14 @@ class CommandRouter:
         return reply
 
     def _dispatch(self, chat_id: int, text: str, actor: str) -> Reply:
-        text = text.strip()
-        if not text:
+        # A message reaches the work exactly as it was submitted; only a
+        # command is recognised from its trimmed form.
+        stripped = text.strip()
+        if not stripped:
             return Reply(self._text(chat_id, "chat_empty"))
-        if not text.startswith("/"):
+        if not stripped.startswith("/"):
             return self._message(chat_id, text, actor)
-        command_token, _, rest = text.partition(" ")
+        command_token, _, rest = stripped.partition(" ")
         command = command_token.split("@", 1)[0].lower()
         rest = rest.strip()
 

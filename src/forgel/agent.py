@@ -652,6 +652,8 @@ def append_history(
     path: str = "",
     repo: str = "",
     agent: str = "",
+    interrupted: bool = False,
+    state: str = "",
 ) -> None:
     path_obj = conversation_path(layout, session)
     path_obj.parent.mkdir(parents=True, exist_ok=True)
@@ -669,6 +671,10 @@ def append_history(
         entry["repo"] = repo
     if agent:
         entry["agent"] = agent
+    if interrupted:
+        entry["interrupted"] = True
+    if state:
+        entry["state"] = state
     with path_obj.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
@@ -1286,7 +1292,7 @@ class ProjectAgent:
         # One optional observer of this agent's own steps. A live session sets
         # both hooks while a request runs; every other caller leaves them unset
         # and gets the same behaviour as before.
-        self.on_step: Callable[[str, str, bool, str], None] | None = None
+        self.on_step: Callable[[str, str, str, str], None] | None = None
         self.should_stop: Callable[[], bool] | None = None
 
     def _stopped(self) -> None:
@@ -1297,13 +1303,17 @@ class ProjectAgent:
             raise RequestInterrupted("the caller interrupted the request")
 
     def _step_taken(
-        self, action: str, target: str, ok: bool, detail: str
+        self, action: str, target: str, state: str, detail: str
     ) -> None:
-        """Report one step of this request to the observer, if any."""
+        """Report one step of this request to the observer, if any.
+
+        ``state`` is ``running`` when the step begins and ``completed`` or
+        ``failed`` when it finishes.
+        """
 
         observer = self.on_step
         if observer is not None:
-            observer(action, target, ok, detail)
+            observer(action, target, state, detail)
 
 
     def narrate(
@@ -1683,9 +1693,10 @@ class ProjectAgent:
                     "Model call failed after 3 attempts: "
                     f"{last_error}"
                 )
-                append_history(
-                    layout, "assistant", text, actor, session=session
-                )
+                if self.on_step is None:
+                    append_history(
+                        layout, "assistant", text, actor, session=session
+                    )
                 self._record_call(
                     project, model, "error", error=str(last_error)
                 )
@@ -1709,20 +1720,6 @@ class ProjectAgent:
                     for key in ("path", "repo_id"):
                         if key in data and key not in args:
                             args[key] = data[key]
-                    try:
-                        observation = execute_repo_action(
-                            layout,
-                            repos,
-                            {"action": str(data["action"]), **args},
-                            provider_for(
-                                self.settings,
-                                project_model_name(layout.control),
-                                self.client,
-                            ),
-                        )
-                    except RepoActionError as exc:
-                        observation = f"error: {exc}"
-                    observations.append(observation)
                     repo = str(args.get("repo_id") or "").strip()
                     if not repo:
                         repo = next(
@@ -1733,11 +1730,28 @@ class ProjectAgent:
                             ),
                             str(repos[0]["id"]) if repos else "",
                         )
+                    action_name = str(data["action"])
+                    target = _step_target(args, repo)
+                    self._step_taken(action_name, target, "running", "")
+                    try:
+                        observation = execute_repo_action(
+                            layout,
+                            repos,
+                            {"action": action_name, **args},
+                            provider_for(
+                                self.settings,
+                                project_model_name(layout.control),
+                                self.client,
+                            ),
+                        )
+                    except RepoActionError as exc:
+                        observation = f"error: {exc}"
+                    observations.append(observation)
                     failure = _failed_observation(observation)
                     self._step_taken(
-                        str(data["action"]),
-                        _step_target(args, repo),
-                        not failure,
+                        action_name,
+                        target,
+                        "failed" if failure else "completed",
                         failure,
                     )
                     append_history(
@@ -1749,6 +1763,7 @@ class ProjectAgent:
                         tool=str(data["action"]),
                         path=str(args.get("path") or ""),
                         repo=repo,
+                        state="failed" if failure else "completed",
                     )
                 messages.append(ModelMessage("assistant", raw.strip()))
                 messages.append(
@@ -1999,9 +2014,10 @@ class ProjectAgent:
                     "request does not name a repository."
                 )
 
-        append_history(
-            layout, "assistant", result_text, actor, session=session
-        )
+        if self.on_step is None:
+            append_history(
+                layout, "assistant", result_text, actor, session=session
+            )
         self._record_call(
             project,
             model,
