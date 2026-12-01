@@ -50,7 +50,7 @@
   ],
   "work_packages": [
     {
-      "title": "Answer streaming, concurrent input and interruption",
+      "title": "Continuous answer and continuous input",
       "requirements": [
         0,
         1,
@@ -65,51 +65,46 @@
       ]
     },
     {
-      "title": "Readable history, failure recovery and conversation continuity",
+      "title": "Visible actions and decided file changes",
       "requirements": [
         4,
         5,
-        6
+        6,
+        7
       ],
       "acceptance": [
         4,
         5,
-        6
+        6,
+        7
       ]
     },
     {
-      "title": "Visible agent actions and the single file-change proposal",
+      "title": "Conversation continuity and engine failures",
       "requirements": [
-        7,
         8,
-        9
+        9,
+        10
       ],
       "acceptance": [
-        7,
         8,
-        9
+        9,
+        10
       ]
     },
     {
-      "title": "End-to-end session evidence and release records",
+      "title": "Bounded end-to-end demonstration and preserved non-interactive surface",
       "requirements": [
-        10,
         11,
-        12
-      ],
-      "acceptance": [
-        10,
-        11
-      ]
-    },
-    {
-      "title": "Unchanged scripted, non-interactive use of the engine",
-      "requirements": [
-        13
-      ],
-      "acceptance": [
         12,
-        13
+        13,
+        14
+      ],
+      "acceptance": [
+        11,
+        12,
+        13,
+        14
       ]
     }
   ],

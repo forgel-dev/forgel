@@ -8,14 +8,14 @@
   "created_at": "2026-12-01T12:30:13+00:00",
   "status": "running",
   "tasks": [
+    "20261201185255_release-audit-the-owner-must-be-able-to-",
     "20261201123012_stream-one-interactive-session-s-work-fr",
     "20261201123012_propose-a-session-request-s-file-changes",
     "20261201123012_open-a-keyboard-driven-interactive-termi",
     "20261201123012_show-the-agent-s-actions-and-tool-calls-",
     "20261201123012_show-proposed-file-changes-as-diffs-and-",
     "20261201123012_render-streamed-replies-as-marked-up-tex",
-    "20261201123012_keep-a-durable-session-transcript-and-co",
-    "20261201185255_release-audit-the-owner-must-be-able-to-"
+    "20261201123012_keep-a-durable-session-transcript-and-co"
   ],
   "repos": {
     "main": {

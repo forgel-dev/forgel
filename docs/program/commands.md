@@ -82,7 +82,7 @@ The events of one request arrive in the order the work happened:
 | `text` | `request`, `text` | a piece of the assistant's answer |
 | `step` | `request`, `step`, `action`, `target`, `state`, `ok`, `detail` | one action of the agent: `state` is `running` when it begins and `completed` or `failed` when it finishes; `ok` and `detail` follow the finish |
 | `proposal` | `proposal`, `request`, `files`, `status` | the file changes the request intends to make, each named with its nature and its added and removed lines |
-| `decision` | `proposal`, `request`, `decision`, `ok`, `text`, `files` | what a decision did, with every file of the proposal as it actually is |
+| `decision` | `proposal`, `request`, `decision`, `ok`, `text`, `files` | what a decision did, with every file of the proposal and its state as it actually is |
 | `outcome` | `request`, `outcome`, `kind`, `reason`, `proposal` | the single terminal event of the request: `completed`, `failed`, `interrupted` or `awaiting_confirmation` |
 
 A caller sees the answer in pieces while the request runs and every action as it
