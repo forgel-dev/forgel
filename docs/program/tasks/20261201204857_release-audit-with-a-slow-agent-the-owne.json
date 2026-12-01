@@ -1,15 +1,99 @@
 {
   "id": "20261201204857_release-audit-with-a-slow-agent-the-owne",
   "title": "Release audit: With a slow agent the owner sees no text until the entire answer exists and only",
-  "spec": "",
+  "spec": "docs/program/specs/20261201204857_release-audit-with-a-slow-agent-the-owne.md",
   "summary": "With a slow agent the owner sees no text until the entire answer exists and only then sees slices printed, so the live reading experience required by the 20/80 benchmark is absent.",
   "requirements": [
-    "With a slow agent the owner sees no text until the entire answer exists and only then sees slices printed, so the live reading experience required by the 20/80 benchmark is absent."
+    "The text of an answer is passed on to its reader while the answer is still being written, so the part already produced is readable before the answer is complete.",
+    "What is passed on keeps the order in which it was produced, is never duplicated or dropped, and together equals the final answer text exactly.",
+    "When the answer source hands over its answer slowly and in parts, the reader sees that source's own already-produced text well before the answer completes; revealing a finished answer in small steps, or pausing between steps of a complete answer, does not satisfy this.",
+    "When the answer can only be obtained whole, it is passed on as soon as it exists, no delay is added, and the reader is told the answer arrived whole rather than live.",
+    "In the engine's own interactive session an answer becomes readable while it is still being written, text already shown stays readable as later text arrives, and the owner's next message is accepted during that time.",
+    "A program that reads an answer obtains the already-produced text before the answer completes, while automation that asks for a finished answer still receives exactly one complete answer whose final text is unchanged.",
+    "Obtaining an answer still costs one request for that answer, and the cost recorded for the run keeps the same kind of information as before.",
+    "Interrupting an answer while it is being written keeps the text already shown visible and marked as interrupted, stops further writing of that answer, and leaves the session able to take the next message.",
+    "A failure while an answer is being written keeps the text already produced visible and marked incomplete, states what happened and what to do next, and a later retry does not splice a new answer onto the discarded part.",
+    "A portion boundary falling inside marked-up content leaves the finished answer undamaged: each heading, list, emphasis, code span, code block, table and quote appears once and correctly, no text appears twice or in a different rendering, and a very long answer arriving in many portions keeps its earlier text readable and intact."
   ],
   "acceptance": [
-    "The required behavior is present: With a slow agent the owner sees no text until the entire answer exists and only then sees slices printed, so the live reading experience required by the 20/80 benchmark is absent."
+    "With a slow answer the first text is readable well before the answer completes and is exactly the part produced at that moment; a complete answer shown step by step, or held back until complete, does not count as live.",
+    "Everything the reader received, read in order, is exactly the final answer text, with nothing duplicated, missing or out of order.",
+    "An answer that arrives whole is shown as soon as it exists, with no pause added, and the reader is told it arrived whole.",
+    "In the engine's own interactive session a slowly written answer is readable before it completes, earlier text stays readable, and the next message is accepted while it is still being written.",
+    "A program reading an answer gets text before the answer completes; automation asking for a finished answer gets exactly one complete answer with the same final text; and one answer still costs one request for that answer with the same kind of recorded cost.",
+    "Interrupting an answer mid-writing leaves the text already shown visible and marked as interrupted, stops further writing, and the session accepts the next message.",
+    "A failure mid-writing leaves the text already produced visible and marked incomplete, states what happened and the next action, and a retry does not append a new answer onto the discarded part.",
+    "A portion boundary inside marked-up content leaves the finished answer correct with every construct shown once, nothing shown twice or differently rendered, and a very long answer in many portions keeps its earlier text readable and intact."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "The answer's text arrives while it is being written",
+      "requirements": [
+        0,
+        2
+      ],
+      "acceptance": [
+        0
+      ]
+    },
+    {
+      "title": "Nothing lost, duplicated or reordered",
+      "requirements": [
+        1
+      ],
+      "acceptance": [
+        1
+      ]
+    },
+    {
+      "title": "Honest behaviour when the answer can only arrive whole",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "Live reading inside the engine's own interactive session",
+      "requirements": [
+        4
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Programmatic reading beside unchanged automation and cost",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        4
+      ]
+    },
+    {
+      "title": "Interruption and failure around partial text",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Marked-up and very long answers across portion boundaries",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        7
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "main",
   "test_command": [],
@@ -19,12 +103,22 @@
   "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
   "release_class": "minor",
   "order": 0,
-  "external_dependencies": [],
+  "external_dependencies": [
+    {
+      "name": "Model answer source",
+      "interface": "The engine asks the configured model source for one answer and consumes that answer's text as an incremental stream of parts while it is still being produced, forwarding each part to the owner as it arrives so the answer can be read live; the deployment selects the provider, endpoint and credentials, and tests/local runs are served by a local source that emits the answer in parts without paid spend.",
+      "docs": "Project environment contract and the specification's dependency declaration for 'Model answer source'; AGENTS.md deterministic-orchestrator rule.",
+      "mode": "direct",
+      "evidence": "The specification's dependency contract states the engine 'may receive that answer's text in parts while it is being written' and that 'a local run may be served by another source that supplies the answer without paid spend'. AGENTS.md further requires that 'The orchestrator is deterministic; the LLM works only inside a step', so the test suite and benchmark must drive a local/scripted model source that can emit parts with configurable pacing instead of a paid external API.",
+      "stub": ""
+    }
+  ],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "created_at": "2026-12-01T20:48:57+00:00",
-  "started_at": "",
+  "started_at": "2026-12-01T21:14:03+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": ""
 }

@@ -80,7 +80,7 @@ Forgel Code: interactive agent environment with Claude Code-level functionality 
 - `20261201123012_show-the-agent-s-actions-and-tool-calls-` — Show the agent's actions and tool calls with their results in the session (code, done)
 - `20261201123012_stream-one-interactive-session-s-work-fr` — Stream one interactive session's work from the engine as ordered events (main, done)
 - `20261201185255_release-audit-the-owner-must-be-able-to-` — Release audit: The owner must be able to rely on the delivered session to stream answers, accep (main, done)
-- `20261201204857_release-audit-the-owner-cannot-rely-on-t` — Release audit: The owner cannot rely on the delivered client to show a streaming answer, accept (main, pending)
+- `20261201204857_release-audit-the-owner-cannot-rely-on-t` — Release audit: The owner cannot rely on the delivered client to show a streaming answer, accept (main, done)
 - `20261201204857_release-audit-with-a-slow-agent-the-owne` — Release audit: With a slow agent the owner sees no text until the entire answer exists and only (main, pending)
 
 ## Audit
