@@ -120,10 +120,10 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "created_at": "2026-12-01T18:52:55+00:00",
-  "started_at": "2026-12-01T19:36:42+00:00",
-  "finished_at": "2026-12-01T20:07:59+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Completed the release-audit task against the rewritten specification (revision 4.0.0) and kept the earlier attempt's delivered session work.\n\nWhat this attempt changed:\n- The release's behaviour statement now states the whole-proposal contract explicitly: one request raises at most one pending proposal, one decision covers the whole proposal and reports the outcome of each of its files, and no second proposal is raised for that request while its proposal is undecided.\n- A rejected decision now reports the outcome of every file of the proposal (`state: unchanged`) as well as the proposal content, so acceptance and rejection both report a per-file outcome. The live event contract documents the per-file state.\n- The continuous-session gate now additionally observes that one request raises exactly one pending proposal and that no second proposal appears while it is undecided or after its decision, and that the one decision reports the outcome of every file.\n- An answer that cannot be read no longer leaves an interactive request running without an outcome: after three corrections the request ends as `failed` with the cause and the next step and the session answers the next message. This applies to interactive sessions only, so the scripted, non-interactive path keeps its previous behaviour.\n- New live-session checks cover a model timeout and an unreadable answer (each ending as `failed` with the cause and the next step, followed by a normally answered message), and the proposal suite checks the rejection's per-file outcome.\n- The delivery record now names, for the file-change area, the one-pending-proposal rule and the per-file decision outcome with the check that exercises each; the session section records the same observations, the new failure evidence and the closed unreadable-answer difference.\n\nVerified with the repository gate: `python3 -m unittest discover -s tests` — 965 tests, OK, including the declared session e2e gate (`tests/e2e/run_session_e2e.py`), which passes with every observation green.",
     "files_changed": [
@@ -1238,15 +1238,7 @@
     },
     "attempts": 0,
     "rework_count": 0,
-    "manual_retries": 1,
-    "spec_issues": [
-      {
-        "requirement": "FR-10 and AC-10 ('no second proposal is raised for that session while one is pending')",
-        "problem": "This states a session-wide rule, while FR-12, AC-12 and the specification's assumptions state the rule per request ('one request raises at most one pending proposal', 'one proposal per request'). For a new change request that arrives while an earlier proposal is still undecided, the two readings prescribe different engine behaviour, so the contract is internally inconsistent.",
-        "proposal": "Align FR-10 and AC-10 with FR-12/AC-12 and the assumptions: 'no second proposal is raised for that request while its proposal is undecided'. If a session-wide block is intended instead, the specification should state what happens to a new request that arrives while a proposal is pending."
-      }
-    ],
-    "failure": {}
+    "manual_retries": 2
   },
   "request": ""
 }
