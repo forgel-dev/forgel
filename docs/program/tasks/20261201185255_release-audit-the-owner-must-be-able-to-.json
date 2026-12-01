@@ -152,10 +152,592 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "created_at": "2026-12-01T18:52:55+00:00",
   "started_at": "2026-12-01T18:52:55+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-01T19:33:49+00:00",
+  "result": {
+    "summary": "Closed the release-audit gap on the interactive session and recorded bounded, per-behaviour evidence for it.\n\nEngine changes:\n- Actions are now reported twice: `running` with the target when an action begins, and `completed` or `failed` (with the reason) when it finishes, sharing one step name. A failed action is reported without ending the session and the answer continues.\n- A message is kept exactly as submitted (line breaks, formatting, length) through the session, the router and the live command; only whitespace-only messages are rejected. No size limit or truncation is applied.\n- Answer pieces are released one at a time and the request waits for the caller to read a piece, so an answer can be interrupted while it is still arriving. The delivered part is kept and recorded as interrupted; the session then accepts the next request.\n- The live session now records exactly the answer it delivered (completed, interrupted or failed) instead of the agent recording a whole answer; non-session callers are unchanged.\n- The restored conversation now includes the person's messages, answers, the reported actions with their outcome, interrupted-answer marks and the recorded change decisions, in order, so a restarted session reads back and continues the same dialog.\n- Step and history contracts documented in `docs/program/commands.md` and the README.\n\nEvidence:\n- New `tests/e2e/run_session_e2e.py` drives the real `forgel live` process over its line-JSON contract for one real project, answers its model requests through the engine's file bridge (offline), and exercises in order: a long answer arriving in pieces, a message sent during it, an interruption, a 7,501-character multi-line request, actions with a completed and a failed outcome, one proposal accepted (and re-decided) and one rejected, the recorded conversation, a restart with a continuation, and a refused request followed by a normal answer. Every check names what it observed.\n- Declared as an `e2e` command in `environment.yaml`; `tests/test_e2e.py` runs it and requires its green line, so a regression turns the project's own gate red.\n- `docs/engine-behaviour-audit.md` now covers the fifth behaviour area and records, per behaviour, what the one continuous run observed, plus the two differences closed (actions reported only after they ran; the session record not keeping what it delivered).\n\nVerified with the repository gate: `python3 -m unittest discover -s tests` — 963 tests, OK (includes the new session gate).",
+    "files_changed": [
+      "README.md",
+      "docs/engine-behaviour-audit.md",
+      "environment.yaml",
+      "src/forgel/agent.py",
+      "src/forgel/chat.py",
+      "src/forgel/client_cli.py",
+      "src/forgel/live.py",
+      "src/forgel/outcome.py",
+      "src/forgel/session.py",
+      "tests/e2e/README.md",
+      "tests/e2e/run_session_e2e.py",
+      "tests/test_e2e.py",
+      "tests/test_live.py",
+      "tests/test_proposed_changes.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "interactive",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "on_step",
+          "src/forgel",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def append_history\\|def load_history\\|handle_outcome",
+          "src/forgel/agent.py",
+          "src/forgel/outcome.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_step_taken\\|_stopped()",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/test_live.py",
+          "tests/test_client.py",
+          "tests/test_proposed_changes.py",
+          "tests/test_proposals.py",
+          "src/forgel/client.py",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e",
+          "tests/scenarios"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "session-cases\\|session-release",
+          "--include=*.py",
+          "--include=*.md",
+          "--include=*.yaml",
+          "--include=*.json",
+          "."
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "LiveSession\\|live session\\|forgel code\\|interactive session",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def complete\\|stream",
+          "src/forgel/model.py",
+          "src/forgel/providers"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "session_store.conversation\\|def conversation",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "forgel live\\|live session\\|interactive session",
+          "README.md",
+          "CHANGELOG.md",
+          "docs/install.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "live\\|step\\|proposal\\|outcome\\|history",
+          "docs/program/commands.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class ScriptedModelClient\\|model-script\\|FORGEL_MODEL_MODE\\|def build_model_client",
+          "src/forgel/model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class BridgeModelClient",
+          "src/forgel/model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "history\\|conversation",
+          "tests/test_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_session_history\\|_recent_turns\\|HISTORY_KEEP_TURNS\\|HISTORY_RECENT_CHARS",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "append_history",
+          "src/forgel/chat.py",
+          "src/forgel/outcome.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "agent.handle\\|def handle\\b",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _file_change_gaps\\|def _change_request_gaps\\|def parse_answer",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _message",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_proposed_changes",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_proposed_changes"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_proposed_changes"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposed_changes"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def should_defer\\|def project_policy\\|ALWAYS\\|always",
+          "src/forgel/peak.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def envelope",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "proposal_rejected\\|proposal_already\\|failure_default",
+          "src/forgel/locales"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "engine.close\\|outcomes = \\|first_log",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "engine.request(",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "candidate\\[\"actions\"\\]\\|answer.get(\"actions\")\\|\\[\"actions\"\\]",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "RESEARCH_ACTIONS = \\|AGENT_ACTIONS = ",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "RESEARCH_ACTIONS",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "RESEARCH_ACTIONS",
+          "src/forgel/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "proposal_applied\\|proposal_rejected\\|proposal_already",
+          "src/forgel/locales/en.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_proposed_changes",
+          "tests.test_client",
+          "tests.test_chat_runtime"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "interactive\\|session\\|live\\|propos",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_proposed_changes",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "e2e",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "[agent] 20261201193004_inspect-and-finish: context handoff to session 2 (~8263/3072 tokens)\n[agent] 20261201193011_record-the-handoff: context handoff to session 2 (~4504/3072 tokens)\n[agent] 20261201193011_record-the-handoff: context handoff to session 3 (~8779/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10460 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The demonstration drives the engine's own live session command, which is the surface the installed client uses; the presentation layer's screen and keyboard work is out of scope for this repository.",
+      "Incremental delivery is judged by what the session observes (text growing before the answer ends), consistent with the release's recorded assumption; the model still returns one answer, which the session releases piece by piece.",
+      "FR-13/AC-14 is read with the recorded baseline in docs/engine-behaviour.md section 5: one answer's file changes form one proposal that names every file with its own diff, and the decision states each file's outcome. Deciding each file through a separate decision would contradict that baseline.",
+      "The recorded audit figures come from one real run of the session gate; piece counts and the exact number of characters delivered before an interruption vary slightly between runs.",
+      "Where the engine already had the behaviour (proposing and applying changes, recorded conversation, action records), only the gap was changed and the agreed behaviour was not weakened."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 191,
+      "estimated_input_tokens": 28235446,
+      "provider_input_tokens": 38335850,
+      "provider_output_tokens": 119038,
+      "cache_hit_tokens": 38142080,
+      "cache_miss_tokens": 193770,
+      "estimated_tokens": 209121,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [
+      {
+        "requirement": "FR-13 / AC-14: when one answer proposes several changes, each is presented and decided on its own, with an outcome stated for each.",
+        "problem": "The agreed behaviour for the same case in docs/engine-behaviour.md section 5 says a request produces at most one pending proposal and that the owner confirms or rejects the whole proposal, so deciding each change separately would contradict the recorded baseline this task must not weaken. A single answer's file changes are therefore one proposal whose every file is named with its own added/removed lines and whose decision reports each file's outcome.",
+        "proposal": "Either accept one decision for the whole proposal with an outcome stated per file (the delivered reading), or rewrite docs/engine-behaviour.md section 5 to require a separate proposal and decision per change if per-change decisions are the intended contract."
+      }
+    ],
+    "escalated": [],
+    "git": {
+      "base": "86673abacf72de8a789a857812efd1b9b98e8d57",
+      "head": "a803886df6b202a9ae40228496124d4f20d4aff3",
+      "commit": "a803886df6b202a9ae40228496124d4f20d4aff3",
+      "commits": [
+        "a803886df6b202a9ae40228496124d4f20d4aff3"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261201185255_release-audit-the-owner-must-be-able-to-.md"
+  },
   "request": ""
 }
