@@ -1,0 +1,109 @@
+{
+  "id": "20261202071007_release-audit-the-owner-cannot-see-a-sho",
+  "title": "Release audit: The owner cannot see a short recorded observation of a fresh installed client in",
+  "spec": "docs/program/specs/20261202071007_release-audit-the-owner-cannot-see-a-sho.md",
+  "summary": "The owner cannot see a short recorded observation of a fresh installed client in a repository in which an answer arrives while typing remains possible, actions and diffs are shown and decided in-session, markdown is rendered, and the same conversation continues after restart, all in one session against an available engine. Those behaviours are only inferred from internal tests and the engine's own gate.",
+  "requirements": [
+    "The materials of the release in progress carry one short, human-readable record of a single observation session.",
+    "The observation is made with a copy of the client installed for ordinary use rather than a development copy, in a working project, in an ordinary terminal, against an engine that actually answers.",
+    "The record states the conditions of the observation — installed copy, working project, engine answering, ordinary terminal — and says nothing about the machine beyond what a reader needs to judge it.",
+    "The record is short enough to read in a few minutes and is organised so that each demonstrated behaviour is easy to locate.",
+    "The record shows an answer arriving while the input line remained usable, and a further message typed during that answer being accepted in the same session.",
+    "In the same session, the record shows the actions the agent performed in the order they occurred, each with what it acted on and how it ended.",
+    "In the same session, the record shows a file change as a diff whose added and removed content are distinguishable, and shows the decision to keep or refuse that change being taken inside the session.",
+    "In the same session, the record shows a reply rendered as marked-up text with a heading, a list, emphasis, inline code, a code block, a table and a quote, rather than as raw characters.",
+    "The record shows that after the client was restarted the earlier conversation was visible, and that a new message continued that same conversation with its earlier context.",
+    "The record reports what was observed and not what was expected: behaviour that did not appear or that deviated is stated explicitly, and no behaviour that failed is presented as working.",
+    "If the observation could not be made, the record says so plainly and claims no behaviour, and the gap is reported rather than filled from internal checks.",
+    "The owner-facing instructions for starting and using the client stay consistent with what the record shows; that text is settled by reading it.",
+    "The client's behaviour is unchanged, and no existing automated verification is removed, skipped or weakened."
+  ],
+  "acceptance": [
+    "A reader of the materials of the release in progress finds one short record of a single session in which an installed copy of the client was used in a working project against an engine that actually answered, and the record states those conditions.",
+    "The whole record reads in a few minutes and each required behaviour is easy to locate within it.",
+    "The record shows an answer arriving while the input line stayed usable, and a message typed during that answer being accepted in the same session.",
+    "The record shows the agent's actions in the order they occurred, each with what it acted on and how it ended.",
+    "The record shows a file change as a diff with distinguishable additions and removals, and the decision on that change taken inside the session.",
+    "The record shows a reply rendered as marked-up text, and after a client restart the earlier conversation visible and continued in the same context.",
+    "Nothing in the record presents an unobserved or failed behaviour as working, and where the observation could not be made the record says so and claims no behaviour.",
+    "The owner-facing instructions for starting and using the client read consistently with the record, and no automated check that reads documentation was added.",
+    "All existing automated verification still passes, and none of it was removed, skipped or weakened."
+  ],
+  "work_packages": [
+    {
+      "title": "A recorded observation made with an installed client",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "An answer that arrives while the owner keeps typing",
+      "requirements": [
+        4
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "Visible agent actions and in-session decisions on changes",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Marked-up replies and a conversation that survives a restart",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "Honest reporting, consistent instructions and untouched behaviour",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "created_at": "2026-12-02T07:10:07+00:00",
+  "started_at": "2026-12-02T10:08:28+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
