@@ -1,7 +1,7 @@
 {
   "id": "20261201231736_release-audit-the-owner-cannot-rely-on-t",
   "title": "Release audit: The owner cannot rely on the installed client to show a streaming answer, accept",
-  "spec": "",
+  "spec": "docs/program/specs/20261201231736_release-audit-the-owner-cannot-rely-on-t.md",
   "summary": "The owner cannot rely on the installed client to show a streaming answer, accept keyboard input while the agent works, display and decide file changes, and continue after restart, because no bounded real-terminal observation of the delivered client exists.",
   "requirements": [
     "The owner cannot rely on the installed client to show a streaming answer, accept keyboard input while the agent works, display and decide file changes, and continue after restart, because no bounded real-terminal observation of the delivered client exists."
@@ -9,7 +9,64 @@
   "acceptance": [
     "The required behavior is present: The owner cannot rely on the installed client to show a streaming answer, accept keyboard input while the agent works, display and decide file changes, and continue after restart, because no bounded real-terminal observation of the delivered client exists."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "Live answer, live input and interruption",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Actions and file changes with decisions",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Continuity and survival of failure",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Terminal-free use and its demonstration",
+      "requirements": [
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "main",
   "test_command": [],
@@ -22,9 +79,16 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "failed",
   "created_at": "2026-12-01T23:17:36+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-02T00:33:26+00:00",
+  "finished_at": "2026-12-02T00:36:05+00:00",
+  "result": {
+    "summary": "specification blocked: external dependencies have no reliable documentation or source and cannot be stubbed: Ordinary desktop terminal emulators",
+    "failure": {
+      "kind": "external",
+      "message": "external dependencies have no reliable documentation or source and cannot be stubbed: Ordinary desktop terminal emulators",
+      "retryable": false
+    }
+  }
 }
