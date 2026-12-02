@@ -6,7 +6,7 @@
 - Release train: `20261130193855901074_forgel-code-interactive-agent-environment-with-c`
 - Preset: python
 - Version files: `pyproject.toml`
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.2.0
 
 ## Tasks
 
