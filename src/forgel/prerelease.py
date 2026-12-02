@@ -36,24 +36,35 @@ ALPHA_IN_TEXT = re.compile(
 PEP_ALPHA_IN_TEXT = re.compile(
     r"(?<![\w.])(\d+\.\d+\.\d+)a(\d+)(?![\w.])"
 )
-TEXT_SUFFIXES = {
-    ".py",
-    ".toml",
-    ".cfg",
-    ".ini",
-    ".json",
-    ".md",
-    ".txt",
-    ".yaml",
-    ".yml",
-    ".sh",
-    ".js",
-    ".ts",
-    ".mjs",
-    ".rb",
-    ".lock",
-    ".in",
+# The finalizer changes version declarations and dependency minimums, never
+# arbitrary text. Only tracked files with these names are inspected; tests,
+# documentation, control artifacts and ignored files are never touched.
+VERSION_FILE_NAMES = {
+    "pyproject.toml",
+    "setup.cfg",
+    "setup.py",
+    "VERSION",
+    "package.json",
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    "Gemfile",
+    "Gemfile.lock",
+    "Pipfile",
+    "Pipfile.lock",
+    "poetry.lock",
+    "Cargo.toml",
+    "Cargo.lock",
+    "go.mod",
+    "go.sum",
+    "composer.json",
+    "composer.lock",
+    "pom.xml",
+    "build.gradle",
+    "gradle.properties",
+    "__init__.py",
 }
+TEST_PARTS = {"tests", "test", "spec", "specs", "__tests__"}
 MAX_FILE_BYTES = 2_000_000
 
 
@@ -241,63 +252,85 @@ carry internal pre-release versions of semver form ``X.Y.Z-alpha.N`` (or
 the PEP 440 equivalent ``X.Y.ZaN``), and a dependency may name the internal
 version of another repository.
 
-Name the replacement for every internal pre-release version in the code: the
-final release version it belongs to. Version strings and dependency minimum
-versions only; nothing else. Do not add, remove or reword any other content.
-Return the replacements; the runtime applies them and owns the commit, tag
-and publication.
+Name the replacement for every internal pre-release version in the listed
+version and dependency files: the final release version it belongs to. Version
+strings and dependency minimum versions only; nothing else. Do not add, remove
+or reword any other content. Change only the files listed in the request; never
+a test, a document, a control artifact or an ignored file. Return the
+replacements; the runtime applies them and owns the commit, tag and
+publication.
 
 Return exactly one JSON object:
-{"replacements": [{"from": "X.Y.Z-alpha.N", "to": "X.Y.Z"}]}
+{"replacements": [{"repo": "main", "path": "pyproject.toml",
+                   "from": "X.Y.Z-alpha.N", "to": "X.Y.Z"}]}
 
-Every internal version present in the repositories must appear exactly once.
+Every internal version listed in the request must appear exactly once.
 """
 
 
-def _text_files(repo: Path) -> list[Path]:
-    files: list[Path] = []
-    for path in repo.rglob("*"):
-        if not path.is_file():
+def _is_version_file(relative: Path) -> bool:
+    """A tracked file that may declare a version or a dependency minimum."""
+
+    if any(part in TEST_PARTS for part in relative.parts[:-1]):
+        return False
+    name = relative.name
+    if name in VERSION_FILE_NAMES:
+        return True
+    if name.startswith("requirements") and relative.suffix.lower() in {
+        ".txt",
+        ".in",
+    }:
+        return True
+    return name.endswith(".gemspec")
+
+
+def _version_files(repo: Path) -> list[str]:
+    """Tracked version/dependency files; ignored and test files are excluded."""
+
+    result: list[str] = []
+    for relative in git_ops.tracked_files(repo):
+        if not _is_version_file(Path(relative)):
             continue
-        relative = path.relative_to(repo)
-        if ".git" in relative.parts:
-            continue
-        if path.suffix.lower() not in TEXT_SUFFIXES:
-            continue
+        path = repo / relative
         try:
             if path.stat().st_size > MAX_FILE_BYTES:
                 continue
         except OSError:
             continue
-        files.append(path)
-    return files
+        result.append(relative)
+    return result
 
 
 def scan_alpha_tokens(
     layout: Any, repos: Mapping[str, Any]
-) -> dict[str, str]:
-    """Every internal version string in the release repositories."""
+) -> dict[tuple[str, str], dict[str, str]]:
+    """Internal versions in the release's version and dependency files."""
 
-    found: dict[str, str] = {}
+    found: dict[tuple[str, str], dict[str, str]] = {}
     for repo_id in repos:
         repo = layout.repo_path(str(repo_id))
-        for path in _text_files(repo):
+        for relative in _version_files(repo):
+            path = repo / relative
             try:
                 text = path.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
                 continue
+            tokens: dict[str, str] = {}
             for match in ALPHA_IN_TEXT.finditer(text):
-                found[match.group(0)] = match.group(1)
+                tokens[match.group(0)] = match.group(1)
             for match in PEP_ALPHA_IN_TEXT.finditer(text):
-                found[match.group(0)] = match.group(1)
+                tokens[match.group(0)] = match.group(1)
+            if tokens:
+                found[(str(repo_id), relative)] = tokens
     return found
 
 
-def _replace_in_repo(
-    repo: Path, replacements: Mapping[str, str]
+def _replace_in_files(
+    repo: Path, files: Mapping[str, Mapping[str, str]]
 ) -> list[str]:
     changed: list[str] = []
-    for path in _text_files(repo):
+    for relative, replacements in files.items():
+        path = repo / relative
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
@@ -309,7 +342,7 @@ def _replace_in_repo(
             continue
         try:
             path.write_text(updated, encoding="utf-8")
-            changed.append(path.relative_to(repo).as_posix())
+            changed.append(relative)
         except OSError:
             continue
     return sorted(set(changed))
@@ -350,33 +383,24 @@ def finalize_versions(
     """Replace every internal alpha with the release version."""
 
     repos = dict(release.get("repos") or {})
-    replacements: dict[str, str] = {}
-    for repo_id, data in repos.items():
-        final = str(data.get("planned_version") or data.get("version") or "")
-        if not is_final(final):
-            continue
-        repo = layout.repo_path(str(repo_id))
-        for number in alpha_tags(repo, final):
-            replacements[f"{final}-alpha.{number}"] = final
-    # The code may carry the PEP 440 spelling of the same alpha; only a form
-    # that actually appears has to be replaced.
-    for token, base in scan_alpha_tokens(layout, repos).items():
-        replacements.setdefault(token, base)
-    if not replacements:
-        log("[finalize] no internal pre-release versions")
+    found = scan_alpha_tokens(layout, repos)
+    if not found:
+        log("[finalize] no internal pre-release versions in version files")
         return
     if client is None:
         raise RuntimeError("no model is configured for the release finalizer")
+    lines = [
+        f"- {repo_id}:{relative}: {token} -> {base}"
+        for (repo_id, relative), tokens in sorted(found.items())
+        for token, base in sorted(tokens.items())
+    ]
     context = (
         "Project: "
         f"{project.get('name')} ({project.get('id')})\n\n"
         "Repositories and versions:\n"
-        + (
-            version_context(layout, release)
-            or "- none"
-        )
+        + (version_context(layout, release) or "- none")
         + "\n\nInternal versions that must be replaced:\n"
-        + "\n".join(f"- {old} -> {new}" for old, new in sorted(replacements.items()))
+        + "\n".join(lines)
     )
     raw = client.complete(
         [
@@ -393,33 +417,58 @@ def finalize_versions(
     items = data.get("replacements") if isinstance(data, dict) else None
     if not isinstance(items, list) or not items:
         raise RuntimeError("the release finalizer returned no replacements")
-    confirmed: dict[str, str] = {}
+    confirmed: dict[tuple[str, str], dict[str, str]] = {}
     for item in items:
         if not isinstance(item, dict):
             continue
+        repo_id = str(
+            item.get("repo") or item.get("repo_id") or ""
+        ).strip()
+        relative = str(item.get("path") or "").strip()
+        if relative.startswith("./"):
+            relative = relative[2:]
         old = str(item.get("from") or "").strip()
         new = str(item.get("to") or "").strip()
-        if replacements.get(old) == new:
-            confirmed[old] = new
-    missing = sorted(set(replacements) - set(confirmed))
+        key = (repo_id, relative)
+        if found.get(key, {}).get(old) == new:
+            confirmed.setdefault(key, {})[old] = new
+    missing = [
+        f"{repo_id}:{relative}: {token}"
+        for (repo_id, relative), tokens in sorted(found.items())
+        for token in sorted(tokens)
+        if token not in confirmed.get((repo_id, relative), {})
+    ]
     if missing:
         raise RuntimeError(
-            "the release finalizer did not replace: " + ", ".join(missing)
+            "the release finalizer did not replace: "
+            + ", ".join(missing)
         )
-    for repo_id in repos:
+    for (repo_id, relative), replacements in sorted(
+        confirmed.items()
+    ):
         repo = layout.repo_path(str(repo_id))
-        changed = _replace_in_repo(repo, confirmed)
+        changed = _replace_in_files(
+            repo, {relative: replacements}
+        )
         if changed:
             git_ops.commit_paths(
-                repo, changed, f"Finalize release {release.get('id')}"
+                repo,
+                changed,
+                f"Finalize release {release.get('id')}",
             )
             log(
-                f"[finalize] {repo_id}: replaced "
-                f"{len(confirmed)} internal version(s)"
+                f"[finalize] {repo_id}: {relative}: replaced "
+                f"{len(replacements)} internal version(s)"
             )
     remaining = scan_alpha_tokens(layout, repos)
     if remaining:
         raise RuntimeError(
             "internal pre-release versions remain: "
-            + ", ".join(sorted(remaining))
+            + ", ".join(
+                f"{repo_id}:{relative}: {token}"
+                for (repo_id, relative), tokens in sorted(
+                    remaining.items()
+                )
+                for token in sorted(tokens)
+            )
         )

@@ -114,6 +114,17 @@ def status_paths(repo: Path) -> list[str]:
     return paths
 
 
+def tracked_files(repo: Path) -> list[str]:
+    """Repository-relative paths tracked by git; ignored files are excluded."""
+
+    result = _run(repo, "ls-files", "-z")
+    if result.returncode != 0:
+        return []
+    return [
+        item for item in result.stdout.split("\0") if item
+    ]
+
+
 def tags(repo: Path) -> list[str]:
     """All tag names, oldest to newest is not guaranteed; callers sort."""
 

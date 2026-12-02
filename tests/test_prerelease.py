@@ -38,7 +38,7 @@ class PrereleaseTest(unittest.TestCase):
             '[project]\nname = "fixture"\nversion = "0.1.0"\n',
             encoding="utf-8",
         )
-        (self.repo / "client.py").write_text(
+        (self.repo / "__init__.py").write_text(
             'MIN_ENGINE_VERSION = "0.2.0-alpha.1"\n',
             encoding="utf-8",
         )
@@ -133,6 +133,36 @@ class PrereleaseTest(unittest.TestCase):
             _git(self.origin, "tag", "--list").stdout,
         )
 
+    def test_the_scan_ignores_tests_and_untracked_files(self) -> None:
+        tests = self.repo / "tests"
+        tests.mkdir()
+        (tests / "test_versions.py").write_text(
+            'ALPHA = "0.2.0-alpha.1"\n', encoding="utf-8"
+        )
+        _git(self.repo, "add", "tests/test_versions.py")
+        _git(
+            self.repo,
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-q",
+            "-m",
+            "tests",
+        )
+        vendor = self.repo / "vendor"
+        vendor.mkdir()
+        (vendor / "lib.py").write_text(
+            'VERSION = "0.2.0-alpha.1"\n', encoding="utf-8"
+        )
+        found = prerelease.scan_alpha_tokens(
+            self.layout, {"main": {}}
+        )
+        self.assertIn(("main", "__init__.py"), found)
+        self.assertNotIn(("main", "tests/test_versions.py"), found)
+        self.assertNotIn(("main", "vendor/lib.py"), found)
+
     def test_the_finalizer_replaces_every_internal_version(self) -> None:
         prerelease.assign(
             self.settings,
@@ -146,7 +176,18 @@ class PrereleaseTest(unittest.TestCase):
                 json.dumps(
                     {
                         "replacements": [
-                            {"from": "0.2.0-alpha.1", "to": "0.2.0"}
+                            {
+                                "repo": "main",
+                                "path": "pyproject.toml",
+                                "from": "0.2.0-alpha.1",
+                                "to": "0.2.0",
+                            },
+                            {
+                                "repo": "main",
+                                "path": "__init__.py",
+                                "from": "0.2.0-alpha.1",
+                                "to": "0.2.0",
+                            },
                         ]
                     }
                 )
@@ -166,7 +207,7 @@ class PrereleaseTest(unittest.TestCase):
         )
         self.assertIn(
             'MIN_ENGINE_VERSION = "0.2.0"',
-            (self.repo / "client.py").read_text(encoding="utf-8"),
+            (self.repo / "__init__.py").read_text(encoding="utf-8"),
         )
         self.assertEqual(
             prerelease.scan_alpha_tokens(

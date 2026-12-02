@@ -97,7 +97,7 @@ REVIEW = {
 }
 AUDIT = {"verdict": "pass", "summary": "The release holds.", "findings": []}
 FINALIZER = {
-    "replacements": [{"from": "0.1.0-alpha.1", "to": "0.1.0"}]
+    "replacements": [{"repo": "code", "path": "pyproject.toml", "from": "0.1.0-alpha.1", "to": "0.1.0"}]
 }
 
 
@@ -152,6 +152,11 @@ def make_code_repo(root: Path) -> None:
         '[project]\nname = "code"\nversion = "0.1.0"\n',
         encoding="utf-8",
     )
+    (root / ".gitignore").write_text("vendor/\n", encoding="utf-8")
+    (root / "tests").mkdir()
+    (root / "tests" / "test_versions.py").write_text(
+        'ALPHA = "0.1.0-alpha.1"\n', encoding="utf-8"
+    )
     git(root, "init", "-q", "-b", "main")
     git(root, "add", "-A")
     git(
@@ -169,6 +174,10 @@ def make_code_repo(root: Path) -> None:
     git(root.parent, "init", "--bare", "-q", "-b", "main", str(origin))
     git(root, "remote", "add", "origin", str(origin))
     git(root, "push", "-q", "origin", "main")
+    (root / "vendor").mkdir()
+    (root / "vendor" / "lib.py").write_text(
+        'VERSION = "0.1.0-alpha.1"\n', encoding="utf-8"
+    )
 
 
 def main() -> int:
@@ -300,6 +309,13 @@ def main() -> int:
         checks.append(
             ("the release is published",
              "v0.1.0" in git(code, "tag", "--list").stdout, "")
+        )
+        checks.append(
+            ("tests and ignored files keep their internal versions",
+             "0.1.0-alpha.1" in
+             (code / "tests" / "test_versions.py").read_text(encoding="utf-8")
+             and "0.1.0-alpha.1" in
+             (code / "vendor" / "lib.py").read_text(encoding="utf-8"), "")
         )
         checks.append(
             ("the finalizer replaced the internal version",

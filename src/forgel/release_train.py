@@ -2127,6 +2127,15 @@ def finalize_release(
         raise ValueError(
             f"release {release['id']} is not published: {reason}"
         )
+    # The audit, coverage, task records and reports are control artifacts.
+    # In a linked-in-place project they live in the same git history as the
+    # code, so they must be committed before the per-repository dirty check.
+    try:
+        tasks.commit_control(
+            layout, f"Release {release['id']}: finalize"
+        )
+    except Exception:  # noqa: BLE001 - a commit must not undo the finalize
+        pass
     release["status"] = "finalizing"
     save_release(layout, release)
     grouped = _repo_tasks(release, items)
