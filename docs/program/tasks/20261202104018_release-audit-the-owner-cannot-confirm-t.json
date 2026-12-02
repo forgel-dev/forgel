@@ -1,15 +1,93 @@
 {
   "id": "20261202104018_release-audit-the-owner-cannot-confirm-t",
   "title": "Release audit: The owner cannot confirm that installing the released client yields a stable, ru",
-  "spec": "",
+  "spec": "docs/program/specs/20261202104018_release-audit-the-owner-cannot-confirm-t.md",
   "summary": "The owner cannot confirm that installing the released client yields a stable, runnable copy that reports the version actually released and is paired with an engine that supports the session; the release's own record shows an installed copy labelled 0.3.0 for a release recorded as code 0.4.0 / main 0.2.0.",
   "requirements": [
-    "The owner cannot confirm that installing the released client yields a stable, runnable copy that reports the version actually released and is paired with an engine that supports the session; the release's own record shows an installed copy labelled 0.3.0 for a release recorded as code 0.4.0 / main 0.2.0."
+    "Installed-copy version identity — R1: A copy installed for ordinary use reports the version the client product declares for the source it was installed from; it never reports the version of a different or earlier release.",
+    "Installed-copy version identity — R2: The version an installed copy reports is exactly the version carried by what was installed from the same source, and that version is stated in one place only, so the report and the installed copy cannot disagree.",
+    "Installed-copy version identity — R3: Installing over an existing copy makes the installed client report the newly installed version, and the earlier version is no longer what it reports.",
+    "Installed-copy version identity — R4: Repeating an installation from the same source leaves the reported version unchanged, applies its change to the machine configuration once only, and leaves no temporary installation traces.",
+    "Engine pairing at session start — R5: The version report states both the installed client version and the oldest engine version the client accepts, and is available with no engine present, no project chosen and from a working directory unrelated to the sources.",
+    "Engine pairing at session start — R6: On starting a session the client compares the engine's own answered version with the oldest accepted version; it proceeds when the engine's version is at or above it, and when the engine is absent or older it declines to start a session and states which of the two cases applies, the oldest version accepted, and what action resolves it.",
+    "Engine pairing at session start — R7: When the engine meets the oldest accepted version but states that a capability the session needs is unavailable, the client opens the session, names the unavailable capability and what would make it available, and keeps the session open instead of ending input.",
+    "Single declared versions — R8: The oldest accepted engine version and the client version are each stated once within the client product, and the value enforced at installation, the value the version report shows and the value compared at session start are that same value.",
+    "Stable installed copy outside its sources — R9: An installed copy runs for ordinary use from any working directory unrelated to its sources, with the sources absent from the machine, and reports its version and reaches its pairing outcome there exactly as it does beside its sources.",
+    "Honest instructions and honest record — R10: The installation and update instructions for the released client describe one path for a released version and contain no step that works only from the sources.",
+    "Honest instructions and honest record — R11: This release's observation record states only behaviour actually observed, identifies the installed version under observation, and does not present an unobserved behaviour or an older installed version as confirmation of the release."
   ],
   "acceptance": [
-    "The required behavior is present: The owner cannot confirm that installing the released client yields a stable, runnable copy that reports the version actually released and is paired with an engine that supports the session; the release's own record shows an installed copy labelled 0.3.0 for a release recorded as code 0.4.0 / main 0.2.0."
+    "Installed-copy version identity — A1: An installed copy made from a source that declares a version reports exactly that version, including when the declared version is an intermediate one not yet final; the observed report is equal to the declared version.",
+    "Installed-copy version identity — A2: The version an installed copy reports and the version carried by what was installed from the same source are equal, and a deliberate change of the declared version changes both with no other statement of the version needing to change.",
+    "Installed-copy version identity — A3: After installing over a copy of an earlier version, the installed client reports the new version and not the earlier one.",
+    "Installed-copy version identity — A4: Installing twice from the same source yields the same reported version, one single effect on the machine configuration, and no leftover installation traces.",
+    "Engine pairing at session start — A5: The version report is produced with no engine present and from a working directory outside the sources, and contains both the installed client version and the oldest accepted engine version.",
+    "Engine pairing at session start — A6: With an engine older than the oldest accepted version, starting a session is declined with a statement of the case, the oldest version accepted and the resolving action; with an engine at or above it, the session starts.",
+    "Engine pairing at session start — A7: With an engine at or above the oldest accepted version that declares a session capability unavailable, the session opens, names that capability and what would make it available, and input stays usable.",
+    "Single declared versions — A8: The oldest accepted engine version is stated once within the client product and nowhere else restated, and the values used at installation, in the report and at session start are that one value.",
+    "Stable installed copy outside its sources — A9: An installed copy started from a working directory unrelated to its sources, with the sources removed, reports its version and reaches the same pairing outcome as the same copy started beside its sources.",
+    "Honest instructions and honest record — A10: The installation and update instructions give a single path for a released version and contain no step that works only from the sources; judged by review of the text.",
+    "Honest instructions and honest record — A11: This release's observation record claims only behaviour that was observed and names the installed version under observation; judged by review of the text."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "An installed copy reports the version of the source it came from",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Session start states the engine pairing outcome clearly",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Both versions are stated once",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        7
+      ]
+    },
+    {
+      "title": "The installed copy works outside its sources",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        8
+      ]
+    },
+    {
+      "title": "Instructions and the release record claim only what is true",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "code",
   "test_command": [],
@@ -22,9 +100,10 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "created_at": "2026-12-02T10:40:18+00:00",
-  "started_at": "",
+  "started_at": "2026-12-02T14:25:53+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": ""
 }
