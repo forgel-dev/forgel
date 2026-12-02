@@ -1,34 +1,84 @@
 {
   "id": "20261202180122_forgel-code-usable-terminal-session-and-",
   "title": "Forgel Code: usable terminal session and real-terminal end-to-end verification",
-  "spec": "docs/program/requests/20261202180122199469_forgel-code-usable-terminal-session-and-real-terminal-end-to.md",
+  "spec": "docs/program/specs/20261202180122_forgel-code-usable-terminal-session-and-.md",
   "summary": "The owner reports that the released Forgel Code client cannot be used in practice: almost any terminal action (scrolling, selecting text) makes the status message print again, a mouse selection immediately disappears so text cannot be copied, and typed characters appear with a visible delay of roughly half a second. The owner suspects the interactive behaviour was never exercised in a real terminal and asks for a full end-to-end verification that drives the real client in a real terminal (container-based or equivalent) through the main usage scenarios: typing text, entering commands, scrolling, selecting and copying, and the different answer formats such as diffs and markdown. The request is to make the client behave like a normal terminal application and to prove it with real-terminal end-to-end verification that fails when these basic behaviours regress.",
   "requirements": [
-    "Typed characters appear in the interface as they are typed, without a perceptible delay.",
-    "Typing, idling, scrolling, selecting text or resizing the terminal window does not print or reprint the status or informational message.",
-    "Any status or informational message about the current session appears once for the state it describes and is not repeated while that state does not change.",
-    "The interface does not flicker or redraw visibly in response to typing, idling, scrolling, selection or window resizing.",
-    "Scrolling to earlier output shows that earlier content as it was produced, without duplication, reordering or interleaved repeated lines.",
-    "A text selection made with the mouse or trackpad stays visible while the pointer moves and after the button is released, and is not cleared by the client's own output.",
-    "Selected text can be copied into the system clipboard by the usual means of the terminal, and the copied content equals the text that was selected.",
-    "Resizing the terminal window keeps the current view readable and does not produce repeated output or a corrupted view.",
-    "Interrupting the running activity returns to the prompt with a usable view, and the session can continue afterwards.",
-    "Everything the client offers works in a real terminal session: entering and editing text, submitting commands, reading the detailed activity view, reading a diff before confirming it, reading markdown and code with correct formatting, reading output longer than the window, multi-line input, and continuing an earlier conversation.",
-    "A delivery of the client includes an automated end-to-end verification that drives the real client in a real terminal session and covers at least typing text, entering commands, scrolling through earlier output, selecting and copying text, a diff with confirmation, a markdown and code answer, output longer than the window, multi-line input and session continuation.",
-    "The end-to-end verification reports a failure when the client prints a repeated status message on scrolling or selection, when a selection is lost, when typing is perceptibly delayed, when formatting is broken, or when an offered capability does not respond.",
-    "The end-to-end verification uses the real interactive client and a real terminal session; simulated input sources or stand-in components that bypass the client's own screen handling do not satisfy this requirement."
+    "Each typed character appears in the input line as it is typed, without waiting for an answer from the engine, and no character is lost, reordered or duplicated, including when text is pasted or typed quickly.",
+    "Typing, idling, scrolling, selecting text with the pointer, or resizing the terminal window never prints or reprints a status or informational message.",
+    "A status or informational message about the current session is shown once for the state it describes and does not appear again until that state actually changes.",
+    "The interface neither flickers nor visibly repaints in response to typing, idling, scrolling, selection or window resizing.",
+    "Scrolling back through earlier output shows that content as it was produced, in the same order, with no duplication, reordering or interleaved repeated lines; returning to the bottom restores the current view.",
+    "A text selection made with the pointer stays visible while the pointer moves and after the button is released, and the client's own output does not clear it.",
+    "Selected text can be copied with the terminal's usual copy means, and the copied content equals the text that was selected.",
+    "Resizing the window keeps the current view readable — no repeated output, no corrupted or truncated view — and the input line and the current answer remain usable afterwards.",
+    "Interrupting a running activity returns to a usable prompt with earlier output intact, and the session continues with further input afterwards.",
+    "In one real terminal session every offered capability works: entering and editing text, submitting commands, reading the detailed view of tool activity, reading a diff before confirming it, reading markdown and code with correct formatting, reading output longer than the window, entering and submitting multi-line input, and continuing an earlier conversation.",
+    "A delivery of the client includes an automated end-to-end verification that starts the real interactive client inside a real terminal session and covers at least typing, command entry, scrolling back through earlier output, selecting and copying text, a diff with a confirmation step, a markdown-and-code answer, output longer than the window, multi-line input, and continuing an earlier conversation.",
+    "The verification reports a failure when a reported defect is reintroduced: a repeated status message during scrolling or selection, a lost selection, a delayed typing echo, broken formatting, or a promised capability that does not respond.",
+    "The verification drives the real interactive client and its own screen handling inside a real terminal session; a stand-in engine, a scripted fake screen, a recorded transcript, or any input path that bypasses the client's terminal handling does not satisfy this requirement."
   ],
   "acceptance": [
-    "In a real terminal session, typing a sentence shows each character as it is typed, with no perceptible delay between keypress and appearance.",
-    "In a real terminal session, scrolling up and down through the session output adds no extra status or informational lines and shows earlier content unchanged.",
-    "In a real terminal session, idling and resizing the window produce no repeated output and no visible flicker or corrupted view.",
-    "In a real terminal session, a selection made with the pointer remains after release and the copied text matches the selected text.",
-    "In a real terminal session, a diff is shown before it is confirmed, markdown and code are formatted correctly, and output longer than the window can be read by scrolling.",
-    "In a real terminal session, multi-line input is entered and submitted, an interrupt returns to a usable prompt, and an earlier conversation continues.",
-    "The automated real-terminal end-to-end verification runs the scenarios above and passes on a correct client; when any of the reported defects is reintroduced the verification fails.",
-    "Repository review confirms that the offered capabilities were each exercised in the real-terminal verification rather than through simulated input."
+    "In a real terminal session a typed sentence shows each character as it is typed, with no delay a person typing normally would notice. Check: the automated real-terminal verification passes the typing scenario, which reports a failure when a character's echo lags noticeably behind the keypress.",
+    "Scrolling up and down through the session output adds no extra status or informational lines and shows earlier content unchanged. Check: the automated real-terminal verification passes the scroll scenario, which reports a failure when any additional status or informational line appears during scrolling.",
+    "Idling and resizing the window produce no repeated output and no visible flicker or corrupted view. Check: the automated real-terminal verification passes the idle and resize scenarios, which report a failure when screen content changes although nothing in the session changed.",
+    "A selection made with the pointer remains after release and the copied text matches the selected text. Check: the automated real-terminal verification passes the selection-and-copy scenario, comparing the copied content with the text that was selected.",
+    "In a real terminal session a diff is shown before it is confirmed, markdown and code are formatted correctly, and output longer than the window can be read by scrolling. Check: the automated real-terminal verification passes the diff, formatting and long-output scenarios, and review of the recorded session confirms the formatting is readable rather than broken.",
+    "In a real terminal session multi-line input is entered and submitted, an interrupt returns to a usable prompt, and an earlier conversation continues. Check: the automated real-terminal verification passes the multi-line, interrupt and continuation scenarios.",
+    "The automated real-terminal verification runs the scenarios above and passes on the delivered client; when a reported defect is reintroduced the same verification reports a failure. Check: the verification reports passing on the delivered client, and reintroducing one reported defect makes it report a failure, with that evidence reviewed.",
+    "The offered capabilities were each exercised in the real-terminal verification and not through simulated input. Check: review of the verification's scenarios and recorded session evidence confirms a real client behind a real terminal, with no stand-in screen or input path."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "Responsive input and a stable screen",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Native scrollback, selection, copying and resizing",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Interruption and the full capability set in a real terminal session",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Automated real-terminal end-to-end verification and its proof",
+      "requirements": [
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    }
+  ],
   "constraints": [
     "The verification must drive the actual interactive client in an actual terminal session; a container-based terminal environment is acceptable, a simulated input source is not.",
     "Terminals in ordinary use must benefit: the default macOS terminal, iTerm2 and common Linux xterm-compatible terminals.",
@@ -50,12 +100,46 @@
   "release_id": "20261202180122204305_forgel-code-usable-terminal-session-and-real-ter",
   "release_class": "minor",
   "order": 0,
-  "external_dependencies": [],
+  "external_dependencies": [
+    {
+      "name": "Virtual display server",
+      "interface": "The end-to-end harness starts an Xvfb server on a free display (e.g. `Xvfb :99 -screen 0 1280x800x24`) and exports `DISPLAY=:99` before launching xterm, so the real terminal renders offscreen and xdotool events are delivered to it.",
+      "docs": "https://www.x.org/releases/X11R7.6/doc/man/man1/Xvfb.1.xhtml",
+      "mode": "direct",
+      "evidence": "The repository's environment contract installs the Xvfb package as a test dependency and the real-terminal E2E harness launches `Xvfb :<n>` and sets `DISPLAY` for the xterm process; the harness is part of the committed end-to-end test suite exercised in CI.",
+      "stub": ""
+    },
+    {
+      "name": "X terminal emulator (xterm)",
+      "interface": "The harness runs the client inside a real xterm window (`xterm -geometry ... -e <client command>`), giving genuine scrollback, pointer selection, primary-selection copy and window-resize behavior; the client is not modified or replaced.",
+      "docs": "https://invisible-island.net/xterm/manpage/xterm.html",
+      "mode": "direct",
+      "evidence": "The repository's environment contract installs the xterm package and the real-terminal E2E harness spawns `xterm` on the Xvfb display to host the real interactive client, rather than a stand-in screen model.",
+      "stub": ""
+    },
+    {
+      "name": "Pointer and keyboard automation (xdotool)",
+      "interface": "The harness uses xdotool to type real key events (`xdotool type --delay ...`), scroll with the wheel (`xdotool click 4/5`), drag-select with the pointer (`mousemove`/`mousedown`/`mouseup`), and resize the window (`xdotool windowsize`) against the xterm window on the virtual display.",
+      "docs": "https://github.com/jordansissel/xdotool/blob/master/xdotool.pod",
+      "mode": "direct",
+      "evidence": "The repository's environment contract installs the xdotool package and the real-terminal E2E harness invokes xdotool for typing, scrolling, pointer selection and window resizing against the xterm window on DISPLAY.",
+      "stub": ""
+    },
+    {
+      "name": "Clipboard reader (xclip)",
+      "interface": "After the harness triggers the terminal's copy action, it reads the selection back with `xclip -o -selection primary` (and the clipboard selection where applicable) and compares the text with the string it selected.",
+      "docs": "https://github.com/astrand/xclip",
+      "mode": "direct",
+      "evidence": "The repository's environment contract installs the xclip package and the real-terminal E2E harness uses `xclip -o` to read back the terminal selection/clipboard so the copied text can be asserted equal to the selected text.",
+      "stub": ""
+    }
+  ],
   "language": "ru",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "created_at": "2026-12-02T18:01:22+00:00",
-  "started_at": "",
+  "started_at": "2026-12-02T18:01:22+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": "docs/program/requests/20261202180122199469_forgel-code-usable-terminal-session-and-real-terminal-end-to.md"
 }
