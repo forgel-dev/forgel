@@ -101,10 +101,10 @@
   "carry_over": {},
   "status": "done",
   "created_at": "2026-12-02T10:40:18+00:00",
-  "started_at": "2026-12-02T11:23:56+00:00",
-  "finished_at": "2026-12-02T12:17:34+00:00",
+  "started_at": "2026-12-02T13:55:29+00:00",
+  "finished_at": "2026-12-02T14:09:05+00:00",
   "result": {
-    "summary": "Release-audit rework for the interactive session, against the recorded engine contract.\n\nWhat was already in place and is now judged by the gate for the first time: the interactive session already reads the engine's request as events (a started action is shown with its target, settles in place on the same entry, and never duplicates), and a proposal of file changes is already shown as a per-file diff with distinguishable additions and removals and decided inside the session (accept/reject delivered as the answer to the same request; nothing presented as applied before that). The declared minimum supported engine version was already inclusive, with no compatibility notice at the minimum.\n\nWhat was defective and is fixed: ending the session while a proposal waited for the decision did not end it. The session kept waiting for a decision it could no longer receive until the request timed out, then dropped the proposal without a word. The session's ending path now leaves such a proposal undecided — no answer is sent, so nothing is applied, and the waiting request is stopped instead of holding the session open — and states it with new wording in all four session languages (`decision_ended`). Cancelling and abandoning now share one path (`leave_undecided`).\n\nEvidence added to the gate:\n- `tests/test_minimum_engine.py`: the stand-in reports exactly the declared minimum and the client confirms it; an ordinary client start at the minimum answers a sentence with no compatibility notice, refusal or interruption; the full session (live action settled in place, diff shown, decision taken in-session, engine outcome shown) works unchanged at the minimum; one version step below the minimum is still refused naming the declared minimum and the install action.\n- `tests/test_actions.py`: an action the engine reports once appears exactly once, as its final outcome, with its reported target and no invented entry.\n- `tests/test_proposal.py`: ending the session while the decision waits is prompt, sends no answer, and presents nothing as applied.\n\nTest gate: `python3 -m unittest discover -s tests` — 595 tests, OK (588 before, 7 added).",
+    "summary": "Release-audit rework of the interactive session against the recorded engine contract. The session already consumed the engine's request as events: a started action is shown with its target as soon as it is reported, settles into its outcome on that same entry (never listed twice), a single report is shown once as its final outcome, and several actions keep their reported order and stay in the scrollback. A proposal of file changes was already rendered as a per-file diff with distinguishable additions and removals, and decided inside the session (accept/reject delivered as the answer to the same request, nothing presented as applied before the decision, a proposal with no files shown and asked as nothing). The declared minimum supported engine version was already inclusive: an engine reporting exactly it starts the session with no compatibility notice, and one step below is still refused with the minimum and the next action named.\n\nDefect fixed in this task: ending the session while a proposal waited for the decision did not end it — the session held the open request until it timed out and then dropped the proposal silently. The ending path now leaves such a proposal undecided (no answer is sent, so nothing is applied, and the waiting request is stopped instead of holding the session), states that in the session's own wording in all four session languages, and lets the session return promptly. Tests added for the inclusive floor at the declared minimum (ordinary start, an answered sentence, an action plus a decided change staying whole on it), for the still-refused step below the floor, for live action display and settlement, and for ending during a pending decision.\n\nEvidence: the full repository test gate (`python3 -m unittest discover -s tests`) ran 596 tests and passed with no failures.",
     "files_changed": [
       "forgel_code/interactive.py",
       "tests/test_actions.py",
@@ -252,41 +252,68 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "...................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 595 tests in 459.279s\n\nOK\n",
+    "test_output": "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 596 tests in 391.286s\n\nOK\n",
     "assumptions": [
-      "When the session ends while a decision is still pending, the client sends no answer at all — the engine contract's 'leaving the proposal undecided' path — so the change can never be applied, rather than sending any decision the owner did not take.",
-      "The audit observation was made on an installed 0.3.0 client; the live-action and diff/decision behaviours already exist in this repository, so the change adds the gate evidence the acceptance asks for and fixes the one gap that evidence exposed (ending the session during a pending decision).",
-      "The declared minimum supported engine version is unchanged and stays inclusive; no warning was added at the minimum."
+      "The audit clause about an engine at the declared minimum is read as the floor being inclusive: such an engine starts with no compatibility notice and supports the whole session, rather than gaining a notice; no recorded requirement promises a warning at the minimum.",
+      "Ending the session while a decision is pending is handled by sending no answer at all (so nothing can be applied) and stopping the waiting request, which is stated in the session in all four session languages.",
+      "The declared minimum supported engine version is unchanged, and the comparison of internal alpha versions alongside final versions is kept as a guard on that boundary."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 54,
-      "estimated_input_tokens": 4149670,
-      "provider_input_tokens": 5240710,
-      "provider_output_tokens": 39478,
-      "cache_hit_tokens": 5143936,
-      "cache_miss_tokens": 96774,
-      "estimated_tokens": 102151,
+      "model_calls": 61,
+      "estimated_input_tokens": 4301300,
+      "provider_input_tokens": 5414789,
+      "provider_output_tokens": 43161,
+      "cache_hit_tokens": 5298432,
+      "cache_miss_tokens": 116357,
+      "estimated_tokens": 29771,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "3028f7c84a0093ecb748b83ab9969bfff1f12ec6",
-      "head": "50771763e63f0c0896350bb6b5c624095aea1f31",
-      "commit": "50771763e63f0c0896350bb6b5c624095aea1f31",
+      "base": "b573f829949dcb8e7946a88f1ae1037616241e0f",
+      "head": "b573f829949dcb8e7946a88f1ae1037616241e0f",
+      "commit": "b573f829949dcb8e7946a88f1ae1037616241e0f",
       "commits": [
-        "50771763e63f0c0896350bb6b5c624095aea1f31"
+        "50771763e63f0c0896350bb6b5c624095aea1f31",
+        "b573f829949dcb8e7946a88f1ae1037616241e0f"
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261202104018_release-audit-on-an-engine-at-the-declar.md"
+    "report": "docs/program/agent/20261202104018_release-audit-on-an-engine-at-the-declar.md",
+    "resume_count": 1,
+    "resumed_at": "2026-12-02T13:55:29+00:00",
+    "last_summary": "Release-audit rework for the interactive session, against the recorded engine contract.\n\nWhat was already in place and is now judged by the gate for the first time: the interactive session already reads the engine's request as events (a started action is shown with its target, settles in place on the same entry, and never duplicates), and a proposal of file changes is already shown as a per-file diff with distinguishable additions and removals and decided inside the session (accept/reject delivered as the answer to the same request; nothing presented as applied before that). The declared minimum supported engine version was already inclusive, with no compatibility notice at the minimum.\n\nWhat was defective and is fixed: ending the session while a proposal waited for the decision did not end it. The session kept waiting for a decision it could no longer receive until the request timed out, then dropped the proposal without a word. The session's ending path now leaves such a proposal undecided — no answer is sent, so nothing is applied, and the waiting request is stopped instead of holding the session open — and states it with new wording in all four session languages (`decision_ended`). Cancelling and abandoning now share one path (`leave_undecided`).\n\nEvidence added to the gate:\n- `tests/test_minimum_engine.py`: the stand-in reports exactly the declared minimum and the client confirms it; an ordinary client start at the minimum answers a sentence with no compatibility notice, refusal or interruption; the full session (live action settled in place, diff shown, decision taken in-session, engine outcome shown) works unchanged at the minimum; one version step below the minimum is still refused naming the declared minimum and the install action.\n- `tests/test_actions.py`: an action the engine reports once appears exactly once, as its final outcome, with its reported target and no invented entry.\n- `tests/test_proposal.py`: ending the session while the decision waits is prompt, sends no answer, and presents nothing as applied.\n\nTest gate: `python3 -m unittest discover -s tests` — 595 tests, OK (588 before, 7 added)."
   },
   "request": ""
 }

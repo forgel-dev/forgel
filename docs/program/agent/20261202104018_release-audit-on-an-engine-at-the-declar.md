@@ -3,8 +3,8 @@
 - Task: `20261202104018_release-audit-on-an-engine-at-the-declar`
 - Status: `done`
 - Repository: `code`
-- Steps: 54
-- Finished: 2026-12-02T12:17:34+00:00
+- Steps: 61
+- Finished: 2026-12-02T14:09:05+00:00
 
 ## Requirements
 
@@ -20,9 +20,9 @@
 
 ## Assumptions
 
-- When the session ends while a decision is still pending, the client sends no answer at all — the engine contract's 'leaving the proposal undecided' path — so the change can never be applied, rather than sending any decision the owner did not take.
-- The audit observation was made on an installed 0.3.0 client; the live-action and diff/decision behaviours already exist in this repository, so the change adds the gate evidence the acceptance asks for and fixes the one gap that evidence exposed (ending the session during a pending decision).
-- The declared minimum supported engine version is unchanged and stays inclusive; no warning was added at the minimum.
+- The audit clause about an engine at the declared minimum is read as the floor being inclusive: such an engine starts with no compatibility notice and supports the whole session, rather than gaining a notice; no recorded requirement promises a warning at the minimum.
+- Ending the session while a decision is pending is handled by sending no answer at all (so nothing can be applied) and stopping the waiting request, which is stated in the session in all four session languages.
+- The declared minimum supported engine version is unchanged, and the comparison of internal alpha versions alongside final versions is kept as a guard on that boundary.
 
 ## Test Removals
 
@@ -33,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 54
-- Estimated input tokens (all calls): 4149670
-- Provider input/output tokens: 5240710 / 39478
-- Provider cache hit/miss tokens: 5143936 / 96774
-- Estimated prompt at the end: 102151 tokens
+- Model calls: 61
+- Estimated input tokens (all calls): 4301300
+- Provider input/output tokens: 5414789 / 43161
+- Provider cache hit/miss tokens: 5298432 / 116357
+- Estimated prompt at the end: 29771 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261202104018_release-audit-on-an-engine-at-the-declar.md`)
@@ -244,18 +244,11 @@ The owner starts the client in a repository, writes a sentence, and watches the 
 
 ## Summary
 
-Release-audit rework for the interactive session, against the recorded engine contract.
+Release-audit rework of the interactive session against the recorded engine contract. The session already consumed the engine's request as events: a started action is shown with its target as soon as it is reported, settles into its outcome on that same entry (never listed twice), a single report is shown once as its final outcome, and several actions keep their reported order and stay in the scrollback. A proposal of file changes was already rendered as a per-file diff with distinguishable additions and removals, and decided inside the session (accept/reject delivered as the answer to the same request, nothing presented as applied before the decision, a proposal with no files shown and asked as nothing). The declared minimum supported engine version was already inclusive: an engine reporting exactly it starts the session with no compatibility notice, and one step below is still refused with the minimum and the next action named.
 
-What was already in place and is now judged by the gate for the first time: the interactive session already reads the engine's request as events (a started action is shown with its target, settles in place on the same entry, and never duplicates), and a proposal of file changes is already shown as a per-file diff with distinguishable additions and removals and decided inside the session (accept/reject delivered as the answer to the same request; nothing presented as applied before that). The declared minimum supported engine version was already inclusive, with no compatibility notice at the minimum.
+Defect fixed in this task: ending the session while a proposal waited for the decision did not end it — the session held the open request until it timed out and then dropped the proposal silently. The ending path now leaves such a proposal undecided (no answer is sent, so nothing is applied, and the waiting request is stopped instead of holding the session), states that in the session's own wording in all four session languages, and lets the session return promptly. Tests added for the inclusive floor at the declared minimum (ordinary start, an answered sentence, an action plus a decided change staying whole on it), for the still-refused step below the floor, for live action display and settlement, and for ending during a pending decision.
 
-What was defective and is fixed: ending the session while a proposal waited for the decision did not end it. The session kept waiting for a decision it could no longer receive until the request timed out, then dropped the proposal without a word. The session's ending path now leaves such a proposal undecided — no answer is sent, so nothing is applied, and the waiting request is stopped instead of holding the session open — and states it with new wording in all four session languages (`decision_ended`). Cancelling and abandoning now share one path (`leave_undecided`).
-
-Evidence added to the gate:
-- `tests/test_minimum_engine.py`: the stand-in reports exactly the declared minimum and the client confirms it; an ordinary client start at the minimum answers a sentence with no compatibility notice, refusal or interruption; the full session (live action settled in place, diff shown, decision taken in-session, engine outcome shown) works unchanged at the minimum; one version step below the minimum is still refused naming the declared minimum and the install action.
-- `tests/test_actions.py`: an action the engine reports once appears exactly once, as its final outcome, with its reported target and no invented entry.
-- `tests/test_proposal.py`: ending the session while the decision waits is prompt, sends no answer, and presents nothing as applied.
-
-Test gate: `python3 -m unittest discover -s tests` — 595 tests, OK (588 before, 7 added).
+Evidence: the full repository test gate (`python3 -m unittest discover -s tests`) ran 596 tests and passed with no failures.
 
 ## Files Changed
 
@@ -279,13 +272,15 @@ Test gate: `python3 -m unittest discover -s tests` — 595 tests, OK (588 before
 - `["python3", "-m", "unittest", "tests.test_minimum_engine", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-...................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 595 tests in 459.279s
+Ran 596 tests in 391.286s
 
 OK
 
@@ -293,73 +288,16 @@ OK
 
 ## Actions
 
-- read_files: 4 file(s) — Understand the audit finding, engine contract and current session implementation.
-- list_files — List client modules.
-- read_files: 2 file(s) — Check minimum version and stream event handling.
-- search_files: MIN_ENGINE_VERSION|compat\.|supported\(|numeric_version @ forgel_code — Find version gating in the client.
-- bash: cd /Users/okalistratov/Documents/sites/code && python3 -m unittest discover -s tests 2>&1 | tail -20 — Establish the current test gate state.
-- search_files: def _on_event|ACTION_STARTED|ACTION_DONE|deciding|def _decide|PROPOSAL @ forgel_code/interactive.py — Locate live action and decision handling in the session.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Establish the current test gate state.
-- read_file: forgel_code/interactive.py — Read event handling for actions and proposals.
-- read_file: forgel_code/screen.py — Understand screen blocks and rendering.
-- read_file: tests/test_actions.py — Check existing action display test coverage.
-- read_file: tests/test_proposal.py — Check existing proposal/decision test coverage.
-- read_file: forgel_code/interactive.py — Read composition helpers for actions and proposals.
-- read_file: forgel_code/interactive.py — Read the proposal decision flow.
-- search_files: MIN_ENGINE_VERSION|0\.1\.0 @ tests — Find existing coverage of the declared minimum.
-- search_files: def test_.*(live|while|before|outcome|once|order|scrollback) @ tests — Find live-action and ordering coverage.
-- read_file: tests/stream_engine.py — Understand the streaming stand-in engine.
-- search_files: minimum|outdated|startup_failure|engine_ready|FORGEL_STUB_VERSION @ tests/test_interactive.py — Check interactive session version coverage.
-- search_files: def report_action @ forgel_code/screen.py — Inspect how a started action is settled in place.
-- read_file: forgel_code/screen.py — Read action entry settlement and proposal composition.
-- read_file: tests/test_actions.py — Review action tests for live display and scrollback coverage.
-- read_file: tests/test_actions.py — Finish reviewing action tests.
-- read_file: tests/test_proposal.py — Review proposal test coverage for diff and decision behaviours.
-- read_file: tests/test_proposal.py — Read remaining proposal tests to find uncovered acceptance criteria.
-- read_file: forgel_code/interactive.py — Read offer_proposal fully.
-- read_file: forgel_code/interactive.py — Check session constructor and startup state handling.
-- search_files: warn|older|too old|newer than @ forgel_code — Check for any compatibility warning path.
-- search_files: class |def session|VERSION|stub @ tests/test_interactive.py — See how interactive tests stand up their engine.
-- read_file: tests/test_interactive.py — Read the engine-trouble tests to see version coverage in the session.
-- read_file: tests/test_interactive.py — Read interactive test harness and stub engine.
-- search_files: def leave|def submit|def interrupt|leave_requested @ forgel_code/interactive.py — Find session control methods used in tests.
-- read_file: forgel_code/interactive.py — Read leave, submit and interrupt handling.
-- read_file: forgel_code/interactive.py — Read dispatch including decision keys and leave.
-- search_files: LEAVE_WORDS|def resolve @ forgel_code/interactive.py — Check how a leave message is recognised.
-- read_file: forgel_code/interactive.py — Read session constructor fields.
-- write_file: tests/test_minimum_engine.py — Add the acceptance tests for a session on an engine at the declared minimum.
-- run: ['python3', '-m', 'unittest', 'tests.test_minimum_engine', '-v'] — Run the new minimum-engine acceptance tests.
-- edit_file: tests/test_minimum_engine.py — Point the version confirmation at the stand-in configured by the case.
-- edit_file: tests/test_minimum_engine.py — Avoid evaluating the log content when the log does not exist.
-- run: ['python3', '-m', 'unittest', 'tests.test_minimum_engine', '-v'] — Re-run the minimum-engine tests after the fixes.
-- edit_file: tests/test_actions.py — Add the acceptance test for an action the engine reports only once.
-- edit_file: tests/test_proposal.py — Add the acceptance test for ending the session while a decision is pending.
-- run: ['python3', '-m', 'unittest', 'tests.test_actions.LiveActionTest.test_an_action_reported_once_appears_once_as_its_outcome', '-v'] — Run the new single-report action test.
-- run: ['python3', '-m', 'unittest', 'tests.test_proposal.EndingDuringDecisionTest', '-v'] — Run the new ending-during-decision test.
-- read_file: forgel_code/interactive.py — Read the exact ending block before editing it.
-- edit_file: forgel_code/interactive.py — Cancel a decision that can no longer be taken when the session ends.
-- run: ['python3', '-m', 'unittest', 'tests.test_proposal.EndingDuringDecisionTest', '-v'] — Verify ending the session during a pending decision is prompt and applies nothing.
-- read_file: forgel_code/terminal.py — Understand how end of input is detected for non-terminal input.
-- read_file: tests/test_localization.py — Check the rules every session message must satisfy.
-- search_files: MESSAGES @ tests — Find tests that constrain the session message table.
-- read_file: tests/test_localization.py — Read the message table constraints.
-- search_files: decision_cancelled|decision_hint|proposal_ @ tests/test_loc — Check wording-related assertions on decision messages.
-- edit_file: forgel_code/interactive.py — Add the wording for a proposal left undecided because the session ended.
-- edit_file: forgel_code/interactive.py — Share the undecided-proposal path between cancelling and ending.
-- edit_file: None — Add the ending wait that abandons a decision the session can no longer take.
-- edit_file: forgel_code/interactive.py — Add the ending wait that abandons a decision the session can no longer take.
-- edit_file: forgel_code/interactive.py — Use the ending wait in the session loop's cleanup.
-- read_file: forgel_code/interactive.py — Verify the edited ending block reads correctly.
-- edit_file: tests/test_proposal.py — Expect the ending wording the session now uses.
-- run: ['python3', '-m', 'unittest', 'tests.test_proposal.EndingDuringDecisionTest', '-v'] — Verify the session now ends promptly during a pending decision.
-- run: ['python3', '-m', 'unittest', 'tests.test_proposal', 'tests.test_actions', 'tests.test_minimum_engine', 'tests.test_interactive', 'tests.test_localization', 'tests.test_session_stream', 'tests.test_conversation', '-v'] — Run the session, proposal, action and localization suites affected by the change.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the whole repository test gate.
-- read_file: forgel_code/interactive.py — Review the refactored undecided-proposal path.
-- read_file: forgel_code/interactive.py — Review the ending wait helper.
-- edit_file: tests/test_minimum_engine.py — Separate applying the case environment from opening the session.
-- edit_file: tests/test_minimum_engine.py — Use the environment helper in the version test.
-- run: ['python3', '-m', 'unittest', 'tests.test_minimum_engine', '-v'] — Re-run the minimum-engine tests after the helper refactor.
-- read_file: tests/test_minimum_engine.py — Final review of the minimum-engine acceptance tests.
-- edit_file: tests/test_minimum_engine.py — Cover the ordinary client start against an engine at the declared minimum.
-- run: ['python3', '-m', 'unittest', 'tests.test_minimum_engine', '-v'] — Run the extended minimum-engine tests.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Final run of the whole repository test gate.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Check current gate state after the previous attempt.
+- read_file: docs/program/specs/20261202104018_release-audit-on-an-engine-at-the-declar.md — Confirm spec status.
+- read_file: tests/test_minimum_engine.py — Verify the new minimum-engine test file is complete.
+- search_files: decision_ende|decision_cancel|left_undecided|undecided @ forgel_code — Check the ending-path wording added by the previous attempt.
+- read_file: forgel_code/interactive.py — Review the ending path for a pending decision.
+- read_file: forgel_code/interactive.py — Review session ending while a decision is pending.
+- search_files: def test_ @ tests test_actions.py — List the live-action tests to confirm coverage.
+- search_files: def test_ @ tests test_proposal.py — List the proposal tests to confirm coverage.
+- read_file: forgel_code/interactive.py — Confirm the ending wording is present in all languages.
+- read_file: tests/test_actions.py — Confirm live-action tests assert the required behaviour.
+- read_file: tests/test_proposal.py — Confirm proposal tests cover no-file and ending cases.
+- read_file: forgel_code/compat.py — Confirm the declared floor is inclusive and unchanged.
+- search_files: await_answer|STREAM_VERSION|proposal @ tests/stream_engine.py — Confirm the stand-in engine exercises the real request/event protocol.
