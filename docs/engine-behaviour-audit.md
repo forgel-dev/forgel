@@ -1,9 +1,9 @@
 # Engine Behaviour Delivery Audit
 
 **Status:** delivery audit of the five behaviour areas the current release
-admits, of the interactive session the delivered environment is used through,
-and of how the parameterized command surface behaves beside such a session.
-Judged by reading.
+admits, of the interactive session the delivered environment is used through, of
+the engine's own console session, and of how the parameterized command surface
+behaves beside such a session. Judged by reading.
 
 ## What this audit covers
 
@@ -13,9 +13,9 @@ engine behaves while running unattended, how it talks to the model, how a
 release advances, and how a session request's file changes are proposed and
 decided. `docs/engine-behaviour.md` states the agreed behaviour and acceptance
 for each. The delivered environment is used through one interactive session, so
-this audit also records what that session was observed to do end to end, and
-what a script driving the parameterized command surface gets while such a
-session is open.
+this audit also records what that session was observed to do end to end, what
+the engine's own console session does, and what a script driving the
+parameterized command surface gets while such a session is open.
 
 This document records the delivery check for those areas: for every announced
 behaviour, whether the engine produces it, and where the difference was found,
@@ -47,6 +47,12 @@ check that exercises it. The script surface is exercised beside a session as
 well: one session is held in the middle of an answer while the documented
 non-interactive commands run as a script runs them, and their outcomes and
 reported content are compared with the same commands run with no session open.
+The engine's own console session is exercised by the console checks: the entered
+text is compared with the text the work received, the reported work lines with
+the order the steps happened, each kind of failure with the statement it leaves
+behind and the message that follows it, and the documented non-interactive
+commands with their own result while a console session stands open at its
+prompt.
 Where the
 release's wording and the engine's recorded wording differ, they were read as
 the same thing: *waiting* is the engine's `pending`, *accepted* is a task whose
@@ -86,6 +92,15 @@ recorded run are kept, so the next attempt continues from where it stopped;
   what remains the separate client's own proof. One difference in failure
   handling was found and closed: an unreadable answer now ends the request with
   the cause and the next step instead of continuing without an outcome.
+- The engine's own console session: delivered — the text the person entered
+  reached the work exactly as entered, a message continued over several input
+  lines and a pasted block of more than seven thousand characters included; the
+  work was reported line by line in the order it happened; and each of the four
+  kinds of failure ended its request with the cause and the next step while the
+  session stayed open and answered the next message. Two differences were found
+  and closed here: the console trimmed the entered text before the engine saw
+  it, and an answer the engine could not obtain left the console without a next
+  step. The console's own checks exercise each of these.
 - Script surface beside an open session: delivered as announced — with a
   session held in the middle of an answer, the documented non-interactive
   commands returned the same outcome and the same reported content for their
@@ -277,18 +292,57 @@ shows an earlier decision reporting its recorded outcome instead of applying a
 second time, and shows a message held by that outstanding decision answered once
 it was settled. The session checks cover the same behaviour on their own.
 
+### The engine's own console session, recorded from its checks
+
+The console the engine runs itself for a person at a terminal carries the same
+session behaviour on its own terms. Its behaviour is compared with the
+announcement by the console checks of the project's own suite, each of which
+names the observation it produced:
+
+| Named observation | Announced behaviour | Observed | Result |
+|---|---|---|---|
+| **K1 — a request continued and a request pasted** | A message of many lines and a pasted block of several thousand characters reach the work complete and unchanged, with no request-length limit. | A message continued over three input lines reached the work with its line breaks and its inner spacing intact; a message entered with leading and trailing spaces arrived with exactly those characters; and a pasted block of more than seven thousand characters over many lines arrived complete and unchanged. | Confirmed — difference closed |
+| **K2 — the work reported in order, line by line** | Every step of the work is shown in the order it happened, naming its target, its result and its state, and none overwrites another. | The steps the console reported while it worked were captured in the order the steps happened, each as its own line naming its target and its state, with nothing reordered, rewritten or moved back over a line already reported. | Confirmed |
+| **K3 — every failure kind leaves the session open** | An unreachable engine, a refused request, a timed-out request and an unreadable answer each leave the session open, stating what happened and what to do next. | A model that could not be reached, one that refused, one that timed out and one whose answers could not be read each ended their request with the cause and the next step, and the next message in the same session was answered normally. | Confirmed — difference closed |
+| **K4 — a script beside an open console session** | The documented non-interactive commands keep their behaviour while a console session is open, complete on their own, and are neither consumed nor altered by it. | With a console session open at its prompt, the documented non-interactive commands returned exactly the outcome and the content they returned with no session open, completed on their own, and the session ended normally afterwards. | Confirmed |
+
+**Closed difference: the console trimmed the entered text before the engine saw
+it.** The console reduced every message to its trimmed form before handing it to
+the work, so whitespace the person entered at the edges of the message was gone
+and a continued entry lost the spacing before its continuation mark — the text
+the work received was not the text the person entered. The console now
+recognises only a command from the trimmed form and delivers the entered text
+exactly as entered; a continued entry keeps every character of every line, and a
+pasted block arrives whole.
+
+**Closed difference: an answer the engine could not obtain left the console
+without a next step.** When the model could not be reached, refused, timed out
+or answered nothing readable, the console printed the cause and returned to its
+prompt without saying what to do — the session stayed open, but the person was
+left with a failure and no next step. The console now ends that request with the
+cause and the next step and answers the next message as its own request.
+
 ## 7. The script surface beside an open session
 
 | Announced behaviour | Result | Evidence |
 |---|---|---|
 | The parameterized command surface keeps its documented behaviour while a session is open: a script's invocation returns the same outcome and the same reported content for its project, and an open session neither blocks it nor has it refused. | Confirmed | With a session held in the middle of an answer, the documented non-interactive commands returned exactly the outcome and content they returned with no session open, the same listing showed the scripted project unchanged, and every invocation completed on its own instead of waiting. Exercised by the same-result check. |
 | An open session neither consumes nor alters the outcome of a script's invocation, and the invocation leaves the session's dialogue and answers as they are. | Confirmed | The session's own answer and its recorded turns were unchanged after the script's invocations, the next message in that session was answered normally, and a task queued by a script while the session worked appeared in its own project's queue. Exercised by the same-result and scripted-queue checks. |
+| The same holds while the engine's own console session is open: the documented non-interactive commands keep their behaviour, complete on their own, and are neither consumed nor altered by the console session. | Confirmed | With a console session open at its prompt, the documented non-interactive commands returned exactly the outcome and the content they returned with no session open, each completed on its own instead of waiting or being refused, and the console session ended normally afterwards. Exercised by the console's script-beside-a-session check, and recorded as K4. |
 
 ## Delivered against announced, area by area
 
 A reader can compare each area above with `docs/engine-behaviour.md` and the
 release's change description: every announced behaviour has a confirmed
-delivery, every recorded session behaviour names what was observed, the script
-surface beside an open session has its own rows, and the differences found were
-closed in favour of the announcement. Nothing announced was removed or
-weakened.
+delivery, every recorded session behaviour names what was observed, the engine's
+own console session has its own named observations, the script surface beside an
+open session has its own rows, and the differences found were closed in favour
+of the announcement. Nothing announced was removed or weakened.
+
+The engine's console session behaviour that changed in this release range is
+part of this audit rather than outside it: it is stated in the specification as
+the console session's own required behaviour, verified by the checks named K1 to
+K4 above, and judged against those requirements here. No behaviour of the change
+set that alters how a release advances or how a console session behaves is left
+without a requirement and a verdict; had one been found, it would stand here as
+a blocking finding.

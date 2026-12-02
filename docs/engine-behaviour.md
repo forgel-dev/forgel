@@ -2,8 +2,8 @@
 
 **Status:** specification of the five user-observable behaviour changes the
 current release admits, of the interactive session the delivered environment is
-used through, and of how the parameterized command surface behaves beside such a
-session. Judged by reading.
+used through, of the engine's own console session, and of how the parameterized
+command surface behaves beside such a session. Judged by reading.
 
 ## What this document covers
 
@@ -26,9 +26,11 @@ open, and the acceptance by which the delivery of each is judged:
 6. what the interactive session does while it is used: how an answer arrives,
    how input during a run and interruption behave, how actions and file changes
    are shown and decided, how the session continues after it is reopened, and
-   how a model failure leaves it open;
+   how a model failure leaves it open — for the session the delivered
+   environment is used through, and for the engine's own console session;
 7. what the parameterized command surface returns to a script while a session is
-   open.
+   open, whether that session is the one the delivered environment is used
+   through or the engine's own console.
 
 It describes behaviour and outcomes as a person or another program observes
 them. It describes the behaviour this release delivers, not a proposal. It
@@ -528,14 +530,105 @@ recorded session proves. The separate client's screen, keyboard handling,
 marked-up rendering, installer and release are that project's own proof and are
 not claimed here.
 
+### The engine's own console session
+
+The engine's own console is the interactive session the engine runs itself for a
+person at a terminal, beside the session the separate client drives. It
+delivers the session behaviour above on its own terms, and the behaviour stated
+here is the requirement by which its delivery is judged.
+
+**Regions and scrolling.** In an open console session the dialog already held,
+the answer to the current request, the state of the work and the input line are
+separate regions and none overwrites another. Every line of the dialog is
+written once and stays where it was written, so the terminal's scrollback keeps
+the whole dialog readable and scrollable while the work runs; the answer to a
+message is written into that dialog as its own lines, apart from the steps that
+produced it; and the activity the console shows while it works occupies one line
+of its own, cleared when the work is over, so the input line that follows is
+neither lost nor overwritten.
+
+**Input as entered.** A request entered in the console reaches the work exactly
+as it was entered. A message continued over several input lines, a message of
+many lines and a pasted block of several thousand characters all arrive
+complete and unchanged: every character, every line break and the inner spacing
+are kept, nothing is trimmed, split into further messages or discarded, and no
+request-length limit applies. Only a command is recognised from the trimmed form
+of what was entered. The console takes one message at a time: while it works it
+reads no input, keys pressed before the next prompt are not taken as a message,
+and the prompt after the work starts from an empty input line.
+
+**Actions in order.** While the work runs the console reports every step it
+takes in the order the steps happen, each step naming what it acts on — the
+project and the task — and the state the step reached, including a step that
+fails and the reason it gives. A failed step does not end the session.
+
+**A failure keeps the session open.** When the answer cannot be obtained — the
+engine cannot be reached, refuses, times out, or answers with content that
+cannot be read — the console ends that request stating what happened and what to
+do next, keeps the session open with the dialog it already holds intact, and
+answers the next message as its own request. An operation that stops with an
+error is reported the same way.
+
+#### Delivered observation
+
+The console's session behaviour is exercised by the project's own console
+checks, and each observed behaviour is named here:
+
+- **K1 — a request continued and a request pasted:** a message entered over three
+  input lines reached the work with its line breaks and its inner spacing
+  intact; a message entered with leading and trailing spaces reached the work
+  with exactly those characters; and a pasted block of more than seven thousand
+  characters over many lines arrived complete and unchanged, with no
+  request-length limit applied.
+- **K2 — the work reported in order, line by line:** the steps the console
+  reported while it worked were captured in the order the steps happened, each
+  naming its target and its state, each as its own line, and nothing reordered
+  or rewrote a line already reported.
+- **K3 — every failure kind leaves the session open:** a model that could not be
+  reached, one that refused, one that timed out and one whose answers could not
+  be read each ended their request with the cause and the next step, and the
+  next message in the same session was answered normally.
+- **K4 — a script beside an open console session:** with a console session open
+  at its prompt, the documented non-interactive commands returned exactly the
+  outcome and the content they returned with no session open, completed on
+  their own instead of waiting or being refused, and the session ended normally
+  afterwards.
+
+A run in which one of these observations is absent fails and names the
+behaviour that was not observed.
+
+#### Acceptance
+
+Delivery of this area is judged by reading this behaviour together with the
+recorded observations above, and is accepted when a reader can confirm each of
+the following:
+
+- a message continued over several input lines keeps every character, and a
+  pasted block of several thousand characters reaches the work whole;
+- a message reaches the work exactly as it was entered — inner and outer spacing
+  included — with no request-length limit and nothing trimmed, split or
+  discarded, while keys pressed before the next prompt are not taken as a
+  message;
+- every step of the work is reported in the order it happened, each naming what
+  it acts on and the state it reached, as its own line, and a failed step states
+  its reason without ending the session;
+- an unreachable, refused, timed-out or unreadable answer ends that request with
+  the cause and the next step, leaves the session open with its dialog intact,
+  and the next message is answered;
+- a script's documented non-interactive command returns the same outcome and the
+  same content while the console session is open as it does with no session
+  open, and completes on its own.
+
 ## 7. The script surface beside an open session
 
 ### Required behaviour
 
 **The same result.** The parameterized command surface used by scripts keeps its
-documented behaviour while a session is open. A command run by a script returns
-the result it returns when no session is open: the same outcome, the same
-reported content for the project it asks about, and the same success or failure.
+documented behaviour while a session is open — whether that session is the one
+the delivered environment is used through or the engine's own console session. A
+command run by a script returns the result it returns when no session is open:
+the same outcome, the same reported content for the project it asks about, and
+the same success or failure.
 
 **Completion and independence.** An open session does not make a script's
 invocation wait, and does not make it be refused: the invocation completes with
@@ -552,7 +645,8 @@ named in the [behaviour delivery audit](engine-behaviour-audit.md), and is
 accepted when a reader can confirm each of the following:
 
 - a script's invocation returns the same outcome and the same reported content
-  for its project while a session is open as it does with no session open;
+  for its project while a session is open as it does with no session open,
+  whichever of the two sessions is open;
 - an invocation run while a session is open completes with its normal outcome
   instead of waiting indefinitely or being refused;
 - the session's own dialogue and outcomes are unchanged by the script's

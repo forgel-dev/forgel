@@ -30,7 +30,7 @@ except ImportError:  # pragma: no cover - platform without readline
 from .agent import ProjectAgent, append_history, load_history
 from .agent import OUTCOME_PROMPT, RELEASE_OUTCOME_PROMPT
 from .banner import BANNER
-from .chat import CommandRouter
+from .chat import CommandRouter, Reply
 from .config import Settings
 from .control import is_paused
 from .costs import cost_report
@@ -41,6 +41,7 @@ from .language import detect as detect_language
 from .layout import ProjectLayout
 from .ledger import Ledger
 from .model import build_model_client
+from .outcome import _Recorder
 from .planner import plan_status
 from .projects import ProjectError, resolve_project
 from .release_train import list_releases
@@ -915,8 +916,8 @@ def _read_input(
     if not interactive:
         return line
     parts: list[str] = []
-    while line.rstrip().endswith("\\"):
-        parts.append(line.rstrip()[:-1])
+    while line.endswith("\\"):
+        parts.append(line[:-1])
         line = input_fn("... ")
     parts.append(line)
     return "\n".join(parts)
@@ -964,6 +965,22 @@ def _task_snapshot(layout: ProjectLayout) -> dict[str, str]:
         str(item["id"]): str(item.get("status", ""))
         for item in list_tasks(layout)
     }
+
+
+def _route(
+    router: CommandRouter, chat_id: int, text: str, actor: str
+) -> tuple[Reply, object | None]:
+    """Route one message and report the agent result it produced, if any."""
+
+    agent = router.agent
+    recorder = _Recorder(agent) if agent is not None else None
+    if recorder is not None:
+        router.agent = recorder
+    try:
+        reply = router.handle(chat_id, text, actor)
+    finally:
+        router.agent = agent
+    return reply, (recorder.result if recorder is not None else None)
 
 
 def run_console(
@@ -1073,6 +1090,9 @@ def run_console(
                     output("")
                     continue
                 break
+            # Only a command is recognised from the trimmed form; the entered
+            # text reaches the work exactly as it was entered.
+            entered = line
             text = line.strip()
             if not text:
                 continue
@@ -1107,7 +1127,7 @@ def run_console(
                     router.agent = ProjectAgent(settings, ledger, client)
             try:
                 with _Spinner(interactive):
-                    reply = router.handle(chat_id, text, actor)
+                    reply, result = _route(router, chat_id, entered, actor)
             except KeyboardInterrupt:
                 if interactive:
                     output(_t(lang, "console_stopped"))
@@ -1116,6 +1136,14 @@ def run_console(
             except Exception as exc:  # noqa: BLE001 - keep the console up
                 output(_t(lang, "operation_failed", error=exc))
                 continue
+            if str(getattr(result, "kind", "")) == "error":
+                # No readable answer arrived: state the cause and the next
+                # step, and keep the session open for the next message.
+                reply = Reply(
+                    _t(lang, "failure_default", error=reply.text),
+                    failed=True,
+                    drain=False,
+                )
             if reply.text:
                 output(reply.text)
                 if interactive:
@@ -1135,7 +1163,7 @@ def run_console(
                         agent=router.agent,
                         project=project,
                         session=str(chat_id),
-                        user_text=text,
+                        user_text=entered,
                         actor=actor,
                     )
                 except KeyboardInterrupt:

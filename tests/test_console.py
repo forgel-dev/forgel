@@ -1,13 +1,18 @@
 from __future__ import annotations
 
+import io
 import json
+import os
 import tempfile
+import threading
 import unittest
+from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from forgel.agent import ProjectAgent
+from forgel import entry
+from forgel.agent import ProjectAgent, load_history
 from forgel.artifacts import write_json
 from forgel.config import Settings
 from forgel.console import (
@@ -15,6 +20,7 @@ from forgel.console import (
     _explain_outcomes,
     _explain_release_outcome,
     _peak_wait,
+    _read_input,
     _release_fallback,
     _report_task_change,
     _task_observation,
@@ -23,7 +29,7 @@ from forgel.console import (
 )
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
-from forgel.model import ScriptedModelClient
+from forgel.model import ModelError, ScriptedModelClient
 from forgel.projects import create_project
 from forgel.tasks import create_task, get_task, list_tasks, update_task
 
@@ -39,6 +45,28 @@ def _feed(lines: list[str]):
         return remaining.pop(0)
 
     return read
+
+
+class _FlakyClient(ScriptedModelClient):
+    """Refuse a few answers, then answer: the session must survive."""
+
+    def __init__(self, responses, failures: int, error: str = "") -> None:
+        super().__init__(responses)
+        self.failures = failures
+        self.error = error or "connection refused"
+
+    def complete(self, messages, model=None):
+        self.requests.append(list(messages))
+        if (
+            messages
+            and messages[0].role == "system"
+            and "You classify the owner's message" in messages[0].content
+        ):
+            return json.dumps({"kind": self.classification})
+        if self.failures:
+            self.failures -= 1
+            raise ModelError(self.error)
+        return self._responses.pop(0)
 
 
 class ConsoleTest(unittest.TestCase):
@@ -707,6 +735,196 @@ class ConsoleTest(unittest.TestCase):
         self.assertIn("Talk in plain language", text)
         self.assertIn("/adopt", text)
         self.assertIn("accept the latest task", text)
+
+    def _console_project(self, client=None):
+        project_id = create_project(
+            self.settings,
+            self.ledger,
+            "Console input",
+            "A brief.",
+            mode="brownfield",
+        )
+        layout = ProjectLayout.detect(
+            self.ledger.get_project(project_id)["workspace"]
+        )
+        from forgel.program_manifest import set_entries
+
+        set_entries(
+            layout,
+            [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        self.ledger.set_session(0, project_id)
+        if client is None:
+            response = {
+                "kind": "change_request",
+                "reply": "Recorded.",
+                "title": "Add a page",
+                "requirements": ["Add a page"],
+                "acceptance": ["The page exists"],
+                "repo_id": "main",
+            }
+            client = ScriptedModelClient([json.dumps(response)])
+        agent = ProjectAgent(self.settings, self.ledger, client)
+        return layout, agent
+
+    def _entered_texts(self, layout) -> list[str]:
+        return [
+            str(row.get("text"))
+            for row in load_history(layout, session="0")
+            if row.get("role") == "user"
+        ]
+
+    def test_a_continued_entry_keeps_every_character(self) -> None:
+        entered = _read_input(
+            _feed(["first line\\", "  second line  \\", "third line"]),
+            "forgel> ",
+            True,
+        )
+        self.assertEqual(
+            entered, "first line\n  second line  \nthird line"
+        )
+
+    def test_the_entered_text_reaches_the_work_unaltered(self) -> None:
+        layout, agent = self._console_project()
+        entered = "  Explain the deployment flow?  "
+        self._run([entered, "/quit"], agent=agent)
+        self.assertEqual(self._entered_texts(layout)[-1], entered)
+
+    def test_a_pasted_block_reaches_the_work_whole(self) -> None:
+        layout, agent = self._console_project()
+        block = "\n".join(
+            f"line {index:03d}: " + "x" * 60 for index in range(120)
+        )
+        self.assertGreater(len(block), 7000)
+        self._run([block, "/quit"], agent=agent)
+        self.assertEqual(self._entered_texts(layout)[-1], block)
+
+    def test_each_kind_of_failure_keeps_the_console_open(self) -> None:
+        answer = json.dumps({"kind": "answer", "reply": "Recovered."})
+        cases = {
+            "unreachable": _FlakyClient(
+                [answer],
+                failures=3,
+                error="the engine could not be reached: connection refused",
+            ),
+            "refused": _FlakyClient(
+                [answer],
+                failures=3,
+                error="the provider refused the request",
+            ),
+            "timed out": _FlakyClient(
+                [answer],
+                failures=3,
+                error="the model did not answer in time",
+            ),
+            "unreadable": ScriptedModelClient(["", "", "", "", answer]),
+        }
+        for kind, client in cases.items():
+            with self.subTest(kind=kind):
+                _layout, agent = self._console_project(client)
+                output: list[str] = []
+                with patch("forgel.agent.time.sleep"):
+                    run_console(
+                        self.settings,
+                        self.ledger,
+                        daemon=False,
+                        input_fn=_feed(["do the work", "again", "/quit"]),
+                        output=output.append,
+                        agent=agent,
+                    )
+                text = "\n".join(output)
+                self.assertIn("could not be completed", text)
+                self.assertIn("Fix the cause and retry", text)
+                self.assertIn("Recovered.", text)
+                self.assertIn("Bye.", text)
+
+    def test_the_work_is_reported_in_the_order_it_happens(self) -> None:
+        steps = [
+            "[daemon] demo: starting task t1",
+            "[controller] task t1: review",
+            "[controller] task t1: accepted",
+        ]
+
+        def fake_run_once(_settings, _ledger, log=print, client=None):
+            for step in steps:
+                log(step)
+            return []
+
+        output: list[str] = []
+        with patch("forgel.console.run_once", side_effect=fake_run_once):
+            _drain(
+                self.settings,
+                self.ledger,
+                output.append,
+                sleep_fn=lambda _seconds: None,
+            )
+        self.assertEqual(output, steps)
+        self.assertEqual(
+            [line for line in output if "\r" in line or "\x1b" in line],
+            [],
+        )
+
+    def _cli(self, *argv: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = entry.main([*argv, "--home", str(self.home)])
+        return int(code), out.getvalue()
+
+    def test_a_script_gets_the_same_result_while_the_console_is_open(
+        self,
+    ) -> None:
+        saved = dict(os.environ)
+        self.addCleanup(os.environ.update, saved)
+        self.addCleanup(os.environ.clear)
+        project_id = create_project(
+            self.settings, self.ledger, "Scripted", "A brief."
+        )
+        commands = (
+            ("status", "--json", "--project", project_id),
+            ("tasks", "--json", "--project", project_id),
+            ("history", "--json"),
+        )
+        before = [self._cli(*command) for command in commands]
+
+        waiting = threading.Event()
+        release = threading.Event()
+
+        def read(_prompt: str) -> str:
+            waiting.set()
+            release.wait(30)
+            raise EOFError
+
+        def console() -> None:
+            ledger = Ledger(self.settings.db_path)
+            try:
+                run_console(
+                    self.settings,
+                    ledger,
+                    daemon=False,
+                    input_fn=read,
+                    output=lambda _text: None,
+                )
+            finally:
+                ledger.close()
+
+        session = threading.Thread(target=console, daemon=True)
+        session.start()
+        self.assertTrue(
+            waiting.wait(30), "the console did not reach its prompt"
+        )
+        for command, expected in zip(commands, before):
+            self.assertEqual(self._cli(*command), expected, command[0])
+        release.set()
+        session.join(30)
+        self.assertFalse(session.is_alive(), "the console did not end")
 
 
 if __name__ == "__main__":
