@@ -665,6 +665,39 @@ class SelectionAndAgentTest(unittest.TestCase):
         narration = self.client.requests[2][-1].content
         self.assertIn("advanced", narration)
 
+    def test_plain_language_control_extract_action(self) -> None:
+        project = self._project("Move", "A brief.")
+        self.ledger.set_session(7, project)
+        response = {
+            "kind": "action",
+            "reply": "",
+            "action": "control_extract",
+            "action_args": {"path": "../state"},
+        }
+        router = self._router(
+            [
+                json.dumps(response),
+                json.dumps(
+                    {
+                        "kind": "answer",
+                        "reply": "Состояние перенесено.",
+                    }
+                ),
+            ]
+        )
+        with patch(
+            "forgel.chat.extract_control",
+            return_value=SimpleNamespace(control="/tmp/state"),
+        ) as extract:
+            reply = router.handle(
+                7, "вынеси состояние в отдельный репозиторий", "@tester"
+            )
+        extract.assert_called_once()
+        self.assertEqual(extract.call_args.args[3], "../state")
+        self.assertEqual(reply.text, "Состояние перенесено.")
+        narration = self.client.requests[2][-1].content
+        self.assertIn("/tmp/state", narration)
+
     def test_the_agent_decides_whether_the_runtime_continues(self) -> None:
         project = self._project("Drain", "A brief.")
         self.ledger.set_session(7, project)
