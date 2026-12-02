@@ -79,15 +79,20 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "created_at": "2026-12-01T23:17:36+00:00",
-  "started_at": "2026-12-02T00:33:26+00:00",
-  "finished_at": "2026-12-02T00:36:05+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "specification blocked: external dependencies have no reliable documentation or source and cannot be stubbed: Ordinary desktop terminal emulators",
-    "failure": {
+    "spec_rework_count": 1,
+    "feedback": [
+      "The specification was rewritten after an invalid check: The requirement depends on an ordinary desktop terminal emulator, an external environment with no reliable documentation or source that cannot be stubbed, so the work cannot be specified, produced or verified. Restate it as the observable outcome the owner must get from the delivered client: the answer streams in while the owner watches, the owner can type and send while the agent works, file changes are shown and can be decided, and the conversation continues after a restart. The project's own verification must demonstrate that outcome and fail when any part is missing, and the requirement must not depend on an unspecified external terminal emulator.",
+      "Implement the new specification. Do not change code only to satisfy the old check."
+    ],
+    "last_failure": {
       "kind": "external",
-      "message": "external dependencies have no reliable documentation or source and cannot be stubbed: Ordinary desktop terminal emulators",
+      "message": "The requirement depends on an ordinary desktop terminal emulator, an external environment with no reliable documentation or source that cannot be stubbed, so the work cannot be specified, produced or verified. Restate it as the observable outcome the owner must get from the delivered client: the answer streams in while the owner watches, the owner can type and send while the agent works, file changes are shown and can be decided, and the conversation continues after a restart. The project's own verification must demonstrate that outcome and fail when any part is missing, and the requirement must not depend on an unspecified external terminal emulator.",
       "retryable": false
     }
   }
