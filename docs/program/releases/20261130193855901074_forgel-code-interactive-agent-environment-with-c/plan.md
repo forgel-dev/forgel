@@ -86,7 +86,7 @@ Forgel Code: interactive agent environment with Claude Code-level functionality 
 - `20261201215618_release-audit-the-owner-is-not-shown-tha` — Release audit: The owner is not shown that the delivered client can still be installed as a sta (code, done)
 - `20261201231736_release-audit-the-owner-cannot-rely-on-t` — Release audit: The owner cannot rely on the installed client to show a streaming answer, accept (main, done)
 - `20261202010146_release-audit-the-owner-has-no-recorded-` — Release audit: The owner has no recorded observation that the installed terminal client streams (main, done)
-- `20261202010146_release-audit-the-release-train-and-cons` — Release audit: The release-train and console behaviour of the engine changed without a task tha (main, pending)
+- `20261202010146_release-audit-the-release-train-and-cons` — Release audit: The release-train and console behaviour of the engine changed without a task tha (main, done)
 - `20261202055601_release-audit-launching-the-installed-te` — Release audit: Launching the installed terminal client in a repository must, in one continuous (code, done)
 - `20261202071007_release-audit-the-owner-cannot-see-a-sho` — Release audit: The owner cannot see a short recorded observation of a fresh installed client in (code, done)
 - `20261202104018_release-audit-on-an-engine-at-the-declar` — Release audit: On an engine at the declared minimum the session starts with no compatibility no (code, pending)

@@ -1,15 +1,92 @@
 {
   "id": "20261202104018_release-audit-on-an-engine-at-the-declar",
   "title": "Release audit: On an engine at the declared minimum the session starts with no compatibility no",
-  "spec": "",
+  "spec": "docs/program/specs/20261202104018_release-audit-on-an-engine-at-the-declar.md",
   "summary": "On an engine at the declared minimum the session starts with no compatibility notice, yet file changes are applied without the diff being shown or a decision taken inside the session, and actions are not reported when they begin — the owner loses the in-session confirm-before-apply and live work display the release promises.",
   "requirements": [
-    "On an engine at the declared minimum the session starts with no compatibility notice, yet file changes are applied without the diff being shown or a decision taken inside the session, and actions are not reported when they begin — the owner loses the in-session confirm-before-apply and live work display the release promises."
+    "When the engine reports exactly the declared minimum supported version, the session starts normally: an ordinary session start is shown with no compatibility warning, no refusal and no interruption.",
+    "In a session started on an engine at the declared minimum, every interactive behaviour below is available unchanged; reaching the minimum never reduces what the session offers.",
+    "As soon as the engine reports that an action has begun, the session shows that action together with what it acts on, before that action's outcome is known.",
+    "When the outcome of a started action arrives, the session shows that outcome on the same action with the same target, so the dialog never presents one action twice.",
+    "Actions are shown in the order the engine reported them and stay readable in the scrollback for the rest of the session.",
+    "An action the engine reports once only is shown once as its final outcome, and the session never shows an action the engine did not report.",
+    "When the agent proposes changes to files, the session shows those changes as a diff in which added and removed lines are distinguishable, before anything is presented as applied.",
+    "The decision on that proposal is taken inside the session: the owner accepts or rejects without leaving the session and without sending anything else first.",
+    "Nothing is presented to the owner as applied until the owner has accepted inside the session and the engine has reported the outcome.",
+    "A rejected proposal is not presented as applied, and the same answer continues in the same session after the rejection.",
+    "A file whose change cannot be displayed is shown as a part of the proposal that could not be displayed, together with the reason the engine gave, is never presented as a complete change, and the decision is still requested.",
+    "A proposal that carries no file shows no diff and asks no decision.",
+    "While a decision is pending, the session stays open, the dialog scrollback stays readable and the input line stays usable; ending or interrupting the session at that point leaves nothing presented as applied."
   ],
   "acceptance": [
-    "The required behavior is present: On an engine at the declared minimum the session starts with no compatibility notice, yet file changes are applied without the diff being shown or a decision taken inside the session, and actions are not reported when they begin — the owner loses the in-session confirm-before-apply and live work display the release promises."
+    "Starting the session against an engine that reports exactly the declared minimum supported version succeeds: an ordinary session start is shown with no compatibility warning and no refusal, and a sentence sent in that session produces its answer in that session. — judged by the repository test gate.",
+    "An engine one version step below the declared minimum is still refused with a message naming the declared minimum and the next action, so the boundary did not move. — judged by the repository test gate.",
+    "During an answer, the first action appears in the dialog while that answer is still being produced and before the outcome of that action is known. — judged by the repository test gate.",
+    "When the outcome of that action arrives, the dialog shows the outcome on the same action with the same target, and the action is not listed a second time. — judged by the repository test gate.",
+    "With several actions reported during one answer, the dialog lists them in the order reported, and they remain readable in the scrollback after the answer ends. — judged by the repository test gate.",
+    "An action reported once only appears exactly once, as its final outcome, and no action appears in the dialog that the engine did not report. — judged by the repository test gate.",
+    "A proposed change to files appears as a diff in which added and removed lines are distinguishable, and no applied result is shown before it. — judged by the repository test gate.",
+    "Accepting the change inside the session is followed by the engine's outcome shown in the same session, without leaving it. — judged by the repository test gate.",
+    "Rejecting the change inside the session leaves it not presented as applied, and the answer continues in the same session. — judged by the repository test gate.",
+    "A file whose change cannot be displayed is shown as a part of the proposal that could not be displayed together with the engine's reason, is not counted as a complete change, and the decision is still requested. — judged by the repository test gate.",
+    "A proposal that carries no file shows no diff and asks no decision. — judged by the repository test gate.",
+    "While a decision is pending, the scrollback can be read and the input line stays usable, and ending the session at that point leaves nothing presented as applied. — judged by the repository test gate."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "The supported floor stays inclusive and unchanged",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Actions shown as they begin and settled into their outcome",
+      "requirements": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Proposed file changes shown as a diff and decided inside the session",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Incomplete or empty proposals stated honestly and the session kept usable",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        9,
+        10,
+        11
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "code",
   "test_command": [],
@@ -22,9 +99,10 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "created_at": "2026-12-02T10:40:18+00:00",
-  "started_at": "",
+  "started_at": "2026-12-02T11:23:56+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": ""
 }

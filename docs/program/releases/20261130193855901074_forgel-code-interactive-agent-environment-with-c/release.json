@@ -18,16 +18,16 @@
     "20261202010146_release-audit-the-release-train-and-cons",
     "20261202055601_release-audit-launching-the-installed-te",
     "20261202071007_release-audit-the-owner-cannot-see-a-sho",
+    "20261202104018_release-audit-on-an-engine-at-the-declar",
+    "20261202104018_release-audit-the-owner-cannot-confirm-t",
+    "20261202104018_release-audit-the-owner-launching-the-in",
     "20261201123012_stream-one-interactive-session-s-work-fr",
     "20261201123012_propose-a-session-request-s-file-changes",
     "20261201123012_open-a-keyboard-driven-interactive-termi",
     "20261201123012_show-the-agent-s-actions-and-tool-calls-",
     "20261201123012_show-proposed-file-changes-as-diffs-and-",
     "20261201123012_render-streamed-replies-as-marked-up-tex",
-    "20261201123012_keep-a-durable-session-transcript-and-co",
-    "20261202104018_release-audit-the-owner-launching-the-in",
-    "20261202104018_release-audit-the-owner-cannot-confirm-t",
-    "20261202104018_release-audit-on-an-engine-at-the-declar"
+    "20261201123012_keep-a-durable-session-transcript-and-co"
   ],
   "repos": {
     "main": {
