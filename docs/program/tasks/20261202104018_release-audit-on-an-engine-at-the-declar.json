@@ -99,10 +99,194 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "created_at": "2026-12-02T10:40:18+00:00",
   "started_at": "2026-12-02T11:23:56+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-02T12:17:34+00:00",
+  "result": {
+    "summary": "Release-audit rework for the interactive session, against the recorded engine contract.\n\nWhat was already in place and is now judged by the gate for the first time: the interactive session already reads the engine's request as events (a started action is shown with its target, settles in place on the same entry, and never duplicates), and a proposal of file changes is already shown as a per-file diff with distinguishable additions and removals and decided inside the session (accept/reject delivered as the answer to the same request; nothing presented as applied before that). The declared minimum supported engine version was already inclusive, with no compatibility notice at the minimum.\n\nWhat was defective and is fixed: ending the session while a proposal waited for the decision did not end it. The session kept waiting for a decision it could no longer receive until the request timed out, then dropped the proposal without a word. The session's ending path now leaves such a proposal undecided — no answer is sent, so nothing is applied, and the waiting request is stopped instead of holding the session open — and states it with new wording in all four session languages (`decision_ended`). Cancelling and abandoning now share one path (`leave_undecided`).\n\nEvidence added to the gate:\n- `tests/test_minimum_engine.py`: the stand-in reports exactly the declared minimum and the client confirms it; an ordinary client start at the minimum answers a sentence with no compatibility notice, refusal or interruption; the full session (live action settled in place, diff shown, decision taken in-session, engine outcome shown) works unchanged at the minimum; one version step below the minimum is still refused naming the declared minimum and the install action.\n- `tests/test_actions.py`: an action the engine reports once appears exactly once, as its final outcome, with its reported target and no invented entry.\n- `tests/test_proposal.py`: ending the session while the decision waits is prompt, sends no answer, and presents nothing as applied.\n\nTest gate: `python3 -m unittest discover -s tests` — 595 tests, OK (588 before, 7 added).",
+    "files_changed": [
+      "forgel_code/interactive.py",
+      "tests/test_actions.py",
+      "tests/test_minimum_engine.py",
+      "tests/test_proposal.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_minimum_engine",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_minimum_engine",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_actions.LiveActionTest.test_an_action_reported_once_appears_once_as_its_outcome",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposal.EndingDuringDecisionTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposal.EndingDuringDecisionTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposal.EndingDuringDecisionTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposal",
+          "tests.test_actions",
+          "tests.test_minimum_engine",
+          "tests.test_interactive",
+          "tests.test_localization",
+          "tests.test_session_stream",
+          "tests.test_conversation",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_minimum_engine",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_minimum_engine",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 595 tests in 459.279s\n\nOK\n",
+    "assumptions": [
+      "When the session ends while a decision is still pending, the client sends no answer at all — the engine contract's 'leaving the proposal undecided' path — so the change can never be applied, rather than sending any decision the owner did not take.",
+      "The audit observation was made on an installed 0.3.0 client; the live-action and diff/decision behaviours already exist in this repository, so the change adds the gate evidence the acceptance asks for and fixes the one gap that evidence exposed (ending the session during a pending decision).",
+      "The declared minimum supported engine version is unchanged and stays inclusive; no warning was added at the minimum."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 54,
+      "estimated_input_tokens": 4149670,
+      "provider_input_tokens": 5240710,
+      "provider_output_tokens": 39478,
+      "cache_hit_tokens": 5143936,
+      "cache_miss_tokens": 96774,
+      "estimated_tokens": 102151,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "3028f7c84a0093ecb748b83ab9969bfff1f12ec6",
+      "head": "50771763e63f0c0896350bb6b5c624095aea1f31",
+      "commit": "50771763e63f0c0896350bb6b5c624095aea1f31",
+      "commits": [
+        "50771763e63f0c0896350bb6b5c624095aea1f31"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261202104018_release-audit-on-an-engine-at-the-declar.md"
+  },
   "request": ""
 }
