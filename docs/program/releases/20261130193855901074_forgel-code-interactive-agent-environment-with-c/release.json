@@ -24,7 +24,10 @@
     "20261201123012_show-the-agent-s-actions-and-tool-calls-",
     "20261201123012_show-proposed-file-changes-as-diffs-and-",
     "20261201123012_render-streamed-replies-as-marked-up-tex",
-    "20261201123012_keep-a-durable-session-transcript-and-co"
+    "20261201123012_keep-a-durable-session-transcript-and-co",
+    "20261202104018_release-audit-the-owner-launching-the-in",
+    "20261202104018_release-audit-the-owner-cannot-confirm-t",
+    "20261202104018_release-audit-on-an-engine-at-the-declar"
   ],
   "repos": {
     "main": {
@@ -55,9 +58,9 @@
     }
   },
   "audit": {
-    "rounds": 7,
+    "rounds": 8,
     "verdict": "fail",
-    "summary": "The engine-side live session, streaming, proposals and most client components are delivered with passing tests, but the release does not contain the bounded real-terminal observation of the installed client that the owner requires as acceptance evidence: the client's Claude Code-level session is asserted only from unit-level checks and the engine-side gate, which the release's own audit says does not prove the client. The requirement coverage also omits the owner's installability and engine-version integration requirement.",
+    "summary": "The change set builds substantial client and engine session machinery (streaming, keyboard composer, markdown, action trail, in-session diff decisions, transcript continuity, engine failure tolerance) and the repository suites pass, but the release is not verifiable as the owner-defined product experience: the only recorded observation of the installed client states that the session was never held, while the coverage matrix claims it was observed live. In addition the owner's installation/engine-version requirement has no coverage row, the still-accepted minimum engine version is older than the engine capabilities the new client relies on, and an engine console change is present in the range with no owning task.",
     "report": "docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md",
     "task_ids": [
       "20261130195813_confirm-a-file-change-inside-the-request",
@@ -129,7 +132,8 @@
       "20261201231736_release-audit-the-owner-cannot-rely-on-t",
       "20261202010146_release-audit-the-owner-has-no-recorded-",
       "20261202010146_release-audit-the-release-train-and-cons",
-      "20261202055601_release-audit-launching-the-installed-te"
+      "20261202055601_release-audit-launching-the-installed-te",
+      "20261202071007_release-audit-the-owner-cannot-see-a-sho"
     ],
     "revisions": {
       "20261130195813_confirm-a-file-change-inside-the-request": "cancelled||0",
@@ -201,30 +205,51 @@
       "20261201231736_release-audit-the-owner-cannot-rely-on-t": "done|23e6bc211f2b0a296f43309ec766058df85a930c|0",
       "20261202010146_release-audit-the-owner-has-no-recorded-": "done|341e0b057601e339f6bae0b5cfdd4655a4540d35|0",
       "20261202010146_release-audit-the-release-train-and-cons": "done|5c4f313448940666ab317fe4898a5f5241e895b5|0",
-      "20261202055601_release-audit-launching-the-installed-te": "done|04728af6487a89e6806bfd4f6785091a73656fc0|0"
+      "20261202055601_release-audit-launching-the-installed-te": "done|04728af6487a89e6806bfd4f6785091a73656fc0|0",
+      "20261202071007_release-audit-the-owner-cannot-see-a-sho": "done|3028f7c84a0093ecb748b83ab9969bfff1f12ec6|0"
     },
-    "at": "2026-12-02T07:10:07+00:00",
+    "at": "2026-12-02T10:40:18+00:00",
     "errors": 0,
     "findings": [
       {
         "kind": "requirement_gap",
-        "severity": "major",
+        "severity": "critical",
         "repo_id": "code",
-        "issue": "No bounded real-terminal observation of the installed client's interactive session exists; the release proves only the engine's stream and unit-level client pieces, so the owner's Claude Code-level acceptance is unverified.",
-        "behavior": "The owner cannot see a short recorded observation of a fresh installed client in a repository in which an answer arrives while typing remains possible, actions and diffs are shown and decided in-session, markdown is rendered, and the same conversation continues after restart, all in one session against an available engine. Those behaviours are only inferred from internal tests and the engine's own gate.",
-        "task_id": "20261202055601_release-audit-launching-the-installed-te",
-        "evidence": "docs/engine-behaviour-audit.md section 6 states the engine-side run 'does not prove the separate client's screen, keyboard handling, marked-up rendering, installer or release'. Task 20261202055601, whose summary requires the behaviour to be 'observed as delivered behaviour, not inferred from unit tests', changed only README.md, forgel_code/interactive.py and tests/test_interactive.py, and its review relies on 'the passing repository and environment checks' instead of a recorded client session; its acceptance A13/A14 require one bounded observation of the delivered client with an available engine.",
-        "suggestion": "Record one bounded real-terminal observation of the installed client against an available engine covering the listed session behaviours, and make that observation part of the project's own verification evidence."
+        "issue": "The release has no working demonstration of the interactive session it claims: its own recorded observation says the session could not be made and claims no behaviour, yet the coverage matrix reports it as observed live in a real terminal.",
+        "behavior": "The owner launching the installed client in a repository is not shown a delivery of the requested environment — an answer appearing while typing remains possible, tool calls and file diffs shown and decided inside the session, replies rendered as marked-up text, and the conversation continuing after a restart — so the Claude Code-level session named in the request is unverified rather than delivered.",
+        "task_id": "20261202071007_release-audit-the-owner-cannot-see-a-sho",
+        "evidence": "releases/0.4.0/observation.md (delivered by this task) states: 'The observation could not be made. This record claims no behaviour of an interactive session, and the gap the release audit reported stays open', lists every required behaviour as 'not observed', and gives as conditions 'none' working project, an engine reporting 'model not configured; free text disabled', and no interactive terminal. The coverage matrix row 'D-008 / D-009' nevertheless records 'observed live in a real terminal session while a request runs' and 'Review of each client task's live real-terminal check', with verdict pass and 'Findings: none'.",
+        "suggestion": "Show the delivered client's session in one short bounded observation against an engine that actually answers — streaming answer while input stays usable, ordered actions, a diff decided inside the session, rendered markup, and a restart continuing the same conversation — and report honestly if any behaviour is absent instead of passing on the claim."
       },
       {
         "kind": "requirement_gap",
-        "severity": "minor",
-        "repo_id": "main",
-        "issue": "The release requirement coverage has no row for the owner requirement that the client remain installable as a stable copy and that installation and engine-version integration not regress (FR-14).",
-        "behavior": "The owner's installability and engine-version compatibility requirement has no traceable acceptance in the release's coverage, so the release cannot state from its own coverage that the delivered client is installable as a stable copy and works with a supported engine.",
+        "severity": "major",
+        "repo_id": "code",
+        "issue": "The owner requirement that the client remain installable as a stable copy with intact installation and engine-version integration has no row in the coverage matrix, and the only installation evidence reports a copy identifying as the previous release version.",
+        "behavior": "The owner cannot confirm that installing the released client yields a stable, runnable copy that reports the version actually released and is paired with an engine that supports the session; the release's own record shows an installed copy labelled 0.3.0 for a release recorded as code 0.4.0 / main 0.2.0.",
         "task_id": "20261201215618_release-audit-the-owner-is-not-shown-tha",
-        "evidence": "The coverage table lists D-008/D-009, D-010, D-011, streaming, D-012/D-014, D-017, D-016, file changes, context/history, failures, out-of-scope and documentation rows, but no installation or engine-version row, although task 20261201215618 added tests/test_release_audit_installed.py for the installed copy and engine-version refusals.",
-        "suggestion": "Add the installation and engine-version requirement to the release coverage with its delivering task and acceptance."
+        "evidence": "The coverage matrix rows cover D-008/9, D-010, D-011, streaming, D-012/14, D-017, D-016, file changes, context/history, failures, out-of-scope and documentation, but contain no row for FR-14 (installable stable copy, installation and engine-version integration). releases/0.4.0/observation.md records the installed copy as 'forgel-code 0.3.0' with 'minimum supported engine 0.1.0', while the runtime records this release as code 0.4.0 / main 0.2.0.",
+        "suggestion": "Demonstrate that installing the delivered client produces a stable copy runnable from any directory that reports the version being released and starts against the engine version this release pairs with, and give that requirement its own coverage row with a delivering task and evidence."
+      },
+      {
+        "kind": "requirement_gap",
+        "severity": "major",
+        "repo_id": "code",
+        "issue": "The client still accepts engine 0.1.0 as its minimum, but the in-session diff proposal/decision and action-start events it now depends on are delivered only by this release's engine work at 0.2.0, so an accepted engine silently loses the review step.",
+        "behavior": "On an engine at the declared minimum the session starts with no compatibility notice, yet file changes are applied without the diff being shown or a decision taken inside the session, and actions are not reported when they begin — the owner loses the in-session confirm-before-apply and live work display the release promises.",
+        "task_id": "20261201215618_release-audit-the-owner-is-not-shown-tha",
+        "evidence": "releases/0.4.0/observation.md: the installed client reports 'minimum supported engine 0.1.0' and accepts an engine at 0.1.0. The proposal/decision event and begin/finish action reporting read by the client's diff and action tasks are delivered by this release's main-repository tasks 20261201123012_propose-a-session-request-s-file-changes and 20261201123012_stream-one-interactive-session-s-work-fr, which are part of main 0.2.0; engine 0.1.0 therefore passes the startup check without providing those behaviours.",
+        "suggestion": "Confirm the session's required behaviours against the engine version this release actually pairs with, and refuse an engine that cannot provide them with the actionable message the owner expects instead of letting changes bypass the in-session decision."
+      },
+      {
+        "kind": "process_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "issue": "The engine's console module changed by 18 lines in the release range without any task specifying, attributing or reviewing that console behaviour.",
+        "behavior": "Engine console behaviour was modified as part of the release without a reviewed task stating the change, so a regression in the console or script-facing behaviour could ship unreviewed.",
+        "task_id": "20261202010146_release-audit-the-release-train-and-cons",
+        "evidence": "main repository range stat lists 'src/forgel/console.py | 18 +-'; no done task's files_changed includes console.py, including the release-train/console audit task 20261202010146 whose files_changed are docs/engine-behaviour-audit.md, docs/engine-behaviour.md, src/forgel/release_train.py, tests/test_live.py and tests/test_release_train.py.",
+        "suggestion": "Have the owning task state and review the console behaviour that changed, or cover that change with its own reviewed task before it ships."
       }
     ]
   },

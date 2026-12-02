@@ -1,0 +1,30 @@
+{
+  "id": "20261202104018_release-audit-on-an-engine-at-the-declar",
+  "title": "Release audit: On an engine at the declared minimum the session starts with no compatibility no",
+  "spec": "",
+  "summary": "On an engine at the declared minimum the session starts with no compatibility notice, yet file changes are applied without the diff being shown or a decision taken inside the session, and actions are not reported when they begin — the owner loses the in-session confirm-before-apply and live work display the release promises.",
+  "requirements": [
+    "On an engine at the declared minimum the session starts with no compatibility notice, yet file changes are applied without the diff being shown or a decision taken inside the session, and actions are not reported when they begin — the owner loses the in-session confirm-before-apply and live work display the release promises."
+  ],
+  "acceptance": [
+    "The required behavior is present: On an engine at the declared minimum the session starts with no compatibility notice, yet file changes are applied without the diff being shown or a decision taken inside the session, and actions are not reported when they begin — the owner loses the in-session confirm-before-apply and live work display the release promises."
+  ],
+  "work_packages": [],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "language": "",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-02T10:40:18+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

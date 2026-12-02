@@ -1169,127 +1169,92 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The attributed change closes the audit finding it was written for: the release train now refuses to publish a change set whose audit verdict is missing, unfinished or made for a different change set, refuses to reuse a version that is already published before touching its record or change history, and cross-checks the reported release outcome against the release record and published tags; the console/session and script-surface behaviour that had shipped unspecified is now stated in docs/engine-behaviour.md, verified in the project's own session checks in tests/test_live.py, and given delivery evidence rows in docs/engine-behaviour-audit.md. The documentation is consistent with the code contract described in it (no volatile implementation detail added, no automated check introduced for documentation), the attributed files are all relevant to the requirements, and no test was removed or weakened. QA's deterministic gate (local + environment.yaml, three e2e runs) passed and is treated as authoritative. Every requirement of the specification, including the review-only coverage criteria D1/D2, is answered below.",
+      "summary": "The attributed change set delivers the audit task as a coherent whole: the behaviour specification (docs/engine-behaviour.md) and the delivery audit (docs/engine-behaviour-audit.md) now name every engine behaviour that alters release advancement or console session behaviour, each with a stated acceptance and a recorded evidence row, and the engine code carries the corrections needed where recorded behaviour contradicted a requirement (publication now refuses a missing, unfinished or foreign audit verdict and a reuse of an already published version before writing anything; the console now delivers entered text unaltered and leaves a stated next step on every failure kind) together with the tests that exercise them. No requirement of the specification is left uncovered: the audit-gate, blocking-finding, immutability, reported-outcome, console-region, multiline/paste, ordered-action, four-failure-kind and script-surface behaviours each map to one of R1-R10, and the change-set corrections map to those same requirements rather than introducing new capability, so nothing changed in release or console behaviour is left without a requirement and no blocking finding is raised. Tests were added for the exercised behaviour and none were removed; the environment gate and QA checks passed; the uncommitted release/planner artifacts in the worktree are pipeline bookkeeping outside this task's contribution and do not enter the reviewed diff. Only minor editorial and wording residuals remain, which are not requirements.",
       "requirements": [
         {
-          "requirement": "R1: Publication only after an audit verdict for the same change set; a missing verdict refuses publication and names the missing audit.",
+          "requirement": "R1: A release is published only after an audit has completed with a verdict for that same change set; publication without a verdict is refused and names the missing audit.",
           "verdict": "pass",
-          "note": "docs/engine-behaviour.md section 4 states the audit gate (missing verdict, unfinished audit, verdict for another change set each refused with the missing audit named); the audit document records the previously open difference as closed in src/forgel/release_train.py and names the publication-without-a-verdict, incomplete-verdict and other-change-set checks; those checks are part of the attributed tests/test_release_train.py and the QA gate passes."
+          "note": "Publication now checks the recorded audit before writing anything; the audit document records that a missing verdict, an audit that ended without one, and a verdict made for another change set are each refused with a statement naming the missing audit, and that this is exercised by the dedicated checks."
         },
         {
-          "requirement": "R2: A verdict without a critical or major finding publishes with its findings listed; a blocking finding leaves the release unpublished and returns the change set to work.",
+          "requirement": "R2: A non-blocking audit verdict allows publication and lists its findings; a critical or major finding leaves the release unpublished and returns the change set to work.",
           "verdict": "pass",
-          "note": "The behaviour is stated in section 4 ('Audit findings') and in the audit document's blocking/non-blocking rows; the finding-routing, non-blocking-audit and blocking-publication checks named in the audit are exercised in the attributed test file, and the environment gate passes."
+          "note": "The audit records that only critical or major findings block, that blocking findings are routed back through the owning stage, and that a failed audit without blocking findings publishes with its findings kept; exercised by the finding-routing, non-blocking-audit and blocking-publication checks."
         },
         {
-          "requirement": "R3: A published version is immutable and a later change gets a strictly higher version, first stable version at 1.0.0.",
+          "requirement": "R3: A published version is immutable and a later change receives a strictly higher version, the first stable version starting at 1.0.0.",
           "verdict": "pass",
-          "note": "Section 4 'Immutable versions' and the audit row now say a version already published is refused for a later change before its record or change-history entry is touched, and the computed-version rule (major release starts at 1.0.0) is stated; backed by the immutability, base-version and published-version-reuse checks, with the QA gate green."
+          "note": "The previously accepted the later release before refusing reuse; the change now refuses an already published version before its record or changelog entry is touched, and the version-rule and base-version checks cover the 1.0.0 start and the strictly higher next version."
         },
         {
-          "requirement": "R4: The version is derived from recorded release history and change description, never chosen by a person or agent; the reported outcome states the assigned version and publication state.",
+          "requirement": "R4: The release version is derived from recorded release history and change description, never chosen by a person or agent, and the reported outcome states the assigned version and the publication state.",
           "verdict": "pass",
-          "note": "Section 4 states the engine computes the version from release history and change description and that no person or agent assigns, promises or rewrites it; the audit document adds the reported-outcome row asserting the report, the release record and the created tag agree. Matches the recorded user decisions and the release policy."
+          "note": "The audit adds a reported-outcome behaviour row stating that the report names each repository's version and recorded state and matches the release record and the tag actually created, exercised by the reported-outcome check; version computation from tags and change description is unchanged in contract."
         },
         {
-          "requirement": "R5: An interactive console session presents history, current answer, work state and input line as separate regions and keeps history scrollable while work runs.",
+          "requirement": "R5: A console session presents history, current answer, work state and input line as separate regions that do not overwrite one another, with history scrollable while work runs.",
           "verdict": "pass",
-          "note": "docs/engine-behaviour.md item 6 covers the session's concurrent history/answer/state/input behaviour; the audit document gives it a row exercised by the dialogue-stays-readable check in the attributed tests/test_live.py, which holds an answer part-way and verifies earlier turns read back unchanged while a new message becomes its own request."
+          "note": "The audit records a behaviour row for coexisting regions and readable dialogue during a running answer, exercised by the dialogue-stays-readable check; this maps B1 and is named in the specification's console section."
         },
         {
-          "requirement": "R6: Multiline input and pasted blocks are accepted without truncation or a request-length limit and delivered unaltered.",
+          "requirement": "R6: The console accepts multiline input and pasted blocks without truncation or a request-length limit and delivers entered text unaltered.",
           "verdict": "pass",
-          "note": "The audit row and the pasted-block, session-command pasted-block and many-line checks named there exercise an over-eight-thousand-character multiline block arriving whole with line breaks intact; the session-command input path is covered in the same attributed test file."
+          "note": "The audit records the console-trimming difference as found and closed, and states that a multiline message, inner spacing, leading/trailing spaces and a pasted block of several thousand characters reach the work unchanged, exercised by the pasted-block, session-command pasted-block and many-line checks."
         },
         {
-          "requirement": "R7: While the engine works, every action is shown with target, result and state in occurrence order.",
+          "requirement": "R7: While the engine works, the console shows every action with its target, result and state in the order the actions occurred.",
           "verdict": "pass",
-          "note": "The audit row describes three actions of one answer reported running then finished, in order, with targets and a failed result and reason, and every action reported before the answer; exercised by the ordered-action check and recorded as S6."
+          "note": "The audit records the ordered-action behaviour row: three actions reported as running and then finished in the order they happened, each with its target, result and state, all before the answer; exercised by the ordered-action check."
         },
         {
-          "requirement": "R8: Unreachable, refused, timed out or unreadable answer leaves the session open with an explanation and a next step.",
+          "requirement": "R8: When the engine is unreachable, refuses, times out, or answers unreadably, the console session stays open and states what happened and the next step.",
           "verdict": "pass",
-          "note": "Section 6 and the audit row state all four failure kinds end the request as failed with the cause and next step and the next message in the same session is answered normally; the four-failure-kinds check is named, and the unreadable-answer difference is recorded as closed."
+          "note": "The audit records a found-and-closed difference (an unobtainable answer previously left no next step) and states that each of the four failure kinds ends its request with the cause and the next step while the session stays open and answers the next message."
         },
         {
           "requirement": "R9: The non-interactive command surface keeps its documented behaviour while a console session runs; a script obtains the same result as with no session open.",
           "verdict": "pass",
-          "note": "docs/engine-behaviour.md item 7 and the new audit section 7 state this; the same-result check compares outcome and reported content of the documented non-interactive commands with and without a session open, and passes in the QA gate."
+          "note": "The audit adds a script-surface section recording that the documented non-interactive commands returned the same outcome and reported content with a session held mid-answer as with no session open, exercised by the same-result check."
         },
         {
-          "requirement": "R10: An open console session neither blocks, consumes nor alters a script's non-interactive invocation.",
+          "requirement": "R10: An open console session neither blocks, consumes nor alters the outcome of a script's non-interactive invocation.",
           "verdict": "pass",
-          "note": "Audit section 7 records that invocations completed on their own instead of waiting or being refused, that the session's dialogue and answer were unchanged afterwards, and that a task queued by a script appeared in its project's queue; exercised by the same-result and scripted-queue checks."
+          "note": "The audit records that the session's dialogue and answers were unchanged by scripted invocations, that invocations completed on their own, and that a scripted queue appeared in its own project's queue; exercised by the same-result and scripted-queue checks."
         },
         {
-          "requirement": "R11: Every changed behaviour of the release-advancement or console surface is named by a requirement; an uncovered one is a blocking finding.",
+          "requirement": "R11: Every behaviour of the change set altering release advancement or console behaviour is named by a requirement; an uncovered behaviour is a blocking finding.",
           "verdict": "pass",
-          "note": "The change set touches exactly the behaviours the specification names: audit-gated publication, blocking versus non-blocking findings, version immutability, computed and reported version, coexisting session regions, long and multiline input, ordered actions, the four failure kinds and the script surface beside an open session. No additional release-advancement or console behaviour is introduced in src/forgel/release_train.py or the attributed tests; no uncovered blocking behaviour was found."
+          "note": "The code corrections fall under R1 (audit gate before publication), R3 (reuse refusal before writing) and R6/R8 (console input fidelity and a stated next step), and each of the audited release and console behaviours has a corresponding requirement row; no changed behaviour is left without a requirement, so no blocking finding is raised."
         },
         {
-          "requirement": "R12: For every requirement the change set's actual behaviour is compared and a verdict recorded; a contradiction is corrected or reported as blocking.",
+          "requirement": "R12: For every requirement the actual behaviour is compared and a pass or fail verdict recorded; a contradiction is corrected or reported as blocking.",
           "verdict": "pass",
-          "note": "This review records a verdict per requirement (R1-R12, A1-A4, B1-B4, C1-C2, D1-D2); the two contradictions found during delivery (unchecked audit at publication, unchecked release report) are documented as closed differences with named checks, and no remaining contradiction was found."
+          "note": "This review records a verdict for each of R1-R12 against the delivered behaviour; contradictions found in the change set (audit gate, published-version reuse, console trimming, missing next step on failure) were corrected in the change set rather than left open."
         },
         {
-          "requirement": "A1: With no audit verdict recorded, publication is refused and the refusal names the missing audit.",
+          "requirement": "A1-A4: Acceptance of the release-advancement behaviour (refusal without audit, blocking versus non-blocking publication, immutable published version, truthful reported outcome).",
           "verdict": "pass",
-          "note": "Stated in docs/engine-behaviour.md section 4 and in the audit document's audit-gate row; exercised by the publication-without-a-verdict check in the attributed tests and covered by the passing environment gate."
+          "note": "Covered by the publication-without-a-verdict, incomplete-verdict, other-change-set, non-blocking-audit, blocking-publication, immutability, base-version and reported-outcome checks recorded in the audit; QA and the environment gate passed."
         },
         {
-          "requirement": "A2: A fully non-blocking audit yields a published release listing its findings; a blocking finding yields an unpublished release and returned change set.",
+          "requirement": "B1-B4: Acceptance of the console session behaviour (coexisting regions and scrolling, multiline and pasted input, ordered actions with target/result/state, four failure kinds leaving the session open).",
           "verdict": "pass",
-          "note": "The audit document's non-blocking-audit, blocking-publication and finding-routing rows describe this outcome, and the attributed test file exercises it; the declared environment gate passes."
+          "note": "Each acceptance item has a named observation and an exercising check in the console section of the audit (K-series), including the pasted block above seven thousand characters, the ordering evidence and the four failure kinds."
         },
         {
-          "requirement": "A3: Reusing or altering a published version is refused and the published version stays as published.",
+          "requirement": "C1-C2: Documented non-interactive operations return identical observable results with or without an open console session, and complete instead of hanging or being refused.",
           "verdict": "pass",
-          "note": "The published-version-reuse check and the immutability row state that an already published version is refused before the later release record or changelog entry is written; the docs assert the published record and change-history entry stay exactly as published."
+          "note": "The script-surface section records identical outcomes and reported content, completion on the script's own initiative, normal queuing and an untouched session, exercised by the same-result and scripted-queue checks."
         },
         {
-          "requirement": "A4: The reported release outcome states the assigned version and publication state, matching the actual state and version in use.",
+          "requirement": "D1-D2: The review records a verdict per requirement and states that no release-advancement or console behaviour is left without a requirement.",
           "verdict": "pass",
-          "note": "The audit document adds a reported-outcome row asserting the report, the release record and the created tag agree, exercised by the reported-outcome check; the documentation states the outcome names each repository with its version and recorded state."
+          "note": "This review records pass/fail verdicts for R1-R12 and the acceptance set, and states that no changed release or console behaviour is left without a requirement; no uncovered behaviour was found, so no blocking finding is reported."
         },
         {
-          "requirement": "B1: During an answer the console shows history, current answer, work state and input line simultaneously; scrolling does not lose input or overwrite the running answer.",
+          "requirement": "Change-set hygiene: every needed file present, internally consistent, no unrelated, temporary, debug or generated file committed, no weakened or removed tests, no committed secrets.",
           "verdict": "pass",
-          "note": "Covered by the dialogue-stays-readable check described in the audit document (answer held part-way, existing dialogue read back unchanged, new message becomes its own request, answer pieces join afterwards) and by section 6 of the behaviour specification."
-        },
-        {
-          "requirement": "B2: A multiline request and a pasted block of several thousand characters reach the engine complete and unchanged.",
-          "verdict": "pass",
-          "note": "The pasted-block, session-command pasted-block and many-line checks exercise an over-eight-thousand-character multiline block arriving whole and being read back unaltered; asserted in the audit document's session-behaviour table."
-        },
-        {
-          "requirement": "B3: The actions of one answer appear chronologically with target, result and state.",
-          "verdict": "pass",
-          "note": "The ordered-action check verified three actions in occurrence order with targets, a failed result and reason, reported before the answer; recorded in the audit document."
-        },
-        {
-          "requirement": "B4: Each of the four failure kinds leaves the session open with an explanation and a stated next step.",
-          "verdict": "pass",
-          "note": "The four-failure-kinds check exercises all four, each ending the request as failed with cause and next step, with the following message answered normally in the same session; the refused case is also recorded as S11."
-        },
-        {
-          "requirement": "C1: For every documented non-interactive operation the observable result is identical with or without a console session open.",
-          "verdict": "pass",
-          "note": "Audit section 7 states the comparison of outcome and reported content with and without a session open, backed by the same-result check; the environment gate passes."
-        },
-        {
-          "requirement": "C2: While a console session is open, non-interactive invocations complete with their normal outcome instead of hanging or being rejected.",
-          "verdict": "pass",
-          "note": "Audit section 7 records that every invocation completed on its own while a session was held mid-answer, and that a script-queued task landed in its project's queue (scripted-queue check)."
-        },
-        {
-          "requirement": "D1: The review records a pass or fail verdict for each requirement against the actual behaviour of the change set.",
-          "verdict": "pass",
-          "note": "Recorded here: verdicts for R1-R12 and A1-A4, B1-B4, C1-C2."
-        },
-        {
-          "requirement": "D2: The review states that no behaviour altering release advancement or console behaviour is left without a requirement, and reports any uncovered behaviour as blocking.",
-          "verdict": "pass",
-          "note": "The attributed diff's release-train changes (audit gate, version immutability, reported-outcome cross-check) and its test additions map onto R1-R4 and R5-R10; the documentation changes are text consistent with those requirements. No behaviour of the change set altering release advancement or console behaviour is left uncovered, so no blocking finding is raised."
+          "note": "The attributed files are the two behaviour documents, the two engine modules corrected for the contradictions, and their three test modules; no test removals were detected, no unrelated or temporary file enters the attributed diff, and the uncommitted docs/program release records and task records are runtime/planner pipeline artifacts outside this task's contribution."
         }
       ],
       "blocking": [],
@@ -1298,7 +1263,7 @@
     "acceptance": {
       "status": "accepted",
       "actor": "auto",
-      "at": "2026-12-02T05:52:52+00:00",
+      "at": "2026-12-02T11:23:52+00:00",
       "notes": ""
     },
     "push": {
@@ -1307,7 +1272,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [

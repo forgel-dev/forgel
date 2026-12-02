@@ -1,0 +1,30 @@
+{
+  "id": "20261202104018_release-audit-the-owner-launching-the-in",
+  "title": "Release audit: The owner launching the installed client in a repository is not shown a delivery",
+  "spec": "",
+  "summary": "The owner launching the installed client in a repository is not shown a delivery of the requested environment — an answer appearing while typing remains possible, tool calls and file diffs shown and decided inside the session, replies rendered as marked-up text, and the conversation continuing after a restart — so the Claude Code-level session named in the request is unverified rather than delivered.",
+  "requirements": [
+    "The owner launching the installed client in a repository is not shown a delivery of the requested environment — an answer appearing while typing remains possible, tool calls and file diffs shown and decided inside the session, replies rendered as marked-up text, and the conversation continuing after a restart — so the Claude Code-level session named in the request is unverified rather than delivered."
+  ],
+  "acceptance": [
+    "The required behavior is present: The owner launching the installed client in a repository is not shown a delivery of the requested environment — an answer appearing while typing remains possible, tool calls and file diffs shown and decided inside the session, replies rendered as marked-up text, and the conversation continuing after a restart — so the Claude Code-level session named in the request is unverified rather than delivered."
+  ],
+  "work_packages": [],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "language": "",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-02T10:40:18+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
