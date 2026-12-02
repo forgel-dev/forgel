@@ -242,7 +242,7 @@ RELEASE_POLICY: tuple[str, ...] = (
     "(patch or minor; major from 1.0.0)",
     "release versions are assigned by the runtime, never by an agent: a "
     "feature whose review passed gets an internal alpha version "
-    "(X.Y.Z-alphaN) and tag, and a dependency names the internal version it "
+    "(X.Y.Z-alpha.N) and tag, and a dependency names the internal version it "
     "needs; the final version is never present before publication",
     "after the release audit passes, the release finalizer replaces every "
     "internal alpha with the final version; the runtime then tags and "

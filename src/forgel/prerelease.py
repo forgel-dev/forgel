@@ -24,14 +24,14 @@ from .presets import PresetError, load_presets, write_version
 from .program_manifest import entries as manifest_entries
 
 ALPHA = re.compile(
-    r"^(?P<base>\d+\.\d+\.\d+)-alpha(?P<number>\d+)$"
+    r"^(?P<base>\d+\.\d+\.\d+)-alpha\.?(?P<number>\d+)$"
 )
 PEP_ALPHA = re.compile(
     r"^(?P<base>\d+\.\d+\.\d+)a(?P<number>\d+)$"
 )
 FINAL = re.compile(r"^\d+\.\d+\.\d+$")
 ALPHA_IN_TEXT = re.compile(
-    r"(?<![\w.])(\d+\.\d+\.\d+)-alpha(\d+)(?![\w.])"
+    r"(?<![\w.])(\d+\.\d+\.\d+)-alpha\.?(\d+)(?![\w.])"
 )
 PEP_ALPHA_IN_TEXT = re.compile(
     r"(?<![\w.])(\d+\.\d+\.\d+)a(\d+)(?![\w.])"
@@ -84,7 +84,9 @@ def final_version(value: Any) -> str:
 
 
 def alpha_version(final: str, number: int) -> str:
-    return f"{final}-alpha{int(number)}"
+    """The semver pre-release form: ``X.Y.Z-alpha.N``."""
+
+    return f"{final}-alpha.{int(number)}"
 
 
 def alpha_tags(repo: Path, final: str) -> dict[int, str]:
@@ -235,9 +237,9 @@ def assign(
 
 FINALIZER_PROMPT = """You are Forgel's release finalizer. The release audit
 passed and the release is about to be published. The repositories currently
-carry internal pre-release versions of the form ``X.Y.Z-alphaN`` (or the
-equivalent ``X.Y.ZaN``), and a dependency may name the internal version of
-another repository.
+carry internal pre-release versions of semver form ``X.Y.Z-alpha.N`` (or
+the PEP 440 equivalent ``X.Y.ZaN``), and a dependency may name the internal
+version of another repository.
 
 Name the replacement for every internal pre-release version in the code: the
 final release version it belongs to. Version strings and dependency minimum
@@ -246,7 +248,7 @@ Return the replacements; the runtime applies them and owns the commit, tag
 and publication.
 
 Return exactly one JSON object:
-{"replacements": [{"from": "X.Y.Z-alphaN", "to": "X.Y.Z"}]}
+{"replacements": [{"from": "X.Y.Z-alpha.N", "to": "X.Y.Z"}]}
 
 Every internal version present in the repositories must appear exactly once.
 """
@@ -285,11 +287,9 @@ def scan_alpha_tokens(
             except (OSError, UnicodeDecodeError):
                 continue
             for match in ALPHA_IN_TEXT.finditer(text):
-                found[f"{match.group(1)}-alpha{match.group(2)}"] = (
-                    match.group(1)
-                )
+                found[match.group(0)] = match.group(1)
             for match in PEP_ALPHA_IN_TEXT.finditer(text):
-                found[f"{match.group(1)}a{match.group(2)}"] = match.group(1)
+                found[match.group(0)] = match.group(1)
     return found
 
 
@@ -357,7 +357,7 @@ def finalize_versions(
             continue
         repo = layout.repo_path(str(repo_id))
         for number in alpha_tags(repo, final):
-            replacements[f"{final}-alpha{number}"] = final
+            replacements[f"{final}-alpha.{number}"] = final
     # The code may carry the PEP 440 spelling of the same alpha; only a form
     # that actually appears has to be replaced.
     for token, base in scan_alpha_tokens(layout, repos).items():

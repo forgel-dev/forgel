@@ -137,7 +137,7 @@ Classify every finding by kind:
 
 Version policy: while the release is being built, a feature whose independent
 review passed carries an internal alpha version (for example
-``X.Y.Z-alpha3``) in the code and as a tag, and a dependency names the
+``X.Y.Z-alpha.3``) in the code and as a tag, and a dependency names the
 internal version it needs. The final version does not exist yet and MUST NOT
 be present. The runtime writes the internal version commit and tag itself,
 after the feature passed its independent review; they are process-owned and
@@ -154,9 +154,22 @@ it, and the train continues. Never put a command, file list, test or runtime
 step into a requirement; you write no requirements. A suggestion is advisory
 and stays behaviour-level.
 
+Return the current requirement coverage matrix in ``coverage``: one row per
+material owner requirement and named capability, the indices of the tasks
+that deliver it (from the task list you receive), the acceptance criteria and
+the concrete evidence. Correct a stale claim, add a missing row (for example
+the installation and engine-version requirement), and give a requirement with
+no delivering task an empty task list. The matrix is the release's live
+coverage, not the plan-time claim.
+
 Return exactly one JSON object:
 {"verdict": "pass" | "fail",
  "summary": "what the audit concluded",
+ "coverage": [
+   {"requirement": "owner requirement or capability",
+    "tasks": [0, 2],
+    "acceptance": ["the acceptance criterion that verifies it"],
+    "evidence": "test command, QA or review verdict, or artifact"}],
  "findings": [
    {"kind": "requirement_gap" | "code_defect" | "process_defect",
     "severity": "critical" | "major" | "minor",
@@ -1081,12 +1094,13 @@ def _audit_observation(
         coverage_text = ""
     grouped = _repo_tasks(release, items)
     task_rows = []
-    for task in items:
+    for index, task in enumerate(items):
         result = task.get("result") or {}
         qa = result.get("qa") or {}
         review = result.get("review") or {}
         task_rows.append(
             {
+                "index": index,
                 "id": task.get("id"),
                 "title": task.get("title"),
                 "status": task.get("status"),
@@ -1138,6 +1152,7 @@ def _parse_audit(raw: str) -> dict[str, Any]:
             verdict = str(item.get("verdict") or "").lower()
             if verdict in {"pass", "fail"}:
                 findings = item.get("findings")
+                coverage = item.get("coverage")
                 return {
                     "verdict": verdict,
                     "summary": str(item.get("summary") or "").strip(),
@@ -1146,8 +1161,66 @@ def _parse_audit(raw: str) -> dict[str, Any]:
                         for finding in (findings or [])
                         if isinstance(finding, dict)
                     ],
+                    "coverage": [
+                        dict(row)
+                        for row in (coverage or [])
+                        if isinstance(row, dict)
+                    ],
                 }
     raise ValueError("the auditor returned no verdict")
+
+
+def _write_audit_coverage(
+    layout: ProjectLayout,
+    release: Mapping[str, Any],
+    audit: Mapping[str, Any],
+) -> None:
+    """Refresh the release coverage matrix from the audit's own rows."""
+
+    rows = [
+        row
+        for row in (audit.get("coverage") or [])
+        if isinstance(row, Mapping)
+    ]
+    if not rows:
+        return
+
+    def cell(value: object) -> str:
+        return (
+            str(value or "—")
+            .replace("|", "\\|")
+            .replace("\n", " ")
+        )
+
+    lines = [
+        f"# Requirement coverage {release.get('id')}",
+        "",
+        f"- Updated by release audit round {audit.get('rounds') or 0}",
+        f"- At: {audit.get('at') or '—'}",
+        "",
+        "## Coverage",
+        "",
+        "| Owner requirement | Tasks | Acceptance | Evidence |",
+        "|---|---|---|---|",
+    ]
+    for row in rows:
+        tasks = ", ".join(
+            str(item) for item in (row.get("tasks") or [])
+        ) or "—"
+        acceptance = "; ".join(
+            str(item) for item in (row.get("acceptance") or [])
+        ) or "—"
+        lines.append(
+            f"| {cell(row.get('requirement'))} | {tasks} | "
+            f"{cell(acceptance)} | {cell(row.get('evidence'))} |"
+        )
+    lines.append("")
+    write_text(
+        release_path(
+            layout, str(release["id"]), "coverage.md"
+        ),
+        "\n".join(lines),
+    )
 
 
 def _render_audit(
@@ -1244,6 +1317,7 @@ def audit_release(
     audit["errors"] = 0
     audit.update(parsed)
     audit["at"] = _now()
+    _write_audit_coverage(layout, release, audit)
     report = f"{RELEASES_DIR}/{release['id']}/audit.md"
     write_text(
         release_path(layout, str(release["id"]), "audit.md"),

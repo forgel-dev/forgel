@@ -8,7 +8,7 @@ the package metadata, which is written from that same file when the
 distribution is built.
 
 The version is reported as ``major.minor.patch`` with an optional internal
-pre-release suffix (``-alphaN``), so two of them compare component by
+semver pre-release suffix (``-alpha.N``), so two of them compare component by
 component. Reading it needs no project, no stored configuration, no ledger,
 no model credential and no network, and writes nothing.
 """
@@ -24,7 +24,7 @@ from typing import Sequence
 
 DISTRIBUTION = "forgel"
 COMPARABLE = re.compile(
-    r"^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\d+|(?:a|b|rc)\d+)?$"
+    r"^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.?\d+|(?:a|b|rc)\d+)?$"
 )
 
 

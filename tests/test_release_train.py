@@ -26,8 +26,10 @@ from forgel.release_train import (
     UNRESOLVED_RELEASE_DETAIL,
     _audit_client,
     _audit_observation,
+    _parse_audit,
     _publish_dirty_paths,
     _route_findings,
+    _write_audit_coverage,
     _task_revision,
     attach_blocked_release,
     discover_base,
@@ -306,6 +308,44 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(next_version("1.8.5", "patch"), "1.8.6")
         self.assertEqual(next_version("0.5.0", "major"), "1.0.0")
         self.assertEqual(next_version("1.8.5", "major"), "2.0.0")
+
+    def test_the_audit_refreshes_the_coverage_matrix(self) -> None:
+        parsed = _parse_audit(
+            json.dumps(
+                {
+                    "verdict": "pass",
+                    "summary": "ok",
+                    "coverage": [
+                        {
+                            "requirement": "Installability",
+                            "tasks": [0],
+                            "acceptance": ["The copy runs"],
+                            "evidence": "install test",
+                        }
+                    ],
+                    "findings": [],
+                }
+            )
+        )
+        self.assertEqual(
+            parsed["coverage"][0]["requirement"], "Installability"
+        )
+        _write_audit_coverage(
+            self.layout,
+            {"id": "audit-coverage"},
+            {
+                "rounds": 2,
+                "at": "2026-12-02T00:00:00+00:00",
+                "coverage": parsed["coverage"],
+            },
+        )
+        text = self.layout.artifact(
+            "docs/program/releases/audit-coverage/coverage.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            "| Installability | 0 | The copy runs | install test |",
+            text,
+        )
 
     def test_each_replan_records_its_own_release_plan_event(self) -> None:
         release_id = "20261120120000_widget"

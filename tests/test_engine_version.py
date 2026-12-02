@@ -45,12 +45,14 @@ class EngineVersionTest(unittest.TestCase):
 
     def test_an_internal_alpha_is_a_comparable_version(self) -> None:
         with mock.patch.object(
-            engine_version, "declared_version", return_value="0.2.0-alpha3"
+            engine_version,
+            "declared_version",
+            return_value="0.2.0-alpha.3",
         ), mock.patch.object(
             engine_version, "installed_version", return_value=""
         ):
             self.assertEqual(
-                engine_version.resolved_version(), "0.2.0-alpha3"
+                engine_version.resolved_version(), "0.2.0-alpha.3"
             )
 
     def test_reads_with_nothing_set_up_and_leaves_nothing_behind(

@@ -386,9 +386,18 @@ def run_operation(
         if name == "task_review":
             if client is None:
                 raise ValueError("no model is configured for the reviewer")
+            note = str(
+                args.get("note") or args.get("feedback") or ""
+            ).strip()
             if str(task.get("status") or "") == "review":
                 updated = rerun_review(
-                    settings, ledger, dict(project), task_id, client, log
+                    settings,
+                    ledger,
+                    dict(project),
+                    task_id,
+                    client,
+                    log,
+                    note=note,
                 )
                 return (
                     f"Task {task_id}: QA and review re-ran; "
@@ -397,7 +406,13 @@ def run_operation(
             # A failed or blocked task can be reviewed too: run the same
             # post-agent pipeline and let the controller see the outcome.
             process_task_result(
-                settings, ledger, dict(project), task, client, log
+                settings,
+                ledger,
+                dict(project),
+                task,
+                client,
+                log,
+                review_note=note,
             )
             stored = get_task(layout, task_id) or task
             return (

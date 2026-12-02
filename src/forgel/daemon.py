@@ -663,13 +663,21 @@ def _apply_controller_decision(
     if action in {"task_process", "task_qa", "task_review"}:
         from . import runtime_ops
 
+        operation_args: dict[str, Any] = {"task_id": task_id}
+        if action == "task_review":
+            note = str(
+                decision.reason
+                or " ".join(decision.feedback or [])
+            ).strip()
+            if note:
+                operation_args["note"] = note
         try:
             text = runtime_ops.run_operation(
                 settings,
                 ledger,
                 project,
                 action,
-                {"task_id": task_id},
+                operation_args,
                 client,
                 log,
             )
@@ -687,14 +695,15 @@ def _apply_controller_decision(
             if str(item).strip()
         ]
         if str(review.get("status") or "") == "fail":
-            # A failed review is binding. The controller may return the work
-            # to implementation, but it cannot accept over it.
-            feedback = blocking or [
-                str(
-                    review.get("summary")
-                    or "the independent review failed"
-                )
-            ]
+            # A failed review cannot be accepted. The controller's way to
+            # dispute the verdict is a fresh review with its own note; the
+            # reviewer re-examines the diff and decides again.
+            note = str(
+                decision.reason
+                or " ".join(decision.feedback or [])
+                or review.get("summary")
+                or ""
+            ).strip()
             from . import runtime_ops
 
             try:
@@ -702,20 +711,21 @@ def _apply_controller_decision(
                     settings,
                     ledger,
                     project,
-                    "task_rework",
-                    {"task_id": task_id, "feedback": feedback},
+                    "task_review",
+                    {"task_id": task_id, "note": note},
                     client,
                     log,
                 )
             except Exception as exc:  # noqa: BLE001
                 log(
                     f"[controller] task {task_id}: accept refused, "
-                    f"rework failed: {exc}"
+                    f"re-review failed: {exc}"
                 )
                 return False
             log(
                 f"[controller] task {task_id}: accept refused: the review "
-                "has blocking findings; the task returns to work"
+                "failed; a fresh review was requested with the "
+                "controller's note"
             )
             return True
         from .task_review import accept_task

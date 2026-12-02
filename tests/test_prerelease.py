@@ -39,7 +39,7 @@ class PrereleaseTest(unittest.TestCase):
             encoding="utf-8",
         )
         (self.repo / "client.py").write_text(
-            'MIN_ENGINE_VERSION = "0.2.0-alpha1"\n',
+            'MIN_ENGINE_VERSION = "0.2.0-alpha.1"\n',
             encoding="utf-8",
         )
         (self.repo / ".forgel").mkdir()
@@ -91,10 +91,10 @@ class PrereleaseTest(unittest.TestCase):
 
     def test_versions_parse_and_compare(self) -> None:
         self.assertTrue(prerelease.is_final("0.2.0"))
-        self.assertTrue(prerelease.is_alpha("0.2.0-alpha3"))
-        self.assertEqual(prerelease.final_version("0.2.0-alpha3"), "0.2.0")
+        self.assertTrue(prerelease.is_alpha("0.2.0-alpha.3"))
+        self.assertEqual(prerelease.final_version("0.2.0-alpha.3"), "0.2.0")
         self.assertEqual(prerelease.final_version("v0.2.0"), "0.2.0")
-        self.assertEqual(prerelease.alpha_version("0.2.0", 3), "0.2.0-alpha3")
+        self.assertEqual(prerelease.alpha_version("0.2.0", 3), "0.2.0-alpha.3")
         self.assertEqual(prerelease.next_alpha_number(self.repo, "0.2.0"), 1)
 
     def test_discover_base_ignores_internal_alphas(self) -> None:
@@ -107,7 +107,7 @@ class PrereleaseTest(unittest.TestCase):
             "tag",
             "v0.1.0",
         )
-        _git(self.repo, "tag", "v0.2.0-alpha1")
+        _git(self.repo, "tag", "v0.2.0-alpha.1")
         base, _source = discover_base(self.repo)
         self.assertEqual(base, "0.1.0")
         self.assertEqual(prerelease.next_alpha_number(self.repo, "0.2.0"), 2)
@@ -120,16 +120,16 @@ class PrereleaseTest(unittest.TestCase):
             {"repo_id": "main", "release_id": "release"},
             log=lambda _m: None,
         )
-        self.assertEqual(info["version"], "0.2.0-alpha1")
+        self.assertEqual(info["version"], "0.2.0-alpha.1")
         self.assertIn(
-            'version = "0.2.0-alpha1"',
+            'version = "0.2.0-alpha.1"',
             (self.repo / "pyproject.toml").read_text(encoding="utf-8"),
         )
         self.assertIn(
-            "v0.2.0-alpha1", _git(self.repo, "tag", "--list").stdout
+            "v0.2.0-alpha.1", _git(self.repo, "tag", "--list").stdout
         )
         self.assertIn(
-            "v0.2.0-alpha1",
+            "v0.2.0-alpha.1",
             _git(self.origin, "tag", "--list").stdout,
         )
 
@@ -146,7 +146,7 @@ class PrereleaseTest(unittest.TestCase):
                 json.dumps(
                     {
                         "replacements": [
-                            {"from": "0.2.0-alpha1", "to": "0.2.0"}
+                            {"from": "0.2.0-alpha.1", "to": "0.2.0"}
                         ]
                     }
                 )
@@ -185,7 +185,7 @@ class PrereleaseTest(unittest.TestCase):
         )
         text = prerelease.version_context(self.layout, self.release)
         self.assertIn("0.2.0", text)
-        self.assertIn("v0.2.0-alpha1", text)
+        self.assertIn("v0.2.0-alpha.1", text)
 
 
 if __name__ == "__main__":

@@ -376,6 +376,7 @@ def _review_prompt(
     layout: ProjectLayout,
     task: Mapping[str, Any],
     process_role: str = "reviewer",
+    note: str = "",
 ) -> str:
     requirements = "\n".join(
         f"- {item}" for item in task.get("requirements", [])
@@ -452,6 +453,16 @@ def _review_prompt(
         for item in (result.get("escalated") or [])
         if isinstance(item, dict) and item.get("path")
     ) or "- none"
+    note_section = (
+        "\nA previous review verdict is under dispute. The controlling "
+        "agent's note:\n"
+        f"{note.strip()}\n"
+        "Re-examine the attributed diff against the requirements. Do not "
+        "repeat a verdict without checking it, and do not waive a real "
+        "defect.\n"
+        if note.strip()
+        else ""
+    )
     return f"""Project and repository instructions:
 {instructions or "- none"}
 
@@ -460,7 +471,7 @@ Runtime process and role:
 
 TASK: {task.get('title', task.get('id'))}
 {contract.digest(layout, task)}
-{spec_section}
+{spec_section}{note_section}
 Requirements:
 {requirements}
 
@@ -795,6 +806,7 @@ def run_task_review(
     task: Mapping[str, Any],
     client: ModelClient | None,
     log: Callable[[str], None] = print,
+    note: str = "",
 ) -> ReviewResult:
     """Review a committed task from a clean context."""
 
@@ -834,7 +846,7 @@ def run_task_review(
         )
     messages = [
         ModelMessage("system", SYSTEM_PROMPT),
-        ModelMessage("user", _review_prompt(layout, task)),
+        ModelMessage("user", _review_prompt(layout, task, note=note)),
     ]
     raw = ""
     parsed: dict[str, Any] | None = None
@@ -1298,6 +1310,7 @@ def process_task_result(
     task: Mapping[str, Any],
     client: ModelClient | None,
     log: Callable[[str], None] = print,
+    review_note: str = "",
 ) -> None:
     """Run the post-agent pipeline: QA, review, acceptance."""
 
@@ -1319,7 +1332,13 @@ def process_task_result(
             return
     if settings.task_review:
         review = run_task_review(
-            settings, ledger, project, task, client, log
+            settings,
+            ledger,
+            project,
+            task,
+            client,
+            log,
+            note=review_note,
         )
         task = get_task(layout, str(task["id"])) or task
         if review.status == "fail":
@@ -1358,6 +1377,7 @@ def rerun_review(
     task_id: str,
     client: ModelClient | None,
     log: Callable[[str], None] = print,
+    note: str = "",
 ) -> dict[str, Any]:
     """Re-run QA and review for a task awaiting a decision."""
 
@@ -1383,7 +1403,13 @@ def rerun_review(
         f"[review] {project['id']}: task {task_id}: re-running QA and review"
     )
     process_task_result(
-        settings, ledger, project, task, client, log
+        settings,
+        ledger,
+        project,
+        task,
+        client,
+        log,
+        review_note=note,
     )
     stored = get_task(layout, str(task_id)) or task
     if stored.get("status") == "failed":

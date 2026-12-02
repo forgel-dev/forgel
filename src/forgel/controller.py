@@ -89,7 +89,10 @@ Operations:
   concrete product or test findings;
 - cancel: the work is no longer wanted;
 - block: stop the work and keep the reason;
-- run_task, task_process, task_qa, task_review: run a task operation now;
+- run_task, task_process, task_qa, task_review: run a task operation now.
+  task_review re-runs QA and the independent review; when you believe a
+  failed review's verdict is wrong, put the concrete reason in "reason" (or
+  "feedback") and the reviewer re-examines the diff with that note;
 - release_resume, release_replan, release_audit, release_finalize,
   release_fix: run a release operation now;
 - set_limit {name, seconds}: raise a runtime limit when the work
@@ -225,7 +228,7 @@ PERMISSIONS = """You decide the next step; you do not edit files, run commands o
 - cancel/block/stop: end the work and report the state.
 The coding agent edits files and runs repository commands; its git is read-only. The runtime commits the selected change set. Never send work back to make the agent run a git write command or perform a commit. Never ask the coding agent to commit, revert, ignore, stage, clean or keep repository files or artifacts: the completion step owns the commit set and the reviewer owns the review.
 Before retry or rework, compare the failure with the checks, the environment and the limits: if the same command would produce the same result, a repeat cannot help. Use set_limit when a limit cut the work; stop when the task cannot succeed as written.
-When the stop is a review rejection, the blocking findings are binding: the task cannot be accepted while the review verdict is fail, even if a finding looks invalid to you. Return the work to implementation with the reviewer's blocking findings; accept only after a later independent review passes. The review verdict is the task's result: a rework after a review rejection carries the reviewer's blocking findings in its feedback, never an earlier stage error or an unavailable-controller note."""
+When the stop is a review rejection, the task cannot be accepted while the review verdict is fail. If you believe the verdict is wrong, use task_review with your concrete note so the reviewer re-examines the attributed diff; otherwise use rework with the reviewer's blocking findings. Accept only after a later independent review passes. The review verdict is the task's result: a rework after a review rejection carries the reviewer's blocking findings in its feedback, never an earlier stage error or an unavailable-controller note."""
 
 
 def _read(path: Path) -> str:

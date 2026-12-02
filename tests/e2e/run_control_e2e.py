@@ -92,7 +92,7 @@ REVIEW = {
 }
 AUDIT = {"verdict": "pass", "summary": "The release holds.", "findings": []}
 FINALIZER = {
-    "replacements": [{"from": "0.1.0-alpha1", "to": "0.1.0"}]
+    "replacements": [{"from": "0.1.0-alpha.1", "to": "0.1.0"}]
 }
 
 
@@ -219,7 +219,7 @@ def main() -> int:
             ("the control task exists",
              (control / "docs/program/tasks" / f"{task_id}.json").is_file(), "")
         )
-        alpha = "v0.1.0-alpha1"
+        alpha = "v0.1.0-alpha.1"
         checks.append(
             ("the reviewed feature has an internal alpha tag",
              alpha in git(fixture, "tag", "--list").stdout
@@ -244,7 +244,7 @@ def main() -> int:
         )
         checks.append(
             ("the task result names the internal version",
-             str((result.get("prerelease") or {}).get("version")) == "0.1.0-alpha1",
+             str((result.get("prerelease") or {}).get("version")) == "0.1.0-alpha.1",
              str(result.get("prerelease")))
         )
     except Exception:

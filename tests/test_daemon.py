@@ -555,7 +555,11 @@ class DaemonTest(unittest.TestCase):
             accept.assert_not_called()
             operation.assert_called_once()
             self.assertEqual(
-                operation.call_args.args[3], "task_rework"
+                operation.call_args.args[3], "task_review"
+            )
+            self.assertEqual(
+                operation.call_args.args[4]["note"],
+                "accepting anyway",
             )
 
     def test_an_ineffective_step_returns_to_the_controller(self) -> None:
