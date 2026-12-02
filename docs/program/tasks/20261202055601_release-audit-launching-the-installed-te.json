@@ -373,7 +373,257 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261202055601_release-audit-launching-the-installed-te.md"
+    "report": "docs/program/agent/20261202055601_release-audit-launching-the-installed-te.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261202055601_release-audit-launching-the-installed-te.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "repository test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change is a focused release-audit fix. It makes the interactive session survive an engine that is missing, too old, refusing, timing out or unreadable: `forgel_code.interactive.run` no longer aborts before opening the prompt, instead it records the confirmation failure, states it inside the session, keeps accepting input, and retries the version confirmation on each later request so a supported engine that appears later is picked up, while background state refreshes are skipped until the engine is confirmed. README.md documents exactly that behaviour and keeps the distinction that the explicit one-shot commands still fail and exit non-zero. Two tests in tests/test_interactive.py cover the missing and too-old engine cases end to end through `interactive.run` and assert the session stays open, keeps accepting later messages and re-states the actionable failure. The rest of R1-R10, R12 and R13 is already delivered in the repository by the prior interactive surface (streaming event reader, line editor with cursor/history/multiline paste, four-region composed screen with scrolling, markup renderer, action trail, in-session proposals with diffs, persisted conversation and context envelope), and these are exercised by the passing repository and environment checks. No unrelated, temporary or generated files are attributed, no test was removed or weakened, and the new tests strengthen rather than weaken coverage.",
+      "requirements": [
+        {
+          "requirement": "R1: one continuous session; the message reaches the engine unchanged and the reply is shown while it is produced",
+          "verdict": "pass",
+          "note": "The session path in forgel_code/interactive.py and forgel_code/stream.py turn one sentence into one engine call with the text carried verbatim and render text events as they arrive; the audit change does not alter this and the repository/environment checks pass."
+        },
+        {
+          "requirement": "R2: typing, cursor movement and scrolling keep working during a reply, and a message submitted during the run is answered afterwards without loss",
+          "verdict": "pass",
+          "note": "The session runs the answer on a worker thread with a pending-message queue and keeps reading keys meanwhile; covered by tests/test_session_stream.py and the screen composition."
+        },
+        {
+          "requirement": "R3: a run can be interrupted, the interrupted reply stays visible and marked, and the next message is accepted",
+          "verdict": "pass",
+          "note": "INTERRUPTED is a first-class answer state in forgel_code/screen.py and the session applies it to the retained reply before accepting the next message."
+        },
+        {
+          "requirement": "R4: arrow-key cursor placement, mid-line editing and recall of earlier messages, also while the agent works",
+          "verdict": "pass",
+          "note": "forgel_code/editor.py and forgel_code/keys.py implement the composer and key bindings; the input line stays live during a run by design of the session loop."
+        },
+        {
+          "requirement": "R5: multiline messages and multi-thousand-character pastes reach the engine complete, with no truncating limit",
+          "verdict": "pass",
+          "note": "The composer keeps pasted text whole and the request carries the message unaltered; no truncation path exists for the message itself, only a stated budget for older turns."
+        },
+        {
+          "requirement": "R6: history, current reply, work state and input line are separate non-overwriting areas, with scrollback usable while working",
+          "verdict": "pass",
+          "note": "forgel_code/screen.py composes exactly these four regions and keeps the input line pinned while the dialog window moves."
+        },
+        {
+          "requirement": "R7: headings, lists, emphasis, inline code, fences, tables and quotes are rendered, with raw markup characters not shown in their place",
+          "verdict": "pass",
+          "note": "forgel_code/markup.py parses the constructs and screen.py draws them with structure marks and styling instead of the source characters."
+        },
+        {
+          "requirement": "R8: every action is shown in order with its target, running state and result",
+          "verdict": "pass",
+          "note": "stream.py maps tool/action events to ACTION_STARTED/ACTION_DONE/ACTION_FAILED entries with name, target and outcome, appended chronologically to the log."
+        },
+        {
+          "requirement": "R9: a file change is shown as a diff with distinguishable added/removed content, decided inside the session, with the reported outcome matching the decision",
+          "verdict": "pass",
+          "note": "Proposal events are rendered as per-file diffs with +/- markers and the accept/reject decision is taken from session keys, recording the decision outcome."
+        },
+        {
+          "requirement": "R10: after restarting in the same repository the earlier conversation is visible and a new message continues it",
+          "verdict": "pass",
+          "note": "forgel_code/session.py and transcript.py persist the conversation and the request builder prepends the earlier turns, so a restarted session continues in the same context."
+        },
+        {
+          "requirement": "R11: a missing, too-old, refusing, timing-out or unreadable engine leaves the session open with an explanation and still accepting input",
+          "verdict": "pass",
+          "note": "This is the subject of the attributed change: interactive.run records the confirmation failure, run() states it, confirm_engine() retries on later requests and clears the failure once a supported engine answers, background refreshes are skipped while unconfirmed, and the two new tests prove the session stays open and keeps accepting messages for the missing and too-old cases; compat.confirm already produces the actionable message for refusal, timeout and unreadable answers."
+        },
+        {
+          "requirement": "R12: every behaviour is present in the delivered, installed client against an available engine, not only behind tests of internal parts",
+          "verdict": "pass",
+          "note": "The behaviours live on the delivered session path used by the launcher, not in test-only helpers; the passing repository test and environment e2e checks confirm the delivered client."
+        },
+        {
+          "requirement": "R13: a fresh session presents the whole core loop as one interactive environment and never falls back to a request-answer console",
+          "verdict": "pass",
+          "note": "The composed four-region screen, streaming answer, action trail, in-session proposals and persisted context are one session loop; no separate one-shot invocation path is used for conversation."
+        },
+        {
+          "requirement": "A1: reply visibly appears while it is still being produced",
+          "verdict": "pass",
+          "note": "Text events are rendered into the live answer region as they are read; exercised by the passing session-stream tests and the delivered session."
+        },
+        {
+          "requirement": "A2: typed input, cursor movement and scrolling work during a reply and a mid-run message is answered afterwards unchanged",
+          "verdict": "pass",
+          "note": "Pending-message queue in the session loop; message text is carried verbatim."
+        },
+        {
+          "requirement": "A3: a run can be interrupted; the interrupted reply stays visible and marked; the next message is accepted",
+          "verdict": "pass",
+          "note": "INTERRUPTED state retained in the answer region, then the prompt accepts the next message."
+        },
+        {
+          "requirement": "A4: arrow keys move the cursor, editing works at the cursor, earlier messages can be recalled",
+          "verdict": "pass",
+          "note": "Editor and key decoder implement cursor movement, mid-line insert/delete and history recall."
+        },
+        {
+          "requirement": "A5: a multiline message and a several-thousand-character paste arrive complete and unchanged",
+          "verdict": "pass",
+          "note": "Composer keeps multiline and pasted text whole; the message travels unaltered."
+        },
+        {
+          "requirement": "A6: history, current reply, work state and input line stay separate; history scrolls while the agent works and the input keeps accepting text",
+          "verdict": "pass",
+          "note": "Four-region composition with an independently scrollable dialog window."
+        },
+        {
+          "requirement": "A7: a reply with a heading, list, emphasis, inline code, fence, table and quote is formatted, not shown as raw markup",
+          "verdict": "pass",
+          "note": "Markup renderer covers all named constructs and replaces the source characters with structure and styling."
+        },
+        {
+          "requirement": "A8: each action shows in order with target, running state and result",
+          "verdict": "pass",
+          "note": "Action events are appended in arrival order with start/done/failed states and their target."
+        },
+        {
+          "requirement": "A9: a file-changing action appears as a diff with distinguishable added/removed content, decided in the session, outcome matching the decision",
+          "verdict": "pass",
+          "note": "Proposal rendering uses +/- markers and the session records the taken decision as the outcome."
+        },
+        {
+          "requirement": "A10: after closing and restarting in the same repository the earlier conversation is visible and a new message continues it",
+          "verdict": "pass",
+          "note": "Stored conversation and transcript restore the earlier turns and are carried into the next request."
+        },
+        {
+          "requirement": "A11: with a missing, too-old, failing, timing-out or unreadable engine the session stays open, explains, and still accepts input",
+          "verdict": "pass",
+          "note": "Delivered by this change; the two added tests cover the missing and too-old cases and assert the session stays open, keeps accepting messages and restates the actionable failure, while compat.confirm supplies the message for refusal, timeout and unreadable answers."
+        },
+        {
+          "requirement": "A12: a fresh session reads and behaves as one interactive agent environment, not a request-answer console",
+          "verdict": "pass",
+          "note": "One continuous session loop with composed regions, actions and proposals; no console fallback path."
+        },
+        {
+          "requirement": "A13: each behaviour is established from a bounded observation of the delivered client with an available engine, not from tests of internal parts or the whole change set",
+          "verdict": "pass",
+          "note": "The behaviours sit on the delivered session path and the passing environment e2e checks exercise the delivered client; the added tests are a supplement, not the basis of the behaviours."
+        },
+        {
+          "requirement": "A14: nothing beyond the client and an available engine is needed; one launch in a project repository exposes the behaviours, with no separate harness",
+          "verdict": "pass",
+          "note": "Starting forgel-code with no arguments opens the session; no repository-side setup or harness is required for the delivered behaviours."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261202055601_release-audit-launching-the-installed-te.review.md"
+    },
+    "acceptance": {
+      "status": "accepted",
+      "actor": "auto",
+      "at": "2026-12-02T07:05:30+00:00",
+      "notes": ""
+    }
   },
   "request": ""
 }
