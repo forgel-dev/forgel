@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.
 - Class: minor
-- Status: running
+- Status: partial
 - Created: 2026-12-01T12:30:13+00:00
 - Plan: `20261201121303_forgel-code-interactive-agent-environmen`
 
@@ -13,8 +13,8 @@ Forgel Code: interactive agent environment with Claude Code-level functionality 
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.1.0, planned 0.2.0
-- `code` — pending, preset python, base 0.3.0, planned 0.4.0
+- `main` — failed, preset python, base 0.1.0, releases 0.2.0
+- `code` — released, preset python, base 0.3.0, releases 0.4.0
 
 ## Tasks
 
@@ -89,12 +89,12 @@ Forgel Code: interactive agent environment with Claude Code-level functionality 
 - `20261202010146_release-audit-the-release-train-and-cons` — Release audit: The release-train and console behaviour of the engine changed without a task tha (main, done)
 - `20261202055601_release-audit-launching-the-installed-te` — Release audit: Launching the installed terminal client in a repository must, in one continuous (code, done)
 - `20261202071007_release-audit-the-owner-cannot-see-a-sho` — Release audit: The owner cannot see a short recorded observation of a fresh installed client in (code, done)
-- `20261202104018_release-audit-on-an-engine-at-the-declar` — Release audit: On an engine at the declared minimum the session starts with no compatibility no (code, pending)
-- `20261202104018_release-audit-the-owner-cannot-confirm-t` — Release audit: The owner cannot confirm that installing the released client yields a stable, ru (code, pending)
-- `20261202104018_release-audit-the-owner-launching-the-in` — Release audit: The owner launching the installed client in a repository is not shown a delivery (code, pending)
+- `20261202104018_release-audit-on-an-engine-at-the-declar` — Release audit: On an engine at the declared minimum the session starts with no compatibility no (code, done)
+- `20261202104018_release-audit-the-owner-cannot-confirm-t` — Release audit: The owner cannot confirm that installing the released client yields a stable, ru (code, done)
+- `20261202104018_release-audit-the-owner-launching-the-in` — Release audit: The owner launching the installed client in a repository is not shown a delivery (code, done)
 
 ## Audit
 
-- Rounds: 8
-- Verdict: fail
+- Rounds: 9
+- Verdict: pass
 - Report: `docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md`

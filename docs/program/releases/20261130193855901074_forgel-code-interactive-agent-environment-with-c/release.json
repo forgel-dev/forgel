@@ -6,7 +6,7 @@
   "release_class": "minor",
   "plan_id": "20261201121303_forgel-code-interactive-agent-environmen",
   "created_at": "2026-12-01T12:30:13+00:00",
-  "status": "failed",
+  "status": "partial",
   "tasks": [
     "20261201185255_release-audit-the-owner-must-be-able-to-",
     "20261201204857_release-audit-the-owner-cannot-rely-on-t",
@@ -36,12 +36,12 @@
       "base_source": "changelog 0.1.0",
       "preset": "python",
       "planned_version": "0.2.0",
-      "version": "",
-      "status": "pending",
+      "version": "0.2.0",
+      "status": "failed",
       "tag": "",
       "sha": "",
       "release": "",
-      "detail": ""
+      "detail": "uncommitted changes: docs/program/agent/20261202104018_release-audit-the-owner-cannot-confirm-t.md, docs/program/agent/20261202104018_release-audit-the-owner-cannot-confirm-t.review.md, docs/program/agent/20261202104018_release-audit-the-owner-launching-the-in.md, docs/program/agent/20261202104018_release-audit-the-owner-launching-the-in.review.md, docs/program/tasks/20261202104018_release-audit-on-an-engine-at-the-declar.json, docs/program/tasks/20261202104018_release-audit-the-owner-cannot-confirm-t.json, docs/program/tasks/20261202104018_release-audit-the-owner-launching-the-in.json, tests/e2e/run_control_e2e.py, tests/test_engine_version.py, tests/test_prerelease.py"
     },
     "code": {
       "base_sha": "f31a883b2171b2ed51c99eef1e532ec16948b725",
@@ -49,18 +49,20 @@
       "base_source": "changelog 0.1.0",
       "preset": "python",
       "planned_version": "0.4.0",
-      "version": "",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": ""
+      "version": "0.4.0",
+      "status": "released",
+      "tag": "v0.4.0",
+      "sha": "d51b34a92a571147e704d6982261c9ad8c3b2bb0",
+      "release": "https://github.com/forgel-dev/code/releases/tag/v0.4.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
     }
   },
   "audit": {
     "rounds": 9,
     "verdict": "pass",
-    "summary": "The delivered change set implements the owner's interactive Forgel Code milestone: a real keyboard-driven session (editor, separate regions, streaming answer, queue and interrupt), Markdown rendering, ordered action display, per-file diff proposals decided in-session, persisted conversation continued after restart, engine failure handling that keeps the session open, engine-side live streaming and proposal contracts, and installation/version pairing. Every material owner requirement is delivered by reviewed tasks (the done tasks 54-60 and 63, 65, 68, 69, 71-73), each with a passing QA gate and an independent review pass; the previously supplied coverage table was stale because it attributed the work to tasks 0-6, which are all cancelled with no files, acceptance or review, so it has been replaced with the tasks that actually delivered each capability and their evidence. The engine changes stay behind compatibility-preserving paths, the client remains a thin UI over the `forgel` surface (no model access, no engine internals), and the installer now takes the released source so an installed copy reports its declared version. No blocking defect, data-loss or contract regression was found; the internal alpha 0.4.0 in the client is the expected pre-publication state and the observation record is a historical snapshot to be normalized by the release finalizer.",
+    "summary": "The delivered change set implements the owner's interactive Forgel Code milestone: a real keyboard-driven session (editor, separate regions, streaming answer, queue and interrupt), Markdown rendering, ordered action display, per-file diff proposals decided in-session, persisted conversation continued after restart, engine failure handling that keeps the session open, engine-side live streaming and proposal contracts, and installation/version pairing. Every material owner requirement is delivered by reviewed tasks (the done tasks 54-60 and 63, 65, 68, 69, 71-73), each with a passing QA gate and an independent review pass; the previously supplied coverage table was stale because it attributed the work to tasks 0-6, which are all cancelled with no files, acceptance or review, so it has been replaced with the tasks that actually delivered each capability and their evidence. The engine changes stay behind compatibility-preserving paths, the client remains a thin UI over the `forgel` surface (no model access, no engine internals), and the installer now takes the released source so an installed copy reports its declared version. No blocking defect, data-loss or contract regression was found; the internal alpha 0.4.0-alpha.3 in the client is the expected pre-publication state and the observation record is a historical snapshot to be normalized by the release finalizer.",
     "report": "docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md",
     "task_ids": [
       "20261130195813_confirm-a-file-change-inside-the-request",
@@ -412,7 +414,7 @@
     ]
   },
   "control_push": {},
-  "finalized_at": "",
+  "finalized_at": "2026-12-02T16:56:25+00:00",
   "detail": "version finalization failed: git add -- .venv/lib/python3.14/site-packages/pip/_vendor/packaging/markers.py .venv/lib/python3.14/site-packages/pip/_vendor/packaging/specifiers.py .venv/lib/python3.14/site-packages/pip/_vendor/packaging/version.py docs/program/agent/20261202104018_release-audit-the-owner-cannot-confirm-t.md docs/program/agent/20261202104018_release-audit-the-owner-cannot-confirm-t.review.md docs/program/agent/20261202104018_release-audit-the-owner-launching-the-in.md docs/program/agent/20261202104018_release-audit-the-owner-launching-the-in.review.md docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/release.json docs/program/tasks/20261202104018_release-audit-on-an-engine-at-the-declar.json docs/program/tasks/20261202104018_release-audit-the-owner-cannot-confirm-t.json docs/program/tasks/20261202104018_release-audit-the-owner-launching-the-in.json tests/e2e/run_control_e2e.py tests/test_engine_version.py tests/test_prerelease.py failed: Следующие пути игнорируются одним из ваших файлов .gitignore:\n.venv\nподсказка: Use -f if you really want to add them.\nподсказка: Turn this message off by running\nподсказка: \"git config advice.addIgnoredFile false\"",
   "superseded_tasks": [
     "20261201103656_report-a-session-request-s-work-as-it-ha",
@@ -440,6 +442,7 @@
     "20261130222642_show-the-agent-s-actions-and-tool-calls-",
     "20261130222642_stream-one-interactive-session-from-the-"
   ],
-  "next_at": "2026-12-02T16:56:06+00:00",
-  "error_retries": 0
+  "next_at": "2026-12-02T16:57:25+00:00",
+  "error_retries": 0,
+  "versions_finalized": true
 }

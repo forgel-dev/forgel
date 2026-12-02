@@ -23,7 +23,7 @@
 - Only the wheel file name is normalized to its PEP 440 canonical spelling; the declared version itself, the distribution metadata and the report stay exactly as declared, because the acceptance requires the installed copy to report the declared intermediate version verbatim and pip refuses a non-canonical wheel file name.
 - The documented install and update command points at the repository's installer on its default branch, which installs the newest published release source; no client version appears in the documentation, so the documented path cannot go stale, and the client installed is always a published release.
 - An explicitly chosen `FORGEL_CODE_TAG` still installs that published tag instead of the newest release; it stays an input for scripts and is documented without naming a version.
-- No client 0.4.0 release exists yet, so the observation record covers an installation from this release's own source, reporting 0.4.0-alpha.1, and says so rather than claiming a published-release install.
+- No client 0.4.0 release exists yet, so the observation record covers an installation from this release's own source, reporting 0.4.0, and says so rather than claiming a published-release install.
 
 ## Test Removals
 
@@ -246,14 +246,14 @@ The owner installs the client once, opens a new terminal, and starts it from any
 
 ## Summary
 
-Fixed the release-audit gap: an installed Forgel Code copy could not be installed at all from this release's source (its declared version `0.4.0-alpha.1` was packaged as a wheel whose file name pip rejects), the installer carried its own stale client version (`v0.3.0`) and so installed an older release when run without a checkout, an upgrade left the earlier version's installation record beside the new one, the installer leaked its engine temporary directory, and the documentation pinned a stale release version while restating the engine floor.
+Fixed the release-audit gap: an installed Forgel Code copy could not be installed at all from this release's source (its declared version `0.4.0` was packaged as a wheel whose file name pip rejects), the installer carried its own stale client version (`v0.3.0`) and so installed an older release when run without a checkout, an upgrade left the earlier version's installation record beside the new one, the installer leaked its engine temporary directory, and the documentation pinned a stale release version while restating the engine floor.
 
 Changes:
 - `_build_backend.py`: the wheel file name now carries the PEP 440 canonical spelling of the declared version (derived, never restated), so an intermediate declared version installs; the distribution metadata, its installation record and the client report keep the declared version verbatim.
 - `install.sh`: no client version literal remains — `FORGEL_CODE_TAG` defaults to empty, and without a checkout or a chosen tag the run reads the release the repository publishes (`/releases/latest`) and installs that released source; a previous copy in the prefix is removed before installing (one package, one installation record, one script set); the engine temporary directory is released on every exit path, not only when the bounded shell check had not already cleaned up; header, variable documentation and help text updated.
 - `forgel_code/compat.py`: the install/upgrade instruction names no version (stable installer URL); the now unused version import is gone.
 - `README.md`: one install/update path that names no version and states that the newest published release is installed; removed the source-only installation step, the second (source-pinned) Windows path, the stale pinned-version test command, and every restatement of the engine floor.
-- `releases/0.4.0/observation.md`: records only the observed installed-copy version identity (`0.4.0-alpha.1`, this release's internal version) and marks every interactive behaviour, and the pairing with an engine able to answer, as not observed; the earlier `0.3.0` observation is explicitly not carried over.
+- `releases/0.4.0/observation.md`: records only the observed installed-copy version identity (`0.4.0`, this release's internal version) and marks every interactive behaviour, and the pairing with an engine able to answer, as not observed; the earlier `0.3.0` observation is explicitly not carried over.
 - `tests/test_release_audit_installed.py`: added scenarios for an intermediate declared version reported exactly, a declaration-only change moving the reported version, installing over an earlier copy, installing twice (same report, one installation record, one launcher, one PATH block, no temporary traces), installing with no checkout from the release a served repository names, an engine at the floor that refuses free-form requests (session opens, names the capability and its remedy, input stays usable), and the installed copy behaving identically with its sources removed.
 
 Testing: `python3 -m unittest discover -s tests` — 603 tests pass (was 596, with the uninstallable version failing 100 of them before the fix).

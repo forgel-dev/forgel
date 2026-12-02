@@ -502,8 +502,8 @@
       "report": "docs/program/agent/20261202104018_release-audit-on-an-engine-at-the-declar.review.md"
     },
     "prerelease": {
-      "version": "0.4.0-alpha.1",
-      "tag": "v0.4.0-alpha.1",
+      "version": "0.4.0",
+      "tag": "v0.4.0",
       "files": [
         "forgel_code/__init__.py"
       ],
