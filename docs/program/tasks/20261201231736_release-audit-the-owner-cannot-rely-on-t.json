@@ -79,12 +79,12 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-01T23:17:36+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-02T00:40:59+00:00",
+  "finished_at": "2026-12-02T00:54:14+00:00",
   "result": {
-    "summary": "specification blocked: external dependencies have no reliable documentation or source and cannot be stubbed: Ordinary desktop terminal emulators",
+    "summary": "Implemented the rewritten specification's remaining work package: the project's own verification of the whole interactive session no longer depends on a terminal, and it now carries the session from a caller that is not a terminal.\n\nWhat changed:\n- `tests/e2e/run_session_e2e.py`: the session gate now runs the real live session command as an ordinary program's child over pipes (`subprocess.PIPE`, `start_new_session=True`) instead of attaching it to a pseudo-terminal. The driver writes the documented line-JSON contract to the child's input and reads its ordered events from its output; no terminal, window or interactive console is present on either side, and the child has no controlling terminal. A new `Engine.terminal_free()` observation backs a renamed first check (\"a fresh session runs for a caller that is not a terminal\"): the session's channels are pipes, not terminals, and the session process leads its own session. All previously asserted outcomes were kept unchanged — an answer in more than one live piece before its end, a message accepted and run during a running request, interruption keeping its delivered part, a many-thousand-character multi-line request arriving whole, actions once each in order with target and failure reason, per-file changes shown with added/removed lines and nothing written before the decision, separate confirm/reject with their recorded outcomes, an undecided change re-offered after a restart with a held message run after it, the earlier conversation continuing in context, and failure keeping the session open.\n- `docs/engine-behaviour.md`, `docs/engine-behaviour-audit.md`: the delivered-observation text and audit section 6, method and result now state the terminal-free caller over pipes and restate S1 as \"a fresh session for a caller that is not a terminal\"; no stale claim that the evidence came from a terminal device remains.\n- `tests/e2e/README.md`, `environment.yaml`: the session gate description and the environment contract comment describe the terminal-free, pipe-driven caller.\n\nWhy: the previous verification proved the behaviour only through an external, unbounded pseudo-terminal, so the release could not be closed on it. The engine's model, sandbox and session logic are untouched; the session already worked over pipes, and the gate now proves it.\n\nEvidence:\n- `env PYTHONPATH=src python3 tests/e2e/run_session_e2e.py` — green, 35 named checks, run three times with identical results; the first check reports the pipes, no terminal on either side and no controlling terminal for the session, and the last reports that no session process is left behind.\n- Repository gate `python3 -m unittest discover -s tests` — 976 tests, OK (includes `tests/test_e2e.py`, which runs every declared e2e command and asserts the session gate's green marker).\n- The terminal-free observation discriminates: an `os.isatty` probe printed True for a pseudo-terminal device and False for a pipe, so attaching the session to a terminal again would make the check red.\n\nNo test was deleted, skipped or weakened, and no automated check reads documentation.",
     "spec_rework_count": 1,
     "feedback": [
       "The specification was rewritten after an invalid check: The requirement depends on an ordinary desktop terminal emulator, an external environment with no reliable documentation or source that cannot be stubbed, so the work cannot be specified, produced or verified. Restate it as the observable outcome the owner must get from the delivered client: the answer streams in while the owner watches, the owner can type and send while the agent works, file changes are shown and can be decided, and the conversation continues after a restart. The project's own verification must demonstrate that outcome and fail when any part is missing, and the requirement must not depend on an unspecified external terminal emulator.",
@@ -94,6 +94,297 @@
       "kind": "external",
       "message": "The requirement depends on an ordinary desktop terminal emulator, an external environment with no reliable documentation or source that cannot be stubbed, so the work cannot be specified, produced or verified. Restate it as the observable outcome the owner must get from the delivered client: the answer streams in while the owner watches, the owner can type and send while the agent works, file changes are shown and can be decided, and the conversation continues after a restart. The project's own verification must demonstrate that outcome and fail when any part is missing, and the requirement must not depend on an unspecified external terminal emulator.",
       "retryable": false
-    }
+    },
+    "files_changed": [
+      "docs/engine-behaviour-audit.md",
+      "docs/engine-behaviour.md",
+      "environment.yaml",
+      "tests/e2e/README.md",
+      "tests/e2e/run_session_e2e.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-25"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "4d12260"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "3163474"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "pty",
+          "--include=*.py",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "terminal",
+          "docs/engine-behaviour.md",
+          "docs/engine-behaviour-audit.md",
+          "tests/e2e/README.md",
+          "environment.yaml",
+          "README.md",
+          "PLAN.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "terminal",
+          "docs/engine-behaviour.md",
+          "docs/engine-behaviour-audit.md",
+          "tests/e2e/README.md",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "forgel live",
+          "docs",
+          "README.md",
+          "PLAN.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "live",
+          "docs",
+          "--include=*.md",
+          "--exclude-dir=program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "907c9d1"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "7f48788"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "5d17204"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,pty; m,s=pty.openpty(); print('pty isatty:', os.isatty(s)); print('pipe isatty:', os.isatty(os.pipe()[0])); os.close(m); os.close(s)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "openpty",
+          "src",
+          "tests",
+          "docs",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "fresh session on an actual terminal",
+          "tests",
+          "src",
+          "docs/engine-behaviour.md",
+          "docs/engine-behaviour-audit.md",
+          "tests/e2e/README.md",
+          "environment.yaml"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "[agent] 20261202005034_inspect-and-finish: context handoff to session 2 (~8257/3072 tokens)\n[agent] 20261202005040_record-the-handoff: context handoff to session 2 (~4504/3072 tokens)\n[agent] 20261202005040_record-the-handoff: context handoff to session 3 (~8779/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10473 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The rewritten specification is the contract: the separate client's screen, keyboard and packaging stay in its own project, so the caller that is not a terminal is a plain program driving the engine's live session interface.",
+      "Reworking the session gate from a pseudo-terminal to ordinary pipes is the terminal-free observation the specification asks for; the session behaviour and every existing assertion were kept, so no acceptance criterion lost coverage."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 58,
+      "estimated_input_tokens": 4291604,
+      "provider_input_tokens": 5035940,
+      "provider_output_tokens": 25959,
+      "cache_hit_tokens": 4937856,
+      "cache_miss_tokens": 98084,
+      "estimated_tokens": 102493,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "4d1226068bbec0021ab2bcaffda65a19481033a2",
+      "head": "23e6bc211f2b0a296f43309ec766058df85a930c",
+      "commit": "23e6bc211f2b0a296f43309ec766058df85a930c",
+      "commits": [
+        "23e6bc211f2b0a296f43309ec766058df85a930c"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261201231736_release-audit-the-owner-cannot-rely-on-t.md"
   }
 }
