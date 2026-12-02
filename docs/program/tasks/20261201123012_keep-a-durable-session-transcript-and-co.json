@@ -71,14 +71,14 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-01T12:30:12+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-01T23:40:07+00:00",
+  "finished_at": "2026-12-02T00:10:32+00:00",
   "result": {
     "resume_count": 1,
     "resumed_at": "2026-12-01T18:01:43+00:00",
-    "summary": "The interactive client now keeps its conversation per working place and continues it in the same context.\n\nImplementation:\n- `forgel_code/transcript.py` (new) keeps the dialogue on the owner's machine, one whole JSONL line per completed turn, in the client's own session directory under a name derived from the working place. It reads the turns back on start, never writes a turn twice (a cursor), writes each turn with a flush and fsync so an abrupt end leaves every completed exchange, and cuts a half-written last turn before appending so a torn tail cannot hide later turns. What it keeps is the text the session showed, which is already masked.\n- `forgel_code/interactive.py` restores the kept turns when the session is constructed (so starting in a working place shows the earlier dialogue automatically), keeps each turn as it completes (owner message, finished answer, and the session's own notices), and sends the owner's message followed by the earlier turns of that conversation in order, with an interrupted reply still marked as interrupted. The message reaches the engine first and unaltered; the turns follow it. A conversation that cannot be written still shows and still takes the next message.\n- Rendering, speaker distinction and scrollback needed no change: restored turns are the same blocks the live session draws, so a restored reply is formatted with the same markup renderer and the whole history stays scrollable.\n\nTests: `tests/test_conversation.py` (new, 14 tests) covers restore in order and once, automatic restore on start, a cut-short last turn surviving an abrupt end and the conversation continuing after it, no duplicated turns, the earlier dialogue reaching the agent in order, a faithful non-Latin/newline/5000+ character message restored and carried, another working place never taking part, no secret in the kept file, an interrupted reply kept and marked live and after a restart and still carried in the next request, restored marked-up appearance equal to the live rendering, speaker distinction, an answer that arrived in pieces restored whole, and full-length scrollback. Four existing tests that asserted a later message is the *whole* request now assert the message reaches the engine unaltered as the start of the request and that the earlier turns follow it, which is the new contract. `README.md` no longer says the session keeps no transcript and describes the kept, restored and continued conversation; `CHANGELOG.md` records it under Unreleased.\n\nRepository gate: `python3 -m unittest discover -s tests` — 568 tests, OK.",
+    "summary": "The interactive client keeps its conversation per working place and continues it in the same context; this attempt fixes the two defects the reviewer found in the continuation.\n\nContinuation context. `context_lines`/`context_item` in `forgel_code/interactive.py` no longer reduce an earlier turn to its plain text: an earlier agent turn is now carried as everything it held — the text the agent gave, each action it took (name, target, outcome, reason), and each change it proposed with the owner's decision on it. A decision is now kept with the proposal it was taken on (`mark_decision` records `accept`, `reject` or `undecided` on the proposal entry in `decide`, `cancel_proposal` and `proposal_failure`), so it survives in the kept conversation and reaches the agent with the next message after a restart instead of living only in a session notice. The session's own wording is not carried back (it is the client speaking, not a turn the agent gave), and a reply cut short is still stated as interrupted.\n\nRequest size. `request_text` no longer concatenates an unbounded accumulated transcript into one engine argument. The owner's message always travels first and whole; the earlier turns nearest it are carried within a fixed UTF-8 budget that every platform accepts for one process argument, and the number of turns left out is stated in the request. A conversation of any length therefore keeps taking the next message instead of becoming a request the operating system refuses. `README.md` and `CHANGELOG.md` state this behaviour.\n\nTests. `tests/test_conversation.py` gains three continuity cases: actions and a proposal decision of an earlier turn reach the agent in order with the new message; a 400-exchange conversation (well over the budget) still produces one sendable request that starts with the whole message, carries the turns nearest it and states how many were left out; a large message travels whole. `tests/test_proposal.py` gains a live case: accepting a proposal keeps `accept` with that proposal, and the restored conversation's next request carries the change and its decision. The repository gate (`python3 -m unittest discover -s tests`, 585 tests) passes.",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -401,27 +401,232 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "transcript\\|request_text\\|context_lines\\|earlier\\|keep(",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ACTION\\|PROPOSAL\\|TEXT\\|NOTICE\\|class Item\\|class Block\\|class Composition\\|def add\\|def live\\|def finish",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "text-file\\|text_file\\|--file\\|stdin",
+          "--include=*.py",
+          "--include=*.md",
+          "--include=*.sh",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "say",
+          "tests/stub_engine.py",
+          "tests/stream_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\\bsay\\b",
+          "README.md",
+          "CHANGELOG.md",
+          "docs/engine-contract.md",
+          "releases/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"session\"\\|'session'\\|session_command\\|build(\"session",
+          "--include=*.py",
+          "forgel_code/",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "history",
+          "forgel_code/",
+          "docs/",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "conversation\\|Conversation\\|restore\\|Restore",
+          "README.md",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "decision\\|decided\\|accepted\\|rejected\\|proposal",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_\\|def accept\\|def decide\\|await_answer\\|proposal",
+          "tests/test_proposal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "tests.test_proposal",
+          "tests.test_idle_refresh",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "tests.test_proposal",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "NOTICE",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "tests.test_proposal",
+          "tests.test_actions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 568 tests in 362.681s\n\nOK\n",
+    "test_output": ".........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 585 tests in 367.988s\n\nOK\n",
     "assumptions": [
-      "The engine publishes no separate conversation input, so the earlier turns travel inside the existing free-form request: the owner's message comes first and unaltered, the earlier turns of that working place follow in order. The engine contract is unchanged.",
-      "The kept conversation holds the text the session showed, which is already masked, so the existing expectations about key material are not relaxed; the current message still reaches the engine exactly as the owner submitted it.",
-      "One conversation is kept per working place, in the client's own session directory, and it is always the one that is restored and continued: no picker, naming, search or pruning.",
-      "A reply that never finished when the client ended abruptly is not a completed exchange and is not restored; the owner message it answered stays, and the conversation continues from there."
+      "An earlier turn reaches the agent as the agent's own side of the conversation — its text, its actions and its proposed changes with the decision taken on each; the session's own notices are the client speaking and are not carried back, while an interrupted reply is explicitly stated as interrupted.",
+      "One request is kept within a size that every platform accepts for a single process argument; the owner's message always travels first and unaltered, and when a conversation is longer than one request can hold the turns nearest the message are carried and the number left out is stated in the request and in the documentation."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 64,
-      "estimated_input_tokens": 4954724,
-      "provider_input_tokens": 6868420,
-      "provider_output_tokens": 62374,
-      "cache_hit_tokens": 6781568,
-      "cache_miss_tokens": 86852,
-      "estimated_tokens": 106592,
+      "model_calls": 107,
+      "estimated_input_tokens": 7162870,
+      "provider_input_tokens": 9899537,
+      "provider_output_tokens": 97486,
+      "cache_hit_tokens": 9751680,
+      "cache_miss_tokens": 147857,
+      "estimated_tokens": 72858,
       "state": ""
     },
     "test_removals": [
@@ -434,11 +639,12 @@
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "5576f92950e2eb6543f9fd75c38fdebf85591b58",
-      "head": "81df6f4266c0cbcfa6831c197011d578d57f0c64",
-      "commit": "81df6f4266c0cbcfa6831c197011d578d57f0c64",
+      "base": "00978e30bfbc6ae1a0ebe88439ad09f46ff9046e",
+      "head": "c327249c0e549bd897743b9d0628b98bf5f4043a",
+      "commit": "c327249c0e549bd897743b9d0628b98bf5f4043a",
       "commits": [
-        "81df6f4266c0cbcfa6831c197011d578d57f0c64"
+        "81df6f4266c0cbcfa6831c197011d578d57f0c64",
+        "c327249c0e549bd897743b9d0628b98bf5f4043a"
       ]
     },
     "report": "docs/program/agent/20261201123012_keep-a-durable-session-transcript-and-co.md",
@@ -677,6 +883,7 @@
       "Evidence: `context_lines` filters `item.kind == TEXT`; `transcript.py` `_record` stores all item kinds, including action and proposal entries, but they are never serialized back into the next request. `request_text` joins every earlier block and the client engine calls are recorded as `say --text` in `tests/test_conversation.py` and `tests/test_localization.py`. The continuity test checks only `you:` and `agent:` text, while the owner requires no practical request-length limit and continued context including actions and change decisions."
     ],
     "attempts": 0,
-    "rework_count": 1
+    "rework_count": 1,
+    "failure": {}
   }
 }
