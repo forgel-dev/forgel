@@ -3,8 +3,8 @@
 - Task: `20261202010146_release-audit-the-release-train-and-cons`
 - Status: `done`
 - Repository: `main`
-- Steps: 125
-- Finished: 2026-12-02T05:46:34+00:00
+- Steps: 240
+- Finished: 2026-12-02T11:17:48+00:00
 
 ## Requirements
 
@@ -20,10 +20,11 @@
 
 ## Assumptions
 
-- The interactive console session of the specification is read as the engine's own interactive local session — the session the engine serves and its documented command — together with the console report of a release outcome, which is the engine behaviour the audit found unspecified; the separate client's screen, keyboard handling and rendering stay out of scope, as the specification's assumptions and non-goals state.
-- No console capability the change set does not already contain was added (non-goal): the region separation, unlimited multiline and pasted input, ordered action reporting, failure survival and script-surface coexistence are stated and checked against what the engine already does, and only the release publication path was corrected.
-- A verdict of `fail` with no critical or major finding still publishes, as the recorded release policy requires; only an absent, unfinished or other-change-set verdict and a blocking finding refuse publication.
-- R11, R12, D1 and D2 are the review's own obligation: this change supplies the stated requirement areas and the named checks so the review can record a pass or fail verdict per requirement and state whether any behaviour is uncovered; no review verdict is written here.
+- The console in scope is the engine's own interactive local console the reviewer's evidence names, not the separate client application.
+- The console takes one message at a time, so keys pressed while it works are not taken as the next message; this is stated as behaviour rather than changed, because the console never reads input while it works.
+- The shared routing used by the machine-readable surface and the live session keeps its failure wording, so a script's non-interactive result is unchanged by the console correction.
+- The release policy and version assignment already recorded in the project remain the authority, and no version or release is assigned, promised or published by this task.
+- Documentation is judged by review only; no automated check reads a documentation file.
 
 ## Test Removals
 
@@ -34,11 +35,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 125
-- Estimated input tokens (all calls): 15923647
-- Provider input/output tokens: 20625990 / 76462
-- Provider cache hit/miss tokens: 20451968 / 174022
-- Estimated prompt at the end: 180281 tokens
+- Model calls: 240
+- Estimated input tokens (all calls): 25253157
+- Provider input/output tokens: 34044178 / 147319
+- Provider cache hit/miss tokens: 33758976 / 285202
+- Estimated prompt at the end: 119981 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261202010146_release-audit-the-release-train-and-cons.md`)
@@ -230,27 +231,25 @@ The owner opens an interactive console session and sees the dialog history, the 
 
 ## Summary
 
-Attributed the engine's release-advancement and console behaviour to this task by stating it, checking it and correcting the one behaviour that contradicted the requirements.
+Continued the audit task from the previous attempt and closed its remaining failure: the engine's console module changed in the release range without a task naming, verifying or reviewing that console behaviour. The release-advancement work of the previous attempt (audit-before-publication, immutability of a published version, release outcome checked against the record) is kept unchanged; this attempt attributes and covers the console.
 
-Product correction (release advancement):
-- `src/forgel/release_train.py`: publication now refuses a change set it has no completed audit verdict for. `finalize_release` computes the reason a change set may not be published and raises before anything is written, so every publication path (the train and the documented release operation) names the missing audit: no verdict, an audit that never completed (`error`/`skipped`), a verdict recorded for another change set (tasks or their revisions differ), or a critical/major finding that sends the change set back to work.
-- `src/forgel/release_train.py`: a version that is already published is refused for a later change before the changelog entry and release record are written, so a published version's number and content stay exactly as published.
+Product correction (console session):
+- `src/forgel/console.py`: a message now reaches the engine exactly as it was entered. Only the command word is recognised from the trimmed form, the entered text is what the work receives, and a continued entry keeps every character of every line instead of losing the spacing before its continuation mark.
+- `src/forgel/console.py`: a request whose answer cannot be obtained (engine unreachable, refused, timed out, or an unreadable answer) now ends with the cause and the next step, with the session open, instead of printing the cause and returning to the prompt without telling the person what to do. The shared routing, the machine-readable surface and the separate live session keep their behaviour, so scripts are unaffected.
 
-Verification added (repository gate `python3 -m unittest discover -s tests`, 990 tests, OK):
-- `tests/test_release_train.py`: refusal without a verdict, refusal of an unfinished audit, refusal of a verdict for another change set (including a reworked task), refusal when a blocking finding stands, refusal through the documented runtime publication operation, refusal to reuse an already published version (published tag, changelog and release record unchanged, worktree clean), and the reported release outcome matching the assigned version, the recorded publication state and the tag actually created.
-- `tests/test_live.py`: the dialogue already held stays readable and the input line takes a new message while an answer is being written, with the running answer neither replaced nor reordered; a pasted block of more than 8 000 characters over many lines arrives whole and unaltered, also through the documented session command; three actions of one answer are reported in the order they happened, each with target, result and state, including a failed one; each of the four failure kinds (unreachable, refused, timed out, unreadable) ends its request with the cause and the next step and leaves the session answering the next message; and, with a session held mid-answer, the documented non-interactive commands return exactly the same outcome and content as with no session open, complete instead of waiting, queue work normally, and leave the session's own dialogue and answers untouched.
+Verification added (repository gate `python3 -m unittest discover -s tests`, 996 tests, OK):
+- `tests/test_console.py`: a continued entry keeps every character; the entered text reaches the work unaltered including outer spacing; a pasted block of more than seven thousand characters arrives whole; each of the four failure kinds leaves the console open with the cause and the next step and the next message answered; the work steps are reported in the order they happened, each as its own line with its target and state; and a script's documented non-interactive commands return the same outcome and content while a console session stands open at its prompt, and complete on their own. The check restores the process environment so the session does not leak state into later checks.
 
-Documentation (review-only, no test reads it):
-- `docs/engine-behaviour.md`: release area now states the publication refusal, the immutability of a published version's record and the reported version/publication state; the session area now states the separate regions and unlimited multiline and pasted input; a new area 7 states that the parameterized command surface keeps its documented behaviour beside an open session.
-- `docs/engine-behaviour-audit.md`: records the two closed release differences, the session behaviours exercised beside the recorded run, and a new audited area for the script surface, with the evidence named for each. No behaviour of this change set that alters release advancement or console behaviour is left unnamed by the specification's R1–R10.
+Specification and audit (review evidence):
+- `docs/engine-behaviour.md`: section 6 now states the engine's own console session as required behaviour (separate regions and scrollback, input as entered with no length limit, one message at a time, steps in order with target and state, a failure keeping the session open with the cause and the next step), names its observations K1 to K4 and gives its acceptance; the script-surface area now covers the console session too.
+- `docs/engine-behaviour-audit.md`: the console session is in scope, its checks are described, its K1 to K4 observations are recorded with verdicts, the two differences found are recorded as closed, the script-surface rows and the closing statement cover the console, and the audit states that no behaviour of this change set that alters release advancement or console behaviour is left without a requirement and a verdict.
 
 ## Files Changed
 
 - `docs/engine-behaviour-audit.md`
 - `docs/engine-behaviour.md`
-- `src/forgel/release_train.py`
-- `tests/test_live.py`
-- `tests/test_release_train.py`
+- `src/forgel/console.py`
+- `tests/test_console.py`
 
 ## Commands
 
@@ -297,13 +296,65 @@ Documentation (review-only, no test reads it):
 - `["python3", "-m", "unittest", "tests.test_release_train.ReleaseTrainTest.test_publication_without_an_audit_verdict_is_refused", "tests.test_release_train.ReleaseTrainTest.test_an_audit_without_a_completed_verdict_is_refused", "tests.test_release_train.ReleaseTrainTest.test_the_release_operation_refuses_publication_without_an_audit", "tests.test_release_train.ReleaseTrainTest.test_a_blocking_finding_publishes_nothing", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-n", "-i", "console", "CHANGELOG.md"]` → exit 1
+- `["grep", "-n", "def handle", "-A", "40", "src/forgel/chat.py"]` → exit 0
+- `["grep", "-rn", "def append_history", "-A", "45", "src/forgel/agent.py"]` → exit 0
+- `["grep", "-n", "operation_failed\\|console_stopped\\|daemon_error", "src/forgel/locales/en.json"]` → exit 0
+- `["grep", "-n", "def _message", "-A", "45", "src/forgel/chat.py"]` → exit 0
+- `["grep", "-rn", "max_chars\\|MAX_.*LEN\\|too long\\|truncat", "src/forgel/chat.py", "src/forgel/agent.py", "src/forgel/console.py"]` → exit 0
+- `["grep", "-n", "def run_once", "-A", "30", "src/forgel/daemon.py"]` → exit 0
+- `["grep", "-rn", "log(", "src/forgel/daemon.py"]` → exit 0
+- `["grep", "-n", "\"chat_error\"\\|\"chat_agent_error\"\\|\"chat_agent_missing\"\\|\"console_not_configured\"", "src/forgel/locales/en.json"]` → exit 0
+- `["grep", "-n", "failure_default\\|next step\\|retry\\|unreachable\\|timed out\\|could not be read", "src/forgel/locales/en.json"]` → exit 0
+- `["grep", "-rn", "def explain_failure", "-A", "30", "src/forgel/agent.py"]` → exit 0
+- `["grep", "-n", "def _error", "-A", "20", "src/forgel/chat.py"]` → exit 0
+- `["grep", "-rn", "class ScriptedModelClient", "-A", "40", "src/forgel/model.py"]` → exit 0
+- `["grep", "-n", "    def handle(", "-A", "60", "src/forgel/agent.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_console", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_console"]` → exit 0
+- `["grep", "-n", "failed=\\|kind == \\\"error\\\"\\|result.kind", "src/forgel/chat.py"]` → exit 0
+- `["grep", "-n", "handle(\\|failed\\|kind == \\\"error\\\"", "src/forgel/live.py"]` → exit 0
+- `["grep", "-rn", "Model call failed after 3 attempts", "tests", "src/forgel"]` → exit 0
+- `["grep", "-n", "agent.handle\\|agent\\.explain\\|router\\|CommandRouter", "src/forgel/live.py"]` → exit 0
+- `["grep", "-n", "def handle_outcome", "-A", "60", "src/forgel/chat.py"]` → exit 1
+- `["grep", "-rn", "def handle_outcome", "-A", "50", "src/forgel"]` → exit 0
+- `["grep", "-n", "_message_outcome", "-A", "45", "src/forgel/outcome.py"]` → exit 0
+- `["grep", "-n", "def _fail", "-A", "35", "src/forgel/live.py"]` → exit 0
+- `["grep", "-rn", "could not be obtained\\|failure_default\\|Fix the cause\\|answer_failed\\|_fail(", "tests/test_live.py"]` → exit 1
+- `["grep", "-n", "fail", "tests/test_live.py"]` → exit 0
+- `["grep", "-n", "drain=", "src/forgel/chat.py"]` → exit 0
+- `["grep", "-n", "class Reply", "-A", "20", "src/forgel/chat.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_console", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-n", "class ScriptSurfaceTest", "-A", "120", "tests/test_live.py"]` → exit 0
+- `["grep", "-n", "import entry\\|from forgel import entry\\|redirect_stdout\\|import threading", "tests/test_live.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_console.ConsoleTest.test_a_script_gets_the_same_result_while_the_console_is_open", "-v"]` → exit 0
+- `["python3", "-m", "ruff", "check", "src/forgel/console.py", "tests/test_console.py"]` → exit 1
+- `["awk", "length($0)>79 {print FILENAME\": \"NR\": \"length($0)}", "src/forgel/console.py", "tests/test_console.py"]` → exit 0
+- `["awk", "length($0)>79 {print FILENAME\": \"FNR\": \"length($0)}", "src/forgel/console.py", "tests/test_console.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_console", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_telegram.AdoptCommandsTest.test_adopt_selects_and_adds_related_repositories", "tests.test_github_flow.GithubFlowTest.test_merge_without_api_credentials_is_explained", "tests.test_github_flow.GithubFlowTest.test_publish_without_api_credentials_pushes_only", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_github_flow", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_console", "tests.test_github_flow"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_console.ConsoleTest.test_a_script_gets_the_same_result_while_the_console_is_open", "tests.test_github_flow"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_console", "tests.test_github_flow"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-n", "self\\.agent\\.[a-z_]* *=", "src/forgel/chat.py"]` → exit 1
+- `["grep", "-n", "^#\\|^### \\|^#### ", "docs/engine-behaviour.md"]` → exit 0
+- `["grep", "-n", "^#\\|^### \\|^#### ", "docs/engine-behaviour-audit.md"]` → exit 0
+- `["python3", "-m", "py_compile", "src/forgel/console.py", "tests/test_console.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_console", "tests.test_live", "tests.test_release_train"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_console"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-[agent] 20261202054244_inspect-and-finish: context handoff to session 2 (~8260/3072 tokens)
-[agent] 20261202054250_record-the-handoff: context handoff to session 2 (~4507/3072 tokens)
-[agent] 20261202054250_record-the-handoff: context handoff to session 3 (~8782/3072 tokens)
+[agent] 20261202111346_inspect-and-finish: context handoff to session 2 (~8263/3072 tokens)
+[agent] 20261202111352_record-the-handoff: context handoff to session 2 (~4504/3072 tokens)
+[agent] 20261202111352_record-the-handoff: context handoff to session 3 (~8779/3072 tokens)
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -731,14 +782,14 @@ Documentation (review-only, no test reads it):
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-cb769f6d: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-434d9215: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 ..................................................................................error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpw863ydz4/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpz4eabdlp/model-script.json does not exist
 .....error: say needs text: --text "..." or a trailing argument
-..................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 990 tests in 274.695s
+Ran 996 tests in 288.061s
 
 OK
 
@@ -746,161 +797,133 @@ OK
 
 ## Actions
 
-- list_files — Locate the engine source modules for release and console behaviour.
-- search_files: audit @ src/forgel — Find the release audit implementation.
-- read_file: docs/engine-behaviour-audit.md — Check whether prior audit docs exist for these behaviours.
-- read_file: docs/engine-behaviour.md — Read documented engine behaviour.
-- bash: ls -la src/forgel && echo ---- && ls -la tests — See engine modules and test suite layout.
-- list_files — List engine modules.
-- list_files — List test modules.
-- run: ['ls', 'src/forgel', 'tests'] — List engine and test modules with a standard inspection command.
-- run: ['wc', '-l', 'src/forgel/live.py', 'src/forgel/session.py', 'src/forgel/release_train.py', 'src/forgel/release.py', 'src/forgel/console.py', 'src/forgel/cli.py', 'src/forgel/file_changes.py', 'src/forgel/protocol.py'] — Gauge the size of relevant modules.
-- search_files: max_length|maxlen|MAX_.*LEN|truncat|length limit|too long @ src/forgel/live.py — Look for request-length limits in the live session.
-- read_file: src/forgel/live.py — Understand the live session module entry.
-- search_files: def |^class  @ src/forgel/live.py — Outline live session structure.
-- run: ['ls', 'tests/e2e'] — Inspect the e2e gate directory.
-- run: ['ls', 'docs/program/agent'] — Look for artifacts of this task.
-- read_file: docs/program/agent/20261202010146_release-audit-the-owner-has-no-recorded-.md — See the shape of a sibling audit task's deliverable.
-- read_file: docs/program/agent/20261202010146_release-audit-the-owner-has-no-recorded-.review.md — See how a sibling audit task was reviewed.
-- run: ['grep', '-rln', 'scroll', 'src/forgel'] — Find any console region/scroll rendering code.
-- run: ['grep', '-rn', 'class \\|^def ', 'src/forgel/console.py'] — Outline console module.
-- read_file: src/forgel/console.py — Read the console drain loop and input handling.
-- read_file: src/forgel/session.py — Check the session record and any shared state/lock.
-- run: ['bash', '-lc', 'ls docs/program/releases'] — Find release record directories.
-- run: ['ls', 'docs/program/releases'] — Find release record directories.
-- run: ['ls', 'docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c'] — List files in the current running release record.
-- search_files: release-train and console|console behaviour of the engine|without a task @ docs/program/releases — Find the originating audit finding.
-- run: ['grep', '-n', 'console', 'docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md'] — Locate the console finding in the audit report.
-- read_file: docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md — Read the audit findings around the console and release-train change.
-- read_file: docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/release.json — See recorded change set and versions.
-- read_file: docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/coverage.md — See how requirements are covered per release.
-- read_file: src/forgel/console.py — Read console input, spinner, and run loop.
-- run: ['wc', '-l', 'tests/test_console.py', 'tests/test_release_train.py', 'tests/test_live.py'] — Gauge test files named by the audit finding.
-- search_files: def test_ @ tests/test_console.py — List console tests to see covered behaviour.
-- search_files: step|on_step|reporter @ src/forgel/chat.py — Check whether the console's command router reports agent steps.
-- read_file: src/forgel/console.py — Read console report helpers.
-- search_files: def test_ @ tests/test_release_train.py — Inventory release-train tests.
-- search_files: def test_ @ tests/test_live.py — Inventory live session tests.
-- read_file: src/forgel/live.py — Read request run path, answer delivery and failure handling.
-- read_file: src/forgel/live.py — Read step events, finish, failure text and session opening.
-- read_file: src/forgel/live.py — Read session send/decide/next_event/work loop.
-- read_file: src/forgel/live.py — Read answer delivery and failure path.
-- read_file: src/forgel/console.py — Read console release observation and explanation.
-- run: ['grep', '-n', '^def \\|^    def ', 'src/forgel/release_train.py'] — Outline release train functions.
-- read_file: src/forgel/release_train.py — Read the publish path for audit gating and version handling.
-- read_file: src/forgel/release_train.py — Read finalize_release and its audit gate.
-- read_file: src/forgel/release_train.py — Read audit_release entry to see the verdict and skip behaviour.
-- run: ['grep', '-n', 'finalize', 'src/forgel/runtime_ops.py'] — Find the release_finalize runtime operation.
-- search_files: def process_releases @ src/forgel/release_train.py — Locate the train loop entry.
-- read_file: src/forgel/runtime_ops.py — Read release_finalize operation.
-- read_file: src/forgel/release_train.py — Read the release train loop gating publication on the audit.
-- read_file: src/forgel/release_train.py — Continue reading the train gate before publication.
-- read_file: src/forgel/release_train.py — Read the final audit-then-finalize gate.
-- run: ['grep', '-rn', 'finalize_release\\|release_finalize', 'tests', 'src/forgel'] — Find all direct publication entry points and tests.
-- read_file: src/forgel/release_train.py — Read the task revision used to tie an audit to a change set.
-- read_file: src/forgel/release_train.py — Read the dirty-path check used before publication.
-- read_file: src/forgel/release_train.py — Read version derivation rules.
-- run: ['grep', '-n', 'failure_default\\|chat_error_word', 'src/forgel/locales/en.json'] — Check the failure message wording.
-- run: ['grep', '-n', 'live', 'src/forgel/cli.py'] — Find the live command entry.
-- run: ['grep', '-rn', 'live', 'src/forgel/client_cli.py'] — Locate the live session command implementation.
-- run: ['grep', '-rn', 'live', 'src/forgel/entry.py'] — Check the command wiring for live.
-- read_file: src/forgel/client_cli.py — Read the live command input handling for length limits.
-- read_file: tests/test_live.py — Read the live test harness.
-- read_file: tests/test_live.py — Read test helpers for driving a session.
-- read_file: tests/test_live.py — Read step and failure tests.
-- run: ['grep', '-n', 'classify\\|preview\\|_cap\\|truncat\\|max_chars\\|MAX_PROMPT', 'src/forgel/agent.py'] — Check whether the agent truncates the user message before the model request.
-- read_file: src/forgel/agent.py — Check how a user turn reaches the model prompt.
-- read_file: src/forgel/agent.py — Check the classification input truncation.
-- read_file: tests/test_live.py — Read the CLI-level live session tests and helpers.
-- read_file: tests/test_live.py — Read the streaming client and base test fixture.
-- read_file: src/forgel/client_cli.py — Read the non-interactive command surface.
-- run: ['grep', '-n', 'add_parser\\|def main', 'src/forgel/entry.py'] — List CLI commands.
-- read_file: src/forgel/entry.py — Read the entry point and command dispatch.
-- read_file: src/forgel/runtime_ops.py — Read the full release finalize operation.
-- read_file: tests/test_release_train.py — Read release-train test helpers.
-- read_file: tests/test_release_train.py — Read existing publish and immutability tests.
-- read_file: tests/test_live.py — Read the streaming answer tests to mirror their approach.
-- read_file: tests/test_live.py — Read the multiline test and the ordering test.
-- read_file: tests/test_live.py — Read the queued-message ordering test.
-- read_file: tests/test_release_train.py — Read finding-routing tests to reuse their setup.
-- read_file: src/forgel/release_train.py — Read the exact text before the finalize function for a precise edit.
-- edit_file: src/forgel/release_train.py — Refuse publication unless the audit verdict covers this change set, as R1/R2 require.
-- read_file: tests/test_console.py — Check console test imports and helpers.
-- read_file: src/forgel/release_train.py — Re-read the version/tag section for a precise edit.
-- edit_file: src/forgel/release_train.py — Refuse reuse of a published version before touching its changelog and release record.
-- edit_file: tests/test_release_train.py — Import the console fallback used to check the reported release outcome.
-- edit_file: tests/test_release_train.py — Import the publication entry point and the revision helper the gate relies on.
-- edit_file: tests/test_release_train.py — Add helpers for audit records and published tags.
-- read_file: tests/test_release_train.py — Locate the anchor after the non-blocking audit test.
-- edit_file: tests/test_release_train.py — Add the release-advancement acceptance tests for audit gating, immutability and the reported outcome.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_train', '-v'] — Verify the release-train tests including the new gate.
-- edit_file: docs/engine-behaviour.md — State the publication gate, version immutability and reported outcome behaviours and their acceptance.
-- edit_file: docs/engine-behaviour-audit.md — Record the released behaviour and the two closed differences for release advancement.
-- edit_file: docs/engine-behaviour-audit.md — Keep the audit result consistent with the closed differences in area 4.
-- run: ['grep', '-n', 'on_step(', 'src/forgel/agent.py'] — Check how actions and targets are reported.
-- run: ['grep', '-rn', 'on_step', 'src/forgel'] — Find where step reporting happens.
-- read_file: src/forgel/agent.py — Read the step observer wiring.
-- read_file: src/forgel/agent.py — Read the step observer method and its target argument.
-- run: ['grep', '-n', '_step(\\|self._step', 'src/forgel/agent.py'] — Find the action reporting call sites.
-- read_file: src/forgel/agent.py — Read how the action name and target are derived.
-- run: ['grep', '-n', 'def _step_target', '-A', '30', 'src/forgel/agent.py'] — Read the target derivation for actions.
-- edit_file: tests/test_live.py — Add the chronological action-reporting acceptance test.
-- edit_file: tests/test_live.py — Add the four-failure-kinds acceptance test for session survival.
-- read_file: tests/test_live.py — Inspect the inserted failure test region for a structural mistake.
-- edit_file: tests/test_live.py — Restore the following test's definition and drop a pointless assertion.
-- run: ['grep', '-n', 'def append_history', '-A', '40', 'src/forgel/agent.py'] — Check whether a recorded turn is trimmed.
-- run: ['grep', '-n', 'New message:', 'src/forgel/agent.py'] — Find where the current message is placed in the prompt.
-- read_file: src/forgel/agent.py — Check whether the current message is passed whole into the prompt.
-- run: ['grep', '-n', 'def load_history', '-A', '25', 'src/forgel/agent.py'] — Check whether reading history alters the recorded text.
-- edit_file: tests/test_live.py — Add the separate-regions and readable-history acceptance test.
-- edit_file: tests/test_live.py — Add the pasted-block acceptance test for input without a length limit.
-- edit_file: tests/test_live.py — Prove the documented session command accepts a large pasted block without a length limit.
-- run: ['python3', '-m', 'unittest', 'tests.test_live', '-v'] — Run the live session tests including the new acceptance tests.
-- edit_file: docs/engine-behaviour.md — State the separate-regions and unlimited-input behaviours of the session.
-- edit_file: docs/engine-behaviour.md — Add acceptance for the separate-regions and unlimited-input behaviours.
-- edit_file: docs/engine-behaviour-audit.md — Record the session behaviours exercised by the session checks.
-- edit_file: docs/engine-behaviour-audit.md — Keep the audit result consistent with the added session evidence.
-- run: ['grep', '-n', 'add_argument', 'src/forgel/client.py'] — Check the client command options.
-- read_file: src/forgel/client.py — Read the client command names and their project arguments.
-- run: ['grep', '-n', '"task", "add"\\|task add', 'tests/test_client.py'] — Find an existing example of queueing a task through the CLI.
-- run: ['grep', '-rn', 'task", "add\\|"add", "--title', 'tests'] — Find CLI task-add usage in tests.
-- run: ['grep', '-rn', 'task",', 'tests/test_client.py'] — Inspect CLI test invocations.
-- read_file: tests/test_client.py — Read a CLI task invocation example and its helper.
-- read_file: tests/test_client.py — Read the CLI call helper used by client tests.
-- read_file: tests/test_client.py — See the task-add style and other CLI checks.
-- edit_file: tests/test_live.py — Add the script-surface-beside-a-session acceptance tests.
-- edit_file: tests/test_live.py — Prepare to add the task listing import.
-- read_file: tests/test_live.py — Check imports after the edit and add the task import.
-- edit_file: tests/test_live.py — Add the task listing import used by the scripted-queue test.
-- run: ['python3', '-m', 'unittest', 'tests.test_live.ScriptSurfaceTest', '-v'] — Verify the script-surface tests while a session is open.
-- edit_file: tests/test_live.py — Queue a complete task the way the documented command requires.
-- run: ['python3', '-m', 'unittest', 'tests.test_live', '-v'] — Run all live session tests after the script-surface additions.
-- read_file: docs/engine-behaviour.md — Read the document intro to add the new coverage area coherently.
-- edit_file: docs/engine-behaviour.md — State that the document also covers the script surface beside an open session.
-- read_file: docs/engine-behaviour.md — Read the end of section 6 to insert section 7 before the closing note.
-- edit_file: docs/engine-behaviour.md — Add the script-surface behaviour and acceptance as a documented area.
-- read_file: docs/engine-behaviour-audit.md — Read the audit intro and result to add the script-surface area.
-- edit_file: docs/engine-behaviour-audit.md — State that the audit also covers the script surface beside an open session.
-- read_file: docs/engine-behaviour-audit.md — Verify the audit intro edit landed cleanly.
-- read_file: docs/engine-behaviour-audit.md — Read the audit tail to insert the script-surface section and result bullet.
-- edit_file: docs/engine-behaviour-audit.md — Record the script-surface evidence as its own audited area.
-- edit_file: docs/engine-behaviour-audit.md — Prepare to add the script-surface result bullet.
-- read_file: docs/engine-behaviour-audit.md — Find the end of the result list to insert the new bullet.
-- read_file: docs/engine-behaviour-audit.md — Read the last result bullets to add the script-surface one.
-- edit_file: docs/engine-behaviour-audit.md — Add the script-surface result bullet and restore the blank line before the next section.
-- read_file: docs/engine-behaviour-audit.md — Verify the result list and following heading are well formed.
-- edit_file: docs/engine-behaviour-audit.md — State how the script-surface area was exercised in the audit method.
-- run: ['awk', 'length($0)>100 {print FILENAME": "NR": "length($0)}', 'src/forgel/release_train.py', 'tests/test_live.py', 'tests/test_release_train.py'] — Check the project's column limit on the edited Python files.
-- run: ['python3', '-m', 'ruff', 'check', 'src/forgel/release_train.py', 'tests/test_live.py', 'tests/test_release_train.py'] — Lint the edited Python files.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate on the whole change set.
-- read_file: docs/engine-behaviour.md — Review the new section 7 and closing note.
-- read_file: docs/engine-behaviour-audit.md — Review the added session evidence table.
-- run: ['grep', '-n', 'def run_operation', '-A', '20', 'src/forgel/runtime_ops.py'] — Check the runtime operation signature for the refusal test.
-- edit_file: tests/test_release_train.py — Cover the documented runtime publication operation refusing an unaudited change set.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_train.ReleaseTrainTest.test_the_release_operation_refuses_publication_without_an_audit', '-v'] — Verify the runtime operation refusal test.
-- edit_file: docs/engine-behaviour-audit.md — Name the runtime publication operation among the checks behind the gate row.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_train', 'tests.test_live'] — Re-run the two touched test modules after the last additions.
-- read_file: src/forgel/release_train.py — Review the final publication gate implementation.
-- edit_file: src/forgel/release_train.py — Make the refusal name whether the audit never ran or never completed.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_train.ReleaseTrainTest.test_publication_without_an_audit_verdict_is_refused', 'tests.test_release_train.ReleaseTrainTest.test_an_audit_without_a_completed_verdict_is_refused', 'tests.test_release_train.ReleaseTrainTest.test_the_release_operation_refuses_publication_without_an_audit', 'tests.test_release_train.ReleaseTrainTest.test_a_blocking_finding_publishes_nothing', '-v'] — Re-verify the refusal messages after refining them.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate on the final change set.
+- bash: git -C . log --oneline -5 2>/dev/null | head -20; echo ----; git diff --stat HEAD~8 -- src/forgel/console.py 2>/dev/null — Inspect the release range change to console.py before deciding the correction.
+- read_file: src/forgel/console.py
+- read_file: docs/engine-behaviour.md
+- read_file: docs/engine-behaviour-audit.md
+- bash: grep -n -i "console" CHANGELOG.md | head -60 — Find what the changelog records about console changes in the release range.
+- search_files: def test_ @ tests/test_console.py
+- run: ['grep', '-n', '-i', 'console', 'CHANGELOG.md'] — Find what the changelog records about console changes.
+- read_file: tests/test_console.py
+- run: ['grep', '-n', 'def handle', '-A', '40', 'src/forgel/chat.py'] — Check how the console passes free text to the engine.
+- run: ['grep', '-rn', 'def append_history', '-A', '45', 'src/forgel/agent.py'] — Check whether the console's conversation record truncates the entered text.
+- read_file: tests/test_console.py
+- run: ['grep', '-n', 'operation_failed\\|console_stopped\\|daemon_error', 'src/forgel/locales/en.json'] — Check the console's failure messages state what happened and what to do next.
+- run: ['grep', '-n', 'def _message', '-A', '45', 'src/forgel/chat.py'] — Check whether a free-text console message is truncated before the work sees it.
+- run: ['grep', '-rn', 'max_chars\\|MAX_.*LEN\\|too long\\|truncat', 'src/forgel/chat.py', 'src/forgel/agent.py', 'src/forgel/console.py'] — Look for any request-length limit on the console path.
+- run: ['grep', '-n', 'def run_once', '-A', '30', 'src/forgel/daemon.py'] — See what the console prints while the engine works.
+- run: ['grep', '-rn', 'log(', 'src/forgel/daemon.py'] — Check the console's work output lines.
+- run: ['grep', '-n', '"chat_error"\\|"chat_agent_error"\\|"chat_agent_missing"\\|"console_not_configured"', 'src/forgel/locales/en.json'] — Check the console's failure messages state what to do next.
+- run: ['grep', '-n', 'failure_default\\|next step\\|retry\\|unreachable\\|timed out\\|could not be read', 'src/forgel/locales/en.json'] — Find the engine's user-visible failure wording with a next step.
+- run: ['grep', '-rn', 'def explain_failure', '-A', '30', 'src/forgel/agent.py'] — Check how a console model failure is reported to the user.
+- run: ['grep', '-n', 'def _error', '-A', '20', 'src/forgel/chat.py'] — Check whether a console model failure states the next step.
+- run: ['grep', '-rn', 'class ScriptedModelClient', '-A', '40', 'src/forgel/model.py'] — See what a scripted model records so a test can assert the delivered text.
+- run: ['grep', '-n', '    def handle(', '-A', '60', 'src/forgel/agent.py'] — Find where the console's message text is recorded so a test can verify it unaltered.
+- edit_file: src/forgel/console.py — Keep every character of a continued line so multiline input is not altered.
+- read_file: src/forgel/console.py
+- edit_file: src/forgel/console.py — Keep the entered text for delivery while commands stay recognisable.
+- edit_file: src/forgel/console.py — Deliver the entered text to the engine unaltered instead of its trimmed form.
+- edit_file: src/forgel/console.py — The explanation sees the message as the user sent it.
+- edit_file: tests/test_console.py — Import what the new console checks read: the conversation record and a reply.
+- edit_file: tests/test_console.py — Add console checks for multiline, pasted, failure and ordered work output.
+- run: ['python3', '-m', 'unittest', 'tests.test_console', '-v'] — Run the console suite with the new checks.
+- edit_file: tests/test_console.py — Split the check into the continuation rule and the end-to-end unaltered delivery.
+- edit_file: tests/test_console.py — Import the input reader the continuation check exercises.
+- run: ['python3', '-m', 'unittest', 'tests.test_console'] — Confirm the console checks pass.
+- read_file: src/forgel/agent.py
+- run: ['grep', '-n', 'failed=\\|kind == \\"error\\"\\|result.kind', 'src/forgel/chat.py'] — Check that a console model failure reaches the user marked failed with a next step.
+- read_file: src/forgel/chat.py
+- read_file: src/forgel/chat.py
+- run: ['grep', '-n', 'handle(\\|failed\\|kind == \\"error\\"', 'src/forgel/live.py'] — Check whether the live session shares the chat failure path.
+- run: ['grep', '-rn', 'Model call failed after 3 attempts', 'tests', 'src/forgel'] — See who depends on the current failure wording.
+- run: ['grep', '-n', 'agent.handle\\|agent\\.explain\\|router\\|CommandRouter', 'src/forgel/live.py'] — Confirm the live session does not use the chat error reply path.
+- read_file: src/forgel/live.py
+- run: ['grep', '-n', 'def handle_outcome', '-A', '60', 'src/forgel/chat.py'] — See how the live session already reports a failed answer with its next step.
+- run: ['grep', '-rn', 'def handle_outcome', '-A', '50', 'src/forgel'] — Locate the live session's outcome helper.
+- run: ['grep', '-n', '_message_outcome', '-A', '45', 'src/forgel/outcome.py'] — Check the live path's failure wording for a model that answers nothing readable.
+- run: ['grep', '-n', 'def _fail', '-A', '35', 'src/forgel/live.py'] — See whether the live session adds its own next step to a failed answer.
+- read_file: src/forgel/chat.py
+- run: ['grep', '-rn', 'could not be obtained\\|failure_default\\|Fix the cause\\|answer_failed\\|_fail(', 'tests/test_live.py'] — Check what the live tests assert about a failed answer's text.
+- run: ['grep', '-n', 'fail', 'tests/test_live.py'] — Check the live tests' failure assertions.
+- read_file: src/forgel/outcome.py
+- run: ['grep', '-n', 'drain=', 'src/forgel/chat.py'] — Know which routed replies ask the console to drain work.
+- read_file: src/forgel/console.py
+- edit_file: src/forgel/console.py — The console reports a failed answer with its own cause and next step.
+- edit_file: src/forgel/console.py — Observe the agent result of one routed message, as the machine-readable surface does.
+- run: ['grep', '-n', 'class Reply', '-A', '20', 'src/forgel/chat.py'] — Confirm the reply's fields before constructing a failed one.
+- edit_file: src/forgel/console.py — Add the seam the console needs to recognise an answer that could not be obtained.
+- edit_file: src/forgel/console.py — Report a failed answer with its cause and next step instead of continuing without an outcome.
+- read_file: tests/test_console.py
+- edit_file: tests/test_console.py — Let a check drive the console with the model it needs.
+- edit_file: tests/test_console.py — Use the real routing path with a model that refuses, as the console meets it.
+- edit_file: tests/test_console.py — Model the engine being unreachable exactly as the console meets it.
+- edit_file: tests/test_console.py — Model the engine being unreachable exactly as the console meets it.
+- edit_file: tests/test_console.py — Drop the import the reworked check no longer needs.
+- edit_file: tests/test_console.py — Import the model error the refusing client raises.
+- edit_file: tests/test_console.py — Import the model error the refusing client raises.
+- edit_file: tests/test_console.py — Use the agent the helper built for the session under test.
+- run: ['python3', '-m', 'unittest', 'tests.test_console', '-v'] — Check the console suite with the real failing-model path.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository gate after the console correction.
+- run: ['grep', '-n', 'class ScriptSurfaceTest', '-A', '120', 'tests/test_live.py'] — Reuse the script-surface check approach for the console session.
+- run: ['grep', '-n', 'import entry\\|from forgel import entry\\|redirect_stdout\\|import threading', 'tests/test_live.py'] — Reuse the established script-invocation helper shape.
+- edit_file: tests/test_console.py — Import what the script-beside-the-console check needs.
+- read_file: tests/test_console.py
+- edit_file: tests/test_console.py — Prove a script's non-interactive result while a console session is open.
+- run: ['python3', '-m', 'unittest', 'tests.test_console.ConsoleTest.test_a_script_gets_the_same_result_while_the_console_is_open', '-v'] — Run the console/script compatibility check.
+- edit_file: tests/test_console.py — Close the console's own ledger connection when the session ends.
+- run: ['python3', '-m', 'ruff', 'check', 'src/forgel/console.py', 'tests/test_console.py'] — Keep the change consistent with the project's lint.
+- run: ['awk', 'length($0)>79 {print FILENAME": "NR": "length($0)}', 'src/forgel/console.py', 'tests/test_console.py'] — Check the project's line-length convention in the edited files.
+- run: ['awk', 'length($0)>79 {print FILENAME": "FNR": "length($0)}', 'src/forgel/console.py', 'tests/test_console.py'] — Find long lines per file with the correct counter.
+- read_file: src/forgel/console.py
+- edit_file: tests/test_console.py — Keep the new check within the project's line length.
+- read_file: tests/test_live.py
+- read_file: tests/test_console.py
+- edit_file: tests/test_console.py — Cover all four failure kinds the console must survive.
+- edit_file: tests/test_console.py — Let each failure kind carry its own cause.
+- run: ['python3', '-m', 'unittest', 'tests.test_console', '-v'] — Check every console behaviour and the four failure kinds.
+- edit_file: docs/engine-behaviour.md — noop
+- edit_file: docs/engine-behaviour.md — Name the engine's own console session in the document's own scope.
+- edit_file: docs/engine-behaviour.md — State that the console session is covered by the session and script-surface areas.
+- edit_file: docs/engine-behaviour.md — State the console session's behaviour, observation and acceptance in the specification.
+- edit_file: docs/engine-behaviour.md — Include the console session in the script-surface requirement.
+- edit_file: docs/engine-behaviour.md — Make the script-surface acceptance cover the console session too.
+- edit_file: docs/engine-behaviour-audit.md — Name the console session in the audit's own scope.
+- edit_file: docs/engine-behaviour-audit.md — State that the console session is part of the audit's coverage.
+- edit_file: docs/engine-behaviour-audit.md — State how the console session's behaviour was checked.
+- edit_file: docs/engine-behaviour-audit.md — Record the console session's result and the differences closed.
+- read_file: docs/engine-behaviour-audit.md
+- edit_file: docs/engine-behaviour-audit.md — Record the console session's observations and the differences closed.
+- read_file: docs/engine-behaviour-audit.md
+- read_file: docs/engine-behaviour-audit.md
+- edit_file: docs/engine-behaviour-audit.md — Cover the console session in the script-surface rows and the closing statement.
+- edit_file: docs/engine-behaviour.md — Describe the console's answer region as the console actually presents it.
+- edit_file: docs/engine-behaviour.md — State the console's one-message-at-a-time input behaviour as a requirement.
+- edit_file: docs/engine-behaviour.md — Judge the one-message-at-a-time behaviour in the console acceptance.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository gate with the console correction and its checks.
+- run: ['python3', '-m', 'unittest', 'tests.test_telegram.AdoptCommandsTest.test_adopt_selects_and_adds_related_repositories', 'tests.test_github_flow.GithubFlowTest.test_merge_without_api_credentials_is_explained', 'tests.test_github_flow.GithubFlowTest.test_publish_without_api_credentials_pushes_only', '-v'] — Check whether the three failures are unrelated flakes.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Re-run the gate to confirm the earlier failures were environmental flakes.
+- run: ['python3', '-m', 'unittest', 'tests.test_github_flow', '-v'] — Check the GitHub flow module on its own.
+- run: ['python3', '-m', 'unittest', 'tests.test_console', 'tests.test_github_flow'] — Check whether the console checks leak state into the GitHub flow checks.
+- run: ['python3', '-m', 'unittest', 'tests.test_console.ConsoleTest.test_a_script_gets_the_same_result_while_the_console_is_open', 'tests.test_github_flow'] — Bisect which console check leaks into the GitHub flow checks.
+- edit_file: tests/test_console.py — Restore the process environment after the console session and the script run.
+- edit_file: tests/test_console.py — Import os for the environment restore.
+- run: ['python3', '-m', 'unittest', 'tests.test_console', 'tests.test_github_flow'] — Confirm the console checks no longer leak environment into later checks.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository gate after fixing the environment leak.
+- read_file: src/forgel/console.py
+- read_file: src/forgel/console.py
+- read_file: src/forgel/console.py
+- read_file: src/forgel/console.py
+- run: ['grep', '-n', 'self\\.agent\\.[a-z_]* *=', 'src/forgel/chat.py'] — Confirm routing never writes to the agent while it is wrapped.
+- run: ['grep', '-n', '^#\\|^### \\|^#### ', 'docs/engine-behaviour.md'] — Check the document's heading structure after the addition.
+- run: ['grep', '-n', '^#\\|^### \\|^#### ', 'docs/engine-behaviour-audit.md'] — Check the audit's heading structure after the addition.
+- read_file: docs/engine-behaviour.md
+- edit_file: docs/engine-behaviour.md — Name the console's four regions consistently with what it presents.
+- read_file: docs/engine-behaviour-audit.md
+- read_file: docs/engine-behaviour-audit.md
+- edit_file: docs/engine-behaviour-audit.md — Describe the closed console difference precisely.
+- edit_file: docs/engine-behaviour-audit.md — State explicitly that no console behaviour of the change set is left unreviewed.
+- run: ['python3', '-m', 'py_compile', 'src/forgel/console.py', 'tests/test_console.py'] — Check both edited Python files compile.
+- run: ['python3', '-m', 'unittest', 'tests.test_console', 'tests.test_live', 'tests.test_release_train'] — Re-run the suites this task touches.
+- read_file: tests/test_console.py
+- edit_file: tests/test_console.py — Keep the case table compact.
+- run: ['python3', '-m', 'unittest', 'tests.test_console'] — Confirm the console suite still passes after the tidy-up.
