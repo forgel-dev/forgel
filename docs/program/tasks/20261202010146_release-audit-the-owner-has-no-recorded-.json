@@ -1,15 +1,82 @@
 {
   "id": "20261202010146_release-audit-the-owner-has-no-recorded-",
   "title": "Release audit: The owner has no recorded observation that the installed terminal client streams",
-  "spec": "",
+  "spec": "docs/program/specs/20261202010146_release-audit-the-owner-has-no-recorded-.md",
   "summary": "The owner has no recorded observation that the installed terminal client streams an answer on screen while it is being produced, accepts typing and an interrupt during the run, and shows and decides a proposed file change inside the session; a regression in the client screen would ship unnoticed, which is precisely the outcome the owner's acceptance criteria and risk notes forbid.",
   "requirements": [
-    "The owner has no recorded observation that the installed terminal client streams an answer on screen while it is being produced, accepts typing and an interrupt during the run, and shows and decides a proposed file change inside the session; a regression in the client screen would ship unnoticed, which is precisely the outcome the owner's acceptance criteria and risk notes forbid."
+    "Submitting a free-text request produces answer content that becomes readable before the answer is complete, and a consumer can tell unfinished content from the final content.",
+    "An answer that is being produced can be interrupted on request; production stops, the partial answer stays available in the session marked as interrupted, and a further request is then accepted.",
+    "A message sent while an answer is being produced is accepted without loss and handled after that answer completes, in the order the messages were sent.",
+    "Each action the agent performs during an answer becomes observable while the answer is still in progress, in the order it occurred, with the action's target, its result, and whether it is still running, succeeded or failed.",
+    "A file change produced by an action is shown as a diff in which added and removed content are distinguishable, and is not applied until an explicit accept-or-reject decision has been recorded; the decision is visible in the same session and the outcome — applied or not applied — matches that decision.",
+    "The conversation and its context are preserved, so that after the program driving the engine is restarted the earlier exchange is available again and a new message continues that same conversation in that same context.",
+    "When the engine is unavailable, refuses a request, stops responding, or returns an unusable answer, the session stays usable and the failure is reported with what happened and what the owner should do next.",
+    "Automated, non-interactive use keeps its previous outcomes and completes a single request without requiring any interactive display or decision.",
+    "A request whose answer never becomes readable before completion is reported as a failed request, never as one completed block, so the loss of progressive output cannot pass unnoticed.",
+    "The engine's existing non-interactive behaviour, including how a consumer learns which engine it is talking to, remains available and unchanged."
   ],
   "acceptance": [
-    "The required behavior is present: The owner has no recorded observation that the installed terminal client streams an answer on screen while it is being produced, accepts typing and an interrupt during the run, and shows and decides a proposed file change inside the session; a regression in the client screen would ship unnoticed, which is precisely the outcome the owner's acceptance criteria and risk notes forbid."
+    "A consumer driving a real answer reads answer content before that answer completes and reads the final answer afterwards, and can distinguish the two.",
+    "With an answer in progress, an interrupt stops production, the partial answer remains available marked as interrupted, and the next request is served in the same session.",
+    "Two messages sent while an answer is in progress both survive and are handled after that answer, in the order they were sent.",
+    "During an answer, every action becomes observable before the answer completes, in occurrence order, each with its target, its result and its running, succeeded or failed state.",
+    "A proposed file change is shown with added and removed content a reader can tell apart and is identifiable as waiting for a decision.",
+    "No proposed change is applied while it waits for a decision; a rejection leaves the affected files as they were, an acceptance applies exactly the change that was shown, and the decision appears in the same session.",
+    "After the driving program is restarted, the earlier exchange is available and a newly sent message continues the same conversation in the earlier context.",
+    "When the engine is unavailable, refuses, stops responding or returns an unusable answer, the session stays usable and the failure states what happened and the next action.",
+    "Automated, non-interactive use keeps its previous outcomes and completes a single request without asking for any decision, and existing project behaviour is otherwise unchanged.",
+    "A request that produces no readable answer content before completion is reported as a failed request and never as a completed single block."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "Progressive, interruptible answers with input taken during a run",
+      "requirements": [
+        0,
+        1,
+        2,
+        8
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        9
+      ]
+    },
+    {
+      "title": "Actions reported as they happen, and file changes decided in the session",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Conversation survives a restart and failures keep the session alive",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Existing non-interactive use and engine behaviour preserved",
+      "requirements": [
+        7,
+        9
+      ],
+      "acceptance": [
+        8
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "main",
   "test_command": [],
@@ -22,9 +89,10 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "created_at": "2026-12-02T01:01:46+00:00",
-  "started_at": "",
+  "started_at": "2026-12-02T04:32:21+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": ""
 }
