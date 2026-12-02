@@ -155,10 +155,225 @@
   ],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "created_at": "2026-12-02T05:56:01+00:00",
   "started_at": "2026-12-02T05:56:02+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-02T06:49:59+00:00",
+  "result": {
+    "summary": "Fixed the interactive session so engine trouble no longer closes it, satisfying R11/A11 of the release audit.\n\nWhat was wrong: the installed client launched with no arguments entered the interactive session, but `interactive.run()` performed the engine confirmation first and, on a missing, too-old, refusing, timing-out or unreadable engine, printed the failure to stderr and returned a non-zero status without ever opening the session. The requirement is that the session stays open, states what happened and what to do next, and keeps accepting input.\n\nWhat changed:\n- `forgel_code/interactive.py`: the module-level `run()` now constructs the session first and records a confirmation failure instead of exiting. `InteractiveSession` shows the actionable message (the existing missing/outdated/unconfirmed/unreadable wording, which names what to do next) as a failed turn after the terminal is entered. A later request retries `compat.confirm` through a new `confirm_engine()` used before streamed answers and engine calls; once confirmation succeeds the session becomes ready and background state refresh resumes. Background refreshes skip an unconfirmed engine so they do not spawn it repeatedly. One-shot commands in `cli.py` are untouched and still exit non-zero with the actionable message.\n- `tests/test_interactive.py`: added `EngineTroubleTest` with two integration tests driving the module-level `run()`: a missing engine and a too-old engine each keep the session open, state the actionable failure, and accept two successive messages before ending normally.\n- `README.md`: documented that engine trouble does not close the interactive session, that it retries the check, and that the explicit one-shot commands still report the failure and exit non-zero.\n\nVerification: the full repository gate `python3 -m unittest discover -s tests` passes — 588 tests, OK (including the two new tests). The related session, action, proposal, idle-refresh, screen, engine-confirmation and CLI suites were also run separately and pass.",
+    "files_changed": [
+      "README.md",
+      "forgel_code/interactive.py",
+      "tests/test_interactive.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 124
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_actions",
+          "tests.test_check_cleanup",
+          "tests.test_cli",
+          "tests.test_cli_extra",
+          "tests.test_cli_help_description",
+          "tests.test_conversation",
+          "tests.test_engine_confirmation",
+          "tests.test_extras"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_refresh",
+          "tests.test_input",
+          "tests.test_interactive",
+          "tests.test_localization",
+          "tests.test_markup",
+          "tests.test_packaging",
+          "tests.test_packaging_types",
+          "tests.test_proposal"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_redact",
+          "tests.test_redact_descriptor",
+          "tests.test_redact_french_joined",
+          "tests.test_redact_french_spanish",
+          "tests.test_redact_quoted_bare",
+          "tests.test_retained_text",
+          "tests.test_screen",
+          "tests.test_sensitive_actions",
+          "tests.test_session_stream",
+          "tests.test_stub_contract",
+          "tests.test_version_report"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_acquisition",
+          "tests.test_install_timeout_verdict",
+          "tests.test_install_engine"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_installed"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_stream",
+          "tests.test_actions",
+          "tests.test_proposal",
+          "tests.test_idle_refresh",
+          "tests.test_screen",
+          "tests.test_engine_confirmation",
+          "tests.test_cli"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_session_stream",
+          "tests.test_engine_confirmation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 588 tests in 392.761s\n\nOK\n",
+    "assumptions": [
+      "The concrete audit defect behind R11/A11 was the interactive session exiting when startup engine confirmation failed; the fix applies to the no-argument interactive entry point while one-shot commands keep their existing non-zero exit behavior.",
+      "Directly constructed InteractiveSession instances in tests are treated as already confirmed (engine_ready defaults to True), which preserves existing call sequences; only the real entry point lowers that flag when confirmation fails.",
+      "An engine-failure notice is shown as a failed turn and, like other failure notices, is part of the kept conversation."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 46,
+      "estimated_input_tokens": 3991642,
+      "provider_input_tokens": 4760575,
+      "provider_output_tokens": 31945,
+      "cache_hit_tokens": 4642688,
+      "cache_miss_tokens": 117887,
+      "estimated_tokens": 118490,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "ad9adde8f6621ef0bbcbd1dbce3f3385ea55118e",
+      "head": "04728af6487a89e6806bfd4f6785091a73656fc0",
+      "commit": "04728af6487a89e6806bfd4f6785091a73656fc0",
+      "commits": [
+        "04728af6487a89e6806bfd4f6785091a73656fc0"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261202055601_release-audit-launching-the-installed-te.md"
+  },
   "request": ""
 }
