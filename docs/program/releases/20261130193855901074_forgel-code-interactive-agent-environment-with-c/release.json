@@ -22,7 +22,8 @@
     "20261201123012_show-the-agent-s-actions-and-tool-calls-",
     "20261201123012_show-proposed-file-changes-as-diffs-and-",
     "20261201123012_render-streamed-replies-as-marked-up-tex",
-    "20261201123012_keep-a-durable-session-transcript-and-co"
+    "20261201123012_keep-a-durable-session-transcript-and-co",
+    "20261202055601_release-audit-launching-the-installed-te"
   ],
   "repos": {
     "main": {
@@ -53,9 +54,9 @@
     }
   },
   "audit": {
-    "rounds": 5,
+    "rounds": 6,
     "verdict": "fail",
-    "summary": "The release does not hold as a whole. Its central promise — a dialog that survives a client restart and continues in the same context — is not delivered: the delivering client task is recorded done although its own review failed on a concrete wiring fault, so the session creates a transcript with no location, restores nothing and writes nothing. The verification the owner asked for at the release level is also absent: the only end-to-end gate drives the engine's line-JSON command over pipes, and the last audit task removed the pseudo-terminal from that gate instead of producing the demanded bounded real-terminal observation of the delivered client, so streaming, typing during a run and in-session diff decisions of the installed `forgel-code` client have no recorded evidence anywhere. In addition, the required installability/engine-version requirement has no row in the requirement coverage matrix, and the main-repository change set contains engine product files that no reviewed task in this release lists. Everything else the owner asked for — keyboard composer with multiline and unlimited paste, separate screen regions, marked-up markdown rendering, ordered action display, engine-side ordered event stream with interruption and queued messages, per-file proposals decided inside the session with exactly-once application, and failure handling that keeps the session open — is present in the change set with task-level checks and unit evidence.",
+    "summary": "The engine half of the release is delivered and evidenced: `forgel live` streams an answer in ordered events, reports actions at start and finish, proposes file changes and applies them only on a decision, keeps sessions across restart, and the release train now refuses to publish without an audit verdict or to reuse a published version. The client half, which is what the owner's statement demands, is not demonstrated: the only recorded end-to-end session drives the engine's machine interface, while the release's own behaviour document explicitly exempts the client's screen, keyboard, rendering, diffs and installer from proof, and the coverage matrix nevertheless marks those client requirements as passing on 'live real-terminal checks' that do not exist in the evidence. The coverage matrix also omits the owner's installability/engine-version requirement, and block-quote rendering is claimed in the matrix without acceptance or evidence. The release therefore cannot be published as satisfying the owner's Claude Code-level terminal environment.",
     "report": "docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md",
     "task_ids": [
       "20261130195813_confirm-a-file-change-inside-the-request",
@@ -124,7 +125,9 @@
       "20261201204857_release-audit-with-a-slow-agent-the-owne",
       "20261201215618_release-audit-the-owner-cannot-rely-on-a",
       "20261201215618_release-audit-the-owner-is-not-shown-tha",
-      "20261201231736_release-audit-the-owner-cannot-rely-on-t"
+      "20261201231736_release-audit-the-owner-cannot-rely-on-t",
+      "20261202010146_release-audit-the-owner-has-no-recorded-",
+      "20261202010146_release-audit-the-release-train-and-cons"
     ],
     "revisions": {
       "20261130195813_confirm-a-file-change-inside-the-request": "cancelled||0",
@@ -181,7 +184,7 @@
       "20261201103656_report-a-session-request-s-work-as-it-ha": "cancelled||0",
       "20261201103656_show-proposed-changes-as-diffs-and-confi": "cancelled||0",
       "20261201103656_show-the-agent-s-actions-and-their-resul": "cancelled||0",
-      "20261201123012_keep-a-durable-session-transcript-and-co": "done|c327249c0e549bd897743b9d0628b98bf5f4043a|0",
+      "20261201123012_keep-a-durable-session-transcript-and-co": "done|ad9adde8f6621ef0bbcbd1dbce3f3385ea55118e|0",
       "20261201123012_open-a-keyboard-driven-interactive-termi": "done|f09c26824dce9afa43b064fb531152edb8173b99|0",
       "20261201123012_propose-a-session-request-s-file-changes": "done|21022c35437c50e8af21ee11f9d70cf1ab10730f|0",
       "20261201123012_render-streamed-replies-as-marked-up-tex": "done|5576f92950e2eb6543f9fd75c38fdebf85591b58|0",
@@ -193,50 +196,42 @@
       "20261201204857_release-audit-with-a-slow-agent-the-owne": "done|9f349ae8ae03fd907b93937dc11b9f14ffd35aeb|0",
       "20261201215618_release-audit-the-owner-cannot-rely-on-a": "done|7bd1f1a05e32bde4ffbbe18d18e861438c104315|0",
       "20261201215618_release-audit-the-owner-is-not-shown-tha": "done|00978e30bfbc6ae1a0ebe88439ad09f46ff9046e|0",
-      "20261201231736_release-audit-the-owner-cannot-rely-on-t": "done|23e6bc211f2b0a296f43309ec766058df85a930c|0"
+      "20261201231736_release-audit-the-owner-cannot-rely-on-t": "done|23e6bc211f2b0a296f43309ec766058df85a930c|0",
+      "20261202010146_release-audit-the-owner-has-no-recorded-": "done|341e0b057601e339f6bae0b5cfdd4655a4540d35|0",
+      "20261202010146_release-audit-the-release-train-and-cons": "done|5c4f313448940666ab317fe4898a5f5241e895b5|0"
     },
-    "at": "2026-12-02T01:01:46+00:00",
+    "at": "2026-12-02T05:56:00+00:00",
     "errors": 0,
     "findings": [
       {
-        "kind": "code_defect",
-        "severity": "critical",
-        "repo_id": "code",
-        "issue": "The interactive session never supplies a working place to its transcript, so the conversation is never stored and never restored, and the delivering task is marked done although its review failed on exactly this point.",
-        "behavior": "The owner ends or closes the client, starts it again in the same working place and gets an empty dialogue: earlier messages, answers, reported actions, proposed changes and the decisions taken on them are gone, and the next message is not answered in the earlier context.",
-        "task_id": "20261201123012_keep-a-durable-session-transcript-and-co",
-        "evidence": "Task status is `done` while its review status is `fail`: \"`InteractiveSession` constructs `Transcript(store.path.parent / \"conversations\")` with no working-place argument, while `Transcript.__init__` opens a file only when a place is supplied. The transcript therefore has no path, `load()` cannot restore anything and `sync()` writes nothing\". The review also records that no test exercises the session wiring — the unit tests cover `Transcript` directly. This contradicts the task's own FR-1, FR-2, FR-3, FR-10 and the release's coverage row \"Context and history: the saved dialog is reviewable after restart and the conversation continues in the same context\", which cites Task 6 acceptance as its evidence.",
-        "suggestion": "Deliver durable conversation scoping and restore as the user sees it: after ending and reopening the client in the same working place the earlier turns, actions, changes and decisions are present in order, and the next answer uses them."
-      },
-      {
         "kind": "requirement_gap",
         "severity": "major",
-        "repo_id": "main",
-        "issue": "The demanded bounded real-terminal observation of the delivered client was replaced by a terminal-free gate over the engine's line-JSON command, so the client's on-screen behaviour has no release-level evidence at all.",
-        "behavior": "The owner has no recorded observation that the installed terminal client streams an answer on screen while it is being produced, accepts typing and an interrupt during the run, and shows and decides a proposed file change inside the session; a regression in the client screen would ship unnoticed, which is precisely the outcome the owner's acceptance criteria and risk notes forbid.",
-        "task_id": "20261201231736_release-audit-the-owner-cannot-rely-on-t",
-        "evidence": "The task's own requirement and acceptance are the problem statement, not a requirement: \"The owner cannot rely on the installed client ... because no bounded real-terminal observation of the delivered client exists.\" The delivered change (files_changed: docs/engine-behaviour-audit.md, docs/engine-behaviour.md, environment.yaml, tests/e2e/README.md, tests/e2e/run_session_e2e.py) does not add such an observation; its review states the driver \"now runs `forgel live` as a plain child process and speaks its line-JSON contract over ordinary pipes (the pty, tty, codecs and errno imports are gone)\". No task in the release starts `forgel-code`; the client tasks' checks are unit-level test runs, while the coverage matrix nevertheless asserts \"observed live in a real terminal session\" and \"live real-terminal check per client task\" as evidence for AC-1, AC-2, AC-3, AC-7, AC-9 and AC-12.",
-        "suggestion": "Provide the owner-visible proof the milestone is judged on: one continuous session of the installed terminal client, exercised as part of the project's verification, showing an answer arriving piece by piece while the owner types, an interrupt, an action list with outcomes, and a diff accepted in-session, with one bounded named observation per behaviour."
-      },
-      {
-        "kind": "process_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "Engine product files and their tests changed in the release but are not listed by any reviewed task's change set.",
-        "behavior": "The release-train and console behaviour of the engine changed without a task that specifies, checks and reviews it, so the owner has an unreviewed change to how releases advance and how the console behaves.",
-        "task_id": "",
-        "evidence": "The main repository stat for base 4828dc2c..c4384ffdd4 shows src/forgel/release_train.py (+98), src/forgel/runtime_ops.py (6), src/forgel/console.py (18), tests/test_console.py (64) and a new tests/test_release_train.py (93). None of the done tasks' files_changed lists include those files (the two engine session tasks list agent.py, chat.py, client.py, client_cli.py, live.py, outcome.py, file_changes.py, session.py, locales, docs and tests/test_live.py, tests/test_proposed_changes.py; the audit tasks list docs, e2e and environment.yaml only), and no task in the release names that behaviour.",
-        "suggestion": "Attribute the engine release-train and console behaviour to a task that specifies it, checks it and has it reviewed, so the change is part of the audited change set."
+        "repo_id": "code",
+        "issue": "The delivered terminal client's interactive behaviour is never observed end to end; the release substitutes engine-side evidence for the owner's client acceptance.",
+        "behavior": "Launching the installed terminal client in a repository must, in one continuous session, show the reply appearing while it is produced, accept typing and an interrupt during the run, display tool calls and file-change diffs confirmed inside the session, render marked-up replies, and continue the same conversation after a restart — observed as delivered behaviour, not inferred from unit tests.",
+        "task_id": "20261202010146_release-audit-the-owner-has-no-recorded-",
+        "evidence": "docs/engine-behaviour.md, 'Scope of the proof', states the client's 'screen, keyboard handling, marked-up rendering, installer and release are that project's own proof and are not claimed here'. The only recorded end-to-end session is tests/e2e/run_session_e2e.py (declared in environment.yaml and asserted by tests/test_e2e.py), which drives the engine's `forgel live` line-JSON command over pipes and a pseudo-terminal, not the `forgel-code` client. The coverage rows for D-008/D-009, D-010, D-011, streaming, diffs, history and failures cite 'live real-terminal check per client task', but each client task's recorded evidence is a unit-test run against a stub engine (e.g. 20261201123012_open-a-keyboard-driven-interactive-termi 'Ran 460 tests ... OK', 20261201123012_show-the-agent-s-actions-and-tool-calls- 'Ran 482 tests ... OK', 20261201123012_render-streamed-replies-as-marked-up-tex 'Ran 554 tests ... OK'). A regression in the installed client would ship unnoticed.",
+        "suggestion": "Record one bounded real-terminal observation of the installed client covering streaming, concurrent input, interruption, ordered actions, an accepted and a rejected diff, marked-up replies and a restarted continuation, and bind it to the client tasks' acceptance."
       },
       {
         "kind": "requirement_gap",
         "severity": "minor",
         "repo_id": "code",
-        "issue": "The owner requirement that the client remains installable as a stable copy with engine-version integration intact has no row in the requirement coverage matrix, although a task delivers it.",
-        "behavior": "The owner cannot see from the release's coverage that an installed `forgel-code` still starts against a compatible engine, that reinstallation is idempotent and offline, and that a missing or too-old engine still produces the actionable message.",
+        "issue": "The owner's requirement that the client remain installable as a stable copy with a working minimum-engine-version check is absent from the requirement coverage matrix.",
+        "behavior": "The client must still install as a stable copy, start against an engine meeting the declared minimum version, and refuse with a clear actionable message for a missing or too-old engine; this behaviour must be covered and verified by the release.",
         "task_id": "20261201215618_release-audit-the-owner-is-not-shown-tha",
-        "evidence": "FR-14 of the owner statement (\"The client remains installable as a stable copy rather than only runnable from the repository; installation and engine-version integration requirements must not regress\") has no row in the coverage table; its rows cover the interactive behaviour, the thin-client split, replanning, out-of-scope items and documentation only. The delivering task `20261201215618_release-audit-the-owner-is-not-shown-tha` (repo code, files_changed tests/test_release_audit_installed.py, QA pass, review pass) is not referenced there.",
-        "suggestion": "Cover the installability and engine-version requirement explicitly in the release's requirement coverage, with the installed-copy and refusal behaviours and their acceptance named."
+        "evidence": "The coverage table has rows for D-008/D-009, D-010, D-011, streaming, D-012/D-014, D-017, D-016, diffs, history, failures, out-of-scope and documentation, but no row for installability or engine-version integration, although FR-14 requires it and the owner's Risk section names 'Installation and engine-version integration may remain broken' as a release risk. A verifying task (20261201215618_release-audit-the-owner-is-not-shown-tha, tests/test_release_audit_installed.py, 'Ran 581 tests ... OK') exists but is not represented in the matrix.",
+        "suggestion": "Add a coverage row for the installable-copy and declared-minimum-engine behaviour, naming the delivering and verifying task and its bounded evidence."
+      },
+      {
+        "kind": "requirement_gap",
+        "severity": "minor",
+        "repo_id": "code",
+        "issue": "Quote (blockquote) rendering required by FR-5 is claimed in the coverage matrix but has no acceptance criterion or recorded evidence.",
+        "behavior": "An agent reply containing a quote must be displayed as marked-up text with the quote visually distinguished, not as raw '>' characters.",
+        "task_id": "20261201123012_render-streamed-replies-as-marked-up-tex",
+        "evidence": "The coverage row for D-010 states task 5 renders 'headings, lists, emphasis, code spans, fenced code blocks, tables and quotes', but the delivering task's summary lists only 'headings, lists, tables, emphasis and inline code ... syntax-highlighted code blocks', its review enumerates headings, lists, tables, emphasis, inline code and fenced code without quotes, and AC-7's acceptance list stops at 'heading, list, fenced code block, table, and inline markup'. No acceptance or test exercises block-quote rendering.",
+        "suggestion": "State and verify quote rendering as part of the marked-up reply behaviour, or record explicitly that it is deferred within the agreed 20/80 slice."
       }
     ]
   },

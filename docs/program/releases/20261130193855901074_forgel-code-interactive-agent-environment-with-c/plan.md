@@ -72,7 +72,7 @@ Forgel Code: interactive agent environment with Claude Code-level functionality 
 - `20261201103656_report-a-session-request-s-work-as-it-ha` — Report a session request's work as it happens (main, cancelled)
 - `20261201103656_show-proposed-changes-as-diffs-and-confi` — Show proposed changes as diffs and confirm them inside the session (code, cancelled)
 - `20261201103656_show-the-agent-s-actions-and-their-resul` — Show the agent's actions and their results in the session (code, cancelled)
-- `20261201123012_keep-a-durable-session-transcript-and-co` — Keep a durable session transcript and continue the dialogue in the same context (code, pending)
+- `20261201123012_keep-a-durable-session-transcript-and-co` — Keep a durable session transcript and continue the dialogue in the same context (code, done)
 - `20261201123012_open-a-keyboard-driven-interactive-termi` — Open a keyboard-driven interactive terminal session with independent input and output (code, done)
 - `20261201123012_propose-a-session-request-s-file-changes` — Propose a session request's file changes and apply them only after confirmation (main, done)
 - `20261201123012_render-streamed-replies-as-marked-up-tex` — Render streamed replies as marked-up text with highlighted code (code, done)
@@ -85,11 +85,12 @@ Forgel Code: interactive agent environment with Claude Code-level functionality 
 - `20261201215618_release-audit-the-owner-cannot-rely-on-a` — Release audit: The owner cannot rely on a fresh session to stream an answer while still typing, (main, done)
 - `20261201215618_release-audit-the-owner-is-not-shown-tha` — Release audit: The owner is not shown that the delivered client can still be installed as a sta (code, done)
 - `20261201231736_release-audit-the-owner-cannot-rely-on-t` — Release audit: The owner cannot rely on the installed client to show a streaming answer, accept (main, done)
-- `20261202010146_release-audit-the-owner-has-no-recorded-` — Release audit: The owner has no recorded observation that the installed terminal client streams (main, pending)
-- `20261202010146_release-audit-the-release-train-and-cons` — Release audit: The release-train and console behaviour of the engine changed without a task tha (main, pending)
+- `20261202010146_release-audit-the-owner-has-no-recorded-` — Release audit: The owner has no recorded observation that the installed terminal client streams (main, done)
+- `20261202010146_release-audit-the-release-train-and-cons` — Release audit: The release-train and console behaviour of the engine changed without a task tha (main, done)
+- `20261202055601_release-audit-launching-the-installed-te` — Release audit: Launching the installed terminal client in a repository must, in one continuous (code, pending)
 
 ## Audit
 
-- Rounds: 5
+- Rounds: 6
 - Verdict: fail
 - Report: `docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md`

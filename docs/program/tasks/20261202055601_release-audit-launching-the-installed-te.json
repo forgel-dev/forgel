@@ -1,0 +1,164 @@
+{
+  "id": "20261202055601_release-audit-launching-the-installed-te",
+  "title": "Release audit: Launching the installed terminal client in a repository must, in one continuous",
+  "spec": "docs/program/specs/20261202055601_release-audit-launching-the-installed-te.md",
+  "summary": "Launching the installed terminal client in a repository must, in one continuous session, show the reply appearing while it is produced, accept typing and an interrupt during the run, display tool calls and file-change diffs confirmed inside the session, render marked-up replies, and continue the same conversation after a restart — observed as delivered behaviour, not inferred from unit tests.",
+  "requirements": [
+    "R1. Launching the installed client inside a project repository opens one continuous session for that repository; a free-text message typed there reaches the engine with its wording unchanged, and the reply is displayed progressively so that partial content becomes visible before the reply is complete.",
+    "R2. While a reply is being produced, the session keeps accepting typing, cursor movement and scrolling, and a message submitted during that run is accepted and answered after the current reply finishes, without being dropped, merged or replaced.",
+    "R3. A run in progress can be interrupted from the session; the interrupted reply stays visible and marked as interrupted, and the session accepts the next message afterwards.",
+    "R4. The input line supports placing and moving the cursor with arrow keys, editing at any position within the line including inserting and deleting in the middle, and recalling previously submitted messages, including while the agent is working.",
+    "R5. A multiline message and a pasted block of several thousand characters reach the engine complete and unchanged, and no length limit truncates, silently shortens or rejects a message.",
+    "R6. Conversation history, the current reply, work state and the input line occupy separate areas that never overwrite one another; scrolling back through the conversation works while the agent is working, and the input line stays usable during that scroll.",
+    "R7. A reply containing headings, lists, emphasis, inline code, fenced code blocks, tables and quotes is displayed with those elements formatted and code visually distinguished from prose, with the corresponding raw markup characters not shown in their place.",
+    "R8. Every action the agent performs during a reply is shown in the session in the order it occurs, each with what it targets, its state while it runs and its result, rather than only a final summary of what was done.",
+    "R9. A file-changing action is shown as a diff whose added and removed content are distinguishable; the decision to apply or discard it is taken inside the session, and the outcome shown after the decision matches the decision taken.",
+    "R10. After the client is closed and started again in the same repository, the earlier conversation is visible and a new message continues it in the same context.",
+    "R11. When the engine is missing, older than the client supports, refusing, timing out or returning something unreadable, the session stays open, states what happened and what to do next, and continues to accept input.",
+    "R12. Each behaviour in R1 to R11 is present in the delivered, installed client during a session with an engine that is actually available; where a listed behaviour is reachable today only through tests of internal parts, the client is completed until the behaviour appears in that session rather than only in test output.",
+    "R13. A fresh session of the delivered client presents the whole core loop — live dialogue, terminal input, visible actions, in-session diff decisions, marked-up replies and persisted context — as one interactive environment at the agreed slice of the reference product's behaviour, and never falls back to a request-answer console or to a series of separate one-shot invocations."
+  ],
+  "acceptance": [
+    "A1. Starting the installed client inside a project repository and submitting a message shows the reply appearing while it is still being produced, before it is complete. Check: review of a short recorded observation of a delivered session.",
+    "A2. With a reply in progress, typed input, cursor movement and scrolling all work, and a message submitted during the run is answered afterwards with its text unchanged. Check: review of a short recorded observation of a delivered session.",
+    "A3. A run in progress can be interrupted from the session; the interrupted reply remains visible and marked as interrupted, and the next message is accepted in the same session. Check: review of a short recorded observation of a delivered session.",
+    "A4. Arrow keys move the cursor within the input line, editing works at the cursor position, and previously submitted messages can be recalled. Check: review of a short recorded observation of a delivered session.",
+    "A5. A multiline message and a pasted block of several thousand characters arrive at the engine complete and unchanged. Check: review of a short recorded observation of a delivered session.",
+    "A6. Conversation history, the current reply, work state and the input line stay in separate areas and none is overwritten by another; history can be scrolled while the agent works and the input line keeps accepting text. Check: review of a short recorded observation of a delivered session.",
+    "A7. A reply containing a heading, a list, emphasis, an inline code span, a fenced code block, a table and a quote is displayed with those elements formatted and code visually distinguished, not as raw markup characters. Check: review of a short recorded observation of a delivered session.",
+    "A8. During a reply, each action is shown in the order it happened with its target, its running state and its result. Check: review of a short recorded observation of a delivered session.",
+    "A9. A file-changing action appears as a diff with added and removed content distinguishable, the apply-or-discard decision is taken inside the session, and the reported outcome matches the decision. Check: review of a short recorded observation of a delivered session.",
+    "A10. After closing and restarting the client in the same repository, the earlier conversation is visible and a new message continues it in the same context. Check: review of a short recorded observation of a delivered session.",
+    "A11. With the engine missing, older than supported, failing, timing out or returning unreadable content, the session stays open, states what happened and what to do next, and still accepts input. Check: review of a short recorded observation of a delivered session.",
+    "A12. A fresh session of the delivered client reads and behaves as one interactive agent environment at the agreed slice, not as a request-answer console. Check: review of the delivered session behaviour.",
+    "A13. Each behaviour above is established from one bounded observation of the delivered client with an available engine, and not from test output of internal parts or from reading the whole change set. Check: review of the evidence offered for each behaviour.",
+    "A14. Nothing beyond the client and an available engine is needed for the owner to see the listed behaviours: one launch in a project repository exposes them, with no separate harness or repository-side setup. Check: review of the delivered session behaviour."
+  ],
+  "work_packages": [
+    {
+      "title": "Live reply in one continuous session",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Terminal input surface",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Separate screen areas and scrollback",
+      "requirements": [
+        5
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "Marked-up replies",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        6
+      ]
+    },
+    {
+      "title": "Visible action trail",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        7
+      ]
+    },
+    {
+      "title": "File-change diffs decided in session",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        8
+      ]
+    },
+    {
+      "title": "Conversation continues after restart",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        9
+      ]
+    },
+    {
+      "title": "Session survives engine trouble",
+      "requirements": [
+        10
+      ],
+      "acceptance": [
+        10
+      ]
+    },
+    {
+      "title": "Delivered behaviour established from bounded observation",
+      "requirements": [
+        11,
+        12
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Forgel engine (execution harness program)",
+      "interface": "The installed terminal client launches the first-party Forgel engine as a separate program and consumes its documented subprocess/event stream: incremental reply text, tool actions and results, file-change diffs, confirmation prompts, interrupts, errors and session-continuation data. The client does not call the model directly.",
+      "docs": "docs/engine-contract.md",
+      "mode": "direct",
+      "evidence": "Repository `code` is an application repository in this project, and the dependency contract points to its `docs/engine-contract.md` for the engine subprocess and event interface. The project's application repositories (`main` and `code`) contain the installable client and engine, so the engine is a local first-party program rather than an external service.",
+      "stub": ""
+    },
+    {
+      "name": "Terminal emulator",
+      "interface": "Run the installed terminal client in the audit environment's real terminal session and drive it through that terminal: send arrow/editing keys, paste large blocks, resize the window, and read the rendered screen for streaming output, prompts, tool calls, diffs, markup and restart/resume continuation.",
+      "docs": "—",
+      "mode": "direct",
+      "evidence": "The project dependency contract for the release audit states that the session runs in a real terminal window, receives arrow and editing keys, large paste and resize events, and writes formatted output to the screen; it explicitly requires observation in a real terminal session, not against a stand-in. The audit runtime supplies that terminal as the execution surface for the installed client.",
+      "stub": ""
+    }
+  ],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "created_at": "2026-12-02T05:56:01+00:00",
+  "started_at": "2026-12-02T05:56:02+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
