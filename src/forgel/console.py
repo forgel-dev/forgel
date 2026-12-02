@@ -681,6 +681,12 @@ def _report_state(
     )
 
 
+# A peak window can be hours away. Sleep in bounded slices and re-read the
+# wall clock each time: a system sleep or a clock change must not leave the
+# console waiting past the moment it computed.
+WAIT_SLICE_SECONDS = 60.0
+
+
 def _peak_wait(
     settings: Settings, ledger: Ledger
 ) -> tuple[float, datetime] | None:
@@ -729,6 +735,7 @@ def _drain(
         if project is not None
         else None
     )
+    last_note: tuple[str, str] | None = None
     while True:
         before = _task_snapshot(layout) if layout is not None else {}
         before_releases = (
@@ -784,35 +791,46 @@ def _drain(
             retry_wait is None or peak_wait[0] <= retry_wait
         ):
             wait, moment = peak_wait
-            output(
-                _t(
-                    lang,
-                    "peak_waiting",
-                    moment=moment.strftime("%H:%M UTC"),
-                    minutes=f"{wait / 60:.0f}",
+            note = ("peak", moment.isoformat())
+            if note != last_note:
+                output(
+                    _t(
+                        lang,
+                        "peak_waiting",
+                        moment=moment.strftime("%H:%M UTC"),
+                        minutes=f"{wait / 60:.0f}",
+                    )
                 )
-            )
+                last_note = note
         else:
             wait = retry_wait or 1.0
             moment = None
-            for project in ledger.list_projects():
-                layout = ProjectLayout.detect(project["workspace"])
-                task = latest_task(layout)
+            for item in ledger.list_projects():
+                item_layout = ProjectLayout.detect(
+                    item["workspace"]
+                )
+                task = latest_task(item_layout)
                 if task is not None:
                     moment = retry_moment(task) or moment
-            when = (
-                moment.strftime("%H:%M UTC") if moment else ""
+            note = (
+                "retry",
+                moment.isoformat() if moment else "unknown",
             )
-            output(
-                _t(
-                    lang,
-                    "waiting",
-                    moment=when,
-                    minutes=f"{wait / 60:.0f}",
+            if note != last_note:
+                when = (
+                    moment.strftime("%H:%M UTC") if moment else ""
                 )
-            )
+                output(
+                    _t(
+                        lang,
+                        "waiting",
+                        moment=when,
+                        minutes=f"{wait / 60:.0f}",
+                    )
+                )
+                last_note = note
         try:
-            sleep_fn(wait)
+            sleep_fn(min(wait, WAIT_SLICE_SECONDS))
         except KeyboardInterrupt:
             output(_t(lang, "stopped"))
             _report_state(

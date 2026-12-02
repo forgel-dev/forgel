@@ -235,7 +235,7 @@ Pull requests published by Forgel. The ledger is the runtime source.
     write_text(report, text + block)
     _control_commit(layout, f"Record GitHub publish for {entry['id']}")
     generation = ledger.current_generation(project_id)
-    ref = str(report.relative_to(layout.root))
+    ref = layout.control_ref(report)
     ledger.append_event(
         project_id,
         "github",

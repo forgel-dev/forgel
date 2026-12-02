@@ -384,7 +384,7 @@ def _record(
 ) -> TaskQAResult:
     task_id = str(task["id"])
     path = layout.artifact(f"docs/program/agent/{task_id}.qa.md")
-    report_ref = str(path.relative_to(layout.root))
+    report_ref = layout.control_ref(path)
     check_lines = (
         "\n".join(
             f"- {item['criterion']}: {item.get('verdict', item.get('verification', 'command'))}"

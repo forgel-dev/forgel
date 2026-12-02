@@ -702,7 +702,7 @@ def _write_coverage(
 {findings}
 """
     write_text(path, text)
-    return str(path.relative_to(layout.root))
+    return layout.control_ref(path)
 
 
 def plan_project(
@@ -1526,7 +1526,7 @@ def plan_project(
         "plan",
         status="completed",
         idempotency_key=f"{project['id']}:plan:{plan_id}",
-        artifact_refs=[str(path.relative_to(layout.root))],
+        artifact_refs=[layout.control_ref(path)],
         payload={
             "goal": goal,
             "tasks": ids,
@@ -1549,7 +1549,7 @@ def plan_project(
         notes=notes,
         tasks=created,
         repositories=repositories,
-        artifact=str(path.relative_to(layout.root)),
+        artifact=layout.control_ref(path),
         release_id=release_id,
         blocked=bool(blockers),
         blockers=blockers,

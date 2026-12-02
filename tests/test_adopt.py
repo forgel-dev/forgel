@@ -371,11 +371,24 @@ class AdoptTest(unittest.TestCase):
         )
         self.assertEqual(result.control, str(target.resolve()))
         self.assertIn("forgel.toml", result.moved)
+        self.assertNotIn("FORGEL.md", result.moved)
+        self.assertNotIn("AGENTS.md", result.moved)
         self.assertTrue((target / "forgel.toml").exists())
         self.assertTrue((target / "docs" / "program").is_dir())
         self.assertTrue((target / ".git").exists())
         self.assertFalse((source / "forgel.toml").exists())
         self.assertFalse((source / "docs" / "program").exists())
+        # Repository instructions stay in the working repository; the
+        # project-level copies are created anew in the control repository.
+        for name in ("FORGEL.md", "AGENTS.md"):
+            self.assertTrue((source / name).is_file())
+            self.assertNotIn(
+                "program.yaml", (source / name).read_text(encoding="utf-8")
+            )
+            self.assertTrue((target / name).is_file())
+            self.assertIn(
+                "program.yaml", (target / name).read_text(encoding="utf-8")
+            )
         layout = ProjectLayout.detect(project["workspace"])
         self.assertEqual(layout.control.resolve(), target.resolve())
         metadata = json.loads(
@@ -386,6 +399,13 @@ class AdoptTest(unittest.TestCase):
         self.assertEqual(metadata["control"], str(target.resolve()))
         program = (target / "program.yaml").read_text(encoding="utf-8")
         self.assertIn("path: ../sources/backend", program)
+        # Control artifacts are addressed from the control repository, and
+        # the stored reference resolves back to the same file.
+        ref = layout.control_ref(
+            layout.artifact("docs/program/state.md")
+        )
+        self.assertEqual(ref, "docs/program/state.md")
+        self.assertTrue(layout.artifact(ref).is_file())
         status = subprocess.run(
             ["git", "status", "--porcelain"],
             cwd=source,

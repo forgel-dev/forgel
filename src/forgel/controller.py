@@ -83,7 +83,8 @@ Operations:
   again from the beginning;
 - rework: send the work back with concrete product or test findings;
 - respec: the specification is the defect; rewrite it for the given issue;
-- accept: the work meets the requirements; accept it;
+- accept: the work meets the requirements and its independent review passed;
+  accept it;
 - reject: the work does not meet the requirements; send it back with
   concrete product or test findings;
 - cancel: the work is no longer wanted;
@@ -224,7 +225,7 @@ PERMISSIONS = """You decide the next step; you do not edit files, run commands o
 - cancel/block/stop: end the work and report the state.
 The coding agent edits files and runs repository commands; its git is read-only. The runtime commits the selected change set. Never send work back to make the agent run a git write command or perform a commit. Never ask the coding agent to commit, revert, ignore, stage, clean or keep repository files or artifacts: the completion step owns the commit set and the reviewer owns the review.
 Before retry or rework, compare the failure with the checks, the environment and the limits: if the same command would produce the same result, a repeat cannot help. Use set_limit when a limit cut the work; stop when the task cannot succeed as written.
-When the stop is a review rejection, verify every blocking finding against the net diff and the commit series. A finding about a change that a later commit reverted is invalid; a correct change that is merely unrelated to the task is not a defect in the work. Do not send work back for an invalid finding: accept the task when its requirements are met; reject it when the work itself is wrong. The review verdict is the task's result: a rework after a review rejection carries the reviewer's blocking findings in its feedback, never an earlier stage error or an unavailable-controller note."""
+When the stop is a review rejection, the blocking findings are binding: the task cannot be accepted while the review verdict is fail, even if a finding looks invalid to you. Return the work to implementation with the reviewer's blocking findings; accept only after a later independent review passes. The review verdict is the task's result: a rework after a review rejection carries the reviewer's blocking findings in its feedback, never an earlier stage error or an unavailable-controller note."""
 
 
 def _read(path: Path) -> str:

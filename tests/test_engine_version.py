@@ -38,10 +38,20 @@ class EngineVersionTest(unittest.TestCase):
 
     def test_version_is_comparable_component_by_component(self) -> None:
         _, payload, _ = self._run(["--json"])
-        parts = payload["version"].split(".")
+        parts = payload["version"].split("-")[0].split(".")
         self.assertEqual(len(parts), 3)
         for part in parts:
             self.assertGreaterEqual(int(part), 0)
+
+    def test_an_internal_alpha_is_a_comparable_version(self) -> None:
+        with mock.patch.object(
+            engine_version, "declared_version", return_value="0.2.0-alpha3"
+        ), mock.patch.object(
+            engine_version, "installed_version", return_value=""
+        ):
+            self.assertEqual(
+                engine_version.resolved_version(), "0.2.0-alpha3"
+            )
 
     def test_reads_with_nothing_set_up_and_leaves_nothing_behind(
         self,

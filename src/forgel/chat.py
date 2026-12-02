@@ -410,7 +410,12 @@ class CommandRouter:
             else None
         )
         if layout is not None and layout.is_linked:
-            control = layout.control.relative_to(layout.root).as_posix()
+            try:
+                control = layout.control.relative_to(
+                    layout.root
+                ).as_posix()
+            except ValueError:
+                control = str(layout.control)
             lines = [
                 self._text(
                     chat_id,

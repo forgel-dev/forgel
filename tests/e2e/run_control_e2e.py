@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""End-to-end probe of a project whose control repository is separate.
+
+The fixture is adopted in place (control starts in the working repository),
+the control state is extracted into its own repository, and one scripted task
+runs through planning, development, QA, review, internal alpha versioning, the
+release audit, the version finalizer and publication. Everything is local: the
+model is scripted, every remote is a bare folder, and the temporary tree is
+printed so it can be inspected.
+
+The gate fails on the first assertion that does not hold.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import traceback
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "src"))
+
+from forgel.adopt import adopt_repository, extract_control  # noqa: E402
+from forgel.config import Settings  # noqa: E402
+from forgel.daemon import run_once  # noqa: E402
+from forgel.layout import ProjectLayout  # noqa: E402
+from forgel.ledger import Ledger  # noqa: E402
+from forgel.model import ScriptedModelClient  # noqa: E402
+from forgel.planner import plan_project  # noqa: E402
+from forgel.tasks import get_task  # noqa: E402
+
+PLAN = {
+    "notes": "One small task.",
+    "repositories": [],
+    "tasks": [
+        {
+            "title": "Add a greeting module",
+            "summary": "Add a greeting.",
+            "repo_id": "main",
+            "depends_on": [],
+        }
+    ],
+}
+SPEC = {
+    "problem": "The fixture has no greeting module.",
+    "outcome": "The fixture offers a short greeting.",
+    "scope": ["Offer a short greeting from the fixture."],
+    "non_goals": [],
+    "requirements": ["The fixture offers a short greeting message."],
+    "acceptance": ["The fixture offers a short greeting."],
+    "constraints": ["Python standard library only."],
+    "assumptions": [],
+    "risks": [],
+    "checks": [
+        {
+            "criterion": "The gate command exits 0",
+            "verification": "command",
+            "command": ["python", "-c", "print('ok')"],
+        }
+    ],
+    "test_command": ["python", "--version"],
+}
+CRITIC = {"sufficient": True, "findings": []}
+AGENT_WRITE = {
+    "action": "write_file",
+    "path": "greeting.py",
+    "content": 'print("hello from the fixture")\n',
+}
+AGENT_DONE = {"action": "done", "summary": "added the greeting module"}
+COMMIT = {
+    "commit": ["greeting.py"],
+    "revert": [],
+    "ignore": [],
+    "escalate": [],
+}
+REVIEW = {
+    "verdict": "pass",
+    "summary": "The tiny change meets every explicit requirement.",
+    "requirements": [
+        {
+            "requirement": "The fixture offers a short greeting.",
+            "verdict": "pass",
+            "note": "added",
+        }
+    ],
+    "blocking": [],
+}
+AUDIT = {"verdict": "pass", "summary": "The release holds.", "findings": []}
+FINALIZER = {
+    "replacements": [{"from": "0.1.0-alpha1", "to": "0.1.0"}]
+}
+
+
+def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", *args],
+        cwd=str(repo),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def make_fixture(root: Path) -> None:
+    root.mkdir(parents=True)
+    (root / "README.md").write_text(
+        "# Fixture\n\nA local fixture.\n", encoding="utf-8"
+    )
+    (root / "environment.yaml").write_text(
+        "image: python:3.12-slim\ntest:\n  - python --version\n",
+        encoding="utf-8",
+    )
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(
+        root,
+        "-c",
+        "user.name=Fix",
+        "-c",
+        "user.email=f@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "initial",
+    )
+    origin = root.parent / "fixture-origin.git"
+    git(root.parent, "init", "--bare", "-q", "-b", "main", str(origin))
+    git(root, "remote", "add", "origin", str(origin))
+    git(root, "push", "-q", "origin", "main")
+
+
+def main() -> int:
+    tmp = Path(tempfile.mkdtemp(prefix="forgel-control-e2e-"))
+    home = tmp / "home"
+    home.mkdir()
+    fixture = tmp / "fixture"
+    make_fixture(fixture)
+    settings = Settings(
+        home=home,
+        registry_path=ROOT / "registry" / "recipes.json",
+        templates_path=ROOT / "src" / "forgel" / "templates",
+        jurisdiction_path=ROOT / "jurisdiction",
+        qa_runtime="local",
+        sandbox="local",
+        peak_policy="always",
+        task_qa=True,
+        task_review=True,
+        task_accept="auto",
+    )
+    ledger = Ledger(settings.db_path)
+    checks: list[tuple[str, bool, str]] = []
+    try:
+        adopted = adopt_repository(
+            settings, ledger, str(fixture), brief="A fixture.", name="probe"
+        )
+        project = ledger.get_project(adopted.project_id)
+        assert project is not None
+        control = tmp / "probe-program"
+        with patch(
+            "forgel.adopt._maybe_create_remote", return_value=None
+        ):
+            result = extract_control(
+                settings, ledger, project, str(control)
+            )
+        project = ledger.get_project(adopted.project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        checks.append(
+            ("the control repository is separate",
+             layout.control.resolve() == control.resolve(), str(layout.control))
+        )
+        checks.append(
+            ("the working repository keeps its instructions",
+             (layout.root / "FORGEL.md").is_file()
+             and "program.yaml" not in
+             (layout.root / "FORGEL.md").read_text(encoding="utf-8"), "")
+        )
+        checks.append(
+            ("the control repository gets project instructions",
+             (control / "FORGEL.md").is_file()
+             and "program.yaml" in
+             (control / "FORGEL.md").read_text(encoding="utf-8"), "")
+        )
+        corigin = tmp / "program-origin.git"
+        git(tmp, "init", "--bare", "-q", "-b", "main", str(corigin))
+        git(control, "remote", "add", "origin", str(corigin))
+        git(control, "push", "-q", "origin", "HEAD:main")
+        client = ScriptedModelClient(
+            [
+                json.dumps(PLAN),
+                json.dumps(SPEC),
+                json.dumps(CRITIC),
+                json.dumps(AGENT_WRITE),
+                json.dumps(AGENT_DONE),
+                json.dumps(COMMIT),
+                json.dumps(REVIEW),
+                json.dumps(AUDIT),
+                json.dumps(FINALIZER),
+            ]
+        )
+        plan = plan_project(
+            settings, ledger, project, "Add a greeting.", client=client,
+            log=lambda _m: None,
+        )
+        checks.append(("the plan is recorded", len(plan.tasks) == 1, ""))
+        run_once(settings, ledger, log=lambda _m: None, client=client)
+        task_id = str(plan.tasks[0]["task_id"])
+        stored = get_task(layout, task_id) or {}
+        result = dict(stored.get("result") or {})
+        checks.append(
+            ("the task is accepted", stored.get("status") == "done", str(stored.get("status")))
+        )
+        checks.append(
+            ("the control task exists",
+             (control / "docs/program/tasks" / f"{task_id}.json").is_file(), "")
+        )
+        alpha = "v0.1.0-alpha1"
+        checks.append(
+            ("the reviewed feature has an internal alpha tag",
+             alpha in git(fixture, "tag", "--list").stdout
+             and alpha in git(tmp / "fixture-origin.git", "tag", "--list").stdout,
+             "")
+        )
+        checks.append(
+            ("the final version is not present before publication",
+             "v0.1.0\n" not in "\n" + git(fixture, "tag", "--list").stdout,
+             "")
+        )
+        run_once(settings, ledger, log=lambda _m: None, client=client)
+        checks.append(
+            ("the release is published",
+             "v0.1.0" in git(fixture, "tag", "--list").stdout, "")
+        )
+        checks.append(
+            ("the control repository is clean and pushed",
+             not git(control, "status", "--porcelain").stdout.strip()
+             and "Release" in git(corigin, "log", "--oneline").stdout,
+             "")
+        )
+        checks.append(
+            ("the task result names the internal version",
+             str((result.get("prerelease") or {}).get("version")) == "0.1.0-alpha1",
+             str(result.get("prerelease")))
+        )
+    except Exception:
+        checks.append(("the driver did not crash", False, traceback.format_exc(limit=5)))
+    finally:
+        ledger.close()
+    print("=== CONTROL REPOSITORY E2E ===")
+    for name, ok, detail in checks:
+        suffix = f" [{detail}]" if detail else ""
+        print(f"{'PASS' if ok else 'FAIL'} {name}{suffix}")
+    print(f"TMP {tmp}")
+    failed = [name for name, ok, _ in checks if not ok]
+    if failed:
+        print("FAIL " + ", ".join(failed))
+        return 1
+    print("PASS control repository gate is green")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

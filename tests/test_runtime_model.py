@@ -85,7 +85,20 @@ class RuntimeModelTest(unittest.TestCase):
         targets = {target for _outcome, target in edges}
         self.assertEqual(
             targets,
-            {"runtime release train", "requirements writer", "coding agent"},
+            {
+                "release finalizer",
+                "requirements writer",
+                "coding agent",
+            },
+        )
+        self.assertIn(
+            (
+                "release finalizer",
+                "every internal alpha version is replaced by the release "
+                "version",
+                "runtime release train",
+            ),
+            HANDOFFS,
         )
         outcomes = " ".join(outcome for outcome, _target in edges)
         self.assertIn("behaviour gap", outcomes)

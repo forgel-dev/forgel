@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import contract, git_ops, language, limits, tasks
+from . import contract, git_ops, language, limits, prerelease, tasks
 from .artifacts import write_text
 from .config import Settings
 from .instructions import instruction_context
@@ -59,6 +59,7 @@ from .program_manifest import entries as manifest_entries
 from .proc import merge_output
 from .project_config import ConfigError, load_project_config
 from .coding_tools import TOOL_NAMES, TOOL_SPECS
+from .release_train import load_release
 from .repo_tools import READ_DEFAULT_LINES, read_text_page
 from .runtime_model import process_model
 from .sandbox import CommandRunner, SandboxError, docker_runner
@@ -563,7 +564,7 @@ def _now() -> str:
 
 
 def _ref(layout: ProjectLayout, path: Path) -> str:
-    return str(path.relative_to(layout.root))
+    return layout.control_ref(path)
 
 
 def _environment_scripts(environment: Environment | None) -> set[str]:
@@ -1223,14 +1224,21 @@ class CodingAgent:
         )
         try:
             if (layout.control / ".git").exists():
-                if layout.is_linked:
+                if layout.control.resolve() != layout.root.resolve():
+                    # The control repository is its own git history, even for
+                    # a linked project whose code lives in the root folder.
+                    git_ops.commit_all(
+                        layout.control, f"Agent report: {task['title']}"
+                    )
+                    git_ops.tag_baseline(layout.control)
+                elif layout.is_linked:
                     task_path = tasks.task_path(
                         layout, str(task["id"])
                     )
                     refs = [_ref(layout, report)]
                     try:
                         refs.append(
-                            str(task_path.relative_to(layout.root))
+                            layout.control_ref(task_path)
                         )
                     except ValueError:
                         pass
@@ -2612,6 +2620,22 @@ class CodingAgent:
         previous_section = (
             f"\n{previous}\n" if previous else ""
         )
+        release_section = ""
+        release_id = str(task.get("release_id") or "")
+        if release_id:
+            release = load_release(layout, release_id)
+            if release is not None:
+                versions = prerelease.version_context(layout, release)
+                if versions:
+                    release_section = (
+                        "\nDevelopment versions of this project's "
+                        "repositories:\n"
+                        f"{versions}\n"
+                        "A dependency on another repository's capability must "
+                        "name at least that repository's current internal "
+                        "version. Never write the final release version before "
+                        "the release finalizer replaces the internal ones.\n"
+                    )
         return f"""Project and repository instructions:
 {instructions or "- none"}
 
@@ -2634,7 +2658,7 @@ Repository test commands (project gate): {json.dumps(repository_tests)}
 Task test command (extra tests only; empty by default):
 {json.dumps(test_command)}
 Repository: {repo_id} at {repo} (branch {branch})
-
+{release_section}
 Runtime process and role:
 {process or "- (the runtime did not provide the process map)"}
 

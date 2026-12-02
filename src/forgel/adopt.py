@@ -199,7 +199,7 @@ def _tag_baseline(repository: Path) -> None:
 
 def _control_commit(control: Path, message: str) -> None:
     if not (control / ".git").exists():
-        _git(control, "init", "-q")
+        _git(control, "init", "-q", "-b", "main")
     _git(control, "add", "-A")
     _git(
         control,
@@ -526,7 +526,7 @@ def _write_state(layout: ProjectLayout, name: str) -> None:
 def _artifact_ref(layout: ProjectLayout, relative: str) -> str:
     path = layout.artifact(relative)
     try:
-        return str(path.relative_to(layout.root))
+        return layout.control_ref(path)
     except ValueError:
         return str(path)
 
@@ -1587,6 +1587,73 @@ class ControlExtractResult:
     moved: list[str]
 
 
+REPO_LEVEL_FORGEL = """# FORGEL.md
+
+Native repository instructions for {name}.
+
+## Repository Summary
+
+{summary}
+
+## Rules
+
+- Project control state lives in the control repository; this repository
+  carries its own code and instructions.
+- External edits are first-class; run `forgel sync` before continuing.
+"""
+
+REPO_LEVEL_AGENTS = """# AGENTS.md
+
+Canonical instructions for agents working on {name}.
+
+## Read First
+
+1. `FORGEL.md` — native repository instructions.
+2. The control repository — project state, requirements and releases.
+
+## Rules
+
+- The code already exists; do not regenerate or overwrite it.
+- Project control state lives in the control repository.
+- External edits are first-class; run `forgel sync` before continuing.
+- Do not add tool attribution lines to commits or pull requests.
+"""
+
+
+def _rewrite_repository_instructions(
+    layout: ProjectLayout, name: str, summary: str
+) -> list[str]:
+    """Turn project-level instructions into repository-level ones.
+
+    A linked project that was adopted in place kept its project-level
+    ``FORGEL.md``/``AGENTS.md`` at the repository root. Those files are
+    rewritten only when they named control state (``program.yaml`` or
+    ``docs/program``); a repository document that never mentioned the
+    control part stays untouched.
+    """
+
+    rewritten: list[str] = []
+    for filename, template in (
+        ("FORGEL.md", REPO_LEVEL_FORGEL),
+        ("AGENTS.md", REPO_LEVEL_AGENTS),
+    ):
+        path = layout.root / filename
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if "program.yaml" not in text and "docs/program" not in text:
+            continue
+        write_text(
+            path,
+            template.format(name=name, summary=summary),
+        )
+        rewritten.append(filename)
+    return rewritten
+
+
 def extract_control(
     settings: Settings,
     ledger: Ledger,
@@ -1613,19 +1680,32 @@ def extract_control(
     if target.exists() and any(target.iterdir()):
         raise AdoptError(f"target directory is not empty: {target}")
     ensure_dir(target)
+    repos = entries(layout)
+    url = next(
+        (entry["url"] for entry in repos if entry.get("url")),
+        "a local folder",
+    )
     moved: list[str] = []
     for name in CONTROL_PATHS:
-        if name == ".gitignore":
+        if name in {".gitignore", "AGENTS.md", "FORGEL.md"}:
+            # Repository instructions belong to the working repository; the
+            # control repository gets its own project-level copies below.
             continue
         source = layout.root / name
         if not source.exists():
             continue
         shutil.move(str(source), str(target / name))
         moved.append(name)
+    # The summary describes the working repository after the control state
+    # has left it, so neither copy advertises files that are no longer there.
+    summary = _repository_summary(layout, repos)
+    rewritten = _rewrite_repository_instructions(
+        layout, str(project["name"]), summary
+    )
     try:
         git_ops.commit_paths(
             layout.root,
-            moved,
+            [*moved, *rewritten],
             f"Move project state to {target.name}",
         )
     except git_ops.GitOperationError:
@@ -1637,6 +1717,20 @@ def extract_control(
         str(project["name"]),
         str(project.get("recipe_id") or ""),
     )
+    repos_text = ", ".join(entry["id"] for entry in repos) or "none"
+    for filename, template in (
+        ("FORGEL.md", ADOPTED_CONTEXT),
+        ("AGENTS.md", ADOPTED_AGENTS),
+    ):
+        write_text(
+            target / filename,
+            template.format(
+                name=project["name"],
+                url=url,
+                repos=repos_text,
+                summary=summary,
+            ),
+        )
     _control_commit(target, f"Extract project state for {project['name']}")
     try:
         _maybe_create_remote(

@@ -55,12 +55,13 @@ PROCESS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "release",
-        "runtime release train and release audit",
-        "after every task is accepted: audit the whole change set, assign one "
-        "version per repository from its tags and CHANGELOG, write the "
-        "changelog and release records, create an annotated tag, push it and "
-        "publish the provider release. A release without its audit is not "
-        "published.",
+        "runtime release train, release audit and release finalizer",
+        "after every task is accepted: audit the whole change set; after the "
+        "audit passes the release finalizer replaces the internal alpha "
+        "versions with the final version; the runtime then writes the "
+        "changelog and release records, creates an annotated final tag, "
+        "pushes it and publishes the provider release. A release without its "
+        "audit is not published.",
     ),
     (
         "deploy",
@@ -171,7 +172,18 @@ ROLES: dict[str, tuple[str, ...]] = {
         "You do not write requirements, edit code, commit, publish or assign "
         "a version. You compare the change set with the owner's original "
         "statement; a dropped or substituted owner requirement is a "
-        "requirement_gap.",
+        "requirement_gap. Internal alpha versions are the correct state "
+        "before publication; the release finalizer replaces them after you "
+        "pass, so the absence of the final version is not a defect.",
+    ),
+    "release finalizer": (
+        "You name the replacements that turn every internal alpha version of "
+        "the release's repositories into the final release version, and "
+        "nothing else.",
+        "You do not write requirements or add or remove product behavior. "
+        "Apart from version strings and dependency minimums you change "
+        "nothing. You never commit, tag or publish: the runtime applies the "
+        "replacements, commits, tags and publishes.",
     ),
     "controlling agent": (
         "You choose one runtime operation for a stopped task or release, or "
@@ -228,7 +240,13 @@ CONTROL: tuple[str, ...] = (
 RELEASE_POLICY: tuple[str, ...] = (
     "a published tag is immutable; a change after it is a new version "
     "(patch or minor; major from 1.0.0)",
-    "release versions are assigned by the runtime, never by an agent",
+    "release versions are assigned by the runtime, never by an agent: a "
+    "feature whose review passed gets an internal alpha version "
+    "(X.Y.Z-alphaN) and tag, and a dependency names the internal version it "
+    "needs; the final version is never present before publication",
+    "after the release audit passes, the release finalizer replaces every "
+    "internal alpha with the final version; the runtime then tags and "
+    "publishes",
     "a release without its audit is not published",
     "a critical or major audit finding sends the change set back to work "
     "through its owning channel; the audit does not stop the train, and a "
@@ -350,8 +368,12 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "release audit",
-        "the change set passes, or fails without a blocking finding; tag "
-        "and publish",
+        "the change set passes, or fails without a blocking finding",
+        "release finalizer",
+    ),
+    (
+        "release finalizer",
+        "every internal alpha version is replaced by the release version",
         "runtime release train",
     ),
     (

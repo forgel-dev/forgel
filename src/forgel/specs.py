@@ -181,6 +181,10 @@ Rules:
   the issue, the task intent and the recorded decisions and write the
   requirement; never use an open question to avoid the decision, and never
   leave the specification waiting for an answer.
+- A task created from a release audit gap must deliver the missing behaviour
+  and prove it with the evidence the project's own checks produce. A record
+  that the behaviour was not observed is never acceptance; never write a
+  fallback that lets the task pass without the behaviour.
 - Do not default to open questions. Decide every reversible detail yourself,
   record it as an assumption, and write the requirement. An open question is
   reserved for a product decision only the owner can make, and it is asked

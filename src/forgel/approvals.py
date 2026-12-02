@@ -175,7 +175,7 @@ def record_approval(
     layout = ProjectLayout.detect(workspace)
     release_id, repos = release_state(workspace)
     artifact_refs = [
-        str(layout.artifact("docs/program/approvals.md").relative_to(layout.root))
+        layout.control_ref(layout.artifact("docs/program/approvals.md"))
     ]
     if layout.is_container and repos:
         manifest = layout.artifact(
@@ -192,7 +192,7 @@ def record_approval(
                 ),
             },
         )
-        artifact_refs.append(str(manifest.relative_to(layout.root)))
+        artifact_refs.append(layout.control_ref(manifest))
 
     record = ledger.add_approval(
         project_id=project_id,

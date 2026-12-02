@@ -169,6 +169,17 @@ def create_tag(repo: Path, tag: str, message: str) -> None:
     _ok(repo, "tag", "-a", tag, "-m", message)
 
 
+def create_lightweight_tag(repo: Path, tag: str) -> None:
+    """Create a local lightweight tag for an internal pre-release."""
+
+    existing = tag_sha(repo, tag)
+    if existing:
+        raise GitOperationError(
+            f"tag {tag!r} already exists at {existing}"
+        )
+    _ok(repo, "tag", tag)
+
+
 def push_tag(repo: Path, tag: str, token: str | None = None) -> None:
     ref = f"refs/tags/{tag}"
     if token and is_https(origin_url(repo)):

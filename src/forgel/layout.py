@@ -167,6 +167,19 @@ class ProjectLayout:
     def artifact(self, relative: str) -> Path:
         return self.control / relative
 
+    def control_ref(self, path: Path) -> str:
+        """A reference to a control artifact, as records store it.
+
+        Control artifacts are addressed from the control repository. A
+        container layout keeps the historical root-relative form
+        (``program/...``); a linked project addresses them from its control,
+        which is the root itself only while the two are combined.
+        """
+
+        if self.is_container:
+            return str(path.relative_to(self.root))
+        return str(path.relative_to(self.control))
+
     def contains(self, path: Path) -> bool:
         """True when ``path`` resolves inside the project root."""
 

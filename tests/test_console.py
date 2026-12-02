@@ -578,6 +578,30 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual(answer, "")
         self.assertEqual(client.requests, [])
 
+    def test_a_long_wait_is_sliced_and_rechecked(self) -> None:
+        output: list[str] = []
+        slept: list[float] = []
+        moment = datetime.now(timezone.utc) + timedelta(minutes=2)
+        waits = iter([(120.0, moment), None])
+        with (
+            patch("forgel.console.run_once", return_value=[]),
+            patch("forgel.console.next_retry_wait", return_value=None),
+            patch(
+                "forgel.console._peak_wait",
+                side_effect=lambda *_a: next(waits),
+            ),
+        ):
+            _drain(
+                self.settings,
+                self.ledger,
+                output.append,
+                sleep_fn=slept.append,
+            )
+        self.assertEqual(slept, [60.0])
+        self.assertEqual(
+            "\n".join(output).count("Peak hours: waiting"), 1
+        )
+
     def test_peak_deferral_waits_instead_of_returning(self) -> None:
         output: list[str] = []
         slept: list[float] = []

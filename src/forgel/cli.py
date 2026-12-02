@@ -657,7 +657,7 @@ def cmd_complexity(args: argparse.Namespace) -> int:
         print(
             _say(
                 "cli_report",
-                path=path.relative_to(layout.root),
+                path=layout.control_ref(path),
             )
         )
         print(
@@ -1240,12 +1240,16 @@ def cmd_adopt(args: argparse.Namespace) -> int:
         print(_say("cli_adopt_url", url=result.url))
         if layout is not None and layout.is_linked:
             print(_say("cli_adopt_mode_linked"))
+            try:
+                control_path = layout.control.relative_to(
+                    layout.root
+                ).as_posix()
+            except ValueError:
+                control_path = str(layout.control)
             print(
                 _say(
                     "cli_adopt_control",
-                    path=layout.control.relative_to(
-                        layout.root
-                    ).as_posix(),
+                    path=control_path,
                 )
             )
         else:

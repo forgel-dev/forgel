@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from .artifacts import write_text
-from . import contract, git_ops, specs
+from . import contract, git_ops, prerelease, specs
 from .config import Settings
 from .instructions import instruction_context
 from .layout import ProjectLayout
@@ -35,6 +35,7 @@ from .model import (
 )
 from .program_manifest import entries as manifest_entries
 from .project_config import ConfigError, load_project_config
+from .release_train import load_release
 from .runtime_model import process_model
 from .repo_tools import (
     RESEARCH_ACTIONS,
@@ -648,7 +649,7 @@ def _record_review(
     path = layout.artifact(
         f"docs/program/agent/{task_id}.review.md"
     )
-    report_ref = str(path.relative_to(layout.root))
+    report_ref = layout.control_ref(path)
     requirement_lines = (
         "\n".join(
             f"- {item['requirement']}: {item['verdict']}"
@@ -1147,7 +1148,7 @@ def _push_accepted(
         }
     else:
         pushed = push_one(repo)
-    control = layout.root if layout.is_linked else layout.control
+    control = layout.control
     control_result: dict[str, str] | None = None
     if control.resolve() != repo.resolve():
         try:
@@ -1255,6 +1256,41 @@ def await_acceptance(
     )
 
 
+def _assign_prerelease(
+    settings: Settings,
+    layout: ProjectLayout,
+    project: Mapping[str, Any],
+    task: Mapping[str, Any],
+    log: Callable[[str], None],
+) -> None:
+    """Mark a feature that passed review with its internal alpha version."""
+
+    release_id = str(task.get("release_id") or "")
+    if not release_id:
+        return
+    release = load_release(layout, release_id)
+    if release is None:
+        return
+    try:
+        info = prerelease.assign(settings, layout, release, task, log)
+    except Exception as exc:  # noqa: BLE001 - the review already passed
+        log(
+            f"[prerelease] {project.get('id')}: "
+            f"{task.get('id')}: {exc}"
+        )
+        return
+    if not info:
+        return
+    stored = get_task(layout, str(task["id"])) or task
+    result = dict(stored.get("result") or {})
+    result["prerelease"] = info
+    update_task(layout, str(task["id"]), result=result)
+    try:
+        commit_control(layout, f"Task {task['id']}: prerelease")
+    except Exception:  # noqa: BLE001 - a commit must not undo the version
+        pass
+
+
 def process_task_result(
     settings: Settings,
     ledger: Ledger,
@@ -1288,6 +1324,11 @@ def process_task_result(
         task = get_task(layout, str(task["id"])) or task
         if review.status == "fail":
             return
+        if review.status == "pass":
+            _assign_prerelease(
+                settings, layout, project, task, log
+            )
+            task = get_task(layout, str(task["id"])) or task
     else:
         review = ReviewResult(status="skipped", summary="review disabled")
     result = dict(task.get("result") or {})

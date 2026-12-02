@@ -679,10 +679,45 @@ def _apply_controller_decision(
         log(f"[controller] task {task_id}: {action}: {text}")
         return True
     if action == "accept":
-        # The controlling agent is the arbiter: it has the whole situation,
-        # including the review findings and the net diff. When it accepts,
-        # the work is accepted even if a finding was recorded; it may know
-        # the finding is invalid or already reverted.
+        result = dict(task.get("result") or {})
+        review = dict(result.get("review") or {})
+        blocking = [
+            str(item)
+            for item in (review.get("blocking") or [])
+            if str(item).strip()
+        ]
+        if str(review.get("status") or "") == "fail":
+            # A failed review is binding. The controller may return the work
+            # to implementation, but it cannot accept over it.
+            feedback = blocking or [
+                str(
+                    review.get("summary")
+                    or "the independent review failed"
+                )
+            ]
+            from . import runtime_ops
+
+            try:
+                runtime_ops.run_operation(
+                    settings,
+                    ledger,
+                    project,
+                    "task_rework",
+                    {"task_id": task_id, "feedback": feedback},
+                    client,
+                    log,
+                )
+            except Exception as exc:  # noqa: BLE001
+                log(
+                    f"[controller] task {task_id}: accept refused, "
+                    f"rework failed: {exc}"
+                )
+                return False
+            log(
+                f"[controller] task {task_id}: accept refused: the review "
+                "has blocking findings; the task returns to work"
+            )
+            return True
         from .task_review import accept_task
 
         accept_task(

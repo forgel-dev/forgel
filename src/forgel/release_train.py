@@ -27,7 +27,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from . import git_ops, limits, tasks
+from . import git_ops, limits, prerelease, tasks
 from .artifacts import write_json, write_text
 from .config import Settings
 from .instructions import instruction_context
@@ -120,8 +120,10 @@ never invent a file, a result or a decision.
 Classify every finding by kind:
 - "requirement_gap": the change set does not deliver a required behaviour or
   contradicts the request. State the missing or wrong user-visible behaviour
-  in product terms; the requirements writer produces the new specification.
-  Never propose an implementation.
+  in product terms and the evidence the release requires; the requirements
+  writer produces the new specification. A gap finding never offers a
+  fallback that accepts a record instead of the behaviour. Never propose an
+  implementation.
 - "code_defect": a concrete fault in the changed code. Name the release task
   that introduced it when known, and the file, line or commit and what is
   wrong. The runtime returns that task to implementation with this evidence;
@@ -132,6 +134,19 @@ Classify every finding by kind:
   not attributed to a reviewed task. It does not stop the release: name the
   task that should cover the change, or state the behaviour the change
   delivers so the writer creates a task that covers and reviews it.
+
+Version policy: while the release is being built, a feature whose independent
+review passed carries an internal alpha version (for example
+``X.Y.Z-alpha3``) in the code and as a tag, and a dependency names the
+internal version it needs. The final version does not exist yet and MUST NOT
+be present. The runtime writes the internal version commit and tag itself,
+after the feature passed its independent review; they are process-owned and
+are not an unreviewed product change. After your audit passes, the release
+finalizer replaces every internal alpha with the final version; the runtime
+then tags and publishes. Do not report the absence of the final version, or
+the presence of an internal alpha, as a defect. A final version written
+before publication, or a dependency on a final version the runtime has not
+published, is the defect.
 
 Every finding returns to work. The audit does not stop the release and does
 not ask the owner to decide: it sends the defect to the channel that fixes
@@ -273,6 +288,9 @@ def discover_base(repo: Path) -> tuple[str | None, str]:
     sources: list[str] = []
     if (repo / ".git").exists():
         for tag in git_ops.tags(repo):
+            # Internal alpha tags are development markers, not releases.
+            if not prerelease.is_final(tag):
+                continue
             parsed = parse_version(tag)
             if parsed is not None:
                 versions.append(parsed)
@@ -289,6 +307,8 @@ def discover_base(repo: Path) -> tuple[str | None, str]:
                 match.start() : line_end if line_end >= 0 else len(text)
             ]
             if "unreleased" in line.lower():
+                continue
+            if not prerelease.is_final(match.group(1)):
                 continue
             parsed = parse_version(match.group(1))
             if parsed is not None:
@@ -317,6 +337,8 @@ def discover_planned(repo: Path) -> str:
             match.start() : line_end if line_end >= 0 else len(text)
         ]
         if "unreleased" not in line.lower():
+            continue
+        if not prerelease.is_final(match.group(1)):
             continue
         parsed = parse_version(match.group(1))
         if parsed is not None:
@@ -2077,12 +2099,21 @@ def finalize_release(
     )
     save_release(layout, release)
     tasks.commit_control(layout, f"Release {release['id']}")
-    control = layout.root if layout.is_linked else layout.control
+    control = layout.control
     control_push = _push_repo(settings, control)
     if control_push.get("status") == "failed":
+        # Keep the failure in the record so the train retries the push. On a
+        # successful push the record stays as committed, so the control
+        # repository is clean and the remote is consistent with it.
         control_push["next_at"] = _retry_at()
-    release["control_push"] = control_push
-    save_release(layout, release)
+        release["control_push"] = control_push
+        save_release(layout, release)
+        try:
+            tasks.commit_control(
+                layout, f"Release {release['id']}: control push failed"
+            )
+        except Exception:  # noqa: BLE001
+            pass
     summary = ", ".join(
         "%s %s" % (key, value.get("version"))
         for key, value in results.items()
@@ -2195,7 +2226,7 @@ def _retry_tagged_release(
             _render_release_record(release),
         )
         tasks.commit_control(layout, f"Record release {release['id']}")
-        control = layout.root if layout.is_linked else layout.control
+        control = layout.control
         control_push = _push_repo(settings, control)
         if control_push.get("status") == "failed":
             control_push["next_at"] = _retry_at()
@@ -2229,7 +2260,7 @@ def process_releases(
             if push.get("status") == "failed" and _due(
                 str(push.get("next_at") or "")
             ):
-                control = layout.root if layout.is_linked else layout.control
+                control = layout.control
                 refreshed = _push_repo(settings, control)
                 if refreshed.get("status") == "failed":
                     refreshed["next_at"] = _retry_at()
@@ -2241,7 +2272,7 @@ def process_releases(
             if push.get("status") == "failed" and _due(
                 str(push.get("next_at") or "")
             ):
-                control = layout.root if layout.is_linked else layout.control
+                control = layout.control
                 refreshed = _push_repo(settings, control)
                 if refreshed.get("status") == "failed":
                     refreshed["next_at"] = _retry_at()
@@ -2674,6 +2705,35 @@ def process_releases(
                 actions.append(f"audit:{release_id}")
                 waiting.append(repos)
                 continue
+        if (
+            status != "finalizing"
+            and not release.get("versions_finalized")
+        ):
+            try:
+                prerelease.finalize_versions(
+                    settings,
+                    layout,
+                    project,
+                    release,
+                    auditor,
+                    log,
+                )
+            except Exception as exc:  # noqa: BLE001
+                release["status"] = "failed"
+                release["detail"] = (
+                    f"version finalization failed: {exc}"
+                )
+                release["next_at"] = _retry_at()
+                save_release(layout, release)
+                log(
+                    f"[release] {release_id}: {release['detail']}"
+                )
+                actions.append(f"failed:{release_id}")
+                waiting.append(repos)
+                continue
+            release["versions_finalized"] = True
+            release["status"] = "ready"
+            save_release(layout, release)
         try:
             finalize_release(settings, layout, project, release, log)
         except Exception as exc:  # noqa: BLE001 - one release must not stop the daemon
