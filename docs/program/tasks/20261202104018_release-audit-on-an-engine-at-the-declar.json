@@ -99,7 +99,7 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "created_at": "2026-12-02T10:40:18+00:00",
   "started_at": "2026-12-02T13:55:29+00:00",
   "finished_at": "2026-12-02T14:09:05+00:00",
@@ -512,6 +512,12 @@
         "detail": "branch push: push failed (no force-push is attempted): ssh: Could not resolve hostname github.com: nodename nor servname provided, or not known\nfatal: Не удалось прочитать из внешнего репозитория.\n\nУдостоверьтесь, что у вас есть необходимые права доступа\nи репозиторий существует."
       },
       "status": "failed"
+    },
+    "acceptance": {
+      "status": "accepted",
+      "actor": "auto",
+      "at": "2026-12-02T14:25:50+00:00",
+      "notes": ""
     }
   },
   "request": ""
