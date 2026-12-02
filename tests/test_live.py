@@ -27,6 +27,7 @@ from forgel.model import (
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
 from forgel.session import conversation
+from forgel.tasks import list_tasks
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CLASSIFY_MARKER = "You classify the owner's message"
@@ -580,6 +581,47 @@ class LiveSessionTest(_Base):
         self.assertEqual(events[-1]["outcome"], "completed")
         self.assertEqual(self._texts(events), "Not there.")
 
+    def test_every_action_appears_in_the_order_it_happened(self) -> None:
+        client = ScriptedModelClient(
+            [
+                _action("read_file", path="README.md"),
+                _action("read_file", path="missing.py"),
+                _action("list_files", path="."),
+                _answer("Two files were listed."),
+            ]
+        )
+        events = self._run(client, "read what is in the repository")
+        steps = [item for item in events if item["event"] == "step"]
+        self.assertEqual(
+            [
+                (item["action"], item["target"], item["state"])
+                for item in steps
+            ],
+            [
+                ("read_file", "README.md", "running"),
+                ("read_file", "README.md", "completed"),
+                ("read_file", "missing.py", "running"),
+                ("read_file", "missing.py", "failed"),
+                ("list_files", ".", "running"),
+                ("list_files", ".", "completed"),
+            ],
+        )
+        self.assertEqual(
+            [item.get("ok") for item in steps],
+            [None, True, None, False, None, True],
+        )
+        self.assertIn("file not found", steps[3]["detail"])
+        # Every action is reported before the answer, in the order it happened.
+        answer_at = next(
+            index
+            for index, item in enumerate(events)
+            if item["event"] == "text"
+        )
+        self.assertLess(
+            max(index for index, item in enumerate(events) if item in steps),
+            answer_at,
+        )
+
     # ----------------------------------------------------------- interruption
 
     def test_interrupting_a_request_keeps_its_work_and_stops_it(self) -> None:
@@ -715,6 +757,62 @@ class LiveSessionTest(_Base):
         self.assertEqual(self._texts(events), "Recovered.")
         session.close()
         self._drain(session)
+
+    def test_each_kind_of_failure_keeps_the_session_open(self) -> None:
+        cases = (
+            (
+                "unreachable",
+                "the engine could not be reached",
+                lambda: _FlakyClient(
+                    _answer("Recovered."),
+                    failures=3,
+                    error="the engine could not be reached: connection refused",
+                ),
+            ),
+            (
+                "refused",
+                "the provider refused the request",
+                lambda: _FlakyClient(
+                    _answer("Recovered."),
+                    failures=3,
+                    error="the provider refused the request",
+                ),
+            ),
+            (
+                "timed out",
+                "timed out after 900s",
+                lambda: _FlakyClient(
+                    _answer("Recovered."),
+                    failures=3,
+                    error="the bridge timed out after 900s",
+                ),
+            ),
+            (
+                "unreadable",
+                "no readable answer",
+                lambda: ScriptedModelClient(
+                    ["", "", "", "", _answer("Recovered.")]
+                ),
+            ),
+        )
+        for kind, cause, build in cases:
+            with self.subTest(kind=kind):
+                session = self._open(client=build())
+                with patch("forgel.agent.time.sleep"):
+                    failing = session.send("do the work")
+                    self.assertEqual(self._next(session)["event"], "request")
+                    outcome = self._next(session)
+                self.assertEqual(outcome["request"], failing)
+                self.assertEqual(outcome["outcome"], "failed")
+                # What happened, and what to do next, in the same session.
+                self.assertIn(cause, outcome["reason"])
+                self.assertIn("retry", outcome["reason"])
+                second = session.send("try once more")
+                events = self._run_until_outcome(session, second)
+                self.assertEqual(events[-1]["outcome"], "completed")
+                self.assertEqual(self._texts(events), "Recovered.")
+                session.close()
+                self._drain(session)
 
     def test_a_request_that_cannot_be_answered_ends_failed(self) -> None:
         with patch.dict(
@@ -921,6 +1019,83 @@ class LiveSessionTest(_Base):
         session.close()
         self._drain(session)
 
+    def test_the_dialogue_stays_readable_and_takes_input_while_an_answer_runs(
+        self,
+    ) -> None:
+        earlier = "The earlier answer."
+        answer = "".join(
+            f"Line {number} of the running answer.\n" for number in range(120)
+        )
+        raw = json.dumps({"kind": "answer", "reply": answer})
+        gate = threading.Event()
+        client = _StreamingClient(
+            [
+                [json.dumps({"kind": "answer", "reply": earlier})],
+                [raw[:60], raw[60:140], raw[140:]],
+                [json.dumps({"kind": "answer", "reply": "The later answer."})],
+            ],
+            gate=gate,
+            hold_at=1,
+        )
+        session = self._open(client=client)
+        first = session.send("the earlier message")
+        self._run_until_outcome(session, first)
+        before = conversation(self.ledger, "local", limit=20)
+        self.assertEqual(
+            [turn["role"] for turn in before], ["user", "assistant"]
+        )
+
+        running = session.send("the message being answered")
+        self.assertEqual(self._next(session)["event"], "request")
+        first_piece = self._next(session)
+        self.assertEqual(first_piece["event"], "text")
+        self.assertTrue(first_piece["live"])
+        # The answer is still being written: its source is held.
+        self.assertFalse(gate.is_set())
+
+        # The dialogue already held is readable, and unchanged, meanwhile.
+        self.assertEqual(
+            conversation(self.ledger, "local", limit=20)[: len(before)],
+            before,
+        )
+        # The input line takes another message without touching the answer.
+        waiting = session.send("a message sent while the answer runs")
+        queued = self._next(session)
+        self.assertEqual(queued["event"], "request")
+        self.assertEqual(queued["request"], waiting)
+
+        gate.set()
+        events = [first_piece] + self._run_until_outcome(session, running)
+        self.assertEqual(events[-1]["outcome"], "completed")
+        self.assertEqual(
+            "".join(
+                item["text"]
+                for item in events
+                if item["event"] == "text" and item["request"] == running
+            ),
+            answer.strip(),
+        )
+        later = self._run_until_outcome(session, waiting)
+        self.assertEqual(later[-1]["outcome"], "completed")
+        self.assertEqual(self._texts(later), "The later answer.")
+
+        final = conversation(self.ledger, "local", limit=20)
+        self.assertEqual(final[: len(before)], before)
+        self.assertEqual(
+            [turn["text"] for turn in final if turn["role"] == "user"],
+            [
+                "the earlier message",
+                "the message being answered",
+                "a message sent while the answer runs",
+            ],
+        )
+        self.assertEqual(
+            [turn["text"] for turn in final if turn["role"] == "assistant"],
+            [earlier, answer.strip(), "The later answer."],
+        )
+        session.close()
+        self._drain(session)
+
     def test_a_multiline_request_reaches_the_work_unaltered(self) -> None:
         request_text = (
             "\n".join(
@@ -955,6 +1130,34 @@ class LiveSessionTest(_Base):
             [turn["text"] for turn in entries],
             [request_text, "a short one"],
         )
+
+    def test_a_pasted_block_of_several_thousand_characters_arrives_whole(
+        self,
+    ) -> None:
+        pasted = "\n".join(
+            f"paragraph {number}: " + "word " * 40 for number in range(40)
+        )
+        self.assertGreater(len(pasted), 8000)
+        client = ScriptedModelClient([_answer("Received.")])
+        events = self._run(client, pasted)
+        self.assertEqual(events[0]["event"], "request")
+        self.assertEqual(events[0]["text"], pasted)
+        self.assertEqual(self._outcomes(events)[-1]["outcome"], "completed")
+        entries = [
+            turn["text"]
+            for turn in load_history(
+                self._layout(self.project_id), session="0"
+            )
+            if turn["role"] == "user"
+        ]
+        self.assertEqual(entries, [pasted])
+        # The engine worked from the block exactly as it was pasted.
+        prompts = [
+            messages[-1].content
+            for messages in client.requests
+            if not _classifying(messages)
+        ]
+        self.assertTrue(prompts[0].endswith("New message:\n" + pasted))
 
     def test_a_reported_action_is_kept_beside_its_answer(self) -> None:
         client = ScriptedModelClient(
@@ -1096,6 +1299,158 @@ class LiveCommandTest(_Base):
         events = self._live("what is this?\n")
         self.assertEqual(events[-1]["event"], "outcome")
         self.assertEqual(events[-1]["outcome"], "completed")
+
+    def test_a_pasted_block_reaches_the_engine_through_the_command(
+        self,
+    ) -> None:
+        pasted = "\n".join(
+            f"line {number}: " + "text " * 40 for number in range(40)
+        )
+        self.assertGreater(len(pasted), 8000)
+        events = self._live(
+            json.dumps({"action": "send", "text": pasted}) + "\n"
+        )
+        self.assertEqual(events[0]["event"], "request")
+        self.assertEqual(events[0]["text"], pasted)
+        self.assertEqual(events[-1]["outcome"], "completed")
+
+
+class ScriptSurfaceTest(_Base):
+    """A script gets its normal result while a session is open and working."""
+
+    def _cli(self, *argv: str, timeout: float = 60.0) -> tuple[int, str]:
+        out = io.StringIO()
+        result: dict[str, Any] = {}
+
+        def run() -> None:
+            try:
+                with patch.dict(os.environ, self.env, clear=False):
+                    with redirect_stdout(out):
+                        result["code"] = entry.main(
+                            [*argv, "--home", str(self.home)]
+                        )
+            except BaseException as exc:  # noqa: BLE001 - reported below
+                result["error"] = exc
+
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        thread.join(timeout)
+        self.assertFalse(
+            thread.is_alive(),
+            f"{argv[0]} did not complete while a session was open",
+        )
+        self.assertNotIn("error", result, result.get("error"))
+        return int(result.get("code", 1)), out.getvalue()
+
+    def _working(self) -> tuple[LiveSession, _GatedClient, str]:
+        """A session held in the middle of an answer."""
+
+        client = _GatedClient(
+            _action("list_files", path="."), _answer("The working answer.")
+        )
+        session = self._open(client=client, session="session-under-test")
+        request = session.send("inspect the repository")
+        self.assertEqual(self._next(session)["event"], "request")
+        self.assertEqual(self._next(session)["event"], "step")
+        self.assertEqual(self._next(session)["event"], "step")
+        return session, client, request
+
+    def _finish(
+        self, session: LiveSession, client: _GatedClient, request: str
+    ) -> None:
+        client.release.set()
+        events = self._run_until_outcome(session, request)
+        self.assertEqual(events[-1]["outcome"], "completed")
+        self.assertEqual(self._texts(events), "The working answer.")
+        following = session.send("one more message")
+        after = self._run_until_outcome(session, following)
+        self.assertEqual(after[-1]["outcome"], "completed")
+        self.assertEqual(self._texts(after), "The working answer.")
+        session.close()
+        self._drain(session)
+
+    def test_a_script_gets_the_same_result_while_a_session_is_open(self) -> None:
+        other = self._project("Scripted")
+        seed = self._open(
+            project_id=other,
+            client=ScriptedModelClient([_answer("Seeded answer.")]),
+        )
+        seeded = seed.send("the seeded message")
+        self._run_until_outcome(seed, seeded)
+        seed.close()
+        self._drain(seed)
+        dialogue = conversation(self.ledger, "local", limit=20)
+        self.assertTrue(dialogue)
+
+        commands = (
+            ("status", "--json", "--project", other),
+            ("tasks", "--json", "--project", other),
+            ("history", "--json"),
+        )
+        before = {
+            command[0]: self._cli(*command) for command in commands
+        }
+        _, listed = self._cli("projects", "--json")
+        other_entry = next(
+            item
+            for item in json.loads(listed)["projects"]
+            if item["id"] == other
+        )
+
+        session, client, request = self._working()
+        for command in commands:
+            self.assertEqual(
+                self._cli(*command), before[command[0]], command[0]
+            )
+        _, listed = self._cli("projects", "--json")
+        self.assertEqual(
+            next(
+                item
+                for item in json.loads(listed)["projects"]
+                if item["id"] == other
+            ),
+            other_entry,
+        )
+
+        self._finish(session, client, request)
+        # The script's invocation neither consumed nor altered the session's
+        # own outcome, and the scripted project is as it was.
+        self.assertEqual(conversation(self.ledger, "local", limit=20), dialogue)
+        turns = conversation(self.ledger, "session-under-test", limit=20)
+        self.assertEqual(
+            [turn["role"] for turn in turns],
+            ["user", "tool", "assistant", "user", "assistant"],
+        )
+        self.assertEqual(turns[2]["text"], "The working answer.")
+
+    def test_a_script_queues_work_while_a_session_is_open(self) -> None:
+        other = self._project("Queued")
+
+        session, client, request = self._working()
+        code, text = self._cli(
+            "task",
+            "add",
+            "--project",
+            other,
+            "--title",
+            "A scripted change",
+            "--require",
+            "The change is made",
+            "--accept",
+            "The change is visible",
+            "--json",
+        )
+
+        self.assertEqual(code, 0, text)
+        payload = json.loads(text)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["task"]["title"], "A scripted change")
+        self.assertEqual(payload["task"]["status"], "pending")
+        self.assertEqual(
+            [task["title"] for task in list_tasks(self._layout(other))],
+            ["A scripted change"],
+        )
+        self._finish(session, client, request)
 
 
 if __name__ == "__main__":

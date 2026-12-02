@@ -1,8 +1,9 @@
 # Engine Behaviour Delivery Audit
 
 **Status:** delivery audit of the five behaviour areas the current release
-admits, and of the interactive session the delivered environment is used
-through. Judged by reading.
+admits, of the interactive session the delivered environment is used through,
+and of how the parameterized command surface behaves beside such a session.
+Judged by reading.
 
 ## What this audit covers
 
@@ -12,7 +13,9 @@ engine behaves while running unattended, how it talks to the model, how a
 release advances, and how a session request's file changes are proposed and
 decided. `docs/engine-behaviour.md` states the agreed behaviour and acceptance
 for each. The delivered environment is used through one interactive session, so
-this audit also records what that session was observed to do end to end.
+this audit also records what that session was observed to do end to end, and
+what a script driving the parameterized command surface gets while such a
+session is open.
 
 This document records the delivery check for those areas: for every announced
 behaviour, whether the engine produces it, and where the difference was found,
@@ -40,7 +43,11 @@ per behaviour is recorded in section 6 for each transport. `tests/test_e2e.py`
 runs that demonstration with the rest of the declared environment gate, so a
 regression in any recorded behaviour turns the project's own verification red
 instead of passing unnoticed. The evidence below names the behaviour and the
-check that exercises it. Where the
+check that exercises it. The script surface is exercised beside a session as
+well: one session is held in the middle of an answer while the documented
+non-interactive commands run as a script runs them, and their outcomes and
+reported content are compared with the same commands run with no session open.
+Where the
 release's wording and the engine's recorded wording differ, they were read as
 the same thing: *waiting* is the engine's `pending`, *accepted* is a task whose
 record carries the accepted decision, and *held back* is the engine's `blocked`.
@@ -56,13 +63,22 @@ recorded run are kept, so the next attempt continues from where it stopped;
   so each later attempt waits longer and the time is readable. The rest is
   delivered as announced.
 - Area 3, model communication: delivered as announced.
-- Area 4, release advance: delivered as announced.
+- Area 4, release advance: two differences found and closed — publication now
+  refuses a change set whose audit verdict is missing, unfinished or made for
+  another change set, and a version that is already published is refused for a
+  later change before its record or change history is touched. The published
+  version and the reported release outcome are checked against each other. The
+  rest is delivered as announced.
 - Area 5, proposed file changes and the owner's decision: delivered as
   announced.
 - Interactive session: delivered; one fresh continuous session, carried twice —
   once over pipes and once on a real terminal device — produced every named
   observation recorded in section 6, S1 to S11, each backed by exactly one
-  statement of what was seen in both transports. The recorded
+  statement of what was seen in both transports. Beside the recorded run, the
+  session checks exercise the separate regions of an open session, the many-line
+  and pasted input it takes without a length limit, the order of the actions it
+  reports and the four kinds of failure that leave it open, each with its own
+  row in section 6. The recorded
   run was extended so the reopened session carries an undecided change, an
   earlier decision that reports its recorded outcome, and a message held by that
   outstanding decision, and so two messages are sent while an answer is still
@@ -70,6 +86,12 @@ recorded run are kept, so the next attempt continues from where it stopped;
   what remains the separate client's own proof. One difference in failure
   handling was found and closed: an unreadable answer now ends the request with
   the cause and the next step instead of continuing without an outcome.
+- Script surface beside an open session: delivered as announced — with a
+  session held in the middle of an answer, the documented non-interactive
+  commands returned the same outcome and the same reported content for their
+  project as they returned with no session open, completed on their own instead
+  of waiting or being refused, queued work normally, and left the session's own
+  dialogue and answers untouched.
 - No announced behaviour was removed or weakened, and no finding is left open.
 
 ## 1. Task run lifecycle
@@ -116,8 +138,27 @@ recorded wait.
 |---|---|---|
 | Nothing is published while any task of the release is not accepted; nothing is published before the whole change set has been audited; a release without its audit is not published. | Confirmed | The train advances a release only when every active task is done and accepted, then audits the whole change set; a release with no audit available does not publish. Exercised by the waiting, audit-required and publish-after-audit checks. |
 | The computed position advances the patch position for a change carrying only fixes, the minor position for new behaviour, and a major release starts the first major line and opens a new major line afterwards; a compatibility-breaking change made before the first product release still advances the minor position. | Confirmed | The version is computed from the repository's release history and the release's change description: fixes advance the patch position, new behaviour the minor position, and a major release starts at the first product version and afterwards opens a new major line. Before the first product release a compatibility-breaking change is carried as a minor change, so it advances the minor position. Exercised by the version-rule checks. |
-| A published version never moves, and a change made after a release results in a new version. | Confirmed | Release history is read from the published tags and the change description, so a change after a release computes a new version; the train refuses to reuse an existing tag for a different change, and a published tag is left where it is. Exercised by the immutability check and the base-version check. |
+| A published version never moves, and a change made after a release results in a new version. | Confirmed — difference closed | Release history is read from the published tags and the change description, so a change after a release computes a new version. A version that is already published is refused before any of the later release is written, and the published record and changelog entry stay exactly as published. Exercised by the immutability check, the base-version check and the published-version-reuse check. |
+| A release without its audit is not published: publication is refused when no verdict exists for the change set, when the audit did not complete, or when the verdict was made for another change set, and the refusal names the missing audit. | Confirmed — difference closed | Publication checks the recorded audit before anything is written: a missing verdict, an audit that ended without one, and a verdict whose tasks or revisions differ from the change set are each refused with a statement naming the audit that is missing, and nothing of the release is published. Exercised by the publication-without-a-verdict, incomplete-verdict, other-change-set and runtime publication-operation checks. |
+| A critical or major finding leaves the release unpublished and returns the change set to work; a failure without a blocking finding publishes with its findings kept. | Confirmed | Only a critical or major finding is blocking; every blocking finding is routed back to work through the owning channel, and a release carrying one is not published. A failed audit with no blocking finding publishes with its findings kept in the audit report. Exercised by the finding-routing, non-blocking-audit and blocking-publication checks. |
+| The reported release outcome states the version assigned to each repository and whether it was published, and that statement matches the release's recorded state and the version in use. | Confirmed | The reported outcome names each repository with its version and its recorded state; the release record carries the same version, and the tag the report implies for a published repository is the tag actually created. Exercised by the reported-outcome check. |
 | A critical or major finding sends the change set back through the owner of the affected stage instead of stopping the train; a failed audit without a blocking finding still publishes with its findings kept; the published version is the one the release's account of its publication names; and no version is chosen in advance by a person or assigned, promised or rewritten by an agent. | Confirmed | Only a critical or major finding is blocking; every blocking finding is routed back to work through the owning channel, while a failed audit with no blocking finding publishes with its findings kept in the audit report. The release report records the version the publication names; the version number is computed by the runtime from the release history and the change description, and no person or agent assigns, promises or rewrites one. Exercised by the finding-routing, non-blocking-audit and release-record checks. |
+
+**Closed difference: publication did not check the audit it was publishing on.**
+The train audited a change set before publishing it, but the publication step
+itself accepted any release handed to it, so a publication started directly
+could put a change set out with no audit verdict, with an audit that never
+finished, with a verdict made for another change set, or with a blocking
+finding standing against it. Publication now refuses each of those cases and
+states the audit that is missing; a verdict for the change set with no blocking
+finding publishes, and a version that is already published is refused for a
+later change before its record or change history is touched.
+
+**Closed difference: the release report was not checked against the release.**
+The outcome reported to the person named a release without being compared with
+what the release recorded. The reported outcome and the record are now checked
+against each other: the version and the publication state the report states are
+the ones the release record carries and the ones the published tags show.
 
 ## 5. Proposed file changes and the owner's decision
 
@@ -167,6 +208,20 @@ The run's request outcomes, in order, were the same in both transports:
 `r5:completed`, `r6:awaiting_confirmation`, `r6:completed`,
 `r7:awaiting_confirmation`, `r7:completed`, `r8:awaiting_confirmation`,
 `r8:completed`, `r9:completed`, `r10:completed`, `r11:failed`, `r12:completed`.
+
+### Session behaviour exercised beside the recorded run
+
+The announced session behaviours below are exercised by the session checks of
+the project's own suite and by the session command's own input path rather than
+by the recorded run above, because they are read from the session's record
+while a request is still running and from the message path a long input takes.
+
+| Announced behaviour | Result | Evidence |
+|---|---|---|
+| With a request running, the dialogue already held, the answer being produced, the state of the work and the input line are separate and none overwrites another; the dialogue stays readable while work is in progress. | Confirmed | With an answer held part-way, the dialogue already recorded read back unchanged, a message sent then became its own request, and the pieces of the running answer joined to the whole answer with the earlier turns intact afterwards. Exercised by the dialogue-stays-readable check. |
+| A request of many lines and a pasted block of several thousand characters reach the work complete and unchanged, with no request-length limit. | Confirmed | A block of more than eight thousand characters over many lines reached the work as one request with its line breaks intact, was read back unaltered from the recorded dialogue, and appeared whole in the work the engine then did; the same block sent through the session command arrived complete. Exercised by the pasted-block check, the session-command pasted-block check and the many-line check. |
+| Every action appears in the order it happened, each naming its target, its result and its state. | Confirmed | Three actions of one answer — two reads, the second of a missing file, and a listing — were reported as running and then finished, in that order, with their targets, a failed result and its reason; every action was reported before the answer. Exercised by the ordered-action check, and recorded as S6. |
+| An unreachable engine, a refused request, a timed-out request and an unreadable answer each leave the session open, stating what happened and what to do next. | Confirmed | Each of the four ended its request as failed with the cause and the next step, and the next message in the same session was answered normally. Exercised by the four-failure-kinds check, and the refused case is recorded as S11. |
 
 **What this evidence proves, and what remains the client's own proof.** The runs
 prove the engine side of one continuous session, both over pipes and on a real
@@ -222,10 +277,18 @@ shows an earlier decision reporting its recorded outcome instead of applying a
 second time, and shows a message held by that outstanding decision answered once
 it was settled. The session checks cover the same behaviour on their own.
 
+## 7. The script surface beside an open session
+
+| Announced behaviour | Result | Evidence |
+|---|---|---|
+| The parameterized command surface keeps its documented behaviour while a session is open: a script's invocation returns the same outcome and the same reported content for its project, and an open session neither blocks it nor has it refused. | Confirmed | With a session held in the middle of an answer, the documented non-interactive commands returned exactly the outcome and content they returned with no session open, the same listing showed the scripted project unchanged, and every invocation completed on its own instead of waiting. Exercised by the same-result check. |
+| An open session neither consumes nor alters the outcome of a script's invocation, and the invocation leaves the session's dialogue and answers as they are. | Confirmed | The session's own answer and its recorded turns were unchanged after the script's invocations, the next message in that session was answered normally, and a task queued by a script while the session worked appeared in its own project's queue. Exercised by the same-result and scripted-queue checks. |
+
 ## Delivered against announced, area by area
 
 A reader can compare each area above with `docs/engine-behaviour.md` and the
 release's change description: every announced behaviour has a confirmed
-delivery, every recorded session behaviour names what was observed, and the
-differences found were closed in favour of the announcement. Nothing announced
-was removed or weakened.
+delivery, every recorded session behaviour names what was observed, the script
+surface beside an open session has its own rows, and the differences found were
+closed in favour of the announcement. Nothing announced was removed or
+weakened.

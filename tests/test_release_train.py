@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from forgel.artifacts import write_text
 from forgel.config import Settings
+from forgel.console import _release_fallback
 from forgel.controller import OPERATIONS
 from forgel.daemon import run_once
 from forgel.layout import ProjectLayout
@@ -27,9 +28,11 @@ from forgel.release_train import (
     _audit_observation,
     _publish_dirty_paths,
     _route_findings,
+    _task_revision,
     attach_blocked_release,
     discover_base,
     eligible_pending_task,
+    finalize_release,
     list_releases,
     load_release,
     next_version,
@@ -273,6 +276,27 @@ class ReleaseTrainTest(unittest.TestCase):
         )
         return release, stored
 
+    def _audited(self, release: dict, **audit: object) -> dict:
+        """Record an audit verdict that covers this release's change set."""
+
+        items = release_tasks(self.layout, str(release["id"]))
+        record: dict = {
+            "verdict": "pass",
+            "summary": "The change set is coherent and tested.",
+            "findings": [],
+            "task_ids": [str(task["id"]) for task in items],
+            "revisions": {
+                str(task["id"]): _task_revision(task) for task in items
+            },
+        }
+        record.update(audit)
+        release["audit"] = record
+        save_release(self.layout, release)
+        return release
+
+    def _tags(self, repo_id: str = "web") -> str:
+        return _run(self.remotes[repo_id], "tag", "--list").stdout
+
     def test_version_rules(self) -> None:
         self.assertEqual(next_version(None, "minor"), INITIAL_VERSION)
         self.assertEqual(next_version(None, "patch"), INITIAL_VERSION)
@@ -513,6 +537,206 @@ class ReleaseTrainTest(unittest.TestCase):
         audit = stored.get("audit") or {}
         self.assertEqual(audit.get("verdict"), "fail")
         self.assertEqual(len(audit.get("findings") or []), 1)
+
+    def test_publication_without_an_audit_verdict_is_refused(self) -> None:
+        release, _task = self._release()
+        before = dict(release)
+
+        with self.assertRaises(ValueError) as raised:
+            finalize_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                log=lambda _m: None,
+            )
+
+        self.assertIn("release audit", str(raised.exception))
+        self.assertIn("no verdict", str(raised.exception))
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], before["status"])
+        self.assertNotIn("v1.9.0", self._tags())
+
+    def test_the_release_operation_refuses_publication_without_an_audit(
+        self,
+    ) -> None:
+        from forgel import runtime_ops
+
+        release, _task = self._release()
+
+        with self.assertRaises(ValueError) as raised:
+            runtime_ops.run_operation(
+                self.settings,
+                self.ledger,
+                self.project,
+                "release_finalize",
+                {"release_id": str(release["id"])},
+                None,
+                lambda _m: None,
+            )
+
+        self.assertIn("release audit", str(raised.exception))
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertNotIn(stored["status"], {"tagged", "released"})
+        self.assertNotIn("v1.9.0", self._tags())
+
+    def test_an_audit_without_a_completed_verdict_is_refused(self) -> None:
+        release, _task = self._release()
+        for verdict in ("error", "skipped", ""):
+            with self.subTest(verdict=verdict):
+                self._audited(release, verdict=verdict)
+                with self.assertRaises(ValueError) as raised:
+                    finalize_release(
+                        self.settings,
+                        self.layout,
+                        self.project,
+                        release,
+                        log=lambda _m: None,
+                    )
+                self.assertIn("release audit", str(raised.exception))
+        self.assertNotIn("v1.9.0", self._tags())
+
+    def test_an_audit_for_another_change_set_is_refused(self) -> None:
+        release, task = self._release()
+        self._audited(release, task_ids=["another-task"])
+
+        with self.assertRaises(ValueError) as raised:
+            finalize_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                log=lambda _m: None,
+            )
+        self.assertIn("another change set", str(raised.exception))
+
+        # The same verdict stops covering the change set once the work moves.
+        self._audited(release)
+        stored_task = get_task(self.layout, str(task["id"]))
+        assert stored_task is not None
+        update_task(
+            self.layout,
+            str(task["id"]),
+            result={**dict(stored_task.get("result") or {}), "attempts": 2},
+        )
+        with self.assertRaises(ValueError) as raised:
+            finalize_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                log=lambda _m: None,
+            )
+        self.assertIn("another change set", str(raised.exception))
+        self.assertNotIn("v1.9.0", self._tags())
+
+    def test_a_blocking_finding_publishes_nothing(self) -> None:
+        release, _task = self._release()
+        self._audited(
+            release,
+            verdict="fail",
+            findings=[
+                {
+                    "severity": "major",
+                    "repo_id": "web",
+                    "issue": "The widget has no test",
+                }
+            ],
+        )
+
+        with self.assertRaises(ValueError) as raised:
+            finalize_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                log=lambda _m: None,
+            )
+
+        self.assertIn("returns to work", str(raised.exception))
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertNotIn(stored["status"], {"tagged", "released"})
+        self.assertNotIn("v1.9.0", self._tags())
+
+    def test_an_already_published_version_cannot_be_reused(self) -> None:
+        first, _task = self._release()
+        process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            ScriptedModelClient([PASS_AUDIT]),
+            log=lambda _m: None,
+        )
+        repo = self.layout.repo_path("web")
+        published = _run(repo, "rev-parse", "v1.9.0").stdout.strip()
+        changelog = repo / "CHANGELOG.md"
+        changelog_before = changelog.read_text(encoding="utf-8")
+        record = repo / "releases" / "1.9.0" / "release.md"
+        record_before = record.read_text(encoding="utf-8")
+
+        again, _other_task = self._release(
+            release_class="patch",
+            release_id="20261120120001_widget_again",
+            title="Fix the widget",
+        )
+        again["repos"]["web"]["version"] = "1.9.0"
+        self._audited(again)
+
+        finalize_release(
+            self.settings,
+            self.layout,
+            self.project,
+            again,
+            log=lambda _m: None,
+        )
+
+        reused = load_release(self.layout, str(again["id"]))
+        assert reused is not None
+        self.assertEqual(reused["repos"]["web"]["status"], "failed")
+        self.assertIn("already published", reused["repos"]["web"]["detail"])
+        self.assertEqual(_run(repo, "rev-parse", "v1.9.0").stdout.strip(), published)
+        self.assertEqual(changelog.read_text(encoding="utf-8"), changelog_before)
+        self.assertEqual(record.read_text(encoding="utf-8"), record_before)
+        kept = load_release(self.layout, str(first["id"]))
+        assert kept is not None
+        self.assertEqual(kept["repos"]["web"]["version"], "1.9.0")
+        self.assertEqual(_run(repo, "status", "--porcelain").stdout.strip(), "")
+
+    def test_the_reported_outcome_states_the_version_and_publication_state(
+        self,
+    ) -> None:
+        release, _task = self._release()
+        process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            ScriptedModelClient([PASS_AUDIT]),
+            log=lambda _m: None,
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        repo_report = stored["repos"]["web"]
+        reported = _release_fallback("en", stored)
+
+        self.assertEqual(repo_report["version"], "1.9.0")
+        self.assertIn(repo_report["version"], reported)
+        self.assertIn(repo_report["status"], reported)
+        self.assertIn("v1.9.0", self._tags())
+
+        unpublished, _other = self._release(
+            release_id="20261120120002_widget_later",
+            title="A later change",
+        )
+        waiting = load_release(self.layout, str(unpublished["id"]))
+        assert waiting is not None
+        text = _release_fallback("en", waiting)
+        self.assertNotIn("released", text)
+        self.assertIn("pending", text)
 
     def test_a_cancelled_task_does_not_block_the_release(self) -> None:
         release, _task = self._release()

@@ -1803,6 +1803,21 @@ def _finalize_repo(
         )
         return result
     tag = f"v{version}"
+    # A published version never moves, and its record is never rewritten: a
+    # version that already has a tag for another publication is refused before
+    # anything of this release is written.
+    published = git_ops.tag_sha(repo, tag)
+    if published and published != str(result.get("sha") or ""):
+        result.update(
+            {
+                "status": "failed",
+                "detail": (
+                    f"tag {tag} is already published at {published}; "
+                    "a later change is a new version"
+                ),
+            }
+        )
+        return result
     allowed = {
         CHANGELOG,
         f"{REPO_RELEASES_DIR}/{version}/plan.md",
@@ -1955,6 +1970,52 @@ def _finalize_repo(
     return result
 
 
+def _unpublished_reason(
+    release: Mapping[str, Any], items: list[dict[str, Any]]
+) -> str:
+    """Why this change set may not be published, or an empty string.
+
+    Publication needs a completed audit verdict for exactly these tasks and
+    revisions, with no finding that sends the change set back to work.
+    """
+
+    audit = dict(release.get("audit") or {})
+    verdict = str(audit.get("verdict") or "").strip().lower()
+    current = [str(task["id"]) for task in items]
+    revisions = {str(task["id"]): _task_revision(task) for task in items}
+    if verdict not in {"pass", "fail"}:
+        if verdict:
+            return (
+                "the release audit is not complete for this change set "
+                f"(recorded verdict: {verdict}); run the release audit again "
+                "before publishing"
+            )
+        return (
+            "the release audit has no verdict for this change set; "
+            "run the release audit before publishing"
+        )
+    if (
+        list(audit.get("task_ids") or []) != current
+        or dict(audit.get("revisions") or {}) != revisions
+    ):
+        return (
+            "the release audit verdict covers another change set; "
+            "audit this change set again before publishing"
+        )
+    blocking = [
+        finding
+        for finding in audit.get("findings") or []
+        if str(finding.get("severity") or "").lower()
+        in {"critical", "major"}
+    ]
+    if blocking:
+        return (
+            f"the release audit has {len(blocking)} critical or major "
+            "finding(s); the change set returns to work"
+        )
+    return ""
+
+
 def finalize_release(
     settings: Settings,
     layout: ProjectLayout,
@@ -1964,9 +2025,14 @@ def finalize_release(
 ) -> dict[str, Any]:
     """Publish the release in every repository it touched."""
 
+    items = release_tasks(layout, str(release["id"]))
+    reason = _unpublished_reason(release, items)
+    if reason:
+        raise ValueError(
+            f"release {release['id']} is not published: {reason}"
+        )
     release["status"] = "finalizing"
     save_release(layout, release)
-    items = release_tasks(layout, str(release["id"]))
     grouped = _repo_tasks(release, items)
     entries = {str(entry["id"]): entry for entry in manifest_entries(layout)}
     results: dict[str, dict[str, Any]] = {}

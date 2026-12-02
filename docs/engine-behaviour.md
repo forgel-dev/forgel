@@ -1,8 +1,9 @@
 # Engine Behaviour Specification
 
 **Status:** specification of the five user-observable behaviour changes the
-current release admits, and of the interactive session the delivered
-environment is used through. Judged by reading.
+current release admits, of the interactive session the delivered environment is
+used through, and of how the parameterized command surface behaves beside such a
+session. Judged by reading.
 
 ## What this document covers
 
@@ -12,8 +13,9 @@ them as what a task run does, how the engine behaves while running unattended,
 how the engine talks to the model, how a release advances, and how a file change
 requested in an interactive session reaches the project's files. This document
 is the agreed specification of exactly those five changes, together with the
-interactive session the delivered environment is used through, and of the
-acceptance by which the delivery of each is judged:
+interactive session the delivered environment is used through, how the
+parameterized command surface used by scripts behaves while that session is
+open, and the acceptance by which the delivery of each is judged:
 
 1. what a task run does: how it starts, which states it passes through, when it
    completes, and what interrupting it does;
@@ -24,7 +26,9 @@ acceptance by which the delivery of each is judged:
 6. what the interactive session does while it is used: how an answer arrives,
    how input during a run and interruption behave, how actions and file changes
    are shown and decided, how the session continues after it is reopened, and
-   how a model failure leaves it open.
+   how a model failure leaves it open;
+7. what the parameterized command surface returns to a script while a session is
+   open.
 
 It describes behaviour and outcomes as a person or another program observes
 them. It describes the behaviour this release delivers, not a proposal. It
@@ -206,7 +210,10 @@ confirm each of the following from the text above:
 
 **Nothing publishes unaudited.** A release advances only after every task in it
 is accepted. Its change set is then audited as a whole, and only after that
-audit may anything be published. A release without its audit is not published.
+audit may anything be published. A release without its audit is not published:
+publication is refused when no audit verdict exists for the release's change
+set, when the audit did not complete, or when the recorded verdict was made for
+a different change set, and the refusal names the audit that is missing.
 
 **The computed version.** The engine computes the next version from the
 repository's release history and the release's change description. A release
@@ -218,16 +225,22 @@ person nor an agent chooses the version in advance, and an agent never assigns,
 promises or rewrites one.
 
 **Immutable versions.** A published version never moves. A change made after a
-release is a new version, never a rewrite of the published one.
+release is a new version, never a rewrite of the published one: a version that
+is already published is refused for a later change, and the published version's
+own record and its entry in the change history stay exactly as published.
 
 **Audit findings.** A finding does not stop the train by itself. A critical or
 a major finding sends the change set back to work through the owner of the
-affected stage. An audit that fails without a blocking finding still publishes,
-and its findings stay in the audit report.
+affected stage, and nothing of that change set is published. An audit that
+fails without a blocking finding still publishes, and its findings stay in the
+audit report.
 
 **The published version.** The published version is the one the release report
 names. The engine computes it and performs the publication; no approval of a
-version is asked of a person.
+version is asked of a person. The outcome reported to the person states the
+version assigned to each repository of the release and whether that repository
+was published, and that statement matches the release's recorded state and the
+version actually in use.
 
 ### Acceptance
 
@@ -237,16 +250,21 @@ confirm each of the following from the text above:
 - nothing is published before every task in the release is accepted and the
   whole change set has been audited, and a release without its audit is not
   published;
+- publication is refused, naming the missing audit, when no verdict exists for
+  the change set, when the audit did not complete, and when the verdict belongs
+  to another change set;
 - the engine computes the version from the release history and the change
   description, with fixes advancing the patch position, new behaviour the minor
   position, and a major release starting at `1.0.0` and afterwards opening a new
   major line;
-- a published version never moves, so a later change is a new version;
+- a published version never moves, so a later change is a new version, and the
+  published version's record and changelog entry stay as published;
 - only a critical or major finding sends the change set back, to the owner of
   the affected stage, and a failing audit without a blocking finding still
   publishes with its findings kept in the audit report;
-- the release report names the published version, and neither a person nor an
-  agent chooses it in advance.
+- the release report names the published version, neither a person nor an agent
+  chooses it in advance, and the reported outcome states the assigned version
+  and the publication state that actually hold.
 
 ## 5. Proposed file changes and the owner's decision
 
@@ -354,6 +372,19 @@ reported after the answer's text.
 into the same session. It is kept exactly as it was sent — its line breaks and
 formatting included — and it is answered only after that request's outcome;
 nothing sent is dropped, moved ahead of the running work or merged into it.
+
+**Separate regions.** In an open session the dialogue already held, the answer
+being produced, the state of the work and the input line are separate, and none
+of them overwrites another: the earlier dialogue stays readable while a request
+runs, the text an answer already delivered is never replaced, reordered or
+rewritten by the work that follows, and a message sent while the work runs
+becomes its own request beside the answer in progress.
+
+**Input without a length limit.** A request is taken as it was entered. A
+message of many lines and a pasted block of several thousand characters reach
+the work complete and unchanged: no request-length limit applies, and nothing
+is trimmed, split into further messages or discarded. The same holds when the
+message is handed to the engine through its session command.
 
 **Interruption.** An answer in progress can be interrupted from the same
 session. It stops, the part already delivered stays readable and is marked
@@ -464,6 +495,12 @@ and is accepted when a reader can confirm each of the following:
 - a message sent during a running request appears as its own request, is
   answered only after that request's outcome, and its text arrives exactly as
   sent;
+- while a request runs, the dialogue already held stays readable and unchanged,
+  the part of the answer already delivered is not replaced or reordered, and a
+  message sent then becomes its own request beside the answer in progress;
+- a request of many lines and a pasted block of several thousand characters
+  reach the work complete and unchanged, with no request-length limit and
+  nothing trimmed, split into further messages or discarded;
 - an interrupted answer ends marked as interrupted with the part already
   delivered kept, and the next message is answered in the same session;
 - a failure while an answer is being written leaves the part already read
@@ -491,6 +528,36 @@ recorded session proves. The separate client's screen, keyboard handling,
 marked-up rendering, installer and release are that project's own proof and are
 not claimed here.
 
+## 7. The script surface beside an open session
+
+### Required behaviour
+
+**The same result.** The parameterized command surface used by scripts keeps its
+documented behaviour while a session is open. A command run by a script returns
+the result it returns when no session is open: the same outcome, the same
+reported content for the project it asks about, and the same success or failure.
+
+**Completion and independence.** An open session does not make a script's
+invocation wait, and does not make it be refused: the invocation completes with
+its normal outcome. Nor does an open session consume, delay beyond its normal
+run or alter the outcome of the script's invocation, and the script's invocation
+likewise leaves the session's own dialogue and its answers as they are. Two
+channels of the same engine — an open session and a script's command — work
+beside each other without one standing in for the other.
+
+### Acceptance
+
+Delivery of this area is judged by reading this area together with the checks
+named in the [behaviour delivery audit](engine-behaviour-audit.md), and is
+accepted when a reader can confirm each of the following:
+
+- a script's invocation returns the same outcome and the same reported content
+  for its project while a session is open as it does with no session open;
+- an invocation run while a session is open completes with its normal outcome
+  instead of waiting indefinitely or being refused;
+- the session's own dialogue and outcomes are unchanged by the script's
+  invocation, and the session answers its next message normally.
+
 ## No open questions
 
 Every choice this document could have left open is decided above: the state a
@@ -498,7 +565,8 @@ task is in and how it reaches a final one, what interruption does, which
 operations remain available in any state, when the engine works and when it
 waits, when it retries and what a hold states, what a model answer is and what
 giving up means, how a version is computed and published, how a session
-request's file changes are proposed, decided and applied, and how a session
+request's file changes are proposed, decided and applied, how a session
 delivers an answer, takes input during a run, shows its actions and changes,
-survives interruption and reopening, and stays open on a model failure. No
-alternative is deferred to a later decision.
+survives interruption and reopening, and stays open on a model failure, and what
+the parameterized command surface returns to a script while a session is open.
+No alternative is deferred to a later decision.
