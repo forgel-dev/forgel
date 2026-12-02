@@ -31,10 +31,12 @@ Each announced item was compared with what the engine does and with the record
 it leaves, and the behaviour is exercised by the project's own checks. The
 interactive session is additionally exercised as a whole: one continuous
 session is driven through the engine's own live command over a fresh real
-project by a plain program that speaks its documented line-JSON contract over
-ordinary pipes, with no terminal, window or interactive console present, and
-with its model requests answered through the engine's file bridge, and one
-named observation per behaviour is recorded in section 6. `tests/test_e2e.py`
+project by a plain program that speaks its documented line-JSON contract, twice
+— once over ordinary pipes with no terminal present, and once with the
+session's input and output attached to a real terminal device (a pseudo-terminal
+in raw mode), with no window or terminal emulator present — and with its model
+requests answered through the engine's file bridge, and one named observation
+per behaviour is recorded in section 6 for each transport. `tests/test_e2e.py`
 runs that demonstration with the rest of the declared environment gate, so a
 regression in any recorded behaviour turns the project's own verification red
 instead of passing unnoticed. The evidence below names the behaviour and the
@@ -57,13 +59,14 @@ recorded run are kept, so the next attempt continues from where it stopped;
 - Area 4, release advance: delivered as announced.
 - Area 5, proposed file changes and the owner's decision: delivered as
   announced.
-- Interactive session: delivered; one fresh continuous session, driven by a
-  plain program over pipes with no terminal present, produced every named
+- Interactive session: delivered; one fresh continuous session, carried twice —
+  once over pipes and once on a real terminal device — produced every named
   observation recorded in section 6, S1 to S11, each backed by exactly one
-  statement of what was seen. The recorded
+  statement of what was seen in both transports. The recorded
   run was extended so the reopened session carries an undecided change, an
   earlier decision that reports its recorded outcome, and a message held by that
-  outstanding decision. The evidence also states what the engine proves here and
+  outstanding decision, and so two messages are sent while an answer is still
+  being produced. The evidence also states what the engine proves here and
   what remains the separate client's own proof. One difference in failure
   handling was found and closed: an unreadable answer now ends the request with
   the cause and the next step instead of continuing without an outcome.
@@ -134,21 +137,23 @@ The observation below was produced by one run of the project's own session
 gate — `tests/e2e/run_session_e2e.py`, declared as an `e2e` command in
 `environment.yaml` and executed by `tests/test_e2e.py`. The gate starts a fresh
 project and drives the real live session command as another process's child,
-speaking its documented line-JSON contract over ordinary pipes with no
-terminal, window or interactive console present on either side. Its model
-requests are answered through the file bridge, so the run uses no network,
-container service, cloud resource or provider credential. The gate restarts the
-session once with an undecided change still waiting. Each row below is the one
-named observation of the announced session behaviour beside it; the gate's
-checks cover these behaviours and it fails, naming the behaviour, when one is
-not produced.
+speaking its documented line-JSON contract, once over ordinary pipes with no
+terminal present and once with the session's input and output attached to a real
+terminal device (a pseudo-terminal in raw mode), with no window or terminal
+emulator present on either side. Its model requests are answered through the
+file bridge, so the run uses no network, container service, cloud resource or
+provider credential. The gate restarts the session once with an undecided change
+still waiting. Each row below is the one named observation of the announced
+session behaviour beside it, produced in both transports; the gate's
+checks cover these behaviours and it fails, naming the behaviour and the
+transport, when one is not produced.
 
 | Named observation | Announced behaviour | Observed in the recorded run | Result |
 |---|---|---|---|
-| **S1 — a fresh session for a caller that is not a terminal** | A fresh interactive session is observed end to end by a caller that is not a terminal, with no network access, container service, cloud resource or paid model call. | A newly started session for a new project with no earlier dialog ran as a child of a plain program over pipes, with no terminal attached to either side and no controlling terminal of its own; the caller's lines reached the engine and the session's events came back over the same pipes. Every model request was answered through the file bridge with no provider credential, and no network, container service or cloud resource was involved. | Confirmed |
+| **S1 — a fresh session for a caller** | A fresh interactive session is observed end to end by a plain program, with no network access, container service, cloud resource or paid model call. | A newly started session for a new project with no earlier dialog ran as a child of a plain program, once over pipes with no terminal attached to either side and no controlling terminal of its own, and once with its input and output on a real terminal device with no window or emulator; in both runs the caller's lines reached the engine and the session's events came back on the same channel. Every model request was answered through the file bridge with no provider credential, and no network, container service or cloud resource was involved. | Confirmed |
 | **S2 — live pieces before the end** | An answer is seen arriving in pieces before it is complete. | The first answer's text was read live in more than one piece before its request's outcome; the pieces joined equalled the finished answer, and the outcome was reported after the last piece with no event of that answer following it. | Confirmed |
-| **S3 — a message submitted while the answer arrives** | A message submitted while an answer is still arriving is accepted immediately and answered afterwards, in the order the messages were sent. | A second message was accepted while the first answer was still arriving; its own request was accepted at once, its first work came after that answer's outcome, and it was answered in full and unchanged after the first request. | Confirmed |
-| **S4 — a many-line request** | A request whose text is many lines long reaches the engine completely and unaltered. | The many-line request reached the work with every line and line break intact and read back unaltered from the recorded conversation; a short request was handled the same way. | Confirmed |
+| **S3 — messages submitted while the answer arrives** | Two messages submitted while an answer is still arriving are accepted immediately and answered afterwards, in the order the messages were sent. | Two messages were accepted while the first answer was still arriving; their own requests were accepted at once, their first work came after that answer's outcome in submission order, and both were answered in full and unchanged after the first request. | Confirmed |
+| **S4 — a many-line request** | A request whose text is many lines long reaches the engine completely and unaltered. | The many-line request reached the work with every line and line break intact and read back unaltered from the recorded conversation; the short requests were handled the same way. | Confirmed |
 | **S5 — an interruption** | Interrupting an answer that is still arriving stops it and leaves the session usable for the next message. | An answer in progress was interrupted after part of it had been read; it ended interrupted, the delivered part stayed readable and was marked interrupted in the recorded dialog, and the next request was answered normally. | Confirmed |
 | **S6 — actions at their start and end** | Every action is reported when it begins and when it ends, naming its target and its outcome, including one that fails, in the order the actions happen. | `read_file` on `README.md` was reported as running and then completed, and `read_file` on `missing.py` was reported as running and then failed with its reason; each begin and finish shared one step name and happened in that order before the answer. The failed action did not end the session, and both action records stayed in the dialog in their original order. | Confirmed |
 | **S7 — proposed changes shown** | Each proposed change is presented so additions and removals are distinguishable, before anything is applied. | One answer raised two proposals in the order the answer named them: `app/greeting.py` created with its added lines, and `README.md` modified with its added and removed lines. Both files were still unchanged while their changes awaited a decision, and a request that only asked which files were present produced no proposal. | Confirmed |
@@ -157,14 +162,16 @@ not produced.
 | **S10 — an undecided change and a held message** | An undecided change is presented again beside the earlier decision that reports its recorded outcome after reopening, and a message submitted while it is undecided is held and answered once the decision is recorded. | `docs/changes.md` was proposed with its added lines and left unwritten when the first session ended. After reopening the same proposal was shown again unchanged with no file on disk, beside a repeated earlier decision that reported its recorded accepted outcome without writing again. A message sent while the restored change still awaited its decision was accepted, its answer began only after that request completed, and confirming the proposal wrote exactly its added lines. | Confirmed |
 | **S11 — a request that could not be answered** | A request whose answer cannot be obtained ends with the cause and the next step, leaves the session open, and a later message in that same session is answered normally. | The refused request ended `failed` with its cause and the next step, every earlier turn was intact, and the following message completed and delivered a new answer rather than a continuation of the failed one. | Confirmed |
 
-The run's request outcomes, in order: `r1:completed`, `r2:completed`,
-`r3:interrupted`, `r4:completed`, `r5:awaiting_confirmation`, `r5:completed`,
-`r6:awaiting_confirmation`, `r6:completed`, `r7:awaiting_confirmation`,
-`r7:completed`, `r8:completed`, `r9:completed`, `r10:failed`, `r11:completed`.
+The run's request outcomes, in order, were the same in both transports:
+`r1:completed`, `r2:completed`, `r3:completed`, `r4:interrupted`,
+`r5:completed`, `r6:awaiting_confirmation`, `r6:completed`,
+`r7:awaiting_confirmation`, `r7:completed`, `r8:awaiting_confirmation`,
+`r8:completed`, `r9:completed`, `r10:completed`, `r11:failed`, `r12:completed`.
 
-**What this evidence proves, and what remains the client's own proof.** The run
-proves the engine side of one continuous session driven by a caller that is not
-a terminal: an answer read piece by piece while input is accepted, actions and
+**What this evidence proves, and what remains the client's own proof.** The runs
+prove the engine side of one continuous session, both over pipes and on a real
+terminal device: an answer read piece by piece while input is accepted, two
+messages taken during an answer and answered in order, actions and
 their outcomes in order, file changes proposed and decided inside the session,
 an interruption that keeps its delivered part, a reopened session that restores
 its dialog and an undecided change, and a model failure that leaves the session

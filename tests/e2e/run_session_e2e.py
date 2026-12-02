@@ -3,32 +3,36 @@
 
 The driver is a plain program: it runs the real ``forgel live`` command as its
 own child process for one fresh project and speaks the documented line-JSON
-contract over ordinary pipes. No terminal, window or interactive console is
-present at any point, on the caller's side or on the session's. The driver
-sends messages, interrupts an answer, decides proposed file changes and restarts
-the process. The engine's model requests are answered through its file bridge,
-so no network, provider credential, container or cloud resource is used.
+contract. The same scenario is carried twice: once over ordinary pipes, with no
+terminal present on either side, and once with the session's input and output
+attached to a real terminal device (a pseudo-terminal in raw mode, so no window
+or terminal emulator is involved). The driver sends messages, interrupts an
+answer, decides proposed file changes and restarts the process. The engine's
+model requests are answered through its file bridge, so no network, provider
+credential, container or cloud resource is used.
 
-The scenario exercises, in order: an answer arriving in pieces, a message sent
-while that answer is still arriving, an interruption, a request with a large
-multi-line body, actions reported as they begin and as they end (one of them
-failing), one answer whose two file changes are each decided on their own (one
-accepted, one rejected), a further change rejected, a change left undecided when
-the session ends, a restart in which that change is offered again beside an
+The scenario exercises, in order: an answer arriving in pieces, two messages
+sent while that answer is still arriving, an interruption, a request with a
+large multi-line body, actions reported as they begin and as they end (one of
+them failing), one answer whose two file changes are each decided on their own
+(one accepted, one rejected), a further change rejected, a change left undecided
+when the session ends, a restart in which that change is offered again beside an
 earlier decision that reports its recorded outcome, a message held by that
 outstanding decision and answered once it is settled, the recorded conversation
 read back, a continuation of it, and a request that fails followed by one that
 is answered normally.
 
-Every check names what was observed, and its observations are the evidence
-recorded with the project in ``docs/engine-behaviour-audit.md``. The gate is
-red when any behaviour is missing.
+Every check names what was observed and the transport it was observed on, and
+its observations are the evidence recorded with the project in
+``docs/engine-behaviour-audit.md``. The gate is red when any behaviour is
+missing.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import pty
 import queue
 import shutil
 import subprocess
@@ -36,6 +40,7 @@ import sys
 import tempfile
 import threading
 import time
+import tty
 from pathlib import Path
 from typing import Any, Callable
 
@@ -77,6 +82,7 @@ LONG_REQUEST = (
     + "\n\n"
 )
 SHORT_REQUEST = "Answer the short version."
+SECOND_REQUEST = "Answer the second version."
 PARTIAL_REQUEST = "Write a very long report."
 ACTIONS_REQUEST = "Which files are here?"
 CHANGE_REQUEST = "Add a greeting module."
@@ -97,6 +103,7 @@ LONG_ANSWER = (
     + "\nThat is the end of the long answer."
 )
 SHORT_ANSWER = "Brief answer."
+SECOND_ANSWER = "Second answer."
 PARTIAL_ANSWER = (
     "Report start.\n"
     + "\n".join(
@@ -142,6 +149,7 @@ def plan() -> dict[str, list[dict[str, str]]]:
     return {
         LONG_REQUEST: [_answer(LONG_ANSWER)],
         SHORT_REQUEST: [_answer(SHORT_ANSWER)],
+        SECOND_REQUEST: [_answer(SECOND_ANSWER)],
         PARTIAL_REQUEST: [_answer(PARTIAL_ANSWER)],
         ACTIONS_REQUEST: [
             _action("read_file", "README.md"),
@@ -260,16 +268,19 @@ class Bridge(threading.Thread):
 class Engine:
     """The real ``forgel live`` process as a plain program's child.
 
-    The session's input and output are ordinary pipes: the driver writes one
-    line of the documented contract to the child's input and reads the child's
-    events from its output. No terminal, window or interactive console is
-    involved on either side, and the child runs in a session of its own with no
-    controlling terminal. A message with many lines therefore reaches the
-    engine whole, without a terminal's line-length limit, and the events read
-    back are the session's own bytes.
+    The session's input and output are either ordinary pipes or one side of a
+    real terminal device (a pseudo-terminal in raw mode), chosen by the caller:
+    the driver writes one line of the documented contract to the child's input
+    and reads the child's events from its output. No window, terminal emulator
+    or interactive console is involved on either side, and the child runs in a
+    session of its own. A message with many lines therefore reaches the engine
+    whole, without a terminal's line-length limit, and the events read back are
+    the session's own bytes.
     """
 
-    def __init__(self, home: Path, project_id: str) -> None:
+    def __init__(
+        self, home: Path, project_id: str, terminal: bool = False
+    ) -> None:
         environment = {
             key: value
             for key, value in os.environ.items()
@@ -289,32 +300,60 @@ class Engine:
                 "FORGEL_MODEL_BRIDGE_DIR": str(home / "bridge"),
                 "FORGEL_PEAK_POLICY": "always",
                 "FORGEL_MODEL_API_KEY": "",
+                "PYTHONIOENCODING": "utf-8",
                 "PYTHONPATH": path,
             }
         )
         self.environment = environment
-        self.process = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "forgel",
-                "live",
-                "--project",
-                project_id,
-                "--home",
-                str(home),
-            ],
-            cwd=str(ROOT),
-            env=environment,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            bufsize=1,
-            start_new_session=True,
-        )
+        self._master: int | None = None
+        self._terminal_name = ""
+        self._terminal_attached = False
+        self._buffer = ""
+        command = [
+            sys.executable,
+            "-m",
+            "forgel",
+            "live",
+            "--project",
+            project_id,
+            "--home",
+            str(home),
+        ]
+        if terminal:
+            master, slave = pty.openpty()
+            # Raw input keeps the caller's line breaks and has no line-length
+            # limit, so a large multi-line message reaches the session whole.
+            tty.setraw(slave)
+            self._master = master
+            self._terminal_name = os.ttyname(slave)
+            self._terminal_attached = os.isatty(slave)
+            self.process = subprocess.Popen(
+                command,
+                cwd=str(ROOT),
+                env=environment,
+                stdin=slave,
+                stdout=slave,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                start_new_session=True,
+            )
+            os.close(slave)
+        else:
+            self.process = subprocess.Popen(
+                command,
+                cwd=str(ROOT),
+                env=environment,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                bufsize=1,
+                start_new_session=True,
+            )
         self.log: list[dict[str, Any]] = []
         self.errors = ""
         self._closed = False
@@ -344,7 +383,23 @@ class Engine:
             and own_session
         )
 
+    def on_terminal(self) -> bool:
+        """Whether the session's input and output were a real terminal."""
+
+        return (
+            self._terminal_attached
+            and self._master is not None
+            and bool(self._terminal_name)
+        )
+
+    def terminal_name(self) -> str:
+        return self._terminal_name
+
     def _read(self) -> None:
+        if self._master is not None:
+            self._read_terminal()
+            self._queue.put(None)
+            return
         assert self.process.stdout is not None
         try:
             for line in self.process.stdout:
@@ -353,6 +408,22 @@ class Engine:
             pass
         finally:
             self._queue.put(None)
+
+    def _read_terminal(self) -> None:
+        """Read the session's events from the master side of the terminal."""
+
+        assert self._master is not None
+        while True:
+            try:
+                chunk = os.read(self._master, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            self._buffer += chunk.decode("utf-8", errors="replace")
+            while "\n" in self._buffer:
+                line, self._buffer = self._buffer.split("\n", 1)
+                self._event(line)
 
     def _event(self, line: str) -> None:
         text = line.strip()
@@ -369,8 +440,14 @@ class Engine:
         self.errors = self.process.stderr.read()
 
     def write(self, item: dict[str, Any]) -> None:
+        line = json.dumps(item, ensure_ascii=False) + "\n"
+        if self._master is not None:
+            payload = line.encode("utf-8")
+            while payload:
+                payload = payload[os.write(self._master, payload) :]
+            return
         assert self.process.stdin is not None
-        self.process.stdin.write(json.dumps(item, ensure_ascii=False) + "\n")
+        self.process.stdin.write(line)
         self.process.stdin.flush()
 
     def send(self, text: str) -> None:
@@ -420,6 +497,12 @@ class Engine:
                     stream.close()
             except (OSError, ValueError):
                 pass
+        if self._master is not None:
+            try:
+                os.close(self._master)
+            except OSError:
+                pass
+            self._master = None
 
     def _pull(self, timeout: float) -> dict[str, Any]:
         try:
@@ -563,35 +646,58 @@ def _prepare(home: Path) -> tuple[Ledger, str, Path]:
     return ledger, project_id, repo
 
 
-def run(checks: list[tuple[str, bool, str]]) -> None:
+def run(checks: list[tuple[str, bool, str]], terminal: bool = False) -> None:
+    label = "terminal: " if terminal else "pipes: "
+    collected = checks
+    checks = []
     home = Path(tempfile.mkdtemp(prefix="forgel-session-e2e-"))
     bridge = Bridge(home / "bridge", plan())
     bridge.start()
     ledger, project_id, repo = _prepare(home)
     engines: list[Engine] = []
     try:
-        engine = Engine(home, project_id)
+        engine = Engine(home, project_id, terminal=terminal)
         engines.append(engine)
         fresh = _history(home)
-        _add(
-            checks,
-            "a fresh session runs for a caller that is not a terminal, "
-            "without network, container or paid model",
-            engine.terminal_free()
-            and engine.environment.get("FORGEL_MODEL_MODE") == "bridge"
-            and not engine.environment.get("FORGEL_MODEL_API_KEY")
-            and engine.process.poll() is None
-            and fresh == [],
-            "the session ran as another process's child over pipes of its own, "
-            "with no terminal on either side and no controlling terminal for "
-            "it; the project began with no earlier dialog; model requests were "
-            "answered through the file bridge with no provider credential",
-        )
+        if terminal:
+            _add(
+                checks,
+                "a fresh session runs on a real terminal, without network, "
+                "container or paid model",
+                engine.on_terminal()
+                and engine.process.poll() is None
+                and engine.environment.get("FORGEL_MODEL_MODE") == "bridge"
+                and not engine.environment.get("FORGEL_MODEL_API_KEY")
+                and fresh == [],
+                "the session ran as another process's child with its input and "
+                f"output on a real terminal device "
+                f"({engine.terminal_name()}), with no window or terminal "
+                "emulator; the project began with no earlier dialog; model "
+                "requests were answered through the file bridge with no "
+                "provider credential",
+            )
+        else:
+            _add(
+                checks,
+                "a fresh session runs for a caller that is not a terminal, "
+                "without network, container or paid model",
+                engine.terminal_free()
+                and engine.environment.get("FORGEL_MODEL_MODE") == "bridge"
+                and not engine.environment.get("FORGEL_MODEL_API_KEY")
+                and engine.process.poll() is None
+                and fresh == [],
+                "the session ran as another process's child over pipes of its "
+                "own, with no terminal on either side and no controlling "
+                "terminal for it; the project began with no earlier dialog; "
+                "model requests were answered through the file bridge with no "
+                "provider credential",
+            )
         # 1. A long answer arrives in pieces while a message is submitted.
         engine.send(LONG_REQUEST)
         long_request = engine.request(LONG_REQUEST)
         first_piece = engine.take(_is("text", request=long_request))
         engine.send(SHORT_REQUEST)
+        engine.send(SECOND_REQUEST)
         long_outcome = engine.outcome(long_request)
         long_text = engine.texts(long_request)
         pieces = [
@@ -630,32 +736,52 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
             f"no event of {long_request} after its outcome",
         )
 
-        # 2. The message submitted during that answer runs after it.
+        # 2. Both messages submitted during that answer run after it, in order.
         short_request = engine.request(SHORT_REQUEST)
+        second_request = engine.request(SECOND_REQUEST)
         short_outcome = engine.outcome(short_request)
-        first_short_work = min(
-            index
-            for index, event in enumerate(engine.log)
-            if event.get("request") == short_request
-            and event["event"] != "request"
-        )
+        second_outcome = engine.outcome(second_request)
+
+        def accepted(request: str) -> int:
+            return next(
+                index
+                for index, event in enumerate(engine.log)
+                if event["event"] == "request"
+                and event.get("request") == request
+            )
+
+        def first_work(request: str) -> int:
+            return min(
+                index
+                for index, event in enumerate(engine.log)
+                if event.get("request") == request
+                and event["event"] != "request"
+            )
+
         _add(
             checks,
-            "a message sent during an answer is answered after it",
-            first_short_work > end
+            "two messages sent during an answer survive and run after it "
+            "in the order they were sent",
+            accepted(short_request) < end
+            and accepted(second_request) < end
+            and first_work(short_request) > end
+            and first_work(second_request) > engine.log.index(short_outcome)
             and short_outcome["outcome"] == "completed"
+            and second_outcome["outcome"] == "completed"
             and engine.texts(short_request) == SHORT_ANSWER
+            and engine.texts(second_request) == SECOND_ANSWER
             and long_text == LONG_ANSWER,
-            f"request accepted during {long_request}, first work at "
-            f"position {first_short_work} after its outcome at {end}",
+            f"{short_request} and {second_request} were accepted during "
+            f"{long_request}, then answered in that order after its outcome",
         )
         _add(
             checks,
             "a long and a short request are handled the same way",
             long_outcome["outcome"] == "completed"
             and short_outcome["outcome"] == "completed"
+            and second_outcome["outcome"] == "completed"
             and len(LONG_REQUEST) > 100 * len(SHORT_REQUEST),
-            f"{len(LONG_REQUEST)} and {len(SHORT_REQUEST)} characters, both "
+            f"{len(LONG_REQUEST)} and {len(SHORT_REQUEST)} characters, all "
             "completed and answered in full",
         )
 
@@ -674,8 +800,8 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
             checks,
             "the submitted request reads back unaltered",
             [
-                row["text"] for row in users[:2]
-            ] == [LONG_REQUEST, SHORT_REQUEST],
+                row["text"] for row in users[:3]
+            ] == [LONG_REQUEST, SHORT_REQUEST, SECOND_REQUEST],
             f"recorded user text {len(users[0]['text'])} characters equal to "
             "the submitted text",
         )
@@ -961,7 +1087,7 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
         first_log = list(engine.log)
 
         # 10. A restart keeps the conversation and continues it.
-        engine = Engine(home, project_id)
+        engine = Engine(home, project_id, terminal=terminal)
         engines.append(engine)
         after_restart = _history(home)
         _add(
@@ -1135,18 +1261,19 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
             == [
                 "r1:completed",
                 "r2:completed",
-                "r3:interrupted",
-                "r4:completed",
-                "r5:awaiting_confirmation",
+                "r3:completed",
+                "r4:interrupted",
                 "r5:completed",
                 "r6:awaiting_confirmation",
                 "r6:completed",
                 "r7:awaiting_confirmation",
                 "r7:completed",
+                "r8:awaiting_confirmation",
                 "r8:completed",
                 "r9:completed",
-                "r10:failed",
-                "r11:completed",
+                "r10:completed",
+                "r11:failed",
+                "r12:completed",
             ],
             "outcomes in order: " + ", ".join(outcomes),
         )
@@ -1156,6 +1283,9 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
         bridge.stop()
         ledger.close()
         shutil.rmtree(home, ignore_errors=True)
+        collected.extend(
+            (label + name, ok, detail) for name, ok, detail in checks
+        )
 
 
 def main() -> int:
@@ -1163,6 +1293,7 @@ def main() -> int:
     failure = ""
     try:
         run(checks)
+        run(checks, terminal=True)
     except Exception as exc:  # noqa: BLE001 - report the failure, never crash
         failure = f"{type(exc).__name__}: {exc}"
     print("=== SESSION E2E ===")

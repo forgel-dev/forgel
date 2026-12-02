@@ -393,25 +393,28 @@ new answer and never continues the text the failed one left behind.
 ### Delivered observation
 
 This area is delivered. It is observed in one fresh continuous session driven
-by a caller that is not a terminal — a plain program over pipes, with no
-terminal, window or interactive console present — inside the project's own
-verification, with no network access, container service, cloud resource or paid
-model call. The [behaviour delivery audit](engine-behaviour-audit.md) records
-exactly one named observation for each session behaviour this observation
-covers:
+twice by a plain program inside the project's own verification: once with the
+session on ordinary pipes, with no terminal present, and once with the session's
+input and output attached to a real terminal device (a pseudo-terminal in raw
+mode), with no window or terminal emulator present. Both runs use no
+network access, container service, cloud resource or paid model call. The
+[behaviour delivery audit](engine-behaviour-audit.md) records exactly one named
+observation for each session behaviour this observation covers; every
+observation below was produced in both transports:
 
-- **S1 — a fresh session for a caller that is not a terminal:** a newly started
-  session for a new project with no earlier dialog ran as a child of a plain
-  program over pipes, with no terminal attached to either side and no
-  controlling terminal of its own; its model requests were answered through the
-  engine's file bridge with no provider credential.
+- **S1 — a fresh session for a caller:** a newly started session for a new
+  project with no earlier dialog ran as a child of a plain program, once over
+  pipes with no terminal attached to either side and no controlling terminal of
+  its own, and once with its input and output on a real terminal device; in both
+  runs its model requests were answered through the engine's file bridge with no
+  provider credential.
 - **S2 — live pieces before the end:** an answer's text was read in more than
   one live piece before the request's outcome, the pieces together equalled the
   finished answer, and the outcome was reported after them.
-- **S3 — a message submitted while the answer arrives:** a second message was
-  accepted as its own request while the first answer was still arriving, began
-  only after that answer's outcome, and was answered in full in submission
-  order with its text unchanged.
+- **S3 — messages submitted while the answer arrives:** two messages were
+  accepted as their own requests while the first answer was still arriving,
+  began only after that answer's outcome, and were answered in full in
+  submission order with their text unchanged.
 - **S4 — a many-line request:** a request of many lines reached the work
   complete with its line breaks intact, and read back unaltered.
 - **S5 — an interruption:** an answer interrupted while it was arriving stopped,
