@@ -6,7 +6,7 @@
   "release_class": "minor",
   "plan_id": "20261201121303_forgel-code-interactive-agent-environmen",
   "created_at": "2026-12-01T12:30:13+00:00",
-  "status": "tagged",
+  "status": "released",
   "tasks": [
     "20261201185255_release-audit-the-owner-must-be-able-to-",
     "20261201204857_release-audit-the-owner-cannot-rely-on-t",
@@ -37,11 +37,11 @@
       "preset": "python",
       "planned_version": "0.2.0",
       "version": "0.2.0",
-      "status": "tagged",
+      "status": "released",
       "tag": "v0.2.0",
       "sha": "5e8da925bc71f2a61f14c8191686ef26c53b7b5d",
-      "release": "",
-      "detail": "no API token for a GitHub release: no usable GitHub credentials; GitHub auth request failed: <urlopen error _ssl.c:1011: The handshake operation timed out>; no PAT; no GitHub CLI session",
+      "release": "https://github.com/forgel-dev/forgel/releases/tag/v0.2.0",
+      "detail": "",
       "version_files": [
         "pyproject.toml"
       ],
@@ -417,9 +417,13 @@
       }
     ]
   },
-  "control_push": {},
+  "control_push": {
+    "status": "pushed",
+    "branch": "main",
+    "detail": ""
+  },
   "finalized_at": "2026-12-02T17:20:49+00:00",
-  "detail": "version finalization failed: git add -- .venv/lib/python3.14/site-packages/pip/_vendor/packaging/markers.py .venv/lib/python3.14/site-packages/pip/_vendor/packaging/specifiers.py .venv/lib/python3.14/site-packages/pip/_vendor/packaging/version.py docs/program/agent/20261202104018_release-audit-the-owner-cannot-confirm-t.md docs/program/agent/20261202104018_release-audit-the-owner-cannot-confirm-t.review.md docs/program/agent/20261202104018_release-audit-the-owner-launching-the-in.md docs/program/agent/20261202104018_release-audit-the-owner-launching-the-in.review.md docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/release.json docs/program/tasks/20261202104018_release-audit-on-an-engine-at-the-declar.json docs/program/tasks/20261202104018_release-audit-the-owner-cannot-confirm-t.json docs/program/tasks/20261202104018_release-audit-the-owner-launching-the-in.json tests/e2e/run_control_e2e.py tests/test_engine_version.py tests/test_prerelease.py failed: Следующие пути игнорируются одним из ваших файлов .gitignore:\n.venv\nподсказка: Use -f if you really want to add them.\nподсказка: Turn this message off by running\nподсказка: \"git config advice.addIgnoredFile false\"",
+  "detail": "",
   "superseded_tasks": [
     "20261201103656_report-a-session-request-s-work-as-it-ha",
     "20261201103656_continue-a-running-request-on-the-owner-",

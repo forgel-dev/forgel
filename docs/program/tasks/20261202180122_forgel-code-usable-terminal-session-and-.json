@@ -1,0 +1,61 @@
+{
+  "id": "20261202180122_forgel-code-usable-terminal-session-and-",
+  "title": "Forgel Code: usable terminal session and real-terminal end-to-end verification",
+  "spec": "docs/program/requests/20261202180122199469_forgel-code-usable-terminal-session-and-real-terminal-end-to.md",
+  "summary": "The owner reports that the released Forgel Code client cannot be used in practice: almost any terminal action (scrolling, selecting text) makes the status message print again, a mouse selection immediately disappears so text cannot be copied, and typed characters appear with a visible delay of roughly half a second. The owner suspects the interactive behaviour was never exercised in a real terminal and asks for a full end-to-end verification that drives the real client in a real terminal (container-based or equivalent) through the main usage scenarios: typing text, entering commands, scrolling, selecting and copying, and the different answer formats such as diffs and markdown. The request is to make the client behave like a normal terminal application and to prove it with real-terminal end-to-end verification that fails when these basic behaviours regress.",
+  "requirements": [
+    "Typed characters appear in the interface as they are typed, without a perceptible delay.",
+    "Typing, idling, scrolling, selecting text or resizing the terminal window does not print or reprint the status or informational message.",
+    "Any status or informational message about the current session appears once for the state it describes and is not repeated while that state does not change.",
+    "The interface does not flicker or redraw visibly in response to typing, idling, scrolling, selection or window resizing.",
+    "Scrolling to earlier output shows that earlier content as it was produced, without duplication, reordering or interleaved repeated lines.",
+    "A text selection made with the mouse or trackpad stays visible while the pointer moves and after the button is released, and is not cleared by the client's own output.",
+    "Selected text can be copied into the system clipboard by the usual means of the terminal, and the copied content equals the text that was selected.",
+    "Resizing the terminal window keeps the current view readable and does not produce repeated output or a corrupted view.",
+    "Interrupting the running activity returns to the prompt with a usable view, and the session can continue afterwards.",
+    "Everything the client offers works in a real terminal session: entering and editing text, submitting commands, reading the detailed activity view, reading a diff before confirming it, reading markdown and code with correct formatting, reading output longer than the window, multi-line input, and continuing an earlier conversation.",
+    "A delivery of the client includes an automated end-to-end verification that drives the real client in a real terminal session and covers at least typing text, entering commands, scrolling through earlier output, selecting and copying text, a diff with confirmation, a markdown and code answer, output longer than the window, multi-line input and session continuation.",
+    "The end-to-end verification reports a failure when the client prints a repeated status message on scrolling or selection, when a selection is lost, when typing is perceptibly delayed, when formatting is broken, or when an offered capability does not respond.",
+    "The end-to-end verification uses the real interactive client and a real terminal session; simulated input sources or stand-in components that bypass the client's own screen handling do not satisfy this requirement."
+  ],
+  "acceptance": [
+    "In a real terminal session, typing a sentence shows each character as it is typed, with no perceptible delay between keypress and appearance.",
+    "In a real terminal session, scrolling up and down through the session output adds no extra status or informational lines and shows earlier content unchanged.",
+    "In a real terminal session, idling and resizing the window produce no repeated output and no visible flicker or corrupted view.",
+    "In a real terminal session, a selection made with the pointer remains after release and the copied text matches the selected text.",
+    "In a real terminal session, a diff is shown before it is confirmed, markdown and code are formatted correctly, and output longer than the window can be read by scrolling.",
+    "In a real terminal session, multi-line input is entered and submitted, an interrupt returns to a usable prompt, and an earlier conversation continues.",
+    "The automated real-terminal end-to-end verification runs the scenarios above and passes on a correct client; when any of the reported defects is reintroduced the verification fails.",
+    "Repository review confirms that the offered capabilities were each exercised in the real-terminal verification rather than through simulated input."
+  ],
+  "work_packages": [],
+  "constraints": [
+    "The verification must drive the actual interactive client in an actual terminal session; a container-based terminal environment is acceptable, a simulated input source is not.",
+    "Terminals in ordinary use must benefit: the default macOS terminal, iTerm2 and common Linux xterm-compatible terminals.",
+    "The verification must be reproducible on the project's machines without a human watching the screen.",
+    "The engine's behaviour and answers stay unchanged; this is about the client's terminal experience."
+  ],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [
+    "The repeated status output comes from the client refreshing the session state on a timer and reprinting the status line; rendering must become event-driven and only on actual change.",
+    "Standard xterm-compatible behaviour for scrollback, pointer selection and clipboard is expected, rather than a custom selection mechanism inside the client.",
+    "A containerised terminal environment with a virtual display is acceptable for the automated verification, and the environment provides a clipboard service.",
+    "Perceptible delay means a character appearing after the keypress is noticeable to a person typing normally.",
+    "A status message may appear once per state change and must not be repeated while the state stays the same.",
+    "Existing repository checks stay in place and are extended, not weakened."
+  ],
+  "plan_id": "",
+  "plan_goal": "",
+  "release_id": "20261202180122204305_forgel-code-usable-terminal-session-and-real-ter",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "language": "ru",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-02T18:01:22+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
