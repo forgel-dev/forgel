@@ -279,7 +279,8 @@ the action cannot run without it):
 - release_replan {release_id?}: re-plan a release, carrying a partially done
   task into the new plan;
 - release_resume {release_id?}: put a stopped release back into the release
-  train so it is audited and published again.
+  train so it is audited and published again; for a tagged release whose
+  provider publication is missing, retry that publication.
 - runtime {operation, task_id?, release_id?, changes?, feedback?}: run one
   runtime operation now. When the state needs several operations, put several
   runtime entries in "actions", in order; the runtime executes the list

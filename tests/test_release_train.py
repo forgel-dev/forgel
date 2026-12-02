@@ -12,7 +12,7 @@ from forgel.artifacts import write_text
 from forgel.config import Settings
 from forgel.console import _release_fallback
 from forgel.controller import OPERATIONS
-from forgel.daemon import run_once
+from forgel.daemon import next_retry_wait, run_once
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.model import ScriptedModelClient
@@ -308,6 +308,50 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(next_version("1.8.5", "patch"), "1.8.6")
         self.assertEqual(next_version("0.5.0", "major"), "1.0.0")
         self.assertEqual(next_version("1.8.5", "major"), "2.0.0")
+
+    def test_a_tagged_release_resumes_its_missing_provider_release(
+        self,
+    ) -> None:
+        release_id = "20260101000000_tagged"
+        save_release(
+            self.layout,
+            {
+                "id": release_id,
+                "title": "A tagged release",
+                "status": "tagged",
+                "repos": {
+                    "main": {
+                        "version": "0.2.0",
+                        "status": "tagged",
+                        "tag": "v0.2.0",
+                        "release": "",
+                    }
+                },
+                "tasks": [],
+                "provider_retry_at": "2099-01-01T00:00:00+00:00",
+            },
+        )
+        self.assertIsNotNone(next_retry_wait(self.ledger))
+        resumed = resume_release(self.layout, release_id)
+        self.assertEqual(resumed["status"], "tagged")
+        self.assertEqual(resumed["provider_retry_at"], "")
+        self.assertIsNone(next_retry_wait(self.ledger))
+
+        save_release(
+            self.layout,
+            {
+                **resumed,
+                "repos": {
+                    "main": {
+                        **resumed["repos"]["main"],
+                        "status": "released",
+                        "release": "https://example.test/release",
+                    }
+                },
+            },
+        )
+        with self.assertRaises(ValueError):
+            resume_release(self.layout, release_id)
 
     def test_the_audit_refreshes_the_coverage_matrix(self) -> None:
         parsed = _parse_audit(

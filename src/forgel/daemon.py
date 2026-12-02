@@ -1485,12 +1485,17 @@ def next_retry_wait(ledger: Ledger) -> float | None:
         layout = ProjectLayout.detect(project["workspace"])
         moments.extend(tasks.retry_times(layout))
         for release in list_releases(layout):
-            if str(release.get("status") or "") not in {
-                "failed",
-                "partial",
-            }:
+            status = str(release.get("status") or "")
+            if status == "tagged":
+                # A tagged release may still be missing its provider
+                # publication; retry it on the same schedule.
+                moment = str(
+                    release.get("provider_retry_at") or ""
+                ).strip()
+            elif status in {"failed", "partial"}:
+                moment = str(release.get("next_at") or "").strip()
+            else:
                 continue
-            moment = str(release.get("next_at") or "").strip()
             if not moment:
                 continue
             try:

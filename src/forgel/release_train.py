@@ -908,6 +908,26 @@ def resume_release(
             raise ValueError("there is no release to resume")
         release = releases[-1]
     status = str(release.get("status") or "")
+    if status == "tagged":
+        # The source and tags are already published; only the provider
+        # release is missing. Re-enter the train so it retries that call.
+        missing = [
+            repo_id
+            for repo_id, data in (release.get("repos") or {}).items()
+            if str(data.get("status") or "") == "tagged"
+            and not str(data.get("release") or "").strip()
+        ]
+        if not missing:
+            raise ValueError("the release is already published")
+        release["provider_retry_at"] = ""
+        save_release(layout, release)
+        try:
+            tasks.commit_control(
+                layout, f"Resume release {release['id']}"
+            )
+        except Exception:  # noqa: BLE001 - a commit must not undo the resume
+            pass
+        return release
     if status not in {"blocked", "failed"}:
         raise ValueError(
             "only a stopped release can be resumed "
@@ -2302,6 +2322,7 @@ def _retry_tagged_release(
         }
         if statuses and statuses <= {"released"}:
             release["status"] = "released"
+            release["detail"] = ""
         elif statuses and statuses <= {"released", "tagged"}:
             release["status"] = "tagged"
         write_text(
