@@ -1,15 +1,108 @@
 {
   "id": "20261202104018_release-audit-the-owner-launching-the-in",
   "title": "Release audit: The owner launching the installed client in a repository is not shown a delivery",
-  "spec": "",
+  "spec": "docs/program/specs/20261202104018_release-audit-the-owner-launching-the-in.md",
   "summary": "The owner launching the installed client in a repository is not shown a delivery of the requested environment — an answer appearing while typing remains possible, tool calls and file diffs shown and decided inside the session, replies rendered as marked-up text, and the conversation continuing after a restart — so the Claude Code-level session named in the request is unverified rather than delivered.",
   "requirements": [
-    "The owner launching the installed client in a repository is not shown a delivery of the requested environment — an answer appearing while typing remains possible, tool calls and file diffs shown and decided inside the session, replies rendered as marked-up text, and the conversation continuing after a restart — so the Claude Code-level session named in the request is unverified rather than delivered."
+    "Started the way an owner starts it, from a working place unrelated to the source it was installed from, on an ordinary terminal, the client runs one session on that terminal: the dialog history, the current answer, the work state and the input line are visible at the same time as separate areas that do not overwrite one another, and leaving the session returns the terminal to what it showed before.",
+    "While a request is being answered, that answer's text becomes visible before the request ends, the input line stays usable, and a message submitted during the answer is accepted in the same session and handled after that answer.",
+    "Every action the agent performs appears in the session in the order it happened, naming the action, what it acted on and how it ended; an action first shown as started settles into its final outcome in the same entry, and an action left unfinished is marked as not completed.",
+    "A change the agent proposes to files appears inside the session as one diff per affected file, with the lines it adds and the lines it removes distinguishable without colour, and the whole proposal is accepted or rejected with one key pressed inside the session; the decision the agent receives is the one taken there, nothing is applied when the proposal is rejected, and the same conversation carries on afterwards.",
+    "A reply written in the markup the agent uses is drawn on the terminal as marked-up text: a heading, a list, emphasis, inline code, a delimited code block, a table and a quote appear as structure, and the characters that marked those constructs are not shown as raw punctuation.",
+    "After the client ends and is started again in the same working place, the earlier turns of that conversation are visible in the order they happened and the next message is handed to the agent together with those turns, so the answer continues that conversation; turns of a different working place never appear.",
+    "The project's own checks deliver one whole-session proof that starts the installed copy the way an owner starts it, in a working place unrelated to the source it was installed from, on an ordinary terminal, and in one continuous session covers all five owner-visible behaviours — an answer visible while typing remains possible, the actions in order with their outcome, a proposed change shown as a diff and decided inside the session, a marked-up reply, and the conversation restored and continued — and that proof fails when any of those five is absent.",
+    "The release's observation record states, for each of the five owner-visible behaviours, what a session with the installed copy showed; none is recorded as not observed, and internal checks are not presented in place of what the session showed.",
+    "That record names the version the observed copy reports, the working place the session was held in, the engine version it ran against and that the terminal was an ordinary one, and claims nothing the observed session did not show."
   ],
   "acceptance": [
-    "The required behavior is present: The owner launching the installed client in a repository is not shown a delivery of the requested environment — an answer appearing while typing remains possible, tool calls and file diffs shown and decided inside the session, replies rendered as marked-up text, and the conversation continuing after a restart — so the Claude Code-level session named in the request is unverified rather than delivered."
+    "The visible session takes an ordinary terminal: started as an owner starts it, in a working place unrelated to the source it was installed from, the dialog history, the current answer, the work state and the input line are visible at the same time in separate areas; after leaving, the terminal shows what it showed before the session and the cursor is where it was.",
+    "An answer becomes visible while it is being produced, and typing remains possible: part of that answer is on the screen before the request ends, characters typed at that moment appear in the input line, and the message submitted then is handled after that answer in the same session.",
+    "The agent's actions are visible in order: each appears in the dialog in the order it happened with what it acted on and how it ended; a started action settles into its final outcome in the same entry; an unfinished action is marked as not completed and no started entry is left behind.",
+    "A proposed change is decided inside the session: it appears as one diff per affected file with additions and removals distinguishable without colour; one key decides the whole proposal; rejection applies nothing; the decision the agent receives is the one taken inside the session; the conversation continues afterwards.",
+    "A reply is drawn as marked-up text: one containing a heading, a list, emphasis, inline code, a code block, a table and a quote is shown as structure, and none of the characters that marked those constructs is shown.",
+    "The conversation is restored and continued: after the session ends and the client is started again in the same working place, the earlier turns are visible once each and in their order, the next message the agent receives carries them, and turns of another working place are absent.",
+    "The project's own checks deliver the whole-session proof and pass with it present.",
+    "The whole-session proof starts the installed copy as the owner does on an ordinary terminal, covers all five owner-visible behaviours in one continuous session, and fails if any of them is withdrawn rather than only showing that the client runs.",
+    "The release's observation record states all five behaviours as observed with what the session showed, and none is left as not observed.",
+    "That record names the observed version, the working place, the engine version and an ordinary terminal, and no claim in it goes beyond what the observed session showed."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "Session surface on the owner's own terminal",
+      "requirements": [
+        0
+      ],
+      "acceptance": [
+        0
+      ]
+    },
+    {
+      "title": "An answer that arrives while the owner keeps typing",
+      "requirements": [
+        1
+      ],
+      "acceptance": [
+        1
+      ]
+    },
+    {
+      "title": "The agent's actions shown in order with their outcome",
+      "requirements": [
+        2
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "A proposed change shown as a diff and decided inside the session",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Replies drawn as marked-up text",
+      "requirements": [
+        4
+      ],
+      "acceptance": [
+        4
+      ]
+    },
+    {
+      "title": "The conversation restored and continued in the same working place",
+      "requirements": [
+        5
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "Whole-session delivery evidence from the project's own checks",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Observation record of what the session showed",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "code",
   "test_command": [],
@@ -19,12 +112,22 @@
   "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
   "release_class": "minor",
   "order": 0,
-  "external_dependencies": [],
+  "external_dependencies": [
+    {
+      "name": "Forgel engine",
+      "interface": "Use the installed local Forgel engine package (`forgel`; project code-owned source at `src/forgel/`) through its one-request contract: submit the session request and consume the reported installed version, streamed answer text, tool actions with their target and outcome, and the pending file-change proposal; apply the proposal only after the owner's accept/reject decision for that proposal.",
+      "docs": "docs/engine-contract.md; project-level FORGEL.md (`src/forgel/runtime_model.py`)",
+      "mode": "direct",
+      "evidence": "Project-level FORGEL.md identifies the code-owned Forgel runtime at `src/forgel/runtime_model.py`, proving the engine is a local same-project Python package rather than an external service. The dependency's `docs/engine-contract.md` defines the one-request contract: it reports the installed version, the answer text as produced, the actions with what they acted on and how they ended, and a file-change proposal held until the owner's decision.",
+      "stub": ""
+    }
+  ],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "created_at": "2026-12-02T10:40:18+00:00",
-  "started_at": "",
+  "started_at": "2026-12-02T15:54:03+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": ""
 }
