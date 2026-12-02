@@ -1,15 +1,83 @@
 {
   "id": "20261202010146_release-audit-the-release-train-and-cons",
   "title": "Release audit: The release-train and console behaviour of the engine changed without a task tha",
-  "spec": "",
+  "spec": "docs/program/specs/20261202010146_release-audit-the-release-train-and-cons.md",
   "summary": "The release-train and console behaviour of the engine changed without a task that specifies, checks and reviews it, so the owner has an unreviewed change to how releases advance and how the console behaves.",
   "requirements": [
-    "The release-train and console behaviour of the engine changed without a task that specifies, checks and reviews it, so the owner has an unreviewed change to how releases advance and how the console behaves."
+    "R1: A release is published only after an audit has completed with a verdict for that same change set; when no audit verdict exists, publication is refused and the refusal identifies the missing audit.",
+    "R2: An audit verdict with no critical or major finding allows publication and its findings appear in the audit outcome; a verdict with a critical or major finding leaves the release unpublished and returns the change set to work.",
+    "R3: A published version is immutable — its number and content never change afterwards — and a later change receives a strictly higher version, with the first stable version starting at 1.0.0.",
+    "R4: The version of a release is derived from what the project already records about its releases and changes and is never chosen by a person or an agent; the reported release outcome states the assigned version and whether the release was published.",
+    "R5: An interactive console session presents the dialog history, the current answer, the work state and the input line as separate regions that do not overwrite one another, and the history stays scrollable while work is in progress.",
+    "R6: The console accepts multiline input and pasted blocks without truncation and without a request-length limit, and delivers the entered text to the engine unaltered.",
+    "R7: While the engine works, the console shows every action with its target, its result and its state in the order the actions occurred.",
+    "R8: When the engine is unreachable, refuses, times out, or answers with content that cannot be read, the console session stays open and states what happened and what to do next.",
+    "R9: The non-interactive command surface keeps its documented behaviour while an interactive console session is running; a script obtains the same result it obtains when no console session is open.",
+    "R10: An open interactive console session neither blocks, consumes nor alters the outcome of a script's non-interactive invocation.",
+    "R11: Every behaviour of the change set that alters how a release advances or how a console session behaves is named by a requirement of this specification; a changed behaviour with no corresponding requirement is reported as a blocking finding rather than passed.",
+    "R12: For every requirement of this specification the actual behaviour of the change set is compared and a pass or fail verdict is recorded; a contradiction is either corrected in the behaviour or reported as a blocking finding."
   ],
   "acceptance": [
-    "The required behavior is present: The release-train and console behaviour of the engine changed without a task that specifies, checks and reviews it, so the owner has an unreviewed change to how releases advance and how the console behaves."
+    "A1: With no audit verdict recorded for the change set, publication is refused and the refusal names the missing audit.",
+    "A2: An audit whose findings are all non-blocking yields a published release whose audit outcome lists those findings, while an audit with a blocking finding yields an unpublished release and a change set returned to work.",
+    "A3: An attempt to reuse or alter an already published version is refused, and the published version remains exactly as published.",
+    "A4: The reported release outcome states the assigned version and the publication state, and that statement matches the actual publication state and the version actually in use.",
+    "B1: During an answer the console shows history, current answer, work state and input line at the same time, and scrolling the history neither loses the input line nor overwrites the running answer.",
+    "B2: A request spanning several lines and a pasted block of several thousand characters reach the engine complete and unchanged.",
+    "B3: The actions belonging to one answer appear in chronological order, each with its target, result and state.",
+    "B4: Each of the four failure kinds — unreachable, refused, timed out, unreadable answer — leaves the session open with an explanation of what happened and a stated next step.",
+    "C1: For every documented non-interactive operation the observable result is identical whether or not a console session is open.",
+    "C2: While a console session is open, non-interactive invocations complete with their normal outcome instead of hanging indefinitely or being rejected.",
+    "D1: The review records a pass or fail verdict for each requirement of this specification against the actual behaviour of the change set.",
+    "D2: The review states that no behaviour of the change set altering release advancement or console behaviour is left without a requirement, and reports any uncovered behaviour as a blocking finding."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "Release advancement rules",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Interactive console session",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Script surface compatibility and review coverage",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "main",
   "test_command": [],
@@ -22,9 +90,10 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "created_at": "2026-12-02T01:01:46+00:00",
-  "started_at": "",
+  "started_at": "2026-12-02T05:12:00+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": ""
 }
