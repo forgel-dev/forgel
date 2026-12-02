@@ -1,0 +1,30 @@
+{
+  "id": "20261202010146_release-audit-the-owner-has-no-recorded-",
+  "title": "Release audit: The owner has no recorded observation that the installed terminal client streams",
+  "spec": "",
+  "summary": "The owner has no recorded observation that the installed terminal client streams an answer on screen while it is being produced, accepts typing and an interrupt during the run, and shows and decides a proposed file change inside the session; a regression in the client screen would ship unnoticed, which is precisely the outcome the owner's acceptance criteria and risk notes forbid.",
+  "requirements": [
+    "The owner has no recorded observation that the installed terminal client streams an answer on screen while it is being produced, accepts typing and an interrupt during the run, and shows and decides a proposed file change inside the session; a regression in the client screen would ship unnoticed, which is precisely the outcome the owner's acceptance criteria and risk notes forbid."
+  ],
+  "acceptance": [
+    "The required behavior is present: The owner has no recorded observation that the installed terminal client streams an answer on screen while it is being produced, accepts typing and an interrupt during the run, and shows and decides a proposed file change inside the session; a regression in the client screen would ship unnoticed, which is precisely the outcome the owner's acceptance criteria and risk notes forbid."
+  ],
+  "work_packages": [],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "language": "",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-02T01:01:46+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

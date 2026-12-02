@@ -5,7 +5,7 @@
 - Runtime: local + environment.yaml
 - Verdict: **PASS**
 - Exit code: 0
-- Finished: 2026-12-02T00:21:07+00:00
+- Finished: 2026-12-02T04:29:08+00:00
 
 ## Checks
 
@@ -20,9 +20,9 @@
 ```
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/metaharness
-[agent] 20261202001123_inspect-and-finish: context handoff to session 2 (~8266/3072 tokens)
-[agent] 20261202001129_record-the-handoff: context handoff to session 2 (~4510/3072 tokens)
-[agent] 20261202001129_record-the-handoff: context handoff to session 3 (~8785/3072 tokens)
+[agent] 20261202041728_inspect-and-finish: context handoff to session 2 (~8266/3072 tokens)
+[agent] 20261202041735_record-the-handoff: context handoff to session 2 (~4507/3072 tokens)
+[agent] 20261202041735_record-the-handoff: context handoff to session 3 (~8782/3072 tokens)
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -450,21 +450,21 @@ $ python3 -m unittest discover -s tests
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-bfecc8ea: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-e62aaa8d: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 ..................................................................................error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp9sxvxca5/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpxpssmhr2/model-script.json does not exist
 .....error: say needs text: --text "..." or a trailing argument
 ....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 976 tests in 245.960s
+Ran 976 tests in 320.755s
 
 OK
 $ env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 === SELF-HOSTING E2E ===
 PASS a milestone was planned [1]
-PASS the daemon ran the task [['selfhost-a6b4eaa6']]
+PASS the daemon ran the task [['selfhost-8a39d0ae']]
 PASS FORGEL_MODEL_MODE=script [script]
 PASS the task stopped at the staging approval gate [review]
 PASS task QA passed [pass]
@@ -475,23 +475,23 @@ PASS self-hosting gate is green and parked for human approval
 $ env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 === CLIENT E2E ===
-PASS the client reads the project list [{"command": "projects", "project": null, "ok": true, "result": {"ok": true, "kind": "projects", "text": "Projects: 1\n  client-e2e-741b34a0  client e2e\n    gen 1  adopted", "error": "", "session": "local", "projects": [{"id": "client-e2e-741b34a0", "name": "client e2e", "generation": 1, "state": "adopted", "selected": false}]}}
+PASS the client reads the project list [{"command": "projects", "project": null, "ok": true, "result": {"ok": true, "kind": "projects", "text": "Projects: 1\n  client-e2e-510372ef  client e2e\n    gen 1  adopted", "error": "", "session": "local", "projects": [{"id": "client-e2e-510372ef", "name": "client e2e", "generation": 1, "state": "adopted", "selected": false}]}}
 ]
-PASS the client selects the project [{"command": "use", "project": "client-e2e-741b34a0", "ok": true, "result": {"ok": true, "kind": "use", "text": "Selected client e2e (client-e2e-741b34a0) for session local.", "error": "", "session": "local", "project": {"id": "client-e2e-741b34a0", "name": "client e2e"}}}
+PASS the client selects the project [{"command": "use", "project": "client-e2e-510372ef", "ok": true, "result": {"ok": true, "kind": "use", "text": "Selected client e2e (client-e2e-510372ef) for session local.", "error": "", "session": "local", "project": {"id": "client-e2e-510372ef", "name": "client e2e"}}}
 ]
-PASS status carries the selected project [{"command": "status", "project": "client-e2e-741b34a0", "ok": true, "result": {"ok": true, "kind": "status", "text": "client-e2e-741b34a0: adopted (generation 1, checkpoint none)", "error": "", "project": {"id": "client-e2e-741b34a0", "name": "client e2e", "layout": "container", "recipe": null, "generation": 1, "checkpoint": "none", "state": "adopted", "task": null, "staging": null, "approvals": {"staging": null, "production": null}, "reconciliation": "none", "proposals": 0, "events": []}}}
+PASS status carries the selected project [{"command": "status", "project": "client-e2e-510372ef", "ok": true, "result": {"ok": true, "kind": "status", "text": "client-e2e-510372ef: adopted (generation 1, checkpoint none)", "error": "", "project": {"id": "client-e2e-510372ef", "name": "client e2e", "layout": "container", "recipe": null, "generation": 1, "checkpoint": "none", "state": "adopted", "task": null, "staging": null, "approvals": {"staging": null, "production": null}, "reconciliation": "none", "proposals": 0, "events": []}}}
 ]
-PASS the engine session points to the project [{"command": "session", "project": "client-e2e-741b34a0", "ok": true, "result": {"ok": true, "kind": "session", "text": "Session local selects client e2e (client-e2e-741b34a0).", "error": "", "session": "local", "project": {"id": "client-e2e-741b34a0", "name": "client e2e"}}}
+PASS the engine session points to the project [{"command": "session", "project": "client-e2e-510372ef", "ok": true, "result": {"ok": true, "kind": "session", "text": "Session local selects client e2e (client-e2e-510372ef).", "error": "", "session": "local", "project": {"id": "client-e2e-510372ef", "name": "client e2e"}}}
 ]
-PASS say reaches the engine through --text [{"command": "say", "project": "client-e2e-741b34a0", "ok": true, "result": {"ok": true, "kind": "answer", "text": "Integration answer.", "error": ""}}
+PASS say reaches the engine through --text [{"command": "say", "project": "client-e2e-510372ef", "ok": true, "result": {"ok": true, "kind": "answer", "text": "Integration answer.", "error": ""}}
 ]
-PASS the engine receives --project on status [status --project client-e2e-741b34a0 --json]
-PASS say sends --text and --project [say --text hello integration --project client-e2e-741b34a0 --json]
+PASS the engine receives --project on status [status --project client-e2e-510372ef --json]
+PASS say sends --text and --project [say --text hello integration --project client-e2e-510372ef --json]
 PASS client e2e is green
 $ env PYTHONPATH=src python tests/e2e/run_session_e2e.py
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 === SESSION E2E ===
-PASS a fresh session runs on an actual terminal without network, container or paid model [input and output went through the terminal device /dev/ttys047; the project began with no earlier dialog; model requests were answered through the file bridge with no provider credential]
+PASS a fresh session runs for a caller that is not a terminal, without network, container or paid model [the session ran as another process's child over pipes of its own, with no terminal on either side and no controlling terminal for it; the project began with no earlier dialog; model requests were answered through the file bridge with no provider credential]
 PASS answer arrives in pieces before its end [22 live pieces, first piece 'Here is the long answer.', assembled 10940 characters equal to the answer]
 PASS the end of an answer is reported separately [outcome completed for r1 after its last piece]
 PASS no piece arrives after the end is reported [no event of r1 after its outcome]
@@ -529,9 +529,9 @@ PASS one continuous session exercises the whole set in order [outcomes in order:
 PASS session e2e is green
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/code
-.........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+..........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 585 tests in 368.377s
+Ran 586 tests in 415.691s
 
 OK
 

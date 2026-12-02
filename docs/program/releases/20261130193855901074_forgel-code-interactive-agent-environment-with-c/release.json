@@ -14,6 +14,8 @@
     "20261201215618_release-audit-the-owner-cannot-rely-on-a",
     "20261201215618_release-audit-the-owner-is-not-shown-tha",
     "20261201231736_release-audit-the-owner-cannot-rely-on-t",
+    "20261202010146_release-audit-the-owner-has-no-recorded-",
+    "20261202010146_release-audit-the-release-train-and-cons",
     "20261201123012_stream-one-interactive-session-s-work-fr",
     "20261201123012_propose-a-session-request-s-file-changes",
     "20261201123012_open-a-keyboard-driven-interactive-termi",
@@ -51,9 +53,9 @@
     }
   },
   "audit": {
-    "rounds": 4,
+    "rounds": 5,
     "verdict": "fail",
-    "summary": "The release does not pass: the delivered Forgel Code client is never demonstrated end to end in a real terminal, the client continuation drops earlier actions and change decisions and re-sends the whole dialogue as one command-line request, and several product files are not attributed to any reviewed task.",
+    "summary": "The release does not hold as a whole. Its central promise — a dialog that survives a client restart and continues in the same context — is not delivered: the delivering client task is recorded done although its own review failed on a concrete wiring fault, so the session creates a transcript with no location, restores nothing and writes nothing. The verification the owner asked for at the release level is also absent: the only end-to-end gate drives the engine's line-JSON command over pipes, and the last audit task removed the pseudo-terminal from that gate instead of producing the demanded bounded real-terminal observation of the delivered client, so streaming, typing during a run and in-session diff decisions of the installed `forgel-code` client have no recorded evidence anywhere. In addition, the required installability/engine-version requirement has no row in the requirement coverage matrix, and the main-repository change set contains engine product files that no reviewed task in this release lists. Everything else the owner asked for — keyboard composer with multiline and unlimited paste, separate screen regions, marked-up markdown rendering, ordered action display, engine-side ordered event stream with interruption and queued messages, per-file proposals decided inside the session with exactly-once application, and failure handling that keeps the session open — is present in the change set with task-level checks and unit evidence.",
     "report": "docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md",
     "task_ids": [
       "20261130195813_confirm-a-file-change-inside-the-request",
@@ -121,7 +123,8 @@
       "20261201204857_release-audit-the-owner-cannot-rely-on-t",
       "20261201204857_release-audit-with-a-slow-agent-the-owne",
       "20261201215618_release-audit-the-owner-cannot-rely-on-a",
-      "20261201215618_release-audit-the-owner-is-not-shown-tha"
+      "20261201215618_release-audit-the-owner-is-not-shown-tha",
+      "20261201231736_release-audit-the-owner-cannot-rely-on-t"
     ],
     "revisions": {
       "20261130195813_confirm-a-file-change-inside-the-request": "cancelled||0",
@@ -178,51 +181,62 @@
       "20261201103656_report-a-session-request-s-work-as-it-ha": "cancelled||0",
       "20261201103656_show-proposed-changes-as-diffs-and-confi": "cancelled||0",
       "20261201103656_show-the-agent-s-actions-and-their-resul": "cancelled||0",
-      "20261201123012_keep-a-durable-session-transcript-and-co": "done|81df6f4266c0cbcfa6831c197011d578d57f0c64|0",
+      "20261201123012_keep-a-durable-session-transcript-and-co": "done|c327249c0e549bd897743b9d0628b98bf5f4043a|0",
       "20261201123012_open-a-keyboard-driven-interactive-termi": "done|f09c26824dce9afa43b064fb531152edb8173b99|0",
       "20261201123012_propose-a-session-request-s-file-changes": "done|21022c35437c50e8af21ee11f9d70cf1ab10730f|0",
       "20261201123012_render-streamed-replies-as-marked-up-tex": "done|5576f92950e2eb6543f9fd75c38fdebf85591b58|0",
       "20261201123012_show-proposed-file-changes-as-diffs-and-": "done|4549e5f419b66ea1c3d11130a2721b77b88663c9|0",
       "20261201123012_show-the-agent-s-actions-and-tool-calls-": "done|e47ac8bdc4f1d16754f34570da695119a507f8d0|0",
-      "20261201123012_stream-one-interactive-session-s-work-fr": "done|28ad3e3b0670db18a83322cc29d1a6ca93f5afd1|0",
+      "20261201123012_stream-one-interactive-session-s-work-fr": "done|7f4878848ba3cdce7c0b34193cb4294d9040c747|0",
       "20261201185255_release-audit-the-owner-must-be-able-to-": "done|381aef910a6231e858c86c180463d57626a9aa6f|0",
       "20261201204857_release-audit-the-owner-cannot-rely-on-t": "done|1815187a670b0595d90401d0035606dee2f49053|0",
       "20261201204857_release-audit-with-a-slow-agent-the-owne": "done|9f349ae8ae03fd907b93937dc11b9f14ffd35aeb|0",
       "20261201215618_release-audit-the-owner-cannot-rely-on-a": "done|7bd1f1a05e32bde4ffbbe18d18e861438c104315|0",
-      "20261201215618_release-audit-the-owner-is-not-shown-tha": "done|00978e30bfbc6ae1a0ebe88439ad09f46ff9046e|0"
+      "20261201215618_release-audit-the-owner-is-not-shown-tha": "done|00978e30bfbc6ae1a0ebe88439ad09f46ff9046e|0",
+      "20261201231736_release-audit-the-owner-cannot-rely-on-t": "done|23e6bc211f2b0a296f43309ec766058df85a930c|0"
     },
-    "at": "2026-12-01T23:17:36+00:00",
+    "at": "2026-12-02T01:01:46+00:00",
     "errors": 0,
     "findings": [
       {
-        "kind": "requirement_gap",
+        "kind": "code_defect",
         "severity": "critical",
-        "repo_id": "main",
-        "issue": "The release's only real-terminal end-to-end gate drives `forgel live`, not the delivered `forgel-code` client, so the client's terminal behaviour is covered only by in-process and pipe-based tests.",
-        "behavior": "The owner cannot rely on the installed client to show a streaming answer, accept keyboard input while the agent works, display and decide file changes, and continue after restart, because no bounded real-terminal observation of the delivered client exists.",
-        "task_id": "20261201215618_release-audit-the-owner-cannot-rely-on-a",
-        "evidence": "`tests/e2e/run_session_e2e.py` and `docs/engine-behaviour-audit.md` S1-S11 start and drive `forgel live`; the audit explicitly scopes the proof to the engine. In the `code` repository, `tests/test_conversation.py` uses `io.StringIO` and `tests/test_release_audit_installed.py` uses subprocess pipes; no pty driver drives `forgel-code`. The coverage matrix nevertheless claims client live real-terminal checks for D-008/D-009, D-010, file changes, context/history and failures.",
-        "suggestion": "Record one bounded real-terminal session of the installed client covering streaming, input during a run, actions, a diff decision, restart continuation and a failure, and make the project's verification fail when one of those behaviours is not observed."
+        "repo_id": "code",
+        "issue": "The interactive session never supplies a working place to its transcript, so the conversation is never stored and never restored, and the delivering task is marked done although its review failed on exactly this point.",
+        "behavior": "The owner ends or closes the client, starts it again in the same working place and gets an empty dialogue: earlier messages, answers, reported actions, proposed changes and the decisions taken on them are gone, and the next message is not answered in the earlier context.",
+        "task_id": "20261201123012_keep-a-durable-session-transcript-and-co",
+        "evidence": "Task status is `done` while its review status is `fail`: \"`InteractiveSession` constructs `Transcript(store.path.parent / \"conversations\")` with no working-place argument, while `Transcript.__init__` opens a file only when a place is supplied. The transcript therefore has no path, `load()` cannot restore anything and `sync()` writes nothing\". The review also records that no test exercises the session wiring — the unit tests cover `Transcript` directly. This contradicts the task's own FR-1, FR-2, FR-3, FR-10 and the release's coverage row \"Context and history: the saved dialog is reviewable after restart and the conversation continues in the same context\", which cites Task 6 acceptance as its evidence.",
+        "suggestion": "Deliver durable conversation scoping and restore as the user sees it: after ending and reopening the client in the same working place the earlier turns, actions, changes and decisions are present in order, and the next answer uses them."
       },
       {
-        "kind": "code_defect",
+        "kind": "requirement_gap",
         "severity": "major",
-        "repo_id": "code",
-        "issue": "The new continuation code in `forgel_code/interactive.py` serializes only owner text and TEXT answer items, then passes the entire accumulated transcript as a single `say --text` argument, so earlier actions/decisions are omitted and long histories or large pastes are bounded by the operating system argument limit.",
-        "behavior": "After restart a continuation can be answered without the earlier tool actions and accepted or rejected change decisions, and a large pasted block or long conversation can fail instead of reaching the engine unchanged.",
-        "task_id": "20261201123012_keep-a-durable-session-transcript-and-co",
-        "evidence": "`context_lines` filters `item.kind == TEXT`; `transcript.py` `_record` stores all item kinds, including action and proposal entries, but they are never serialized back into the next request. `request_text` joins every earlier block and the client engine calls are recorded as `say --text` in `tests/test_conversation.py` and `tests/test_localization.py`. The continuity test checks only `you:` and `agent:` text, while the owner requires no practical request-length limit and continued context including actions and change decisions.",
-        "suggestion": "The continuation should carry the earlier dialogue, actions and the outcome of each change decision, and a large message or long history should reach the engine unchanged rather than being constrained by a command-line argument."
+        "repo_id": "main",
+        "issue": "The demanded bounded real-terminal observation of the delivered client was replaced by a terminal-free gate over the engine's line-JSON command, so the client's on-screen behaviour has no release-level evidence at all.",
+        "behavior": "The owner has no recorded observation that the installed terminal client streams an answer on screen while it is being produced, accepts typing and an interrupt during the run, and shows and decides a proposed file change inside the session; a regression in the client screen would ship unnoticed, which is precisely the outcome the owner's acceptance criteria and risk notes forbid.",
+        "task_id": "20261201231736_release-audit-the-owner-cannot-rely-on-t",
+        "evidence": "The task's own requirement and acceptance are the problem statement, not a requirement: \"The owner cannot rely on the installed client ... because no bounded real-terminal observation of the delivered client exists.\" The delivered change (files_changed: docs/engine-behaviour-audit.md, docs/engine-behaviour.md, environment.yaml, tests/e2e/README.md, tests/e2e/run_session_e2e.py) does not add such an observation; its review states the driver \"now runs `forgel live` as a plain child process and speaks its line-JSON contract over ordinary pipes (the pty, tty, codecs and errno imports are gone)\". No task in the release starts `forgel-code`; the client tasks' checks are unit-level test runs, while the coverage matrix nevertheless asserts \"observed live in a real terminal session\" and \"live real-terminal check per client task\" as evidence for AC-1, AC-2, AC-3, AC-7, AC-9 and AC-12.",
+        "suggestion": "Provide the owner-visible proof the milestone is judged on: one continuous session of the installed terminal client, exercised as part of the project's verification, showing an answer arriving piece by piece while the owner types, an interrupt, an action list with outcomes, and a diff accepted in-session, with one bounded named observation per behaviour."
       },
       {
         "kind": "process_defect",
         "severity": "major",
         "repo_id": "main",
-        "issue": "The main diff changes `src/forgel/console.py`, `src/forgel/release_train.py`, `src/forgel/runtime_ops.py`, `tests/test_console.py` and `tests/test_release_train.py` without any done task listing those files in its change set.",
-        "behavior": "The engine's live-session command dispatch and release-train/runtime operations change without a reviewed task that covers and reviews them.",
-        "task_id": "20261201123012_stream-one-interactive-session-s-work-fr",
-        "evidence": "The main diff stat lists those paths, but no `files_changed` array in the done tasks includes them. The `stream-one-interactive-session` review says it added `forgel live` without a second dispatch table, yet its change set omits `console.py` and `test_console.py`; `release_train.py`, `runtime_ops.py` and `test_release_train.py` are not named by any done task.",
-        "suggestion": "Attribute the live-session command surface to the task that implements it, and route the release-train and runtime-operations changes through a task that covers and reviews them before publication."
+        "issue": "Engine product files and their tests changed in the release but are not listed by any reviewed task's change set.",
+        "behavior": "The release-train and console behaviour of the engine changed without a task that specifies, checks and reviews it, so the owner has an unreviewed change to how releases advance and how the console behaves.",
+        "task_id": "",
+        "evidence": "The main repository stat for base 4828dc2c..c4384ffdd4 shows src/forgel/release_train.py (+98), src/forgel/runtime_ops.py (6), src/forgel/console.py (18), tests/test_console.py (64) and a new tests/test_release_train.py (93). None of the done tasks' files_changed lists include those files (the two engine session tasks list agent.py, chat.py, client.py, client_cli.py, live.py, outcome.py, file_changes.py, session.py, locales, docs and tests/test_live.py, tests/test_proposed_changes.py; the audit tasks list docs, e2e and environment.yaml only), and no task in the release names that behaviour.",
+        "suggestion": "Attribute the engine release-train and console behaviour to a task that specifies it, checks it and has it reviewed, so the change is part of the audited change set."
+      },
+      {
+        "kind": "requirement_gap",
+        "severity": "minor",
+        "repo_id": "code",
+        "issue": "The owner requirement that the client remains installable as a stable copy with engine-version integration intact has no row in the requirement coverage matrix, although a task delivers it.",
+        "behavior": "The owner cannot see from the release's coverage that an installed `forgel-code` still starts against a compatible engine, that reinstallation is idempotent and offline, and that a missing or too-old engine still produces the actionable message.",
+        "task_id": "20261201215618_release-audit-the-owner-is-not-shown-tha",
+        "evidence": "FR-14 of the owner statement (\"The client remains installable as a stable copy rather than only runnable from the repository; installation and engine-version integration requirements must not regress\") has no row in the coverage table; its rows cover the interactive behaviour, the thin-client split, replanning, out-of-scope items and documentation only. The delivering task `20261201215618_release-audit-the-owner-is-not-shown-tha` (repo code, files_changed tests/test_release_audit_installed.py, QA pass, review pass) is not referenced there.",
+        "suggestion": "Cover the installability and engine-version requirement explicitly in the release's requirement coverage, with the installed-copy and refusal behaviours and their acceptance named."
       }
     ]
   },

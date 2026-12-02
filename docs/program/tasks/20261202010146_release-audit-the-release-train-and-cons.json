@@ -1,0 +1,30 @@
+{
+  "id": "20261202010146_release-audit-the-release-train-and-cons",
+  "title": "Release audit: The release-train and console behaviour of the engine changed without a task tha",
+  "spec": "",
+  "summary": "The release-train and console behaviour of the engine changed without a task that specifies, checks and reviews it, so the owner has an unreviewed change to how releases advance and how the console behaves.",
+  "requirements": [
+    "The release-train and console behaviour of the engine changed without a task that specifies, checks and reviews it, so the owner has an unreviewed change to how releases advance and how the console behaves."
+  ],
+  "acceptance": [
+    "The required behavior is present: The release-train and console behaviour of the engine changed without a task that specifies, checks and reviews it, so the owner has an unreviewed change to how releases advance and how the console behaves."
+  ],
+  "work_packages": [],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Forgel Code: interactive agent environment with Claude Code-level functionality — a terminal client over the Forgel engine that behaves like Claude Code rather than a console wrapper around line-based request/response.",
+  "release_id": "20261130193855901074_forgel-code-interactive-agent-environment-with-c",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "language": "",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-02T01:01:46+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

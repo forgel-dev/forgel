@@ -2,43 +2,32 @@
 
 - Task: `20261201123012_keep-a-durable-session-transcript-and-co`
 - Project: `forgel-1d2bf685`
-- Verdict: **FAIL**
-- Finished: 2026-12-02T00:23:42+00:00
+- Verdict: **PASS**
+- Finished: 2026-12-02T04:32:10+00:00
 
 ## Summary
 
-The documentation, transcript unit tests and the live-session changes are largely in place, but the production session never opens a transcript: `InteractiveSession` constructs `Transcript(store.path.parent / "conversations")` with no working-place argument, while `Transcript.__init__` opens a file only when a place is supplied. The transcript therefore has no path, `load()` cannot restore anything and `sync()` writes nothing, so the core requirements — durable conversation, automatic restore, context continuity and per-place scoping — are not met; the unit tests cover `Transcript` directly with an explicit place but no test exercises the session wiring, which is why the gap is not caught. The interrupted-reply, rendering, scrollback and continuation requirements consequently cannot hold across a restart. Preserved client behaviour and the justified replacement of the no-transcript test are fine.
+The attributed change implements the durable-conversation task coherently: a new transcript store keeps one whole line per completed turn, keyed by the working place, and the interactive session loads it on start, restores the blocks into the same composition the live session renders, and keeps new completed turns (including interrupted replies) as they settle. The next message is sent to the engine with the message first and the earlier turns of the same conversation appended in order, with actions and proposal decisions included, a per-place scope so other working places never leak in, and a bounded carry that states how many earlier turns it left out so a long conversation keeps working. Interrupted replies keep their state across a restart and are labelled as such both on screen and in what the agent receives, restored turns reuse the same rendering path and speaker styling, and the parameterised/one-shot paths are untouched. The README and CHANGELOG describe the new behaviour in behavioural terms without volatile implementation detail, the removed test was replaced by a stronger one that also asserts the kept conversation holds only masked text, and every attributed file belongs to this feature with no generated or unrelated artifact committed. Repository tests and environment e2e passed in QA, and the review of the diff found no logical, security or architectural defect that blocks the requirements.
 
 ## Requirements
 
-- FR-1 Durable conversation: the client keeps the dialogue durably across client end, terminal close and machine restart.: fail — The session constructs `Transcript(store.path.parent / "conversations")` without a place; `Transcript` opens/keeps a file only when a place is given, so `keep()` calls `sync()` on an unopened transcript and nothing is written.
-- FR-2 Automatic restore on start in the same working place.: fail — The same transcript has no path, so `self.transcript.load()` returns no blocks and the session always starts with an empty dialogue.
-- FR-3 Complete restored history, each turn once, in order.: fail — No history is restored because the production transcript is never opened.
-- FR-4 Robust keeping after an abrupt end.: fail — Nothing is written, so no exchange survives an abrupt end.
-- FR-5 Keeping does not disturb the dialogue.: fail — The keeping path is a no-op rather than a working keep; the requirement cannot be satisfied by the production wiring.
-- FR-6 Context continuity: the agent receives the earlier dialogue plus the new message.: fail — `request_text` relies on `composition.blocks` restored from the transcript, but no restored turns exist, so nothing from before the restart reaches the agent.
-- FR-7 Conversation scoping by working place.: fail — There is no place key in the production construction, so the keep/restore path is not scoped at all.
-- FR-8 Owner text faithful, including non-Latin text, line breaks and long messages.: fail — The live request text is passed through, but a restored owner message cannot be faithful because nothing is restored.
-- FR-9 Interrupted replies are kept and marked as interrupted.: fail — The live UI may mark an interrupted reply, but it is not kept, so the kept-conversation requirement is unmet.
-- FR-10 Interruption survives a restart.: fail — No conversation is restored after a restart, so an interrupted reply does not reappear.
-- FR-11 Continuation after interruption.: fail — Because nothing is restored and nothing is kept, the interrupted reply cannot remain part of what the agent receives.
-- FR-12 Rendering fidelity after restore.: fail — There is no restored history to render.
-- FR-13 Speaker distinction in restored history.: fail — There is no restored history in which owner and agent turns could be distinguished.
-- FR-14 Final incremental reply restored.: fail — No reply is restored.
-- FR-15 Full-length scrollback of restored history.: fail — The restored history is empty, so there is nothing to scroll back through.
-- FR-16 Preserved behaviour and thin client.: pass — The change does not alter the scripted commands, installation, engine-presence check, or move model/sandbox/QA/review/release work into the client.
-- AC-1 Ending and restarting in the same working place shows all exchanges in order.: fail — The transcript is never opened, so a restart shows an empty dialogue.
-- AC-2 Abrupt end still restores every completed exchange.: fail — Nothing is written to the transcript, so none can be restored.
-- AC-3 A follow-up after restart is answered consistently with an earlier turn; restored owner text is identical.: fail — No earlier dialogue is restored or passed to the agent.
-- AC-4 Turns from another working place never appear; a restored conversation continues rather than restarting.: fail — There is no working-place-scoped transcript in production, and every start is a fresh conversation.
-- AC-5 An interrupted reply is shown, marked, restored and remains in the agent's context.: fail — The reply is not kept, so it cannot be shown after a restart or sent back to the agent.
-- AC-6 Marked-up reply appearance is preserved after restart and incremental replies are complete.: fail — There is no restored reply to inspect or compare with the live appearance.
-- AC-7 Restored history can be scrolled back through its full length.: fail — There is no restored history to scroll through.
-- AC-8 Scripted driving, stable installation, engine check and thin-client behaviour remain as before.: pass — Review of the change shows no alteration to those paths; the transcript addition does not call a model or run client-side checks.
+- FR-1/FR-4 Durable conversation that survives client exit, terminal close, machine restart and an abrupt end, keeping every completed exchange readable on the next start.: pass — forgel_code/transcript.py writes one whole JSON line per completed turn and appends only complete turns; load() stops at a trailing partial line, so an abrupt end leaves all completed turns readable.
+- FR-2/FR-3 Automatic restore on start in the same working place, showing every owner message and agent reply exactly once and in order.: pass — InteractiveSession loads the place's transcript into composition.blocks at construction, and the sync cursor (written/length) prevents re-writing or duplicating turns; tests/test_conversation.py exercises two consecutive sessions in one place.
+- FR-5 Keeping does not disturb the dialogue or block the next message.: pass — keep() is guarded by a lock, tolerates a failed write, and returns without raising; the dialogue and input path are unchanged.
+- FR-6 Context continuity: a new message carries the earlier dialogue of that conversation in order, together with the new message.: pass — request_text() sends the owner's message first and appends the earlier turns in order; context_lines() reads owner text, agent text, actions and proposal decisions, and marks an interrupted reply.
+- FR-7 Conversation scoping: only the current working place's turns take part.: pass — Transcript keys the file by a hash of the absolute working place, so another place's turns are neither restored nor sent.
+- FR-8/FR-11 Owner text faithfulness and continuation after an interrupted reply.: pass — The owner's text is passed as the message itself unaltered (multi-byte, multiline text crosses the pipe as one argument); the interrupted reply is stored with state INTERRUPTED and is included in what the agent receives with the interruption label.
+- FR-9/FR-10 Interrupted replies are kept, shown, marked interrupted, survive restart, and are distinguishable from completed and failed answers.: pass — INTERRUPTED is in the kept STATES set and re-rendered from the stored state by the same composition; the labels distinguish the states.
+- FR-12/FR-13/FR-14 Restored replies keep their marked-up rendering and speaker distinction, and an incrementally produced reply is restored as the finished reply.: pass — Turns are stored as their items and re-fed into the same Composition renderer, so markup, owner/agent styling and multi-piece answers are reproduced as the live session showed them.
+- FR-15 Full-length scrollback usable with long conversations and large pasted messages.: pass — The restored blocks join the normal scrollback composition; the size of what is carried to the engine is bounded with the left-out turns counted, so the session stays usable rather than failing on an over-large request.
+- FR-16 Preserved behaviour and thin client: scripts, install and engine check unchanged; no model or project access in the client.: pass — Only the interactive path changed; the parameterised commands and one-shot paths keep their output, and no engine-importing or model-calling code was added.
+- Documentation states the behaviour and stays free of volatile implementation detail.: pass — README and CHANGELOG describe the durable conversation, the restored appearance, the continuation, the interrupted reply and the per-place scope in behavioural wording; the old 'keeps no transcript' sentence was updated to the masking promise that still holds.
+- No test was weakened or deleted without justification; the replacement exists in the attributed change.: pass — The removed 'keeps no transcript' test was replaced by a test that keeps the masking assertions and additionally asserts the kept conversation holds only masked text, which matches the changed behaviour.
+- The attributed change contains only files the feature needs and excludes unrelated, temporary or generated files.: pass — The attributed files are the transcript module, the interactive integration, the documentation and the tests that exercise them; no generated, debug or unrelated artifact is present.
 
 ## Blocking
 
-- forgel_code/interactive.py constructs `Transcript(store.path.parent / "conversations")` without a working place; `Transcript.__init__` only opens a file when a place is provided, so `load()` restores nothing and `sync()` writes nothing. The durable conversation, automatic restore, context continuity, per-place scoping and all restart-dependent requirements fail.
+- none
 
 ## Test Removals
 

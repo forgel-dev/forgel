@@ -84,10 +84,12 @@ Forgel Code: interactive agent environment with Claude Code-level functionality 
 - `20261201204857_release-audit-with-a-slow-agent-the-owne` — Release audit: With a slow agent the owner sees no text until the entire answer exists and only (main, done)
 - `20261201215618_release-audit-the-owner-cannot-rely-on-a` — Release audit: The owner cannot rely on a fresh session to stream an answer while still typing, (main, done)
 - `20261201215618_release-audit-the-owner-is-not-shown-tha` — Release audit: The owner is not shown that the delivered client can still be installed as a sta (code, done)
-- `20261201231736_release-audit-the-owner-cannot-rely-on-t` — Release audit: The owner cannot rely on the installed client to show a streaming answer, accept (main, pending)
+- `20261201231736_release-audit-the-owner-cannot-rely-on-t` — Release audit: The owner cannot rely on the installed client to show a streaming answer, accept (main, done)
+- `20261202010146_release-audit-the-owner-has-no-recorded-` — Release audit: The owner has no recorded observation that the installed terminal client streams (main, pending)
+- `20261202010146_release-audit-the-release-train-and-cons` — Release audit: The release-train and console behaviour of the engine changed without a task tha (main, pending)
 
 ## Audit
 
-- Rounds: 4
+- Rounds: 5
 - Verdict: fail
 - Report: `docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md`
