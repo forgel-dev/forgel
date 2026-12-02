@@ -32,6 +32,11 @@ from forgel.layout import ProjectLayout  # noqa: E402
 from forgel.ledger import Ledger  # noqa: E402
 from forgel.model import ScriptedModelClient  # noqa: E402
 from forgel.planner import plan_project  # noqa: E402
+from forgel.program_manifest import (  # noqa: E402
+    entries,
+    set_entries,
+    write_program,
+)
 from forgel.tasks import get_task  # noqa: E402
 
 PLAN = {
@@ -41,7 +46,7 @@ PLAN = {
         {
             "title": "Add a greeting module",
             "summary": "Add a greeting.",
-            "repo_id": "main",
+            "repo_id": "code",
             "depends_on": [],
         }
     ],
@@ -73,7 +78,7 @@ AGENT_WRITE = {
 }
 AGENT_DONE = {"action": "done", "summary": "added the greeting module"}
 COMMIT = {
-    "commit": ["greeting.py"],
+    "commit": ["greeting.py", ".gitignore"],
     "revert": [],
     "ignore": [],
     "escalate": [],
@@ -112,7 +117,11 @@ def make_fixture(root: Path) -> None:
         "# Fixture\n\nA local fixture.\n", encoding="utf-8"
     )
     (root / "environment.yaml").write_text(
-        "image: python:3.12-slim\ntest:\n  - python --version\n",
+        "image: python:3.12-slim\n"
+        "test:\n"
+        "  - python --version\n"
+        "e2e:\n"
+        '  - "python -c \\"print(\'e2e\')\\""\n',
         encoding="utf-8",
     )
     git(root, "init", "-q", "-b", "main")
@@ -134,12 +143,42 @@ def make_fixture(root: Path) -> None:
     git(root, "push", "-q", "origin", "main")
 
 
+def make_code_repo(root: Path) -> None:
+    root.mkdir(parents=True)
+    (root / "README.md").write_text(
+        "# Code\n\nA sibling repository.\n", encoding="utf-8"
+    )
+    (root / "pyproject.toml").write_text(
+        '[project]\nname = "code"\nversion = "0.1.0"\n',
+        encoding="utf-8",
+    )
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(
+        root,
+        "-c",
+        "user.name=Fix",
+        "-c",
+        "user.email=f@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "initial",
+    )
+    origin = root.parent / "code-origin.git"
+    git(root.parent, "init", "--bare", "-q", "-b", "main", str(origin))
+    git(root, "remote", "add", "origin", str(origin))
+    git(root, "push", "-q", "origin", "main")
+
+
 def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="forgel-control-e2e-"))
     home = tmp / "home"
     home.mkdir()
     fixture = tmp / "fixture"
     make_fixture(fixture)
+    code = tmp / "code"
+    make_code_repo(code)
     settings = Settings(
         home=home,
         registry_path=ROOT / "registry" / "recipes.json",
@@ -160,6 +199,22 @@ def main() -> int:
         )
         project = ledger.get_project(adopted.project_id)
         assert project is not None
+        before = ProjectLayout.detect(project["workspace"])
+        set_entries(
+            before,
+            [
+                *entries(before),
+                {
+                    "id": "code",
+                    "role": "application",
+                    "provider": "local",
+                    "url": str(tmp / "code-origin.git"),
+                    "depends_on": ["main"],
+                    "path": str(code),
+                },
+            ],
+        )
+        write_program(before, "probe", "")
         control = tmp / "probe-program"
         with patch(
             "forgel.adopt._maybe_create_remote", return_value=None
@@ -185,6 +240,11 @@ def main() -> int:
              (control / "FORGEL.md").is_file()
              and "program.yaml" in
              (control / "FORGEL.md").read_text(encoding="utf-8"), "")
+        )
+        program = (control / "program.yaml").read_text(encoding="utf-8")
+        checks.append(
+            ("both working repositories are in the program manifest",
+             "../code" in program and "../fixture" in program, "")
         )
         corigin = tmp / "program-origin.git"
         git(tmp, "init", "--bare", "-q", "-b", "main", str(corigin))
@@ -222,19 +282,31 @@ def main() -> int:
         alpha = "v0.1.0-alpha.1"
         checks.append(
             ("the reviewed feature has an internal alpha tag",
-             alpha in git(fixture, "tag", "--list").stdout
-             and alpha in git(tmp / "fixture-origin.git", "tag", "--list").stdout,
+             alpha in git(code, "tag", "--list").stdout
+             and alpha in git(tmp / "code-origin.git", "tag", "--list").stdout,
              "")
         )
         checks.append(
+            ("the declared version is the internal alpha",
+             'version = "0.1.0-alpha.1"' in
+             (code / "pyproject.toml").read_text(encoding="utf-8"), "")
+        )
+        checks.append(
             ("the final version is not present before publication",
-             "v0.1.0\n" not in "\n" + git(fixture, "tag", "--list").stdout,
+             "v0.1.0\n" not in "\n" + git(code, "tag", "--list").stdout,
              "")
         )
         run_once(settings, ledger, log=lambda _m: None, client=client)
         checks.append(
             ("the release is published",
-             "v0.1.0" in git(fixture, "tag", "--list").stdout, "")
+             "v0.1.0" in git(code, "tag", "--list").stdout, "")
+        )
+        checks.append(
+            ("the finalizer replaced the internal version",
+             'version = "0.1.0"' in
+             (code / "pyproject.toml").read_text(encoding="utf-8")
+             and "alpha" not in
+             (code / "pyproject.toml").read_text(encoding="utf-8"), "")
         )
         checks.append(
             ("the control repository is clean and pushed",

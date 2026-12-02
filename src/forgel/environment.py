@@ -580,16 +580,22 @@ def command_env(base: Mapping[str, str] | None = None) -> dict[str, str]:
 
 
 def environment_path(layout: ProjectLayout) -> Path:
-    """Where the contract lives: the control repository, else the sole repo.
+    """Where the contract lives: control, else the adopted working repo.
 
-    A brownfield project commits its environment next to the code, so a
-    project with one repository may keep ``environment.yaml`` there. The
-    control repository still wins when both exist.
+    A brownfield project commits its environment next to the code, not in the
+    control repository. That stays true after the control state moves into a
+    separate repository, and for a multi-repository project the adopted
+    ``main`` repository is the one that carries it. The control repository
+    still wins when both exist.
     """
 
     control = layout.control / FILENAME
     if control.is_file():
         return control
+    if layout.is_linked:
+        candidate = layout.repo_path("main") / FILENAME
+        if candidate.is_file():
+            return candidate
     known = entries(layout)
     if len(known) == 1:
         candidate = layout.repo_path(known[0]["id"]) / FILENAME

@@ -209,6 +209,41 @@ class LoadEnvironmentTest(unittest.TestCase):
             assert environment is not None
             self.assertEqual(environment.test, ("python -m unittest",))
 
+    def test_a_linked_project_with_separate_control_finds_the_main_contract(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "main"
+            root.mkdir()
+            control = Path(tmp) / "control"
+            control.mkdir()
+            code = Path(tmp) / "code"
+            code.mkdir()
+            (root / ".forgel").mkdir()
+            (root / ".forgel" / "project.json").write_text(
+                json.dumps(
+                    {
+                        "control": str(control),
+                        "repos": [
+                            {"id": "main"},
+                            {"id": "code", "path": str(code)},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            path = root / "environment.yaml"
+            path.write_text(
+                "image: python:3.12-slim\ntest: python --version\n",
+                encoding="utf-8",
+            )
+            layout = ProjectLayout.detect(root)
+            self.assertEqual(environment_path(layout), path)
+            environment = load_environment(layout)
+            self.assertIsNotNone(environment)
+            assert environment is not None
+            self.assertEqual(environment.test, ("python --version",))
+
     def test_malformed_contract_raises_instead_of_falling_back(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
