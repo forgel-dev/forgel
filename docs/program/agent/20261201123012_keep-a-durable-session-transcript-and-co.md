@@ -3,8 +3,8 @@
 - Task: `20261201123012_keep-a-durable-session-transcript-and-co`
 - Status: `done`
 - Repository: `code`
-- Steps: 107
-- Finished: 2026-12-02T00:10:32+00:00
+- Steps: 129
+- Finished: 2026-12-02T04:16:27+00:00
 
 ## Requirements
 
@@ -20,8 +20,8 @@
 
 ## Assumptions
 
-- An earlier turn reaches the agent as the agent's own side of the conversation — its text, its actions and its proposed changes with the decision taken on each; the session's own notices are the client speaking and are not carried back, while an interrupted reply is explicitly stated as interrupted.
-- One request is kept within a size that every platform accepts for a single process argument; the owner's message always travels first and unaltered, and when a conversation is longer than one request can hold the turns nearest the message are carried and the number left out is stated in the request and in the documentation.
+- The working place of a session is the directory the client was started in unless a caller names another place; that place is what the conversation belongs to.
+- The conversation of a place lives under the client's own configuration directory, which the previous attempt already documented as behaviour.
 
 ## Test Removals
 
@@ -32,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 107
-- Estimated input tokens (all calls): 7162870
-- Provider input/output tokens: 9899537 / 97486
-- Provider cache hit/miss tokens: 9751680 / 147857
-- Estimated prompt at the end: 72858 tokens
+- Model calls: 129
+- Estimated input tokens (all calls): 7844205
+- Provider input/output tokens: 10718599 / 107016
+- Provider cache hit/miss tokens: 10542080 / 176519
+- Estimated prompt at the end: 38024 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261201123012_keep-a-durable-session-transcript-and-co.md`)
@@ -246,21 +246,19 @@ The owner works in one session and closes the terminal whenever convenient. On t
 
 ## Summary
 
-The interactive client keeps its conversation per working place and continues it in the same context; this attempt fixes the two defects the reviewer found in the continuation.
+Fixed the review's blocking defect: the interactive session now names its working place and opens its conversation for that place, so the dialogue is actually kept and restored.
 
-Continuation context. `context_lines`/`context_item` in `forgel_code/interactive.py` no longer reduce an earlier turn to its plain text: an earlier agent turn is now carried as everything it held — the text the agent gave, each action it took (name, target, outcome, reason), and each change it proposed with the owner's decision on it. A decision is now kept with the proposal it was taken on (`mark_decision` records `accept`, `reject` or `undecided` on the proposal entry in `decide`, `cancel_proposal` and `proposal_failure`), so it survives in the kept conversation and reaches the agent with the next message after a restart instead of living only in a session notice. The session's own wording is not carried back (it is the client speaking, not a turn the agent gave), and a reply cut short is still stated as interrupted.
+- `InteractiveSession` takes an explicit working place (the directory the client was started in when the caller does not name one), records it on the session and passes it to the transcript it opens, instead of constructing a transcript without a place.
+- `Transcript` now requires a working place, so a conversation can never be opened for an unnamed place where nothing would be written or read; its file remains named after that place, keeping turns of other working places out.
+- `tests/test_conversation.py` covers the session wiring end to end rather than only the transcript: a session that is not told its place works in the start directory, a session keeps its turns under the place it named (header line and turn roles checked in the kept conversation), a session in another working place starts empty, and the original place still restores and continues its own conversation. The suite names its working place so it no longer depends on where the tests happen to run, and the other-place test seeds through the same place.
 
-Request size. `request_text` no longer concatenates an unbounded accumulated transcript into one engine argument. The owner's message always travels first and whole; the earlier turns nearest it are carried within a fixed UTF-8 budget that every platform accepts for one process argument, and the number of turns left out is stated in the request. A conversation of any length therefore keeps taking the next message instead of becoming a request the operating system refuses. `README.md` and `CHANGELOG.md` state this behaviour.
-
-Tests. `tests/test_conversation.py` gains three continuity cases: actions and a proposal decision of an earlier turn reach the agent in order with the new message; a 400-exchange conversation (well over the budget) still produces one sendable request that starts with the whole message, carries the turns nearest it and states how many were left out; a large message travels whole. `tests/test_proposal.py` gains a live case: accepting a proposal keeps `accept` with that proposal, and the restored conversation's next request carries the change and its decision. The repository gate (`python3 -m unittest discover -s tests`, 585 tests) passes.
+Verified with `python3 -m unittest discover -s tests` (586 tests, OK).
 
 ## Files Changed
 
-- `CHANGELOG.md`
-- `README.md`
 - `forgel_code/interactive.py`
+- `forgel_code/transcript.py`
 - `tests/test_conversation.py`
-- `tests/test_proposal.py`
 
 ## Commands
 
@@ -314,13 +312,26 @@ Tests. `tests/test_conversation.py` gains three continuity cases: actions and a 
 - `["python3", "-m", "unittest", "tests.test_conversation", "tests.test_proposal", "tests.test_actions"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-n", "Transcript\\|store.path\\|transcript", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-rn", "InteractiveSession(", "forgel_code/", "tests/"]` → exit 0
+- `["grep", "-rn", "cwd\\|workspace\\|getcwd", "forgel_code/cli.py", "forgel_code/interactive.py", "forgel_code/engine.py"]` → exit 0
+- `["grep", "-n", "keep()\\|self.keep\\|keep(", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "^import \\|^from ", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_conversation", "-v"]` → exit 0
+- `["grep", "-rn", "Transcript(", "forgel_code/", "tests/"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_conversation", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_conversation", "tests.test_interactive", "tests.test_session_stream", "tests.test_retained_text"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-n", "-i", "conversation", "README.md", "CHANGELOG.md"]` → exit 0
+- `["grep", "-n", "place", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-.........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+..........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 585 tests in 367.988s
+Ran 586 tests in 439.497s
 
 OK
 
@@ -328,68 +339,33 @@ OK
 
 ## Actions
 
-- read_file: forgel_code/transcript.py — Inspect the kept-turn record structure to see what kinds are stored.
-- run: ['grep', '-n', 'transcript\\|request_text\\|context_lines\\|earlier\\|keep(', 'forgel_code/interactive.py'] — Locate continuation code in the interactive client.
-- read_file: forgel_code/interactive.py — Read the module docstring describing the continuation contract.
-- read_file: forgel_code/interactive.py — Read the restore, keep and context serialization code.
-- read_file: docs/engine-contract.md — Check the engine's say command surface for stdin/file input.
-- read_file: forgel_code/commands.py — See how the client builds engine requests, including say text.
-- run: ['grep', '-n', 'ACTION\\|PROPOSAL\\|TEXT\\|NOTICE\\|class Item\\|class Block\\|class Composition\\|def add\\|def live\\|def finish', 'forgel_code/screen.py'] — Find the item kinds and block API for actions and proposals.
-- bash: grep -rn "text-file\|text_file\|stdin\|--file\|read_text" --include=*.py --include=*.md --include=*.sh . | head -60 — Look for any documented alternative input channel for the engine phrase.
-- bash: grep -n "say" tests/stub_engine.py tests/stream_engine.py | head -40 — See how the stand-in engines accept the phrase.
-- run: ['grep', '-rn', 'text-file\\|text_file\\|--file\\|stdin', '--include=*.py', '--include=*.md', '--include=*.sh', '.'] — Look for an alternative phrase input channel.
-- run: ['grep', '-n', 'say', 'tests/stub_engine.py', 'tests/stream_engine.py'] — See how the stand-in engines accept the phrase.
-- run: ['grep', '-rn', '\\bsay\\b', 'README.md', 'CHANGELOG.md', 'docs/engine-contract.md', 'releases/'] — Find the documented say usage in the project.
-- read_file: tests/stream_engine.py — See how the stand-in engine reads the phrase and stdin.
-- run: ['grep', '-rn', '"session"\\|\'session\'\\|session_command\\|build("session', '--include=*.py', 'forgel_code/', 'tests/'] — Check whether the engine's session command is used anywhere.
-- run: ['grep', '-rn', 'history', 'forgel_code/', 'docs/', 'README.md'] — Check for an engine history command that could carry the dialogue.
-- read_file: README.md — Read the documented engine command surface and conversation feature.
-- run: ['grep', '-rn', 'conversation\\|Conversation\\|restore\\|Restore', 'README.md', 'CHANGELOG.md'] — Find what the previous attempt documented about restored conversation.
-- run: ['which', 'forgel'] — Check whether the real engine is installed to inspect its say command surface.
-- read_file: tests/test_conversation.py — Read the continuity tests the reviewer referenced.
-- run: ['forgel', 'say', '--help'] — Inspect the engine's published say command surface for an unbounded text input.
-- read_file: forgel_code/stream.py — See how the request process is started and what travels on its stdin.
-- read_file: forgel_code/interactive.py — Read the submit path that builds the request.
-- read_file: forgel_code/screen.py — Read the action and proposal item shapes and their rendered text.
-- run: ['grep', '-n', 'decision\\|decided\\|accepted\\|rejected\\|proposal', 'forgel_code/interactive.py'] — Find where the owner's decision is recorded in the conversation.
-- read_file: forgel_code/interactive.py — Confirm how a proposal decision is written into the conversation.
-- read_file: README.md — Read the README conversation paragraph before editing it.
-- read_file: forgel_code/interactive.py — Read the screen imports before adding the action kind.
-- edit_file: forgel_code/interactive.py — The continuation reads action entries back, so their kind is imported.
-- edit_file: forgel_code/interactive.py — State how the earlier turns and the request size are expressed.
-- edit_file: forgel_code/interactive.py — Carry actions and decisions in the continued dialogue within a sendable request size.
-- edit_file: tests/test_conversation.py — The new continuity tests seed action and proposal entries.
-- edit_file: tests/test_conversation.py — Keep the import block layout unchanged.
-- read_file: tests/test_conversation.py — Verify the import block after the edit.
-- edit_file: tests/test_conversation.py — Restore the blank line between the imports and the stub definition.
-- edit_file: tests/test_conversation.py — Prove actions, decisions and long histories reach the agent within one sendable request.
-- run: ['python3', '-m', 'unittest', 'tests.test_conversation', '-v'] — Run the conversation tests with the new continuity cases.
-- edit_file: README.md — Document that earlier turns include actions and decisions and that the nearest turns travel.
-- edit_file: CHANGELOG.md — Record the widened continuation context and the sendable request size.
-- read_file: CHANGELOG.md — Read the changelog entry to edit it.
-- edit_file: CHANGELOG.md — Record the widened continuation context and the sendable request size.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate after the continuation change.
-- read_file: forgel_code/interactive.py — Read the queued-request runner that builds the idle refresh request.
-- read_file: tests/test_idle_refresh.py — Read the idle-refresh expectation that failed.
-- edit_file: forgel_code/interactive.py — Carry the agent's turns only, not the client's own notices.
-- edit_file: forgel_code/interactive.py — State the decision with the proposal it was taken on.
-- edit_file: forgel_code/interactive.py — Persist a decision with its proposal so continuation and restore carry it.
-- edit_file: forgel_code/interactive.py — A proposal left undecided is recorded as such.
-- edit_file: forgel_code/interactive.py — A proposal the failed request never had decided is recorded as undecided.
-- run: ['grep', '-n', 'def test_\\|def accept\\|def decide\\|await_answer\\|proposal', 'tests/test_proposal.py'] — Find an existing live proposal-acceptance path to extend.
-- read_file: tests/test_proposal.py — Read the live proposal session harness to extend it.
-- read_file: tests/test_proposal.py — Check the test module imports.
-- read_file: tests/test_proposal.py — Read the StreamCase fixture used by the live tests.
-- edit_file: tests/test_proposal.py — Prove a live decision is kept with its proposal and carried after a restart.
-- edit_file: tests/test_conversation.py — The decision travels with its proposal entry.
-- edit_file: tests/test_conversation.py — The notice kind is no longer used by the tests.
-- run: ['python3', '-m', 'unittest', 'tests.test_conversation', 'tests.test_proposal', 'tests.test_idle_refresh', '-v'] — Check the continuation, decision and idle-refresh behaviour together.
-- edit_file: forgel_code/interactive.py — A cut-short reply is still marked once the session notices are not carried.
-- edit_file: tests/test_proposal.py — The follow-up request must not replay the proposal that waits for a decision.
-- run: ['python3', '-m', 'unittest', 'tests.test_conversation', 'tests.test_proposal', '-v'] — Re-run the two suites after the marker and script fixes.
-- run: ['grep', '-n', 'NOTICE', 'forgel_code/interactive.py'] — Confirm the notice kind is still used in the client.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository gate with the finished continuation change.
-- read_file: forgel_code/interactive.py — Review the finished continuation code.
-- edit_file: forgel_code/interactive.py — Keep the docstring true to the final continuation code.
-- run: ['python3', '-m', 'unittest', 'tests.test_conversation', 'tests.test_proposal', 'tests.test_actions'] — Confirm the suites still pass after the docstring edit.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Final gate run on the completed change.
+- run: ['grep', '-n', 'Transcript\\|store.path\\|transcript', 'forgel_code/interactive.py'] — locate the transcript wiring the reviewer flagged
+- read_file: forgel_code/transcript.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/session.py
+- run: ['grep', '-rn', 'InteractiveSession(', 'forgel_code/', 'tests/'] — find where the session is constructed and which tests wire it
+- read_file: forgel_code/interactive.py
+- run: ['grep', '-rn', 'cwd\\|workspace\\|getcwd', 'forgel_code/cli.py', 'forgel_code/interactive.py', 'forgel_code/engine.py'] — see how the working place is determined for the session
+- read_file: tests/test_conversation.py
+- run: ['grep', '-n', 'keep()\\|self.keep\\|keep(', 'forgel_code/interactive.py'] — check where keeping is invoked in the session lifecycle
+- run: ['grep', '-n', '^import \\|^from ', 'forgel_code/interactive.py'] — check whether os and abspath helpers are already imported
+- run: ['python3', '-m', 'unittest', 'tests.test_conversation', '-v'] — confirm the current conversation suite passes before changing wiring
+- run: ['grep', '-rn', 'Transcript(', 'forgel_code/', 'tests/'] — find every caller that constructs a transcript
+- edit_file: forgel_code/transcript.py — require the working place so a conversation is never kept for an unnamed place
+- edit_file: forgel_code/interactive.py — let the session name the working place it is held in
+- edit_file: forgel_code/interactive.py — open the transcript for the session's own working place
+- edit_file: tests/test_conversation.py — give the suite an explicit working place
+- edit_file: tests/test_conversation.py — let tests drive sessions and seeds in a named working place
+- edit_file: tests/test_conversation.py — seed the other place through the same helper
+- edit_file: tests/test_conversation.py — keep the test helpers free of optional type annotations the module does not import
+- edit_file: tests/test_conversation.py — import the place key so the test can name the kept conversation of a working place
+- edit_file: tests/test_conversation.py — import the place key so the test can name the kept conversation of a working place
+- edit_file: tests/test_conversation.py — cover the session wiring the reviewer found untested
+- run: ['python3', '-m', 'unittest', 'tests.test_conversation', '-v'] — run the conversation suite with the explicit working place
+- edit_file: tests/test_conversation.py — cover the default working place the real entry point relies on
+- run: ['python3', '-m', 'unittest', 'tests.test_conversation', 'tests.test_interactive', 'tests.test_session_stream', 'tests.test_retained_text'] — run the suites that construct sessions to catch wiring regressions
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the repository test gate
+- bash: grep -n -i -A6 "conversation" README.md | head -60; echo ---; grep -n -i -B2 -A8 "conversation" CHANGELOG.md | head -60 — check the documentation statements about the durable conversation
+- run: ['grep', '-n', '-i', 'conversation', 'README.md', 'CHANGELOG.md'] — check the documentation statements about the durable conversation
+- run: ['grep', '-n', 'place', 'forgel_code/interactive.py'] — confirm no clash with the new working-place attribute
+- read_file: forgel_code/interactive.py

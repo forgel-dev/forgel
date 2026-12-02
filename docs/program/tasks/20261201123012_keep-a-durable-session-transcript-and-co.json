@@ -73,12 +73,12 @@
   "carry_over": {},
   "status": "done",
   "created_at": "2026-12-01T12:30:12+00:00",
-  "started_at": "2026-12-01T23:40:07+00:00",
-  "finished_at": "2026-12-02T00:10:32+00:00",
+  "started_at": "2026-12-02T04:00:00+00:00",
+  "finished_at": "2026-12-02T04:16:27+00:00",
   "result": {
     "resume_count": 1,
     "resumed_at": "2026-12-01T18:01:43+00:00",
-    "summary": "The interactive client keeps its conversation per working place and continues it in the same context; this attempt fixes the two defects the reviewer found in the continuation.\n\nContinuation context. `context_lines`/`context_item` in `forgel_code/interactive.py` no longer reduce an earlier turn to its plain text: an earlier agent turn is now carried as everything it held — the text the agent gave, each action it took (name, target, outcome, reason), and each change it proposed with the owner's decision on it. A decision is now kept with the proposal it was taken on (`mark_decision` records `accept`, `reject` or `undecided` on the proposal entry in `decide`, `cancel_proposal` and `proposal_failure`), so it survives in the kept conversation and reaches the agent with the next message after a restart instead of living only in a session notice. The session's own wording is not carried back (it is the client speaking, not a turn the agent gave), and a reply cut short is still stated as interrupted.\n\nRequest size. `request_text` no longer concatenates an unbounded accumulated transcript into one engine argument. The owner's message always travels first and whole; the earlier turns nearest it are carried within a fixed UTF-8 budget that every platform accepts for one process argument, and the number of turns left out is stated in the request. A conversation of any length therefore keeps taking the next message instead of becoming a request the operating system refuses. `README.md` and `CHANGELOG.md` state this behaviour.\n\nTests. `tests/test_conversation.py` gains three continuity cases: actions and a proposal decision of an earlier turn reach the agent in order with the new message; a 400-exchange conversation (well over the budget) still produces one sendable request that starts with the whole message, carries the turns nearest it and states how many were left out; a large message travels whole. `tests/test_proposal.py` gains a live case: accepting a proposal keeps `accept` with that proposal, and the restored conversation's next request carries the change and its decision. The repository gate (`python3 -m unittest discover -s tests`, 585 tests) passes.; task review failed",
+    "summary": "Fixed the review's blocking defect: the interactive session now names its working place and opens its conversation for that place, so the dialogue is actually kept and restored.\n\n- `InteractiveSession` takes an explicit working place (the directory the client was started in when the caller does not name one), records it on the session and passes it to the transcript it opens, instead of constructing a transcript without a place.\n- `Transcript` now requires a working place, so a conversation can never be opened for an unnamed place where nothing would be written or read; its file remains named after that place, keeping turns of other working places out.\n- `tests/test_conversation.py` covers the session wiring end to end rather than only the transcript: a session that is not told its place works in the start directory, a session keeps its turns under the place it named (header line and turn roles checked in the kept conversation), a session in another working place starts empty, and the original place still restores and continues its own conversation. The suite names its working place so it no longer depends on where the tests happen to run, and the other-place test seeds through the same place.\n\nVerified with `python3 -m unittest discover -s tests` (586 tests, OK).",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -608,25 +608,158 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Transcript\\|store.path\\|transcript",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "InteractiveSession(",
+          "forgel_code/",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "cwd\\|workspace\\|getcwd",
+          "forgel_code/cli.py",
+          "forgel_code/interactive.py",
+          "forgel_code/engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "keep()\\|self.keep\\|keep(",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^import \\|^from ",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Transcript(",
+          "forgel_code/",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "tests.test_interactive",
+          "tests.test_session_stream",
+          "tests.test_retained_text"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "conversation",
+          "README.md",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "place",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 585 tests in 367.988s\n\nOK\n",
+    "test_output": "..........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 586 tests in 439.497s\n\nOK\n",
     "assumptions": [
-      "An earlier turn reaches the agent as the agent's own side of the conversation — its text, its actions and its proposed changes with the decision taken on each; the session's own notices are the client speaking and are not carried back, while an interrupted reply is explicitly stated as interrupted.",
-      "One request is kept within a size that every platform accepts for a single process argument; the owner's message always travels first and unaltered, and when a conversation is longer than one request can hold the turns nearest the message are carried and the number left out is stated in the request and in the documentation."
+      "The working place of a session is the directory the client was started in unless a caller names another place; that place is what the conversation belongs to.",
+      "The conversation of a place lives under the client's own configuration directory, which the previous attempt already documented as behaviour."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 107,
-      "estimated_input_tokens": 7162870,
-      "provider_input_tokens": 9899537,
-      "provider_output_tokens": 97486,
-      "cache_hit_tokens": 9751680,
-      "cache_miss_tokens": 147857,
-      "estimated_tokens": 72858,
+      "model_calls": 129,
+      "estimated_input_tokens": 7844205,
+      "provider_input_tokens": 10718599,
+      "provider_output_tokens": 107016,
+      "cache_hit_tokens": 10542080,
+      "cache_miss_tokens": 176519,
+      "estimated_tokens": 38024,
       "state": ""
     },
     "test_removals": [
@@ -639,12 +772,13 @@
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "00978e30bfbc6ae1a0ebe88439ad09f46ff9046e",
-      "head": "c327249c0e549bd897743b9d0628b98bf5f4043a",
-      "commit": "c327249c0e549bd897743b9d0628b98bf5f4043a",
+      "base": "c327249c0e549bd897743b9d0628b98bf5f4043a",
+      "head": "ad9adde8f6621ef0bbcbd1dbce3f3385ea55118e",
+      "commit": "ad9adde8f6621ef0bbcbd1dbce3f3385ea55118e",
       "commits": [
         "81df6f4266c0cbcfa6831c197011d578d57f0c64",
-        "c327249c0e549bd897743b9d0628b98bf5f4043a"
+        "c327249c0e549bd897743b9d0628b98bf5f4043a",
+        "ad9adde8f6621ef0bbcbd1dbce3f3385ea55118e"
       ]
     },
     "report": "docs/program/agent/20261201123012_keep-a-durable-session-transcript-and-co.md",
@@ -899,14 +1033,16 @@
       "next_at": ""
     },
     "feedback": [
-      "forgel_code/interactive.py constructs `Transcript(store.path.parent / \"conversations\")` without a working place; `Transcript.__init__` only opens a file when a place is provided, so `load()` restores nothing and `sync()` writes nothing. The durable conversation, automatic restore, context continuity, per-place scoping and all restart-dependent requirements fail."
+      "The interactive session never supplies a working place to its transcript, so the conversation is never stored and never restored, and the delivering task is marked done although its review failed on exactly this point.",
+      "Evidence: Task status is `done` while its review status is `fail`: \"`InteractiveSession` constructs `Transcript(store.path.parent / \"conversations\")` with no working-place argument, while `Transcript.__init__` opens a file only when a place is supplied. The transcript therefore has no path, `load()` cannot restore anything and `sync()` writes nothing\". The review also records that no test exercises the session wiring — the unit tests cover `Transcript` directly. This contradicts the task's own FR-1, FR-2, FR-3, FR-10 and the release's coverage row \"Context and history: the saved dialog is reviewable after restart and the conversation continues in the same context\", which cites Task 6 acceptance as its evidence."
     ],
     "attempts": 0,
-    "rework_count": 1,
-    "failure": {
+    "rework_count": 2,
+    "last_failure": {
       "kind": "review",
       "message": "The documentation, transcript unit tests and the live-session changes are largely in place, but the production session never opens a transcript: `InteractiveSession` constructs `Transcript(store.path.parent / \"conversations\")` with no working-place argument, while `Transcript.__init__` opens a file only when a place is supplied. The transcript therefore has no path, `load()` cannot restore anything and `sync()` writes nothing, so the core requirements — durable conversation, automatic restore, context continuity and per-place scoping — are not met; the unit tests cover `Transcript` directly with an explicit place but no test exercises the session wiring, which is why the gap is not caught. The interrupted-reply, rendering, scrollback and continuation requirements consequently cannot hold across a restart. Preserved client behaviour and the justified replacement of the no-transcript test are fine.",
       "retryable": false
-    }
+    },
+    "failure": {}
   }
 }
