@@ -100,10 +100,300 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "created_at": "2026-12-02T07:10:07+00:00",
   "started_at": "2026-12-02T10:08:28+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-02T10:34:51+00:00",
+  "result": {
+    "summary": "Added one short observation record to the materials of the release in progress (releases/0.4.0/observation.md). I attempted the observation with the real installed path: installed the client for ordinary use with this repository's installer into the sandbox user prefix (client-only, profile untouched) and started it from a directory unrelated to the source tree, where it reported forgel-code 0.3.0 and minimum engine 0.1.0. The installed forgel engine 0.1.0 answers its version report and satisfies that minimum, but the engine lists no projects, refuses project-scoped work with \"no project selected\", and its readiness report says \"model not configured; free text disabled\", so it cannot answer a free-form request; the recorder also has no ordinary interactive terminal (its surface takes commands, not keystrokes, and cannot render the session faithfully). The observation therefore could not be made. Per the specification's explicit fallback, the record states the conditions, lists each required in-session behaviour as not observed, claims no behaviour, reports that the release-audit gap stays open, says nothing is taken from internal checks, and notes that the owner-facing instructions describe behaviour this record does not confirm and were not changed. No client code, engine, tests or owner-facing instructions were changed; no automated check that reads documentation was added. Evidence: python3 -m unittest discover -s tests ran the full gate twice, 588 tests OK both times.",
+    "files_changed": [
+      "releases/0.4.0/observation.md"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-la",
+          "releases",
+          "tests/engine",
+          "tests/stub_engine"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import shutil,os;print(shutil.which('forgel'));print(shutil.which('forgel-code'));print(os.environ.get('PATH'));print(os.path.expanduser('~/.local/bin'));print(sorted(os.listdir(os.path.expanduser('~/.local/bin'))) if os.path.isdir(os.path.expanduser('~/.local/bin')) else 'none')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs",
+          "releases/0.2.0",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.util as u; print(u.find_spec('forgel')); print(u.find_spec('forgel_code'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.metadata as m;\nfor n in ('forgel','forgel-code'):\n try: print(n, m.version(n))\n except Exception as e: print(n, type(e).__name__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os; print('HOME=', os.environ.get('HOME')); print('FORGEL_HOME=', os.environ.get('FORGEL_HOME')); print('FORGEL_ENGINE=', os.environ.get('FORGEL_ENGINE')); print('XDG_DATA_HOME=', os.environ.get('XDG_DATA_HOME')); print('TMPDIR=', os.environ.get('TMPDIR')); print('PWD=', os.getcwd())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,os; print('PYTHONPATH=', os.environ.get('PYTHONPATH')); print('\\n'.join(sys.path))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "version",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "status",
+          "--json"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "sh",
+          "install.sh",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,os; env=dict(os.environ, FORGEL_CODE_SOURCE=os.getcwd(), FORGEL_CODE_NO_MODIFY_PATH='1'); r=subprocess.run(['sh','install.sh','--client-only'],env=env,text=True,capture_output=True); print(r.returncode); print(r.stdout); print(r.stderr)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "list",
+          "--json"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "session",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "say",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "list"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os; print(sorted(k for k in os.environ if any(t in k.upper() for t in ('API','KEY','OPENAI','ANTHROPIC','PROVIDER','MODEL','FORGEL'))))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "init",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "config",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "doctor",
+          "--json"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "adopt",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "doctor"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,os; home=os.environ['HOME']; env=dict(os.environ, PATH=os.path.join(home,'.local','bin')+os.pathsep+os.environ['PATH']); launcher=os.path.join(home,'.local','bin','forgel-code');\nfor args in (['--version'],['status']):\n r=subprocess.run([launcher]+args,env=env,text=True,capture_output=True,timeout=120); print('$', ' '.join(args), '->', r.returncode); print(r.stdout); print(r.stderr)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,os,tempfile; home=os.environ['HOME']; env=dict(os.environ, PATH=os.path.join(home,'.local','bin')+os.pathsep+os.environ['PATH']); launcher=os.path.join(home,'.local','bin','forgel-code'); cwd=tempfile.mkdtemp(prefix='observation-place-');\nfor args in (['--version'],['status']):\n r=subprocess.run([launcher]+args,env=env,text=True,capture_output=True,timeout=120,cwd=cwd); print('$',' '.join(args),'->',r.returncode); print(r.stdout); print(r.stderr)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 588 tests in 403.121s\n\nOK\n",
+    "assumptions": [
+      "The established home for the release observation is the release-in-progress materials directory, so the record is releases/0.4.0/observation.md.",
+      "The installed engine's model readiness and empty project list are conditions blocking the observation, not client behaviour, so they are reported as conditions rather than as evidence of a session.",
+      "The specification's fallback for an observation that cannot be made applies: the record says so plainly, claims no behaviour, and reports the gap instead of filling it from internal checks."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 27,
+      "estimated_input_tokens": 1303158,
+      "provider_input_tokens": 1841936,
+      "provider_output_tokens": 38855,
+      "cache_hit_tokens": 1778432,
+      "cache_miss_tokens": 63504,
+      "estimated_tokens": 67492,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "04728af6487a89e6806bfd4f6785091a73656fc0",
+      "head": "3028f7c84a0093ecb748b83ab9969bfff1f12ec6",
+      "commit": "3028f7c84a0093ecb748b83ab9969bfff1f12ec6",
+      "commits": [
+        "3028f7c84a0093ecb748b83ab9969bfff1f12ec6"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261202071007_release-audit-the-owner-cannot-see-a-sho.md"
+  },
   "request": ""
 }
