@@ -31,12 +31,14 @@ Each announced item was compared with what the engine does and with the record
 it leaves, and the behaviour is exercised by the project's own checks. The
 interactive session is additionally exercised as a whole: one continuous
 session is driven through the engine's own live command over a fresh real
-project, attached to an actual terminal device, with its model requests answered
-through the engine's file bridge, and one named observation per behaviour is
-recorded in section 6. `tests/test_e2e.py` runs that demonstration with the rest
-of the declared environment gate, so a regression in any recorded behaviour
-turns the project's own verification red instead of passing unnoticed. The
-evidence below names the behaviour and the check that exercises it. Where the
+project by a plain program that speaks its documented line-JSON contract over
+ordinary pipes, with no terminal, window or interactive console present, and
+with its model requests answered through the engine's file bridge, and one
+named observation per behaviour is recorded in section 6. `tests/test_e2e.py`
+runs that demonstration with the rest of the declared environment gate, so a
+regression in any recorded behaviour turns the project's own verification red
+instead of passing unnoticed. The evidence below names the behaviour and the
+check that exercises it. Where the
 release's wording and the engine's recorded wording differ, they were read as
 the same thing: *waiting* is the engine's `pending`, *accepted* is a task whose
 record carries the accepted decision, and *held back* is the engine's `blocked`.
@@ -55,9 +57,10 @@ recorded run are kept, so the next attempt continues from where it stopped;
 - Area 4, release advance: delivered as announced.
 - Area 5, proposed file changes and the owner's decision: delivered as
   announced.
-- Interactive session: delivered; one fresh continuous session, driven through
-  an actual terminal, produced every named observation recorded in section 6,
-  S1 to S11, each backed by exactly one statement of what was seen. The recorded
+- Interactive session: delivered; one fresh continuous session, driven by a
+  plain program over pipes with no terminal present, produced every named
+  observation recorded in section 6, S1 to S11, each backed by exactly one
+  statement of what was seen. The recorded
   run was extended so the reopened session carries an undecided change, an
   earlier decision that reports its recorded outcome, and a message held by that
   outstanding decision. The evidence also states what the engine proves here and
@@ -125,15 +128,15 @@ recorded wait.
 | A pending proposal remains readable and decidable after a client restarts, a message sent while a decision is outstanding is answered afterwards, an outdated proposal applies nothing and a fresh one is shown, and a failed application keeps the session open and reports the file as it actually is. | Confirmed | The pending proposals are reloaded from the session record, a message sent while a change awaited its decision was held and answered after the decisions were taken, an outdated one is reported and replaced by a fresh proposal, and a failed write keeps the session open with the real state of the file. Exercised by the restart, held-message, outdated-proposal and failed-application checks. |
 | The engine applies, checks and records the accepted result itself, and a scripted command keeps its previous outcome. | Confirmed | Applying, reporting and recording stay in the engine; the scripted command keeps its previous outcome and produces no proposal. Exercised by the recorded-acceptance check and the scripted-command checks. |
 
-## 6. Interactive session, recorded from one terminal session
+## 6. Interactive session, recorded from one continuous session
 
 The observation below was produced by one run of the project's own session
 gate — `tests/e2e/run_session_e2e.py`, declared as an `e2e` command in
 `environment.yaml` and executed by `tests/test_e2e.py`. The gate starts a fresh
-project and drives the real live session command as its own process attached to
-an actual terminal device: the driver's messages and decisions go in through
-that terminal and the session's events come back through the same terminal. Its
-model requests are answered through the file bridge, so the run uses no network,
+project and drives the real live session command as another process's child,
+speaking its documented line-JSON contract over ordinary pipes with no
+terminal, window or interactive console present on either side. Its model
+requests are answered through the file bridge, so the run uses no network,
 container service, cloud resource or provider credential. The gate restarts the
 session once with an undecided change still waiting. Each row below is the one
 named observation of the announced session behaviour beside it; the gate's
@@ -142,7 +145,7 @@ not produced.
 
 | Named observation | Announced behaviour | Observed in the recorded run | Result |
 |---|---|---|---|
-| **S1 — a fresh session on an actual terminal** | A fresh interactive session is observed end to end through an actual terminal, with no network access, container service, cloud resource or paid model call. | A newly started session for a new project with no earlier dialog ran as its own process attached to a terminal device; the driver's lines reached the engine and the session's events came back through that same terminal. Every model request was answered through the file bridge with no provider credential, and no network, container service or cloud resource was involved. | Confirmed |
+| **S1 — a fresh session for a caller that is not a terminal** | A fresh interactive session is observed end to end by a caller that is not a terminal, with no network access, container service, cloud resource or paid model call. | A newly started session for a new project with no earlier dialog ran as a child of a plain program over pipes, with no terminal attached to either side and no controlling terminal of its own; the caller's lines reached the engine and the session's events came back over the same pipes. Every model request was answered through the file bridge with no provider credential, and no network, container service or cloud resource was involved. | Confirmed |
 | **S2 — live pieces before the end** | An answer is seen arriving in pieces before it is complete. | The first answer's text was read live in more than one piece before its request's outcome; the pieces joined equalled the finished answer, and the outcome was reported after the last piece with no event of that answer following it. | Confirmed |
 | **S3 — a message submitted while the answer arrives** | A message submitted while an answer is still arriving is accepted immediately and answered afterwards, in the order the messages were sent. | A second message was accepted while the first answer was still arriving; its own request was accepted at once, its first work came after that answer's outcome, and it was answered in full and unchanged after the first request. | Confirmed |
 | **S4 — a many-line request** | A request whose text is many lines long reaches the engine completely and unaltered. | The many-line request reached the work with every line and line break intact and read back unaltered from the recorded conversation; a short request was handled the same way. | Confirmed |
@@ -160,8 +163,8 @@ The run's request outcomes, in order: `r1:completed`, `r2:completed`,
 `r7:completed`, `r8:completed`, `r9:completed`, `r10:failed`, `r11:completed`.
 
 **What this evidence proves, and what remains the client's own proof.** The run
-proves the engine side of one continuous session driven through an actual
-terminal: an answer read piece by piece while input is accepted, actions and
+proves the engine side of one continuous session driven by a caller that is not
+a terminal: an answer read piece by piece while input is accepted, actions and
 their outcomes in order, file changes proposed and decided inside the session,
 an interruption that keeps its delivered part, a reopened session that restores
 its dialog and an undecided change, and a model failure that leaves the session

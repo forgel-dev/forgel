@@ -393,16 +393,18 @@ new answer and never continues the text the failed one left behind.
 ### Delivered observation
 
 This area is delivered. It is observed in one fresh continuous session driven
-through an actual terminal inside the project's own verification, with no
-network access, container service, cloud resource or paid model call. The
-[behaviour delivery audit](engine-behaviour-audit.md) records exactly one named
-observation for each session behaviour this observation covers:
+by a caller that is not a terminal — a plain program over pipes, with no
+terminal, window or interactive console present — inside the project's own
+verification, with no network access, container service, cloud resource or paid
+model call. The [behaviour delivery audit](engine-behaviour-audit.md) records
+exactly one named observation for each session behaviour this observation
+covers:
 
-- **S1 — a fresh session on an actual terminal:** a newly started session for a
-  new project with no earlier dialog ran as its own process attached to a
-  terminal device, its input and output went through that terminal, and its
-  model requests were answered through the engine's file bridge with no
-  provider credential.
+- **S1 — a fresh session for a caller that is not a terminal:** a newly started
+  session for a new project with no earlier dialog ran as a child of a plain
+  program over pipes, with no terminal attached to either side and no
+  controlling terminal of its own; its model requests were answered through the
+  engine's file bridge with no provider credential.
 - **S2 — live pieces before the end:** an answer's text was read in more than
   one live piece before the request's outcome, the pieces together equalled the
   finished answer, and the outcome was reported after them.

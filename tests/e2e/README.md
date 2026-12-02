@@ -79,9 +79,10 @@ The third `e2e` command drives one continuous interactive session:
 env PYTHONPATH=src python tests/e2e/run_session_e2e.py
 ```
 
-It runs the real `forgel live` command as its own process attached to an actual
-terminal device, speaks its documented line-JSON contract through that terminal,
-and answers its model requests through the engine's file bridge, so the run is
+It runs the real `forgel live` command as another process's child and speaks its
+documented line-JSON contract over ordinary pipes, so no terminal, window or
+interactive console is present at any point on either side, and it answers the
+session's model requests through the engine's file bridge, so the run is
 offline and uses no container, cloud resource or provider credential. One fresh
 session exercises, in order: an answer arriving in pieces, a message sent while
 that answer is still arriving, an interruption, a large multi-line request,

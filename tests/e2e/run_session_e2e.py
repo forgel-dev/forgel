@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """One continuous interactive session, recorded as bounded evidence.
 
-The driver runs the real ``forgel live`` command as its own process for one
-fresh project, attached to an actual terminal device, and speaks its documented
-line-JSON contract through that terminal: it sends messages, interrupts an
-answer, decides proposed file changes and restarts the process. The engine's
-model requests are answered through its file bridge, so no network, provider
-credential, container or cloud resource is used.
+The driver is a plain program: it runs the real ``forgel live`` command as its
+own child process for one fresh project and speaks the documented line-JSON
+contract over ordinary pipes. No terminal, window or interactive console is
+present at any point, on the caller's side or on the session's. The driver
+sends messages, interrupts an answer, decides proposed file changes and restarts
+the process. The engine's model requests are answered through its file bridge,
+so no network, provider credential, container or cloud resource is used.
 
 The scenario exercises, in order: an answer arriving in pieces, a message sent
 while that answer is still arriving, an interruption, a request with a large
@@ -26,11 +27,8 @@ red when any behaviour is missing.
 
 from __future__ import annotations
 
-import codecs
-import errno
 import json
 import os
-import pty
 import queue
 import shutil
 import subprocess
@@ -38,7 +36,6 @@ import sys
 import tempfile
 import threading
 import time
-import tty
 from pathlib import Path
 from typing import Any, Callable
 
@@ -261,14 +258,15 @@ class Bridge(threading.Thread):
 
 
 class Engine:
-    """The real ``forgel live`` process, attached to an actual terminal.
+    """The real ``forgel live`` process as a plain program's child.
 
-    The session's input and output are the two ends of one pseudo-terminal
-    device, so the process reads the driver's lines from a terminal and writes
-    its events to that same terminal, exactly as an interactive client does.
-    The terminal is put in raw mode: no echo, no line-length limit and no
-    output translation, so a message with many lines reaches the engine whole
-    and the events read back are the session's own bytes.
+    The session's input and output are ordinary pipes: the driver writes one
+    line of the documented contract to the child's input and reads the child's
+    events from its output. No terminal, window or interactive console is
+    involved on either side, and the child runs in a session of its own with no
+    controlling terminal. A message with many lines therefore reaches the
+    engine whole, without a terminal's line-length limit, and the events read
+    back are the session's own bytes.
     """
 
     def __init__(self, home: Path, project_id: str) -> None:
@@ -295,38 +293,30 @@ class Engine:
             }
         )
         self.environment = environment
-        master, slave = pty.openpty()
-        self.terminal = os.ttyname(slave)
-        self.terminal_is_tty = os.isatty(slave)
-        tty.setraw(slave)
-        try:
-            self.process = subprocess.Popen(
-                [
-                    sys.executable,
-                    "-m",
-                    "forgel",
-                    "live",
-                    "--project",
-                    project_id,
-                    "--home",
-                    str(home),
-                ],
-                cwd=str(ROOT),
-                env=environment,
-                stdin=slave,
-                stdout=slave,
-                stderr=subprocess.PIPE,
-                text=True,
-                bufsize=1,
-            )
-        except BaseException:
-            os.close(master)
-            raise
-        finally:
-            os.close(slave)
+        self.process = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "forgel",
+                "live",
+                "--project",
+                project_id,
+                "--home",
+                str(home),
+            ],
+            cwd=str(ROOT),
+            env=environment,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+            start_new_session=True,
+        )
         self.log: list[dict[str, Any]] = []
         self.errors = ""
-        self._master = master
         self._closed = False
         self._queue: queue.Queue[dict[str, Any] | None] = queue.Queue()
         self._cursor = 0
@@ -337,28 +327,32 @@ class Engine:
         )
         self._error_reader.start()
 
+    def terminal_free(self) -> bool:
+        """Whether no terminal is attached to either side of the session."""
+
+        stdin = self.process.stdin
+        stdout = self.process.stdout
+        if stdin is None or stdout is None:
+            return False
+        try:
+            own_session = os.getsid(self.process.pid) == self.process.pid
+        except OSError:
+            return False
+        return (
+            not os.isatty(stdin.fileno())
+            and not os.isatty(stdout.fileno())
+            and own_session
+        )
+
     def _read(self) -> None:
-        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-        buffer = ""
-        while True:
-            try:
-                chunk = os.read(self._master, 65536)
-            except OSError as exc:
-                if exc.errno in (errno.EIO, errno.EBADF):
-                    break
-                self._queue.put(
-                    {"event": "unreadable", "text": f"terminal: {exc}"}
-                )
-                break
-            if not chunk:
-                break
-            buffer += decoder.decode(chunk)
-            while "\n" in buffer:
-                line, buffer = buffer.split("\n", 1)
+        assert self.process.stdout is not None
+        try:
+            for line in self.process.stdout:
                 self._event(line)
-        buffer += decoder.decode(b"", final=True)
-        self._event(buffer)
-        self._queue.put(None)
+        except (OSError, ValueError):
+            pass
+        finally:
+            self._queue.put(None)
 
     def _event(self, line: str) -> None:
         text = line.strip()
@@ -375,11 +369,9 @@ class Engine:
         self.errors = self.process.stderr.read()
 
     def write(self, item: dict[str, Any]) -> None:
-        data = (json.dumps(item, ensure_ascii=False) + "\n").encode("utf-8")
-        view = memoryview(data)
-        while view:
-            written = os.write(self._master, view)
-            view = view[written:]
+        assert self.process.stdin is not None
+        self.process.stdin.write(json.dumps(item, ensure_ascii=False) + "\n")
+        self.process.stdin.flush()
 
     def send(self, text: str) -> None:
         self.write({"action": "send", "text": text})
@@ -401,7 +393,7 @@ class Engine:
         self._closed = True
         try:
             self.write({"action": "close"})
-        except OSError:
+        except (OSError, ValueError):
             pass
         try:
             self.process.wait(timeout=60)
@@ -418,10 +410,16 @@ class Engine:
             if event is None:
                 break
             self.log.append(event)
-        try:
-            os.close(self._master)
-        except OSError:
-            pass
+        for stream in (
+            self.process.stdin,
+            self.process.stdout,
+            self.process.stderr,
+        ):
+            try:
+                if stream is not None:
+                    stream.close()
+            except (OSError, ValueError):
+                pass
 
     def _pull(self, timeout: float) -> dict[str, Any]:
         try:
@@ -577,18 +575,17 @@ def run(checks: list[tuple[str, bool, str]]) -> None:
         fresh = _history(home)
         _add(
             checks,
-            "a fresh session runs on an actual terminal without network, "
-            "container or paid model",
-            engine.terminal_is_tty
-            and bool(engine.terminal)
+            "a fresh session runs for a caller that is not a terminal, "
+            "without network, container or paid model",
+            engine.terminal_free()
             and engine.environment.get("FORGEL_MODEL_MODE") == "bridge"
             and not engine.environment.get("FORGEL_MODEL_API_KEY")
             and engine.process.poll() is None
             and fresh == [],
-            f"input and output went through the terminal device "
-            f"{engine.terminal}; the project began with no earlier dialog; "
-            "model requests were answered through the file bridge with no "
-            "provider credential",
+            "the session ran as another process's child over pipes of its own, "
+            "with no terminal on either side and no controlling terminal for "
+            "it; the project began with no earlier dialog; model requests were "
+            "answered through the file bridge with no provider credential",
         )
         # 1. A long answer arrives in pieces while a message is submitted.
         engine.send(LONG_REQUEST)
