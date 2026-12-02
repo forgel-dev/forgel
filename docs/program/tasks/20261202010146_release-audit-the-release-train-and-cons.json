@@ -90,10 +90,470 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "created_at": "2026-12-02T01:01:46+00:00",
   "started_at": "2026-12-02T05:12:00+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-02T05:46:34+00:00",
+  "result": {
+    "summary": "Attributed the engine's release-advancement and console behaviour to this task by stating it, checking it and correcting the one behaviour that contradicted the requirements.\n\nProduct correction (release advancement):\n- `src/forgel/release_train.py`: publication now refuses a change set it has no completed audit verdict for. `finalize_release` computes the reason a change set may not be published and raises before anything is written, so every publication path (the train and the documented release operation) names the missing audit: no verdict, an audit that never completed (`error`/`skipped`), a verdict recorded for another change set (tasks or their revisions differ), or a critical/major finding that sends the change set back to work.\n- `src/forgel/release_train.py`: a version that is already published is refused for a later change before the changelog entry and release record are written, so a published version's number and content stay exactly as published.\n\nVerification added (repository gate `python3 -m unittest discover -s tests`, 990 tests, OK):\n- `tests/test_release_train.py`: refusal without a verdict, refusal of an unfinished audit, refusal of a verdict for another change set (including a reworked task), refusal when a blocking finding stands, refusal through the documented runtime publication operation, refusal to reuse an already published version (published tag, changelog and release record unchanged, worktree clean), and the reported release outcome matching the assigned version, the recorded publication state and the tag actually created.\n- `tests/test_live.py`: the dialogue already held stays readable and the input line takes a new message while an answer is being written, with the running answer neither replaced nor reordered; a pasted block of more than 8 000 characters over many lines arrives whole and unaltered, also through the documented session command; three actions of one answer are reported in the order they happened, each with target, result and state, including a failed one; each of the four failure kinds (unreachable, refused, timed out, unreadable) ends its request with the cause and the next step and leaves the session answering the next message; and, with a session held mid-answer, the documented non-interactive commands return exactly the same outcome and content as with no session open, complete instead of waiting, queue work normally, and leave the session's own dialogue and answers untouched.\n\nDocumentation (review-only, no test reads it):\n- `docs/engine-behaviour.md`: release area now states the publication refusal, the immutability of a published version's record and the reported version/publication state; the session area now states the separate regions and unlimited multiline and pasted input; a new area 7 states that the parameterized command surface keeps its documented behaviour beside an open session.\n- `docs/engine-behaviour-audit.md`: records the two closed release differences, the session behaviours exercised beside the recorded run, and a new audited area for the script surface, with the evidence named for each. No behaviour of this change set that alters release advancement or console behaviour is left unnamed by the specification's R1–R10.",
+    "files_changed": [
+      "docs/engine-behaviour-audit.md",
+      "docs/engine-behaviour.md",
+      "src/forgel/release_train.py",
+      "tests/test_live.py",
+      "tests/test_release_train.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "src/forgel",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "src/forgel/live.py",
+          "src/forgel/session.py",
+          "src/forgel/release_train.py",
+          "src/forgel/release.py",
+          "src/forgel/console.py",
+          "src/forgel/cli.py",
+          "src/forgel/file_changes.py",
+          "src/forgel/protocol.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "scroll",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "class \\|^def ",
+          "src/forgel/console.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "console",
+          "docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/test_console.py",
+          "tests/test_release_train.py",
+          "tests/test_live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def \\|^    def ",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "finalize",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "finalize_release\\|release_finalize",
+          "tests",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "failure_default\\|chat_error_word",
+          "src/forgel/locales/en.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "live",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "live",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "live",
+          "src/forgel/entry.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "classify\\|preview\\|_cap\\|truncat\\|max_chars\\|MAX_PROMPT",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "add_parser\\|def main",
+          "src/forgel/entry.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "on_step(",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "on_step",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_step(\\|self._step",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _step_target",
+          "-A",
+          "30",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def append_history",
+          "-A",
+          "40",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "New message:",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def load_history",
+          "-A",
+          "25",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "add_argument",
+          "src/forgel/client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"task\", \"add\"\\|task add",
+          "tests/test_client.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "task\", \"add\\|\"add\", \"--title",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "task\",",
+          "tests/test_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live.ScriptSurfaceTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "awk",
+          "length($0)>100 {print FILENAME\": \"NR\": \"length($0)}",
+          "src/forgel/release_train.py",
+          "tests/test_live.py",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "src/forgel/release_train.py",
+          "tests/test_live.py",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def run_operation",
+          "-A",
+          "20",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_the_release_operation_refuses_publication_without_an_audit",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train",
+          "tests.test_live"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train.ReleaseTrainTest.test_publication_without_an_audit_verdict_is_refused",
+          "tests.test_release_train.ReleaseTrainTest.test_an_audit_without_a_completed_verdict_is_refused",
+          "tests.test_release_train.ReleaseTrainTest.test_the_release_operation_refuses_publication_without_an_audit",
+          "tests.test_release_train.ReleaseTrainTest.test_a_blocking_finding_publishes_nothing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "[agent] 20261202054244_inspect-and-finish: context handoff to session 2 (~8260/3072 tokens)\n[agent] 20261202054250_record-the-handoff: context handoff to session 2 (~4507/3072 tokens)\n[agent] 20261202054250_record-the-handoff: context handoff to session 3 (~8782/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10487 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The interactive console session of the specification is read as the engine's own interactive local session — the session the engine serves and its documented command — together with the console report of a release outcome, which is the engine behaviour the audit found unspecified; the separate client's screen, keyboard handling and rendering stay out of scope, as the specification's assumptions and non-goals state.",
+      "No console capability the change set does not already contain was added (non-goal): the region separation, unlimited multiline and pasted input, ordered action reporting, failure survival and script-surface coexistence are stated and checked against what the engine already does, and only the release publication path was corrected.",
+      "A verdict of `fail` with no critical or major finding still publishes, as the recorded release policy requires; only an absent, unfinished or other-change-set verdict and a blocking finding refuse publication.",
+      "R11, R12, D1 and D2 are the review's own obligation: this change supplies the stated requirement areas and the named checks so the review can record a pass or fail verdict per requirement and state whether any behaviour is uncovered; no review verdict is written here."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 125,
+      "estimated_input_tokens": 15923647,
+      "provider_input_tokens": 20625990,
+      "provider_output_tokens": 76462,
+      "cache_hit_tokens": 20451968,
+      "cache_miss_tokens": 174022,
+      "estimated_tokens": 180281,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "d7dc3124b90d66b765b879233e2c6993e187fa4b",
+      "head": "5c4f313448940666ab317fe4898a5f5241e895b5",
+      "commit": "5c4f313448940666ab317fe4898a5f5241e895b5",
+      "commits": [
+        "5c4f313448940666ab317fe4898a5f5241e895b5"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261202010146_release-audit-the-release-train-and-cons.md"
+  },
   "request": ""
 }
