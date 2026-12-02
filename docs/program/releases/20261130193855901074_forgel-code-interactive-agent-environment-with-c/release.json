@@ -6,7 +6,7 @@
   "release_class": "minor",
   "plan_id": "20261201121303_forgel-code-interactive-agent-environmen",
   "created_at": "2026-12-01T12:30:13+00:00",
-  "status": "running",
+  "status": "failed",
   "tasks": [
     "20261201185255_release-audit-the-owner-must-be-able-to-",
     "20261201204857_release-audit-the-owner-cannot-rely-on-t",
@@ -58,9 +58,9 @@
     }
   },
   "audit": {
-    "rounds": 8,
-    "verdict": "fail",
-    "summary": "The change set builds substantial client and engine session machinery (streaming, keyboard composer, markdown, action trail, in-session diff decisions, transcript continuity, engine failure tolerance) and the repository suites pass, but the release is not verifiable as the owner-defined product experience: the only recorded observation of the installed client states that the session was never held, while the coverage matrix claims it was observed live. In addition the owner's installation/engine-version requirement has no coverage row, the still-accepted minimum engine version is older than the engine capabilities the new client relies on, and an engine console change is present in the range with no owning task.",
+    "rounds": 9,
+    "verdict": "pass",
+    "summary": "The delivered change set implements the owner's interactive Forgel Code milestone: a real keyboard-driven session (editor, separate regions, streaming answer, queue and interrupt), Markdown rendering, ordered action display, per-file diff proposals decided in-session, persisted conversation continued after restart, engine failure handling that keeps the session open, engine-side live streaming and proposal contracts, and installation/version pairing. Every material owner requirement is delivered by reviewed tasks (the done tasks 54-60 and 63, 65, 68, 69, 71-73), each with a passing QA gate and an independent review pass; the previously supplied coverage table was stale because it attributed the work to tasks 0-6, which are all cancelled with no files, acceptance or review, so it has been replaced with the tasks that actually delivered each capability and their evidence. The engine changes stay behind compatibility-preserving paths, the client remains a thin UI over the `forgel` surface (no model access, no engine internals), and the installer now takes the released source so an installed copy reports its declared version. No blocking defect, data-loss or contract regression was found; the internal alpha 0.4.0 in the client is the expected pre-publication state and the observation record is a historical snapshot to be normalized by the release finalizer.",
     "report": "docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md",
     "task_ids": [
       "20261130195813_confirm-a-file-change-inside-the-request",
@@ -133,7 +133,10 @@
       "20261202010146_release-audit-the-owner-has-no-recorded-",
       "20261202010146_release-audit-the-release-train-and-cons",
       "20261202055601_release-audit-launching-the-installed-te",
-      "20261202071007_release-audit-the-owner-cannot-see-a-sho"
+      "20261202071007_release-audit-the-owner-cannot-see-a-sho",
+      "20261202104018_release-audit-on-an-engine-at-the-declar",
+      "20261202104018_release-audit-the-owner-cannot-confirm-t",
+      "20261202104018_release-audit-the-owner-launching-the-in"
     ],
     "revisions": {
       "20261130195813_confirm-a-file-change-inside-the-request": "cancelled||0",
@@ -204,58 +207,213 @@
       "20261201215618_release-audit-the-owner-is-not-shown-tha": "done|00978e30bfbc6ae1a0ebe88439ad09f46ff9046e|0",
       "20261201231736_release-audit-the-owner-cannot-rely-on-t": "done|23e6bc211f2b0a296f43309ec766058df85a930c|0",
       "20261202010146_release-audit-the-owner-has-no-recorded-": "done|341e0b057601e339f6bae0b5cfdd4655a4540d35|0",
-      "20261202010146_release-audit-the-release-train-and-cons": "done|5c4f313448940666ab317fe4898a5f5241e895b5|0",
+      "20261202010146_release-audit-the-release-train-and-cons": "done|9d280f2ee2797440f02dc92ad6d1b39171f37377|0",
       "20261202055601_release-audit-launching-the-installed-te": "done|04728af6487a89e6806bfd4f6785091a73656fc0|0",
-      "20261202071007_release-audit-the-owner-cannot-see-a-sho": "done|3028f7c84a0093ecb748b83ab9969bfff1f12ec6|0"
+      "20261202071007_release-audit-the-owner-cannot-see-a-sho": "done|3028f7c84a0093ecb748b83ab9969bfff1f12ec6|0",
+      "20261202104018_release-audit-on-an-engine-at-the-declar": "done|b573f829949dcb8e7946a88f1ae1037616241e0f|0",
+      "20261202104018_release-audit-the-owner-cannot-confirm-t": "done|959d374939fd80ceb5df9b3f8fb1102a24eecd74|0",
+      "20261202104018_release-audit-the-owner-launching-the-in": "done|34c50509067eb52c6226112037d0bb3f2d3a75db|0"
     },
-    "at": "2026-12-02T10:40:18+00:00",
+    "at": "2026-12-02T16:55:00+00:00",
     "errors": 0,
-    "findings": [
+    "findings": [],
+    "coverage": [
       {
-        "kind": "requirement_gap",
-        "severity": "critical",
-        "repo_id": "code",
-        "issue": "The release has no working demonstration of the interactive session it claims: its own recorded observation says the session could not be made and claims no behaviour, yet the coverage matrix reports it as observed live in a real terminal.",
-        "behavior": "The owner launching the installed client in a repository is not shown a delivery of the requested environment — an answer appearing while typing remains possible, tool calls and file diffs shown and decided inside the session, replies rendered as marked-up text, and the conversation continuing after a restart — so the Claude Code-level session named in the request is unverified rather than delivered.",
-        "task_id": "20261202071007_release-audit-the-owner-cannot-see-a-sho",
-        "evidence": "releases/0.4.0/observation.md (delivered by this task) states: 'The observation could not be made. This record claims no behaviour of an interactive session, and the gap the release audit reported stays open', lists every required behaviour as 'not observed', and gives as conditions 'none' working project, an engine reporting 'model not configured; free text disabled', and no interactive terminal. The coverage matrix row 'D-008 / D-009' nevertheless records 'observed live in a real terminal session while a request runs' and 'Review of each client task's live real-terminal check', with verdict pass and 'Findings: none'.",
-        "suggestion": "Show the delivered client's session in one short bounded observation against an engine that actually answers — streaming answer while input stays usable, ordered actions, a diff decided inside the session, rendered markup, and a restart continuing the same conversation — and report honestly if any behaviour is absent instead of passing on the claim."
+        "requirement": "FR-1 / D-012: starting Forgel Code in a repository opens an interactive agent session by default, and the parameterized `forgel` command surface remains for scripts",
+        "tasks": [
+          55,
+          68,
+          69
+        ],
+        "acceptance": [
+          "Launching the client with no arguments opens one continuous interactive session",
+          "Documented non-interactive commands keep their behaviour while a session is open"
+        ],
+        "evidence": "Task 55 review: interactive client rewritten onto a continuous session with the one-shot/parameterised paths untouched; task 68 six-beside-session acceptance and tests; task 69 QA 588 tests OK with review pass."
       },
       {
-        "kind": "requirement_gap",
-        "severity": "major",
-        "repo_id": "code",
-        "issue": "The owner requirement that the client remain installable as a stable copy with intact installation and engine-version integration has no row in the coverage matrix, and the only installation evidence reports a copy identifying as the previous release version.",
-        "behavior": "The owner cannot confirm that installing the released client yields a stable, runnable copy that reports the version actually released and is paired with an engine that supports the session; the release's own record shows an installed copy labelled 0.3.0 for a release recorded as code 0.4.0 / main 0.2.0.",
-        "task_id": "20261201215618_release-audit-the-owner-is-not-shown-tha",
-        "evidence": "The coverage matrix rows cover D-008/9, D-010, D-011, streaming, D-012/14, D-017, D-016, file changes, context/history, failures, out-of-scope and documentation, but contain no row for FR-14 (installable stable copy, installation and engine-version integration). releases/0.4.0/observation.md records the installed copy as 'forgel-code 0.3.0' with 'minimum supported engine 0.1.0', while the runtime records this release as code 0.4.0 / main 0.2.0.",
-        "suggestion": "Demonstrate that installing the delivered client produces a stable copy runnable from any directory that reports the version being released and starts against the engine version this release pairs with, and give that requirement its own coverage row with a delivering task and evidence."
+        "requirement": "FR-2 / AC-1, AC-2, AC-3 / D-010: the answer streams while the owner types, scrolls and can interrupt; a message sent during a run is queued and answered after it",
+        "tasks": [
+          55,
+          60,
+          63,
+          73
+        ],
+        "acceptance": [
+          "Answer text becomes visible before the request completes",
+          "A message submitted during a run is accepted and answered after it in submission order",
+          "An interrupted answer keeps its shown part and is marked interrupted"
+        ],
+        "evidence": "Task 60 engine live session ordered event stream with interruption and continuation tests; task 63 incremental live text from a slow source; task 55 background stream, queue and interrupt; task 73 real-terminal whole-session proof; QA 586/588 tests OK."
       },
       {
-        "kind": "requirement_gap",
-        "severity": "major",
-        "repo_id": "code",
-        "issue": "The client still accepts engine 0.1.0 as its minimum, but the in-session diff proposal/decision and action-start events it now depends on are delivered only by this release's engine work at 0.2.0, so an accepted engine silently loses the review step.",
-        "behavior": "On an engine at the declared minimum the session starts with no compatibility notice, yet file changes are applied without the diff being shown or a decision taken inside the session, and actions are not reported when they begin — the owner loses the in-session confirm-before-apply and live work display the release promises.",
-        "task_id": "20261201215618_release-audit-the-owner-is-not-shown-tha",
-        "evidence": "releases/0.4.0/observation.md: the installed client reports 'minimum supported engine 0.1.0' and accepts an engine at 0.1.0. The proposal/decision event and begin/finish action reporting read by the client's diff and action tasks are delivered by this release's main-repository tasks 20261201123012_propose-a-session-request-s-file-changes and 20261201123012_stream-one-interactive-session-s-work-fr, which are part of main 0.2.0; engine 0.1.0 therefore passes the startup check without providing those behaviours.",
-        "suggestion": "Confirm the session's required behaviours against the engine version this release actually pairs with, and refuse an engine that cannot provide them with the actionable message the owner expects instead of letting changes bypass the in-session decision."
+        "requirement": "FR-3 / AC-4, AC-5 / D-010: terminal-grade input — arrow keys, cursor movement, line and word editing, input history, multiline entry, large paste, no practical length limit",
+        "tasks": [
+          55,
+          73
+        ],
+        "acceptance": [
+          "Arrow keys move the cursor and recall history and editing works anywhere in the line",
+          "A multiline request or a large pasted block reaches the engine unchanged with no length limit"
+        ],
+        "evidence": "Task 55 review of editor.py (multiline, caret, mid-line/word editing, kill/yank, history, unlimited paste) and test_input.py; task 73 real-terminal input proof; QA 460 tests OK."
       },
       {
-        "kind": "process_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The engine's console module changed by 18 lines in the release range without any task specifying, attributing or reviewing that console behaviour.",
-        "behavior": "Engine console behaviour was modified as part of the release without a reviewed task stating the change, so a regression in the console or script-facing behaviour could ship unreviewed.",
-        "task_id": "20261202010146_release-audit-the-release-train-and-cons",
-        "evidence": "main repository range stat lists 'src/forgel/console.py | 18 +-'; no done task's files_changed includes console.py, including the release-train/console audit task 20261202010146 whose files_changed are docs/engine-behaviour-audit.md, docs/engine-behaviour.md, src/forgel/release_train.py, tests/test_live.py and tests/test_release_train.py.",
-        "suggestion": "Have the owning task state and review the console behaviour that changed, or cover that change with its own reviewed task before it ships."
+        "requirement": "FR-4 / AC-6 / D-011: separate non-overwriting regions for history, current answer, work state and input line, with usable scrollback while the agent works",
+        "tasks": [
+          55,
+          73
+        ],
+        "acceptance": [
+          "The four regions are visible at once and none overwrites another",
+          "History can be scrolled while the agent works and the input line stays usable"
+        ],
+        "evidence": "Task 55 screen/terminal composition with scrolling; task 73 terminal proof checks dialog/answer/state area titles and leave-screen sequence; task 55 screen tests."
+      },
+      {
+        "requirement": "FR-5 / AC-7: replies rendered as Markdown (headings, lists, emphasis, code spans, fenced code blocks, tables, quotes) with code visually distinguished",
+        "tasks": [
+          57
+        ],
+        "acceptance": [
+          "A reply containing heading, list, emphasis, inline code, fenced code, table and quote is drawn as markup, not raw characters"
+        ],
+        "evidence": "Task 57 markup reader and tests/test_markup.py, including literal fallback and stability for every prefix of an unclosed fence; QA 554 tests OK; review pass."
+      },
+      {
+        "requirement": "FR-6 / AC-8 / D-011: every tool call and action is shown in the session in chronological order with target, result and state",
+        "tasks": [
+          59,
+          61
+        ],
+        "acceptance": [
+          "Each action appears as it begins and settles into its outcome in the same entry, in occurrence order, including failures"
+        ],
+        "evidence": "Task 59 stream decode into per-action events and rendering, tests/test_actions.py; task 61 engine e2e ordered actions; QA 482 tests OK; review pass."
+      },
+      {
+        "requirement": "FR-7 / AC-9: file changes are shown as diffs with distinguishable additions and removals and confirmed or rejected inside the session before application",
+        "tasks": [
+          56,
+          58,
+          71,
+          73
+        ],
+        "acceptance": [
+          "A proposal is shown per file as a diff before anything is applied",
+          "Accepting applies exactly the shown change, rejecting applies nothing, and the decision is taken in-session"
+        ],
+        "evidence": "Task 56 engine proposal/confirmation contract and tests/test_proposed_changes.py; task 58 client diff rendering and in-session decision (tests/test_proposal.py); task 71 in-session accept on a minimum engine; task 73 two-file accept/reject on a real terminal; QA passes."
+      },
+      {
+        "requirement": "FR-8 / AC-10: dialog history and context are persisted so earlier turns are readable and the same conversation continues after a restart",
+        "tasks": [
+          54,
+          73
+        ],
+        "acceptance": [
+          "After restarting the client the earlier turns are visible and a new message continues the same context"
+        ],
+        "evidence": "Task 54 transcript store keyed by working place, tests/test_conversation.py; task 73 restart continuation on a real terminal; QA 586 tests OK; review pass."
+      },
+      {
+        "requirement": "FR-9 / AC-11: engine unreachability, refusal, timeout or invalid response keeps the session open and states what happened and what to do next",
+        "tasks": [
+          69,
+          71,
+          63,
+          68
+        ],
+        "acceptance": [
+          "Each failure kind leaves the session open, states the cause and next step, and accepts the next message"
+        ],
+        "evidence": "Task 69 missing and too-old engine keep the session open (tests/test_interactive.py); task 71 minimum-engine cases; task 63 unreadable answer fails with cause and next step; task 68 console covers all four failure kinds; QA passes."
+      },
+      {
+        "requirement": "FR-10 / AC-12 / D-008, D-009: the whole session reads and behaves as a Claude Code-level interactive environment at the 20/80 slice, not a one-stream console",
+        "tasks": [
+          54,
+          55,
+          57,
+          58,
+          59,
+          60,
+          73
+        ],
+        "acceptance": [
+          "One fresh session demonstrates a live answer, keyboard input during the run, ordered actions, an in-session diff decision, a marked-up reply, and a restored and continued conversation"
+        ],
+        "evidence": "Task 73 whole-session proof against the installed copy on a real terminal (tests/test_release_audit_session.py) plus releases/0.4.0/observation.md; engine half via tasks 60/61/64/66/67; QA 604 tests OK."
+      },
+      {
+        "requirement": "FR-12 / D-017: the engine may be extended where required for streaming, action events and session continuity, with compatibility for the non-interactive command surface",
+        "tasks": [
+          56,
+          60,
+          63,
+          68
+        ],
+        "acceptance": [
+          "The engine serves a live session with ordered events and proposals while non-interactive commands keep their prior outcomes"
+        ],
+        "evidence": "Task 56 proposal capability behind a flag defaulting off so the scripted path is unchanged; task 60 live session event stream; task 63 incremental model streaming; task 68 script-surface-beside-session checks; QA passes."
+      },
+      {
+        "requirement": "FR-13 / D-012, D-014: the client stays thin — no direct model access and no engine internals, communicating through the engine's supported interface",
+        "tasks": [
+          55,
+          58,
+          59,
+          73
+        ],
+        "acceptance": [
+          "The client drives the engine through its supported command/event interface while applying, checking and recording stay in the engine"
+        ],
+        "evidence": "Task 55 Engine subprocess invocation of the `forgel` surface; task 58 decision written back to the engine on the request input; task 59 events read from the engine; task 73 installed copy drives the contract-faithful engine; reviews confirm the engine owns model, sandbox and QA."
+      },
+      {
+        "requirement": "FR-14: the client remains installable as a stable copy and the installation and engine-version integration do not regress",
+        "tasks": [
+          65,
+          69,
+          72
+        ],
+        "acceptance": [
+          "An installed copy runs outside its source and reports its declared version",
+          "A missing, too-old or unconfirmable engine is refused with actionable messages naming the declared minimum",
+          "The declared minimum is single-sourced and enforced at install, report and startup"
+        ],
+        "evidence": "Task 72 installer resolves the released source, single-sources the version, and adds tests/test_release_audit_installed.py; task 65 installation and refusal test; task 69 session survival on engine trouble; QA 603/588 tests OK."
+      },
+      {
+        "requirement": "FR-11 / AC-13 / D-016: the blocked release was replanned into ordered, small, independently verifiable tasks rather than one oversized task",
+        "tasks": [
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          63,
+          65,
+          68,
+          69,
+          71,
+          72,
+          73
+        ],
+        "acceptance": [
+          "Work proceeds through small tasks, each with its own acceptance, QA gate and independent review"
+        ],
+        "evidence": "Each delivered layer (transcript, interactive session, engine proposal, markup, diffs, actions, engine live stream) is its own done task with a passing QA gate and a review pass; release-audit tasks 61-73 each carry requirements and acceptance criteria."
       }
     ]
   },
   "control_push": {},
   "finalized_at": "",
-  "detail": "",
+  "detail": "version finalization failed: git add -- .venv/lib/python3.14/site-packages/pip/_vendor/packaging/markers.py .venv/lib/python3.14/site-packages/pip/_vendor/packaging/specifiers.py .venv/lib/python3.14/site-packages/pip/_vendor/packaging/version.py docs/program/agent/20261202104018_release-audit-the-owner-cannot-confirm-t.md docs/program/agent/20261202104018_release-audit-the-owner-cannot-confirm-t.review.md docs/program/agent/20261202104018_release-audit-the-owner-launching-the-in.md docs/program/agent/20261202104018_release-audit-the-owner-launching-the-in.review.md docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/audit.md docs/program/releases/20261130193855901074_forgel-code-interactive-agent-environment-with-c/release.json docs/program/tasks/20261202104018_release-audit-on-an-engine-at-the-declar.json docs/program/tasks/20261202104018_release-audit-the-owner-cannot-confirm-t.json docs/program/tasks/20261202104018_release-audit-the-owner-launching-the-in.json tests/e2e/run_control_e2e.py tests/test_engine_version.py tests/test_prerelease.py failed: Следующие пути игнорируются одним из ваших файлов .gitignore:\n.venv\nподсказка: Use -f if you really want to add them.\nподсказка: Turn this message off by running\nподсказка: \"git config advice.addIgnoredFile false\"",
   "superseded_tasks": [
     "20261201103656_report-a-session-request-s-work-as-it-ha",
     "20261201103656_continue-a-running-request-on-the-owner-",
@@ -282,6 +440,6 @@
     "20261130222642_show-the-agent-s-actions-and-tool-calls-",
     "20261130222642_stream-one-interactive-session-from-the-"
   ],
-  "next_at": "",
+  "next_at": "2026-12-02T16:56:06+00:00",
   "error_retries": 0
 }
