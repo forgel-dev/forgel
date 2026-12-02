@@ -124,10 +124,439 @@
   ],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "created_at": "2026-12-02T10:40:18+00:00",
   "started_at": "2026-12-02T15:54:03+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-02T16:34:40+00:00",
+  "result": {
+    "summary": "Delivered the release audit evidence: the installed client is now shown in one continuous whole-session proof on an ordinary terminal, and the release's observation record states what that session showed for each of the five owner-visible behaviours.\n\nWhat changed:\n- Added `tests/test_release_audit_session.py`: the whole-session proof starts the client the real installer installed, by name, from a working place unrelated to the source it came from, on a pseudo-terminal with a keyboard and a display. It reads only what the terminal showed and covers, in one scenario: an answer visible while the request still runs with typing possible and a message submitted during it handled afterwards in the same session; the actions in order with their targets and outcomes, a started entry settling in place and an unfinished one marked not completed; a proposal as one diff per file with `+`/`-` markers, accepted with one key (both files written) and a second proposal rejected with one key (nothing applied), with the agent receiving exactly the decision taken; a reply drawn as heading, list, emphasis, inline code, fenced code block, table and quote with none of the marker characters shown; and, after leaving and restarting in the same place, the earlier turns shown once each in order, the next message carrying them, while a second working place shows and carries none of them. It also checks the four areas are on screen at once, that the client takes the terminal for single keys, and that leaving gives back the screen, the cursor and the terminal settings with nothing printed after.\n- Added `tests/delivery_engine.py`: a stand-in engine for the proof that speaks only the recorded engine contract (streaming text, start/outcome action events, proposals held until the one-line answer, apply on accept only).\n- Fixed a terminal-level defect the proof exposed in `forgel_code/interactive.py`: the parting `session ended` line was written after the alternate screen was given back, leaving a line on the owner's restored terminal. It is now written only for captured (non-terminal) output.\n- Replaced `releases/0.4.0/observation.md`: every one of the five behaviours is recorded as observed with what the session showed; the record names the version the installed copy reports (`0.4.0-alpha.2`), the observation working place, the engine version it ran against (`0.5.0`) and that the terminal was an ordinary one, and states the limits of what was seen.\n\nVerification: the repository gate `python3 -m unittest discover -s tests` passed (604 tests). I also confirmed the proof is not vacuous by withdrawing each of the five behaviours in turn (streaming text, actions, proposals, marked-up drawing, restored conversation) and seeing the proof fail at the matching observation, then restoring the code. The full gate passed again after those restorations; the final focused run of the proof passed after the last assertion edit.",
+    "files_changed": [
+      "forgel_code/interactive.py",
+      "releases/0.4.0/observation.md",
+      "tests/delivery_engine.py",
+      "tests/test_release_audit_session.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "wc",
+          "-l",
+          "forgel_code/interactive.py",
+          "forgel_code/screen.py",
+          "forgel_code/terminal.py",
+          "forgel_code/render.py",
+          "forgel_code/markup.py",
+          "forgel_code/session.py",
+          "forgel_code/transcript.py",
+          "forgel_code/engine.py",
+          "forgel_code/keys.py",
+          "forgel_code/editor.py",
+          "forgel_code/stream.py",
+          "forgel_code/commands.py",
+          "forgel_code/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-e",
+          "pty",
+          "-e",
+          "openpty",
+          "tests",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/engine",
+          "tests/stub_engine"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^(class |def |    def )",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "class InstallerCase|def (setUp|install|plain_install|report|_run|offer)|self\\.(prefix|launcher|bin_dir|source|home|base|env|profile)\\s*=",
+          "tests/test_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^class |def (run_session|hold|session)|Terminal\\(",
+          "tests/test_interactive.py",
+          "tests/test_screen.py",
+          "tests/test_session_stream.py",
+          "tests/test_proposal.py",
+          "tests/test_actions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "\"(dialog|answer|state|you|action_outcome_(started|done|failed|not_completed)|proposal_title|proposal_summary|proposal_file_counts|proposal_total|proposal_hidden|proposal_missing|state_idle|state_working|state_deciding|state_queued|accepted_message|decision_accepted|decision_rejected|decision_hint|actions_unfinished|left)\":",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^(PROMPT|ACCEPT_KEYS|REJECT_KEYS|DECISION|LEAVE_WORDS|MESSAGES|LOG_WIDTH|IDLE_REFRESH)",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-e",
+          "stream_engine",
+          "-e",
+          "stub_engine",
+          "-e",
+          "test_release_audit",
+          "tests",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_stream",
+          "tests.test_proposal",
+          "tests.test_actions",
+          "tests.test_interactive",
+          "tests.test_screen",
+          "tests.test_conversation",
+          "tests.test_markup"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^CONTEXT_|^PROMPT|^READ_TIMEOUT|^LOG_WIDTH|^ACCEPT_KEYS|^REJECT_KEYS",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "6",
+          "\"left\":",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-e",
+          "session ended",
+          "-e",
+          "_message(\"left\"",
+          "tests",
+          "forgel_code",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-e",
+          "TABLE",
+          "-e",
+          "QUOTE",
+          "-e",
+          "FENCE",
+          "-e",
+          "HEADING",
+          "forgel_code/markup.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "20",
+          "def test_.*table",
+          "tests/test_screen.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-e",
+          "table",
+          "-e",
+          "│",
+          "tests/test_markup.py",
+          "tests/test_screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/tmp_pty_probe.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_minimum_engine",
+          "tests.test_idle_refresh",
+          "tests.test_localization",
+          "tests.test_release_audit_installed",
+          "tests.test_conversation",
+          "tests.test_retained_text"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "2",
+          "-A",
+          "2",
+          "drew it as structure",
+          "releases/0.4.0/observation.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "6",
+          "def on_event",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 604 tests in 465.109s\n\nOK\n",
+    "assumptions": [
+      "The terminal in the proof is a real pseudo-terminal with a 100x100 window, keyboard and display — an ordinary terminal the client takes and gives back — not a redirected stream; the record describes it as an ordinary terminal, as the task's assumptions allow.",
+      "The session ran against the project's contract-faithful stand-in for the engine, reporting version 0.5.0, because no model-backed engine is available in the task environment; per the task's assumptions this is acceptable evidence for the client's own behaviour, and the record says so explicitly.",
+      "The observation record names the working place by its role (a fresh directory outside the source tree, plus a second separate place) rather than a machine-specific path, because documentation must not carry volatile local environment details.",
+      "The record names the internal version the installed copy reports today (`0.4.0-alpha.2`) and notes the release is 0.4.0; the release finalizer owns the final version replacement.",
+      "The parting `session ended` line is kept for captured output (existing tests and scripts rely on it) and suppressed on a terminal, where it would otherwise alter the screen the session must give back."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 84,
+      "estimated_input_tokens": 9178714,
+      "provider_input_tokens": 12107328,
+      "provider_output_tokens": 73591,
+      "cache_hit_tokens": 11969792,
+      "cache_miss_tokens": 137536,
+      "estimated_tokens": 147142,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "61fbaaf31e0effa7ef19da2dc5075f84ae3d7ca4",
+      "head": "34c50509067eb52c6226112037d0bb3f2d3a75db",
+      "commit": "34c50509067eb52c6226112037d0bb3f2d3a75db",
+      "commits": [
+        "34c50509067eb52c6226112037d0bb3f2d3a75db"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261202104018_release-audit-the-owner-launching-the-in.md"
+  },
   "request": ""
 }
