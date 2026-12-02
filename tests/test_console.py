@@ -19,7 +19,9 @@ from forgel.console import (
     _drain,
     _explain_outcomes,
     _explain_release_outcome,
+    _final_answer,
     _peak_wait,
+    _release_marker,
     _read_input,
     _release_fallback,
     _report_task_change,
@@ -448,11 +450,25 @@ class ConsoleTest(unittest.TestCase):
         reply = "Релиз 1.9.0 репозитория web опубликован."
         client = ScriptedModelClient([reply])
 
+        # A tagged release whose provider publication was just retried is a
+        # reportable outcome: the user must receive the publication answer,
+        # not the earlier "publication is missing" state.
+        before = {
+            "20261120120000_widget": _release_marker(
+                {
+                    "status": "tagged",
+                    "detail": "",
+                    "next_at": "",
+                    "error_retries": 0,
+                    "last_error": {},
+                }
+            )
+        }
         answer = _explain_release_outcome(
             ProjectAgent(self.settings, self.ledger, client),
             project,
             layout,
-            {},
+            before,
             "ru",
             "Добавь виджет",
         )
@@ -464,6 +480,42 @@ class ConsoleTest(unittest.TestCase):
         self.assertIn("1.9.0", prompt)
         self.assertIn("v1.9.0", prompt)
         self.assertNotIn("audit.md", prompt)
+
+    def test_a_text_request_without_a_report_gets_a_final_answer(
+        self,
+    ) -> None:
+        project_id = create_project(
+            self.settings,
+            self.ledger,
+            "Final answer",
+            "A brief.",
+        )
+        project = self.ledger.get_project(project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        output: list[str] = []
+        reply = "Итог: выпуск опубликован."
+        client = ScriptedModelClient(
+            [json.dumps({"kind": "answer", "reply": reply})]
+        )
+        answer = _final_answer(
+            ProjectAgent(self.settings, self.ledger, client),
+            project,
+            self.ledger,
+            output.append,
+            "ru",
+            "0",
+            "local",
+        )
+        self.assertEqual(answer, reply)
+        self.assertIn(reply, output)
+        reports = [
+            row
+            for row in load_history(layout, session="0")
+            if row.get("role") == "report"
+        ]
+        self.assertTrue(reports)
+        self.assertEqual(reports[-1]["text"], reply)
 
     def test_a_release_fallback_mentions_retry_only_when_scheduled(
         self,

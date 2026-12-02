@@ -27,7 +27,12 @@ try:  # line editing and history for the prompt; no dependency
 except ImportError:  # pragma: no cover - platform without readline
     readline = None  # type: ignore[assignment]
 
-from .agent import ProjectAgent, append_history, load_history
+from .agent import (
+    ProjectAgent,
+    append_history,
+    build_context,
+    load_history,
+)
 from .agent import OUTCOME_PROMPT, RELEASE_OUTCOME_PROMPT
 from .banner import BANNER
 from .chat import CommandRouter, Reply
@@ -457,6 +462,7 @@ def _release_marker(release: dict) -> str:
             str(release.get("status") or ""),
             str(release.get("detail") or ""),
             str(release.get("next_at") or ""),
+            str(release.get("provider_retry_at") or ""),
             str(release.get("error_retries") or 0),
             str(error.get("stage") or ""),
             str(error.get("message") or ""),
@@ -479,9 +485,6 @@ def _changed_releases(
         release_id = str(release.get("id") or "")
         status = str(release.get("status") or "")
         if before.get(release_id) == _release_marker(release):
-            continue
-        previous = str(before.get(release_id) or "")
-        if previous.split("|", 1)[0] == "tagged" and status == "released":
             continue
         if status not in TERMINAL_RELEASES:
             continue
@@ -681,6 +684,46 @@ def _report_state(
     )
 
 
+def _final_answer(
+    agent: ProjectAgent | None,
+    project: dict | None,
+    ledger: Ledger,
+    output: Callable[[str], None],
+    lang: str,
+    session: str,
+    actor: str,
+) -> str:
+    """The model's final account when a text request's run reported nothing.
+
+    A request typed as text always ends with a model-written answer. The run
+    reports each outcome it changes; when it changed nothing, the current
+    state is the result and the model states it.
+    """
+
+    if agent is None or project is None:
+        return ""
+    layout = ProjectLayout.detect(project["workspace"])
+    observation = build_context(layout, project, ledger)
+    answer = agent.narrate(
+        project,
+        _t(lang, "explain_state_question"),
+        observation,
+        action="the requested runtime action",
+    ).strip()
+    if not answer:
+        return ""
+    output(answer)
+    append_history(
+        layout,
+        "report",
+        answer,
+        actor,
+        session=session,
+        agent="runtime",
+    )
+    return answer
+
+
 # A peak window can be hours away. Sleep in bounded slices and re-read the
 # wall clock each time: a system sleep or a clock change must not leave the
 # console waiting past the moment it computed.
@@ -723,11 +766,13 @@ def _drain(
     session: str = "",
     user_text: str = "",
     actor: str = "local",
-) -> None:
+) -> bool:
     """Run until no immediately runnable work remains.
 
     A scheduled retry is waited out; Ctrl-C stops the wait and returns to the
-    prompt without losing the task.
+    prompt without losing the task. Returns whether the run produced a
+    model-written account of its outcome; a text request that got none gets a
+    final state answer from the caller.
     """
 
     layout = (
@@ -736,6 +781,7 @@ def _drain(
         else None
     )
     last_note: tuple[str, str] | None = None
+    answered = False
     while True:
         before = _task_snapshot(layout) if layout is not None else {}
         before_releases = (
@@ -745,7 +791,7 @@ def _drain(
             processed = run_once(settings, ledger, log=output)
         except Exception as exc:  # noqa: BLE001 - the console must stay up
             output(_t(lang, "daemon_error", error=exc))
-            return
+            return answered
         if layout is not None:
             produced_by = "release"
             explanation = _explain_release_outcome(
@@ -781,12 +827,13 @@ def _drain(
                     session=session,
                     agent=produced_by,
                 )
+                answered = True
         if processed:
             continue
         retry_wait = next_retry_wait(ledger)
         peak_wait = _peak_wait(settings, ledger)
         if retry_wait is None and peak_wait is None:
-            return
+            return answered
         if peak_wait is not None and (
             retry_wait is None or peak_wait[0] <= retry_wait
         ):
@@ -836,7 +883,7 @@ def _drain(
             _report_state(
                 ledger, output, agent, lang, session
             )
-            return
+            return True
 
 
 def _flush_pending_input() -> None:
@@ -1172,7 +1219,7 @@ def run_console(
                     ledger.get_project(selected) if selected else None
                 )
                 try:
-                    _drain(
+                    answered = _drain(
                         settings,
                         ledger,
                         output,
@@ -1189,6 +1236,16 @@ def run_console(
                         output(_t(lang, "console_stopped_back"))
                         continue
                     raise
+                if not text.startswith("/") and not answered:
+                    _final_answer(
+                        router.agent,
+                        project,
+                        ledger,
+                        output,
+                        lang,
+                        str(chat_id),
+                        actor,
+                    )
     finally:
         if interactive:
             _save_history(settings)
