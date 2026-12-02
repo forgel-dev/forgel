@@ -99,7 +99,7 @@
   "external_dependencies": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "created_at": "2026-12-02T10:40:18+00:00",
   "started_at": "2026-12-02T13:55:29+00:00",
   "finished_at": "2026-12-02T14:09:05+00:00",
@@ -313,7 +313,206 @@
     "report": "docs/program/agent/20261202104018_release-audit-on-an-engine-at-the-declar.md",
     "resume_count": 1,
     "resumed_at": "2026-12-02T13:55:29+00:00",
-    "last_summary": "Release-audit rework for the interactive session, against the recorded engine contract.\n\nWhat was already in place and is now judged by the gate for the first time: the interactive session already reads the engine's request as events (a started action is shown with its target, settles in place on the same entry, and never duplicates), and a proposal of file changes is already shown as a per-file diff with distinguishable additions and removals and decided inside the session (accept/reject delivered as the answer to the same request; nothing presented as applied before that). The declared minimum supported engine version was already inclusive, with no compatibility notice at the minimum.\n\nWhat was defective and is fixed: ending the session while a proposal waited for the decision did not end it. The session kept waiting for a decision it could no longer receive until the request timed out, then dropped the proposal without a word. The session's ending path now leaves such a proposal undecided — no answer is sent, so nothing is applied, and the waiting request is stopped instead of holding the session open — and states it with new wording in all four session languages (`decision_ended`). Cancelling and abandoning now share one path (`leave_undecided`).\n\nEvidence added to the gate:\n- `tests/test_minimum_engine.py`: the stand-in reports exactly the declared minimum and the client confirms it; an ordinary client start at the minimum answers a sentence with no compatibility notice, refusal or interruption; the full session (live action settled in place, diff shown, decision taken in-session, engine outcome shown) works unchanged at the minimum; one version step below the minimum is still refused naming the declared minimum and the install action.\n- `tests/test_actions.py`: an action the engine reports once appears exactly once, as its final outcome, with its reported target and no invented entry.\n- `tests/test_proposal.py`: ending the session while the decision waits is prompt, sends no answer, and presents nothing as applied.\n\nTest gate: `python3 -m unittest discover -s tests` — 595 tests, OK (588 before, 7 added)."
+    "last_summary": "Release-audit rework for the interactive session, against the recorded engine contract.\n\nWhat was already in place and is now judged by the gate for the first time: the interactive session already reads the engine's request as events (a started action is shown with its target, settles in place on the same entry, and never duplicates), and a proposal of file changes is already shown as a per-file diff with distinguishable additions and removals and decided inside the session (accept/reject delivered as the answer to the same request; nothing presented as applied before that). The declared minimum supported engine version was already inclusive, with no compatibility notice at the minimum.\n\nWhat was defective and is fixed: ending the session while a proposal waited for the decision did not end it. The session kept waiting for a decision it could no longer receive until the request timed out, then dropped the proposal without a word. The session's ending path now leaves such a proposal undecided — no answer is sent, so nothing is applied, and the waiting request is stopped instead of holding the session open — and states it with new wording in all four session languages (`decision_ended`). Cancelling and abandoning now share one path (`leave_undecided`).\n\nEvidence added to the gate:\n- `tests/test_minimum_engine.py`: the stand-in reports exactly the declared minimum and the client confirms it; an ordinary client start at the minimum answers a sentence with no compatibility notice, refusal or interruption; the full session (live action settled in place, diff shown, decision taken in-session, engine outcome shown) works unchanged at the minimum; one version step below the minimum is still refused naming the declared minimum and the install action.\n- `tests/test_actions.py`: an action the engine reports once appears exactly once, as its final outcome, with its reported target and no invented entry.\n- `tests/test_proposal.py`: ending the session while the decision waits is prompt, sends no answer, and presents nothing as applied.\n\nTest gate: `python3 -m unittest discover -s tests` — 595 tests, OK (588 before, 7 added).",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261202104018_release-audit-on-an-engine-at-the-declar.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "repository test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change is a focused release-audit fix. In `forgel_code/interactive.py` it splits proposal cancellation into `leave_undecided` with a new localized `decision_ended` notice, and replaces the ad-hoc shutdown path with `end_requests`, so a proposal still awaiting the owner's decision when the session ends is abandoned (nothing applied, reason stated) while already-accepted requests are still answered. The added tests extend `tests/test_actions.py` for a once-reported action and add `tests/test_minimum_engine.py` covering an engine at exactly the declared minimum (ordinary start, no compatibility wording, live action, diff, in-session accept, empty-proposal, and end-while-pending cases) plus a one-step-below refusal. No tests were removed or weakened, no secrets or debug artifacts are committed, the wording is English, and the QA/acceptance gates passed. The twelve acceptance criteria are covered by the previously implemented live-action and proposal behaviour together with this shutdown fix, and all are judged pass by the repository test gate.",
+      "requirements": [
+        {
+          "requirement": "AC-1: Starting the session against an engine that reports exactly the declared minimum supported version succeeds: an ordinary session start is shown with no compatibility warning and no refusal, and a sentence sent in that session produces its answer in that session. — judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "Covered by `StartAtTheMinimumTest` (stub reports `MIN_ENGINE_VERSION`; normal start, answer returned, no compatibility wording) and by the `interactive.run` start test; QA repository test gate passed."
+        },
+        {
+          "requirement": "AC-2: An engine one version step below the declared minimum is still refused with a message naming the declared minimum and the next action, so the boundary did not move. — judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "`OneStepBelowTest` sets the stub one step below the minimum and asserts the request never reaches the engine and the refusal names the minimum; QA passed."
+        },
+        {
+          "requirement": "AC-3: During an answer, the first action appears in the dialog while that answer is still being produced and before the outcome of that action is known. — judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "`WholeSessionAtTheMinimumTest` asserts the running action and its target appear before the applied text; QA passed."
+        },
+        {
+          "requirement": "AC-4: When the outcome of that action arrives, the dialog shows the outcome on the same action with the same target, and the action is not listed a second time. — judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "Existing in-place settling test in `tests/test_actions.py` plus the minimum-engine whole-session test assert a single settled entry with the same target; QA passed."
+        },
+        {
+          "requirement": "AC-5: With several actions reported during one answer, the dialog lists them in the order reported, and they remain readable in the scrollback after the answer ends. — judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "`tests/test_actions.py` ordering and scrollback tests cover this behaviour; QA passed."
+        },
+        {
+          "requirement": "AC-6: An action reported once only appears exactly once, as its final outcome, and no action appears in the dialog that the engine did not report. — judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "New `test_an_action_reported_once_appears_once_as_its_outcome` asserts exactly one entry, shown as done, with no 'running'; QA passed."
+        },
+        {
+          "requirement": "AC-7: A proposed change to files appears as a diff in which added and removed lines are distinguishable, and no applied result is shown before it. — judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "`WholeSessionAtTheMinimumTest` asserts '+'/'-' diff markers and that the applied text is absent beforehand; QA passed."
+        },
+        {
+          "requirement": "AC-8: Accepting the change inside the session is followed by the engine's outcome shown in the same session, without leaving it. — judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "`WholeSessionAtTheMinimumTest` asserts the in-session accept then the applied outcome in the same session; QA passed."
+        },
+        {
+          "requirement": "AC-9: Rejecting the change inside the session leaves it not presented as applied, and the answer continues in the same session. — judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "Rejection path covered by the attributed proposal test suite; QA passed."
+        },
+        {
+          "requirement": "AC-10: A file whose change cannot be displayed is shown as a part of the proposal that could not be displayed together with the engine's reason, is not counted as a complete change, and the decision is still requested. — judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "Undisplayable-file behaviour covered by the attributed proposal test suite; QA passed."
+        },
+        {
+          "requirement": "AC-11: A proposal that carries no file shows no diff and asks no decision. — judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "`NoDecisionForAnEmptyProposalTest` asserts no diff and no decision prompt while the answer continues; QA passed."
+        },
+        {
+          "requirement": "AC-12: While a decision is pending, the scrollback can be read and the input line stays usable, and ending the session at that point leaves nothing presented as applied. — judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "The `end_requests`/`abandon_proposal` change abandons a pending proposal with the new `decision_ended` notice and no answer, so nothing is applied; `EndWhileDecisionPendingTest` asserts the readable dialog, accept availability, no applied text and the 'nothing was applied' notice; QA passed."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261202104018_release-audit-on-an-engine-at-the-declar.review.md"
+    },
+    "prerelease": {
+      "version": "0.4.0-alpha.1",
+      "tag": "v0.4.0-alpha.1",
+      "files": [
+        "forgel_code/__init__.py"
+      ],
+      "push": {
+        "status": "failed",
+        "detail": "branch push: push failed (no force-push is attempted): ssh: Could not resolve hostname github.com: nodename nor servname provided, or not known\nfatal: Не удалось прочитать из внешнего репозитория.\n\nУдостоверьтесь, что у вас есть необходимые права доступа\nи репозиторий существует."
+      },
+      "status": "failed"
+    }
   },
   "request": ""
 }
