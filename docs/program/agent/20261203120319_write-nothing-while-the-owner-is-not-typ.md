@@ -3,8 +3,8 @@
 - Task: `20261203120319_write-nothing-while-the-owner-is-not-typ`
 - Status: `done`
 - Repository: `code`
-- Steps: 75
-- Finished: 2026-12-03T12:46:38+00:00
+- Steps: 89
+- Finished: 2026-12-03T13:18:40+00:00
 
 ## Requirements
 
@@ -20,26 +20,23 @@
 
 ## Assumptions
 
-- The transient rows that may be redrawn are the last line of an answer still arriving plus the live region holding the state of the work and the input line; every other written row stays as it was written.
-- A status or informational state may appear once per state change; repeating it while the state is unchanged is the defect.
-- The client never enables pointer reporting, so selection, scrolling and copying remain the terminal's own and are only protected by not writing over written rows.
-- The terminal runs in raw mode, so a line break written by the client must include a carriage return.
-- A details entry asked for after a turn has ended is a completed entry of its own, not an answer that is still arriving.
+- The five flagged tests covered the session's internal dialog scrolling, which this task replaces with the terminal's own scrollback; instead of deleting them they are kept under their original names and assert the same guarantee (earlier rows are written once, in order, and never rewritten) against the new model.
+- Screen and page keys are no longer acted on by the session because scrolling belongs to the terminal, so the restored non-interference test asserts that dispatching those keys writes nothing rather than asserting an internal scroll offset.
 
 ## Test Removals
 
-- tests/_probe.py: wrong -> The scratch probe was a temporary debug script left by a superseded task: it had no assertions, was not named or run as a test and was imported by nothing. Its scenarios are covered by tests/test_release_audit_session.py.
+- tests/_probe.py: wrong -> It was a scratch probe file with no test case and no assertion, never collected by the repository's test discovery; the behaviour it probed is covered by tests/test_screen.py (ScreenPainter and Composition tests) and tests/test_release_audit_session.py.
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 75
-- Estimated input tokens (all calls): 12442335
-- Provider input/output tokens: 15175223 / 59373
-- Provider cache hit/miss tokens: 14985088 / 190135
-- Estimated prompt at the end: 188084 tokens
+- Model calls: 89
+- Estimated input tokens (all calls): 14406660
+- Provider input/output tokens: 17327129 / 71976
+- Provider cache hit/miss tokens: 17120768 / 206361
+- Estimated prompt at the end: 144148 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261203120319_write-nothing-while-the-owner-is-not-typ.md`)
@@ -228,38 +225,27 @@ The owner runs the installed client in a terminal inside a repository. While not
 
 ## Summary
 
-Completed the carried-over implementation of "Write nothing while the owner is not typing" and repaired the defects that kept the repository gate red.
+Reworked the retry so no pre-existing scenario test is deleted: the five tests the review flagged are back under their original names, asserting the same scenarios under the append-only journal model (which is what this task delivers), and the repository gate passes.
 
-Product behaviour now:
-- The terminal is drawn as an append-only journal plus a transient bottom area (the line of the answer still arriving, the state of the work and the input line). Everything above is written once, so the terminal's own scrollback, pointer selection and copying are never disturbed.
-- Nothing is written when nothing changed: the state region is stated once per distinct state, a refresh that finds the same state draws nothing, and idling, scrolling, selecting and pointer release produce no client output. Screen/page keys are not acted on.
-- A keystroke redraws only the rows that changed (the input rows), so typing never restates the status line, never rewrites the dialog and leaves the view where the owner is reading.
-- The state is read beside the input in its own thread and serialized against requests, so typing is never delayed by an engine round trip.
-- The terminal is no longer taken to an alternate screen or cleared; the conversation stays on the terminal after the session ends.
+What changed in this session
+- tests/test_screen.py: restored `test_moving_back_and_returning_to_the_live_tail`. It still asserts that the live view holds the newest content while every earlier row the session wrote remains in the dialog once and in order (that is what a terminal's own scrollback now scrolls back over), and that composing the live view again leaves it byte-identical.
+- tests/test_actions.py: restored `test_an_incoming_entry_does_not_move_a_scrolled_back_view` (a later entry is written below what was shown; none of the rows a scrolled-back view reads is rewritten) and `test_entries_arrive_without_touching_the_input_or_the_scroll`, which now additionally drives page-up, dialog-top, page-down and dialog-bottom and asserts the session writes nothing, leaves the drawn view unchanged and leaves the typed text intact.
+- tests/test_conversation.py: restored `test_the_whole_history_scrolls_back_past_the_screen`, now asserting the whole history is present once and in order in the rows the session wrote while the live view stays at the newest content.
+- tests/test_markup.py: restored `test_scrolling_back_keeps_an_earlier_answer_formatted`, asserting the earlier answer is drawn formatted (heading and bullet marks, no raw markup) both in the written journal and in the conversation.
 
-Repairs made to the carried-over work in this attempt:
-- Answer text in the terminal journal is rendered through the session's presentation instead of raw text/key material, so markup answers appear as the session holds them.
-- A growing answer line that rewraps is now drawn once in place instead of being left behind as a duplicated earlier line; the last line is held out of the journal for the surface that can redraw it.
-- Journal line breaks are written as carriage-return + line-feed, which a raw-mode terminal requires.
-- Asking for the whole shortened content (details) after a turn ended no longer creates an answer block that is left "still arriving" and halts all later drawing.
-- Removed the scratch debug probe `tests/_probe.py` left by a superseded task; nothing referenced it.
+No product code was changed in this session; the carried-over implementation (append-only journal plus a transient live region, state stated once per distinct state, no output on idle/screen keys, state read beside the input) is unchanged.
 
-Tests: added coverage for a growing answer line drawn once, answer text drawn as the session holds it, a resize leaving the journal untouched, a keystroke not restating the state row, a settled screen not written again across repeated idle refreshes, a running request adding only reported progress, and the conversation continuing after the whole diff is asked for. Existing tests were extended to the new append-only behaviour, not weakened. Full gate: `python3 -m unittest discover -s tests` → 619 tests, OK.
+Verification
+- `python3 -m unittest discover -s tests` → 619 tests, OK.
+
+Remaining removal: tests/_probe.py, a scratch probe file with no test case and no assertion that no runner collects; it stays deleted and is declared below.
 
 ## Files Changed
 
-- `forgel_code/interactive.py`
-- `forgel_code/screen.py`
-- `forgel_code/terminal.py`
-- `tests/display.py`
 - `tests/test_actions.py`
 - `tests/test_conversation.py`
 - `tests/test_markup.py`
-- `tests/test_prompt_echo.py`
-- `tests/test_proposal.py`
-- `tests/test_release_audit_session.py`
 - `tests/test_screen.py`
-- `tests/test_session_stream.py`
 
 ## Commands
 
@@ -279,13 +265,16 @@ Tests: added coverage for a growing answer line drawn once, answer text drawn as
 - `["python3", "-m", "unittest", "tests.test_proposal"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_screen", "tests.test_actions", "tests.test_conversation", "tests.test_markup"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
 ...........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 619 tests in 425.255s
+Ran 619 tests in 418.412s
 
 OK
 
@@ -293,93 +282,24 @@ OK
 
 ## Actions
 
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Establish the current state of the carried-over work against the repository test gate.
-- read_file: tests/test_release_audit_session.py — Understand the failing scenario and how the screen is read.
-- read_file: tests/display.py — Read the terminal display model used to read the session screen.
-- read_file: forgel_code/screen.py — Read the journal painter that writes answer content to the terminal.
-- read_file: forgel_code/screen.py — Read the line rendering helpers used for answer text.
-- search_files: def reply_lines|def plain_lines|style @ forgel_code/screen.py — Find where answer text is rendered with markup style.
-- read_file: forgel_code/screen.py — Read text rendering, width measurement and style handling.
-- read_file: forgel_code/screen.py — Read the current Composition state before editing.
-- read_file: forgel_code/screen.py — Read details_item and related methods in the current file.
-- search_files: Composition\(|markup\.MARKUP|markup\.COLOUR|markup\.RAW @ forgel_code — Check which composition style each surface uses.
-- search_files: ScreenPainter|LogPainter\( @ tests — Find tests constructing the painters.
-- search_files: refresh_wanted|refresh_stop|idle_refresh|show_state|last_state @ forgel_code/interactive.py — Check the refresh loop wiring and state dedupe.
-- read_file: forgel_code/interactive.py — Read the state reading and refresh loop implementation.
-- edit_file: forgel_code/screen.py
-- edit_file: forgel_code/screen.py — Render answer text with the session's presentation and hold the growing line out of the journal.
-- read_file: forgel_code/screen.py — Read the current ScreenPainter before replacing its drawing.
-- edit_file: forgel_code/screen.py — Redraw the growing line and the live region from their own rows, never re-emitting earlier text.
-- edit_file: forgel_code/screen.py — Drop the escape that is no longer written.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_actions', 'tests.test_markup', 'tests.test_proposal', 'tests.test_session_stream', 'tests.test_idle_refresh'] — Check the screen model changes against the focused unit tests.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Verify the previously failing live-terminal proof on the repaired screen drawing.
-- edit_file: forgel_code/screen.py — Keep every written line starting at the first column on a raw terminal.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Re-check the real-terminal proof after normalising line breaks.
-- read_file: tests/test_screen.py — Read test helpers for the screen painter tests.
-- read_file: tests/test_screen.py — Read the existing ScreenPainterTest class.
-- read_file: tests/test_screen.py — Read the remaining journal painter tests before adding new ones.
-- edit_file: tests/test_screen.py — Import the display model so a growing answer can be read as the terminal would show it.
-- edit_file: tests/test_screen.py — Guard that a rewrapping answer line stays one line and that answers are drawn as the session holds them.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen'] — Run the new and existing screen tests.
-- edit_file: tests/test_screen.py — Assert a fragment that does not straddle the wrap boundary.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen'] — Confirm the screen tests pass.
-- read_file: forgel_code/terminal.py — Check terminal mode handling for pointer capture and output translation.
-- read_file: forgel_code/terminal.py — Check raw mode flags for output processing.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the full repository test gate on the repaired change.
-- read_file: forgel_code/interactive.py — Read the session run loop for idle, resize and shutdown behavior.
-- search_files: def keep|import time|time\. @ forgel_code/interactive.py — Confirm the details call target and whether the time import is still used.
-- read_file: tests/test_idle_refresh.py — Read the idle-refresh coverage carried over for this task.
-- read_file: forgel_code/screen.py — Review the edited journal painter.
-- read_file: forgel_code/screen.py — Review the edited screen painter.
-- search_files: \.scroll\b|scroll_by|to_live|terminal\.paint|ENTER_SCREEN|LEAVE_SCREEN|HIDE_CURSOR|CLEAR\b @ . — Find any leftover references to the removed full-screen drawing.
-- search_files: frame\(|conversation\( @ forgel_code — Check where the composition frame is still used.
-- search_files: idle|sleep\(|status line|repeated|stable\( @ tests/test_release_audit_session.py — Check existing live-terminal coverage for idle quietness and repetition.
-- search_files: def isatty|isatty\( @ tests — Find a terminal stand-in already used by the tests.
-- read_file: tests/test_prompt_echo.py — Read the existing terminal stand-in used for interactive input tests.
-- read_file: tests/test_markup.py — Read the markup test's terminal stand-in.
-- read_file: tests/test_prompt_echo.py — See how the fake terminal session is exercised so a quietness test fits.
-- search_files: resize|TIOCSWINSZ|winsize|set_size @ tests — Check existing coverage of window resizing in the terminal.
-- edit_file: tests/test_prompt_echo.py — Prove at the terminal surface that an unchanged state and a silent request add nothing.
-- edit_file: tests/test_screen.py — Guard that a resize leaves the journal alone while the live part is laid out for the new width.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_prompt_echo'] — Run the new terminal-surface and painter tests.
-- search_files: _probe @ tests — Confirm the carried-over probe helper is used by the tests.
-- read_file: tests/_probe.py — Check the probe helper's role in the terminal proof.
-- delete_file: tests/_probe.py — Remove the scratch debug probe left by a superseded task; nothing references it.
-- search_files: re\.|^import re @ tests/test_release_audit_session.py — Check the proof test for an import left unused by the carry-over.
-- read_file: tests/test_release_audit_session.py — Read the import block before removing an unused import.
-- edit_file: tests/test_release_audit_session.py — Drop the import the carry-over left unused.
-- search_files: \bItem\b|\bComposition\b|\bLogPainter\b|\bScreenPainter\b @ forgel_code/interactive.py — Check that every import from the screen module is used.
-- search_files: def refresh|self\.refresh\( @ forgel_code/interactive.py — Check the refresh method is still used after removing the idle tick.
-- edit_file: forgel_code/screen.py — Draw only the rows that changed, so typing never rewrites the state rows.
-- edit_file: tests/test_screen.py — Assert a keystroke does not restate the state row.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_prompt_echo', 'tests.test_release_audit_session'] — Check partial live-region drawing on the model and the real-terminal proof.
-- edit_file: forgel_code/screen.py — Do not move the cursor above the session's first drawing.
-- edit_file: forgel_code/screen.py — Start the session's first drawing at the first column.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_prompt_echo', 'tests.test_release_audit_session', 'tests.test_actions', 'tests.test_conversation'] — Re-check the drawing against focused and live-terminal tests.
-- read_file: forgel_code/screen.py — Read the module docstring to keep it true to the drawing.
-- edit_file: forgel_code/screen.py — Keep the module description true to what is redrawn in place.
-- edit_file: forgel_code/screen.py — Placeholder to locate the class docstring next.
-- read_file: forgel_code/screen.py — Inspect the class header after the accidental no-op edit.
-- edit_file: forgel_code/screen.py — Repair the joined line and state the transient parts accurately.
-- run: ['python3', '-m', 'compileall', '-q', 'forgel_code', 'tests'] — Confirm the edited modules still compile.
-- read_file: forgel_code/screen.py — Verify the repaired class header and docstring read correctly.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the full repository test gate on the finished change.
-- read_file: forgel_code/interactive.py — Check what keep does when the whole diff is written.
-- read_file: forgel_code/interactive.py — Review the dispatch and details paths in their final form.
-- search_files: item\.kind|kind == @ forgel_code — Find every place that branches on an item kind to check DETAIL is handled.
-- read_file: forgel_code/interactive.py — Check how a details entry is read back into the conversation context.
-- read_file: forgel_code/interactive.py — See how a notice or proposal is added when no answer is live.
-- read_file: forgel_code/interactive.py — Read the proposal item creation path.
-- read_file: forgel_code/interactive.py — Check the proposal block state after it is added.
-- read_file: tests/test_proposal.py — Read the live proposal test helpers to add a post-decision details case.
-- read_file: tests/test_proposal.py — Read the stream test harness to write the post-decision details case correctly.
-- edit_file: tests/test_proposal.py — Locate the decision tests to add a continuation case.
-- read_file: tests/test_proposal.py — Verify the line join did not corrupt the test file.
-- edit_file: tests/test_proposal.py — Repair the joined line and add the continuation-after-details test.
-- run: ['python3', '-m', 'unittest', 'tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for'] — Confirm the new case exposes whether a details entry stalls the journal.
-- edit_file: forgel_code/interactive.py — Do not leave a completed details entry as an answer still arriving.
-- run: ['python3', '-m', 'unittest', 'tests.test_proposal'] — Verify the details entry no longer stalls the conversation.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Final run of the repository test gate.
-- read_file: forgel_code/screen.py — Final read of the screen painter's drawing logic.
-- read_file: tests/test_proposal.py — Confirm the repaired test file reads cleanly.
-- read_file: forgel_code/screen.py — Confirm the caret positioning and state tracking at the end of the drawing.
+- read_file: tests/test_screen.py — See the current state of the two renamed screen tests.
+- read_file: tests/test_actions.py — See the renamed EntryTest test.
+- read_file: tests/test_actions.py — See the renamed NonInterferenceTest test.
+- read_file: tests/test_conversation.py — See the renamed history test.
+- read_file: tests/test_markup.py — See the renamed formatted-answer test.
+- read_file: tests/test_actions.py — Understand StreamCase helpers before restoring tests.
+- read_file: tests/test_screen.py — Check imports and composition helper of test_screen.
+- read_file: tests/test_actions.py — Read StreamCase session/output/screen helpers.
+- edit_file: tests/test_screen.py — Restore the removed scenario test under its original name.
+- edit_file: tests/test_actions.py — Restore the removed scenario test under its original name.
+- edit_file: tests/test_actions.py — Restore the original name of the non-interference test.
+- edit_file: tests/test_actions.py — Cover the scroll keys again under the append-only model.
+- edit_file: tests/test_conversation.py — Restore the original name of the history test.
+- edit_file: tests/test_conversation.py — State the scrollback scenario the restored test covers.
+- edit_file: tests/test_markup.py — Restore the removed formatted-answer scenario test under its original name.
+- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_actions', 'tests.test_conversation', 'tests.test_markup'] — Verify the restored tests pass.
+- bash: cd /Users/okalistratov/Documents/sites/code && grep -rn "test_an_incoming_entry_does_not_move_a_scrolled_back_view\|test_entries_arrive_without_touching_the_input_or_the_scroll\|test_the_whole_history_scrolls_back_past_the_screen\|test_scrolling_back_keeps_an_earlier_answer_formatted\|test_moving_back_and_returning_to_the_live_tail" tests/ — Confirm the five test names exist again.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate.
+- search_files: def test_(an_incoming_entry_does_not_move_a_scrolled_back_view|entries_arrive_without_touching_the_input_or_the_scroll|the_whole_history_scrolls_back_past_the_screen|scrolling_back_keeps_an_earlier_answer_formatted|moving_back_and_returning_to_the_live_tail) @ tests — Confirm the five previously removed test names exist again.
+- search_files: def test_moving_back_and_returning_to_the_live_tail|def test_an_incoming_entry_does_not_move|def test_entries_arrive_without_touching|def test_the_whole_history_scrolls|def test_scrolling_back_keeps @ tests — Confirm the five previously removed test names exist again.
+- read_file: tests/test_proposal.py — Check the proposal test whose assertions were changed, to confirm it still covers its scenario.
