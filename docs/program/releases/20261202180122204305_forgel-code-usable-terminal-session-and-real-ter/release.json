@@ -1,14 +1,19 @@
 {
   "id": "20261202180122204305_forgel-code-usable-terminal-session-and-real-ter",
   "project": "forgel-1d2bf685",
-  "title": "Forgel Code: usable terminal session and real-terminal end-to-end verification",
+  "title": "The owner reports that the released Forgel Code client cannot be used in practice: almost any terminal action (scrolling, selecting text) makes the status message print again, a mouse selection immediately disappears so text cannot be copied, and typed characters appear with a visible delay of roughly half a second. The owner suspects the interactive behaviour was never exercised in a real terminal and asks for a full end-to-end verification that drives the real client in a real terminal (container-based or equivalent) through the main usage scenarios: typing text, entering commands, scrolling, selecting and copying, and the different answer formats such as diffs and markdown. The request is to make the client behave like a normal terminal application and to prove it with real-terminal end-to-end verification that fails when these basic behaviours regress.",
   "request": "The owner reports that the released Forgel Code client cannot be used in practice: almost any terminal action (scrolling, selecting text) makes the status message print again, a mouse selection immediately disappears so text cannot be copied, and typed characters appear with a visible delay of roughly half a second. The owner suspects the interactive behaviour was never exercised in a real terminal and asks for a full end-to-end verification that drives the real client in a real terminal (container-based or equivalent) through the main usage scenarios: typing text, entering commands, scrolling, selecting and copying, and the different answer formats such as diffs and markdown. The request is to make the client behave like a normal terminal application and to prove it with real-terminal end-to-end verification that fails when these basic behaviours regress.",
   "release_class": "minor",
-  "plan_id": "",
-  "created_at": "2026-12-02T18:01:22+00:00",
+  "plan_id": "20261203105546_the-owner-reports-that-the-released-forg",
+  "created_at": "2026-12-03T11:17:50+00:00",
   "status": "planned",
   "tasks": [
-    "20261202180122_forgel-code-usable-terminal-session-and-"
+    "20261203111750_make-typed-characters-appear-promptly-in",
+    "20261203111750_stop-re-printing-the-status-message-on-s",
+    "20261203111750_leave-already-written-output-untouched-s",
+    "20261203111750_keep-diffs-and-the-in-session-decision-r",
+    "20261203111750_render-markdown-code-and-long-answers-co",
+    "20261203111750_verify-the-client-in-a-real-terminal-end"
   ],
   "repos": {
     "code": {
@@ -17,6 +22,19 @@
       "base_source": "changelog 0.1.0",
       "preset": "python",
       "planned_version": "0.5.0",
+      "version": "",
+      "status": "pending",
+      "tag": "",
+      "sha": "",
+      "release": "",
+      "detail": ""
+    },
+    "main": {
+      "base_sha": "7676616b4ae38cfa364bc92b85c41f66e9990a5c",
+      "base_version": "0.2.0",
+      "base_source": "changelog 0.1.0",
+      "preset": "python",
+      "planned_version": "0.3.0",
       "version": "",
       "status": "pending",
       "tag": "",
