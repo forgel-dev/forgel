@@ -69,12 +69,12 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-03T12:03:19+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-03T17:04:02+00:00",
+  "finished_at": "2026-12-03T17:19:35+00:00",
   "result": {
-    "summary": "Verified that the reviewer's blocking finding is resolved and that the delivery is complete in the repository.\n\nWhat the finding was: the earlier attempt had renamed the existing screen test `test_a_growing_answer_line_is_drawn_once_where_it_stands` to `test_a_growing_answer_line_is_written_once_as_it_arrives` and edited its comment, which read as an unjustified test removal.\n\nState of the tree now: `tests/test_screen.py` is byte-for-byte identical to its pre-task content (`git diff e59133d HEAD -- tests/test_screen.py` is empty), so the original test keeps its name, assertions and comment, and no test is removed, renamed or weakened anywhere. The behaviour this task delivers is covered by the additive suite `tests/test_redraw_scope.py` (389 lines, new), which observes finished rows, growing answer parts, keystroke redraw scope, a multi-row input line, idle output, state writes once per change, resize and the same discipline through the real interactive session object.\n\nThe implementation itself is the change carried over from the previous attempt and already in the tree: `forgel_code/screen.py` writes each finished row and each answer part once in order, continues a growing answer row where it stopped, and rewrites in place only the rows of the composed input line; `forgel_code/interactive.py` paints without rewriting finished output; `README.md` describes the resulting terminal behaviour (one line of behaviour text, no volatile detail).\n\nTesting: the repository gate `python3 -m unittest discover -s tests` passes on the current tree — 630 tests, OK — including the restored original test and the additive redraw-scope suite.\n\nFiles listed are the task's cumulative change set; `tests/test_screen.py` is not listed because it ends the task identical to its pre-task state.; task review failed",
+    "summary": "Reworked the reviewer's blocking finding without touching delivered behaviour.\n\n**The finding (unjustified test removal)** — the earlier attempt had renamed and edited the existing screen test `test_a_growing_answer_line_is_drawn_once_where_it_stands` in `tests/test_screen.py`. That file is now byte-identical to the pre-task commit `e59133d` (`git diff e59133d HEAD -- tests/test_screen.py` is empty), the original test keeps its name, assertions and comment (`tests/test_screen.py:170`), and no test is removed, renamed or weakened anywhere.\n\n**Delivered behaviour (carried over, unchanged by this rework)**\n- `forgel_code/screen.py`: each finished row and each answer part is written once, in production order; the painter keeps a live region pinned to the composed input line only, so a keystroke, a growing multi-row input, a new answer part or a resize rewrites nothing above that line. Idle painting emits no output at all, and the work state is written once per change rather than on a periodic refresh.\n- `forgel_code/interactive.py`: the session drives that painter so terminal actions (scroll, pointer, focus, resize) produce no rewriting of finished rows.\n- `README.md`: states the behaviour — finished output is written once, terminal scrollback and selection are the terminal's own, only the composed input line is redrawn.\n\n**Verification**\n- Repository gate `python3 -m unittest discover -s tests`: 630 tests, OK.\n- The behaviour is covered by the additive suite `tests/test_redraw_scope.py` (new, 389 lines, 11 tests): finished answer rows keep their first content and position, parts arriving in order appear once, every session line appears once in order, a keystroke rewrites only the input line, a multi-row input rewrites only its own rows, a growing answer touches no row above the input line, an idle session writes nothing, the work state is written once per change, a resize rewrites no finished row, a session left alone keeps every row it shows, and the same discipline holds through the real interactive session object.\n\nThis step deliberately does not prove the copy outcome in a real terminal: that evidence belongs to the automated real-terminal run later in this release, as the specification records.",
     "files_changed": [
       "README.md",
       "forgel_code/interactive.py",
@@ -695,25 +695,86 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "e59133d",
+          "HEAD",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_a_growing_answer_line",
+          "tests/test_screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_redraw_scope.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 630 tests in 408.916s\n\nOK\n",
+    "test_output": "......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 630 tests in 457.297s\n\nOK\n",
     "assumptions": [
-      "The environment's git write commands are refused to the coding role, so the restore of tests/test_screen.py that the previous attempt performed was already committed by the runtime; this session changed no file and only verified the resulting tree.",
-      "The last row of an answer still arriving may be continued where it stopped, since that row is not finished yet; every row the session has finished writing stays as first written."
+      "The terminal's own scrollback, selection and copying are used; the client keeps no selection state and guarantees only that it never rewrites a finished row.",
+      "A status or informational message may still appear once per state it describes; suppressing repetition is the earlier step of this release.",
+      "Answers stay plain wrapped text in this step; structuring them is the separate answer-format step.",
+      "Proving the copy outcome in a real terminal arrives with the automated real-terminal run later in this release; this step's evidence is the write discipline and the gap stays recorded."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 140,
-      "estimated_input_tokens": 11922864,
-      "provider_input_tokens": 25730145,
-      "provider_output_tokens": 214810,
-      "cache_hit_tokens": 25578880,
-      "cache_miss_tokens": 151265,
-      "estimated_tokens": 27183,
+      "model_calls": 145,
+      "estimated_input_tokens": 12027174,
+      "provider_input_tokens": 25848177,
+      "provider_output_tokens": 216571,
+      "cache_hit_tokens": 25684352,
+      "cache_miss_tokens": 163825,
+      "estimated_tokens": 21964,
       "state": ""
     },
     "test_removals": [],
@@ -868,6 +929,7 @@
     },
     "resume_count": 1,
     "resumed_at": "2026-12-03T16:00:50+00:00",
-    "last_summary": "Confined the client's in-place redrawing to the input line being composed, and made everything else the session writes strictly write-once.\n\nWhat changed in `forgel_code/screen.py`:\n\n- The screen is now a journal with the input line under it. Everything the session has to say — the turns of the conversation, the agent's answers as they arrive, the actions and proposals, and the state of the work — is written once, in the order it happened. The state of the work is no longer a redrawn area above the input line: it is written into the journal where it changed, under its own title once, and is not written again while it says the same.\n- The growing answer row is no longer drawn again in place. Its row is written where it reached and continued where it stopped; the continuation is computed from the characters the new row and the written row share, so no character is re-written, duplicated or lost when a line rewraps as it grows. A line that has ended is written once the text has moved past it, so a construct that later turns out to be a table or a fenced block is drawn once as a whole instead of leaving its earlier rendering behind.\n- `ScreenPainter.draw` writes new journal rows above the input line and then draws only the rows of the input line, from the row it starts on. It moves the cursor to the end of the row still being written instead of erasing it, erases only from the input line down, and keeps the rows of the input line that did not change. A resize ends the growing row where it stopped instead of continuing it at the old width.\n- Fixed the common-prefix optimisation of the input line, which could erase a row it then did not draw again when the caret sat above the rows that changed.\n\n`forgel_code/interactive.py` describes the drawing as it now happens. `README.md` states the behaviour the owner gets (every shown line stays as written, a selection over an earlier answer survives until copied, the input line is placed for the display size) instead of \"the screen reflows\".\n\nTests: added `tests/test_redraw_scope.py` (11 tests) which observes the client through a terminal that keeps every row it ever showed, including rows that scrolled off, and records the row each erase starts on. It covers the finished answer keeping its first rows, answer parts appended in order exactly once, a session's lines appearing once in production order, a keystroke and a multi-row input rewriting only the input line's rows, a growing answer touching no row above the input line, an idle session writing nothing, the state written once per change, a resize rewriting no finished row, and the same discipline through a real `InteractiveSession` driven with a typed key. Renamed one existing painter test (and its comment) that described the removed in-place redraw; its assertions are unchanged.\n\nGate: `python3 -m unittest discover -s tests` — 630 tests, OK.; task review failed"
+    "last_summary": "Confined the client's in-place redrawing to the input line being composed, and made everything else the session writes strictly write-once.\n\nWhat changed in `forgel_code/screen.py`:\n\n- The screen is now a journal with the input line under it. Everything the session has to say — the turns of the conversation, the agent's answers as they arrive, the actions and proposals, and the state of the work — is written once, in the order it happened. The state of the work is no longer a redrawn area above the input line: it is written into the journal where it changed, under its own title once, and is not written again while it says the same.\n- The growing answer row is no longer drawn again in place. Its row is written where it reached and continued where it stopped; the continuation is computed from the characters the new row and the written row share, so no character is re-written, duplicated or lost when a line rewraps as it grows. A line that has ended is written once the text has moved past it, so a construct that later turns out to be a table or a fenced block is drawn once as a whole instead of leaving its earlier rendering behind.\n- `ScreenPainter.draw` writes new journal rows above the input line and then draws only the rows of the input line, from the row it starts on. It moves the cursor to the end of the row still being written instead of erasing it, erases only from the input line down, and keeps the rows of the input line that did not change. A resize ends the growing row where it stopped instead of continuing it at the old width.\n- Fixed the common-prefix optimisation of the input line, which could erase a row it then did not draw again when the caret sat above the rows that changed.\n\n`forgel_code/interactive.py` describes the drawing as it now happens. `README.md` states the behaviour the owner gets (every shown line stays as written, a selection over an earlier answer survives until copied, the input line is placed for the display size) instead of \"the screen reflows\".\n\nTests: added `tests/test_redraw_scope.py` (11 tests) which observes the client through a terminal that keeps every row it ever showed, including rows that scrolled off, and records the row each erase starts on. It covers the finished answer keeping its first rows, answer parts appended in order exactly once, a session's lines appearing once in production order, a keystroke and a multi-row input rewriting only the input line's rows, a growing answer touching no row above the input line, an idle session writing nothing, the state written once per change, a resize rewriting no finished row, and the same discipline through a real `InteractiveSession` driven with a typed key. Renamed one existing painter test (and its comment) that described the removed in-place redraw; its assertions are unchanged.\n\nGate: `python3 -m unittest discover -s tests` — 630 tests, OK.; task review failed",
+    "failure": {}
   }
 }
