@@ -66,9 +66,455 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-03T12:03:19+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-03T17:33:14+00:00",
+  "finished_at": "2026-12-03T18:14:46+00:00",
+  "result": {
+    "summary": "Removed the client's idle background work and made typing the only thing between a keystroke and the screen.\n\nWhat changed:\n- The session no longer polls the engine while the owner waits. The polling loop (interval constant, wanted/stop events, ref reader thread and its failure de-duplication) is gone. The task and release state is read once when the session opens — in a thread beside the input, so the first keystroke is never held behind it — and again only after a request the owner made, so a state that changed elsewhere appears with that request and never earlier. A failure of that read is stated once per distinct message, masked before it is retained, and never repeated.\n- The echo path is unchanged in shape (a key is echoed by the call that takes it, nothing engine-related runs there) and is now proven by checks: every character of a sentence appears at its keystroke, characters typed in quick succession keep their order and are not dropped or duplicated, and caret movement, deletion, history recall and pasting change the visible input at once.\n- Checks for typing while the engine is busy, slow, failing or interrupted: characters are echoed at typing speed while an answer arrives, while the engine sleeps, while a request fails and after an interrupt; the half-written sentence survives unchanged and is sent whole afterwards; the failure is stated and the session stays usable.\n- Documentation: README now says the state is read when the session opens and after each request, that the session asks the engine for nothing while the owner is idle, and that typed characters appear as they are pressed while an answer arrives; the stale module docstring was corrected.\n- Test call sites that used the removed idle-refresh entry point were pointed at the state read that replaced it (same assertions, same coverage); the unused `force` parameter of that read, which never changed behaviour, was dropped along with its six call sites.\n\nEvidence: the project gate `python3 -m unittest discover -s tests` passes — 639 tests, OK. As diagnosis (not kept as a test, since real-terminal end-to-end verification is a later step of this release) I also drove the client in a real pseudo-terminal with the stand-in engine: a typed character was on screen within ~6 ms, and over 3 s of idling the client wrote 0 bytes.\n\nNot changed: no new client capability, no engine change, the one-shot/non-interactive path untouched, markdown rendering and the proposal flow untouched.\n\nTest removals and replacements are recorded in test_removals. The two checks in tests/test_prompt_echo.py whose premise was the withdrawn idle behaviour were rewritten for the behaviour that replaced it, and one check in tests/test_interactive.py was renamed to the read that now happens; no assertion was dropped or weakened.",
+    "files_changed": [
+      "README.md",
+      "forgel_code/interactive.py",
+      "tests/test_idle_refresh.py",
+      "tests/test_idle_session.py",
+      "tests/test_interactive.py",
+      "tests/test_prompt_echo.py",
+      "tests/test_redact_descriptor.py",
+      "tests/test_redact_french_joined.py",
+      "tests/test_redact_french_spanish.py",
+      "tests/test_retained_text.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-e",
+          "sleep(",
+          "-e",
+          ".wait(",
+          "-e",
+          ".join(",
+          "forgel_code/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "-e",
+          "pty",
+          "-e",
+          "openpty",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-e",
+          "pty",
+          "-e",
+          "import ",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "measure_echo.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "interactive",
+          "forgel_code/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "measure_echo.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "measure_echo.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "measure_echo.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "measure_echo.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-e",
+          "state_lines",
+          "-e",
+          "show_state",
+          "-e",
+          "idle_failure",
+          "-e",
+          "refresh(",
+          "-e",
+          "last_state",
+          "tests/",
+          "forgel_code/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "-e",
+          "refresh",
+          "-e",
+          "background",
+          "-e",
+          "idle",
+          "-e",
+          "poll",
+          "README.md",
+          "docs/",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "-e",
+          "state",
+          "-e",
+          "background",
+          "-e",
+          "while you",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-e",
+          "def show_failure",
+          "-e",
+          "def notice",
+          "-e",
+          "def write",
+          "-e",
+          "paint_lock",
+          "-e",
+          "self.stopped",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-e",
+          "class ",
+          "-e",
+          "def open_session",
+          "-e",
+          "def test_",
+          "tests/test_interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "STREAM_SCRIPT",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-e",
+          "class ",
+          "-e",
+          "def ",
+          "tests/test_session_stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-e",
+          "refresh_wanted",
+          "-e",
+          "refresh_stop",
+          "-e",
+          "refresher",
+          "-e",
+          "start_refreshing",
+          "-e",
+          "stop_refreshing",
+          "-e",
+          "idle_refresh",
+          "-e",
+          "idle_failure",
+          "-e",
+          "IDLE_REFRESH_SECONDS",
+          "forgel_code/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_prompt_echo",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-e",
+          "confirm_engine",
+          "-e",
+          "startup_failure",
+          "-e",
+          "engine_ready",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-e",
+          "self.refresh(",
+          "-e",
+          "def refresh",
+          "-e",
+          "def state_lines",
+          "-e",
+          "show_failure",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_retained_text",
+          "tests.test_redact_descriptor",
+          "tests.test_redact_french_joined",
+          "tests.test_redact_french_spanish",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_session_stream",
+          "tests.test_conversation",
+          "tests.test_actions",
+          "tests.test_extras",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "measure_echo.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "-e",
+          "idle refresh",
+          "-e",
+          "refresh loop",
+          "-e",
+          "re-read",
+          "forgel_code/",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "refresh(force=True)",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-e",
+          "force",
+          "forgel_code/",
+          "tests/test_retained_text.py",
+          "tests/test_redact_descriptor.py",
+          "tests/test_redact_french_joined.py",
+          "tests/test_redact_french_spanish.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 639 tests in 433.082s\n\nOK\n",
+    "assumptions": [
+      "The one read that opens a session is part of starting it, not idle work: it runs beside the input so the opening screen still shows the task and release state, and only that read and the read after the owner's own request remain.",
+      "With the idle loop gone, a state read that fails after the owner's own request states the failure once (masked, not repeated), so an engine outage is still reported to the owner without any background reading.",
+      "The unused 'force' parameter of the state read never changed behaviour, so removing it is not a behaviour change; the six test call sites that passed it now call the same read without it.",
+      "Typing latency is judged in the session's own checks and display, not by a real-terminal end-to-end run: the real-terminal proof belongs to the later step of this release that the specification names."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 98,
+      "estimated_input_tokens": 8647576,
+      "provider_input_tokens": 11315859,
+      "provider_output_tokens": 62139,
+      "cache_hit_tokens": 11194880,
+      "cache_miss_tokens": 120979,
+      "estimated_tokens": 131664,
+      "state": ""
+    },
+    "test_removals": [
+      {
+        "test": "tests/test_idle_refresh.py",
+        "reason": "replaced",
+        "replacement": "tests/test_idle_session.py carries every scenario to the behaviour that replaced the idle refresh: the opening state is still shown, an idle session now asks the engine for nothing and writes nothing, a change made elsewhere appears with the next request, a half-written sentence survives and is sent whole, a failure is stated when the owner asks and the session goes on, and input that ends at once still prompts and ends cleanly."
+      }
+    ],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "cd5415d33ecb316eb6989dafb15b986517e7c8c1",
+      "head": "5b7c0de64eca767e94b4ad20d118340b1f8d5ba7",
+      "commit": "5b7c0de64eca767e94b4ad20d118340b1f8d5ba7",
+      "commits": [
+        "5b7c0de64eca767e94b4ad20d118340b1f8d5ba7"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261203120319_echo-typed-characters-immediately.md"
+  }
 }
