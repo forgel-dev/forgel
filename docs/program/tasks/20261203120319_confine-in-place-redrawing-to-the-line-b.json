@@ -69,9 +69,450 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-03T12:03:19+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-03T13:48:01+00:00",
+  "finished_at": "2026-12-03T15:28:05+00:00",
+  "result": {
+    "summary": "Confined the client's in-place redrawing to the input line being composed, and made everything else the session writes strictly write-once.\n\nWhat changed in `forgel_code/screen.py`:\n\n- The screen is now a journal with the input line under it. Everything the session has to say — the turns of the conversation, the agent's answers as they arrive, the actions and proposals, and the state of the work — is written once, in the order it happened. The state of the work is no longer a redrawn area above the input line: it is written into the journal where it changed, under its own title once, and is not written again while it says the same.\n- The growing answer row is no longer drawn again in place. Its row is written where it reached and continued where it stopped; the continuation is computed from the characters the new row and the written row share, so no character is re-written, duplicated or lost when a line rewraps as it grows. A line that has ended is written once the text has moved past it, so a construct that later turns out to be a table or a fenced block is drawn once as a whole instead of leaving its earlier rendering behind.\n- `ScreenPainter.draw` writes new journal rows above the input line and then draws only the rows of the input line, from the row it starts on. It moves the cursor to the end of the row still being written instead of erasing it, erases only from the input line down, and keeps the rows of the input line that did not change. A resize ends the growing row where it stopped instead of continuing it at the old width.\n- Fixed the common-prefix optimisation of the input line, which could erase a row it then did not draw again when the caret sat above the rows that changed.\n\n`forgel_code/interactive.py` describes the drawing as it now happens. `README.md` states the behaviour the owner gets (every shown line stays as written, a selection over an earlier answer survives until copied, the input line is placed for the display size) instead of \"the screen reflows\".\n\nTests: added `tests/test_redraw_scope.py` (11 tests) which observes the client through a terminal that keeps every row it ever showed, including rows that scrolled off, and records the row each erase starts on. It covers the finished answer keeping its first rows, answer parts appended in order exactly once, a session's lines appearing once in production order, a keystroke and a multi-row input rewriting only the input line's rows, a growing answer touching no row above the input line, an idle session writing nothing, the state written once per change, a resize rewriting no finished row, and the same discipline through a real `InteractiveSession` driven with a typed key. Renamed one existing painter test (and its comment) that described the removed in-place redraw; its assertions are unchanged.\n\nGate: `python3 -m unittest discover -s tests` — 630 tests, OK.",
+    "files_changed": [
+      "README.md",
+      "forgel_code/interactive.py",
+      "forgel_code/screen.py",
+      "tests/test_redraw_scope.py",
+      "tests/test_screen.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-25"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_prompt_echo",
+          "tests.test_input",
+          "tests.test_markup"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_prompt_echo",
+          "tests.test_input",
+          "tests.test_markup"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_prompt_echo",
+          "tests.test_input",
+          "tests.test_markup"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_prompt_echo",
+          "tests.test_input",
+          "tests.test_markup",
+          "tests.test_session_stream",
+          "tests.test_idle_refresh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_localization",
+          "tests.test_screen",
+          "tests.test_prompt_echo",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "tests.test_localization",
+          "tests.test_screen",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; from tests.delivery_engine import MARKUP; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(100,60); p=screen.ScreenPainter(d.write,100); comp.add_answer(); [ (comp.append_text(piece), p.paint(comp,100,60,'','forgel> ',0)) for piece in MARKUP ]; print(d.text())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}); comp.set_work(['state: ready']); d=Display(40,16); p=screen.ScreenPainter(d.write,40); comp.add_owner('hello'); comp.add_answer();\nfor piece in ['The entry point opens ', 'the settings file ', 'and hands it to the session. ', 'The tests around it still need work.']:\n    comp.append_text(piece); p.paint(comp,40,16,'typed','forgel> ',5)\nprint(d.text())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}); comp.set_work(['state: ready']); d=Display(40,16); cols=[]\ndef w(t):\n    cols.append(t); d.write(t)\np=screen.ScreenPainter(w,40); comp.add_owner('hello'); comp.add_answer()\nfor piece in ['The entry point opens ', 'the settings file ', 'and hands it to the session. ', 'The tests around it still need work.']:\n    cols.clear(); comp.append_text(piece); p.paint(comp,40,16,'typed','forgel> ',5); print(repr(''.join(cols)))\nprint(d.text())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}); comp.set_work(['state: ready']); d=Display(40,16); p=screen.ScreenPainter(d.write,40); comp.add_owner('hello'); comp.add_answer()\nfor piece in ['The entry point opens ', 'the settings file ', 'and hands it to the session. ', 'The tests around it still need work.']:\n    comp.append_text(piece); p.paint(comp,40,16,'typed','forgel> ',5)\nprint(d.text())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; from tests.delivery_engine import MARKUP; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(60,60); p=screen.ScreenPainter(d.write,60); comp.add_answer()\nfor piece in MARKUP:\n    comp.append_text(piece); p.paint(comp,60,60,'','forgel> ',0)\nprint(d.text())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(60,20); cols=[]\ndef w(t):\n    cols.append(t); d.write(t)\np=screen.ScreenPainter(w,60); comp.add_answer()\nfor piece in ['# Release notes\\n\\n', 'The entry point now reads `forgel-code` **structured** output with some\\n']:\n    cols.clear(); comp.append_text(piece); p.paint(comp,60,20,'','forgel> ',0); print(repr(''.join(cols)))\nprint(d.text())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; from tests.delivery_engine import MARKUP; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(60,60); p=screen.ScreenPainter(d.write,60); comp.add_answer()\nfor piece in MARKUP:\n    comp.append_text(piece); p.paint(comp,60,60,'','forgel> ',0)\nprint(d.text())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; from tests.delivery_engine import MARKUP; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(60,60); p=screen.ScreenPainter(d.write,60); comp.add_answer()\nfor piece in MARKUP:\n    comp.append_text(piece); p.paint(comp,60,60,'','forgel> ',0)\nprint(d.text())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(60,20); cols=[]\ndef w(t):\n    cols.append(t); d.write(t)\np=screen.ScreenPainter(w,60); comp.add_answer()\nfor piece in ['# Release notes\\n\\n', 'The entry point now reads `forgel-code` **structured** output with some\\n']:\n    cols.clear(); comp.append_text(piece); p.paint(comp,60,20,'','forgel> ',0); print(repr(''.join(cols)))\nprint(d.text())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; from tests.delivery_engine import MARKUP; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(60,60); p=screen.ScreenPainter(d.write,60); comp.add_answer()\nfor piece in MARKUP:\n    comp.append_text(piece); p.paint(comp,60,60,'','forgel> ',0)\nprint(d.text())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import markup; [print(repr(t), [(b.kind) for b in markup.parse(t)]) for t in ['| name | kind  |\\n', '| name | kind  |\\n|:-----|------:|\\n', '```python\\ndef greet(name):\\n', '# Release notes\\n\\n', 'plain words ', 'plain words\\n']]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; from tests.delivery_engine import MARKUP; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(60,60); p=screen.ScreenPainter(d.write,60); comp.add_answer()\nfor piece in MARKUP:\n    comp.append_text(piece); p.paint(comp,60,60,'','forgel> ',0)\ncomp.finish(screen.DONE); p.paint(comp,60,60,'','forgel> ',0)\nprint(d.text())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_prompt_echo",
+          "tests.test_release_audit_session",
+          "tests.test_markup",
+          "tests.test_localization"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_redraw_scope",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_redraw_scope",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from tests.test_redraw_scope import *; comp = composition(); display = Watched(30,16); painter = screen.ScreenPainter(display.write,30); comp.add_owner('an earlier question'); comp.add_answer(); comp.append_text('an answer that is on the screen'); comp.finish(screen.DONE); comp.set_work(['state: ready for the next message']); painter.paint(comp,30,16,'',PROMPT,0); print('top', display.input_top()); print('\\n'.join(display._rows())); text = '\\n'.join('line %d of the message being written' % i for i in range(4))\nfor size in range(1, len(text)+1, 7):\n    display.erased.clear(); painter.paint(comp,30,16,text[:size],PROMPT,size); print(size, display.erased, 'top now', display.input_top())\nprint('\\n'.join(display._rows()))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from tests.test_redraw_scope import *; comp = composition(); display = Watched(30,16); cols=[]\ndef w(t):\n    cols.append(t); display.write(t)\npainter = screen.ScreenPainter(w,30); comp.add_owner('an earlier question'); comp.add_answer(); comp.append_text('an answer that is on the screen'); comp.finish(screen.DONE); comp.set_work(['state: ready for the next message']); painter.paint(comp,30,16,'',PROMPT,0); text = '\\n'.join('line %d of the message being written' % i for i in range(4))\nfor size in [106, 113]:\n    cols.clear(); display.erased.clear(); painter.paint(comp,30,16,text[:size],PROMPT,size); print(size, repr(''.join(cols))); print('\\n'.join(display._rows()))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from tests.test_redraw_scope import *; comp = composition(); display = Watched(30,10); painter = screen.ScreenPainter(display.write,30); comp.add_owner('an earlier question'); comp.add_answer(); comp.append_text('an answer that is on the screen'); comp.finish(screen.DONE); comp.set_work(['state: ready for the next message']); painter.paint(comp,30,10,'',PROMPT,0); text = '\\n'.join('line %d of the message being written' % i for i in range(4))\nfor size in range(1, len(text)+1, 7):\n    display.erased.clear(); painter.paint(comp,30,10,text[:size],PROMPT,size); print(size, 'erased', display.erased, 'caret', painter.caret, 'region', len(painter.region), 'cursor row', display.row)\nprint('\\n'.join(display._rows()))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from tests.test_redraw_scope import *; comp = composition(); display = Watched(30,10); painter = screen.ScreenPainter(display.write,30); comp.add_owner('an earlier question'); comp.add_answer(); comp.append_text('an answer that is on the screen'); comp.finish(screen.DONE); comp.set_work(['state: ready for the next message']); painter.paint(comp,30,10,'',PROMPT,0); text = '\\n'.join('line %d of the message being written' % i for i in range(4))\nfor size in range(1, len(text)+1, 7):\n    top = display.input_top(); display.erased.clear(); painter.paint(comp,30,10,text[:size],PROMPT,size); print(size, 'top', top, 'erased', display.erased)\nprint('\\n'.join(display._rows()))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_redraw_scope",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from tests.test_redraw_scope import *; comp = composition(); display = Watched(30,24); painter = screen.ScreenPainter(display.write,30); comp.add_owner('an earlier question'); comp.add_answer(); comp.append_text('an answer that is on the screen'); comp.finish(screen.DONE); comp.set_work(['state: ready for the next message']); painter.paint(comp,30,24,'',PROMPT,0); text = '\\n'.join('line %d of the message being written' % i for i in range(4))\nfor size in (36, 50, 64):\n    painter.paint(comp,30,24,text[:size],PROMPT,size); print('---', size, 'top', display.input_top()); print('\\n'.join(repr(r) for r in [' '.join(x) for x in display.rows]))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from tests.test_redraw_scope import *; comp = composition(); display = Watched(30,24); painter = screen.ScreenPainter(display.write,30); comp.add_owner('an earlier question'); comp.add_answer(); comp.append_text('an answer that is on the screen'); comp.finish(screen.DONE); comp.set_work(['state: ready for the next message']); painter.paint(comp,30,24,'',PROMPT,0); text = '\\n'.join('line %d of the message being written' % i for i in range(4))\nfor size in range(1, len(text)+1, 7):\n    painter.paint(comp,30,24,text[:size],PROMPT,size); print(size, 'top', display.input_top(), [''.join(r)[:20] for r in display.rows[6:14]])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from tests.test_redraw_scope import *; comp = composition(); display = Watched(30,24); cols=[]\ndef w(t):\n    cols.append(t); display.write(t)\npainter = screen.ScreenPainter(w,30); comp.add_owner('an earlier question'); comp.add_answer(); comp.append_text('an answer that is on the screen'); comp.finish(screen.DONE); comp.set_work(['state: ready for the next message']); painter.paint(comp,30,24,'',PROMPT,0); text = '\\n'.join('line %d of the message being written' % i for i in range(4))\nfor size in (22, 29):\n    cols.clear(); painter.paint(comp,30,24,text[:size],PROMPT,size); print(size, repr(''.join(cols)), painter.caret, repr(painter.region))\nprint('\\n'.join(repr(''.join(r)) for r in display.rows[6:14]))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_redraw_scope",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_redraw_scope",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); import forgel_code.screen as s, inspect; print(inspect.getdoc(s.ScreenPainter)); print(inspect.getdoc(s.LogPainter))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_redraw_scope",
+          "tests.test_prompt_echo",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 630 tests in 434.617s\n\nOK\n",
+    "assumptions": [
+      "The status/informational message is written into the journal once per state it describes (under a state title written once) rather than kept as a redrawn area above the input line, because only the input line may be rewritten in place; the earlier step's once-per-state behaviour is preserved (an unchanged state writes nothing).",
+      "The row of a line still being written is shown as it arrives and continued in place; a line that has ended is written once the text has moved past it, so a construct drawn as a whole (table, fenced block) is not left behind in an earlier rendering.",
+      "A state change that happens while an answer row is still being written is written once that row has ended, so the state never cuts into an answer.",
+      "The real-terminal copy outcome stays a gap for this step, as the spec records: the automated real-terminal run is the final step of the release; this step's evidence is the write discipline shown on the terminal the client draws on."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 117,
+      "estimated_input_tokens": 11327488,
+      "provider_input_tokens": 25032285,
+      "provider_output_tokens": 204832,
+      "cache_hit_tokens": 24914432,
+      "cache_miss_tokens": 117853,
+      "estimated_tokens": 144595,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "e59133d60d4293f41f24c30934cfc46c8b9ad922",
+      "head": "592a97f22dd8d1467ac6c054b40fb426ee585089",
+      "commit": "592a97f22dd8d1467ac6c054b40fb426ee585089",
+      "commits": [
+        "592a97f22dd8d1467ac6c054b40fb426ee585089"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261203120319_confine-in-place-redrawing-to-the-line-b.md"
+  }
 }
