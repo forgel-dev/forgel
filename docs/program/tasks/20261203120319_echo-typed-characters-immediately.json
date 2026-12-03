@@ -66,7 +66,7 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "created_at": "2026-12-03T12:03:19+00:00",
   "started_at": "2026-12-03T17:33:14+00:00",
   "finished_at": "2026-12-03T18:14:46+00:00",
@@ -515,6 +515,206 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261203120319_echo-typed-characters-immediately.md"
+    "report": "docs/program/agent/20261203120319_echo-typed-characters-immediately.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261203120319_echo-typed-characters-immediately.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "repository test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change removes the client's periodic background state refresh (the 0.5 s idle loop) and keeps a single state read beside the input at session open, plus one read after each owner request, so the key path no longer carries engine work and an idle session neither calls the engine nor writes to the screen. The echo, editing, ordering, idle-quiet, half-written input, slow/failing engine and pre-existing capability behaviours are covered by the attributed checks (tests/test_prompt_echo.py, tests/test_idle_session.py, tests/test_interactive.py, tests/test_redraw_scope.py, tests/test_retained_text.py), the repository test command and the environment checks all pass, and the README wording matches the behaviour the code now has. The seven detected test removals are renames/rescopes whose replacements are present in the same attributed change (tests/test_idle_refresh.py becomes tests/test_idle_session.py, and the idle-failure retained-text checks become state-read retained-text checks), so no scenario lost coverage; the developer justification named only the idle-refresh file, but the replacement tests for the retained-text renames are visible in the committed diff.",
+      "requirements": [
+        {
+          "requirement": "FR-1/AC-1: a typed character appears at the keystroke with no perceptible delay.",
+          "verdict": "pass",
+          "note": "The only client work that stood between a keypress and the screen — the 0.5 s periodic state refresh and its repaint — is gone (IDLE_REFRESH_SECONDS, refresh_loop, idle_refresh removed); dispatch paints the character synchronously and tests/test_prompt_echo.py asserts the character's presence on screen inside the keystroke for a whole sentence."
+        },
+        {
+          "requirement": "FR-2/AC-2: characters typed while an answer is outstanding are echoed at once and the submitted sentence is complete and in order.",
+          "verdict": "pass",
+          "note": "The answer runs on the worker thread while the input loop keeps taking keys; the tests type into the session while a real child-process engine stream is answering and assert both the echo and the exact submitted text."
+        },
+        {
+          "requirement": "FR-3: characters typed in quick succession keep their order and are neither dropped nor duplicated.",
+          "verdict": "pass",
+          "note": "Covered by the repeated-character sequence check in tests/test_prompt_echo.py asserting the composer text and the drawn line."
+        },
+        {
+          "requirement": "FR-4/AC-3: caret movement, deletion, history recall and pasting change the visible input immediately.",
+          "verdict": "pass",
+          "note": "These keys go through the same synchronous dispatch/paint path; the attributed check exercises left-caret, backspace, paste and up-arrow history recall and asserts the redrawn line each time."
+        },
+        {
+          "requirement": "FR-5/AC-4: an idle session performs no engine work and produces no output of its own.",
+          "verdict": "pass",
+          "note": "The periodic reader and its stop/wanted events are deleted; the only state reads left are the opening read beside the input and the read after a request. tests/test_idle_session.py drives a silent input with a logging stub engine and asserts no engine invocation and no new output over the idle period."
+        },
+        {
+          "requirement": "FR-6/AC-5: what the owner's own request produced is still shown, and a change made elsewhere appears with the next request.",
+          "verdict": "pass",
+          "note": "refresh() runs after the answer completes (show_state on success), and the idle path no longer picks up outside changes earlier; the idle-session test changes the stub state while silent, asserts nothing is shown, then asserts it appears with the owner's request. Judged by review alongside the automatic check."
+        },
+        {
+          "requirement": "FR-7/AC-6: a half-written sentence survives an arriving answer or notice, with its caret, and can be submitted unchanged.",
+          "verdict": "pass",
+          "note": "The composer is not reset by state painting; the attributed idle-session and echo checks keep text and caret across an arriving answer and then submit exactly that text."
+        },
+        {
+          "requirement": "FR-8/AC-7: a slow, failing or interrupted engine neither delays nor loses typed characters, states the failure and leaves the session usable.",
+          "verdict": "pass",
+          "note": "The key path never touches the engine, so answer time cannot reach it; state_lines now states a failure once per distinct masked message for the reads the owner caused (previously the post-request read was silent) and the retained-text and idle-session checks cover the failing engine and the continued usability."
+        },
+        {
+          "requirement": "FR-9/AC-8: multi-line entry, large pastes, history, continuing a conversation, answers and tool activity, and non-interactive invocation still behave as before.",
+          "verdict": "pass",
+          "note": "The editor, transcript, streaming and LogPainter paths are untouched; only the idle reader was replaced, and invocation outside a TTY still joins the opening read with the same bounded wait as before."
+        },
+        {
+          "requirement": "FR-10: invoking the client outside an interactive session keeps its behaviour and speed.",
+          "verdict": "pass",
+          "note": "The non-TTY branch still paints once, writes the prompt to the log and hands the opening read to a background thread joined with the same 2 s bound that the removed stop_refreshing used."
+        },
+        {
+          "requirement": "A9: no offered capability dropped, checks whose premise was the withdrawn idle behaviour replaced by checks of the new behaviour, and no other check removed or weakened.",
+          "verdict": "pass",
+          "note": "tests/test_idle_refresh.py is renamed to tests/test_idle_session.py and rewritten to assert the new quiet-idle premise (opening state shown, nothing read or written while idle, outside change arrives with the next request, half-written text survives, failure stated on request, immediate end of input still clean); the three retained-text idle-failure checks are renames to the state-read equivalents and the replacement assertions (masked state_failure, forced vs unforced read) are present in the committed tests/test_retained_text.py."
+        },
+        {
+          "requirement": "Documentation accuracy (README) for the new interactive behaviour.",
+          "verdict": "pass",
+          "note": "The README now states per-keystroke echo, that the written line is not taken away, that state is read at open and after each request, and that an idle session asks the engine for nothing; it names no timing or internal structure, so it states behaviour without a stale or volatile detail."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261203120319_echo-typed-characters-immediately.review.md"
+    },
+    "prerelease": {
+      "version": "0.5.0-alpha.2",
+      "tag": "v0.5.0-alpha.2",
+      "files": [
+        "forgel_code/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.5.0-alpha.2"
+      },
+      "status": "pushed"
+    }
   }
 }
