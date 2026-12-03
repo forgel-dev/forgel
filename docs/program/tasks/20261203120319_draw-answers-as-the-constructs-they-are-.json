@@ -139,9 +139,239 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-03T12:03:19+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-03T18:29:56+00:00",
+  "finished_at": "2026-12-03T19:16:00+00:00",
+  "result": {
+    "summary": "A file change written in an answer is now drawn as a diff, which was the one construct of the specification that reached the reader as raw markup.\n\nWhat changed:\n- `forgel_code/markup.py` reads a file change as its own block kind. A fenced block that declares itself a change (`diff`, `patch`, `udiff`, git spellings) is read line by line, so it is drawn as a change from the fence that opens it while the answer arrives; a block that does not declare itself one, and a change written bare in the reply, is read as a change only from the headers a change opens with (`--- `/`+++ ` pair, `diff --git`), so prose and code are never turned into one. The reader keeps, per file, the name the change writes (the `a/`/`b/` prefix and any date dropped, `/dev/null` skipped, one header alone not a change), and in written order every added, removed and kept line with its own marker. Unreadable content is not lost: an undeclared block that is not a change stays a code block, a bare header with no change stays the text it was written, and a declared change keeps a line a diff never writes as written.\n- `forgel_code/screen.py` draws that block as a delimited region, visibly separated from the prose around it, naming each file it touches above its lines and drawing every line under its marker (`+`, `-`, blank for context) so added, removed and kept lines stay apart without colour; rows are wrapped by terminal cell width so no drawn line exceeds the window and no character is lost, and styling is added only where the surface shows colour.\n- `tests/test_markup.py` gained `FileChangeTest` and `ArrivingChangeTest`: a change drawn as its diff, its files named, its lines in written order, markers distinguishable without colour, line content equal to what was written, a declared change read as a diff, a header without a change kept as written, wide lines reconstructable and within the width, separation from surrounding prose, a change inside a quote, several files, a new file, a settled change in the conversation, re-layout at a new width, and, while arriving, the change drawn from the fence that opens it with its arrived lines and file name never changing once drawn.\n- `README.md` documents the behaviour and `CHANGELOG.md` records it under Unreleased.\n\nTesting: `python3 -m unittest discover -s tests` — 658 tests, all passing (639 before this change; 19 added, none deleted, weakened or replaced).",
+    "files_changed": [
+      "CHANGELOG.md",
+      "README.md",
+      "forgel_code/markup.py",
+      "forgel_code/screen.py",
+      "tests/test_markup.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-la",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.');\nfrom forgel_code import screen, markup\ntext='''Here is the change:\n\n--- a/src/app.py\n+++ b/src/app.py\n@@ -1,3 +1,4 @@\n import os\n-print('goodbye')\n+print('hello')\n+print('world')\n the end\n\nDone.'''\nprint('\\n'.join(screen.reply_lines(text, 60, markup.MARKUP)))\nprint('---- COLOUR ----')\nprint('\\n'.join(screen.reply_lines(text, 60, markup.COLOUR)))\nprint('---- FENCED ----')\nprint('\\n'.join(screen.reply_lines('```diff\\n--- a/x.py\\n+++ b/x.py\\n@@ -1 +1 @@\\n-old\\n+new\\n```', 40, markup.MARKUP)))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_markup",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_probe_paint.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_probe_paint.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_probe_paint.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_markup"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_markup"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_markup"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_markup"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "mypy",
+          "--version"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_markup"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.');\nfrom forgel_code import screen, markup\ntext = '~~~diff\\ndiff --git a/src/x.py b/src/x.py\\nindex abc..def 100644\\n--- a/src/x.py\\n+++ b/src/x.py\\n@@ -1 +1,2 @@\\n keep me\\n-old line\\n+new line\\n+another line\\n~~~\\n'\nprint('\\n'.join(screen.reply_lines(text, 60, markup.MARKUP)))\nprint('--- narrow ---')\nprint('\\n'.join(screen.reply_lines(text, 20, markup.MARKUP)))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_markup"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_markup",
+          "tests.test_proposal",
+          "tests.test_screen"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "..................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 658 tests in 432.860s\n\nOK\n",
+    "assumptions": [
+      "A file change in an answer is the one the answer writes itself — a fenced block that declares a change, or a unified diff written line by line; the engine's separate proposal of a file change and its confirmation were left exactly as they were, per the non-goal that only the way a diff is drawn is in scope.",
+      "A drawn diff names each file once, from the name the change writes with the diff's own a/ and b/ prefixes and any header date removed, drops the change's own file and hunk notation, and keeps the content of every added, removed and kept line unchanged under its marker — the convention the session already uses for a proposed change.",
+      "The real-terminal run that drives the installed client is the separate closing task of this release, so the drawing is verified here through the client's own renderer and composition, and no stand-in surface was used as evidence.",
+      "A wrapped line of a change continues under the block indent, as a wrapped line of a fenced code block already does in this client."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 93,
+      "estimated_input_tokens": 6747989,
+      "provider_input_tokens": 10495513,
+      "provider_output_tokens": 73157,
+      "cache_hit_tokens": 10400256,
+      "cache_miss_tokens": 95257,
+      "estimated_tokens": 102120,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "f2669621079fad9d996e2326740f3658e7eb5d3d",
+      "head": "8aeef76c403a908a31c44cab2c30bf491aee6e92",
+      "commit": "8aeef76c403a908a31c44cab2c30bf491aee6e92",
+      "commits": [
+        "8aeef76c403a908a31c44cab2c30bf491aee6e92"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261203120319_draw-answers-as-the-constructs-they-are-.md"
+  }
 }
