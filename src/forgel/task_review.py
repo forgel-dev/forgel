@@ -1400,10 +1400,10 @@ def rerun_review(
             f"task {task_id} is cancelled; its requirements document "
             "is not accepted for work"
         )
-    if task.get("status") != "review":
+    if task.get("status") not in {"review", "failed"}:
         raise ValueError(
-            "only tasks awaiting a review decision can be re-reviewed "
-            f"(status: {task.get('status')})"
+            "only a task awaiting a review decision or a failed task can "
+            f"be re-reviewed (status: {task.get('status')})"
         )
     if client is None:
         raise ValueError("no model configured for the reviewer")

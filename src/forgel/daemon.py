@@ -465,13 +465,6 @@ def _rewrite_spec_from_failure(
     task_id = str(task["id"])
     data = dict(task.get("result") or {})
     reworks = int(data.get("spec_rework_count", 0))
-    limit = max(1, settings.task_reworks)
-    if reworks >= limit:
-        log(
-            f"[spec] {project['id']}: task {task_id}: "
-            "specification rework limit reached"
-        )
-        return False
     issue = str(failure.get("message") or "").strip() or (
         "the specification has an invalid acceptance check"
     )
@@ -506,8 +499,7 @@ def _rewrite_spec_from_failure(
     )
     log(
         f"[spec] {project['id']}: task {task_id}: invalid check; "
-        f"specification rewritten; spec rework "
-        f"{reworks + 1}/{limit}"
+        f"specification rewritten; spec rework {reworks + 1}"
     )
     return True
 

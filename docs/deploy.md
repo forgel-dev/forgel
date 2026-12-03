@@ -260,11 +260,12 @@ and point the project at them, or wait for a dedicated services sandbox.
   task in `review` until `/task accept <id>`. Review-only criteria are part of
   the reviewer's verdict; only an errored review needs a human.
 - Every failure goes to the controlling agent, which reads the failing
-  command, its exit code and output and decides whether to retry, rework
-  (`FORGEL_TASK_REWORKS=8`), raise a limit or stop. An external arbiter
+  command, its exit code and output and decides whether to retry, rework,
+  raise a limit or stop. There is no fixed count of reworks or reviews; the
+  controller decides each step from the evidence. An external arbiter
   (`FORGEL_TASK_ARBITER`) resolves a repeated conflict.
-  An exhausted budget stops the task; `FORGEL_PLAN_ON_FAILURE=stop` stops the
-  rest of its milestone instead. `/task retry` releases the stopped tasks.
+  `FORGEL_PLAN_ON_FAILURE=stop` stops the rest of its milestone instead.
+  `/task retry` releases the stopped tasks.
 - The bot uses outbound long polling; no inbound port is needed. Restrict SSH
   and keep the host patched.
 - Budget enforcement is not implemented yet (M1). Use a scoped, prepaid model

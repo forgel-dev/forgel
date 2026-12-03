@@ -292,7 +292,6 @@ class DaemonTest(unittest.TestCase):
                 templates_path=base.templates_path,
                 jurisdiction_path=base.jurisdiction_path,
                 qa_runtime="local",
-                task_reworks=2,
             )
             ledger = Ledger(settings.db_path)
             self.addCleanup(ledger.close)
@@ -330,6 +329,7 @@ class DaemonTest(unittest.TestCase):
                 status="failed",
                 result={
                     "summary": "task QA failed: bad check",
+                    "spec_rework_count": 100,
                     "failure": {
                         "kind": "spec",
                         "message": (
@@ -364,7 +364,7 @@ class DaemonTest(unittest.TestCase):
             stored = get_task(layout, task["id"])
             assert stored is not None
             self.assertEqual(stored["status"], "pending")
-            self.assertEqual(stored["result"]["spec_rework_count"], 1)
+            self.assertEqual(stored["result"]["spec_rework_count"], 101)
             self.assertFalse(stored["result"].get("rework_count"))
             self.assertTrue(
                 layout.artifact(stored["spec"]).exists()

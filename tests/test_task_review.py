@@ -569,6 +569,47 @@ class TaskReviewTest(unittest.TestCase):
                 log=lambda _m: None,
             )
 
+    def test_a_failed_task_can_be_rereviewed_repeatedly(self) -> None:
+        settings = Settings(
+            home=self.home,
+            registry_path=REPO_ROOT / "registry" / "recipes.json",
+            templates_path=REPO_ROOT / "src" / "forgel" / "templates",
+            jurisdiction_path=REPO_ROOT / "jurisdiction",
+            qa_runtime="local",
+            task_qa=False,
+            task_review=True,
+            task_accept="auto",
+        )
+        task = self._task()
+        for _attempt in range(3):
+            data = dict(task.get("result") or {})
+            data["review"] = {
+                "status": "fail",
+                "summary": "the reviewer rejected the change",
+                "requirements": [],
+                "blocking": ["old finding"],
+                "report": "",
+            }
+            update_task(
+                self.layout,
+                task["id"],
+                status="failed",
+                result=data,
+            )
+            updated = rerun_review(
+                settings,
+                self.ledger,
+                self.project,
+                task["id"],
+                ScriptedModelClient([PASS]),
+                log=lambda _m: None,
+            )
+            self.assertEqual(updated["status"], "done")
+            self.assertEqual(
+                updated["result"]["review"]["status"], "pass"
+            )
+            task = updated
+
     def test_a_verdict_must_cover_every_criterion(self) -> None:
         task = self._task()
         client = ScriptedModelClient([PASS_PARTIAL, PASS])

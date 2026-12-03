@@ -125,7 +125,6 @@ class SettingsTest(unittest.TestCase):
                 clear=False,
             ):
                 settings = Settings.from_env(tmp)
-        self.assertEqual(settings.task_reworks, 8)
         self.assertEqual(settings.plan_on_failure, "continue")
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(
@@ -135,23 +134,6 @@ class SettingsTest(unittest.TestCase):
             ):
                 settings = Settings.from_env(tmp)
         self.assertEqual(settings.plan_on_failure, "stop")
-
-    def test_rework_defaults(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            with patch.dict(
-                os.environ,
-                {"FORGEL_TASK_REWORKS": ""},
-                clear=False,
-            ):
-                settings = Settings.from_env(tmp)
-        self.assertEqual(settings.task_reworks, 8)
-        direct = Settings(
-            home=Path(tmp),
-            registry_path=Path("/x"),
-            templates_path=Path("/x"),
-            jurisdiction_path=Path("/x"),
-        )
-        self.assertEqual(direct.task_reworks, 0)
 
     def test_free_text_spec_defaults(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -169,18 +151,6 @@ class SettingsTest(unittest.TestCase):
             jurisdiction_path=Path("/x"),
         )
         self.assertFalse(direct.free_text_spec)
-
-    def test_invalid_rework_limit_is_rejected(self) -> None:
-        for value in ("11", "x"):
-            with self.subTest(value=value):
-                with tempfile.TemporaryDirectory() as tmp:
-                    with patch.dict(
-                        os.environ,
-                        {"FORGEL_TASK_REWORKS": value},
-                        clear=False,
-                    ):
-                        with self.assertRaises(ValueError):
-                            Settings.from_env(tmp)
 
     def test_retry_backoff_default_and_override(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

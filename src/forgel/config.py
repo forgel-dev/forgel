@@ -87,7 +87,6 @@ class Settings:
     task_review: bool = False
     free_text_spec: bool = False
     task_accept: str = "auto"  # auto | human
-    task_reworks: int = 0
     retry_backoff: tuple[int, ...] = (1, 5, 15, 30, 60)
     # "stop" halts the rest of the milestone on a failure; other values let
     # the remaining tasks run in plan order.
@@ -186,13 +185,6 @@ class Settings:
             raise ValueError(
                 "FORGEL_TASK_ACCEPT must be one of: auto, human"
             )
-        reworks_raw = (
-            os.environ.get("FORGEL_TASK_REWORKS", "8").strip() or "8"
-        )
-        if not reworks_raw.isdigit() or int(reworks_raw) > 10:
-            raise ValueError(
-                "FORGEL_TASK_REWORKS must be an integer from 0 to 10"
-            )
         backoff_raw = (
             os.environ.get(
                 "FORGEL_TASK_RETRY_BACKOFF", "1,5,15,30,60"
@@ -263,7 +255,6 @@ class Settings:
             task_review=_env_bool("FORGEL_TASK_REVIEW", True),
             free_text_spec=_env_bool("FORGEL_FREE_TEXT_SPEC", True),
             task_accept=task_accept,
-            task_reworks=int(reworks_raw),
             retry_backoff=tuple(backoff),
             plan_on_failure=plan_on_failure,
         )

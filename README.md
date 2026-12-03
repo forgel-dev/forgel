@@ -697,8 +697,9 @@ reviewer; only an errored review needs a human.
 
 Every failure goes to the controlling agent: it sees the failing command, its
 exit code and its output, and decides whether to retry, send the work back
-with feedback (`FORGEL_TASK_REWORKS=8`), fix a broken check or limit, or stop
-and ask a human. An exhausted budget fails the task; with
+with feedback, fix a broken check or limit, or stop and ask a human. There is
+no fixed count of reworks or reviews; the controller decides each step from
+the evidence. With
 `FORGEL_PLAN_ON_FAILURE=stop` the rest of its milestone stops too. When a review
 rejection repeats, an external arbiter decides whether the change or the
 acceptance criteria are wrong; `criteria` fails the task with a proposed
