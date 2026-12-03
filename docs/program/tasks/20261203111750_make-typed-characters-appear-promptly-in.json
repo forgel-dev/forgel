@@ -1,0 +1,62 @@
+{
+  "id": "20261203111750_make-typed-characters-appear-promptly-in",
+  "title": "Make typed characters appear promptly in the session",
+  "spec": "docs/program/specs/20261203111750_make-typed-characters-appear-promptly-in.md",
+  "summary": "The owner reports a visible delay of roughly half a second between a keypress and the character appearing. Typing must be redrawn immediately on every keystroke, including while the agent is composing an answer and while background state reads are in flight, and the input must accept text of any length and multi-line paste without losing characters. This is the first fix because it is the most direct break of normal terminal behaviour and because it lives on the same input path the later fixes touch.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Characters appear as they are typed",
+      "requirements": [
+        0,
+        5,
+        6
+      ],
+      "acceptance": [
+        0,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Typing stays responsive while the client is busy",
+      "requirements": [
+        1,
+        2
+      ],
+      "acceptance": [
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Any length of input and paste arrives intact",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261203105546_the-owner-reports-that-the-released-forg",
+  "plan_goal": "The owner reports that the released Forgel Code client cannot be used in practice: almost any terminal action (scrolling, selecting text) makes the status message print again, a mouse selection immediately disappears so text cannot be copied, and typed characters appear with a visible delay of roughly half a second. The owner suspects the interactive behaviour was never exercised in a real terminal and asks for a full end-to-end verification that drives the real client in a real terminal (container-based or equivalent) through the main usage scenarios: typing text, entering commands, scrolling, selecting and copying, and the different answer formats such as diffs and markdown. The request is to make the client behave like a normal terminal application and to prove it with real-terminal end-to-end verification that fails when these basic behaviours regress.",
+  "release_id": "20261202180122204305_forgel-code-usable-terminal-session-and-real-ter",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-03T11:17:50+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

@@ -1,0 +1,97 @@
+{
+  "id": "20261203111750_verify-the-client-in-a-real-terminal-end",
+  "title": "Verify the client in a real terminal end to end",
+  "spec": "docs/program/specs/20261203111750_verify-the-client-in-a-real-terminal-end.md",
+  "summary": "A verification that starts the real installed client in a real interactive terminal session and drives the main usage scenarios: typing, entering commands, scrolling, selecting and copying, multi-line input, long output, diffs with the in-session decision, markdown and code answers, and continuing an earlier session. It must fail when one of these basic behaviours regresses, and it is declared so that a release cannot pass without it. It belongs to the control repository because that repository owns the environment contract and the cross-repository end-to-end runs.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Typing responsiveness and a single-pass screen",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Earlier output, untouched rows and window resizing",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Conversation control: multi-line input, interruption and continuation",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Answers shown in the session: activity view, diff decision, markdown and code, long output",
+      "requirements": [
+        10,
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        9,
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "title": "The gate is real, always executed, able to fail and unattended",
+      "requirements": [
+        14,
+        15,
+        16,
+        17
+      ],
+      "acceptance": [
+        13,
+        14,
+        15,
+        16
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261203105546_the-owner-reports-that-the-released-forg",
+  "plan_goal": "The owner reports that the released Forgel Code client cannot be used in practice: almost any terminal action (scrolling, selecting text) makes the status message print again, a mouse selection immediately disappears so text cannot be copied, and typed characters appear with a visible delay of roughly half a second. The owner suspects the interactive behaviour was never exercised in a real terminal and asks for a full end-to-end verification that drives the real client in a real terminal (container-based or equivalent) through the main usage scenarios: typing text, entering commands, scrolling, selecting and copying, and the different answer formats such as diffs and markdown. The request is to make the client behave like a normal terminal application and to prove it with real-terminal end-to-end verification that fails when these basic behaviours regress.",
+  "release_id": "20261202180122204305_forgel-code-usable-terminal-session-and-real-ter",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-03T11:17:50+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

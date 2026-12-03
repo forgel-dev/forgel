@@ -136,10 +136,13 @@
   ],
   "language": "ru",
   "carry_over": {},
-  "status": "running",
+  "status": "cancelled",
   "created_at": "2026-12-02T18:01:22+00:00",
   "started_at": "2026-12-02T18:01:22+00:00",
   "finished_at": "",
-  "result": {},
+  "result": {
+    "summary": "superseded by release replan",
+    "superseded_by": "release_replan"
+  },
   "request": "docs/program/requests/20261202180122199469_forgel-code-usable-terminal-session-and-real-terminal-end-to.md"
 }

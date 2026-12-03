@@ -1,0 +1,75 @@
+{
+  "id": "20261203111750_stop-re-printing-the-status-message-on-s",
+  "title": "Stop re-printing the status message on scroll, selection and idle time",
+  "spec": "docs/program/specs/20261203111750_stop-re-printing-the-status-message-on-s.md",
+  "summary": "Any terminal action — scrolling, selecting text, resizing, or simply waiting — makes the status message print again. The session must write the status line when its content actually changes and never as a reaction to terminal activity, an unchanged background read, or a timer, so an idle screen, a scrolled screen and a resized screen produce no output at all.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Status message appears once for an unchanged state",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Terminal activity produces no output",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Content already written stays where it was written",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        4
+      ]
+    },
+    {
+      "title": "Delivered behaviour and restored history stay unchanged",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        5,
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261203105546_the-owner-reports-that-the-released-forg",
+  "plan_goal": "The owner reports that the released Forgel Code client cannot be used in practice: almost any terminal action (scrolling, selecting text) makes the status message print again, a mouse selection immediately disappears so text cannot be copied, and typed characters appear with a visible delay of roughly half a second. The owner suspects the interactive behaviour was never exercised in a real terminal and asks for a full end-to-end verification that drives the real client in a real terminal (container-based or equivalent) through the main usage scenarios: typing text, entering commands, scrolling, selecting and copying, and the different answer formats such as diffs and markdown. The request is to make the client behave like a normal terminal application and to prove it with real-terminal end-to-end verification that fails when these basic behaviours regress.",
+  "release_id": "20261202180122204305_forgel-code-usable-terminal-session-and-real-ter",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-03T11:17:50+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

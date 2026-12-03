@@ -1,0 +1,71 @@
+{
+  "id": "20261203111750_keep-diffs-and-the-in-session-decision-r",
+  "title": "Keep diffs and the in-session decision readable in the terminal",
+  "spec": "docs/program/specs/20261203111750_keep-diffs-and-the-in-session-decision-r.md",
+  "summary": "Proposed changes and the accept/reject decision inside the session must be displayed in a way that keeps the full diff reachable and readable, and asking for the whole diff must not disturb what was already written above. This is needed because the diff and confirmation path is the heaviest user of the display and the most likely to rewrite earlier rows.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A proposal reads as marked, countable diffs",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        9
+      ],
+      "acceptance": [
+        0,
+        1,
+        5
+      ]
+    },
+    {
+      "title": "The whole diff, without disturbing what is above it",
+      "requirements": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "title": "The decision stays inside the same conversation",
+      "requirements": [
+        10,
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261203105546_the-owner-reports-that-the-released-forg",
+  "plan_goal": "The owner reports that the released Forgel Code client cannot be used in practice: almost any terminal action (scrolling, selecting text) makes the status message print again, a mouse selection immediately disappears so text cannot be copied, and typed characters appear with a visible delay of roughly half a second. The owner suspects the interactive behaviour was never exercised in a real terminal and asks for a full end-to-end verification that drives the real client in a real terminal (container-based or equivalent) through the main usage scenarios: typing text, entering commands, scrolling, selecting and copying, and the different answer formats such as diffs and markdown. The request is to make the client behave like a normal terminal application and to prove it with real-terminal end-to-end verification that fails when these basic behaviours regress.",
+  "release_id": "20261202180122204305_forgel-code-usable-terminal-session-and-real-ter",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-03T11:17:50+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
