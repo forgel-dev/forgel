@@ -48,9 +48,19 @@
     "verdict": "",
     "summary": "",
     "report": "",
-    "task_ids": []
+    "task_ids": [
+      "20261203111750_make-typed-characters-appear-promptly-in",
+      "20261203111750_stop-re-printing-the-status-message-on-s",
+      "20261203111750_leave-already-written-output-untouched-s",
+      "20261203111750_keep-diffs-and-the-in-session-decision-r",
+      "20261203111750_render-markdown-code-and-long-answers-co",
+      "20261203111750_verify-the-client-in-a-real-terminal-end"
+    ]
   },
   "control_push": {},
   "finalized_at": "",
-  "detail": ""
+  "detail": "replanned",
+  "superseded_tasks": [
+    "20261202180122_forgel-code-usable-terminal-session-and-"
+  ]
 }
