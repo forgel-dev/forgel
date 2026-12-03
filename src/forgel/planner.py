@@ -1237,7 +1237,12 @@ def plan_project(
                 "question.\n"
                 "Never ignore a finding. Never choose respec or revise for "
                 "a preference, a wording change, a simpler alternative or "
-                "an improvement to an already valid plan.",
+                "an improvement to an already valid plan. Never choose a "
+                "respec or revise that drops, weakens or replaces a recorded "
+                "owner decision with a weaker observable, a manual owner "
+                "check or an assumption: a finding that conflicts with a "
+                "recorded decision is corrected by delivering the real "
+                "scenario, or by \"ask\" for an explicit owner scope change.",
             )
         )
         try:

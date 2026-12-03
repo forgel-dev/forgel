@@ -62,6 +62,17 @@ class RuntimeModelTest(unittest.TestCase):
                 "several independent user surfaces", text, role
             )
 
+    def test_the_gate_may_not_narrow_a_recorded_decision(self) -> None:
+        text = process_model(
+            self.layout,
+            {"id": "demo"},
+            role="release requirements gate",
+        )
+        self.assertIn("recorded owner decision is binding", text)
+        self.assertIn(
+            "never accept a specification that narrows", text
+        )
+
     def test_the_e2e_flag_is_rendered_in_the_map(self) -> None:
         (self.layout.control / "forgel.toml").write_text(
             "[e2e]\nenabled = false\n", encoding="utf-8"

@@ -55,6 +55,19 @@ class EndToEndPromptTest(unittest.TestCase):
             self.assertIn("genuinely external calls", prompt)
             self.assertIn("database", prompt)
             self.assertIn("cache", prompt)
+        self.assertIn(
+            "recorded user decision that names a scenario",
+            SPEC_SYSTEM_PROMPT,
+        )
+        self.assertIn(
+            "never propose", RELEASE_REVIEW_PROMPT
+        )
+        self.assertIn(
+            "manual check by the owner", RELEASE_REVIEW_PROMPT
+        )
+        self.assertIn(
+            "not evidence", RELEASE_REVIEW_PROMPT
+        )
 
 
 class ImplementationDetailTest(unittest.TestCase):

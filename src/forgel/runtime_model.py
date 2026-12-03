@@ -114,9 +114,12 @@ ROLES: dict[str, tuple[str, ...]] = {
         "report a preference. You verify the semantic paraphrase and the plan "
         "against the real conversation history; a contradiction with what the "
         "owner actually said, or an omitted material detail, sends the plan "
-        "back to the planner or writer before any work starts. Decomposition: "
-        "a complex request must split into cohesive tasks; one task is only "
-        "correct for an atomic request.",
+        "back to the planner or writer before any work starts. A recorded "
+        "owner decision is binding: never accept a specification that narrows "
+        "or replaces it with a weaker observable, a manual owner check or an "
+        "assumption; require the real scenario or an explicit owner decision "
+        "to change the scope. Decomposition: a complex request must split "
+        "into cohesive tasks; one task is only correct for an atomic request.",
     ),
     "coding agent": (
         "You implement exactly one task in exactly one repository: read, "

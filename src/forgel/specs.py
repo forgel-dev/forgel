@@ -212,6 +212,12 @@ Rules:
   Include the decisions relevant to this task under "user_decisions" with
   their IDs and sources; do not re-open them. If the task contradicts a
   recorded decision, say so in risks.
+- A recorded user decision that names a scenario is binding. Do not restate
+  it as a weaker client-side observable, a manual check by the owner or an
+  assumption. If this task cannot exercise the scenario, record the gap
+  honestly and state the real verification the owner requires; never drop or
+  narrow the decision without an explicit owner decision to change the
+  product scope.
 - If the intent is ambiguous or cannot achieve the milestone problem, record
   the gap in risks and keep the scope honest; do not invent a solution.
 - If the task depends on a genuinely external interface (an external API or
@@ -286,6 +292,14 @@ Check the set as a whole:
    the owner did not ask for. A requirement that a task specification dropped
    because the task intent omitted it is a coverage finding, even when the
    remaining specifications are internally consistent.
+   - A recorded user decision that names a scenario is binding on the
+     verification. A specification may not replace that scenario with a
+     weaker client-side observable, a manual check by the owner or an
+     assumption. If the verification cannot exercise it, the only valid
+     corrections are the real environment that exercises the scenario or an
+     explicit owner decision to narrow the scope; never propose "restate the
+     acceptance" or "drop the criterion" as a correction for a conflict with
+     a recorded decision.
 3. Completeness and integrity: a required behavior no task delivers; an
    assumption or promise no task delivers; a gap between tasks; a task that
    can pass while the goal remains unmet; duplicate or overlapping tasks; an
@@ -353,7 +367,11 @@ the real conversation history. List every task index that delivers it, the
 acceptance criteria that verify it, and the concrete evidence (a test
 command, a QA or review verdict, an artifact). A requirement with no
 delivering task, no acceptance or no evidence is a coverage finding;
-sufficient=true only when every owner requirement has such a row.
+sufficient=true only when every owner requirement has such a row. Evidence
+must be a task, an acceptance check or a review of an automated observation.
+"The owner's own use", an assumption, a rationale or a manual confirmation is
+not evidence that an automated verification requirement is covered; a row
+that relies on one is a coverage finding.
 
 Return exactly one JSON object:
 {"sufficient": true | false,

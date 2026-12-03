@@ -268,6 +268,15 @@ class PlannerTest(unittest.TestCase):
         self.assertIn("Deliver the corrected result", first)
         self.assertIn("Deliver: Add an index page", second)
         self.assertNotIn("Deliver the corrected result", second)
+        correction = next(
+            request[-1].content
+            for request in client.requests
+            if "Choose the smallest correction" in request[-1].content
+        )
+        self.assertIn(
+            "Never choose a respec or revise that drops", correction
+        )
+        self.assertIn("recorded owner decision", correction)
         rework = client.requests[5][1].content
         self.assertIn("the result conflicts with task 1", rework)
         self.assertIn("The current specification is:", rework)
