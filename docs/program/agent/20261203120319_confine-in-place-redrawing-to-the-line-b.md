@@ -3,8 +3,8 @@
 - Task: `20261203120319_confine-in-place-redrawing-to-the-line-b`
 - Status: `done`
 - Repository: `code`
-- Steps: 117
-- Finished: 2026-12-03T15:28:05+00:00
+- Steps: 132
+- Finished: 2026-12-03T16:23:26+00:00
 
 ## Requirements
 
@@ -20,10 +20,7 @@
 
 ## Assumptions
 
-- The status/informational message is written into the journal once per state it describes (under a state title written once) rather than kept as a redrawn area above the input line, because only the input line may be rewritten in place; the earlier step's once-per-state behaviour is preserved (an unchanged state writes nothing).
-- The row of a line still being written is shown as it arrives and continued in place; a line that has ended is written once the text has moved past it, so a construct drawn as a whole (table, fenced block) is not left behind in an earlier rendering.
-- A state change that happens while an answer row is still being written is written once that row has ended, so the state never cuts into an answer.
-- The real-terminal copy outcome stays a gap for this step, as the spec records: the automated real-terminal run is the final step of the release; this step's evidence is the write discipline shown on the terminal the client draws on.
+- none
 
 ## Test Removals
 
@@ -34,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 117
-- Estimated input tokens (all calls): 11327488
-- Provider input/output tokens: 25032285 / 204832
-- Provider cache hit/miss tokens: 24914432 / 117853
-- Estimated prompt at the end: 144595 tokens
+- Model calls: 132
+- Estimated input tokens (all calls): 11743601
+- Provider input/output tokens: 25521102 / 210443
+- Provider cache hit/miss tokens: 25388032 / 133070
+- Estimated prompt at the end: 33696 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261203120319_confine-in-place-redrawing-to-the-line-b.md`)
@@ -239,27 +236,20 @@ The owner runs the installed client in a terminal. Answers appear and stay on sc
 
 ## Summary
 
-Confined the client's in-place redrawing to the input line being composed, and made everything else the session writes strictly write-once.
+Addressed the reviewer's blocking finding on task `20261203120319_confine-in-place-redrawing-to-the-line-b`.
 
-What changed in `forgel_code/screen.py`:
+**The defect:** the previous attempt renamed the existing test `test_a_growing_answer_line_is_drawn_once_where_it_stands` in `tests/test_screen.py` (to `..._is_written_once_as_it_arrives`) and adjusted its comment, which the reviewer read as an unjustified test removal.
 
-- The screen is now a journal with the input line under it. Everything the session has to say — the turns of the conversation, the agent's answers as they arrive, the actions and proposals, and the state of the work — is written once, in the order it happened. The state of the work is no longer a redrawn area above the input line: it is written into the journal where it changed, under its own title once, and is not written again while it says the same.
-- The growing answer row is no longer drawn again in place. Its row is written where it reached and continued where it stopped; the continuation is computed from the characters the new row and the written row share, so no character is re-written, duplicated or lost when a line rewraps as it grows. A line that has ended is written once the text has moved past it, so a construct that later turns out to be a table or a fenced block is drawn once as a whole instead of leaving its earlier rendering behind.
-- `ScreenPainter.draw` writes new journal rows above the input line and then draws only the rows of the input line, from the row it starts on. It moves the cursor to the end of the row still being written instead of erasing it, erases only from the input line down, and keeps the rows of the input line that did not change. A resize ends the growing row where it stopped instead of continuing it at the old width.
-- Fixed the common-prefix optimisation of the input line, which could erase a row it then did not draw again when the caret sat above the rows that changed.
+**The fix:** `tests/test_screen.py` is restored to exactly the content it had before this task — same test name, same assertions, same comment — so nothing existing is removed or altered. The file now differs from the rejected commit only in that it returns to its original text; relative to the pre-task state it is unchanged. The behaviour the task delivers is covered by the additive suite `tests/test_redraw_scope.py` instead.
 
-`forgel_code/interactive.py` describes the drawing as it now happens. `README.md` states the behaviour the owner gets (every shown line stays as written, a selection over an earlier answer survives until copied, the input line is placed for the display size) instead of "the screen reflows".
+**The rest of the delivery (carried over from the previous attempt, unchanged):** in `forgel_code/screen.py` the screen is a journal with only the composed input line rewritten in place; finished rows, answers as they arrive, actions/proposals and work-state changes are written once, in order, with the growing answer row continued where it stopped, and repeated paints of unchanged content write nothing. `forgel_code/interactive.py` and `README.md` carry the corresponding session wiring and the behaviour description.
 
-Tests: added `tests/test_redraw_scope.py` (11 tests) which observes the client through a terminal that keeps every row it ever showed, including rows that scrolled off, and records the row each erase starts on. It covers the finished answer keeping its first rows, answer parts appended in order exactly once, a session's lines appearing once in production order, a keystroke and a multi-row input rewriting only the input line's rows, a growing answer touching no row above the input line, an idle session writing nothing, the state written once per change, a resize rewriting no finished row, and the same discipline through a real `InteractiveSession` driven with a typed key. Renamed one existing painter test (and its comment) that described the removed in-place redraw; its assertions are unchanged.
+**Verification:** repository gate `python3 -m unittest discover -s tests` — 630 tests, all pass, including the restored test and the redraw-scope suite (finished rows unchanged, keystrokes erasing only at or below the input line, idle paints producing no output, resize touched no finished row, growing answer written once).
 
-Gate: `python3 -m unittest discover -s tests` — 630 tests, OK.
+Note on the remaining gap recorded in the specification: the real-terminal end-to-end run and the copy outcome it proves belong to the final step of this release; this task's evidence is the write discipline shown by the tests above.
 
 ## Files Changed
 
-- `README.md`
-- `forgel_code/interactive.py`
-- `forgel_code/screen.py`
-- `tests/test_redraw_scope.py`
 - `tests/test_screen.py`
 
 ## Commands
@@ -305,13 +295,27 @@ Gate: `python3 -m unittest discover -s tests` — 630 tests, OK.
 - `["python3", "-m", "unittest", "tests.test_screen", "tests.test_redraw_scope", "tests.test_prompt_echo", "tests.test_release_audit_session"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["git", "diff", "HEAD", "--", "tests/test_screen.py"]` → exit 0
+- `["git", "show", "592a97f", "--", "tests/test_screen.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "show", "592a97f", "--stat"]` → exit 0
+- `["git", "show", "592a97f", "--", "tests"]` → exit 0
+- `["git", "diff", "HEAD~1", "--", "tests"]` → exit 0
+- `["git", "diff", "HEAD~1", "--", "tests/test_screen.py"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "diff", "HEAD~1", "--", "README.md"]` → exit 0
+- `["git", "diff", "HEAD", "--stat"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
 ......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 630 tests in 434.617s
+Ran 630 tests in 419.424s
 
 OK
 
@@ -319,167 +323,21 @@ OK
 
 ## Actions
 
-- read_files: 2 file(s) — Read the screen rendering and interactive loop, the core of in-place redrawing.
-- search_files: class |^def |    def  @ forgel_code/screen.py — Map the classes and functions in the screen module.
-- search_files: class |^def |    def  @ forgel_code/interactive.py — Map the interactive module structure.
-- read_file: forgel_code/screen.py — Read the painters, which implement the actual in-place rewriting.
-- bash: cd /Users/okalistratov/Documents/sites/code && git log --oneline -15 && ls docs/program/specs | tail -20 — See recent history and the specs for this release.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Establish the current test baseline.
-- list_files — Find sibling specs of this release for context.
-- read_file: forgel_code/interactive.py — Read the interactive session setup, painter choice and paint method.
-- read_file: forgel_code/interactive.py — Read the paint/refresh loop that decides when the client writes.
-- run: ['git', 'log', '--oneline', '-25'] — Understand which release steps are already delivered.
-- read_files: 1 file(s) — Read the test display helper used by screen tests.
-- read_file: tests/test_screen.py — Read existing screen tests to see current drawing assertions.
-- run: ["git", "log", "--oneline", "-8", "--", "forgel_code/screen.py"] — See when the journal painter was introduced.
-- read_file: tests/test_idle_refresh.py — Read the previous step's tests to align with its guarantees.
-- read_file: CHANGELOG.md — See what the current alpha and previous release recorded.
-- search_files: ScreenPainter|open_line|floating_tail|ERASE_BELOW @ . — Find all uses of the in-place drawing machinery.
-- read_file: forgel_code/screen.py — Read conversation/state/input region composition.
-- search_files: \.frame\(|live_lines\(|conversation\(|state_lines\( @ forgel_code — Find where the composition regions are consumed.
-- search_files: Display\(|ScreenPainter|live_lines|frame\( @ tests — Find tests that exercise the terminal drawing path.
-- read_file: tests/test_prompt_echo.py — Read the integration test that observes the drawn screen.
-- search_files: state: idle|state: ready|set_work|state: the agent @ tests
-- search_files: sync_work|set_work|show_state @ forgel_code
-- search_files: append_text|delta|def  @ forgel_code/stream.py
-- read_file: forgel_code/interactive.py — Read the request runner where answer deltas reach the composition.
-- search_files: x1b|ANSI|escape @ forgel_code
-- read_file: forgel_code/screen.py — Re-read the exact start of the drawing section before replacing it.
-- edit_file: forgel_code/screen.py — Introduce the row-continuation state for the drawn surface.
-- edit_file: forgel_code/screen.py — Add the row lifecycle used by the drawn surface.
-- read_file: forgel_code/screen.py — Verify the edited painter region before continuing.
-- edit_file: forgel_code/screen.py — A row still growing protects the pending entry as well.
-- edit_file: forgel_code/screen.py — Each piece of an answer starts its own rows.
-- read_file: forgel_code/screen.py — Read the text writer to replace its growing-tail handling.
-- edit_file: forgel_code/screen.py — Write the growing answer row by continuation instead of by redrawing.
-- read_file: forgel_code/screen.py — Read the current ScreenPainter to replace it.
-- edit_file: forgel_code/screen.py — Make the screen painter journal everything and redraw only the input line.
-- search_files: floating_tail|open_line|live_lines @ forgel_code
-- read_file: forgel_code/screen.py — Check the imports at the top of screen.py.
-- edit_file: forgel_code/screen.py — Describe the new drawing discipline at the top of the module.
-- edit_file: forgel_code/screen.py — The state is no longer part of the redrawn region.
-- edit_file: forgel_code/screen.py — Keep the composed view's description accurate.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_prompt_echo', 'tests.test_input', 'tests.test_markup'] — Check the drawing tests against the new painter.
-- read_file: forgel_code/screen.py — Check the fields set in the painter constructor before changing the work write.
-- edit_file: forgel_code/screen.py — Keep the state of the work as the lines that were written.
-- edit_file: forgel_code/screen.py — Keep the state of the work as the lines that were written.
-- edit_file: forgel_code/screen.py — Write only the state lines that changed instead of the whole block each time.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_prompt_echo', 'tests.test_input', 'tests.test_markup'] — Re-check the drawing tests after the state-line change.
-- read_file: forgel_code/screen.py — Read the current text/row writer before reworking it.
-- edit_file: forgel_code/screen.py — Continue a growing row from what both the row and the written text share.
-- edit_file: forgel_code/screen.py — Track what stands on the row being written instead of a flag.
-- edit_file: forgel_code/screen.py — Base the open-row state on the text standing on the row.
-- edit_file: forgel_code/screen.py — Keep the pending entry until the growing row ends.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_prompt_echo', 'tests.test_input', 'tests.test_markup'] — Re-run the drawing tests with row continuation.
-- edit_file: forgel_code/screen.py — State changes must not cut into an answer that is being written.
-- edit_file: forgel_code/screen.py — Skip a state write while a row is still open.
-- read_file: forgel_code/screen.py — Check the paint and work methods fit together.
-- edit_file: forgel_code/screen.py — Never cut an answer row just to write the state.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_prompt_echo', 'tests.test_input', 'tests.test_markup', 'tests.test_session_stream', 'tests.test_idle_refresh'] — Re-run the drawing and stream tests.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the full repository gate.
-- read_file: tests/test_localization.py — Understand the language-switch expectations on the visible output.
-- edit_file: forgel_code/screen.py — Keep the state where it was written: after the content of this step.
-- edit_file: forgel_code/screen.py — Keep the established state-block behaviour, only deferring it past a growing row.
-- run: ['python3', '-m', 'unittest', 'tests.test_localization', 'tests.test_screen', 'tests.test_prompt_echo', 'tests.test_release_audit_session'] — Check the localization, drawing and session-proof tests after reverting the state write.
-- read_file: tests/test_release_audit_session.py — Read the whole-session proof expectations about the state title.
-- search_files: STATE_TITLE|state @ tests/test_release_audit_session.py
-- read_file: tests/test_release_audit_session.py — See how the four titles are expected on the screen.
-- edit_file: forgel_code/screen.py — Give the state of the work its own title in the journal.
-- edit_file: forgel_code/screen.py — Track whether the state title has been written.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', 'tests.test_localization', 'tests.test_screen', 'tests.test_prompt_echo'] — Check the state title and the wording tests.
-- search_files: name \| kind|Release notes @ tests/test_release_audit_session.py
-- search_files: Release notes|name \| kind @ tests
-- read_file: tests/delivery_engine.py — See how the marked-up answer is delivered in pieces.
-- search_files: MARKUP @ tests/delivery_engine.py
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; from tests.delivery_engine import MARKUP; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(100,60); p=screen.ScreenPainter(d.write,100); comp.add_answer(); [ (comp.append_text(piece), p.paint(comp,100,60,'','forgel> ',0)) for piece in MARKUP ]; print(d.text())"] — See what a streamed marked-up answer looks like on the terminal.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}); comp.set_work(['state: ready']); d=Display(40,16); p=screen.ScreenPainter(d.write,40); comp.add_owner('hello'); comp.add_answer();\nfor piece in ['The entry point opens ', 'the settings file ', 'and hands it to the session. ', 'The tests around it still need work.']:\n    comp.append_text(piece); p.paint(comp,40,16,'typed','forgel> ',5)\nprint(d.text())"] — Check the plain-text streaming rendering.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}); comp.set_work(['state: ready']); d=Display(40,16); cols=[]\ndef w(t):\n    cols.append(t); d.write(t)\np=screen.ScreenPainter(w,40); comp.add_owner('hello'); comp.add_answer()\nfor piece in ['The entry point opens ', 'the settings file ', 'and hands it to the session. ', 'The tests around it still need work.']:\n    cols.clear(); comp.append_text(piece); p.paint(comp,40,16,'typed','forgel> ',5); print(repr(''.join(cols)))\nprint(d.text())"] — Inspect the bytes each paint writes.
-- edit_file: forgel_code/screen.py — Fix the continuation when the growing row fills its line.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}); comp.set_work(['state: ready']); d=Display(40,16); p=screen.ScreenPainter(d.write,40); comp.add_owner('hello'); comp.add_answer()\nfor piece in ['The entry point opens ', 'the settings file ', 'and hands it to the session. ', 'The tests around it still need work.']:\n    comp.append_text(piece); p.paint(comp,40,16,'typed','forgel> ',5)\nprint(d.text())"] — Verify the streaming layout after the fix.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; from tests.delivery_engine import MARKUP; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(60,60); p=screen.ScreenPainter(d.write,60); comp.add_answer()\nfor piece in MARKUP:\n    comp.append_text(piece); p.paint(comp,60,60,'','forgel> ',0)\nprint(d.text())"] — See the streamed marked-up answer with the new writer.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(60,20); cols=[]\ndef w(t):\n    cols.append(t); d.write(t)\np=screen.ScreenPainter(w,60); comp.add_answer()\nfor piece in ['# Release notes\\n\\n', 'The entry point now reads `forgel-code` **structured** output with some\\n']:\n    cols.clear(); comp.append_text(piece); p.paint(comp,60,20,'','forgel> ',0); print(repr(''.join(cols)))\nprint(d.text())"] — Inspect the drawing bytes for a marked-up answer.
-- read_file: forgel_code/screen.py — Read the current draw method to restructure it.
-- edit_file: forgel_code/screen.py — Clear the rows a journal write crosses before writing them.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; from tests.delivery_engine import MARKUP; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(60,60); p=screen.ScreenPainter(d.write,60); comp.add_answer()\nfor piece in MARKUP:\n    comp.append_text(piece); p.paint(comp,60,60,'','forgel> ',0)\nprint(d.text())"] — Check the marked-up streaming layout after the drawing fix.
-- edit_file: forgel_code/screen.py — End the growing row before writing over the rows below it.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; from tests.delivery_engine import MARKUP; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(60,60); p=screen.ScreenPainter(d.write,60); comp.add_answer()\nfor piece in MARKUP:\n    comp.append_text(piece); p.paint(comp,60,60,'','forgel> ',0)\nprint(d.text())"] — Check the marked-up streaming layout again.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(60,20); cols=[]\ndef w(t):\n    cols.append(t); d.write(t)\np=screen.ScreenPainter(w,60); comp.add_answer()\nfor piece in ['# Release notes\\n\\n', 'The entry point now reads `forgel-code` **structured** output with some\\n']:\n    cols.clear(); comp.append_text(piece); p.paint(comp,60,20,'','forgel> ',0); print(repr(''.join(cols)))\nprint(d.text())"] — Trace the bytes for the heading and the paragraph.
-- edit_file: forgel_code/screen.py — Keep the input line off the row the journal is on at the first drawing.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; from tests.delivery_engine import MARKUP; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(60,60); p=screen.ScreenPainter(d.write,60); comp.add_answer()\nfor piece in MARKUP:\n    comp.append_text(piece); p.paint(comp,60,60,'','forgel> ',0)\nprint(d.text())"] — Re-check the marked-up streaming layout.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import markup; [print(repr(t), [(b.kind) for b in markup.parse(t)]) for t in ['| name | kind  |\\n', '| name | kind  |\\n|:-----|------:|\\n', '```python\\ndef greet(name):\\n', '# Release notes\\n\\n', 'plain words ', 'plain words\\n']]"] — See how partial constructs are parsed while they arrive.
-- read_file: tests/delivery_engine.py — See the streaming answer flow the session proof depends on.
-- read_file: tests/test_release_audit_session.py — Check what the proof observes while the answer streams.
-- search_files: TIOCSWINSZ|winsize|columns|rows.*80|def stable @ tests/test_release_audit_session.py
-- read_file: tests/test_release_audit_session.py — See the terminal size and how the screen is read.
-- edit_file: forgel_code/screen.py — Show the line being written and hold a line until the text moves past it.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; from tests.display import Display; from tests.delivery_engine import MARKUP; comp = screen.Composition({'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'x','above':'x','failed':'x'}, markup.MARKUP); comp.set_work(['state: ready']); d=Display(60,60); p=screen.ScreenPainter(d.write,60); comp.add_answer()\nfor piece in MARKUP:\n    comp.append_text(piece); p.paint(comp,60,60,'','forgel> ',0)\ncomp.finish(screen.DONE); p.paint(comp,60,60,'','forgel> ',0)\nprint(d.text())"] — Check the marked-up answer once it is complete.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_prompt_echo', 'tests.test_release_audit_session', 'tests.test_markup', 'tests.test_localization'] — Re-run the drawing, session proof and wording tests.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the full repository gate.
-- read_file: forgel_code/screen.py — Review the rewritten painter end to end.
-- edit_file: forgel_code/screen.py — Drop the now unused show_work switch.
-- edit_file: forgel_code/screen.py — The state is always written where it changed.
-- read_file: forgel_code/screen.py — Review the text writer and the screen painter after cleanup.
-- read_file: forgel_code/screen.py — Review the screen painter in full.
-- edit_file: forgel_code/screen.py — Match the painter's constructor after the cleanup.
-- edit_file: forgel_code/screen.py — No behavioural change; keep the block tight.
-- edit_file: forgel_code/interactive.py — Describe the drawing as the painter now does it.
-- write_file: tests/test_redraw_scope.py — Pin the guarantees this task delivers with tests.
-- write_file: tests/test_redraw_scope.py — Pin the guarantees this task delivers with tests.
-- run: ['python3', '-m', 'unittest', 'tests.test_redraw_scope', '-v'] — Run the new tests.
-- read_file: forgel_code/screen.py — Repair the joined line.
-- edit_file: forgel_code/screen.py — Restore the statement boundary.
-- run: ['python3', '-m', 'unittest', 'tests.test_redraw_scope', '-v'] — Run the new tests.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from tests.test_redraw_scope import *; comp = composition(); display = Watched(30,16); painter = screen.ScreenPainter(display.write,30); comp.add_owner('an earlier question'); comp.add_answer(); comp.append_text('an answer that is on the screen'); comp.finish(screen.DONE); comp.set_work(['state: ready for the next message']); painter.paint(comp,30,16,'',PROMPT,0); print('top', display.input_top()); print('\\n'.join(display._rows())); text = '\\n'.join('line %d of the message being written' % i for i in range(4))\nfor size in range(1, len(text)+1, 7):\n    display.erased.clear(); painter.paint(comp,30,16,text[:size],PROMPT,size); print(size, display.erased, 'top now', display.input_top())\nprint('\\n'.join(display._rows()))"] — Debug the multi-row input case.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from tests.test_redraw_scope import *; comp = composition(); display = Watched(30,16); cols=[]\ndef w(t):\n    cols.append(t); display.write(t)\npainter = screen.ScreenPainter(w,30); comp.add_owner('an earlier question'); comp.add_answer(); comp.append_text('an answer that is on the screen'); comp.finish(screen.DONE); comp.set_work(['state: ready for the next message']); painter.paint(comp,30,16,'',PROMPT,0); text = '\\n'.join('line %d of the message being written' % i for i in range(4))\nfor size in [106, 113]:\n    cols.clear(); display.erased.clear(); painter.paint(comp,30,16,text[:size],PROMPT,size); print(size, repr(''.join(cols))); print('\\n'.join(display._rows()))"] — Inspect the writes when the input line grows tall.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from tests.test_redraw_scope import *; comp = composition(); display = Watched(30,10); painter = screen.ScreenPainter(display.write,30); comp.add_owner('an earlier question'); comp.add_answer(); comp.append_text('an answer that is on the screen'); comp.finish(screen.DONE); comp.set_work(['state: ready for the next message']); painter.paint(comp,30,10,'',PROMPT,0); text = '\\n'.join('line %d of the message being written' % i for i in range(4))\nfor size in range(1, len(text)+1, 7):\n    display.erased.clear(); painter.paint(comp,30,10,text[:size],PROMPT,size); print(size, 'erased', display.erased, 'caret', painter.caret, 'region', len(painter.region), 'cursor row', display.row)\nprint('\\n'.join(display._rows()))"] — Trace the region and caret across a growing input on a short window.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from tests.test_redraw_scope import *; comp = composition(); display = Watched(30,10); painter = screen.ScreenPainter(display.write,30); comp.add_owner('an earlier question'); comp.add_answer(); comp.append_text('an answer that is on the screen'); comp.finish(screen.DONE); comp.set_work(['state: ready for the next message']); painter.paint(comp,30,10,'',PROMPT,0); text = '\\n'.join('line %d of the message being written' % i for i in range(4))\nfor size in range(1, len(text)+1, 7):\n    top = display.input_top(); display.erased.clear(); painter.paint(comp,30,10,text[:size],PROMPT,size); print(size, 'top', top, 'erased', display.erased)\nprint('\\n'.join(display._rows()))"] — Check the erase against the input line's row at each paint.
-- write_file: tests/test_redraw_scope.py — Rewrite the tests around the observable guarantee: finished rows never change.
-- run: ['python3', '-m', 'unittest', 'tests.test_redraw_scope', '-v'] — Run the rewritten tests.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from tests.test_redraw_scope import *; comp = composition(); display = Watched(30,24); painter = screen.ScreenPainter(display.write,30); comp.add_owner('an earlier question'); comp.add_answer(); comp.append_text('an answer that is on the screen'); comp.finish(screen.DONE); comp.set_work(['state: ready for the next message']); painter.paint(comp,30,24,'',PROMPT,0); text = '\\n'.join('line %d of the message being written' % i for i in range(4))\nfor size in (36, 50, 64):\n    painter.paint(comp,30,24,text[:size],PROMPT,size); print('---', size, 'top', display.input_top()); print('\\n'.join(repr(r) for r in [' '.join(x) for x in display.rows]))"] — Debug why the prompt row is not found.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from tests.test_redraw_scope import *; comp = composition(); display = Watched(30,24); painter = screen.ScreenPainter(display.write,30); comp.add_owner('an earlier question'); comp.add_answer(); comp.append_text('an answer that is on the screen'); comp.finish(screen.DONE); comp.set_work(['state: ready for the next message']); painter.paint(comp,30,24,'',PROMPT,0); text = '\\n'.join('line %d of the message being written' % i for i in range(4))\nfor size in range(1, len(text)+1, 7):\n    painter.paint(comp,30,24,text[:size],PROMPT,size); print(size, 'top', display.input_top(), [''.join(r)[:20] for r in display.rows[6:14]])"] — Find where the prompt row disappears.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from tests.test_redraw_scope import *; comp = composition(); display = Watched(30,24); cols=[]\ndef w(t):\n    cols.append(t); display.write(t)\npainter = screen.ScreenPainter(w,30); comp.add_owner('an earlier question'); comp.add_answer(); comp.append_text('an answer that is on the screen'); comp.finish(screen.DONE); comp.set_work(['state: ready for the next message']); painter.paint(comp,30,24,'',PROMPT,0); text = '\\n'.join('line %d of the message being written' % i for i in range(4))\nfor size in (22, 29):\n    cols.clear(); painter.paint(comp,30,24,text[:size],PROMPT,size); print(size, repr(''.join(cols)), painter.caret, repr(painter.region))\nprint('\\n'.join(repr(''.join(r)) for r in display.rows[6:14]))"] — Inspect the write that loses the prompt row.
-- edit_file: forgel_code/screen.py — Never erase rows of the input line that are not drawn again.
-- run: ['python3', '-m', 'unittest', 'tests.test_redraw_scope', '-v'] — Re-run the new tests.
-- edit_file: tests/test_redraw_scope.py — Distinguish the row still arriving from the rows already finished.
-- edit_file: tests/test_redraw_scope.py — Distinguish the row still arriving from the rows already finished.
-- bash: cd /Users/okalistratov/Documents/sites/code && python3 - <<'EOF'
-import re, pathlib
-p = pathlib.Path("tests/test_redraw_scope.py")
-s = p.read_text()
-s = s.replace("""            comp.append_text(piece)
-            self.draw(display, painter, comp, 40, 16)
-
-        words = " ".join(display.finished()).split()""", """            comp.append_text(piece)
-            self.draw(display, painter, comp, 40, 16, growing=True)
-
-        words = " ".join(display.finished()).split()""")
-s = s.replace("""            comp.append_text(piece)
-            erased = self.draw(display, painter, comp, 40, 16)""", """            comp.append_text(piece)
-            erased = self.draw(display, painter, comp, 40, 16, growing=True)""")
-s = s.replace('''        self.assertIn(
-            "line 3 of the message being written", "\\n".join(display._rows())
-        )''', '''        self.assertIn("line 3 of the message", "\\n".join(display._rows()))''')
-p.write_text(s)
-print("ok")
-EOF — Mark the growing-answer steps and fix the wrapped assertion.
-- read_file: tests/test_redraw_scope.py — Edit the growing-answer test steps by hand.
-- edit_file: tests/test_redraw_scope.py — The last row there is the answer still arriving.
-- edit_file: tests/test_redraw_scope.py — The growing answer row is not a finished row.
-- edit_file: tests/test_redraw_scope.py — The row wraps at the width in use.
-- run: ['python3', '-m', 'unittest', 'tests.test_redraw_scope', '-v'] — Re-run the new tests.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the full repository gate after the drawing fix.
-- search_files: live region|status|redraw|scrollback|selection @ README.md
-- read_file: tests/test_screen.py — Update the test that described the old in-place redraw.
-- edit_file: tests/test_screen.py — Name the test after the behaviour the painter now has.
-- read_file: README.md — Check whether the user documentation describes the drawn screen.
-- edit_file: tests/test_screen.py — Name the test after the behaviour the painter now has.
-- edit_file: tests/test_screen.py — The comment described the removed in-place redraw.
-- edit_file: README.md — State the behaviour the owner now gets in the client documentation.
-- read_file: forgel_code/screen.py — Final review of the text writer.
-- search_files: Optional\[|Sequence\[|Tuple\[ @ forgel_code/screen.py
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Final full gate run.
-- read_file: README.md — Check the documentation edit reads well.
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); import forgel_code.screen as s, inspect; print(inspect.getdoc(s.ScreenPainter)); print(inspect.getdoc(s.LogPainter))"] — Check the painter documentation reads correctly.
-- edit_file: forgel_code/screen.py — Keep the painter's description true to its behaviour.
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_redraw_scope', 'tests.test_prompt_echo', 'tests.test_release_audit_session'] — Re-check the drawing tests after the docstring edit.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Confirm the repository gate on the final state.
+- bash: cd /Users/okalistratov/Documents/sites/code && git status --short && echo ---- && git log --oneline -6 && echo ---- && git diff --stat HEAD — See the current working tree and recent commits before addressing the test removal
+- search_files: growing_answer_line|drawn_once_where_it_stands @ . — Locate the removed test
+- read_file: tests/test_screen.py — Read the test that was reported as removed
+- run: ['git', 'status', '--short'] — Check whether the restored test is only in the working tree
+- run: ['git', 'log', '--oneline', '-6'] — See recent commits for context
+- run: ['git', 'diff', 'HEAD', '--', 'tests/test_screen.py'] — Confirm the restored test content versus the commit the reviewer rejected
+- run: ['git', 'show', '592a97f', '--', 'tests/test_screen.py'] — See what the rejected commit did to this test file
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate with the restored test
+- run: ['git', 'show', '592a97f', '--stat'] — Check the whole change set of the rejected commit
+- run: ['git', 'show', '592a97f', '--', 'tests'] — Look for any other removed or altered test
+- run: ['git', 'diff', 'HEAD~1', '--', 'tests'] — Confirm no existing test line was removed by the task's change set
+- run: ['git', 'checkout', 'HEAD~1', '--', 'tests/test_screen.py'] — Restore the pre-existing test file unchanged so no test is removed or altered
+- edit_file: tests/test_screen.py — Restore the existing test's own text so the test is neither removed nor altered
+- run: ['git', 'diff', 'HEAD~1', '--', 'tests/test_screen.py'] — Confirm the existing test file is now identical to its pre-task state
+- run: ['git', 'status', '--short'] — See what remains modified in the working tree
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository gate with the original test restored unchanged
+- run: ['git', 'diff', 'HEAD~1', '--', 'README.md'] — Check the documentation part of the change set for volatile detail
+- run: ['git', 'diff', 'HEAD', '--stat'] — Final check of what this retry changes over the rejected commit
