@@ -82,6 +82,15 @@ class ConfigStoreTest(unittest.TestCase):
         after = (self.control / "forgel.toml").read_text(encoding="utf-8")
         self.assertEqual(before, after)
 
+    def test_e2e_flag_can_be_turned_off(self) -> None:
+        value = config_store.set_project_value(
+            self.control, "e2e.enabled", "false"
+        )
+        self.assertFalse(value)
+        config = load_project_config(self.control)
+        assert config is not None
+        self.assertFalse(config.e2e.enabled)
+
     def test_unknown_key_is_rejected(self) -> None:
         with self.assertRaises(ConfigError):
             config_store.parse_project_value("qa.nope", "1")

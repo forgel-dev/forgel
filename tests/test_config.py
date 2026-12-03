@@ -6,6 +6,7 @@ from pathlib import Path
 
 from forgel.project_config import (
     ConfigError,
+    e2e_enabled,
     load_project_config,
     render_project_config,
 )
@@ -40,6 +41,30 @@ class ProjectConfigTest(unittest.TestCase):
             self.assertTrue(config.refactoring.enabled)
             self.assertEqual(config.refactoring.budget_percent, 10)
             self.assertEqual(config.models.context_window, 1_000_000)
+            self.assertTrue(config.e2e.enabled)
+
+    def test_e2e_is_enabled_by_default_and_can_be_disabled(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "forgel.toml").write_text(
+                render_project_config("demo"), encoding="utf-8"
+            )
+            self.assertTrue(e2e_enabled(Path(tmp)))
+            (Path(tmp) / "forgel.toml").write_text(
+                render_project_config("demo", e2e_enabled=False),
+                encoding="utf-8",
+            )
+            config = load_project_config(Path(tmp))
+            assert config is not None
+            self.assertFalse(config.e2e.enabled)
+            self.assertFalse(e2e_enabled(Path(tmp)))
+
+    def test_e2e_flag_rejects_a_non_boolean(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "forgel.toml").write_text(
+                '[e2e]\nenabled = "no"\n', encoding="utf-8"
+            )
+            with self.assertRaises(ConfigError):
+                load_project_config(Path(tmp))
 
     def test_context_window_is_configurable(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

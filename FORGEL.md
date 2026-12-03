@@ -102,10 +102,30 @@ the release policy changes.
   durations, local environment. A divergence is fixed by removing the detail,
   not by changing code or tuning a limit.
 - **A requirements document is stricter (D-110):** a task specification or a
-  change request states functional requirements only, with no technical detail
+  product request states functional requirements only, with no technical detail
   at all — no interface, contract, endpoint, request/response format, schema,
   command, file, identifier or runtime step. The stable-interface permission
   above applies to user documentation, never to a requirements document.
+- **End-to-end verification is the real user experience (D-112):** the real
+  UI on the full product stack — a real browser, emulator/simulator or real
+  device, the real desktop application with its full UI, or a real
+  interactive console session. User behavior is never replaced by a stub,
+  fake screen, recorded transcript, simulated input or a bypass of the
+  product's UI. Stubs are allowed only for genuinely external calls; a
+  database, cache, broker or other production service and an integral part
+  from a sibling repository are not external and run locally in the e2e
+  stack. If the product has several independent user surfaces, each is
+  verified separately with its own services, real UI path and way of
+  exercising the behavior; one surface's check never stands in for another.
+  Only a product with no UI at all may omit user-behavior e2e, and it still
+  needs a real run with real input and a checked result. A missing capability
+  blocks the work; a skipped e2e is never a pass, and only an explicit owner
+  decision to change the product scope may remove the requirement. The
+  project setting `e2e.enabled` is on by default and is turned off only by an
+  explicit owner command or an explicit owner decision in chat; when off, the
+  e2e step is skipped and the process works without it. The rules are in
+  `AGENTS.md` **End-to-End Verification Rules** and in
+  `src/forgel/runtime_model.py`.
 - All committed project artifacts are English; local working notes outside
   the repository may be Russian.
 

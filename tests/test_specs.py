@@ -12,6 +12,8 @@ from forgel.model import ScriptedModelClient
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
 from forgel.specs import (
+    RELEASE_REVIEW_PROMPT,
+    SPEC_SYSTEM_PROMPT,
     _normalize_spec,
     SpecError,
     documentation_problems,
@@ -41,6 +43,18 @@ VALID = {
     "revision_history": ["1.0.0 — initial"],
     "external_dependencies": [],
 }
+
+
+class EndToEndPromptTest(unittest.TestCase):
+    def test_the_writer_and_gate_define_real_e2e(self) -> None:
+        for prompt in (SPEC_SYSTEM_PROMPT, RELEASE_REVIEW_PROMPT):
+            self.assertIn("real browser", prompt)
+            self.assertIn("emulator, simulator or real", prompt)
+            self.assertIn("a fake", prompt)
+            self.assertIn("transcript", prompt)
+            self.assertIn("genuinely external calls", prompt)
+            self.assertIn("database", prompt)
+            self.assertIn("cache", prompt)
 
 
 class ImplementationDetailTest(unittest.TestCase):

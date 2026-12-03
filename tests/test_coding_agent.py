@@ -12,7 +12,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from forgel.adopt import add_repository, adopt_repository
-from forgel.agent import ProjectAgent
 from forgel.artifacts import write_text
 from forgel.coding_agent import (
     SYSTEM_PROMPT,
@@ -29,6 +28,7 @@ from forgel.daemon import run_daemon
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.model import ModelReply, ScriptedModelClient, ToolCall
+from forgel.planner import plan_project
 from forgel.project_config import render_project_config
 from forgel.repo_tools import read_text_page
 from forgel.runtime_model import process_model
@@ -167,6 +167,12 @@ class CodingAgentTest(unittest.TestCase):
         for command in denied:
             with self.assertRaises(AgentError):
                 agent._command(command, self.repo)
+
+    def test_the_coder_prompt_requires_real_e2e(self) -> None:
+        self.assertIn("real UI", SYSTEM_PROMPT)
+        self.assertIn("real local services and databases", SYSTEM_PROMPT)
+        self.assertIn("fake screen", SYSTEM_PROMPT)
+        self.assertIn("recorded transcript", SYSTEM_PROMPT)
 
     def test_a_reply_may_carry_several_actions(self) -> None:
         self.assertIn("one or more JSON action objects", SYSTEM_PROMPT)
@@ -1446,27 +1452,46 @@ class CodingAgentTest(unittest.TestCase):
         self.assertIn("Investigate the failing command", state)
 
     def test_free_text_queues_a_task_the_daemon_runs(self) -> None:
-        request = {
-            "kind": "change_request",
-            "reply": "I will add a feature module.",
-            "title": "Add a feature module",
-            "summary": "Add feature.py.",
-            "requirements": ["Create feature.py"],
-            "acceptance": ["feature.py exists"],
-            "constraints": ["standard library only"],
-            "repo_id": "main",
-            "test_command": [],
-        }
-        intake = ProjectAgent(
+        planning = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "notes": "One step.",
+                        "tasks": [
+                            {
+                                "title": "Add a feature module",
+                                "summary": "Add a feature module.",
+                                "repo_id": "main",
+                            }
+                        ],
+                    }
+                ),
+                json.dumps(
+                    {
+                        "problem": "No feature module",
+                        "outcome": "A feature module is available.",
+                        "scope": ["the feature module"],
+                        "non_goals": [],
+                        "requirements": ["A feature module exists"],
+                        "acceptance": ["The feature module can be imported"],
+                        "constraints": ["standard library only"],
+                        "assumptions": [],
+                        "risks": [],
+                    }
+                ),
+                json.dumps({"sufficient": True, "findings": []}),
+            ]
+        )
+        result = plan_project(
             self.settings,
             self.ledger,
-            ScriptedModelClient([json.dumps(request)]),
+            self.project,
+            "Please add a feature module",
+            client=planning,
+            log=lambda _m: None,
         )
-        result = intake.handle(
-            self.project, "Please add a feature module", "@tester"
-        )
-        self.assertIsNotNone(result.task_id)
-        assert result.task_id is not None
+        self.assertEqual(len(result.tasks), 1)
+        task_id = str(result.tasks[0]["task_id"])
 
         coding = ScriptedModelClient(
             [
@@ -1490,7 +1515,7 @@ class CodingAgentTest(unittest.TestCase):
             log=lambda _m: None,
             client=coding,
         )
-        stored = get_task(self.layout, result.task_id)
+        stored = get_task(self.layout, task_id)
         assert stored is not None
         self.assertEqual(stored["status"], "done")
         self.assertTrue((self.repo / "feature.py").exists())

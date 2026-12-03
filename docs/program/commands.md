@@ -18,10 +18,10 @@ Flat top level:
 | field | meaning |
 |---|---|
 | `ok` | success flag |
-| `kind` | `answer`, `change_request`, `action`, `plan`, `status`, `tasks`, `task`, `projects`, `session`, `use`, `history`, `control`, `daemon`, `version` |
+| `kind` | `answer`, `action`, `plan`, `status`, `tasks`, `task`, `projects`, `session`, `use`, `history`, `control`, `daemon`, `version` |
 | `text` | the reply text a human would see |
 | `error` | empty on success, a description otherwise |
-| payload | one of `task` (+ `task_id`), `tasks`, `plan`, `project`, `projects`, `history`, `paused`, `cycles`, `version` |
+| payload | one of `actions` (with `request` for a plan), `task` (+ `task_id`), `tasks`, `plan`, `project`, `projects`, `history`, `paused`, `cycles`, `version` |
 
 A failed call exits non-zero and still writes one JSON object with
 `"ok": false` and the reason in `error`; the same reason goes to stderr. The
@@ -43,6 +43,7 @@ forgel status <project> --json
 forgel task accept|reject|retry|cancel|add --project <id> [--task <id>] [--json]
 forgel plan <project> --goal "..." [--dry-run] [--json]
 forgel plan <project> --status --json
+forgel e2e <project> on|off
 forgel daemon [--once|--loop] [--interval S] [--max-cycles N] --json
 forgel pause [--json]
 forgel resume [--json]
@@ -54,8 +55,14 @@ model access, so a caller can read it before anything is set up.
 
 `say` is the single free-text entry point. It calls the same `CommandRouter`
 as the console and Telegram and reports what the message became: an answer, a
-queued `change_request` task, a `plan` or a control `action`. The CLI never
-reimplements routing.
+`plan` (with the `plan` action the planner ran), or a control `action`. Every
+product request is a plan; the planner decides whether it takes one task or
+several. The CLI never reimplements routing.
+
+`forgel e2e <project> on|off` sets the project's real end-to-end verification.
+It is on by default for every project. Only an explicit owner command or an
+explicit owner decision in chat turns it off; when it is off, the e2e step is
+skipped and the process works without it.
 
 ## Live session
 

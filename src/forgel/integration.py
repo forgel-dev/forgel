@@ -1,22 +1,20 @@
-"""Whether a project needs a program e2e and whether the contract provides one.
+"""Whether a project needs a real program e2e and whether the contract has one.
 
-The program e2e tests the whole construction, not one repository. It is
-required when repositories interact (a ``depends_on`` edge), when the project
-has a frontend/acceptance repository, or when the environment mounts sibling
-repositories. These are hard requirements: the planner and QA refuse to work
-around them.
+The program e2e tests the whole construction and the real user experience, not
+one repository. It is required when repositories interact (a ``depends_on``
+edge), when the project has a UI repository — frontend, mobile, desktop or an
+acceptance/e2e surface — or when the environment mounts sibling repositories.
+These are hard requirements: the planner and QA never defer them.
 
-A mobile repository is different. A simulator or emulator is expensive,
-platform-bound and often absent on one of the machines the project runs on.
-Its e2e is expected, but a missing or unavailable simulator is a deferred
-requirement: the planner records a warning instead of blocking, and QA records
-the e2e step as ``skipped`` with instructions. The e2e can be added later once
-the dependency is installed.
+A mobile product needs a real emulator, simulator or device, just as a web
+product needs a real browser and an interactive console product needs a real
+session. A missing capability fails the task and names what to provide; it is
+never recorded as a skipped pass. Only an explicit owner decision to change
+the product scope can remove the requirement.
 
-A database or a cache that the project's unit-test framework already handles
-is not a reason for a program e2e. External tools without a standard test
-harness (a browser, a live service, a broker) belong in a real-interface
-command check; a mobile simulator is the one heavy exception handled here.
+A database, cache, broker or other service used in the production version is
+part of the local end-to-end stack, not an external dependency. Only a
+genuinely external call may be stubbed.
 """
 
 from __future__ import annotations
@@ -26,8 +24,18 @@ from typing import Any, Mapping, Sequence
 from .environment import Environment
 from .layout import ProjectLayout
 from .program_manifest import entries
+from .project_config import e2e_enabled
 
-FRONTEND_ROLES = {"frontend", "acceptance", "e2e"}
+UI_ROLES = {
+    "frontend",
+    "acceptance",
+    "e2e",
+    "mobile",
+    "ios",
+    "android",
+    "desktop",
+    "ui",
+}
 MOBILE_ROLES = {"mobile", "ios", "android"}
 
 
@@ -35,7 +43,6 @@ def _repo_reasons(
     repos: Sequence[Mapping[str, Any]],
 ) -> tuple[list[str], list[str]]:
     hard: list[str] = []
-    deferred: list[str] = []
     edges = [
         (str(repo.get("id")), str(parent))
         for repo in repos
@@ -47,18 +54,18 @@ def _repo_reasons(
             + ", ".join(f"{child}->{parent}" for child, parent in edges)
         )
     roles = {str(repo.get("role") or "") for repo in repos}
-    special = sorted(roles & FRONTEND_ROLES)
+    special = sorted(roles & UI_ROLES)
     if special:
         hard.append(
-            "the project has a " + "/".join(special) + " repository"
+            "the project has a " + "/".join(special) + " UI repository"
         )
     mobile = sorted(roles & MOBILE_ROLES)
     if mobile:
-        deferred.append(
-            "the project has a " + "/".join(mobile) + " repository "
-            "(needs a simulator or emulator)"
+        hard.append(
+            "the " + "/".join(mobile) + " product needs a real emulator, "
+            "simulator or device"
         )
-    return hard, deferred
+    return hard, []
 
 
 def integration_reasons(
@@ -68,6 +75,8 @@ def integration_reasons(
 ) -> tuple[list[str], list[str]]:
     """Hard and deferred reasons a program e2e is expected."""
 
+    if not e2e_enabled(layout.control):
+        return [], []
     repos = [*entries(layout), *extra_repos]
     hard, deferred = _repo_reasons(repos)
     if environment is not None and environment.mounts:
@@ -104,9 +113,11 @@ def integration_problem(
     if environment is not None and environment.e2e:
         return ""
     return (
-        f"the project needs a program e2e ({'; '.join(hard)}); declare "
-        "e2e commands in environment.yaml and provide the image, services "
-        "and tools they need"
+        f"the project needs a real program e2e ({'; '.join(hard)}); declare "
+        "e2e commands in environment.yaml and provide the image, services, "
+        "real UI (browser, emulator, simulator, device or interactive "
+        "session) and tools they need. The runtime never defers this check "
+        "or records it as a skipped pass"
     )
 
 
@@ -115,18 +126,6 @@ def integration_warning(
     environment: Environment | None,
     extra_repos: Sequence[Mapping[str, Any]] = (),
 ) -> str:
-    """The deferred mobile e2e note, or ``""``."""
+    """No deferral is allowed; kept for callers that expect the hook."""
 
-    _hard, deferred = integration_reasons(
-        layout, environment, extra_repos
-    )
-    if not deferred:
-        return ""
-    if environment is not None and environment.e2e:
-        return ""
-    return (
-        "the project has a mobile repository, so a program e2e with a "
-        f"simulator or emulator is expected ({'; '.join(deferred)}). It is "
-        "deferred until that environment is available; add the e2e step "
-        "later after installing the simulator or emulator"
-    )
+    return ""

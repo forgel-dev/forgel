@@ -149,7 +149,7 @@ class _Base(unittest.TestCase):
 class ProposalTest(_Base):
     # ------------------------------------------------ the proposal itself
 
-    def test_a_change_request_shows_the_change_before_any_file_changes(self) -> None:
+    def test_a_product_request_shows_the_change_before_any_file_changes(self) -> None:
         session = self._open(
             ScriptedModelClient([_greeting_proposal("Adds a greeting module.")])
         )
@@ -664,9 +664,9 @@ class ProposalTest(_Base):
 
 
 class ScriptedCommandTest(_Base):
-    def _say(self, response: str, text: str) -> dict[str, Any]:
+    def _say(self, responses: list[str], text: str) -> dict[str, Any]:
         (self.home / "model-script.json").write_text(
-            json.dumps({"responses": [response]}), encoding="utf-8"
+            json.dumps({"responses": responses}), encoding="utf-8"
         )
         out = io.StringIO()
         environment = {
@@ -692,26 +692,56 @@ class ScriptedCommandTest(_Base):
         return json.loads(out.getvalue().strip().splitlines()[-1])
 
     def test_a_scripted_command_keeps_its_previous_outcome(self) -> None:
-        data = self._say(
-            json.dumps(
+        agent = {
+            "kind": "action",
+            "reply": "Planning.",
+            "action": "plan",
+            "action_args": {
+                "goal": "Add a health endpoint",
+                "requirements": ["Expose a health endpoint"],
+                "acceptance": ["The endpoint answers"],
+            },
+        }
+        plan = {
+            "notes": "One step.",
+            "tasks": [
                 {
-                    "kind": "change_request",
-                    "reply": "Recorded.",
                     "title": "Add a health endpoint",
-                    "requirements": ["Expose a health endpoint"],
-                    "acceptance": ["The endpoint answers"],
+                    "summary": "Expose a health endpoint",
                     "repo_id": "main",
                 }
-            ),
+            ],
+        }
+        spec = {
+            "problem": "No health endpoint",
+            "outcome": "The endpoint answers",
+            "scope": ["the health endpoint"],
+            "non_goals": [],
+            "requirements": ["Expose a health endpoint"],
+            "acceptance": ["The endpoint answers"],
+            "constraints": [],
+            "assumptions": [],
+            "risks": [],
+        }
+        critic = {"sufficient": True, "findings": []}
+        data = self._say(
+            [
+                json.dumps(agent),
+                json.dumps(plan),
+                json.dumps(spec),
+                json.dumps(critic),
+                json.dumps({"kind": "answer", "reply": "Planned."}),
+            ],
             "add a health endpoint",
         )
         self.assertTrue(data["ok"], data)
-        self.assertEqual(data["kind"], "change_request")
+        self.assertEqual(data["kind"], "plan")
+        self.assertEqual(data["actions"][0]["action"], "plan")
         self.assertEqual(len(list_tasks(self.layout)), 1)
         self.assertNotIn("proposal", data)
 
     def test_a_scripted_command_writes_nothing_for_a_proposed_change(self) -> None:
-        data = self._say(_greeting_proposal(), "add a greeting module")
+        data = self._say([_greeting_proposal()], "add a greeting module")
         self.assertTrue(data["ok"], data)
         self.assertEqual(data["kind"], "answer")
         self.assertFalse(self._exists("app/greeting.py"))

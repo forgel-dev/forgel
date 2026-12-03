@@ -42,6 +42,34 @@ class RuntimeModelTest(unittest.TestCase):
         self.assertIn("without its audit is not published", text)
         self.assertNotIn("Current releases:", text)
 
+    def test_every_role_receives_the_e2e_rules(self) -> None:
+        for role in ROLES:
+            text = process_model(
+                self.layout, {"id": "demo"}, role=role
+            )
+            self.assertIn(
+                "End-to-end verification rules", text, role
+            )
+            self.assertIn(
+                "never replaced by a stub", text, role
+            )
+            self.assertIn(
+                "skipped end-to-end check is never a pass",
+                text,
+                role,
+            )
+            self.assertIn(
+                "several independent user surfaces", text, role
+            )
+
+    def test_the_e2e_flag_is_rendered_in_the_map(self) -> None:
+        (self.layout.control / "forgel.toml").write_text(
+            "[e2e]\nenabled = false\n", encoding="utf-8"
+        )
+        text = process_model(self.layout, {"id": "demo"})
+        self.assertIn("End-to-end verification: disabled", text)
+        self.assertIn("do not require, plan or add e2e", text)
+
     def test_the_map_lists_the_current_releases(self) -> None:
         write_json(
             self.layout.artifact(

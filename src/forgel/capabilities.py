@@ -2,8 +2,10 @@
 
 A simulator, emulator or Docker daemon is expensive, platform-bound and often
 absent on one of the machines a project runs on. The QA runner probes these
-tools before an e2e command; when one is missing, the e2e step is recorded as
-``skipped`` with an explanation and instructions instead of blocking the task.
+tools before an e2e command. A missing tool fails the real end-to-end check:
+the runtime never records a skipped user-behavior e2e as a pass, because that
+would accept an untested user experience as a risk. The failure names what the
+owner or the environment must provide.
 
 A browser is deliberately not probed: it is installable almost everywhere and
 a missing browser is reported by the e2e command itself.
@@ -220,8 +222,10 @@ def unavailable(
 
 def message(capabilities: Sequence[Capability]) -> str:
     lines = [
-        f"e2e skipped: {item.name} is not available ({item.detail}). "
-        f"To enable it: {item.how_to}."
+        f"the real e2e cannot run: {item.name} is not available "
+        f"({item.detail}). Provide it: {item.how_to}. The task fails until "
+        "the real user experience is verified or the owner explicitly "
+        "changes the product scope."
         for item in capabilities
     ]
     return "\n".join(lines)

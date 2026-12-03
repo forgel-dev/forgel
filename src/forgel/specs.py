@@ -203,27 +203,44 @@ Rules:
   run, install or test another repository, to commit, push, tag, publish,
   deploy, or to use an artifact that does not exist yet. State the behavior
   that must hold inside the task repository instead.
-- A sibling project repository is not available to the coding agent during
-  the task. It is not an external dependency of this task and must not appear
-  in requirements, acceptance or checks; record only the behavior this task's
-  side of the contract must guarantee.
+- The coding agent changes only this repository. A sibling repository that is
+  an integral part of the product may be mounted and launched by the
+  environment's end-to-end command; the agent does not modify it. It is not
+  an external dependency and never belongs in external_dependencies. Record
+  the behavior this task's side of the contract must guarantee.
 - Product decisions recorded in the project's user-decision log are binding.
   Include the decisions relevant to this task under "user_decisions" with
   their IDs and sources; do not re-open them. If the task contradicts a
   recorded decision, say so in risks.
 - If the intent is ambiguous or cannot achieve the milestone problem, record
   the gap in risks and keep the scope honest; do not invent a solution.
-- If the task depends on an external interface (a tool, a service, a data
-  format, a protocol), record the contract the implementation needs, derived
-  from its authoritative source, and add a command check that exercises the
-  real interface when it is available; a hand-written stub is not proof of
-  the contract. A task that needs a browser, a mobile simulator or emulator,
-  a live third-party service, a message broker, object storage or another
-  tool without a standard test harness must include at least one command
-  check that exercises that real interface; a fake engine, a mock or a stub
-  is not proof. A database or cache that the project's unit-test framework
-  already handles needs the normal test command, not a separate integration
-  environment.
+- If the task depends on a genuinely external interface (an external API or
+  service outside the product), record the contract the implementation needs,
+  derived from its authoritative source. A hand-written stub is not proof of
+  the contract.
+- End-to-end verification is the real user experience on the full product
+  stack. A product with a UI is verified through the real UI: a web product
+  in a real browser, a mobile product on an emulator, simulator or real
+  device, a desktop product as the real application with its full UI, and an
+  interactive console product as a real interactive session.
+- User behavior is never replaced by a stub, a fake screen, a recorded
+  transcript, simulated input or any path that bypasses the product's own
+  UI. Such a test is not end-to-end and never satisfies an acceptance
+  criterion.
+- Stubs are allowed only for genuinely external calls. A database, cache,
+  broker or other service used in the production version is not external, and
+  neither is an integral part of the same product from a sibling repository:
+  they run locally as part of the end-to-end stack. A fake, mock or stub is
+  not proof for them.
+- If the product has several independent user surfaces, each surface is
+  verified separately with the environment configuration that applies to it:
+  its own running services, its own real UI path and its own way of
+  exercising the user behavior. One surface's check never stands in for
+  another.
+- Only a product with no UI at all may omit user-behavior end-to-end
+  verification, and even then the real executable is launched with real
+  inputs and its real result is checked. A missing real end-to-end check is a
+  blocker, never an acceptance criterion.
 - A specification is rewritten only for the concrete defect the planner
   reported; keep unrelated scope stable and never treat a preference, a
   simpler path or a wording change as a defect.
@@ -232,9 +249,12 @@ Rules:
   tests actually call or consume. A reference product the code only imitates
   is behaviour, not an external dependency, and never belongs in this list.
   The standard library or a package already provided by the project
-  environment is not external; use it directly. Give the documentation
-  source when one exists; leave it empty when none is known. Do not invent
-  the interface; the dependency scout investigates it.
+  environment is not external; use it directly. A sibling repository of the
+  same project, a database, cache, broker or other service used in the
+  production version is not external and never belongs in this list; it is
+  part of the local end-to-end stack. Give the documentation source when one
+  exists; leave it empty when none is known. Do not invent the interface; the
+  dependency scout investigates it.
 - Follow the project and repository instructions in the prompt. Repository
   rules are more specific and take precedence on conflict. Write the
   specification in the artifact language they require.
@@ -282,6 +302,18 @@ Check the set as a whole:
    tasks. A single task is only correct for an atomic request: one small
    feature, one fix, one cohesive change. A plan that puts a multi-part
    request into one task is a finding: the planner must decompose it.
+7. End-to-end verification: every product with a UI is verified through the
+   real UI (a real browser, emulator, simulator or real device, the real
+   desktop application with its full UI, or a real interactive console
+   session). Real local services, databases, caches, brokers and integral
+   parts of the product from sibling repositories run in the end-to-end
+   stack; only genuinely external calls may be stubbed. User behavior replaced
+   by a stub, a fake screen, a recorded transcript or simulated input is not
+   end-to-end and is a finding. If the product has several independent user
+   surfaces, each needs its own check with its own services and real UI path;
+   one surface's check never stands in for another. A missing real end-to-end
+   verification, or one accepted as a skip without an explicit owner
+   decision, is a finding.
 
 Open questions and external dependencies: check both lists in every task.
 - An open_question is valid only for a product decision the owner alone can
@@ -734,7 +766,7 @@ def write_task_spec(
         ModelMessage("system", SPEC_SYSTEM_PROMPT),
         ModelMessage(
             "user",
-            "Milestone goal:\n"
+            "Product request:\n"
             f"{goal}\n\nPlan notes:\n{notes or '—'}\n\n"
             + (
                 f"Real conversation history:\n{conversation}\n\n"
@@ -1071,7 +1103,7 @@ def review_release(
     """Judge the complete set of task specifications before coding."""
 
     items = [
-        Item("goal", "the milestone goal", goal or "—"),
+        Item("goal", "the product request", goal or "—"),
         Item("notes", "the plan notes", notes or "—"),
     ]
     decisions_path = layout.artifact("docs/program/decisions.md")
@@ -1137,7 +1169,7 @@ def review_release(
         ModelMessage("system", RELEASE_REVIEW_PROMPT),
         ModelMessage(
             "user",
-            f"Milestone goal:\n{goal or '—'}\n\n"
+            f"Product request:\n{goal or '—'}\n\n"
             f"Plan notes:\n{notes or '—'}\n\n"
             "Runtime process and requirement rules:\n"
             f"{process_model(layout, {}, role='release requirements gate')}\n\n"

@@ -17,7 +17,11 @@ from forgel.control import is_paused
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.model import ScriptedModelClient
-from forgel.project_config import render_project_config
+from forgel.planner import PlanningError
+from forgel.project_config import (
+    load_project_config,
+    render_project_config,
+)
 from forgel.projects import create_project
 from forgel.secrets import get_secret, set_secret
 from forgel.tasks import create_task, get_task, update_task
@@ -335,7 +339,10 @@ class SelectionAndAgentTest(unittest.TestCase):
                         "reply": "",
                         "actions": [
                             {"action": "pause"},
-                            {"action": "plan", "action_args": {}},
+                            {
+                                "action": "plan",
+                                "action_args": {"goal": "Bring it to M1"},
+                            },
                             {"action": "resume"},
                         ],
                     }
@@ -344,7 +351,13 @@ class SelectionAndAgentTest(unittest.TestCase):
         )
         project = self._project("Alpha", "Alpha brief marker.")
         self.ledger.set_session(7, project)
-        reply = router.handle(7, "pause then plan", "@tester")
+        with patch(
+            "forgel.chat.plan_project",
+            side_effect=PlanningError(
+                "Tell me the milestone goal."
+            ),
+        ):
+            reply = router.handle(7, "pause then plan", "@tester")
         self.assertIn("error: Tell me the milestone goal.", reply.text)
         self.assertLess(
             reply.text.index("error: Tell me the milestone goal."),
@@ -473,6 +486,32 @@ class SelectionAndAgentTest(unittest.TestCase):
         self.assertEqual(
             plan.call_args.args[3], "Bring it to M1"
         )
+
+    def test_the_owner_can_disable_e2e_in_chat(self) -> None:
+        response = {
+            "kind": "action",
+            "reply": "Disabled.",
+            "action": "e2e",
+            "action_args": {"enabled": False},
+        }
+        router = self._router(
+            [
+                json.dumps(response),
+                json.dumps(
+                    {"kind": "answer", "reply": "E2E is disabled."}
+                ),
+            ]
+        )
+        project = self._project("E2E", "A brief.")
+        self.ledger.set_session(7, project)
+        reply = router.handle(7, "disable e2e", "@tester")
+        self.assertIn("disabled", reply.text.lower())
+        layout = ProjectLayout.detect(
+            self.ledger.get_project(project)["workspace"]
+        )
+        config = load_project_config(layout.control)
+        assert config is not None
+        self.assertFalse(config.e2e.enabled)
 
     def test_plain_language_plan_action(self) -> None:
         response = {

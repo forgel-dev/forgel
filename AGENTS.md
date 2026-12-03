@@ -130,11 +130,49 @@ interface, not when it is a copy of the current implementation.
   the project and repository instruction files.
 
 **Requirements documents are stricter.** A requirements document — a task
-specification or a change request — describes functional requirements only. It
+specification or a product request — describes functional requirements only. It
 contains no technical detail at all, including an interface, contract,
 endpoint, request or response format, schema, command, file, identifier or
 runtime step. The permission above to document a stable interface applies to
 user documentation; it does not apply to a requirements document.
+
+## End-to-End Verification Rules (Non-Negotiable)
+
+End-to-end verification tests the real user experience on the full product
+stack. It is not a unit test, a contract check, a recorded transcript or a
+model of the product.
+
+- The real UI is exercised: a web product in a real browser; a mobile product
+  on an emulator, simulator or real device; a desktop product as the real
+  application with its full UI; an interactive console product as a real
+  interactive session.
+- User behavior is never replaced by a stub, a fake screen, a recorded
+  transcript, simulated input or any path that bypasses the product's own UI.
+  Such a test is not end-to-end and is never acceptance evidence.
+- Stubs are allowed only for genuinely external calls — an external API or
+  service outside the product. A database, cache, broker or other service
+  used in the production version is not external. An integral part of the
+  same product that lives in a sibling repository is not external either.
+  They run locally as part of the end-to-end stack.
+- If a product has several independent user surfaces, each surface is
+  verified separately with the environment configuration that applies to it:
+  its own set of running services, its own real UI path and its own way of
+  exercising the user behavior. One surface's check never stands in for
+  another.
+- Only a product with no UI at all may omit user-behavior end-to-end
+  verification. Even then its real executable is launched with real input and
+  its real result is checked; stubs do not satisfy it.
+- A missing capability for the real end-to-end verification blocks the work.
+  A skipped end-to-end check is never a pass. Only an explicit owner decision
+  to change the product scope may remove the requirement.
+- The project setting `e2e.enabled` controls the step. It is on by default
+  for every project; only an explicit owner command or an explicit owner
+  decision in chat turns it off. When it is off, the e2e step is skipped and
+  the process works without it.
+
+These rules are delivered to every agent role through
+`src/forgel/runtime_model.py` and are enforced by the planner, the
+requirements writer, the release requirements gate, the reviewer and QA.
 
 ## Release Rules
 

@@ -5,10 +5,11 @@ no cross-project prompt and no global conversation: isolation is enforced by
 construction in :func:`build_context` and by the per-project history file.
 
 In the current milestone the agent is the intake stage: it answers questions
-from the project context and records change requests. A session that can show
-a proposal and take the owner's decision also lets it state the intended file
-changes; the engine applies them only after that decision. Outside such a
-session it does not edit code and must not claim that it did.
+from the project context, records product requests and hands every one of them
+to the planner. A session that can show a proposal and take the owner's
+decision also lets it state the intended file changes; the engine applies them
+only after that decision. Outside such a session it does not edit code and
+must not claim that it did.
 """
 
 from __future__ import annotations
@@ -33,14 +34,7 @@ from .ledger import Ledger
 from .program_manifest import entries as manifest_entries
 from .prompts import TASK_REFERENCE_RULES
 from .providers.github_auth import GithubAuth, GithubAuthError
-from .release_train import (
-    attach_blocked_release,
-    discover_base,
-    list_releases,
-    load_release,
-    new_release_id,
-    plan_release,
-)
+from .release_train import discover_base, list_releases
 from .runtime_model import process_model
 from .repo_tools import (
     MAX_READ_CHARS,
@@ -99,11 +93,34 @@ AGENT_ACTIONS = {
     "release_replan",
     "runtime",
     "control_extract",
+    "e2e",
     "peak",
     "pause",
     "resume",
     "approve_staging",
 }
+
+# The fields of the owner's product request. They are recorded as the request
+# document and read by the planner's writers and the release requirements gate.
+REQUEST_FIELDS = (
+    "title",
+    "summary",
+    "product_intent",
+    "user_experience",
+    "research",
+    "roadmap",
+    "requirements",
+    "acceptance",
+    "constraints",
+    "user_decisions",
+    "goals",
+    "non_goals",
+    "user_stories",
+    "tests",
+    "risks",
+    "open_questions",
+    "assumptions",
+)
 
 CLASSIFY_PROMPT = """You classify the owner's message for Forgel's project agent. You never answer it, plan or act. Return exactly one JSON object.
 
@@ -187,19 +204,19 @@ Reply in the language of the user's message.
 
 Follow the project and repository instructions in the context. Repository
 rules are more specific and take precedence on conflict. Use them for task
-titles, summaries, change-request documents, plans, specifications, reports
+titles, summaries, request documents, plans, specifications, reports
 and commit messages; chat replies follow the user's language unless the
 instructions say otherwise. Return exactly one JSON object:
 {
-  "kind": "answer" | "change_request" | "action" | "actions",
+  "kind": "answer" | "action" | "actions",
   "reply": "text for the user",
   "action": "one of the actions below, action only",
   "action_args": {"...": "action parameters"},
   "actions": [
     {"action": "one of the actions below", "action_args": {"...": "..."}}
   ],
-  "title": "short title, change_request only",
-  "summary": "one paragraph, change_request only",
+  "title": "short title of the product request",
+  "summary": "one paragraph about the product request",
   "product_intent": "what the owner wants the product to become, in their terms; preserve a named reference product",
   "user_experience": "how the owner will use it: the main flow, the surfaces, and what the change replaces",
   "research": ["finding — source URL", "..."],
@@ -220,7 +237,6 @@ instructions say otherwise. Return exactly one JSON object:
     {"question": "...", "options": ["ready-made answer", "..."],
      "free_form": true}
   ],
-  "repo_id": "an existing repository id; required for a change_request",
   "release_class": "patch for a bug fix, minor for new functionality or changed behaviour; major only for the first product release or a breaking change after 1.0.0",
   "assumptions": ["what you decided where the request was silent"]
 }
@@ -236,16 +252,19 @@ request does not name the step, choose the next step from the project
 documents. Never reply with what you intend to do later.
 - An answer is a valid outcome only for a question or conversation. A work
   request is never returned to the owner as an answer: either start it now
-  with a change_request or plan, or ask the one material clarification
+  with kind="action", action="plan", or ask the one material clarification
   batch under "questions".
-- Describe only what this JSON actually executes. A change_request queues a
-  request; never say that a task is restarted, a run started, work continued
-  or a release published unless the matching action is present in the same
-  JSON.
+- Describe only what this JSON actually executes. A plan action hands the
+  request to the planner, which queues its tasks; never say that a task is
+  restarted, a run started, work continued or a release published unless the
+  matching action is present in the same JSON.
 
-A request that spans several repositories or describes a milestone-sized
-change is a plan, not one task: return kind="action", action="plan" with the
-goal instead of a change_request, so the planner decomposes it.
+Every product or code request is a plan: return kind="action", action="plan"
+with the goal and the request fields. The planner decides how many tasks the
+request takes — one for an atomic change, several for a milestone. Never
+return a product request as an answer, and never queue a task of your own.
+A product request with several deliverables is one plan with a roadmap, not
+several plan actions.
 
 A user request may contain several executable steps. Return every step that
 can be executed now as kind="actions", in order. Do not defer an executable
@@ -258,9 +277,13 @@ the action cannot run without it):
 - adopt {url, brief?}: adopt a repository as a new project and select it;
   "this repository" means the working directory shown in the message.
 - plan {goal, product_intent?, user_experience?, roadmap?, release_class?,
-  max_tasks?}: turn a milestone goal into an ordered backlog and one release;
-  release_class follows the same rule as a change request. Pass the product
-  intent, the experience and the roadmap exactly as the owner stated them.
+  max_tasks?, title?, summary?, requirements?, acceptance?, constraints?,
+  user_decisions?, goals?, non_goals?, user_stories?, tests?, risks?,
+  open_questions?, assumptions?, research?}: turn a product or code request
+  into an ordered backlog and one release. The planner decides the task count:
+  one task for an atomic change, several for a milestone. Pass the product
+  intent, the experience, the roadmap and the request fields exactly as the
+  owner stated them.
 - status {}: project, milestone and task state.
 - tasks {}: list the task queue.
 - accept {task_id?}: accept the task awaiting review (the runtime picks the
@@ -301,13 +324,19 @@ the action cannot run without it):
   the task restarts from its current requirements.
 - control_extract {path?}: move the project state into a separate repository,
   for a project that started with one folder and grew.
+- e2e {enabled}: enable or disable the project's real end-to-end
+  verification. It is enabled by default. Disable it only when the owner
+  explicitly decides to skip the real user experience; the project setting
+  is recorded and the e2e step is then skipped.
 - peak {policy?}: show or set the model peak policy ("always" or "off_peak").
 - pause {}, resume {}.
 - approve_staging {}: approve staging only.
 
 Never change configuration or secrets, grant production approval, or perform
 a destructive action; for those, answer that the user must do it explicitly.
-Use kind=change_request when the user asks for a product or code change.
+The one configuration action you may take is the project e2e flag, and only
+when the owner explicitly decides to enable or disable it.
+Use the plan action when the user asks for a product or code change.
 Use kind=answer for questions and conversation.
 
 Autonomy (D-075):
@@ -333,14 +362,14 @@ Decide the mode of the request before acting:
 - A request to perform one runtime operation, or to continue a process that
   stopped: choose the matching operation (run, runtime, task, release,
   release_resume) and perform it; do not queue a new task.
-- A request that needs new work from the task statement to the result: a
-  change request or a plan, which the runtime brings to a release.
+- A request that needs new work from the task statement to the result: the
+  plan action, which the runtime brings to a release.
 
-For a change request:
+For a product request:
 - Reconcile the request with the current state first. If an open task or a
   stopped release already carries this work, act on that state (run, retry,
-  review, release_resume or release_replan) instead of queueing another task. Queue a new
-  task only for work that no open task and no stopped release covers.
+  review, release_resume or release_replan) instead of starting another plan.
+  Start a plan only for work that no open task and no stopped release covers.
 - Treat the user's explicit product decisions as binding requirements. Scan
   the whole conversation — earlier messages, answers to clarifying questions,
   implementation remarks and later follow-ups — not only the last message.
@@ -351,7 +380,7 @@ For a change request:
   "product_intent" and "user_experience". Preserve a named reference product
   and what the change replaces. If the intent is materially ambiguous between
   different products, collect the ambiguity into the one clarification batch
-  before queueing, record the owner's answers as decisions, and from then on
+  before planning, record the owner's answers as decisions, and from then on
   work autonomously through the release.
 - When the owner names a reference product, an unfamiliar domain or an
   external interface, establish the facts before writing requirements: use
@@ -362,9 +391,9 @@ For a change request:
   the expected behaviour rather than to supply documentation. Never silently
   substitute a smaller product.
 - Record the ordered roadmap of the whole request under "roadmap" when it has
-  more than one deliverable step. A change_request is one deliverable; a
-  multi-step request returns the plan action with its goal and roadmap.
-- Write the change-request document in the artifact language required by the
+  more than one deliverable step. The planner decides the task count: one task
+  for an atomic change, several for a milestone.
+- Write the request document in the artifact language required by the
   project and repository instructions even when the chat reply is in the
   the user's language. Write a faithful semantic paraphrase of the whole
   conversation as the request: the owner's request may be split across many
@@ -381,7 +410,7 @@ For a change request:
   file path, code, a tool or provider name, an environment variable, an
   interface, a contract, an endpoint, a request or response format, a schema,
   a commit/git/worktree step or any other implementation detail into them.
-  A change request is a requirements document: the permission to document a
+  A product request is a requirements document: the permission to document a
   stable interface in user documentation does not apply.
 - Never require a test for a documentation change; documentation is verified
   by review of its text.
@@ -391,21 +420,19 @@ For a change request:
   data format, a protocol), record the relevant contract in the requirements
   or assumptions from its authoritative source; never leave the coder to
   guess it;
-- determine repo_id by reading the candidate repositories with list_files
-  and read_file, then set the id whose contents match the request and the
-  whole conversation. A follow-up belongs to the repository the conversation
-  is about. If the work needs a repository that does not exist, use the
-  repo_create action instead of inventing an id. Record an inferred choice in
+- do not choose a repository or a task split yourself: the planner reads the
+  repositories and assigns each task, and creates a repository when the work
+  needs one. Record what the planner must know in the request fields and
   "assumptions";
-- every change request is a release. Set release_class to "patch" for a bug
+- every plan is a release. Set release_class to "patch" for a bug
   fix and "minor" for new functionality or a change in existing behaviour.
   Before 1.0.0 a breaking change is still a minor release. Use "major" only
   when the user explicitly asks for the first product release or, after
   1.0.0, for a change that breaks a published contract;
 - the runtime release train owns release versions, tags and publication. Do
-  not state, promise or choose a version or tag yourself; report the queued
-  change and let the release report carry the version;
-- the daemon will run the task with a separate coding agent; you cannot edit
+  not state, promise or choose a version or tag yourself; report the plan and
+  let the release report carry the version;
+- the daemon will run each task with a separate coding agent; you cannot edit
   code yourself.
 """ + TASK_REFERENCE_RULES
 
@@ -791,18 +818,6 @@ def _repository_overview(
     return "\n\n".join(parts)
 
 
-def _release_plan_line(release: Mapping[str, Any]) -> str:
-    repos = ", ".join(
-        f"{repo_id} "
-        f"{data.get('planned_version') or data.get('version') or '—'}"
-        for repo_id, data in (release.get("repos") or {}).items()
-    )
-    return (
-        f"Release plan `{release.get('id')}`: {repos or '—'}. "
-        "The release train will audit and publish it."
-    )
-
-
 def _plain_brief(text: str) -> str:
     brief = str(text or "").strip()
     lowered = brief.lower()
@@ -1030,7 +1045,7 @@ def parse_answer(raw: str, allow_changes: bool = False) -> dict[str, Any]:
                 else raw.strip()
             ),
         }
-    kinds = {"answer", "change_request", "action", "actions"}
+    kinds = {"answer", "action", "actions"}
     if allow_changes:
         kinds.add("file_changes")
     kind = data.get("kind")
@@ -1065,6 +1080,19 @@ def parse_answer(raw: str, allow_changes: bool = False) -> dict[str, Any]:
         )
     if kind == "actions" and not actions:
         kind = "actions"
+    # A plan carries the product request either inside its action arguments or
+    # beside them in the answer. Both are the same request, so the planner
+    # always sees one set of fields.
+    for item in actions:
+        if str(item.get("action") or "") != "plan":
+            continue
+        item_args = item.setdefault("action_args", {})
+        if not isinstance(item_args, dict):
+            item_args = {}
+            item["action_args"] = item_args
+        for key in (*REQUEST_FIELDS, "release_class", "max_tasks"):
+            if key in data and key not in item_args:
+                item_args[key] = data[key]
     reply = data.get("reply")
     if not isinstance(reply, str) or not reply.strip():
         reply = ""
@@ -1128,6 +1156,21 @@ def parse_answer(raw: str, allow_changes: bool = False) -> dict[str, Any]:
                 "free_form": bool(item.get("free_form", True)),
             }
         )
+    def text_list(key: str) -> list[str]:
+        value = data.get(key)
+        if isinstance(value, str):
+            value = [value]
+        if not isinstance(value, list):
+            return []
+        return [
+            str(item).strip() for item in value if str(item).strip()
+        ]
+
+    user_decisions = [
+        item
+        for item in (data.get("user_decisions") or [])
+        if isinstance(item, dict)
+    ]
     return {
         "kind": kind,
         "reply": reply.strip(),
@@ -1138,10 +1181,8 @@ def parse_answer(raw: str, allow_changes: bool = False) -> dict[str, Any]:
         "summary": str(data.get("summary", "")).strip(),
         "product_intent": str(data.get("product_intent", "")).strip(),
         "user_experience": str(data.get("user_experience", "")).strip(),
-        "roadmap": [
-            str(item) for item in (data.get("roadmap") or [])
-            if str(item).strip()
-        ],
+        "research": text_list("research"),
+        "roadmap": text_list("roadmap"),
         "requirements": [
             str(item) for item in requirements if str(item).strip()
         ],
@@ -1149,6 +1190,13 @@ def parse_answer(raw: str, allow_changes: bool = False) -> dict[str, Any]:
         "constraints": [
             str(item) for item in constraints if str(item).strip()
         ],
+        "user_decisions": user_decisions,
+        "goals": text_list("goals"),
+        "non_goals": text_list("non_goals"),
+        "user_stories": text_list("user_stories"),
+        "tests": text_list("tests"),
+        "risks": text_list("risks"),
+        "open_questions": text_list("open_questions"),
         "repo_id": str(data.get("repo_id", "")).strip(),
         "release_class": str(data.get("release_class", "")).strip().lower(),
         "assumptions": [
@@ -1337,24 +1385,72 @@ class _ReplyStream:
         return "".join(out)
 
 
-def _change_request_gaps(
-    answer: Mapping[str, Any], repos: Sequence[Mapping[str, Any]]
-) -> list[str]:
-    """The fields a change request needs before it can become a task."""
+def _plan_arguments(answer: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The plan actions an answer carries, in the order it carries them."""
+
+    items = list(answer.get("actions") or [])
+    if not items and str(answer.get("action") or "") == "plan":
+        items = [
+            {
+                "action": "plan",
+                "action_args": answer.get("action_args") or {},
+            }
+        ]
+    plans: list[dict[str, Any]] = []
+    for item in items:
+        if str(item.get("action") or "") != "plan":
+            continue
+        args = item.get("action_args")
+        plans.append(args if isinstance(args, dict) else {})
+    return plans
+
+
+def _plan_request_fields(
+    answer: Mapping[str, Any], args: Mapping[str, Any], text: str
+) -> dict[str, Any]:
+    """The request document fields for one plan action."""
+
+    fields = {
+        key: value
+        for key, value in args.items()
+        if value not in (None, "", [], {})
+    }
+    for key in REQUEST_FIELDS:
+        if fields.get(key):
+            continue
+        value = answer.get(key)
+        if value:
+            fields[key] = value
+    goal = str(args.get("goal") or "").strip()
+    fields.setdefault(
+        "title", str(answer.get("title") or goal or text).strip()
+    )
+    fields.setdefault(
+        "summary", str(answer.get("summary") or goal or text).strip()
+    )
+    return fields
+
+
+def _plan_gaps(answer: Mapping[str, Any]) -> list[str]:
+    """The fields a plan action needs before the planner can run."""
 
     gaps: list[str] = []
-    known = {str(entry["id"]) for entry in repos}
-    repo_id = str(answer.get("repo_id") or "").strip()
-    if not repo_id:
-        gaps.append("repo_id")
-    elif repo_id not in known:
-        gaps.append(
-            f"a known repo_id ({repo_id!r} is not a repository of this project)"
-        )
-    if not str(answer.get("title") or "").strip():
-        gaps.append("title")
-    if not (answer.get("requirements") or answer.get("acceptance")):
-        gaps.append("requirements or acceptance criteria")
+    items = list(answer.get("actions") or [])
+    if not items and str(answer.get("action") or "") == "plan":
+        items = [
+            {
+                "action": "plan",
+                "action_args": answer.get("action_args") or {},
+            }
+        ]
+    for item in items:
+        if str(item.get("action") or "") != "plan":
+            continue
+        args = item.get("action_args")
+        if not isinstance(args, dict) or not str(
+            args.get("goal") or ""
+        ).strip():
+            gaps.append("a plan goal")
     return gaps
 
 
@@ -2064,10 +2160,7 @@ class ProjectAgent:
                 json.dumps(finals[-1]) if finals else raw,
                 allow_changes=self.change_proposals,
             )
-            unreadable = candidate["kind"] in {
-                "answer",
-                "change_request",
-            } and (
+            unreadable = candidate["kind"] == "answer" and (
                 not str(candidate["reply"]).strip()
                 or candidate["reply"] == UNFORMATTED_REPLY
             )
@@ -2089,8 +2182,8 @@ class ProjectAgent:
                 )
                 continue
             gaps = (
-                _change_request_gaps(candidate, repos)
-                if candidate["kind"] == "change_request"
+                _plan_gaps(candidate)
+                if candidate["kind"] in {"action", "actions"}
                 else (
                     _file_change_gaps(candidate, repos)
                     if candidate["kind"] == "file_changes"
@@ -2100,8 +2193,8 @@ class ProjectAgent:
             if gaps:
                 messages.append(ModelMessage("assistant", raw.strip()))
                 noun = (
-                    "change request"
-                    if candidate["kind"] == "change_request"
+                    "plan action"
+                    if candidate["kind"] in {"action", "actions"}
                     else "proposed file change"
                 )
                 messages.append(
@@ -2111,7 +2204,7 @@ class ProjectAgent:
                         + ", ".join(gaps)
                         + ". Fill those fields from the project context. If a "
                         "task or a stopped release already carries this work, "
-                        "use its action instead of a new change request.",
+                        "use its action instead of a new plan.",
                     )
                 )
                 continue
@@ -2196,10 +2289,10 @@ class ProjectAgent:
                     ModelMessage(
                         "user",
                         "The owner's message is a product request. You must "
-                        "start it now with a change_request or plan, or ask "
-                        'the one clarification batch under "questions". '
-                        "Returning the input without work or a clarification "
-                        "is not allowed.",
+                        "start it now with kind=\"action\", action=\"plan\", "
+                        "or ask the one clarification batch under "
+                        '"questions". Returning the input without work or a '
+                        "clarification is not allowed.",
                     )
                 )
                 continue
@@ -2214,7 +2307,7 @@ class ProjectAgent:
                 classification == "answer"
                 or candidate.get("actions")
                 or candidate.get("action")
-                or candidate["kind"] in {"change_request", "file_changes"}
+                or candidate["kind"] == "file_changes"
             ):
                 self._save_open(layout, state, session, "")
             answer = candidate
@@ -2224,66 +2317,22 @@ class ProjectAgent:
         self._stopped()
         result_text = answer["reply"]
         if (
-            answer["kind"] in {"change_request", "file_changes"}
+            answer["kind"] == "file_changes"
             and result_text == UNFORMATTED_REPLY
         ):
             result_text = ""
         request = None
         task_id = None
         release_id = ""
-        if answer["kind"] == "change_request":
+        plans = _plan_arguments(answer)
+        if plans:
+            # The request document is recorded before the plan runs, so the
+            # planner's specification writers and the release requirements
+            # gate read the same paraphrase the owner's message produced.
+            fields = _plan_request_fields(answer, plans[-1], text)
             request = self._record_request(
-                layout, project, text, actor, answer
+                layout, project, text, actor, fields
             )
-            release_class = (
-                str(answer.get("release_class") or "minor").strip().lower()
-            )
-            release_id = new_release_id(
-                str(answer.get("title") or text or "release")
-            )
-            task = self._queue_task(
-                layout,
-                text,
-                answer,
-                spec=request,
-                release_id=release_id,
-                release_class=release_class,
-            )
-            if task is not None:
-                task_id = str(task["id"])
-                attached = attach_blocked_release(
-                    layout, project, task
-                )
-                if attached:
-                    release_id = attached
-                    release_plan = load_release(layout, attached)
-                else:
-                    release_plan = plan_release(
-                        layout,
-                        project,
-                        release_id,
-                        title=str(answer.get("title") or text or "change"),
-                        request=str(answer.get("summary") or text),
-                        release_class=release_class,
-                        task_items=[task],
-                        ledger=self.ledger,
-                        settings=self.settings,
-                    )
-                result_text += (
-                    f"\n\nRecorded as `{request}`. Queued task "
-                    f"`{task_id}` for repository `{task['repo_id']}`; the "
-                    "daemon will start it and report back."
-                )
-                if release_plan is not None:
-                    result_text += (
-                        "\n\n" + _release_plan_line(release_plan)
-                    )
-            else:
-                release_id = ""
-                result_text += (
-                    f"\n\nRecorded as `{request}`. No task was queued: the "
-                    "request does not name a repository."
-                )
 
         if self.on_step is None:
             append_history(
@@ -2548,57 +2597,6 @@ class ProjectAgent:
             generation=generation,
         )
         return relative
-
-    def _queue_task(
-        self,
-        layout: ProjectLayout,
-        text: str,
-        answer: Mapping[str, Any],
-        spec: str = "",
-        release_id: str = "",
-        release_class: str = "",
-    ) -> dict[str, Any] | None:
-        repos = manifest_entries(layout)
-        if not repos:
-            return None
-        known = {str(entry["id"]) for entry in repos}
-        repo_id = str(answer.get("repo_id") or "").strip()
-        if repo_id not in known:
-            return None
-        title = (
-            str(answer.get("title") or "").strip() or "Change request"
-        )
-        requirements = answer.get("requirements") or [
-            answer.get("summary") or "The requested change is implemented"
-        ]
-        acceptance = answer.get("acceptance") or [
-            "The explicit requirements are implemented",
-            "The project tests pass",
-        ]
-        constraints = answer.get("constraints") or [
-            "Keep the change inside the selected repository",
-            "Do not add unrequested features",
-        ]
-        task = tasks.create_task(
-            layout,
-            title,
-            [str(item) for item in requirements],
-            [str(item) for item in acceptance],
-            [str(item) for item in constraints],
-            repo_id=repo_id,
-            assumptions=[
-                str(item) for item in (answer.get("assumptions") or [])
-            ],
-            language=language.detect(text),
-            spec=spec,
-            release_id=release_id,
-            release_class=release_class,
-            summary=str(answer.get("summary") or ""),
-        )
-        tasks.commit_task(
-            layout, str(task["id"]), f"Queue task {task['id']}"
-        )
-        return task
 
     def _record_call(
         self,

@@ -32,6 +32,8 @@ from forgel.console import (
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.model import ModelError, ScriptedModelClient
+from forgel.planner import PlanResult
+from forgel.project_config import load_project_config
 from forgel.projects import create_project
 from forgel.tasks import create_task, get_task, list_tasks, update_task
 
@@ -149,7 +151,7 @@ class ConsoleTest(unittest.TestCase):
         self.assertIn(f"Selected {project_id}", "\n".join(output))
         self.assertEqual(self.ledger.get_session(0), project_id)
 
-    def test_free_text_records_a_change_request(self) -> None:
+    def test_free_text_hands_a_product_request_to_the_planner(self) -> None:
         project_id = create_project(
             self.settings,
             self.ledger,
@@ -176,26 +178,53 @@ class ConsoleTest(unittest.TestCase):
         )
         self.ledger.set_session(0, project_id)
         response = {
-            "kind": "change_request",
+            "kind": "action",
             "reply": "Recorded.",
-            "title": "Add a page",
-            "requirements": ["Add a page"],
-            "acceptance": ["The page exists"],
-            "repo_id": "main",
-            "assumptions": ["The page goes in the main app"],
+            "action": "plan",
+            "action_args": {
+                "goal": "Add a page to the app",
+                "title": "Add a page",
+                "requirements": ["Add a page"],
+                "acceptance": ["The page exists"],
+                "assumptions": ["The page goes in the main app"],
+            },
         }
         agent = ProjectAgent(
             self.settings,
             self.ledger,
-            ScriptedModelClient([json.dumps(response)]),
+            ScriptedModelClient(
+                [
+                    json.dumps(response),
+                    json.dumps({"kind": "answer", "reply": "Planned."}),
+                ]
+            ),
         )
-        text = self._run(
-            ["Add a page to the app", "/tasks", "/quit"], agent=agent
+        planned = PlanResult(
+            plan_id="plan-1",
+            goal="Add a page to the app",
+            notes="One step.",
+            tasks=[
+                {
+                    "title": "Add a page",
+                    "repo_id": "main",
+                    "task_id": "task-1",
+                }
+            ],
         )
-        self.assertIn("Recorded.", text)
-        self.assertIn("Add a page", text)
+        with patch(
+            "forgel.chat.plan_project", return_value=planned
+        ) as planning:
+            text = self._run(
+                ["Add a page to the app", "/tasks", "/quit"], agent=agent
+            )
+        self.assertIn("Planned.", text)
+        self.assertEqual(
+            planning.call_args.args[3], "Add a page to the app"
+        )
+        requests = layout.artifact("docs/program/requests")
+        self.assertEqual(len(list(requests.glob("*.md"))), 1)
 
-    def test_a_russian_free_text_request_stores_russian_language(
+    def test_a_russian_free_text_request_reaches_the_planner(
         self,
     ) -> None:
         project_id = create_project(
@@ -224,23 +253,36 @@ class ConsoleTest(unittest.TestCase):
         )
         self.ledger.set_session(0, project_id)
         response = {
-            "kind": "change_request",
+            "kind": "action",
             "reply": "Записал.",
-            "title": "Добавить страницу",
-            "requirements": ["Добавить страницу"],
-            "acceptance": ["Страница существует"],
-            "repo_id": "main",
-            "assumptions": ["Страница в основном приложении"],
+            "action": "plan",
+            "action_args": {
+                "goal": "Добавить страницу",
+                "requirements": ["Добавить страницу"],
+                "acceptance": ["Страница существует"],
+                "assumptions": ["Страница в основном приложении"],
+            },
         }
         agent = ProjectAgent(
             self.settings,
             self.ledger,
-            ScriptedModelClient([json.dumps(response)]),
+            ScriptedModelClient(
+                [
+                    json.dumps(response),
+                    json.dumps({"kind": "answer", "reply": "Планирую."}),
+                ]
+            ),
         )
-        self._run(["Добавь страницу", "/quit"], agent=agent)
-        tasks = list_tasks(layout)
-        self.assertEqual(len(tasks), 1)
-        self.assertEqual(tasks[0]["language"], "ru")
+        planned = PlanResult(
+            plan_id="plan-1",
+            goal="Добавить страницу",
+            notes="",
+        )
+        with patch(
+            "forgel.chat.plan_project", return_value=planned
+        ) as planning:
+            self._run(["Добавь страницу", "/quit"], agent=agent)
+        self.assertEqual(planning.call_args.args[3], "Добавить страницу")
 
     def test_task_observation_contains_the_real_cause(self) -> None:
         project_id = create_project(
@@ -812,6 +854,24 @@ class ConsoleTest(unittest.TestCase):
         self.assertIn("/adopt", text)
         self.assertIn("accept the latest task", text)
 
+    def test_the_e2e_command_toggles_the_project_flag(self) -> None:
+        project_id = create_project(
+            self.settings,
+            self.ledger,
+            "E2E flag",
+            "A brief.",
+            mode="brownfield",
+        )
+        layout = ProjectLayout.detect(
+            self.ledger.get_project(project_id)["workspace"]
+        )
+        self.ledger.set_session(0, project_id)
+        text = self._run(["/e2e off", "/e2e status", "/quit"])
+        self.assertIn("disabled", text.lower())
+        config = load_project_config(layout.control)
+        assert config is not None
+        self.assertFalse(config.e2e.enabled)
+
     def _console_project(self, client=None):
         project_id = create_project(
             self.settings,
@@ -839,14 +899,7 @@ class ConsoleTest(unittest.TestCase):
         )
         self.ledger.set_session(0, project_id)
         if client is None:
-            response = {
-                "kind": "change_request",
-                "reply": "Recorded.",
-                "title": "Add a page",
-                "requirements": ["Add a page"],
-                "acceptance": ["The page exists"],
-                "repo_id": "main",
-            }
+            response = {"kind": "answer", "reply": "Recorded."}
             client = ScriptedModelClient([json.dumps(response)])
         agent = ProjectAgent(self.settings, self.ledger, client)
         return layout, agent

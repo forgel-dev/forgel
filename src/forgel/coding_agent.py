@@ -441,6 +441,14 @@ Rules:
   approach or make the edit.
 - If the task changes documentation only, edit the document and call done; do
   not add tests.
+- When the task includes end-to-end verification, implement the real user
+  experience on the full stack: the real UI (a real browser, emulator,
+  simulator or real device, the real desktop application or a real
+  interactive session), real local services and databases; stub only
+  genuinely external calls. Never replace user behavior with a fake screen,
+  recorded transcript or simulated input. If the product has several
+  independent user surfaces, verify each separately with the services and UI
+  path that apply to it.
 - Prefer the project's existing stack and the standard library when they meet
   the requirement. Install the dependencies and test tools the task needs with
   the project's package manager (for example `python -m pip`, `npm install`,

@@ -107,7 +107,12 @@ Check:
 - security defects, leaked secrets, unsafe input and authorization;
 - data migrations, destructive operations and rollback;
 - tests and evidence: a criterion is passed only when its command or review
-  evidence is present.
+  evidence is present;
+- end-to-end verification: a product with a UI was verified through the real
+  UI on the full stack; real local services, databases and integral parts
+  from sibling repositories ran for real; only genuinely external calls were
+  stubbed. A skipped real e2e, a stand-in for user behavior or an acceptance
+  that only a stub satisfies is a finding.
 - documentation is text: judge it by reading. Never propose a test, guard or
   automated check for a documentation file, and never report the absence of
   such a test as a defect.

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,6 +33,7 @@ from .integration import integration_problem, integration_warning
 from .layout import ProjectLayout
 from .ledger import Ledger
 from .model_output import json_objects
+from .project_config import e2e_enabled
 from .model import (
     ModelClient,
     ModelError,
@@ -265,19 +267,26 @@ Rules:
   guard for it; the reviewer reads it.
 - Do not create tasks for production deploys, payments, secrets, data
   destruction or legal decisions.
-- If the project has interacting repositories (a dependency edge), a
-  frontend/acceptance or mobile repository, or sibling mounts, the environment
-  contract must declare e2e. A mobile repository needs a simulator/emulator;
-  a frontend repository needs a real browser. A missing simulator defers the
-  mobile e2e but must not stop planning. A database or cache covered by
-  the unit-test framework does not by itself require a program e2e; a browser
-  or an external tool without a standard test harness belongs in the
-  specification's real-interface check. The plan gate rejects a missing
-  program e2e for the hard cases; never plan around it or invent a substitute.
+- The environment contract must declare a real end-to-end verification for
+  every product with a UI. The UI is the real one: a real browser for a web
+  product, an emulator, simulator or real device for a mobile product, the
+  real application with its full UI for a desktop product, and a real
+  interactive session for an interactive console product. Locally run
+  services, databases and integral parts of the product from sibling
+  repositories are part of the end-to-end stack; they are not external and
+  are never stubbed. A stub is allowed only for a genuinely external call.
+  User behavior is never replaced by a stub, fake screen, recorded transcript
+  or simulated input. A missing real end-to-end verification is work in the
+  plan, never a deferred skip, unless the owner has explicitly decided to
+  change the product scope. A product with no UI at all still needs a real run
+  of its executable with real input and a checked result. If the product has
+  several independent user surfaces, plan a separate verification for each
+  with the environment configuration that applies to it — its own services,
+  its own real UI path and its own way of exercising the user behavior.
 - Follow the project and repository instructions in the context. Repository
   rules are more specific and take precedence on conflict. Write task titles,
   summaries and notes in the artifact language they require.
-- When the milestone names a reference product, an unfamiliar domain or an
+- When the request names a reference product, an unfamiliar domain or an
   external interface, establish the facts before planning: use what you
   already know, then web_search and web_fetch; record the sources and the
   capabilities that matter in the notes. Missing documentation is normal,
@@ -705,6 +714,12 @@ def _write_coverage(
     return layout.control_ref(path)
 
 
+def _log_to_stderr(message: str) -> None:
+    """Progress goes to stderr so a JSON client keeps stdout clean."""
+
+    print(message, file=sys.stderr)
+
+
 def plan_project(
     settings: Settings,
     ledger: Ledger,
@@ -713,7 +728,7 @@ def plan_project(
     max_tasks: int = DEFAULT_TASKS,
     dry_run: bool = False,
     client: ModelClient | None = None,
-    log: Callable[[str], None] = print,
+    log: Callable[[str], None] = _log_to_stderr,
     release_id: str = "",
     release_class: str = "minor",
     product_intent: str = "",
@@ -782,7 +797,7 @@ def plan_project(
         ModelMessage("system", _system_prompt(max_tasks)),
         ModelMessage(
             "user",
-            f"Milestone goal (a summary; the real conversation below is the "
+            f"Product request (a summary; the real conversation below is the "
             f"source of truth):\n{goal}\n\n"
             f"Real conversation history:\n"
             f"{specs._latest_conversation(layout) or '(no conversation)'}\n\n"
@@ -874,6 +889,12 @@ def plan_project(
     if parsed is None:
         raise PlanningError("the planner did not return a plan")
     notes, items, repositories = parsed
+    if not e2e_enabled(layout.control):
+        notes += (
+            "\n\n## E2E disabled\n\nThe project setting disables real "
+            "end-to-end verification; the e2e step is skipped and the "
+            "process works without it."
+        )
     if intent_note:
         notes = intent_note + notes
     blockers: list[str] = list(early_blockers)

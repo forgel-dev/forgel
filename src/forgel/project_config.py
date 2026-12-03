@@ -72,6 +72,11 @@ class RefactoringConfig:
 
 
 @dataclass(frozen=True)
+class E2EConfig:
+    enabled: bool = True
+
+
+@dataclass(frozen=True)
 class GitConfig:
     provider: str = "github"
     auth: str = "auto"
@@ -96,6 +101,7 @@ class ProjectConfig:
     simplicity: SimplicityConfig
     refactoring: RefactoringConfig
     git: GitConfig = field(default_factory=GitConfig)
+    e2e: E2EConfig = field(default_factory=E2EConfig)
 
 
 def render_project_config(
@@ -118,6 +124,7 @@ def render_project_config(
     refactoring_enabled: bool = True,
     refactor_budget_percent: int = 10,
     allow_auto_targeted: bool = True,
+    e2e_enabled: bool = True,
     git_provider: str = "github",
     git_auth: str = "auto",
     git_org: str = "",
@@ -163,6 +170,9 @@ enabled = {str(refactoring_enabled).lower()}
 budget_percent = {refactor_budget_percent}
 allow_auto_targeted = {str(allow_auto_targeted).lower()}
 
+[e2e]
+enabled = {str(e2e_enabled).lower()}
+
 [git]
 provider = "{git_provider}"
 auth = "{git_auth}"
@@ -174,6 +184,13 @@ require_ci = {str(git_require_ci).lower()}
 merge = "{git_merge}"
 auto_revert_on_failure = {str(git_auto_revert_on_failure).lower()}
 """
+
+
+def e2e_enabled(control: Path) -> bool:
+    """Whether the project runs its real e2e. Enabled by default."""
+
+    config = load_project_config(control)
+    return True if config is None else config.e2e.enabled
 
 
 def _section(data: dict[str, object], name: str) -> dict[str, object]:
@@ -230,6 +247,7 @@ def load_project_config(workspace: Path) -> ProjectConfig | None:
     release = _section(data, "release")
     simplicity = _section(data, "simplicity")
     refactoring = _section(data, "refactoring")
+    e2e = _section(data, "e2e")
     git = _section(data, "git")
 
     runtime = str(qa.get("runtime", "auto"))
@@ -266,6 +284,10 @@ def load_project_config(workspace: Path) -> ProjectConfig | None:
     refactor_budget_percent = int(refactoring.get("budget_percent", 10))
     if refactor_budget_percent < 0:
         raise ConfigError("forgel.toml: refactoring.budget_percent must be non-negative")
+
+    e2e_enabled = e2e.get("enabled", True)
+    if not isinstance(e2e_enabled, bool):
+        raise ConfigError("forgel.toml: e2e.enabled must be a boolean")
 
     git_auth = str(git.get("auth", "auto"))
     if git_auth not in VALID_GIT_AUTH:
@@ -331,6 +353,7 @@ def load_project_config(workspace: Path) -> ProjectConfig | None:
             budget_percent=refactor_budget_percent,
             allow_auto_targeted=allow_auto_targeted,
         ),
+        e2e=E2EConfig(enabled=e2e_enabled),
         git=GitConfig(
             provider=str(git.get("provider", "github")),
             auth=git_auth,

@@ -155,8 +155,8 @@ def control_state(layout: ProjectLayout) -> ControlState:
         detail="chat owns user intent while no work is active",
         handoff="planner may decompose a new goal; runtime owns accepted work",
         branches=(
-            "chat answers or records a change request",
-            "planner decomposes a milestone when planning is requested",
+            "chat answers or hands a product request to the planner",
+            "planner decomposes every product request into its tasks",
             "controller receives a stopped process when one occurs",
         ),
     )

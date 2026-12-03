@@ -57,10 +57,10 @@ this specification is recorded in the
 ### Required behaviour
 
 **Starting a run.** A task run starts when a task is given to the engine for a
-project — as a plain change request, as a queued task, or as one of the tasks a
-milestone plan produced. The engine places it in that project's queue and runs
-at most one task per project at a time; the project's other tasks wait their
-turn in the same queue.
+project — as one of the tasks a product request or milestone plan produced, or
+as a task queued directly. The engine places it in that project's queue and
+runs at most one task per project at a time; the project's other tasks wait
+their turn in the same queue.
 
 **Observable states.** From submission to a final state, a task is observably
 in one state at a time:

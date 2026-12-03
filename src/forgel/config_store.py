@@ -22,6 +22,7 @@ from .project_config import (
     VALID_GIT_MERGE,
     BudgetConfig,
     ConfigError,
+    E2EConfig,
     GitConfig,
     JurisdictionConfig,
     ModelsConfig,
@@ -51,6 +52,7 @@ PROJECT_KINDS: dict[str, str] = {
     "refactoring.enabled": "bool",
     "refactoring.budget_percent": "int",
     "refactoring.allow_auto_targeted": "bool",
+    "e2e.enabled": "bool",
     "git.base_branch": "str",
     "git.branch_prefix": "str",
     "git.auth": "auth",
@@ -73,6 +75,7 @@ def _default_config() -> ProjectConfig:
         simplicity=SimplicityConfig(),
         refactoring=RefactoringConfig(),
         git=GitConfig(),
+        e2e=E2EConfig(),
     )
 
 
@@ -97,6 +100,7 @@ def project_values(control: Path) -> dict[str, Any]:
         "refactoring.allow_auto_targeted": (
             config.refactoring.allow_auto_targeted
         ),
+        "e2e.enabled": config.e2e.enabled,
         "git.base_branch": config.git.base_branch,
         "git.branch_prefix": config.git.branch_prefix,
         "git.auth": config.git.auth,
@@ -193,7 +197,9 @@ def parse_project_value(key: str, raw: str) -> Any:
 def set_project_value(control: Path, key: str, raw: str) -> Any:
     path = control / "forgel.toml"
     if not path.exists():
-        raise ConfigError("this project has no forgel.toml yet")
+        # A project without a config file still has defaults; the first
+        # explicit setting creates the file instead of refusing the edit.
+        path.write_text("# Project settings\n", encoding="utf-8")
     value = parse_project_value(key, raw)
     section, _, name = key.partition(".")
     previous = path.read_text(encoding="utf-8")

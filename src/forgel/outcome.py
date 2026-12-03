@@ -12,8 +12,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .chat import CommandRouter
-from .layout import ProjectLayout
-from .tasks import get_task
 
 ANSWER_COMMANDS = {"/start", "/help"}
 
@@ -45,20 +43,6 @@ class _Recorder:
         return result
 
 
-def _task_payload(
-    router: CommandRouter, chat_id: int, task_id: object
-) -> dict[str, Any] | None:
-    if not task_id:
-        return None
-    project_id = router.ledger.get_session(chat_id)
-    project = router.ledger.get_project(project_id) if project_id else None
-    if project is None:
-        return {"id": str(task_id)}
-    layout = ProjectLayout.detect(project["workspace"])
-    task = get_task(layout, str(task_id))
-    return task or {"id": str(task_id)}
-
-
 def _message_outcome(
     router: CommandRouter, chat_id: int, text: str, actor: str
 ) -> Outcome:
@@ -77,22 +61,16 @@ def _message_outcome(
     if result is None:
         return Outcome("answer", reply.text, {}, failed=failed)
     if result.kind in {"action", "actions"}:
-        return Outcome(
-            "action",
-            reply.text,
-            {"actions": list(result.actions or [])},
-            failed=failed,
-        )
-    if result.kind == "change_request":
-        return Outcome(
-            "change_request",
-            reply.text,
-            {
-                "task": _task_payload(router, chat_id, result.task_id),
-                "request": result.request,
-            },
-            failed=failed,
-        )
+        actions = list(result.actions or [])
+        payload: dict[str, Any] = {"actions": actions}
+        if getattr(result, "request", None):
+            payload["request"] = result.request
+        if (
+            len(actions) == 1
+            and str(actions[0].get("action") or "") == "plan"
+        ):
+            return Outcome("plan", reply.text, payload, failed=failed)
+        return Outcome("action", reply.text, payload, failed=failed)
     if result.kind == "file_changes":
         return Outcome(
             "file_changes",

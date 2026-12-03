@@ -64,8 +64,9 @@ class CapabilityTest(unittest.TestCase):
                 )
             ]
         )
-        self.assertIn("e2e skipped", text)
+        self.assertIn("the real e2e cannot run", text)
         self.assertIn("install Xcode", text)
+        self.assertIn("owner explicitly changes the product scope", text)
 
 
 class CapabilityRequirementTest(unittest.TestCase):

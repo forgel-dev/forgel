@@ -16,6 +16,7 @@ from forgel.config import Settings
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.program_manifest import set_entries
+from forgel.project_config import load_project_config
 from forgel.projects import create_project
 from forgel.tasks import create_task, get_task, list_tasks, update_task
 
@@ -266,6 +267,18 @@ class ClientCommandsTest(unittest.TestCase):
         self.assertEqual(data["kind"], "status")
         self.assertIn("unknown project", data["error"])
 
+    def test_the_e2e_command_turns_the_project_flag_off_and_on(self) -> None:
+        code, text = self._raw("e2e", self.project_id, "off")
+        self.assertEqual(code, 0, text)
+        config = load_project_config(self.layout.control)
+        assert config is not None
+        self.assertFalse(config.e2e.enabled)
+        code, text = self._raw("e2e", self.project_id, "on")
+        self.assertEqual(code, 0, text)
+        config = load_project_config(self.layout.control)
+        assert config is not None
+        self.assertTrue(config.e2e.enabled)
+
     def test_say_without_text_is_an_error_envelope(self) -> None:
         code, data, _ = self._call("say", "--json")
         self.assertNotEqual(code, 0)
@@ -273,18 +286,55 @@ class ClientCommandsTest(unittest.TestCase):
         self.assertEqual(data["kind"], "say")
         self.assertTrue(data["error"])
 
-    def test_say_routes_a_change_request_to_a_queued_task(self) -> None:
-        response = {
-            "kind": "change_request",
-            "reply": "Recorded.",
-            "title": "Add a health endpoint",
+    def test_say_routes_a_product_request_to_the_planner(self) -> None:
+        self.layout.repo_path("main").mkdir(parents=True, exist_ok=True)
+        agent = {
+            "kind": "action",
+            "reply": "Planning.",
+            "action": "plan",
+            "action_args": {
+                "goal": "Add a health endpoint",
+                "requirements": ["Expose GET /health"],
+                "acceptance": ["GET /health returns 200"],
+                "assumptions": ["The endpoint lives in the main app"],
+            },
+        }
+        plan = {
+            "notes": "One small step.",
+            "tasks": [
+                {
+                    "title": "Add a health endpoint",
+                    "summary": "Expose GET /health",
+                    "repo_id": "main",
+                }
+            ],
+        }
+        spec = {
+            "problem": "No health endpoint",
+            "outcome": "GET /health returns 200",
+            "scope": ["the health endpoint"],
+            "non_goals": [],
             "requirements": ["Expose GET /health"],
             "acceptance": ["GET /health returns 200"],
-            "repo_id": "main",
-            "assumptions": ["The endpoint lives in the main app"],
+            "constraints": [],
+            "assumptions": [],
+            "risks": [],
         }
+        critic = {"sufficient": True, "findings": []}
         (self.home / "model-script.json").write_text(
-            json.dumps({"responses": [json.dumps(response)]}),
+            json.dumps(
+                {
+                    "responses": [
+                        json.dumps(agent),
+                        json.dumps(plan),
+                        json.dumps(spec),
+                        json.dumps(critic),
+                        json.dumps(
+                            {"kind": "answer", "reply": "Planned."}
+                        ),
+                    ]
+                }
+            ),
             encoding="utf-8",
         )
         code, data, _ = self._call(
@@ -298,12 +348,12 @@ class ClientCommandsTest(unittest.TestCase):
         self.assertEqual(code, 0, data)
         self._assert_envelope(data)
         self.assertTrue(data["ok"])
-        self.assertEqual(data["kind"], "change_request")
-        self.assertIn("Recorded.", data["text"])
+        self.assertEqual(data["kind"], "plan")
+        self.assertEqual(data["actions"][0]["action"], "plan")
+        self.assertTrue(data["request"])
         queued = list_tasks(self.layout)
         self.assertEqual(len(queued), 1)
-        self.assertEqual(data["task"]["id"], queued[0]["id"])
-        self.assertEqual(data.get("task_id"), queued[0]["id"])
+        self.assertEqual(queued[0]["repo_id"], "main")
         self.assertIsNotNone(get_task(self.layout, str(queued[0]["id"])))
 
     def test_say_answers_a_question(self) -> None:

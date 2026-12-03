@@ -304,9 +304,10 @@ or adopt an existing repository:
 /adopt https://github.com/owner/repo | Existing backend service
 ```
 
-A plain text message is a change request: the intake agent turns it into a
-task with requirements, acceptance criteria and a repository; the daemon runs
-it with the coding agent. `/tasks` shows the queue.
+A plain text message is a product request: the intake agent records it, and the
+planner turns it into one or more tasks with requirements, acceptance criteria
+and a repository. The daemon runs them with the coding agent. `/tasks` shows
+the queue.
 
 ## Known Gaps
 

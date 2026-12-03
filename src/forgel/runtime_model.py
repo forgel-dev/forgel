@@ -15,14 +15,16 @@ from typing import Any, Mapping
 
 from .control_flow import render_control_state
 from .layout import ProjectLayout
+from .project_config import e2e_enabled
 from .release_train import list_releases
 
 PROCESS: tuple[tuple[str, str, str], ...] = (
     (
         "intake and control",
         "project agent",
-        "answers, records change requests, queues tasks and plans, and runs "
-        "control actions. It does not edit code, run tests, commit or deploy. "
+        "answers, records product requests, hands them to the planner and "
+        "runs control actions. It does not edit code, run tests, commit or "
+        "deploy. "
         "A normal release is performed by the release train; an explicit "
         "manual release request is executed through the runtime release "
         "action.",
@@ -49,9 +51,11 @@ PROCESS: tuple[tuple[str, str, str], ...] = (
     (
         "verification",
         "QA, reviewer and acceptor",
-        "run repository tests and environment e2e, then an independent "
-        "review, then acceptance (automatic or human). A failure reworks the "
-        "task or schedules a retry with backoff.",
+        "run repository tests and the real environment e2e — the real user "
+        "experience on the full product stack — then an independent review, "
+        "then acceptance (automatic or human). A failure reworks the task or "
+        "schedules a retry with backoff. A skipped real e2e fails the task; "
+        "it is never a pass.",
     ),
     (
         "release",
@@ -228,6 +232,39 @@ REQUIREMENT_RULES: tuple[str, ...] = (
     "A requirement cannot contradict a recorded user decision.",
     "Every stage has one owner. A requirement never asks one role to perform "
     "another role's stage.",
+)
+
+# End-to-end verification is defined here once and delivered to every role.
+# A product's real user experience on its full stack is the only proof that
+# the product works; a stand-in for user behavior is not such a proof.
+E2E_RULES: tuple[str, ...] = (
+    "End-to-end verification tests the real user experience on the full "
+    "product stack: the real UI, the real local services, databases and other "
+    "components that are part of the production product, including an "
+    "integral part that lives in a sibling repository of the same project.",
+    "User behavior is never replaced by a stub, a fake screen, a recorded "
+    "transcript, simulated input or any path that bypasses the product's own "
+    "UI. Such a test is not end-to-end and is never acceptance evidence.",
+    "A stub is allowed only for a genuinely external call — an external API "
+    "or service outside the product. A database, cache, broker or other "
+    "service used in the production version is not external, and an integral "
+    "part of the product from a sibling repository is not external; both run "
+    "locally as part of the end-to-end stack.",
+    "A product with a UI is verified through that UI: a web product in a real "
+    "browser, a mobile product on an emulator, simulator or real device, a "
+    "desktop product as the real application with its full UI, and an "
+    "interactive console product as a real interactive session.",
+    "If a product has several independent user surfaces, each surface is "
+    "verified separately with the environment configuration that applies to "
+    "it: its own set of running services, its own real UI path and its own "
+    "way of exercising the user behavior. One surface's check never stands in "
+    "for another.",
+    "Only a product with no UI at all may omit user-behavior end-to-end "
+    "verification, and even then its real executable is launched with real "
+    "inputs and its real result is checked; stubs do not satisfy it.",
+    "A missing capability for the real end-to-end verification blocks the "
+    "work: the owner must provide the capability or explicitly decide to "
+    "change the product scope. A skipped end-to-end check is never a pass.",
 )
 
 CONTROL: tuple[str, ...] = (
@@ -517,6 +554,20 @@ def process_model(
     lines.append("Requirement rules (binding on every requirement and "
                  "acceptance criterion):")
     for item in REQUIREMENT_RULES:
+        lines.append(f"- {item}")
+    if not e2e_enabled(layout.control):
+        lines.append(
+            "End-to-end verification: disabled for this project by the "
+            "owner's explicit project setting. The e2e step is skipped and "
+            "the process works without it; do not require, plan or add e2e "
+            "work. The rules below describe what the step requires when it "
+            "is enabled."
+        )
+    lines.append(
+        "End-to-end verification rules (binding on every plan, specification, "
+        "acceptance criterion and review):"
+    )
+    for item in E2E_RULES:
         lines.append(f"- {item}")
     lines.append("Control ownership and visibility:")
     lines.append(render_control_state(layout))

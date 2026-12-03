@@ -54,6 +54,21 @@ class IntegrationRequirementTest(unittest.TestCase):
     def _repos(self, *repos: dict) -> None:
         set_entries(self.layout, list(repos))
 
+    def test_the_project_flag_disables_the_e2e_requirement(self) -> None:
+        self._repos({**MAIN, "role": "frontend"})
+        (self.layout.control / "forgel.toml").write_text(
+            "[e2e]\nenabled = false\n", encoding="utf-8"
+        )
+        required, reason = integration_required(self.layout, None)
+        self.assertFalse(required)
+        self.assertEqual(reason, "")
+        self.assertEqual(
+            integration_problem(self.layout, None), ""
+        )
+        self.assertEqual(
+            integration_warning(self.layout, None), ""
+        )
+
     def test_a_single_repository_needs_no_program_e2e(self) -> None:
         self._repos(MAIN)
         required, _reason = integration_required(self.layout, None)
@@ -75,7 +90,7 @@ class IntegrationRequirementTest(unittest.TestCase):
         self.assertTrue(required)
         self.assertIn("code->main", reason)
         problem = integration_problem(self.layout, None)
-        self.assertIn("needs a program e2e", problem)
+        self.assertIn("needs a real program e2e", problem)
         self.assertIn("code->main", problem)
 
     def test_a_frontend_repository_requires_e2e(self) -> None:
@@ -88,12 +103,13 @@ class IntegrationRequirementTest(unittest.TestCase):
         self._repos({**MAIN, "role": "mobile"})
         required, reason = integration_required(self.layout, None)
         self.assertTrue(required)
-        self.assertIn("simulator", reason)
+        self.assertIn("emulator", reason)
+        problem = integration_problem(self.layout, None)
+        self.assertIn("real program e2e", problem)
+        self.assertIn("simulator", problem)
+        self.assertNotIn("deferred", problem.lower())
         self.assertEqual(
-            integration_problem(self.layout, None), ""
-        )
-        self.assertIn(
-            "deferred", integration_warning(self.layout, None)
+            integration_warning(self.layout, None), ""
         )
 
     def test_sibling_mounts_require_e2e(self) -> None:

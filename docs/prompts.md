@@ -44,9 +44,16 @@ history.
 
 Every agent role receives a code-owned runtime process model on every
 prompt. It covers the pipeline, the owner of each stage, the role's own
-boundary, the control handoffs, the requirement rules, the human gates, the
-release policy and the current releases. A prompt without this block is
-incomplete.
+boundary, the control handoffs, the requirement rules, the end-to-end
+verification rules, the human gates, the release policy and the current
+releases. A prompt without this block is incomplete. The end-to-end rules
+define the real user experience on the full product stack and forbid a stub,
+fake screen, recorded transcript or simulated input in place of it; every
+role that plans, specifies, verifies or reviews receives them and the runtime
+fails a skipped real e2e instead of recording it as a pass. The block also
+states the project's `e2e.enabled` setting: it is on by default, is turned off
+only by an explicit owner command or an explicit owner decision in chat, and
+when it is off the e2e step is skipped and the process works without it.
 
 The map also states, for the receiving role, where it is, whom it hands
 control to and under which outcome, and which stage hands control back to it.

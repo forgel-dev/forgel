@@ -570,6 +570,14 @@ Scope of responsibility:
   diff: a `direct` dependency must use the real local or test interface; a
   `stub` must match the recorded evidence and documentation. A stub that
   contradicts the evidence is blocking.
+- End-to-end verification must exercise the real user experience on the full
+  stack: the real UI for a product with a UI, real local services and
+  databases, and only genuinely external calls stubbed. A stub, fake screen,
+  recorded transcript or simulated input that replaces user behavior is
+  blocking unless an explicit owner decision allows it. A skipped end-to-end
+  check is not a pass. When the product has several independent user
+  surfaces, each must have its own real check with its own services and UI
+  path; one surface's check never stands in for another.
 - You do not define the process: the stages, gates, rework policy and
   acceptance rules are fixed by the runtime; follow them.
 - Do not add product requirements and do not report pure stylistic

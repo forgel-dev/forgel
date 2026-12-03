@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from forgel import config_store
 from forgel.adopt import adopt_repository
 from forgel.config import Settings
 from forgel.layout import ProjectLayout
@@ -16,6 +17,7 @@ from forgel import specs
 from forgel.artifacts import write_text
 from forgel.planner import (
     PlanningError,
+    _system_prompt,
     plan_project,
     plan_status,
 )
@@ -111,6 +113,15 @@ class PlannerTest(unittest.TestCase):
             ],
         )
         (self.layout.repo_path("main")).mkdir(parents=True)
+
+    def test_the_planner_prompt_requires_real_e2e(self) -> None:
+        prompt = _system_prompt(8)
+        self.assertIn("real end-to-end verification", prompt)
+        self.assertIn("real browser", prompt)
+        self.assertIn("emulator, simulator or real device", prompt)
+        self.assertIn("fake screen", prompt)
+        self.assertIn("recorded transcript", prompt)
+        self.assertIn("never a deferred skip", prompt)
 
     def _client(self, payload: dict = PLAN, specs=None, critic=None, prefix=None):
         tasks = payload.get("tasks") or []
@@ -940,7 +951,7 @@ class PlannerTest(unittest.TestCase):
                 log=lambda _m: None,
             )
         self.assertFalse(result.blocked)
-        self.assertIn("needs a program e2e", result.notes)
+        self.assertIn("needs a real program e2e", result.notes)
         titles = " ".join(
             str(item.get("title") or "") for item in result.tasks
         )
@@ -970,13 +981,38 @@ class PlannerTest(unittest.TestCase):
             specs=[_spec_for(PLAN["tasks"][0])] * 3
         )
         self.assertFalse(result.blocked)
-        self.assertIn("needs a program e2e", result.notes)
+        self.assertIn("needs a real program e2e", result.notes)
         titles = " ".join(
             str(item.get("title") or "") for item in result.tasks
         )
         self.assertIn("Declare the program e2e", titles)
 
-    def test_a_mobile_project_defers_e2e_instead_of_blocking(self) -> None:
+    def test_the_project_flag_skips_e2e_planning(self) -> None:
+        pin_peak_always(self.project["workspace"])
+        set_entries(
+            self.layout,
+            [
+                {
+                    "id": "main",
+                    "role": "frontend",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        config_store.set_project_value(
+            self.layout.control, "e2e.enabled", "false"
+        )
+        result = self._plan()
+        self.assertIn("E2E disabled", result.notes)
+        self.assertNotIn("Integration work", result.notes)
+        titles = " ".join(
+            str(item.get("title") or "") for item in result.tasks
+        )
+        self.assertNotIn("Declare the program e2e", titles)
+
+    def test_a_mobile_project_requires_e2e(self) -> None:
         set_entries(
             self.layout,
             [
@@ -989,9 +1025,17 @@ class PlannerTest(unittest.TestCase):
                 }
             ],
         )
-        result = self._plan()
-        self.assertIn("Integration deferred", result.notes)
+        result = self._plan(
+            specs=[_spec_for(PLAN["tasks"][0])] * 3
+        )
+        self.assertIn("Integration work", result.notes)
+        self.assertIn("real program e2e", result.notes)
         self.assertIn("simulator", result.notes)
+        self.assertNotIn("deferred", result.notes.lower())
+        titles = " ".join(
+            str(item.get("title") or "") for item in result.tasks
+        )
+        self.assertIn("Declare the program e2e", titles)
 
     def test_too_many_tasks_are_rejected(self) -> None:
         payload = {

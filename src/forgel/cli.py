@@ -28,6 +28,7 @@ from .approvals import ApprovalError, latest_approval, record_approval
 from .artifacts import read_json
 from . import limits
 from .complexity import evaluate, measure_patch, write_report
+from . import config_store
 from .config import Settings
 from .console import run_console
 from .context import effective_context, resolve_context
@@ -592,6 +593,37 @@ def cmd_config(args: argparse.Namespace) -> int:
                 "cli_config_budget",
                 feature=f"${config.budget.per_feature_usd:g}",
                 project=f"${config.budget.per_project_usd:g}",
+            )
+        )
+        return 0
+    finally:
+        ledger.close()
+
+
+def cmd_e2e(args: argparse.Namespace) -> int:
+    settings = _settings(args)
+    ledger = _ledger(settings)
+    try:
+        project = ledger.get_project(args.project_id)
+        if project is None:
+            print(
+                _say("cli_unknown_project", project=args.project_id),
+                file=sys.stderr,
+            )
+            return 1
+        control = ProjectLayout.detect(project["workspace"]).control
+        try:
+            enabled = config_store.set_project_value(
+                control,
+                "e2e.enabled",
+                "true" if args.state == "on" else "false",
+            )
+        except ConfigError as exc:
+            print(_say("cli_error", error=exc), file=sys.stderr)
+            return 1
+        print(
+            _say(
+                "cli_e2e_enabled" if enabled else "cli_e2e_disabled"
             )
         )
         return 0
@@ -2026,6 +2058,15 @@ def build_parser() -> argparse.ArgumentParser:
     config.add_argument("project_id")
     config.add_argument("--home", default=None)
     config.set_defaults(func=cmd_config)
+
+    e2e = subparsers.add_parser(
+        "e2e",
+        help="Enable or disable the project's real end-to-end verification",
+    )
+    e2e.add_argument("project_id")
+    e2e.add_argument("state", choices=["on", "off"])
+    e2e.add_argument("--home", default=None)
+    e2e.set_defaults(func=cmd_e2e)
 
     context = subparsers.add_parser(
         "context", help="Show resolved context files and their priority"

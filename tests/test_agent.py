@@ -29,7 +29,7 @@ from forgel.repo_tools import RepoActionError, execute_repo_action
 from forgel.project_config import render_project_config
 from forgel.projects import create_project
 from forgel.release_train import list_releases
-from forgel.tasks import get_task
+from forgel.tasks import get_task, list_tasks
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -61,7 +61,7 @@ class AgentTest(unittest.TestCase):
         assert project is not None
         return project
 
-    def test_a_change_request_can_ask_one_batch_of_clarifying_questions(
+    def test_a_product_request_can_ask_one_batch_of_clarifying_questions(
         self,
     ) -> None:
         project = self._project("Clarify", "A brief.")
@@ -100,13 +100,16 @@ class AgentTest(unittest.TestCase):
             "reply": "Понял: нужен клиент с функциональностью Claude Code.",
         }
         change = {
-            "kind": "change_request",
-            "reply": "Начинаю работу.",
-            "title": "Build the client",
-            "summary": "Build the client.",
-            "requirements": ["Do it"],
-            "acceptance": ["It works"],
-            "repo_id": repo_id,
+            "kind": "action",
+            "reply": "Начинаю планирование.",
+            "action": "plan",
+            "action_args": {
+                "goal": "Build the client",
+                "title": "Build the client",
+                "summary": "Build the client.",
+                "requirements": ["Do it"],
+                "acceptance": ["It works"],
+            },
         }
         client = ScriptedModelClient(
             [json.dumps(restatement), json.dumps(change)],
@@ -115,10 +118,39 @@ class AgentTest(unittest.TestCase):
         result = ProjectAgent(
             self.settings, self.ledger, client
         ).handle(project, "Переделай Forgel Code", "@tester")
-        self.assertEqual(result.kind, "change_request")
+        self.assertEqual(result.kind, "action")
+        self.assertEqual(result.action, "plan")
         self.assertEqual(len(client.requests), 3)
         self.assertIn(
             "Returning the input", client.requests[2][-1].content
+        )
+
+    def test_a_legacy_change_request_is_corrected_to_a_plan(self) -> None:
+        project = self._project("Legacy", "A brief.")
+        legacy = {
+            "kind": "change_request",
+            "reply": "I will do it.",
+            "title": "Build the client",
+            "requirements": ["Do it"],
+            "acceptance": ["It works"],
+        }
+        plan = {
+            "kind": "action",
+            "reply": "Planning.",
+            "action": "plan",
+            "action_args": {"goal": "Build the client"},
+        }
+        client = ScriptedModelClient(
+            [json.dumps(legacy), json.dumps(plan)],
+            classification="product_request",
+        )
+        result = ProjectAgent(
+            self.settings, self.ledger, client
+        ).handle(project, "Build the client", "@tester")
+        self.assertEqual(result.kind, "action")
+        self.assertEqual(result.action, "plan")
+        self.assertIn(
+            'action="plan"', client.requests[2][-1].content
         )
 
     def test_the_agent_asks_the_owner_only_once_at_intake(self) -> None:
@@ -414,24 +446,26 @@ class AgentTest(unittest.TestCase):
         self.assertTrue(text.strip())
 
 
-    def test_change_request_is_recorded_as_an_artifact(self) -> None:
+    def test_a_product_request_is_recorded_as_an_artifact(self) -> None:
         project = self._project("Alpha", "An alpha brief.")
-        layout = ProjectLayout.detect(project["workspace"])
-        repo_id = manifest_entries(layout)[0]["id"]
         response = {
-            "kind": "change_request",
+            "kind": "action",
             "reply": "I recorded the request.",
+            "action": "plan",
+            "action_args": {
+                "goal": "Add a dark theme to the landing page",
+            },
             "title": "Add a dark theme",
             "summary": "Support a dark theme on the landing page.",
             "acceptance": ["The theme can be toggled."],
-            "repo_id": repo_id,
         }
         client = ScriptedModelClient([json.dumps(response)])
         agent = ProjectAgent(self.settings, self.ledger, client)
 
         result = agent.handle(project, "Please add dark mode.", "@tester")
 
-        self.assertEqual(result.kind, "change_request")
+        self.assertEqual(result.kind, "action")
+        self.assertEqual(result.action, "plan")
         self.assertIsNotNone(result.request)
         assert result.request is not None
         artifact = Path(project["workspace"]) / result.request
@@ -453,7 +487,7 @@ class AgentTest(unittest.TestCase):
         self.assertIn("request", stages)
         self.assertIn("agent", stages)
 
-    def test_the_runtime_does_not_choose_a_repository_itself(self) -> None:
+    def test_the_agent_does_not_choose_a_repository_for_a_plan(self) -> None:
         project_id = create_project(
             self.settings,
             self.ledger,
@@ -484,34 +518,36 @@ class AgentTest(unittest.TestCase):
             ],
         )
         response = {
-            "kind": "change_request",
-            "reply": "I will change it.",
-            "title": "Fix the install guide",
-            "summary": "Use plain pip.",
-            "requirements": ["Use plain pip"],
-            "acceptance": ["The first install command uses pip"],
-            "repo_id": "",
+            "kind": "action",
+            "reply": "I will plan it.",
+            "action": "plan",
+            "action_args": {
+                "goal": "Fix the install guide",
+                "summary": "Use plain pip.",
+                "requirements": ["Use plain pip"],
+                "acceptance": ["The first install command uses pip"],
+            },
         }
-        corrected = dict(response, repo_id="code")
-        client = ScriptedModelClient(
-            [json.dumps(response), json.dumps(corrected)]
-        )
+        client = ScriptedModelClient([json.dumps(response)])
         agent = ProjectAgent(self.settings, self.ledger, client)
 
         result = agent.handle(project, "Поправь установку", "@tester")
 
-        self.assertIsNotNone(result.task_id)
-        assert result.task_id is not None
-        task = get_task(layout, result.task_id)
-        assert task is not None
-        self.assertEqual(task["repo_id"], "code")
-        self.assertIn("repo_id", client.requests[2][-1].content)
-        self.assertNotIn("Which repository", result.text)
+        self.assertEqual(result.kind, "action")
+        self.assertEqual(result.action, "plan")
+        self.assertIsNotNone(result.request)
+        self.assertIsNone(result.task_id)
+        self.assertEqual(len(client.requests), 2)
 
-    def test_an_empty_change_request_is_never_recorded(self) -> None:
+    def test_a_plan_without_a_goal_is_never_recorded(self) -> None:
         project = self._project("Empty", "A brief.")
         empty = json.dumps(
-            {"kind": "change_request", "reply": "I will do it."}
+            {
+                "kind": "action",
+                "reply": "I will do it.",
+                "action": "plan",
+                "action_args": {},
+            }
         )
         client = ScriptedModelClient([empty] * 4)
         agent = ProjectAgent(self.settings, self.ledger, client)
@@ -523,7 +559,7 @@ class AgentTest(unittest.TestCase):
         layout = ProjectLayout.detect(project["workspace"])
         requests = layout.artifact("docs/program/requests")
         self.assertEqual(list(requests.glob("*.md")), [])
-        self.assertIn("repo_id", client.requests[2][-1].content)
+        self.assertIn("plan goal", client.requests[2][-1].content)
 
     def test_a_long_answer_keeps_the_previous_message_in_context(
         self,
@@ -598,13 +634,16 @@ class AgentTest(unittest.TestCase):
         )
         final = json.dumps(
             {
-                "kind": "change_request",
-                "reply": "I will update the install guide.",
-                "title": "Install Forgel Code with pip",
-                "summary": "Use plain pip.",
-                "requirements": ["Use plain pip"],
-                "acceptance": ["The first install command uses pip"],
-                "repo_id": "code",
+                "kind": "action",
+                "reply": "I will plan the install guide change.",
+                "action": "plan",
+                "action_args": {
+                    "goal": "Install Forgel Code with pip",
+                    "title": "Install Forgel Code with pip",
+                    "summary": "Use plain pip.",
+                    "requirements": ["Use plain pip"],
+                    "acceptance": ["The first install command uses pip"],
+                },
             }
         )
         client = ScriptedModelClient([reading, final])
@@ -614,16 +653,14 @@ class AgentTest(unittest.TestCase):
             project, "По Forgel Code: замени pipx на pip", "@tester"
         )
 
-        self.assertIsNotNone(result.task_id)
-        assert result.task_id is not None
-        task = get_task(layout, result.task_id)
-        assert task is not None
-        self.assertEqual(task["repo_id"], "code")
+        self.assertEqual(result.kind, "action")
+        self.assertEqual(result.action, "plan")
+        self.assertIsNotNone(result.request)
         self.assertIn(
             "FORGEL-CODE-MARKER", client.requests[2][-1].content
         )
 
-    def test_change_request_queues_a_task(self) -> None:
+    def test_a_product_request_becomes_a_plan_action(self) -> None:
         project_id = create_project(
             self.settings,
             self.ledger,
@@ -649,19 +686,23 @@ class AgentTest(unittest.TestCase):
         project = self.ledger.get_project(project_id)
         assert project is not None
         response = {
-            "kind": "change_request",
-            "reply": "Queued.",
-            "title": "Add dark mode",
-            "summary": "Add a dark theme toggle.",
-            "product_intent": "A dark mode across the application.",
-            "user_experience": "The owner toggles the theme in settings.",
-            "roadmap": ["Add the toggle", "Persist the choice"],
-            "requirements": ["Add a dark theme toggle"],
-            "acceptance": ["The toggle is visible"],
-            "constraints": ["standard library only"],
-            "repo_id": "main",
-            "test_command": ["python", "-m", "unittest"],
-            "assumptions": ["The toggle belongs to the main application"],
+            "kind": "action",
+            "reply": "Planning.",
+            "action": "plan",
+            "action_args": {
+                "goal": "Add dark mode",
+                "summary": "Add a dark theme toggle.",
+                "product_intent": "A dark mode across the application.",
+                "user_experience": "The owner toggles the theme in settings.",
+                "roadmap": ["Add the toggle", "Persist the choice"],
+                "requirements": ["Add a dark theme toggle"],
+                "acceptance": ["The toggle is visible"],
+                "constraints": ["standard library only"],
+                "assumptions": [
+                    "The toggle belongs to the main application"
+                ],
+            },
+            "release_class": "minor",
         }
         agent = ProjectAgent(
             self.settings,
@@ -669,27 +710,13 @@ class AgentTest(unittest.TestCase):
             ScriptedModelClient([json.dumps(response)]),
         )
         result = agent.handle(project, "Add dark mode", "@tester")
-        self.assertIsNotNone(result.task_id)
-        assert result.task_id is not None
-        task = get_task(layout, result.task_id)
-        assert task is not None
-        self.assertEqual(task["status"], "pending")
-        self.assertEqual(task["repo_id"], "main")
-        self.assertEqual(task["release_class"], "minor")
-        self.assertTrue(task["release_id"])
-        releases = list_releases(layout)
-        self.assertEqual(len(releases), 1)
-        self.assertEqual(releases[0]["id"], task["release_id"])
-        self.assertEqual(releases[0]["release_class"], "minor")
-        self.assertIn("main", releases[0]["repos"])
-        self.assertEqual(task["requirements"], ["Add a dark theme toggle"])
-        self.assertEqual(
-            task["assumptions"],
-            ["The toggle belongs to the main application"],
-        )
-        self.assertIn("Queued task", result.text)
-        self.assertIn("Release plan", result.text)
-        self.assertIn("main 0.1.0", result.text)
+        self.assertEqual(result.kind, "action")
+        self.assertEqual(result.action, "plan")
+        self.assertIsNone(result.task_id)
+        assert result.args is not None
+        self.assertEqual(result.args["goal"], "Add dark mode")
+        self.assertEqual(result.args["release_class"], "minor")
+        self.assertEqual(list_tasks(layout), [])
         assert result.request is not None
         request_text = layout.artifact(result.request).read_text(
             encoding="utf-8"
@@ -854,28 +881,24 @@ class AgentTest(unittest.TestCase):
         result = agent.handle(project, "Что здесь?", "@tester")
         self.assertEqual(result.text, "After research.")
 
-    def test_a_change_request_without_a_reply_is_retried(self) -> None:
+    def test_a_plan_action_without_a_reply_is_not_a_failed_answer(self) -> None:
         project = self._project("Alpha", "An alpha brief.")
         client = ScriptedModelClient(
             [
                 json.dumps(
                     {
-                        "kind": "change_request",
-                        "reply": "",
-                        "title": "Something",
-                        "requirements": ["Do it"],
-                        "acceptance": ["It works"],
+                        "kind": "action",
+                        "action": "plan",
+                        "action_args": {"goal": "M1"},
                     }
-                ),
-                json.dumps(
-                    {"kind": "answer", "reply": "Just an answer."}
-                ),
+                )
             ]
         )
         agent = ProjectAgent(self.settings, self.ledger, client)
-        result = agent.handle(project, "Вопрос", "@tester")
-        self.assertEqual(result.kind, "answer")
-        self.assertEqual(result.text, "Just an answer.")
+        result = agent.handle(project, "Доведи до M1", "@tester")
+        self.assertEqual(result.kind, "action")
+        self.assertEqual(result.action, "plan")
+        self.assertEqual(result.text, "")
 
     def test_a_plan_object_is_retried_as_an_answer(self) -> None:
         project = self._project("Alpha", "An alpha brief.")

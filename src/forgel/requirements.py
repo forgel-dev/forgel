@@ -1,6 +1,6 @@
 """The universal requirements/specification document template.
 
-Every free-text change request and every planned task specification is
+Every free-text product request and every planned task specification is
 rendered through the same template, so the process cannot drift into a short
 or ad-hoc document. The template is a package file; the renderer fills its
 placeholders and keeps every section present.

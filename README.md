@@ -149,10 +149,10 @@ The JSON envelope is flat and stable:
 | field | meaning |
 |---|---|
 | `ok` | success flag |
-| `kind` | `answer`, `change_request`, `action`, `plan`, `status`, `tasks`, `task`, `projects`, `session`, `use`, `history`, `control` or `daemon` |
+| `kind` | `answer`, `action`, `plan`, `status`, `tasks`, `task`, `projects`, `session`, `use`, `history`, `control` or `daemon` |
 | `text` | the reply text a human would see |
 | `error` | empty on success, a description otherwise |
-| payload | one operation-specific field: `task` (+ `task_id`), `tasks`, `plan`, `project`, `projects`, `history`, `paused` or `cycles` |
+| payload | one operation-specific field: `actions` (with `request` for a plan), `task` (+ `task_id`), `tasks`, `plan`, `project`, `projects`, `history`, `paused` or `cycles` |
 
 A failed call exits with a non-zero status and still writes one JSON object with
 `"ok": false` and the reason in `error`; the same reason goes to stderr. The
@@ -160,9 +160,10 @@ payload never carries secrets.
 
 `forgel say` is the single free-text entry point. It calls the same
 `CommandRouter` the console and Telegram use and reports what the message
-became — an `answer`, a `change_request` with the queued task id, a `plan` or a
-control `action` — together with the reply text. The CLI layer holds no second
-dispatch table.
+became — an `answer`, a `plan` (with the `plan` action the planner ran), or a
+control `action` — together with the reply text. Every product request is a
+plan: the planner decides whether it takes one task or several. The CLI layer
+holds no second dispatch table.
 
 `forgel live` keeps one session open and streams its work as ordered JSON
 events: the assistant's answer in pieces while the request runs, every action
@@ -354,6 +355,7 @@ that project's files, configuration and conversation history.
 
 /config                   effective daemon and project settings
 /config set <key> <value>
+/e2e on|off|status        real end-to-end verification (on by default)
 /secret [set|delete] ...  local secret store
 /pause, /resume           control the daemon
 ```
@@ -367,8 +369,11 @@ in the ledger and `docs/program/approvals.md`.
 Configuration has two layers. Daemon settings live in
 `$FORGEL_HOME/config.toml` and cover the polling cadence, worker interval and
 the model endpoint. Project settings stay in the project's `forgel.toml`:
-QA runtime, jurisdiction, model names, budget, release, simplicity and
-refactoring policy. `/config` shows every value with its source.
+QA runtime, jurisdiction, model names, budget, release, simplicity,
+refactoring and the real end-to-end verification (`[e2e] enabled`, on by
+default). `/config` shows every value with its source. Turn e2e off only by an
+explicit owner command or an explicit owner decision in chat; while it is off,
+the e2e step is skipped and the process works without it.
 
 ```text
 /config set qa.runtime docker
@@ -582,10 +587,11 @@ yet; the config field is reserved.
 
 ## Releases
 
-Every accepted change request is a release. The agent turns the request into a
-release train, the planner splits it into tasks, and when every task is
-accepted the runtime audits the whole change set and publishes one version in
-each repository the request touched. A published tag is never moved: a change
+Every accepted product request is a release. The agent records the request and
+hands it to the planner, which splits it into tasks — one task for an atomic
+change, several for a milestone — and when every task is accepted the runtime
+audits the whole change set and publishes one version in each repository the
+request touched. A published tag is never moved: a change
 after a release is a new version. A request that depends on several
 repositories releases them together; versions still differ per repository.
 Before publication the runtime writes the release plan and the audit under
@@ -658,18 +664,17 @@ forgel task reject <project> --task <id> [--notes "..."]
 ```
 
 A plain chat message is not just conversation: the project agent classifies it,
-and a change request becomes a pending task with explicit requirements,
-acceptance criteria, a target repository, optional constraints, a test command
-and recorded assumptions. In a multi-repository project the agent picks the
-most likely repository and states why instead of asking; a wrong assumption is
-corrected by the next request. The bot reports the task id, and `/tasks` lists
-it. Cancel any task with `/task cancel <id>`.
+and every product request goes to the planner, which turns it into one or more
+pending tasks with explicit requirements, acceptance criteria, a target
+repository, optional constraints, a test command and recorded assumptions. The
+planner picks the repository for each task. The bot reports the plan and its
+tasks, and `/tasks` lists them. Cancel any task with `/task cancel <id>`.
 
-For a milestone, `forgel plan <project> --goal "..."` (or `/plan <goal>` in the
-chat) asks the planner for an ordered backlog of task intents; a separate
-requirements writer expands each intent into a formal specification, and a plan
-review checks the whole plan against the goal before queueing. `--dry-run`
-previews the specifications. The plan is committed as
+`forgel plan <project> --goal "..."` (or `/plan <goal>` in the chat) asks the
+same planner for an ordered backlog of task intents; a separate requirements
+writer expands each intent into a formal specification, and a plan review
+checks the whole plan against the request before queueing. `--dry-run` previews
+the specifications. The plan is committed as
 `docs/program/plans/<id>.md`, and the daemon runs the tasks in the order the
 plan lists them.
 
@@ -788,6 +793,7 @@ not a chat command.
 - `environment.yaml` — the project environment contract: image or build, the `setup`, `test`, `e2e` commands Forgel runs, and optional `env`. It sits in the control repository, or in the repository itself for a single-repository project. The core carries no per-language commands. See `PLAN.md` §7.13.
 - `FORGEL.md` → `AGENTS.md` → `CLAUDE.md` — instruction files, read in that order.
 - `forgel config <project-id>` — show the effective project config.
+- `forgel e2e <project-id> on|off` — enable or disable the real end-to-end verification; it is on by default.
 - `forgel context <project-id> [--raw]` — show the resolved context files and their priority.
 - `forgel doctor` — check the home, registry, ledger, Telegram, model, GitHub and tools before a deployment. See [docs/deploy.md](docs/deploy.md).
 

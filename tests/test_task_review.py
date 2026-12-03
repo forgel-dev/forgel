@@ -17,6 +17,7 @@ from forgel.model import ScriptedModelClient
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
 from forgel.task_review import (
+    SYSTEM_PROMPT,
     _review_prompt,
     accept_parked_green_tasks,
     accept_task,
@@ -60,6 +61,16 @@ PASS_PARTIAL = json.dumps(
         "blocking": [],
     }
 )
+
+
+class ReviewerPromptTest(unittest.TestCase):
+    def test_the_reviewer_requires_real_e2e(self) -> None:
+        self.assertIn("real user experience", SYSTEM_PROMPT)
+        self.assertIn("real UI", SYSTEM_PROMPT)
+        self.assertIn("fake screen", SYSTEM_PROMPT)
+        self.assertIn("recorded transcript", SYSTEM_PROMPT)
+        self.assertIn("skipped end-to-end", SYSTEM_PROMPT)
+        self.assertIn("is not a pass", SYSTEM_PROMPT)
 
 
 class TaskReviewTest(unittest.TestCase):

@@ -139,8 +139,6 @@ DRAIN_RUNTIME_OPERATIONS = {
 def _wants_runtime(result: Any) -> bool:
     """Whether the agent's decision asks the runtime to continue."""
 
-    if str(getattr(result, "kind", "")) == "change_request":
-        return True
     for item in getattr(result, "actions", None) or []:
         action = str(item.get("action") or "")
         if action in DRAIN_ACTIONS:
@@ -283,6 +281,7 @@ class CommandRouter:
             "/approve": self._approve,
             "/reject": self._reject,
             "/config": self._config,
+            "/e2e": self._e2e,
             "/peak": self._peak,
             "/secret": self._secret,
             "/pause": self._pause,
@@ -1546,6 +1545,7 @@ class CommandRouter:
         product_intent: str = "",
         user_experience: str = "",
         roadmap: list[str] | None = None,
+        max_tasks: int | None = None,
     ) -> Reply:
         project = self._selected(chat_id)
         if isinstance(project, Reply):
@@ -1614,6 +1614,12 @@ class CommandRouter:
                 product_intent=product_intent,
                 user_experience=user_experience,
                 roadmap=roadmap or [],
+                client=self.agent.client if self.agent is not None else None,
+                **(
+                    {"max_tasks": max_tasks}
+                    if max_tasks is not None
+                    else {}
+                ),
             )
         except PlanningError as exc:
             return self._error(chat_id, "chat_error", error=exc)
@@ -1661,6 +1667,44 @@ class CommandRouter:
         else:
             lines.append(self._text(chat_id, "chat_plan_queued"))
         return Reply("\n".join(lines))
+
+    def _e2e(self, chat_id: int, rest: str, _actor: str) -> Reply:
+        state = rest.strip().lower()
+        if state not in {"on", "off", "status"}:
+            return self._error(chat_id, "chat_e2e_usage")
+        project = self._selected(chat_id)
+        if isinstance(project, Reply):
+            return project
+        layout = ProjectLayout.detect(project["workspace"])
+        if state == "status":
+            try:
+                enabled = config_store.project_values(
+                    layout.control
+                )["e2e.enabled"]
+            except config_store.ConfigError as exc:
+                return self._error(chat_id, "chat_error", error=exc)
+            return Reply(
+                self._text(
+                    chat_id,
+                    "chat_e2e_enabled"
+                    if enabled
+                    else "chat_e2e_disabled",
+                )
+            )
+        try:
+            value = config_store.set_project_value(
+                layout.control,
+                "e2e.enabled",
+                "true" if state == "on" else "false",
+            )
+        except config_store.ConfigError as exc:
+            return self._error(chat_id, "chat_error", error=exc)
+        return Reply(
+            self._text(
+                chat_id,
+                "chat_e2e_enabled" if value else "chat_e2e_disabled",
+            )
+        )
 
     def _peak(self, chat_id: int, rest: str, _actor: str) -> Reply:
         project = self._selected(chat_id)
@@ -1882,6 +1926,13 @@ class CommandRouter:
                 for item in roadmap_arg
                 if str(item).strip()
             ]
+            max_tasks: int | None = None
+            raw_max_tasks = args.get("max_tasks")
+            if raw_max_tasks is not None:
+                try:
+                    max_tasks = int(raw_max_tasks)
+                except (TypeError, ValueError):
+                    max_tasks = None
             return combine(
                 self._plan(
                     chat_id,
@@ -1895,6 +1946,7 @@ class CommandRouter:
                         args.get("user_experience") or ""
                     ).strip(),
                     roadmap=roadmap,
+                    max_tasks=max_tasks,
                 )
             )
         if action == "status":
@@ -2084,6 +2136,30 @@ class CommandRouter:
             except ValueError as exc:
                 return self._error(chat_id, "chat_error", error=exc)
             return Reply(text)
+        if action == "e2e":
+            enabled = args.get("enabled")
+            if not isinstance(enabled, bool):
+                return self._error(chat_id, "chat_e2e_usage")
+            project = self._selected(chat_id)
+            if isinstance(project, Reply):
+                return project
+            layout = ProjectLayout.detect(project["workspace"])
+            try:
+                value = config_store.set_project_value(
+                    layout.control,
+                    "e2e.enabled",
+                    "true" if enabled else "false",
+                )
+            except config_store.ConfigError as exc:
+                return self._error(chat_id, "chat_error", error=exc)
+            return Reply(
+                self._text(
+                    chat_id,
+                    "chat_e2e_enabled"
+                    if value
+                    else "chat_e2e_disabled",
+                )
+            )
         if action == "peak":
             policy = str(args.get("policy") or "").strip()
             return combine(self._peak(chat_id, policy, actor))
@@ -2193,11 +2269,11 @@ class CommandRouter:
             combined = "\n\n".join(
                 reply.text for reply in replies if reply.text
             )
+            names = [
+                str(item.get("action") or "")
+                for item in actions
+            ]
             if self.agent is not None:
-                names = [
-                    str(item.get("action") or "")
-                    for item in actions
-                ]
                 inspection = all(
                     name in {"status", "tasks"} for name in names
                 )
@@ -2226,19 +2302,7 @@ class CommandRouter:
             return Reply(
                 combined, drain=_wants_runtime(result)
             )
-        if (
-            str(getattr(result, "kind", "")) == "change_request"
-            and not getattr(result, "task_id", None)
-        ):
-            return Reply(
-                self._text(chat_id, "chat_change_not_queued"),
-                failed=True,
-                drain=False,
-            )
-        return Reply(
-            result.text,
-            drain=str(getattr(result, "kind", "")) == "change_request",
-        )
+        return Reply(result.text, drain=_wants_runtime(result))
 
     # -------------------------------------------------------------- helpers
 

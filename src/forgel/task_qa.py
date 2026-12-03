@@ -9,6 +9,12 @@ only for tests the task adds outside that gate. The verdict is authoritative:
 a green agent run with a red QA becomes a failed task, with the QA report
 attached. When there is nothing to run, the verdict is ``skipped`` rather than
 a false pass.
+
+An end-to-end check that cannot run is a failure, never a pass: the real user
+experience was not verified. A missing capability or a missing e2e
+declaration fails the task and names what must be provided; the runtime never
+accepts a skipped user-behavior e2e as a risk without an explicit owner
+decision.
 """
 
 from __future__ import annotations
@@ -38,6 +44,7 @@ from .layout import ProjectLayout
 from .ledger import Ledger
 from .proc import merge_output
 from .program_manifest import entries
+from .project_config import e2e_enabled
 from .sandbox import DockerSandbox, SandboxError, docker_runner
 from .tasks import attempt_number, get_task, update_task
 
@@ -77,8 +84,11 @@ def _tail(text: str, limit: int = MAX_CHECK_OUTPUT) -> str:
 
 
 def _skipped_e2e(
-    check: dict[str, Any], message: str
+    check: dict[str, Any], message: str, failure: str = "environment"
 ) -> dict[str, Any]:
+    # A skipped end-to-end check is a failure, never a pass: the real user
+    # experience was not verified. The kind tells the controller whether the
+    # environment or the plan must provide the missing capability.
     return {
         "criterion": check.get("criterion") or "environment e2e",
         "command": check.get("command") or "",
@@ -88,7 +98,7 @@ def _skipped_e2e(
         "repo": check.get("repo") or "",
         "workdir": check.get("workdir") or "",
         "output": message,
-        "failure": "",
+        "failure": failure,
     }
 
 
@@ -127,6 +137,7 @@ def _qa_checks(
     environment: Environment | None,
     task: dict[str, Any],
     repo_id: str,
+    include_e2e: bool = True,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Executable checks with an explicit scope and working directory.
 
@@ -170,8 +181,9 @@ def _qa_checks(
         root = env_root or layout.root
         for command in environment.test:
             add("environment test", command, "environment", root, env_repo)
-        for command in environment.e2e:
-            add("environment e2e", command, "e2e", root, env_repo)
+        if include_e2e:
+            for command in environment.e2e:
+                add("environment e2e", command, "e2e", root, env_repo)
     repository_entry = next(
         (entry for entry in entries(layout) if entry["id"] == repo_id),
         None,
@@ -465,7 +477,25 @@ def _record(
             if evidence:
                 detail += ": " + evidence[:1200]
         else:
-            detail = f"exit {exit_code}"
+            skipped = next(
+                (
+                    item
+                    for item in result.checks
+                    if item.get("verdict") == "skipped"
+                ),
+                None,
+            )
+            if skipped is not None:
+                evidence = " ".join(
+                    str(skipped.get("output") or "").split()
+                )
+                detail = (
+                    f"{skipped.get('criterion') or 'environment e2e'} "
+                    "[e2e]"
+                    + (": " + evidence[:1200] if evidence else "")
+                )
+            else:
+                detail = f"exit {exit_code}"
         summary = str(data.get("summary") or "").strip()
         data["summary"] = (
             (summary + "; " if summary else "")
@@ -638,6 +668,7 @@ def run_task_qa(
             2,
             log,
         )
+    e2e_on = e2e_enabled(layout.control)
     problem = integration_problem(layout, environment)
     integration_skips: list[dict[str, Any]] = []
     if problem:
@@ -656,10 +687,11 @@ def run_task_qa(
                     ),
                 },
                 problem,
+                failure="spec",
             )
         )
     executable, review = _qa_checks(
-        layout, environment, task, repo_id
+        layout, environment, task, repo_id, include_e2e=e2e_on
     )
     e2e_checks = [
         item for item in executable if item.get("scope") == "e2e"
@@ -668,7 +700,9 @@ def run_task_qa(
         item for item in executable if item.get("scope") != "e2e"
     ]
     deferred = integration_warning(layout, environment)
-    missing = capabilities.unavailable(environment, layout)
+    missing = (
+        capabilities.unavailable(environment, layout) if e2e_on else []
+    )
     skipped_e2e: list[dict[str, Any]] = []
     run_checks = list(executable)
     skip_message = ""
@@ -790,6 +824,8 @@ def run_task_qa(
             runtime += " + environment.yaml"
     if skipped_e2e:
         runtime += " + e2e skipped"
+    if not e2e_on:
+        runtime += " + e2e disabled"
     checks: list[dict[str, Any]] = []
     output = ""
     exit_code = 0
@@ -838,17 +874,27 @@ def run_task_qa(
         )
     if exit_code != 0:
         status = "fail"
+    elif skipped_e2e:
+        # The real end-to-end verification did not run. The owner must
+        # provide the capability or explicitly change the product scope; the
+        # runtime never records a skipped user-behavior e2e as a pass.
+        status = "fail"
     elif run_checks:
         status = "pass"
     elif review:
         status = "review"
-    elif skipped_e2e:
-        status = "pass"
     else:
         status = "review"
     if exit_code != 0:
         exit_code = exit_code or 1
-    failure_kind = "check" if exit_code != 0 else ""
+    if exit_code != 0:
+        failure_kind = "check"
+    elif skipped_e2e:
+        failure_kind = str(
+            skipped_e2e[0].get("failure") or "environment"
+        )
+    else:
+        failure_kind = ""
     return _record(
         ledger,
         layout,

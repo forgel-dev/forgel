@@ -305,7 +305,7 @@ class TaskQATest(unittest.TestCase):
         )
         self.assertEqual(e2e["verdict"], "fail")
 
-    def test_a_required_e2e_missing_is_a_skipped_check(self) -> None:
+    def test_a_required_e2e_missing_fails(self) -> None:
         self._add_code_repo(depends_on=["main"])
         self._environment("python -c \"print('environment')\"")
         task = self._task([])
@@ -316,8 +316,9 @@ class TaskQATest(unittest.TestCase):
             task,
             log=lambda _m: None,
         )
-        self.assertNotEqual(result.status, "fail")
-        self.assertIn("needs a program e2e", result.output)
+        self.assertEqual(result.status, "fail", result.output)
+        self.assertEqual(result.failure_kind, "spec")
+        self.assertIn("needs a real program e2e", result.output)
         stored = get_task(self.layout, task["id"])
         assert stored is not None
         e2e = next(
@@ -326,7 +327,7 @@ class TaskQATest(unittest.TestCase):
             if item["scope"] == "e2e"
         )
         self.assertEqual(e2e["verdict"], "skipped")
-        self.assertIn("needs a program e2e", e2e["output"])
+        self.assertIn("needs a real program e2e", e2e["output"])
 
     def _git_repo(self) -> Path:
         repo = self.layout.repo_path("main")
@@ -378,7 +379,7 @@ class TaskQATest(unittest.TestCase):
         assert stored is not None
         self.assertEqual(stored["result"]["failure"]["kind"], "code")
 
-    def test_a_deferred_mobile_e2e_is_skipped_not_failing(self) -> None:
+    def test_a_missing_mobile_e2e_fails(self) -> None:
         set_entries(
             self.layout,
             [
@@ -410,8 +411,8 @@ class TaskQATest(unittest.TestCase):
                 task,
                 log=lambda _m: None,
             )
-        self.assertEqual(result.status, "pass", result.output)
-        self.assertEqual(result.failure_kind, "")
+        self.assertEqual(result.status, "fail", result.output)
+        self.assertEqual(result.failure_kind, "environment")
         stored = get_task(self.layout, task["id"])
         assert stored is not None
         skipped = [
@@ -420,7 +421,51 @@ class TaskQATest(unittest.TestCase):
             if item["verdict"] == "skipped"
         ]
         self.assertTrue(skipped)
-        self.assertIn("install one", skipped[0]["output"])
+        self.assertTrue(
+            any("install one" in item["output"] for item in skipped)
+        )
+        self.assertEqual(
+            stored["result"]["failure"]["kind"], "environment"
+        )
+
+    def test_the_project_flag_skips_e2e_and_keeps_the_task_green(self) -> None:
+        set_entries(
+            self.layout,
+            [
+                {
+                    "id": "main",
+                    "role": "mobile",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        self._environment(
+            "python -c \"print('environment')\"",
+            e2e=("python -c \"import sys; sys.exit(3)\"",),
+        )
+        (self.layout.control / "forgel.toml").write_text(
+            "[e2e]\nenabled = false\n", encoding="utf-8"
+        )
+        task = self._task([])
+        result = run_task_qa(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            log=lambda _m: None,
+        )
+        self.assertEqual(result.status, "pass", result.output)
+        self.assertIn("e2e disabled", result.runtime)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        e2e = [
+            item
+            for item in stored["result"]["qa"]["checks"]
+            if item["scope"] == "e2e"
+        ]
+        self.assertEqual(e2e, [])
 
     def test_an_unavailable_mobile_e2e_is_not_a_code_failure(self) -> None:
         set_entries(
@@ -457,17 +502,25 @@ class TaskQATest(unittest.TestCase):
                 task,
                 log=lambda _m: None,
             )
-        self.assertEqual(result.status, "pass", result.output)
-        self.assertEqual(result.failure_kind, "")
+        self.assertEqual(result.status, "fail", result.output)
+        self.assertEqual(result.failure_kind, "environment")
         stored = get_task(self.layout, task["id"])
         assert stored is not None
-        self.assertNotIn("failure", stored["result"])
+        self.assertEqual(
+            stored["result"]["failure"]["kind"], "environment"
+        )
+        self.assertNotEqual(
+            stored["result"]["failure"]["kind"], "code"
+        )
         e2e = [
             item
             for item in stored["result"]["qa"]["checks"]
             if item["scope"] == "e2e"
         ]
         self.assertTrue(e2e)
+        self.assertTrue(
+            all(item["verdict"] == "skipped" for item in e2e)
+        )
         self.assertEqual(e2e[0]["verdict"], "skipped")
 
     def test_mounts_expose_sibling_repositories_to_checks(self) -> None:
