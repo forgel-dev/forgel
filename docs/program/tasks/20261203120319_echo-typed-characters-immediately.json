@@ -66,7 +66,7 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "created_at": "2026-12-03T12:03:19+00:00",
   "started_at": "2026-12-03T17:33:14+00:00",
   "finished_at": "2026-12-03T18:14:46+00:00",
@@ -715,6 +715,12 @@
         "tag": "v0.5.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "acceptance": {
+      "status": "accepted",
+      "actor": "auto",
+      "at": "2026-12-03T18:29:47+00:00",
+      "notes": ""
     }
   }
 }
