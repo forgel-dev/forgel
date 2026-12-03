@@ -69,12 +69,12 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "created_at": "2026-12-03T12:03:19+00:00",
-  "started_at": "2026-12-03T13:48:01+00:00",
-  "finished_at": "2026-12-03T15:28:05+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Confined the client's in-place redrawing to the input line being composed, and made everything else the session writes strictly write-once.\n\nWhat changed in `forgel_code/screen.py`:\n\n- The screen is now a journal with the input line under it. Everything the session has to say — the turns of the conversation, the agent's answers as they arrive, the actions and proposals, and the state of the work — is written once, in the order it happened. The state of the work is no longer a redrawn area above the input line: it is written into the journal where it changed, under its own title once, and is not written again while it says the same.\n- The growing answer row is no longer drawn again in place. Its row is written where it reached and continued where it stopped; the continuation is computed from the characters the new row and the written row share, so no character is re-written, duplicated or lost when a line rewraps as it grows. A line that has ended is written once the text has moved past it, so a construct that later turns out to be a table or a fenced block is drawn once as a whole instead of leaving its earlier rendering behind.\n- `ScreenPainter.draw` writes new journal rows above the input line and then draws only the rows of the input line, from the row it starts on. It moves the cursor to the end of the row still being written instead of erasing it, erases only from the input line down, and keeps the rows of the input line that did not change. A resize ends the growing row where it stopped instead of continuing it at the old width.\n- Fixed the common-prefix optimisation of the input line, which could erase a row it then did not draw again when the caret sat above the rows that changed.\n\n`forgel_code/interactive.py` describes the drawing as it now happens. `README.md` states the behaviour the owner gets (every shown line stays as written, a selection over an earlier answer survives until copied, the input line is placed for the display size) instead of \"the screen reflows\".\n\nTests: added `tests/test_redraw_scope.py` (11 tests) which observes the client through a terminal that keeps every row it ever showed, including rows that scrolled off, and records the row each erase starts on. It covers the finished answer keeping its first rows, answer parts appended in order exactly once, a session's lines appearing once in production order, a keystroke and a multi-row input rewriting only the input line's rows, a growing answer touching no row above the input line, an idle session writing nothing, the state written once per change, a resize rewriting no finished row, and the same discipline through a real `InteractiveSession` driven with a typed key. Renamed one existing painter test (and its comment) that described the removed in-place redraw; its assertions are unchanged.\n\nGate: `python3 -m unittest discover -s tests` — 630 tests, OK.",
+    "summary": "Confined the client's in-place redrawing to the input line being composed, and made everything else the session writes strictly write-once.\n\nWhat changed in `forgel_code/screen.py`:\n\n- The screen is now a journal with the input line under it. Everything the session has to say — the turns of the conversation, the agent's answers as they arrive, the actions and proposals, and the state of the work — is written once, in the order it happened. The state of the work is no longer a redrawn area above the input line: it is written into the journal where it changed, under its own title once, and is not written again while it says the same.\n- The growing answer row is no longer drawn again in place. Its row is written where it reached and continued where it stopped; the continuation is computed from the characters the new row and the written row share, so no character is re-written, duplicated or lost when a line rewraps as it grows. A line that has ended is written once the text has moved past it, so a construct that later turns out to be a table or a fenced block is drawn once as a whole instead of leaving its earlier rendering behind.\n- `ScreenPainter.draw` writes new journal rows above the input line and then draws only the rows of the input line, from the row it starts on. It moves the cursor to the end of the row still being written instead of erasing it, erases only from the input line down, and keeps the rows of the input line that did not change. A resize ends the growing row where it stopped instead of continuing it at the old width.\n- Fixed the common-prefix optimisation of the input line, which could erase a row it then did not draw again when the caret sat above the rows that changed.\n\n`forgel_code/interactive.py` describes the drawing as it now happens. `README.md` states the behaviour the owner gets (every shown line stays as written, a selection over an earlier answer survives until copied, the input line is placed for the display size) instead of \"the screen reflows\".\n\nTests: added `tests/test_redraw_scope.py` (11 tests) which observes the client through a terminal that keeps every row it ever showed, including rows that scrolled off, and records the row each erase starts on. It covers the finished answer keeping its first rows, answer parts appended in order exactly once, a session's lines appearing once in production order, a keystroke and a multi-row input rewriting only the input line's rows, a growing answer touching no row above the input line, an idle session writing nothing, the state written once per change, a resize rewriting no finished row, and the same discipline through a real `InteractiveSession` driven with a typed key. Renamed one existing painter test (and its comment) that described the removed in-place redraw; its assertions are unchanged.\n\nGate: `python3 -m unittest discover -s tests` — 630 tests, OK.; task review failed",
     "files_changed": [
       "README.md",
       "forgel_code/interactive.py",
@@ -512,7 +512,143 @@
         "592a97f22dd8d1467ac6c054b40fb426ee585089"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261203120319_confine-in-place-redrawing-to-the-line-b.md"
+    "report": "docs/program/agent/20261203120319_confine-in-place-redrawing-to-the-line-b.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261203120319_confine-in-place-redrawing-to-the-line-b.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "repository test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "fail",
+      "summary": "Tests were deleted without a justification.",
+      "requirements": [],
+      "blocking": [
+        "Unjustified test removal: line:def test_a_growing_answer_line_is_drawn_once_where_it_stands(self) -> None:"
+      ],
+      "report": "docs/program/agent/20261203120319_confine-in-place-redrawing-to-the-line-b.review.md"
+    },
+    "feedback": [
+      "Unjustified test removal: line:def test_a_growing_answer_line_is_drawn_once_where_it_stands(self) -> None:"
+    ],
+    "rework_count": 1,
+    "last_failure": {
+      "kind": "review",
+      "message": "Tests were deleted without a justification.",
+      "retryable": false
+    }
   }
 }
