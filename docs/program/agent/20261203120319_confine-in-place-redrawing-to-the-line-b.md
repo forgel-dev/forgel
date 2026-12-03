@@ -3,8 +3,8 @@
 - Task: `20261203120319_confine-in-place-redrawing-to-the-line-b`
 - Status: `done`
 - Repository: `code`
-- Steps: 132
-- Finished: 2026-12-03T16:23:26+00:00
+- Steps: 140
+- Finished: 2026-12-03T16:50:23+00:00
 
 ## Requirements
 
@@ -20,7 +20,8 @@
 
 ## Assumptions
 
-- none
+- The environment's git write commands are refused to the coding role, so the restore of tests/test_screen.py that the previous attempt performed was already committed by the runtime; this session changed no file and only verified the resulting tree.
+- The last row of an answer still arriving may be continued where it stopped, since that row is not finished yet; every row the session has finished writing stays as first written.
 
 ## Test Removals
 
@@ -31,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 132
-- Estimated input tokens (all calls): 11743601
-- Provider input/output tokens: 25521102 / 210443
-- Provider cache hit/miss tokens: 25388032 / 133070
-- Estimated prompt at the end: 33696 tokens
+- Model calls: 140
+- Estimated input tokens (all calls): 11922864
+- Provider input/output tokens: 25730145 / 214810
+- Provider cache hit/miss tokens: 25578880 / 151265
+- Estimated prompt at the end: 27183 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261203120319_confine-in-place-redrawing-to-the-line-b.md`)
@@ -236,21 +237,24 @@ The owner runs the installed client in a terminal. Answers appear and stay on sc
 
 ## Summary
 
-Addressed the reviewer's blocking finding on task `20261203120319_confine-in-place-redrawing-to-the-line-b`.
+Verified that the reviewer's blocking finding is resolved and that the delivery is complete in the repository.
 
-**The defect:** the previous attempt renamed the existing test `test_a_growing_answer_line_is_drawn_once_where_it_stands` in `tests/test_screen.py` (to `..._is_written_once_as_it_arrives`) and adjusted its comment, which the reviewer read as an unjustified test removal.
+What the finding was: the earlier attempt had renamed the existing screen test `test_a_growing_answer_line_is_drawn_once_where_it_stands` to `test_a_growing_answer_line_is_written_once_as_it_arrives` and edited its comment, which read as an unjustified test removal.
 
-**The fix:** `tests/test_screen.py` is restored to exactly the content it had before this task — same test name, same assertions, same comment — so nothing existing is removed or altered. The file now differs from the rejected commit only in that it returns to its original text; relative to the pre-task state it is unchanged. The behaviour the task delivers is covered by the additive suite `tests/test_redraw_scope.py` instead.
+State of the tree now: `tests/test_screen.py` is byte-for-byte identical to its pre-task content (`git diff e59133d HEAD -- tests/test_screen.py` is empty), so the original test keeps its name, assertions and comment, and no test is removed, renamed or weakened anywhere. The behaviour this task delivers is covered by the additive suite `tests/test_redraw_scope.py` (389 lines, new), which observes finished rows, growing answer parts, keystroke redraw scope, a multi-row input line, idle output, state writes once per change, resize and the same discipline through the real interactive session object.
 
-**The rest of the delivery (carried over from the previous attempt, unchanged):** in `forgel_code/screen.py` the screen is a journal with only the composed input line rewritten in place; finished rows, answers as they arrive, actions/proposals and work-state changes are written once, in order, with the growing answer row continued where it stopped, and repeated paints of unchanged content write nothing. `forgel_code/interactive.py` and `README.md` carry the corresponding session wiring and the behaviour description.
+The implementation itself is the change carried over from the previous attempt and already in the tree: `forgel_code/screen.py` writes each finished row and each answer part once in order, continues a growing answer row where it stopped, and rewrites in place only the rows of the composed input line; `forgel_code/interactive.py` paints without rewriting finished output; `README.md` describes the resulting terminal behaviour (one line of behaviour text, no volatile detail).
 
-**Verification:** repository gate `python3 -m unittest discover -s tests` — 630 tests, all pass, including the restored test and the redraw-scope suite (finished rows unchanged, keystrokes erasing only at or below the input line, idle paints producing no output, resize touched no finished row, growing answer written once).
+Testing: the repository gate `python3 -m unittest discover -s tests` passes on the current tree — 630 tests, OK — including the restored original test and the additive redraw-scope suite.
 
-Note on the remaining gap recorded in the specification: the real-terminal end-to-end run and the copy outcome it proves belong to the final step of this release; this task's evidence is the write discipline shown by the tests above.
+Files listed are the task's cumulative change set; `tests/test_screen.py` is not listed because it ends the task identical to its pre-task state.
 
 ## Files Changed
 
-- `tests/test_screen.py`
+- `README.md`
+- `forgel_code/interactive.py`
+- `forgel_code/screen.py`
+- `tests/test_redraw_scope.py`
 
 ## Commands
 
@@ -309,13 +313,21 @@ Note on the remaining gap recorded in the specification: the real-terminal end-t
 - `["git", "diff", "HEAD~1", "--", "README.md"]` → exit 0
 - `["git", "diff", "HEAD", "--stat"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "diff", "HEAD", "--", "tests/test_screen.py"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["git", "show", "--stat", "cd5415d"]` → exit 0
+- `["git", "diff", "--stat", "e59133d", "HEAD"]` → exit 0
+- `["git", "diff", "e59133d", "HEAD", "--", "tests/test_screen.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
 ......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 630 tests in 419.424s
+Ran 630 tests in 408.916s
 
 OK
 
@@ -323,21 +335,14 @@ OK
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/code && git status --short && echo ---- && git log --oneline -6 && echo ---- && git diff --stat HEAD — See the current working tree and recent commits before addressing the test removal
-- search_files: growing_answer_line|drawn_once_where_it_stands @ . — Locate the removed test
-- read_file: tests/test_screen.py — Read the test that was reported as removed
-- run: ['git', 'status', '--short'] — Check whether the restored test is only in the working tree
-- run: ['git', 'log', '--oneline', '-6'] — See recent commits for context
-- run: ['git', 'diff', 'HEAD', '--', 'tests/test_screen.py'] — Confirm the restored test content versus the commit the reviewer rejected
-- run: ['git', 'show', '592a97f', '--', 'tests/test_screen.py'] — See what the rejected commit did to this test file
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate with the restored test
-- run: ['git', 'show', '592a97f', '--stat'] — Check the whole change set of the rejected commit
-- run: ['git', 'show', '592a97f', '--', 'tests'] — Look for any other removed or altered test
-- run: ['git', 'diff', 'HEAD~1', '--', 'tests'] — Confirm no existing test line was removed by the task's change set
-- run: ['git', 'checkout', 'HEAD~1', '--', 'tests/test_screen.py'] — Restore the pre-existing test file unchanged so no test is removed or altered
-- edit_file: tests/test_screen.py — Restore the existing test's own text so the test is neither removed nor altered
-- run: ['git', 'diff', 'HEAD~1', '--', 'tests/test_screen.py'] — Confirm the existing test file is now identical to its pre-task state
-- run: ['git', 'status', '--short'] — See what remains modified in the working tree
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository gate with the original test restored unchanged
-- run: ['git', 'diff', 'HEAD~1', '--', 'README.md'] — Check the documentation part of the change set for volatile detail
-- run: ['git', 'diff', 'HEAD', '--stat'] — Final check of what this retry changes over the rejected commit
+- bash: cd /Users/okalistratov/Documents/sites/code && git status --short && echo ---- && git log --oneline -6 && echo ---- && git diff --stat HEAD — Inspect the current working tree and recent history to see the leftover state.
+- run: ['git', 'diff', 'HEAD', '--', 'tests/test_screen.py'] — See exactly how test_screen.py differs from committed state.
+- run: ['git', 'status', '--short'] — See which files are modified in the working tree.
+- run: ['git', 'log', '--oneline', '-6'] — Check the recent commit history to understand the rejected commit.
+- recall — See the results of the last steps of the previous attempt (restore and diff).
+- run: ['git', 'show', '--stat', 'cd5415d'] — See what the latest commit changed.
+- search_files: def test_a_growing_answer_line @ tests/test_screen.py — Check which test name exists now.
+- run: ['git', 'diff', '--stat', 'e59133d', 'HEAD'] — Confirm the whole delivery relative to the pre-task baseline.
+- run: ['git', 'diff', 'e59133d', 'HEAD', '--', 'tests/test_screen.py'] — Verify test_screen.py is unchanged from pre-task baseline.
+- read_file: tests/test_redraw_scope.py — Review the additive suite that must cover the delivered behaviour, including the growing answer line.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository gate on the current tree to confirm the restored test and the delivery pass.
