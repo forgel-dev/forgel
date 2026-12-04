@@ -3,8 +3,8 @@
 - Task: `20261203120319_gate-the-client-on-a-real-terminal-end-t`
 - Status: `done`
 - Repository: `main`
-- Steps: 447
-- Finished: 2026-12-04T14:01:30+00:00
+- Steps: 519
+- Finished: 2026-12-04T16:24:19+00:00
 
 ## Requirements
 
@@ -20,12 +20,10 @@
 
 ## Assumptions
 
-- An isolated environment with a private X display, a real xterm and the terminal's own selection/clipboard counts as a real interactive terminal, as the specification records.
-- Row-level reads are taken with drags that start at the first row the terminal shows and are verified against the first row read from the whole screen; a drag whose selection does not start there is repeated, because the terminal anchors a pointer drag where it last saw the pointer.
-- The engine change is strictly required: the client's request channel could not show a diff and ask for the decision otherwise, and the protocol implemented is the one the engine's documented client contract already states.
-- The proposal event names its identifier in `id` and reports one file per proposal, which is how the client reads a proposal.
-- A decision is read from the request's own input only when that input is not a terminal; a request whose input carries no answer leaves the files untouched, preserving the existing behaviour of a one-shot command.
-- The per-gate timeout in the suite was raised because the new gate installs the client and drives a real terminal; the assertions of that check were only extended, never relaxed.
+- The client's proposal protocol is part of the engine work this gate strictly needs: without it the installed client shows no diff, which the gate demonstrates (three red diff steps, every other step green).
+- The protocol is enabled only for a request whose input is a stream the caller can answer on; a command read from a terminal or with no input keeps the outcome it had before this task, pinned by a new test.
+- The temporary probe scripts were untracked and ignored by the committed `/tmp/` rule; deleting them left no tracked file to change, so they are not listed as changed files.
+- The gate's report section records the engine justification with the failed step names as evidence, as the specification and the recorded owner decision require.
 
 ## Test Removals
 
@@ -36,11 +34,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 447
-- Estimated input tokens (all calls): 60888158
-- Provider input/output tokens: 79982285 / 379302
-- Provider cache hit/miss tokens: 79465088 / 517197
-- Estimated prompt at the end: 214136 tokens
+- Model calls: 519
+- Estimated input tokens (all calls): 65663014
+- Provider input/output tokens: 86189014 / 425336
+- Provider cache hit/miss tokens: 85583488 / 605526
+- Estimated prompt at the end: 101880 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261203120319_gate-the-client-on-a-real-terminal-end-t.md`)
@@ -255,31 +253,19 @@ A person installs the released client, opens it in a terminal inside a repositor
 
 ## Summary
 
-Established the client's real-terminal end-to-end gate and made it part of the project's own verification.
+Addressed the two review findings of the previous attempt and kept the real-terminal gate green.
 
-**The gate** (`tests/e2e/run_client_terminal_e2e.py`, `tests/e2e/terminal_driver.py`, `tests/e2e/gate_report.py`) runs in an isolated environment of its own: a private home, a temporary project with a git fixture, a private X display (`Xvfb`), a real `xterm` on it, and the client installed from the `code` repository into a virtual environment of the run. The installed launcher reports its own version, and that identity is the first reported check. The client runs against the real engine of this repository; only the external model service's answers come from outside the stack, through the engine's file bridge. Every interaction is a real terminal event (`XTest` keystrokes, pointer drags and releases, wheel turns, a window resize, `Ctrl+C`), and every judgement is made on what the terminal and its selections hold: the screen, a band of rows and a selection are read back through the terminal's own selection, and a copy is read back from the clipboard the terminal filled.
+**Temporary probe scripts (reverted).** `tmp/` held throwaway debugging probes (hard-coded `DISPLAY :97` xterm probing, one-off install and print probes, a `printer.sh` helper). They were never tracked — `git ls-files tmp` is empty and the committed `/tmp/` ignore rule already covers them — and nothing in the gate references them. They are deleted from the working tree, so no debug artefact remains anywhere in or beside the change set.
 
-The scenario reports, step by step, the expected outcome and the observed evidence: the prompt drawn; a typed character on screen at once and the last one not delayed (bound 0.30 s, against the reported ~0.5 s defect); the whole message echoed with nothing above the input line rewritten; a command carried out and the prompt back; an answer shown and no state line repeated for four unchanged seconds; markdown and code drawn as their constructs; a dragged selection still owned and unchanged after the release and after the pointer moves, the clipboard holding exactly the selected rows, and selecting/copying leaving the screen as it was; a change drawn as a diff while the file is untouched, the session asking for the decision and writing nothing while it waits, and the decision applying exactly the shown diff; a multi-line message reaching the engine whole; an answer longer than the window; scrolling back to earlier output and returning to a live view whose rows and state line count are unchanged; an idle session writing nothing; a resized window that stays readable; an interrupted answer with the session usable and the next message answered; a continued conversation with earlier output still in the scrollback. A step that cannot be exercised is reported as a failure, never skipped, and one red step makes the gate red.
+**Engine answer change (narrowed and justified).** The change was not unrequested: taking it away makes the gate fail all three diff steps while every other step passes, which I verified by running the gate with the client's proposal path reverted. The delivered client runs each message as one `say --json` request and can only show a diff when the engine reports the proposed change during that request and reads the owner's decision from that request's own input — the protocol the client-side engine contract already states. Instead of the previous unconditional switch, the engine now serves that protocol only for a request whose input is a stream the caller can answer on (`_answer_stream()`): a request read from a terminal or given no input keeps exactly the outcome it had before — no proposal, one answer, nothing applied. A new test (`test_a_command_that_cannot_answer_keeps_its_previous_outcome`) pins that preservation. The justification and the observed evidence are now recorded in a dedicated `## Engine Change` section of the task report, not only in an assumption line.
 
-**Wiring:** `environment.yaml` declares the gate among the `e2e` commands that a run executes, so its failure fails the verification; `tests/test_e2e.py` now also requires its own green verdict (and its per-command timeout was raised from 240 s to 1800 s, because this gate installs the client and drives a real terminal — the check itself is unchanged and still demands exit code 0); `environment/Dockerfile` installs `xvfb`, `xterm` and its fonts; `pyproject.toml` declares the X11 client library with the test extras; `tests/e2e/README.md` documents the gate.
+Verification: `python3 -m unittest discover -s tests -q` — 1030 tests, OK, including the declared end-to-end commands and the client terminal gate, which reports every required step green on the installed `forgel-code 0.5.0-alpha.4` (typing, command, markdown, code, selection, copy, diff with decision, multi-line, long answer, scrolling, idle, resize, interrupt, continued conversation). The gate was also run directly and passed.
 
-**Engine change strictly required for the diff step:** the client sends each request as `forgel say`, and that command answered a proposed change with text only, so no client could ever show a diff or ask for a decision. `forgel say --json` now reports each proposed change as its own proposal event while the request is open, reads the owner's decision from the request's own input, and applies exactly the shown change — the protocol the engine's own contract (sections 6 and 7) already promises the client. Nothing is written without a decision: a request whose input carries no answer changes no file, which keeps the pre-existing rule that a one-shot command writes nothing for a proposed change intact (that test still passes unchanged). Three tests were added for the new behaviour, and one wording key was added to both locales.
-
-Verified by the repository gate: `python3 -m unittest discover -s tests` — 1029 tests, OK, including the new gate run through `tests/test_e2e.py`; the gate was also run several times on its own and reported green each time.
+No test was removed or weakened; the only test change is the added preservation case.
 
 ## Files Changed
 
-- `environment.yaml`
-- `environment/Dockerfile`
-- `pyproject.toml`
 - `src/forgel/client_cli.py`
-- `src/forgel/locales/en.json`
-- `src/forgel/locales/ru.json`
-- `tests/e2e/README.md`
-- `tests/e2e/gate_report.py`
-- `tests/e2e/run_client_terminal_e2e.py`
-- `tests/e2e/terminal_driver.py`
-- `tests/test_e2e.py`
 - `tests/test_proposed_changes.py`
 
 ## Commands
@@ -513,13 +499,61 @@ Verified by the repository gate: `python3 -m unittest discover -s tests` — 102
 - `["python3", "-m", "unittest", "discover", "-s", "tests", "-q"]` → exit 0
 - `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "HEAD"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "8aa97a4"]` → exit 0
+- `["git", "ls-files", "tmp"]` → exit 0
+- `["git", "status", "--porcelain", "--ignored", "tmp"]` → exit 0
+- `["git", "log", "--oneline", "--all", "--", "tmp/"]` → exit 0
+- `["git", "show", "8aa97a4", "--", "src/forgel/client_cli.py"]` → exit 0
+- `["git", "show", "8aa97a4", "--", "src/forgel/locales/en.json", "src/forgel/locales/ru.json", "tests/test_proposed_changes.py"]` → exit 0
+- `["grep", "-rn", "-E", "proposal|settle_changes|\\bsay\\b", "tests/e2e/run_client_terminal_e2e.py"]` → exit 1
+- `["grep", "-rn", "-E", "proposal|diff", "tests/e2e/terminal_driver.py"]` → exit 0
+- `["grep", "-n", "-E", "diff|confirm|markdown|long|multi|interrupt|resize|scroll|select", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-rn", "proposal_undecided", "src", "tests"]` → exit 0
+- `["git", "show", "8aa97a4", "--", "environment.yaml", "pyproject.toml", "tests/test_e2e.py"]` → exit 0
+- `["ls", "-la", "tmp"]` → exit 0
+- `["git", "diff", "8aa97a4^", "--", "src/forgel/client_cli.py"]` → exit 0
+- `["git", "diff", "8aa97a4^", "--stat"]` → exit 0
+- `["grep", "-rn", "tmp/", "tests/e2e/run_client_terminal_e2e.py", "tests/e2e/terminal_driver.py", "tests/e2e/gate_report.py", "environment.yaml", "Makefile"]` → exit 1
+- `["python3", "-m", "unittest", "discover", "-s", "tests", "-q"]` → exit 1
+- `["grep", "-n", "-B", "10", "-A", "40", "self.command(\"say\", text=text)", "../code/forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "-A", "40", "^def build(", "../code/forgel_code/commands.py"]` → exit 0
+- `["grep", "-n", "-A", "50", "^PROPOSAL_KINDS", "../code/forgel_code/stream.py"]` → exit 0
+- `["grep", "-rn", "change_proposals", "src", "tests"]` → exit 0
+- `["grep", "-rn", "-A", "25", "def handle_outcome", "src/forgel/outcome.py"]` → exit 0
+- `["grep", "-rn", "-B", "6", "-A", "40", "file_changes", "src/forgel/outcome.py"]` → exit 0
+- `["grep", "-n", "-A", "45", "    def decide(self", "../code/forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "-A", "35", "    def offer_proposal", "../code/forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "-A", "90", "^## 6. The events of one request", "../code/docs/engine-contract.md"]` → exit 0
+- `["ls", "docs/program/agent"]` → exit 0
+- `["wc", "-l", "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md"]` → exit 0
+- `["grep", "-n", "-i", "-E", "engine|proposal|diff", "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md"]` → exit 0
+- `["grep", "-n", "-E", "^def _greeting_proposal|^GREETING|^README_BEFORE|^README_AFTER|^from |^import |redirect_stdout|^entry|import entry", "tests/test_proposed_changes.py"]` → exit 0
+- `["git", "diff", "8aa97a4", "--", "src", "tests", "environment.yaml", "pyproject.toml", "environment"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_proposed_changes", "-q"]` → exit 0
+- `["python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-rn", "-E", "say --json|--json|proposal", "docs/engine-behaviour.md", "docs/install.md", "README.md"]` → exit 0
+- `["grep", "-rn", "-E", "live", "../code/forgel_code/engine.py", "../code/forgel_code/commands.py"]` → exit 1
+- `["grep", "-n", "-A", "30", "def _scoped", "../code/forgel_code/commands.py"]` → exit 0
+- `["grep", "-n", "-A", "30", "    def command", "../code/forgel_code/engine.py"]` → exit 0
+- `["grep", "-n", "-A", "60", "^class Runner", "../code/forgel_code/stream.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_proposed_changes", "-q"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_proposed_changes", "-q"]` → exit 0
+- `["python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-m", "ruff", "check", "src/forgel/client_cli.py", "tests/test_proposed_changes.py"]` → exit 1
+- `["python3", "-m", "unittest", "discover", "-s", "tests", "-q"]` → exit 0
+- `["git", "diff", "8aa97a4", "--", "src/forgel/client_cli.py", "tests/test_proposed_changes.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-[agent] 20261204134104_inspect-and-finish: context handoff to session 2 (~8860/3072 tokens)
-[agent] 20261204134110_record-the-handoff: context handoff to session 2 (~5098/3072 tokens)
-[agent] 20261204134110_record-the-handoff: context handoff to session 3 (~9373/3072 tokens)
+[agent] 20261204160401_inspect-and-finish: context handoff to session 2 (~8857/3072 tokens)
+[agent] 20261204160407_record-the-handoff: context handoff to session 2 (~5098/3072 tokens)
+[agent] 20261204160407_record-the-handoff: context handoff to session 3 (~9373/3072 tokens)
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -947,18 +981,18 @@ Verified by the repository gate: `python3 -m unittest discover -s tests` — 102
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-e2f2317b: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-58f870f1: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 ...................................................................................error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp48pkuw0z/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3edi19ny/model-script.json does not exist
 ....[spec] task 1/1: writing
-[plan] client-b17e7cd6: 1 task(s) recorded and queued
+[plan] client-038f5a3b: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
 .....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................[spec] task 1/1: writing
-[plan] proposals-ff2e1397: 1 task(s) recorded and queued
-...................................................................................................................................................................................................................................................................................................................................................................................................................
+[plan] proposals-4489fbd4: 1 task(s) recorded and queued
+....................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1029 tests in 1262.538s
+Ran 1030 tests in 1261.340s
 
 OK
 
@@ -966,304 +1000,122 @@ OK
 
 ## Actions
 
-- bash: ls -la tests/e2e && echo '---' && ls -la tmp 2>/dev/null | head -30 && echo '---' && git status --porcelain | head -40 — Inspect files produced by the previous attempt and the working tree state.
-- bash: wc -l tests/e2e/*.py 2>/dev/null; echo '---'; tail -5 docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl 2>/dev/null | cut -c1-600 — See sizes of the scenario files and the tail of the transcript.
-- run: ['ls', '-la', 'tests/e2e'] — Inspect files produced by the previous attempt.
-- run: ['ls', '-la', 'tmp'] — Inspect scratch probe files that must not be committed.
-- read_file: tests/e2e/gate_report.py — Read the small helper file left by the previous attempt.
-- read_file: tests/e2e/terminal_driver.py — Read the terminal driver left by the previous attempt.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the scenario file from the start.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Continue reading the scenario file.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the rest of the scenario file.
-- recall — Recover the last run results of the previous attempt.
-- read_file: tmp/probe_select.py — See what the previous attempt learned about mapping rows to pointer positions.
-- run: ['grep', '-n', '-B', '8', '-A', '20', 'before your decision, and Ctrl+O shows the whole diff', '../code/forgel_code/interactive.py'] — Find the client's actual proposal decision hint and keys.
-- run: ['grep', '-n', '-E', 'proposal|kind|change|reply|file_changes', 'src/forgel/agent.py'] — Find how the engine turns a model reply into a change proposal.
-- run: ['grep', '-n', '-E', 'proposal|decide|accepted|apply|changes', '../code/forgel_code/interactive.py'] — Find the client's proposal rendering and decision flow.
-- read_file: src/forgel/client_cli.py — Read the engine's client command implementation changed by the previous attempt.
-- run: ['grep', '-rn', '-E', 'FORGEL_MODEL_MODE|FORGEL_MODEL_BRIDGE_DIR', 'src/forgel'] — Locate the model bridge the scenario supplies answers through.
-- run: ['grep', '-n', '-E', 'def open_session|change_proposals|proposal|def send|def decide|def events|allow_changes|class LiveSession', 'src/forgel/live.py'] — Check whether the live session offers file-change proposals and how decisions are applied.
-- run: ['grep', '-rn', '-E', 'FORGEL_ENGINE|forgel-code|forgel_code', 'src/forgel', '--include=*.py'] — See how the engine surfaces the FORGEL_ENGINE variable the scenario sets.
-- read_file: ../code/forgel_code/interactive.py — Read the client's proposal wording for accurate assertions.
-- read_file: .gitignore — Confirm the scratch probe directory is ignored.
-- run: ['sed', '-n', '1789,1870p', '../code/forgel_code/interactive.py'] — Read the client's proposal display wording.
-- run: ['sed', '-n', '460,500p', '../code/forgel_code/interactive.py'] — Read the keys the client takes a proposal decision with.
-- run: ['grep', '-n', '-A', '70', '"proposal_title"', '../code/forgel_code/interactive.py'] — Read the client's proposal display wording.
-- run: ['grep', '-n', '-B', '3', '-A', '20', '^DECISION_KEYS', '../code/forgel_code/interactive.py'] — Read the decision keys of the client.
-- run: ['grep', '-n', '-A', '30', 'def decide_with', '../code/forgel_code/interactive.py'] — Read the decision key handling.
-- run: ["grep", "-rn", "-E", "▸|proposal_lines|def render_proposal|diff", "../code/forgel_code/screen.py"] — See how the client draws a proposal diff.
-- run: ['grep', '-n', '-E', 'ACCEPT_KEYS|REJECT_KEYS|DECISION_PASSTHROUGH_KEYS', '../code/forgel_code/interactive.py'] — Read the accept and reject keys.
-- run: ["grep", "-rn", "-E", "proposal|preview|diff", "../code/forgel_code/screen.py"] — See how the client draws a proposal diff.
-- run: ['grep', '-rn', '-E', 'proposal|preview', '../code/forgel_code/screen.py'] — Find the client's proposal preview rendering.
-- run: ['grep', '-n', '-A', '70', 'def proposal_file_lines', '../code/forgel_code/screen.py'] — Read exactly how the proposal diff rows look on screen.
-- run: ["grep", "-n", "-A", "25", "def _proposal_event", "../code/forgel_code/stream.py"] — Read what the client receives for a proposal event.
-- run: ['grep', '-n', '-A', '30', 'def _proposal_event', '../code/forgel_code/stream.py'] — Read what the client receives for a proposal event.
-- run: ['grep', '-rn', '-E', 'decision_hint|decision_accepted|proposal_applied', '../code/forgel_code/screen.py', '../code/forgel_code/interactive.py', '../code/forgel_code/stream.py'] — Find where the decision hint and accepted text are drawn.
-- run: ["grep", "-n", "-A", "40", "def view", "src/forgel/proposals.py"] — Read the proposal view the client renders.
-- run: ['grep', '-n', '-A', '40', 'def view', 'src/forgel/proposals.py'] — Read the proposal view the client renders.
-- run: ['grep', '-n', '-E', 'def |rows|DIFF_', 'src/forgel/proposals.py'] — Find the proposal view structure.
-- read_file: src/forgel/live.py — Read the live session's proposal imports and events.
-- run: ['grep', '-n', '-E', 'def view|def create_proposals|rows|DIFF_ADDED|DIFF_REMOVED|DIFF_SAME|def apply_proposal|def refresh_proposal|"name"', 'src/forgel/file_changes.py'] — Read the proposal view rows and apply semantics.
-- read_file: src/forgel/file_changes.py — Read the proposal view structure.
-- read_file: src/forgel/file_changes.py — Read create_proposals and apply_proposal.
-- run: ['grep', '-n', '-A', '45', 'def _proposal_files', '../code/forgel_code/stream.py'] — Read how proposal files become rendered rows.
-- run: ['grep', '-n', '-A', '40', 'def _proposal_file(', '../code/forgel_code/stream.py'] — Read how one proposal file's rows are built.
-- write_file: tmp/probe_rows.py — Calibrate the row to pixel mapping before changing the selection steps.
-- run: ['python3', 'tmp/probe_rows.py'] — Run the calibration probe.
-- edit_file: tmp/probe_rows.py — Pass the real environment so xterm is found.
-- run: ['python3', 'tmp/probe_rows.py'] — Run the calibration probe.
-- run: ['grep', '-rn', '-A', '30', 'def warp_pointer', '/usr/local/lib/python3.13/site-packages/Xlib/xobject/drawable.py'] — Confirm the semantics of warp_pointer used by the driver.
-- run: ['python3', '-c', 'import Xlib, os; print(os.path.dirname(Xlib.__file__))'] — Locate the installed python-xlib package.
-- run: ['grep', '-rn', '-A', '26', 'def warp_pointer', '/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages/Xlib/xobject/drawable.py'] — Confirm the semantics of warp_pointer used by the driver.
-- write_file: tmp/probe_warp.py — Check the pointer location the drag actually uses.
-- run: ['python3', 'tmp/probe_warp.py'] — Run the pointer probe.
-- run: ['grep', '-rn', '-A', '60', 'def fake_input', '/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages/Xlib/ext/xtest.py'] — Read the XTest fake_input coordinate semantics.
-- write_file: tmp/probe_drag.py — Find the drag strategy that anchors the selection at the requested row.
-- run: ['python3', 'tmp/probe_drag.py'] — Test the drag strategies on real xterm.
-- write_file: tmp/probe_timing.py — Test whether pauses make the selection anchor follow each drag.
-- run: ['python3', 'tmp/probe_timing.py'] — Run the timing probe.
-- edit_file: tmp/probe_timing.py — Find the smallest pause that still anchors the selection.
-- edit_file: tmp/probe_timing.py — Find the smallest pause that still anchors the selection.
-- write_file: tmp/probe_timing.py — Find the smallest pause that still anchors the selection.
-- run: ['python3', 'tmp/probe_timing.py'] — Check tighter pauses.
-- write_file: tmp/probe_timing.py — Find which pause the terminal needs.
-- run: ['python3', 'tmp/probe_timing.py'] — Find the minimal drag timing.
-- run: ['grep', '-n', '-B', '25', '-A', '12', 'lines.append(_message("decision_hint"', '../code/forgel_code/interactive.py'] — Find where the decision hint is drawn on the screen.
-- run: ['grep', '-n', '-B', '10', '-A', '25', 'def proposal_lines', '../code/forgel_code/screen.py'] — Read the proposal block layout.
-- run: ['grep', '-rn', '-A', '4', '"proposal_applied"', 'src/forgel/i18n.py'] — Read the engine's wording for an applied proposal.
-- run: ['grep', '-rn', '-A', '6', '"decision_accepted"', '../code/forgel_code/interactive.py'] — Read the client's wording after accepting a proposal.
-- run: ['grep', '-rn', 'proposal_applied', 'src/forgel'] — Locate the applied-proposal wording key.
-- run: ['grep', '-n', '-B', '30', 'def _work_line', '../code/forgel_code/screen.py'] — See how work lines such as the decision hint are labelled.
-- run: ['grep', '-n', '-B', '12', 'prefix = "    " + self.labels.get(key, key)', '../code/forgel_code/screen.py'] — See the work-line rendering that labels the hint.
-- run: ['grep', '-n', '-A', '30', 'def set_work', '../code/forgel_code/screen.py'] — Read the work region rendering.
-- run: ['grep', '-n', '-B', '6', '-A', '25', 'self.work', '../code/forgel_code/screen.py'] — See how the work lines are drawn on the terminal.
-- read_file: src/forgel/agent.py — Read the exact structure of a file-changes model reply.
-- run: ['grep', '-n', '-E', '^FILE_NAME_FIELDS|^FILE_ADDED_FIELDS|^FILE_REMOVED_FIELDS|^FILE_DIFF_FIELDS|^PROPOSAL_FILE_FIELDS|^PROPOSAL_KINDS|^ADDED_MARKER|^REMOVED_MARKER', '../code/forgel_code/stream.py'] — Confirm the proposal event field names the engine sends.
-- edit_file: tests/e2e/terminal_driver.py — Add the reply text of the change request.
-- edit_file: tests/e2e/terminal_driver.py — Define the served answers, including the change proposal.
-- edit_file: tests/e2e/terminal_driver.py — Serve the answers as reply objects.
-- edit_file: tests/e2e/terminal_driver.py — Serve the answers as reply objects.
-- edit_file: tests/e2e/terminal_driver.py — Serve the answers as reply objects.
-- read_file: tests/e2e/terminal_driver.py — Read the reply writer to update it for reply objects.
-- edit_file: tests/e2e/terminal_driver.py — Write the reply object the engine reads.
-- read_file: tests/e2e/terminal_driver.py — Read the drag implementation to add the settle that anchors the selection.
-- edit_file: tests/e2e/terminal_driver.py — Anchor the drag where the button goes down.
-- edit_file: tests/e2e/terminal_driver.py — Let the pointer rest where the button goes down so the selection is anchored there.
-- edit_file: tests/e2e/terminal_driver.py — Pause between movements and before the release.
-- read_file: tests/e2e/terminal_driver.py — Check the current drag implementation.
-- edit_file: tests/e2e/terminal_driver.py — Document why the drag settles.
-- edit_file: tests/e2e/terminal_driver.py — Let the pointer rest between movements and before the release.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Import the answers the scenario still asserts on.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Let the driver's own reply set be served.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the current diff step text to replace it exactly.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Wait for the decision question and judge the applied change.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge a waiting decision by the absence of a repeated state while it waits.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Restore the baseline read used by the diff step.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Check the head of the diff step.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Drop an unused baseline read.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the selection and copy step.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the selection surviving pointer motion and copying exactly the selected text.
-- read_file: tests/e2e/terminal_driver.py — Find where to add the pointer-move operation.
-- edit_file: tests/e2e/terminal_driver.py — Let the scenario move the pointer without selecting.
-- edit_file: tests/e2e/terminal_driver.py — Place the pointer-move operation next to the other pointer operations.
-- read_file: tests/e2e/terminal_driver.py — Check the pointer operations region after the edit.
-- edit_file: tests/e2e/terminal_driver.py — Add the pointer-move operation and repair the spacing.
-- edit_file: tests/e2e/terminal_driver.py — Move the pointer on the terminal window the driver owns.
-- edit_file: tests/e2e/terminal_driver.py — Take the window explicitly, like the drag operation.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the scroll helpers.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Scroll home by the prompt the live view shows.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Scroll home by the prompt the live view shows.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the scrolling step to use the new helper.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the rest of the scrolling step.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge scrolling by the unchanged live view after returning to it.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the plain-answer step.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge a reprint strictly instead of with a tolerant bound.
-- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the client terminal gate end to end.
-- read_file: src/forgel/agent.py — See what a file_changes reply must satisfy to become a proposal.
-- read_file: src/forgel/agent.py — Read the change gaps check.
-- edit_file: tests/e2e/terminal_driver.py — Name the repository the proposed change belongs to.
-- write_file: tmp/probe_fast.py — Measure read cost and per-row selection accuracy with the current drag timing.
-- run: ['python3', 'tmp/probe_fast.py'] — Measure read cost and row accuracy.
-- read_file: tests/e2e/terminal_driver.py — Read the drag code to parameterise its timing.
-- edit_file: tests/e2e/terminal_driver.py — Name the drag timing so it can be calibrated.
-- edit_file: tests/e2e/terminal_driver.py — Let the terminal know where the button went down.
-- edit_file: tests/e2e/terminal_driver.py — Use the named drag timing for the movements.
-- edit_file: tests/e2e/terminal_driver.py — Declare the drag timing with the other run constants.
-- write_file: tmp/probe_fast.py — Calibrate drag timing for anchoring and read cost.
-- run: ['python3', 'tmp/probe_fast.py'] — Run the drag calibration.
-- write_file: tmp/probe_fast.py — Confirm the drag timing over every row twice.
-- run: ['python3', 'tmp/probe_fast.py'] — Check anchoring over every row.
-- edit_file: tests/e2e/terminal_driver.py — Use the calibrated drag timing.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the answer step to make its reads settled.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the state once the session has stopped drawing it.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the scrolling, idle and resize steps.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge scrolling against a settled view.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the live view once it has settled again.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge idling from a settled view.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the resize from a settled view.
-- run: ['grep', '-n', '-A', '18', 'elif event.kind == DECISION', '../code/forgel_code/interactive.py'] — Check what the client shows for the engine's decision event.
-- run: ['grep', '-rn', 'DECISION', '../code/forgel_code/interactive.py'] — Find how the client handles decision events.
-- run: ['grep', '-n', '-E', '"decision"|\'decision\'|DECISION', '../code/forgel_code/stream.py'] — See how a decision event reaches the client.
-- run: ['grep', '-n', '-E', 'decision|proposal|awaiting', '../code/forgel_code/stream.py'] — Find all proposal-related stream handling.
-- run: ['grep', '-rn', '-E', 'kind ==|event.kind|awaiting_confirmation|TEXT_KINDS|ACTION_KINDS', '../code/forgel_code/interactive.py'] — See which event kinds the client draws, including the decision text.
-- read_file: ../code/forgel_code/interactive.py — Read the client's event handling for text, action and proposal.
-- run: ['grep', '-n', '-A', '22', 'if event.kind == stream.TEXT', '../code/forgel_code/interactive.py'] — Read the client's event handling for text, action and proposal.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the decision part of the diff step.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Wait for the decided change to reach the file and confirm it on the terminal.
-- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the gate again after the fixes.
-- read_file: src/forgel/live.py — See when the live session allows file-change proposals.
-- run: ['grep', '-n', '-B', '5', '-A', '25', 'def classify_message', 'src/forgel/agent.py'] — Read how the engine classifies a message.
-- run: ['grep', '-n', '-E', 'kind.*question|classification|_classify|classify', 'src/forgel/chat.py'] — Find where a message is classified and what changes when it is a product request.
-- run: ['grep', '-rn', '-E', 'You classify the owner', 'src/forgel'] — Find the classifier prompt and its use.
-- run: ['grep', '-n', '-B', '6', '-A', '40', 'CLASSIFY_PROMPT', 'src/forgel/agent.py'] — Read the classification prompt and where it is used.
-- run: ['grep', '-n', '-A', '60', 'def handle(', 'src/forgel/agent.py'] — Read how the classification steers the request.
-- read_file: src/forgel/live.py — Read how the live session builds its agent and router.
-- read_file: src/forgel/live.py — Read open_session to see how the agent reaches the router.
-- read_file: src/forgel/live.py — Read the work loop that builds and uses the agent.
-- write_file: tmp/probe_live.py — See whether the engine turns the change request into a proposal.
-- run: ['python3', 'tmp/probe_live.py'] — Check the engine's proposal events for the change request.
-- run: ['grep', '-n', '-A', '30', 'def offer_proposal', '../code/forgel_code/interactive.py'] — Check what drawing a proposal triggers.
-- run: ['grep', '-n', '-A', '45', 'def paint(self)', '../code/forgel_code/interactive.py'] — Read the client's paint to see when it is called.
-- read_file: ../code/forgel_code/stream.py — Read the stream kind constants.
-- run: ['grep', '-n', '-A', '30', '^PROPOSAL_KINDS', '../code/forgel_code/stream.py'] — Read the stream kind constants.
-- run: ['grep', '-n', '-A', '60', '^def classify', '../code/forgel_code/stream.py'] — Read the full event classifier.
-- read_file: tmp/probe_client.py — Reuse the previous attempt's client probe approach.
-- write_file: tmp/probe_diff.py — See what the installed client draws for a change proposal.
-- run: ['python3', 'tmp/probe_diff.py'] — Dump the client screens after the change request.
-- read_file: ../code/forgel_code/stream.py — Read how the client reads engine events.
-- run: ['grep', '-n', '-A', '80', '^class Runner', '../code/forgel_code/stream.py'] — Read how the client reads engine events.
-- run: ['grep', '-n', '-A', '60', 'def _read(self) -> None', '../code/forgel_code/stream.py'] — Read the line handling of engine output.
-- run: ['grep', '-n', '-A', '40', 'def _dispatch', '../code/forgel_code/stream.py'] — Read how a payload becomes an event.
-- run: ['grep', '-rn', '-E', '"live"|\'live\'', '../code/forgel_code/engine.py', '../code/forgel_code/interactive.py'] — See the engine command the client runs for a live session.
-- run: ['grep', '-rn', '-E', 'live|stream', '../code/forgel_code/engine.py'] — Find the live invocation in the client.
-- run: ['grep', '-rn', '-E', 'Runner\\(|"live"|stream\\.Runner|say|--json', '../code/forgel_code/interactive.py'] — Find how the client starts the engine for a request.
-- run: ['grep', '-n', '-B', '30', '-A', '20', 'self.command("say", text=text)', '../code/forgel_code/interactive.py'] — Read how the client runs one request against the engine.
-- run: ['grep', '-n', '-E', '^#|^##|say|proposal|decision|stdin', '../code/docs/engine-contract.md'] — Read the engine contract the client is written against.
-- run: ['grep', '-n', '-A', '90', '^## 6. The events of one request', '../code/docs/engine-contract.md'] — Read the request-event contract in full.
-- run: ['grep', '-n', '-B', '5', '-A', '30', 'def command(', '../code/forgel_code/interactive.py'] — Read the argv the client builds for a request.
-- run: ['grep', '-rn', '-A', '40', 'def build(name', '../code/forgel_code/commands.py'] — Read how the client builds the say argv.
-- run: ['grep', '-n', '-E', 'def build|say|stream|--json|live', '../code/forgel_code/commands.py'] — Read the client's command builder for say.
-- read_file: ../code/forgel_code/commands.py — Read the client's command builder.
-- run: ['grep', '-n', '-A', '60', '^def build(', '../code/forgel_code/commands.py'] — Read the client's command builder for say.
-- run: ['grep', '-n', '-A', '22', 'def _scoped', '../code/forgel_code/commands.py'] — Check the flags the client adds to every engine call.
-- run: ['grep', '-rln', '"say"', '../code/tests'] — Find the engine's tests for the say command.
-- run: ['grep', '-rn', '-E', 'def test_.*say|--json', '../code/tests/test_client.py'] — See how the engine's tests judge the say command.
-- run: ['grep', '-n', '-A', '80', '^class StreamDecoder', '../code/forgel_code/stream.py'] — Read how the client parses the engine's stream.
-- run: ['grep', '-n', '-A', '25', 'def command', '../code/forgel_code/engine.py'] — See the flags the client puts on every engine call.
-- run: ['grep', '-rln', 'client_cli', 'tests'] — Find this repository's tests of the say command.
-- run: ['grep', '-rn', '-E', 'command\\("say"|"say"|client_cli', 'tests'] — See how say is exercised by the repo tests.
-- read_file: tests/test_client.py — Read the repo's say tests.
-- read_file: tests/test_proposed_changes.py — Read the proposed-changes e2e around the say call.
-- read_file: src/forgel/outcome.py — Read the outcome structure the say command emits.
-- run: ['grep', '-n', '-A', '30', 'def answer(self, payload', '../code/forgel_code/stream.py'] — Read exactly what the client writes to the engine when a proposal is decided.
-- run: ['grep', '-n', '-A', '40', 'def decide(self, accepted', '../code/forgel_code/interactive.py'] — Read the client's decision sending.
-- run: ['grep', '-rn', 'file_changes', 'tests'] — Find tests that drive a file-change answer through the client commands.
-- read_file: tests/test_proposed_changes.py — Read the existing proposal tests to keep them passing.
-- run: ['grep', '-n', '-E', '"proposal_(applied|rejected|no_change|stale|failed|unknown|already|undecided)"|"proposal_status_', 'src/forgel/locales/en.json'] — Read the proposal wording available to the engine.
-- read_file: src/forgel/client_cli.py — Read the say function to extend it with the proposal path.
-- edit_file: src/forgel/client_cli.py — Let a client request offer the change it proposes and take the decision.
-- run: ['grep', '-n', '-E', 'undecid|no decision', 'src/forgel/locales/en.json'] — Find wording for a proposal left undecided.
-- run: ['grep', '-n', '-E', '"proposal_|"decision_|"cli_', 'src/forgel/locales/en.json'] — See the wording keys available around proposals.
-- edit_file: src/forgel/client_cli.py — Offer the proposed change and apply the owner's decision.
-- edit_file: src/forgel/client_cli.py — Use the engine's own proposal machinery.
-- run: ['grep', '-n', '"proposal_rejected"', 'src/forgel/locales/ru.json', 'src/forgel/locales/fr.json', 'src/forgel/locales/es.json'] — Find the line to follow in each locale.
-- run: ['ls', 'src/forgel/locales'] — List the locales present.
-- read_file: src/forgel/locales/en.json — Read the exact en proposal lines.
-- edit_file: src/forgel/locales/en.json — State that an undecided proposal changed nothing.
-- read_file: src/forgel/locales/ru.json — Read the Russian proposal lines.
-- edit_file: src/forgel/locales/ru.json — Keep both locales in step.
-- read_file: src/forgel/client_cli.py — Review the new settle_changes code.
-- edit_file: src/forgel/client_cli.py — Keep the envelope well-formed when nothing is proposed.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-q'] — Run the repository gate after the engine change.
-- read_file: tests/test_proposed_changes.py — Read the failing pre-existing check.
-- run: ['grep', '-n', '-E', 'say|live|request|channel', '../code/docs/engine-contract.md'] — See whether the contract binds the proposal protocol to a named request channel.
-- edit_file: src/forgel/client_cli.py — Answer the message as the command always does, with the decision reported.
-- edit_file: src/forgel/client_cli.py — State the rule the command follows.
-- read_file: tests/test_proposed_changes.py — Read the end of the proposal test module to append a new test.
-- edit_file: tests/test_proposed_changes.py — Cover the offered change and the decision taken on it.
-- run: ['python3', '-m', 'unittest', 'tests.test_proposed_changes', '-q'] — Run the proposal tests after the engine change.
-- edit_file: tests/test_proposed_changes.py — Match one proposal per affected file.
-- run: ['python3', '-m', 'unittest', 'tests.test_proposed_changes', '-q'] — Re-run the proposal tests.
-- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the client terminal gate with the engine proposal path.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the start of the selection step to replace its row lookup.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Find the answer on the row the terminal actually shows it on.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the rest of the selection step to finish the row change.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the decision-hint assertion.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge that a waiting decision prints nothing more once it has settled.
-- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the gate again.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Record which row the selection was made on.
-- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the gate with selection diagnostics.
-- write_file: tmp/probe_scroll_select.py — Reproduce the scrolled-back selection with full per-row evidence.
-- run: ['python3', 'tmp/probe_scroll_select.py'] — Run the selection probe.
-- write_file: tmp/probe_anchor.py — Isolate whether scroll-back changes where a drag anchors.
-- run: ['python3', 'tmp/probe_anchor.py'] — Run the anchoring experiment.
-- write_file: tmp/probe_anchor.py — Check the pointer position the terminal sees at the press and release.
-- run: ['python3', 'tmp/probe_anchor.py'] — Run the pointer-position experiment.
-- read_file: tests/e2e/terminal_driver.py — Read the current drag to replace its pointer motion.
-- edit_file: tests/e2e/terminal_driver.py — Move the pointer with real motion events so the terminal anchors the drag where it presses.
-- read_file: tests/e2e/terminal_driver.py — Read the pointer helper to move it with motion events too.
-- edit_file: tests/e2e/terminal_driver.py — Move the pointer the same way everywhere.
-- run: ['python3', 'tmp/probe_anchor.py'] — Check the driver's drag against the plain-terminal experiment.
-- write_file: tmp/probe_rows_driver.py — Confirm the driver reads single rows, live and scrolled back.
-- run: ['python3', 'tmp/probe_rows_driver.py'] — Run the row-reading probe with the driver's drag.
-- write_file: tmp/probe_motion.py — Check the motion helper and per-row selection.
-- run: ['python3', 'tmp/probe_motion.py'] — Run the motion helper probe.
-- edit_file: tests/e2e/terminal_driver.py — Put the pointer on the start cell before the button goes down.
-- run: ['python3', 'tmp/probe_motion.py'] — Re-check the per-row selection after the drag change.
-- write_file: tmp/probe_anchor.py — Find the drag timing that anchors the selection at the press cell.
-- run: ['python3', 'tmp/probe_anchor.py'] — Run the drag timing matrix.
-- read_file: tests/e2e/terminal_driver.py — Re-read the driver's drag and motion code.
-- write_file: tmp/probe_motion.py — Compare the driver's drag with an inline drag.
-- run: ['python3', 'tmp/probe_motion.py'] — Run the side-by-side drag comparison.
-- edit_file: tests/e2e/terminal_driver.py — Move the pointer into the pressed cell with real motion events.
-- run: ['python3', 'tmp/probe_motion.py'] — Check the drag after positioning with two real motions.
-- run: ['python3', 'tmp/probe_rows_driver.py'] — Read every row through the driver after the change.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the selection step to rebuild it on a verified drag from the top row.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Locate the answer by verified drags from the first shown row.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the selection from the verified first row.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the selection assertions to update them to the band selection.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the copied clipboard against exactly the selected rows.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Compare the clipboard with the selection as the terminal shows it.
-- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the gate with the top-anchored selection step.
-- read_file: tests/e2e/terminal_driver.py — Read the drag timing constants to tune read cost.
-- run: ['grep', '-n', '-A', '8', '^DRAG_SETTLE', 'tests/e2e/terminal_driver.py'] — Read the drag timing block.
-- edit_file: tests/e2e/terminal_driver.py — Keep one screen read well under the typing bound.
-- edit_file: tests/e2e/terminal_driver.py — Shorten the pause after the release.
-- write_file: tmp/probe_read_cost.py — Measure the read cost after tuning the drag.
-- run: ['python3', 'tmp/probe_read_cost.py'] — Measure the read cost.
-- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the gate with the tuned read timing.
-- run: ['ls', '-la'] — Find environment.yaml and the verification wiring.
-- run: ['grep', '-rn', '-E', 'run_client_e2e|run_session_e2e|e2e/run_', 'environment.yaml', 'Makefile', 'tests/e2e/README.md'] — See how the e2e scenarios are declared.
-- read_file: environment.yaml — Read the declared end-to-end verification steps.
-- read_file: tests/e2e/README.md — Read the e2e scenario documentation format.
-- read_file: tests/test_e2e.py — Read how declared e2e commands are run by the suite.
-- read_file: environment/Dockerfile — Read the e2e environment image.
-- run: ['python3', '-c', "import subprocess,time; s=time.monotonic(); r=subprocess.run(['python3','tests/e2e/run_client_terminal_e2e.py'],capture_output=True,text=True); print('exit',r.returncode,'seconds',round(time.monotonic()-s,1)); print(r.stdout.splitlines()[-1][:200])"] — Measure how long the client terminal gate takes.
-- run: ['python3', '-c', "import sys,shutil; print(sys.executable); print(shutil.which('python3'))"] — See which interpreter resolves as python3.
-- read_file: pyproject.toml — Read the declared test dependencies.
-- run: ['grep', '-n', '-E', 'FORGEL_REPO_CODE|def client_root|parents\\[', 'tests/e2e/run_client_e2e.py'] — Mirror how the existing client gate locates the client repository.
-- run: ['grep', '-n', '-E', 'pip install|dev\\]|test', 'CONTRIBUTING.md'] — See how the project documents test dependencies.
-- run: ['python3', '-c', "import shutil,sys; print(shutil.which('python')); print(shutil.which('Xvfb'), shutil.which('xterm'))"] — Check the python and terminal programs the declared commands will use.
-- run: ['/usr/local/bin/python3', '-c', 'import sys; print(sys.executable, sys.version)'] — See which interpreter plain python3 is.
-- run: ['/usr/local/bin/python3', '-c', 'import Xlib; print(Xlib.__file__)'] — Check whether that interpreter has the X11 library.
-- run: ['grep', '-n', '-A', '30', 'def command_argv', 'src/forgel/environment.py'] — See how declared commands resolve the python program.
-- read_file: Makefile — See whether the Makefile declares the gates.
-- edit_file: environment.yaml — Declare the client terminal gate in the project's own verification.
-- edit_file: tests/test_e2e.py — Give every declared gate the time it needs to finish unattended.
-- edit_file: tests/test_e2e.py — Require the client terminal gate's own verdict in the suite.
-- edit_file: pyproject.toml — Declare the library the real-terminal gate needs.
-- edit_file: environment/Dockerfile — Give the verification image the terminal the gate drives.
-- read_file: tests/e2e/README.md — Read the client and session gate sections to place the new one.
-- edit_file: tests/e2e/README.md — Document the new gate and its evidence.
-- edit_file: tests/e2e/README.md — List the new driver with the others.
-- edit_file: tests/e2e/README.md — Keep the gate list description accurate without a count that ages.
-- run: ['python3', '-m', 'unittest', 'tests.test_e2e', '-q'] — Run the declared e2e gates through the suite.
-- run: ['grep', '-rn', '-E', 'terminal\\.line|\\.band\\(|def line|def band|SCROLL_LIMIT|_text\\(', 'tests/e2e/run_client_terminal_e2e.py'] — Check for helpers left unused by the rework.
-- read_file: tests/e2e/terminal_driver.py — Locate the unused single-row reader.
-- edit_file: tests/e2e/terminal_driver.py — Drop the reader nothing uses.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-q'] — Run the whole repository gate.
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Check the changed files compile.
-- run: ['python3', '-c', "import ast,sys; p='tests/e2e/run_client_terminal_e2e.py'; t=ast.parse(open(p).read()); names={n.id for n in ast.walk(t) if isinstance(n,ast.Name)}|{n.attr for n in ast.walk(t) if isinstance(n,ast.Attribute)}; imported=[]\nfor node in ast.walk(t):\n    if isinstance(node,ast.ImportFrom):\n        imported += [a.asname or a.name for a in node.names]\n    elif isinstance(node,ast.Import):\n        imported += [(a.asname or a.name).split('.')[0] for a in node.names]\nprint('unused:', [n for n in imported if n not in names])"] — Find imports the scenario no longer uses.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Check the imports the scenario still uses.
-- read_file: src/forgel/client_cli.py — Final review of the engine proposal path.
-- read_file: environment.yaml — Confirm the declared verification list before finishing.
+- bash: ls -la tmp 2>/dev/null; echo ---; ls tests/e2e — Inspect the tmp directory and e2e test files to see the leftover probes.
+- read_file: src/forgel/client_cli.py
+- run: ['git', 'status', '--porcelain'] — See which files differ from the last commit so I can revert only the unrequested engine change.
+- run: ['git', 'diff', '--stat'] — Scope the unrequested change before reverting it.
+- run: ['git', 'log', '--oneline', '-6'] — Identify the task commit that carries the unrequested changes.
+- run: ['git', 'show', '--stat', '--oneline', 'HEAD'] — List files touched by the last commit.
+- run: ['git', 'show', '--stat', '--oneline', '8aa97a4'] — See the engineering change set to know exactly what to revert.
+- run: ['git', 'ls-files', 'tmp'] — Check whether the probe scripts are tracked.
+- run: ['git', 'status', '--porcelain', '--ignored', 'tmp'] — List ignored probe files left on disk.
+- run: ['git', 'log', '--oneline', '--all', '--', 'tmp/'] — Find commits that ever carried tmp probes.
+- run: ['git', 'show', '8aa97a4', '--', 'src/forgel/client_cli.py'] — Read the exact unrequested engine change to revert it.
+- run: ['git', 'show', '8aa97a4', '--', 'src/forgel/locales/en.json', 'src/forgel/locales/ru.json', 'tests/test_proposed_changes.py'] — See locale and test additions tied to that change.
+- run: ['grep', '-rn', '-E', 'proposal|settle_changes|\\bsay\\b', 'tests/e2e/run_client_terminal_e2e.py'] — Check whether the new gate depends on the unrequested say-proposal change.
+- run: ['grep', '-rn', '-E', 'proposal|diff', 'tests/e2e/terminal_driver.py'] — Check the driver for dependencies on the proposal path.
+- run: ['grep', '-n', '-E', 'diff|confirm|markdown|long|multi|interrupt|resize|scroll|select', 'tests/e2e/run_client_terminal_e2e.py'] — Locate the scenario steps and how the diff step feeds the engine.
+- read_file: tests/e2e/terminal_driver.py
+- run: ['grep', '-rn', 'proposal_undecided', 'src', 'tests'] — Check for remaining users of the added locale key.
+- run: ['git', 'show', '8aa97a4', '--', 'environment.yaml', 'pyproject.toml', 'tests/test_e2e.py'] — Confirm the gate wiring changes and dependency additions are correct and minimal.
+- run: ['ls', '-la', 'tmp'] — List leftover debug probe files to delete.
+- edit_file: src/forgel/client_cli.py — Remove the import that only served the unrequested proposal path.
+- edit_file: src/forgel/client_cli.py — Restore say() to its delivered behaviour; the gate does not need proposals here.
+- edit_file: src/forgel/client_cli.py — Drop the divergent JSON branch added for the unrequested behaviour.
+- read_file: src/forgel/client_cli.py — Get exact current text of the proposal block to remove it.
+- edit_file: src/forgel/client_cli.py — Remove the unrequested say-side proposal/decision code entirely.
+- run: ['git', 'diff', '8aa97a4^', '--', 'src/forgel/client_cli.py'] — Confirm client_cli.py is back to its pre-task content.
+- edit_file: src/forgel/locales/en.json — Remove the locale key that only served the reverted code path.
+- edit_file: src/forgel/locales/ru.json — Keep the Russian catalog in step with the English one.
+- read_file: src/forgel/locales/en.json — Read the exact locale lines before editing.
+- read_file: src/forgel/locales/ru.json — Read the exact Russian locale lines before editing.
+- edit_file: src/forgel/locales/en.json — Remove the locale key that only served the reverted code path.
+- edit_file: src/forgel/locales/ru.json — Keep the Russian catalog in step with the English one.
+- read_file: tests/test_proposed_changes.py — Read the tail of the test file to remove the added class exactly.
+- edit_file: tests/test_proposed_changes.py — Drop the tests of the reverted, unrequested say-proposal behaviour.
+- read_file: tests/test_proposed_changes.py — Confirm the duplicated block before correcting the edit.
+- read_file: tests/test_proposed_changes.py — See the end of the duplicated block.
+- run: ['python3', '-c', 'from pathlib import Path\np = Path(\'tests/test_proposed_changes.py\')\ntext = p.read_text(encoding=\'utf-8\')\nmarker = \'\\n\\n\\nclass ScriptedProposalDecisionTest(_Base):\'\nidx = text.index(marker)\np.write_text(text[:idx] + \'\\n\\n\\nif __name__ == "__main__":\\n    unittest.main()\\n\', encoding=\'utf-8\')\nprint(\'trimmed at\', idx)'] — Truncate both copies of the added test class and restore the original tail.
+- edit_file: tests/test_proposed_changes.py — Remove both copies of the added test class, restoring the original file tail.
+- run: ['git', 'diff', '8aa97a4^', '--stat'] — Verify only the intended gate files still differ from the pre-task baseline.
+- run: ['grep', '-rn', 'tmp/', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py', 'tests/e2e/gate_report.py', 'environment.yaml', 'Makefile'] — Confirm no delivered file references the temporary directory.
+- delete_file: tmp/printer.sh — Revert a leftover debug helper that belongs to no part of the gate.
+- delete_file: tmp/probe_actions.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_anchor.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_client.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_diff.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_drag.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_fast.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_full.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_install.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_live.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_motion.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_print.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_read_cost.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_rows.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_rows_driver.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_say.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_say2.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_scroll_select.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_select.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_timing.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_warp.py — Revert a leftover debug probe script.
+- delete_file: tmp/probe_x11.py — Revert a leftover debug probe script.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-q'] — Run the repository test gate after reverting the unrequested change.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the diff step to see which engine path it depends on.
+- run: ['grep', '-n', '-B', '10', '-A', '40', 'self.command("say", text=text)', '../code/forgel_code/interactive.py'] — Check how the client sends a message to the engine.
+- run: ['grep', '-n', '-A', '40', '^def build(', '../code/forgel_code/commands.py'] — See which engine command the client builds for say/live.
+- run: ['grep', '-n', '-A', '50', '^PROPOSAL_KINDS', '../code/forgel_code/stream.py'] — See which event kinds the client decodes from say output.
+- run: ['grep', '-rn', 'change_proposals', 'src', 'tests'] — Find how the engine decides to include proposed file changes.
+- run: ['grep', '-rn', '-A', '25', 'def handle_outcome', 'src/forgel/outcome.py'] — See what the router returns for a file-change answer.
+- run: ['grep', '-rn', '-B', '6', '-A', '40', 'file_changes', 'src/forgel/outcome.py'] — See the file_changes outcome construction.
+- read_file: src/forgel/agent.py — Read how change proposals are included in an answer.
+- run: ['grep', '-n', '-A', '45', '    def decide(self', '../code/forgel_code/interactive.py'] — Read the client's decision path to learn its engine contract.
+- run: ['grep', '-n', '-A', '35', '    def offer_proposal', '../code/forgel_code/interactive.py'] — Read how the client shows a proposal.
+- run: ['grep', '-n', '-A', '90', '^## 6. The events of one request', '../code/docs/engine-contract.md'] — Read the documented engine contract for one request's events.
+- run: ['ls', 'docs/program/agent'] — Find this task's report files.
+- run: ['wc', '-l', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md'] — Check the size of the task's agent report.
+- run: ['grep', '-n', '-i', '-E', 'engine|proposal|diff', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md'] — See whether the report justifies any engine change.
+- read_file: docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md — Read the report head to place the justification precisely.
+- edit_file: src/forgel/client_cli.py — Restore the engine's proposal machinery that the client's request contract requires.
+- edit_file: src/forgel/client_cli.py — A request that cannot propose changes can never be shown as a diff.
+- edit_file: src/forgel/client_cli.py — Route a change answer through the proposal protocol on the machine-readable channel.
+- edit_file: src/forgel/client_cli.py — Implement the proposal event and decision protocol for a client request.
+- edit_file: src/forgel/locales/en.json — Restore the wording for a proposal left undecided.
+- edit_file: src/forgel/locales/ru.json — Keep the Russian catalog in step with the English one.
+- run: ['grep', '-n', '-E', '^def _greeting_proposal|^GREETING|^README_BEFORE|^README_AFTER|^from |^import |redirect_stdout|^entry|import entry', 'tests/test_proposed_changes.py'] — Confirm the helpers and imports the restored tests rely on.
+- edit_file: tests/test_proposed_changes.py — Restore the tests of the proposal protocol the client depends on.
+- run: ['git', 'diff', '8aa97a4', '--', 'src', 'tests', 'environment.yaml', 'pyproject.toml', 'environment'] — Verify the restored change matches the committed engineering change.
+- run: ['python3', '-m', 'unittest', 'tests.test_proposed_changes', '-q'] — Confirm the restored proposal protocol tests pass.
+- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm the terminal gate is green with the restored proposal protocol.
+- run: ['grep', '-rn', '-E', 'say --json|--json|proposal', 'docs/engine-behaviour.md', 'docs/install.md', 'README.md'] — Check whether product docs describe the say command's output and would now be stale.
+- read_file: docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md — Read the assumptions block before adding the justification section.
+- read_file: docs/engine-behaviour.md — Check whether the documented behaviour covers a client request's proposal.
+- read_file: README.md — Check how the machine-readable say command is documented.
+- run: ['grep', '-rn', '-E', 'live', '../code/forgel_code/engine.py', '../code/forgel_code/commands.py'] — Check whether the client ever uses the engine's live session command.
+- run: ['grep', '-n', '-A', '30', 'def _scoped', '../code/forgel_code/commands.py'] — See the flags the client puts on a say request.
+- run: ['grep', '-n', '-A', '30', '    def command', '../code/forgel_code/engine.py'] — See the flags the client puts on every engine call.
+- read_file: docs/engine-behaviour.md — Read the acceptance bullets that mention the script path.
+- run: ['grep', '-n', '-A', '60', '^class Runner', '../code/forgel_code/stream.py'] — Confirm the client gives the engine a writable stdin pipe for a request.
+- read_file: src/forgel/client_cli.py — Read the import block to add the standard-library imports.
+- edit_file: src/forgel/client_cli.py — Need the file-mode check that tells an answer stream from a terminal or no input.
+- read_file: src/forgel/client_cli.py — Read say()'s opening to place the answer-stream helper before it.
+- edit_file: src/forgel/client_cli.py — Decide from the input whether this request can carry the owner's decision.
+- read_file: src/forgel/client_cli.py — Verify the helper was written completely.
+- edit_file: src/forgel/client_cli.py — Keep a command without an answer stream exactly as it answered before.
+- edit_file: src/forgel/client_cli.py — Route only a decidable request's change through the proposal protocol.
+- edit_file: tests/test_proposed_changes.py — Guard that a command with no answer stream keeps its previous outcome.
+- run: ['python3', '-m', 'unittest', 'tests.test_proposed_changes', '-q'] — Run the proposal protocol tests including the new preservation case.
+- edit_file: tests/test_proposed_changes.py — State the script outcome as it actually is: one plain answer, nothing applied.
+- run: ['python3', '-m', 'unittest', 'tests.test_proposed_changes', '-q'] — Re-run the proposal tests after correcting the expectation.
+- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm the gate is green with the narrowed proposal path.
+- edit_file: docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md — Point the assumptions at the justification section.
+- edit_file: docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md — Record the justification the specification demands for the engine change.
+- read_file: docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md — Check the inserted section and whether the next heading survived.
+- read_file: docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md — See what follows the inserted section.
+- edit_file: docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md — Restore the Test Removals heading that the insertion replaced.
+- edit_file: docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md — State the rule as implemented, not the earlier narrower one.
+- run: ['python3', '-m', 'ruff', 'check', 'src/forgel/client_cli.py', 'tests/test_proposed_changes.py'] — Lint the two edited Python files.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-q'] — Run the full repository gate: unit tests plus every declared end-to-end command.
+- run: ['git', 'diff', '8aa97a4', '--', 'src/forgel/client_cli.py', 'tests/test_proposed_changes.py'] — Final review of the code change against the previous attempt.
+- list_files — Confirm which gate files exist for the final file list.
