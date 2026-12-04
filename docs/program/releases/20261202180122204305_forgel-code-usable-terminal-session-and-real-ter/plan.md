@@ -28,11 +28,12 @@ The owner reports that the released Forgel Code client cannot be used in practic
 - `20261203120319_confine-in-place-redrawing-to-the-line-b` — Confine in-place redrawing to the line being edited (code, done)
 - `20261203120319_draw-answers-as-the-constructs-they-are-` — Draw answers as the constructs they are written with (code, done)
 - `20261203120319_echo-typed-characters-immediately` — Echo typed characters immediately (code, done)
-- `20261203120319_gate-the-client-on-a-real-terminal-end-t` — Gate the client on a real-terminal end-to-end run (main, pending)
+- `20261203120319_gate-the-client-on-a-real-terminal-end-t` — Gate the client on a real-terminal end-to-end run (main, done)
 - `20261203120319_write-nothing-while-the-owner-is-not-typ` — Write nothing while the owner is not typing (code, done)
+- `20261204170825_release-audit-a-user-who-opens-the-detai` — Release audit: A user who opens the detailed view of tool activity or edits input in a real ter (main, pending)
 
 ## Audit
 
-- Rounds: 0
-- Verdict: not run
-- Report: `—`
+- Rounds: 1
+- Verdict: fail
+- Report: `docs/program/releases/20261202180122204305_forgel-code-usable-terminal-session-and-real-ter/audit.md`

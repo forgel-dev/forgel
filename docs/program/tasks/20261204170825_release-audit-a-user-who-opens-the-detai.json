@@ -1,0 +1,131 @@
+{
+  "id": "20261204170825_release-audit-a-user-who-opens-the-detai",
+  "title": "Release audit: A user who opens the detailed view of tool activity or edits input in a real ter",
+  "spec": "docs/program/specs/20261204170825_release-audit-a-user-who-opens-the-detai.md",
+  "summary": "A user who opens the detailed view of tool activity or edits input in a real terminal has no evidence from this release that those offered capabilities still respond; the release verifies typing, commands, scrolling, selection and copying, diff with confirmation, markdown/code, long output, multi-line input and continuation, but not these two capabilities named in FR-10 and AC-8.",
+  "requirements": [
+    "During the session it drives in a real terminal, the verification opens the detailed view of what the agent did, and judges from what the screen shows that the view appeared and carried the activity of the session.",
+    "After reading the detailed view, the verification returns to the ordinary view and continues the session, and judges from what the screen shows that the conversation and the prompt are still there and the session remains usable.",
+    "Opening the detailed view is reported as its own step, with the outcome expected and the screen evidence it was judged on, and is reported as a failing step — failing the whole run — when the view does not appear or does not respond.",
+    "The verification edits the text being composed before it is sent: it moves the caret inside the line, inserts and removes characters at the caret, and sends the edited text.",
+    "The verification judges that the text sent arrived exactly as edited — corrections in place, nothing lost, nothing duplicated — and reports this as its own step with the expected and the observed outcome.",
+    "Editing the text being composed is reported as a failing step, failing the whole run, when an edit does not take effect, when the caret lands in the wrong place, or when the text that arrived differs from what the screen showed.",
+    "The verification edits a message written over several lines before sending it — moving the caret between its lines and changing text on more than one of them — and judges that the whole edited message, in order and with its line breaks, arrived.",
+    "Every capability the client offers in a session has at least one reported step of this real-terminal verification that exercises it, so that no offered capability is left with evidence only from something that bypasses the terminal.",
+    "A step that cannot be exercised is reported as a failure and never silently skipped, and one failing step fails the whole run.",
+    "The verification drives the installed, versioned client in a real terminal session and delivers its input to that session as the terminal's own events; a simulated input source, a stand-in screen or a recorded transcript is never evidence for the two capabilities covered here.",
+    "Every step and every check the verification already performs stays in place and unweakened, so nothing previously covered loses its evidence."
+  ],
+  "acceptance": [
+    "On a real terminal, the run's report contains a step that opened the detailed view of the agent's activity, and the recorded screen evidence shows that view carrying the activity of the session. Judged by the release's automated end-to-end run reporting that step as passed.",
+    "The recorded evidence shows the session back in its ordinary view with the conversation and the prompt present, and the steps after it completed normally. Judged by the release's automated end-to-end run reporting success for those steps.",
+    "With the detailed view made unresponsive, the run fails and names that step instead of reporting success. Judged by review of the step's reported behaviour and of the run's own failure in that condition.",
+    "On a real terminal, the recorded evidence shows text edited in place — caret moved, characters inserted and removed — and shows the text that arrived matching the edited text exactly. Judged by the release's automated end-to-end run reporting that step as passed.",
+    "With in-place editing made ineffective, the run fails and names that step rather than passing. Judged by review of the step's reported behaviour and of the run's own failure in that condition.",
+    "On a real terminal, the recorded evidence shows a message written over several lines edited on more than one of its lines, and the whole edited message arriving with its line breaks in order. Judged by the release's automated end-to-end run reporting that step as passed.",
+    "The run's report lists, step by step, every capability the client offers in a session — including the detailed view of tool activity and in-place editing — each with its expected outcome and the evidence it was judged on, and none skipped. Judged by review of the recorded report.",
+    "Both capabilities are exercised through the client's own terminal session, with no stand-in for the terminal or for its input. Judged by review of the recorded evidence.",
+    "Every step and check the run performed before this task is still present and unweakened, and the whole run still succeeds on a correct client. Judged by the release's automated end-to-end run reporting success."
+  ],
+  "work_packages": [
+    {
+      "title": "Detailed view of the agent's activity, proven in a real terminal",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Editing the text being composed in place, proven in a real terminal",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Editing a message written over several lines",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "Full coverage of offered capabilities with no skipped step and unchanged evidence",
+      "requirements": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "The owner reports that the released Forgel Code client cannot be used in practice: almost any terminal action (scrolling, selecting text) makes the status message print again, a mouse selection immediately disappears so text cannot be copied, and typed characters appear with a visible delay of roughly half a second. The owner suspects the interactive behaviour was never exercised in a real terminal and asks for a full end-to-end verification that drives the real client in a real terminal (container-based or equivalent) through the main usage scenarios: typing text, entering commands, scrolling, selecting and copying, and the different answer formats such as diffs and markdown. The request is to make the client behave like a normal terminal application and to prove it with real-terminal end-to-end verification that fails when these basic behaviours regress.",
+  "release_id": "20261202180122204305_forgel-code-usable-terminal-session-and-real-ter",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "Virtual display server",
+      "interface": "Start an isolated display for the gate (`Xvfb :<n> -screen 0 <w>x<h>x24`, or wrap the driver in `xvfb-run -a`), export `DISPLAY=:<n>`, then launch the installed client inside the terminal emulator on that display. The script aborts with an explicit message when the display cannot be started. The new coverage for the tool-activity detail view and for editing input reuses this same display; no new interface is needed.",
+      "docs": "End-to-end test documentation, section 'Client terminal gate' (repository docs); FORGEL.md rule D-112 'End-to-end verification is the real user experience' (real UI on the full product stack)",
+      "mode": "direct",
+      "evidence": "The 'Client terminal gate' section of the end-to-end test documentation states that the run creates a display of its own so the terminal and its pointer events are real, and that the run fails and says so when the display cannot be started. The same stack is already exercised by the capabilities this release does verify (typing, commands, scrolling, selection and copying), so the display is present and working in this environment; the audit gap is missing coverage, not a missing display server.",
+      "stub": ""
+    },
+    {
+      "name": "Terminal emulator",
+      "interface": "Launch the installed client inside a real terminal emulator window on the virtual display (the emulator named by the gate documentation), then drive it: keystrokes, pointer drags and releases, wheel turns, window resizes and interrupts reach the session as that terminal's own events, and the screen and selections are read back from the terminal. The two uncovered capabilities are driven through this same emulator: opening the detailed view of tool activity, and editing input (cursor movement, insertion, deletion, multi-line continuation).",
+      "docs": "End-to-end test documentation, section 'Client terminal gate' (repository docs)",
+      "mode": "direct",
+      "evidence": "The 'Client terminal gate' section of the end-to-end test documentation states that the installed client runs inside a real terminal emulator on the virtual display, that keystrokes, pointer drags and releases, wheel turns, window resizes and interrupts reach the session as that terminal's own events, and that screen and selections are read back from the terminal. The release already verifies typing, commands, scrolling, selection and copying, multi-line input and continuation through this emulator, which proves it is available here.",
+      "stub": ""
+    },
+    {
+      "name": "Terminal-event client library",
+      "interface": "The driving program imports the terminal-event client library to deliver events to the emulator and to read back the screen contents and the terminal's published selection; the run fails and says so when the library is absent. The new assertions (the rendered body of the tool-activity detail view, and the visible input line after each edit) are read through this same library.",
+      "docs": "End-to-end test documentation, section 'Client terminal gate' (repository docs)",
+      "mode": "direct",
+      "evidence": "The 'Client terminal gate' section of the end-to-end test documentation defines the library's role: the driving program delivers events to the terminal and reads back the screen and the terminal's published selection, and the run fails and says so when the library is absent. The already-passing gate uses exactly this read-back path for scrolling, selection, copying, diff with confirmation, markdown/code, long output and continuation, so the library is installed and importable in this environment.",
+      "stub": ""
+    },
+    {
+      "name": "System clipboard filled by the terminal",
+      "interface": "The gate sends the terminal's own copy key for an active selection so the emulator places the selected text on the system clipboard, then reads back what the clipboard holds and compares it with the expected text. This is the same clipboard path used by the existing selection-and-copy step; the new tool-activity detail view and input-editing checks do not replace it, and where they produce selections they assert against this same read-back.",
+      "docs": "End-to-end test documentation, section 'Client terminal gate' (repository docs)",
+      "mode": "direct",
+      "evidence": "The 'Client terminal gate' section of the end-to-end test documentation states that the terminal's own copy key places the selected text on the clipboard and that the run reads back what the clipboard holds, backing the selection and copying step. The release already verifies selection and copying, and that verification cannot pass without a working X selection/clipboard owner and a clipboard read-back path on the virtual display, so this interface is live in this environment.",
+      "stub": ""
+    }
+  ],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "created_at": "2026-12-04T17:08:25+00:00",
+  "started_at": "2026-12-04T17:08:25+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}

@@ -12,7 +12,8 @@
     "20261203120319_confine-in-place-redrawing-to-the-line-b",
     "20261203120319_echo-typed-characters-immediately",
     "20261203120319_draw-answers-as-the-constructs-they-are-",
-    "20261203120319_gate-the-client-on-a-real-terminal-end-t"
+    "20261203120319_gate-the-client-on-a-real-terminal-end-t",
+    "20261204170825_release-audit-a-user-who-opens-the-detai"
   ],
   "repos": {
     "code": {
@@ -43,16 +44,240 @@
     }
   },
   "audit": {
-    "rounds": 0,
-    "verdict": "",
-    "summary": "",
-    "report": "",
+    "rounds": 1,
+    "verdict": "fail",
+    "summary": "The replanned release delivers the terminal-usability repair and a real-terminal gate: task 11 makes the terminal an append-only journal with state stated once and no writes on scroll/idle/resize, task 9 removes the periodic idle refresh and makes typing echo immediate, task 7 confines in-place redrawing to the composed input line so selections survive, task 8 draws diffs/markdown/code, and task 10 adds a gating real xterm/Xvfb run on the installed client against the real engine. QA and independent review pass, the gate is green on installed forgel-code 0.5.0-alpha.4, and the internal alpha is the correct pre-publication state. The supplied coverage matrix was stale: it attributed every requirement to cancelled tasks 0-4 and cited decisions absent from the owner statement, so I remapped every row to the delivering tasks 7-11 and added installation, engine-version and publication rows. One owner-visible gap remains: the real-terminal run's reported steps do not exercise the detailed activity view of tool activity or editing text in the input line, so AC-8's 'every offered capability' is not evidenced. That is a major requirement_gap; the rest of the change set shows no blocking code, security, migration or contract defect.",
+    "report": "docs/program/releases/20261202180122204305_forgel-code-usable-terminal-session-and-real-ter/audit.md",
     "task_ids": [
-      "20261203120319_write-nothing-while-the-owner-is-not-typ",
+      "20261202180122_forgel-code-usable-terminal-session-and-",
+      "20261203111750_keep-diffs-and-the-in-session-decision-r",
+      "20261203111750_leave-already-written-output-untouched-s",
+      "20261203111750_make-typed-characters-appear-promptly-in",
+      "20261203111750_render-markdown-code-and-long-answers-co",
+      "20261203111750_stop-re-printing-the-status-message-on-s",
+      "20261203111750_verify-the-client-in-a-real-terminal-end",
       "20261203120319_confine-in-place-redrawing-to-the-line-b",
-      "20261203120319_echo-typed-characters-immediately",
       "20261203120319_draw-answers-as-the-constructs-they-are-",
-      "20261203120319_gate-the-client-on-a-real-terminal-end-t"
+      "20261203120319_echo-typed-characters-immediately",
+      "20261203120319_gate-the-client-on-a-real-terminal-end-t",
+      "20261203120319_write-nothing-while-the-owner-is-not-typ"
+    ],
+    "revisions": {
+      "20261202180122_forgel-code-usable-terminal-session-and-": "cancelled||0",
+      "20261203111750_keep-diffs-and-the-in-session-decision-r": "cancelled||0",
+      "20261203111750_leave-already-written-output-untouched-s": "cancelled||0",
+      "20261203111750_make-typed-characters-appear-promptly-in": "cancelled||0",
+      "20261203111750_render-markdown-code-and-long-answers-co": "cancelled||0",
+      "20261203111750_stop-re-printing-the-status-message-on-s": "cancelled||0",
+      "20261203111750_verify-the-client-in-a-real-terminal-end": "cancelled||0",
+      "20261203120319_confine-in-place-redrawing-to-the-line-b": "done|79f07e3b3cc49fa63757b09528119b0518e0bb1f|0",
+      "20261203120319_draw-answers-as-the-constructs-they-are-": "done|8aeef76c403a908a31c44cab2c30bf491aee6e92|0",
+      "20261203120319_echo-typed-characters-immediately": "done|5b7c0de64eca767e94b4ad20d118340b1f8d5ba7|0",
+      "20261203120319_gate-the-client-on-a-real-terminal-end-t": "done|34fea48c5b69a16415bfc78603acb5494317832c|0",
+      "20261203120319_write-nothing-while-the-owner-is-not-typ": "done|3813d722767f7fbb2568a5915961635a16da41e5|0"
+    },
+    "at": "2026-12-04T17:08:25+00:00",
+    "errors": 0,
+    "findings": [
+      {
+        "kind": "requirement_gap",
+        "severity": "major",
+        "repo_id": "main",
+        "issue": "The real-terminal scenario's reported steps never exercise the detailed activity view of tool activity or editing text in the input line, so AC-8's claim that every offered capability was exercised is not supported.",
+        "behavior": "A user who opens the detailed view of tool activity or edits input in a real terminal has no evidence from this release that those offered capabilities still respond; the release verifies typing, commands, scrolling, selection and copying, diff with confirmation, markdown/code, long output, multi-line input and continuation, but not these two capabilities named in FR-10 and AC-8.",
+        "task_id": "20261203120319_gate-the-client-on-a-real-terminal-end-t",
+        "evidence": "Task 10's summary enumerates typing a message, entering a command, scrolling, selecting and copying, an answer in each format, a long answer, multi-line input and a continued session; its review enumerates typing, a command, scrolling, selection and copy, a diff before confirmation, markdown and code, a long answer, multi-line input, a continued conversation, idle, resize and interrupt. Neither the detailed activity view nor input editing appears among the reported steps, and no other task reports exercising them.",
+        "suggestion": "The real-terminal run should open the detailed activity view of tool activity and edit text in the input line, judge the terminal screen with expected-versus-observed evidence, and fail when either does not respond."
+      }
+    ],
+    "coverage": [
+      {
+        "requirement": "FR-1 / AC-1 (D-018): typed characters appear as they are typed, without a perceptible delay",
+        "tasks": [
+          9,
+          10
+        ],
+        "acceptance": [
+          "In a real terminal a typed sentence shows each character as it is typed with no delay a person typing normally would notice.",
+          "The real-terminal typing step reports a failure when a character's echo lags the keypress."
+        ],
+        "evidence": "Task 9 QA `python3 -m unittest discover -s tests -q` — 639 tests, OK — and review of the event-driven echo and removal of the 0.5 s idle loop; task 10 gate reports the typing step green on the installed forgel-code 0.5.0-alpha.4."
+      },
+      {
+        "requirement": "FR-2 / FR-3 / AC-2 / AC-3 (D-018): typing, idling, scrolling, selection and resize never reprint a status or informational message, and a message is stated once per unchanged state",
+        "tasks": [
+          11,
+          10
+        ],
+        "acceptance": [
+          "Scrolling up and down adds no extra status or informational lines and shows earlier content unchanged.",
+          "Idling and resizing produce no repeated output.",
+          "A status message for an unchanged state is never printed a second time."
+        ],
+        "evidence": "Task 11 QA `python3 -m unittest discover -s tests -q` — 619 tests, OK — and review: state is stated once per change (show_state/sync_work dedupe identical state text), scroll keys are consumed with no write, and an idle session writes nothing; task 10 gate scroll and idle steps green."
+      },
+      {
+        "requirement": "FR-4 / AC-3: the interface does not flicker or visibly redraw in response to typing, idling, scrolling, selection or resizing",
+        "tasks": [
+          7,
+          11,
+          10
+        ],
+        "acceptance": [
+          "The interface neither flickers nor visibly repaints in response to typing, idling, scrolling, selection or resizing.",
+          "Idle and resize steps fail when screen content changes although nothing in the session changed."
+        ],
+        "evidence": "Task 7 review: finished output becomes an append-only journal and only the composed input line redraws; task 11 review: ScreenPainter repaints the live region only when its content changed; task 10 idle and resize steps green in a real xterm."
+      },
+      {
+        "requirement": "FR-5 / AC-2: scrolling to earlier output shows that content as produced, without duplication, reordering or interleaved repeated lines",
+        "tasks": [
+          7,
+          11,
+          10
+        ],
+        "acceptance": [
+          "Scrolling back to earlier output shows it unchanged and returning to the live view leaves rows and state-line count unchanged.",
+          "The scroll step fails on any additional repeated status or informational line."
+        ],
+        "evidence": "Task 7 and task 11 reviews: settled rows are written once and never erased or rewritten; page-up/page-down keys are consumed without writing. Task 10 scrolling step green with expected-versus-observed screen evidence."
+      },
+      {
+        "requirement": "FR-6 / FR-7 / AC-4 (D-018): a pointer selection stays visible while dragging and after release, and copied text equals the selected text",
+        "tasks": [
+          7,
+          10
+        ],
+        "acceptance": [
+          "A selection made with the pointer remains after release and after the pointer moves.",
+          "The copied content equals the text that was selected."
+        ],
+        "evidence": "Task 7 QA `python3 -m unittest discover -s tests -q` — 659 tests, OK — and review: only the input line is rewritten, so the terminal's own selection survives; task 10 gate performs a real pointer drag/release, moves the pointer, and compares the terminal's clipboard with the selected rows; green."
+      },
+      {
+        "requirement": "FR-8 / AC-3: resizing the terminal keeps the current view readable without repeated output or a corrupted view",
+        "tasks": [
+          11,
+          10
+        ],
+        "acceptance": [
+          "After a window resize the view stays readable, no repeated output appears, and the input line and current answer remain usable."
+        ],
+        "evidence": "Task 11 review of resize handling with no unsolicited write; task 10 resize step green in the real xterm."
+      },
+      {
+        "requirement": "FR-9 / AC-6: interrupting the running activity returns to a usable prompt and the session continues",
+        "tasks": [
+          10
+        ],
+        "acceptance": [
+          "An interrupt returns to a usable prompt with earlier output intact and the next message is answered."
+        ],
+        "evidence": "Task 10 gate drives Ctrl+C, checks the prompt and view, and sends a following message; the interrupt step is green."
+      },
+      {
+        "requirement": "FR-10 / AC-5 / AC-6: every offered capability works in a real terminal — editing text, commands, detailed activity view, diff before confirmation, markdown/code, long output, multi-line input, continued conversation",
+        "tasks": [
+          8,
+          10
+        ],
+        "acceptance": [
+          "A diff is shown before it is confirmed, markdown and code are formatted correctly, and output longer than the window is readable by scrolling.",
+          "Multi-line input is entered and submitted, and an earlier conversation continues."
+        ],
+        "evidence": "Task 8 QA `python3 -m unittest discover -s tests -q` — 658 tests, OK — and review of diff/markdown/code drawing; task 10 gate steps for a command, a diff with the decision, markdown, code, a long answer, multi-line input and a continued conversation are green. The detailed activity view and input editing are not in the reported scenario — see the finding."
+      },
+      {
+        "requirement": "FR-10 / AC-8: reading the detailed activity view of tool activity and editing text in the input line are exercised in the real-terminal verification",
+        "tasks": [],
+        "acceptance": [
+          "Repository review confirms that every offered capability, including the detailed activity view of tool activity and text editing, was exercised in the real-terminal verification."
+        ],
+        "evidence": "Not delivered: task 10's summary and review enumerate typing, a command, scrolling, selection and copy, a diff, markdown and code, a long answer, multi-line input, a continued conversation, idle, resize and interrupt, but do not report exercising the detailed activity view or input editing; no other task does."
+      },
+      {
+        "requirement": "FR-11 / AC-7: an automated real-terminal end-to-end verification drives the real client through typing, commands, scrolling, selection and copying, diff with confirmation, markdown/code, long output, multi-line input and continuation",
+        "tasks": [
+          10
+        ],
+        "acceptance": [
+          "The project's end-to-end verification includes the client scenario and its failure fails the verification.",
+          "The scenario covers each required step as a separately reported step with expected-versus-observed evidence."
+        ],
+        "evidence": "Task 10 delivers `tests/e2e/run_client_terminal_e2e.py`, declared in `environment.yaml` and required by `tests/test_e2e.py`; `python3 -m unittest discover -s tests -q` — 1030 tests, OK — includes the gate, and the gate reports every required step green on installed forgel-code 0.5.0-alpha.4."
+      },
+      {
+        "requirement": "FR-12 / AC-7: the verification reports a failure when a status message is repeated on scrolling or selection, a selection is lost, typing is perceptibly delayed, formatting is broken, or an offered capability does not respond",
+        "tasks": [
+          10
+        ],
+        "acceptance": [
+          "The same verification reports a failure when a reported defect is reintroduced; a step that cannot be exercised is a failure, never skipped."
+        ],
+        "evidence": "Task 10 review: each step is judged on the real terminal screen and clipboard, an unexercisable step is a failure, and one red step makes the gate red; the report records three red diff steps when the client's proposal path was reverted, demonstrating the gate can fail."
+      },
+      {
+        "requirement": "FR-13 / AC-8 (D-019, D-020): the verification uses the real interactive client and a real terminal session; simulated input, a stand-in screen or a recorded transcript does not count",
+        "tasks": [
+          10
+        ],
+        "acceptance": [
+          "Review of the verification's scenarios and recorded session confirms a real client behind a real terminal with no stand-in screen or input path."
+        ],
+        "evidence": "Task 10 review: a private Xvfb display, a real xterm, real X keystrokes/pointer drags/wheel turns/resize and Ctrl+C, and a fresh venv installation of the sibling client whose --version is captured; the real engine runs, and only the external model service answers come through the engine's file bridge."
+      },
+      {
+        "requirement": "FR-14 / AC-9 (D-025): the release runs on the replanned ordered step list, the in-flight typing work is carried over and not duplicated, and each step passes verification before the next",
+        "tasks": [
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "acceptance": [
+          "The release runs on an ordered step list produced by the replan with the in-flight client work carried over, and the pipeline advances through it without new owner input."
+        ],
+        "evidence": "The task list shows the pre-replan tasks 0-6 cancelled and the replanned steps 7-11 done in order with passing QA and independent review; task 9 is the carried-over typing-responsiveness work."
+      },
+      {
+        "requirement": "FR-15 (D-026): the engine may be changed only where the agreed terminal experience requires it, and every change is justified in the task report",
+        "tasks": [
+          10
+        ],
+        "acceptance": [
+          "Any engine change is strictly required for the real-terminal scenario and is justified in the task report."
+        ],
+        "evidence": "Task 10 report has a dedicated Engine Change section: the client's `say --json` request now offers the proposed change and reads the decision from an answerable input stream; the report records that reverting it turns all three diff steps red while every other step passes, and the review confirms the change is narrowly scoped and fails safe."
+      },
+      {
+        "requirement": "AC-11 / D-027: a freshly installed, versioned copy of the client works as shipped in a new terminal — scrolling and selecting do not reprint status, selection survives and copies, and typing is immediate",
+        "tasks": [
+          10
+        ],
+        "acceptance": [
+          "A freshly installed, versioned copy passes the reported checks in a real terminal."
+        ],
+        "evidence": "Task 10 gate creates a private home and a fresh virtual-environment installation of the sibling client, captures its --version as forgel-code 0.5.0-alpha.4, and drives the full scenario in a real xterm; review pass."
+      },
+      {
+        "requirement": "Version policy: the client names the engine version it needs and the installed client runs against the released engine",
+        "tasks": [
+          10
+        ],
+        "acceptance": [
+          "The installed client starts against the released engine and completes the real-terminal session without a version error."
+        ],
+        "evidence": "`forgel_code/__init__.py` declares the oldest engine version the client supports, enforced at installation and checked at startup; task 10's gate runs the installed forgel-code 0.5.0-alpha.4 against the real engine and reports every step green."
+      },
+      {
+        "requirement": "FR-16 / AC-10: the release is published as Forgel Code 0.5.0 with its version tag and release page, or the exact blocker and next step are reported",
+        "tasks": [],
+        "acceptance": [
+          "The release is published as Forgel Code 0.5.0 with a version tag and release page, or the exact blocker and concrete next step are reported."
+        ],
+        "evidence": "Runtime-owned after this audit; the internal alpha 0.5.0-alpha.4 is present pre-publication and the final version is not yet due under the version policy."
+      }
     ]
   },
   "control_push": {},
