@@ -1,6 +1,6 @@
 # Forgel E2E
 
-Four end-to-end drivers live here:
+Five end-to-end drivers live here:
 
 - `run_self_hosting_e2e.py` — the offline self-hosting gate declared in
   `environment.yaml`.
@@ -8,12 +8,14 @@ Four end-to-end drivers live here:
   in `environment.yaml`.
 - `run_session_e2e.py` — the one-continuous-session gate declared in
   `environment.yaml`.
+- `run_client_terminal_e2e.py` — the installed client on a real interactive
+  terminal, declared in `environment.yaml`.
 - `run_blog_e2e.py` — a manual end-to-end test of the Forgel harness.
 
 ## Self-hosting gate
 
-`environment.yaml` declares `test` and two `e2e` commands. The first is the
-self-hosting smoke:
+`environment.yaml` declares `test` and the `e2e` commands a run executes. The
+first is the self-hosting smoke:
 
 ```bash
 env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py
@@ -99,6 +101,48 @@ request that fails followed by one that is answered normally. The run closes its
 session processes on exit. Every check names what it observed and the transport
 it was observed on; the observations are the evidence recorded in
 `docs/engine-behaviour-audit.md`.
+
+## Client terminal gate
+
+The fifth `e2e` command drives the **installed** client on a **real interactive
+terminal**:
+
+```bash
+env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py
+```
+
+The run happens in an isolated environment of its own: a private home, a
+temporary project with a git fixture, a private X display (`Xvfb`), a real
+terminal emulator (`xterm`) on it, and a client installed from the `code`
+repository into a virtual environment of the run. The launched client reports
+its own version, and that identity is part of the reported evidence. It talks to
+the real engine of this repository; only the answers of the external model
+service come from outside the stack, through the engine's file bridge.
+
+Nothing on the terminal is simulated. Keystrokes, pointer drags and releases,
+wheel turns, window resizes and interrupts are delivered to the session as real
+terminal events, and every judgement is made on what the terminal shows and what
+its selections hold: the screen and each row are read back through the terminal's
+own selection, and a copy is read back from the clipboard the terminal filled.
+The scenario reports, step by step, with the expected outcome and the observed
+one: the client drawing its prompt, a typed character appearing at once, the
+whole message echoed without rewriting the rows above it, a command carried out,
+an answer shown, a state line that is not repeated while the state is unchanged,
+markdown and code drawn as their constructs, a selected row still selected after
+the release and after the pointer moves, the clipboard holding exactly the
+selected text, a change drawn as a diff while the file is still untouched, the
+session asking for the decision and writing nothing while it waits, the decision
+applying exactly the shown diff, a multi-line message reaching the engine whole,
+an answer longer than the window, scrolling through earlier output without a
+reprint, an idle session that writes nothing, a resized window that stays
+readable, an interrupted answer with the session still usable, and a continued
+conversation. A step that cannot be exercised is reported as a failure, never
+skipped, and one red step makes the gate red.
+
+The run needs `Xvfb`, `xterm` and the Python X11 client library; the environment
+contract's image installs the terminal, and the library is declared with the
+test extras. Without them the gate fails and says so, because a terminal run that
+cannot be made is not a pass.
 
 ## Where the e2e lives
 

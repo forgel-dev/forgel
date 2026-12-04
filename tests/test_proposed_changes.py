@@ -809,5 +809,81 @@ class LiveCommandTest(_Base):
         )
 
 
+class ScriptedProposalDecisionTest(_Base):
+    """One routed command offers its change and takes the decision on its input."""
+
+    def _say(self, response: str, answer: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        (self.home / "model-script.json").write_text(
+            json.dumps({"responses": [response]}), encoding="utf-8"
+        )
+        out = io.StringIO()
+        environment = {
+            "FORGEL_MODEL_MODE": "script",
+            "FORGEL_MODEL_API_KEY": "",
+            "FORGEL_PEAK_POLICY": "always",
+        }
+        with patch.dict(os.environ, environment, clear=False):
+            with patch("sys.stdin", io.StringIO(answer)):
+                with redirect_stdout(out):
+                    code = entry.main(
+                        [
+                            "say",
+                            "--project",
+                            self.project_id,
+                            "--text",
+                            "add a greeting module",
+                            "--json",
+                            "--home",
+                            str(self.home),
+                        ]
+                    )
+        self.assertEqual(code, 0, out.getvalue())
+        objects = [
+            json.loads(line)
+            for line in out.getvalue().splitlines()
+            if line.strip()
+        ]
+        return objects[-1], objects[:-1]
+
+    def test_the_shown_change_is_offered_before_anything_is_written(self) -> None:
+        data, events = self._say(_greeting_proposal(), "")
+        offered = [item for item in events if item.get("kind") == "proposal"]
+        self.assertEqual(
+            [(item["id"], item["files"][0]["path"]) for item in offered],
+            [("p1", "app/greeting.py"), ("p2", "README.md")],
+        )
+        self.assertEqual(
+            offered[0]["files"][0]["added"], GREETING.splitlines()
+        )
+        self.assertEqual(
+            offered[1]["files"][0]["added"], README_AFTER.splitlines()
+        )
+        self.assertEqual(
+            offered[1]["files"][0]["removed"], [README_BEFORE.strip()]
+        )
+        self.assertFalse(self._exists("app/greeting.py"))
+        self.assertEqual(self._text("README.md"), README_BEFORE)
+        self.assertEqual(
+            [item["decision"] for item in data["proposal"]],
+            ["undecided", "undecided"],
+        )
+
+    def test_an_accepted_change_is_applied_exactly_as_it_was_shown(self) -> None:
+        data, _events = self._say(
+            _greeting_proposal(), json.dumps({"proposal": "p1", "decision": "accept"})
+        )
+        self.assertTrue(data["ok"], data)
+        self.assertEqual(data["proposal"][0]["decision"], "accept")
+        self.assertEqual(self._text("app/greeting.py"), GREETING)
+
+    def test_a_rejected_change_leaves_the_files_as_they_were(self) -> None:
+        data, _events = self._say(
+            _greeting_proposal(), json.dumps({"proposal": "p1", "decision": "reject"})
+        )
+        self.assertEqual(data["proposal"][0]["decision"], "reject")
+        self.assertFalse(self._exists("app/greeting.py"))
+        self.assertEqual(self._text("README.md"), README_BEFORE)
+
+
 if __name__ == "__main__":
     unittest.main()

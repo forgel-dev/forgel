@@ -15,8 +15,11 @@
 # terminal present and once on a real terminal device, and records what each
 # behaviour looked like in both. The fourth extracts the project control into a
 # separate repository and runs one scripted task through planning, review, the
-# internal alpha version, the audit, the version finalizer and publication. No
-# command touches the network, Docker or cloud resources.
+# internal alpha version, the audit, the version finalizer and publication. The
+# fifth installs the client of the same repository and drives it on a real
+# interactive terminal with a working clipboard, judging what the terminal shows
+# and copies at every step. No command touches the network, Docker or cloud
+# resources.
 build: environment
 mounts: [code]
 test: ["python3 -m unittest discover -s tests"]
@@ -25,5 +28,6 @@ e2e:
   - "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py"
   - "env PYTHONPATH=src python tests/e2e/run_session_e2e.py"
   - "env PYTHONPATH=src python tests/e2e/run_control_e2e.py"
+  - "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py"
 env:
   PYTHONPATH: src

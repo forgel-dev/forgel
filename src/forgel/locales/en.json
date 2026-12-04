@@ -183,6 +183,7 @@
   "chat_proposals_header": "Proposals: {count}",
   "proposal_applied": "Accepted: {files} file(s) applied exactly as proposed ({paths}).",
   "proposal_rejected": "Rejected: nothing was applied, the {files} file(s) of the proposal are unchanged, and the session is ready for the next message.",
+  "proposal_undecided": "Nothing was applied: no decision arrived on the proposed change to {paths}, and the session is ready for the next message.",
   "proposal_stale": "Nothing was applied: {paths} changed after the proposal was shown, so it no longer matches the files. A fresh proposal for the same request is shown.",
   "proposal_no_change": "Nothing was applied: {paths} already has the content the proposal showed, so there is nothing left to change.",
   "proposal_failed": "The accepted change could not be applied: {error}. No further file was written; the files are now {state}. Fix the cause and send the request again.",

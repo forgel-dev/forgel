@@ -29,6 +29,7 @@ from .chat import CommandRouter
 from .config import Settings
 from .control import is_paused, set_paused
 from .daemon import project_state, run_daemon
+from .file_changes import ChangeError, apply_proposal, create_proposals
 from .i18n import has as _has
 from .i18n import t as _t
 from .layout import ProjectLayout
@@ -185,6 +186,9 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
     client = build_model_client(settings.home, log=_log)
     if client is not None:
         agent = ProjectAgent(settings, ledger, client)
+        # A request from the client may carry a change of the project's files,
+        # which the client shows and asks the owner to decide on.
+        agent.change_proposals = True
     router = CommandRouter(settings, ledger, daemon_enabled=True, agent=agent)
     actor = str(getattr(args, "actor", "") or "local")
     try:
@@ -193,11 +197,122 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
         )
     except Exception as exc:  # noqa: BLE001 - one bad turn must not crash
         return fail(args, "say", str(exc))
+    if outcome.kind == "file_changes" and getattr(args, "json", False):
+        return settle_changes(args, project, key, outcome)
     payload = dict(outcome.payload)
     if payload.get("task") is not None:
         payload["task"] = task_view(payload["task"])
         payload["task_id"] = payload["task"].get("id")
     emit(args, envelope(True, outcome.kind, outcome.text, **payload))
+    return 0
+
+
+def _proposal_event(proposal: Any) -> dict[str, Any]:
+    """One proposed change, as the event the client shows and decides on."""
+
+    view = proposal.view()
+    return {
+        "kind": "proposal",
+        "id": proposal.id,
+        "files": view["files"],
+        "files_count": view["files_count"],
+        "added_lines": view["added_lines"],
+        "removed_lines": view["removed_lines"],
+    }
+
+
+def _decision(proposal: str) -> str:
+    """The owner's decision on one proposed change, from the request's input.
+
+    The client answers on the input of the request that showed the proposal,
+    one JSON object per line. An input that carries no answer — a closed input,
+    or a caller that cannot answer — leaves the proposal undecided.
+    """
+
+    stream = sys.stdin
+    if stream is None or stream.isatty():
+        return ""
+    try:
+        line = stream.readline()
+    except (OSError, ValueError):
+        return ""
+    try:
+        item = json.loads(str(line or "").strip() or "{}")
+    except json.JSONDecodeError:
+        return ""
+    if not isinstance(item, dict):
+        return ""
+    decision = str(item.get("decision") or "").strip().lower()
+    named = str(item.get("proposal") or "").strip()
+    if decision not in {"accept", "reject"}:
+        return ""
+    if named and named != proposal:
+        return ""
+    return decision
+
+
+def settle_changes(
+    args: Any, project: dict[str, Any], key: str, outcome: Any
+) -> int:
+    """Show each change one request proposes and apply the decision taken on it.
+
+    The proposal is reported while the request is still open, and none of it is
+    written before the owner's decision arrives on the request's own input. A
+    request whose input carries no answer changes no file.
+    """
+
+    layout = ProjectLayout.detect(project["workspace"])
+    try:
+        proposals = create_proposals(
+            layout,
+            session_store.ledger_key(key),
+            "say",
+            str(outcome.payload.get("repo") or ""),
+            list(outcome.payload.get("changes") or []),
+            lang=_lang(args),
+        )
+    except ChangeError as exc:
+        return fail(args, "proposal", str(exc))
+    decided: list[dict[str, Any]] = []
+    text = outcome.text
+    files = 0
+    for proposal in proposals:
+        write(_proposal_event(proposal))
+        sys.stdout.flush()
+        decision = _decision(proposal.id)
+        decided.append(
+            {"proposal": proposal.id, "decision": decision or "undecided"}
+        )
+        paths = ", ".join(proposal.paths)
+        files = len(proposal.files)
+        if decision == "accept":
+            result = apply_proposal(layout, proposal)
+            if result["stale"]:
+                text = _say(
+                    args, "proposal_stale", paths=", ".join(result["stale"])
+                )
+            elif result["failures"]:
+                text = _say(
+                    args,
+                    "proposal_failed",
+                    error=result["failures"][0]["error"],
+                    state=", ".join(
+                        "%s: %s" % (item["path"], item["state"])
+                        for item in result["files"]
+                    ),
+                )
+            else:
+                text = _say(
+                    args, "proposal_applied", files=len(result["applied"]), paths=paths
+                )
+        elif decision == "reject":
+            text = _say(args, "proposal_rejected", files=files)
+        else:
+            text = _say(args, "proposal_undecided", files=files, paths=paths)
+    emit(
+        args,
+        envelope(True, "answer", text, proposal=decided, files=files),
+    )
     return 0
 
 

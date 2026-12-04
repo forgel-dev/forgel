@@ -74,7 +74,9 @@ class DeclaredE2ETest(unittest.TestCase):
                 env=base_env,
                 capture_output=True,
                 text=True,
-                timeout=240,
+                # A gate that installs the client and drives it on a real
+                # terminal needs longer than one that only runs commands.
+                timeout=1800,
                 check=False,
             )
             self.assertEqual(
@@ -94,6 +96,10 @@ class DeclaredE2ETest(unittest.TestCase):
             if "run_session_e2e.py" in command:
                 self.assertIn(
                     "session e2e is green", completed.stdout
+                )
+            if "run_client_terminal_e2e.py" in command:
+                self.assertIn(
+                    "client terminal e2e is green", completed.stdout
                 )
 
 
