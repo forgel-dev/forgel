@@ -3,8 +3,8 @@
 - Task: `20261203120319_confine-in-place-redrawing-to-the-line-b`
 - Status: `done`
 - Repository: `code`
-- Steps: 160
-- Finished: 2026-12-04T07:40:23+00:00
+- Steps: 170
+- Finished: 2026-12-04T10:25:37+00:00
 
 ## Requirements
 
@@ -20,8 +20,9 @@
 
 ## Assumptions
 
-- The reviewer's defect concerns the missing test name, so the test was restored under that name next to the existing one instead of renaming the pre-existing test, which would itself remove a test name from the repository.
-- The task's earlier delivered work is complete and unchanged; only the missing test needed to be reinstated.
+- The review defect referred to the earlier rename of the growing-answer test; keeping both the renamed behaviour check and the restored original test is the way to satisfy it without weakening coverage.
+- No new edit was made this attempt because the fix was already present and committed (79f07e3) with a clean working tree and a green repository gate.
+- The real-terminal end-to-end proof remains the later step of this release, as the specification records; the QA environment run outside this repository is not part of this task's gate.
 
 ## Test Removals
 
@@ -32,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 160
-- Estimated input tokens (all calls): 12429500
-- Provider input/output tokens: 26346741 / 225030
-- Provider cache hit/miss tokens: 26159104 / 187637
-- Estimated prompt at the end: 32356 tokens
+- Model calls: 170
+- Estimated input tokens (all calls): 12677933
+- Provider input/output tokens: 26634964 / 230962
+- Provider cache hit/miss tokens: 26424704 / 210260
+- Estimated prompt at the end: 31649 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261203120319_confine-in-place-redrawing-to-the-line-b.md`)
@@ -237,10 +238,21 @@ The owner runs the installed client in a terminal. Answers appear and stay on sc
 
 ## Summary
 
-Addressed the single remaining review defect of this retry: the test `test_a_growing_answer_line_is_written_once_as_it_arrives` had disappeared from `tests/test_screen.py` when the interrupted retry reverted the file, and the reviewer rightly flagged it as an unjustified test removal. The test is restored in `ScreenPainterTest` with assertions that match the delivered behaviour: the first part of an answer is written on arrival, the later part continues the same line where it stopped (the already-written text is not written again), the earlier text appears exactly once and in order above the new text, and the input line stays below it. The pre-existing `test_a_growing_answer_line_is_drawn_once_where_it_stands` is kept, so no test is removed anywhere. The rest of the task's delivered work (journal-style screen painting, input-line-only in-place drawing, redraw-scope tests, README note) was left as it stands.
+The reviewer's single blocking defect — the unjustified removal of `test_a_growing_answer_line_is_written_once_as_it_arrives` from `tests/test_screen.py` — is resolved in the current tree. Verification this attempt:
+
+- `tests/test_screen.py` contains both `test_a_growing_answer_line_is_drawn_once_where_it_stands` and the restored `test_a_growing_answer_line_is_written_once_as_it_arrives` (line 191). Nothing is removed anywhere: the task's change to `tests/test_screen.py` relative to the pre-task version is a pure addition of 33 lines, and the earlier retry commit `cd5415d` (which renamed the test) is followed by `79f07e3` (which restores it under its original name with assertions matching the delivered behaviour).
+- The restored test is a real guard, not a vacuous one: the first part of the answer is written on arrival, the later part continues on the same line where it stopped (the already-written text is not written again), the earlier text appears exactly once and before the new text, and the input line stays below it. I confirmed with a direct run of the painter that the second paint emits only the continuation (`'\x1b[1A\r…'`), never the earlier answer text, while the continuation still reaches the display — so the `assertNotIn` cannot pass by accident.
+- `python3 -m unittest tests.test_screen -v` — 16 tests, OK.
+- Repository gate `python3 -m unittest discover -s tests` — 659 tests, OK, on the committed tree with a clean working tree.
+
+No further code change was needed: the delivered work (journal-style screen painting, in-place drawing confined to the composed input line, redraw-scope tests, README note) stands as committed and matches the specification's work packages.
 
 ## Files Changed
 
+- `README.md`
+- `forgel_code/interactive.py`
+- `forgel_code/screen.py`
+- `tests/test_redraw_scope.py`
 - `tests/test_screen.py`
 
 ## Commands
@@ -327,13 +339,28 @@ Addressed the single remaining review defect of this retry: the test `test_a_gro
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["git", "status", "--short"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-n", "def test_", "tests/test_screen.py"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "--oneline", "-8"]` → exit 0
+- `["git", "show", "--stat", "HEAD"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_screen", "-v"]` → exit 0
+- `["python3", "-c", "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; from tests.test_screen import composition\ncomp = composition(); comp.add_answer(); comp.set_work(['state: idle'])\nd = Display(40,14); written=[]\ndef w(t):\n    written.append(t); d.write(t)\np = screen.ScreenPainter(w,40)\ncomp.append_text('The entry point opens the settings file and hands it to the session.')\np.paint(comp,40,14,'','forgel> ',0)\nprint('FIRST', repr(''.join(written))); written.clear()\ncomp.append_text(' The tests around it still need work before it is complete.')\np.paint(comp,40,14,'','forgel> ',0)\nprint('SECOND', repr(''.join(written)))\nprint(d.text())"]` → exit 0
+- `["git", "diff", "e59133d", "HEAD", "--stat"]` → exit 0
+- `["git", "diff", "e59133d", "HEAD", "--", "tests/test_screen.py"]` → exit 0
+- `["git", "log", "--oneline", "--follow", "--", "tests/test_idle_session.py"]` → exit 0
+- `["git", "show", "--stat", "cd5415d"]` → exit 0
+- `["git", "show", "cd5415d", "--", "tests/test_screen.py"]` → exit 0
+- `["git", "diff", "592a97f~1", "79f07e3", "--stat"]` → exit 0
+- `["git", "diff", "592a97f~1", "79f07e3", "--", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
 ...................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 659 tests in 859.967s
+Ran 659 tests in 432.992s
 
 OK
 
@@ -341,21 +368,19 @@ OK
 
 ## Actions
 
-- run: ['git', 'status', '--short'] — inspect current working tree state
-- run: ['grep', '-rn', 'def test_', 'tests/test_screen.py'] — check which tests remain in test_screen.py
-- run: ['git', 'log', '--oneline', '-8'] — see recent commits
-- run: ['git', 'log', '-S', 'test_a_growing_answer_line_is_written_once_as_it_arrives', '--oneline', '--all'] — find commits introducing or removing that test
-- run: ['git', 'show', 'cd5415d', '--stat'] — see what the second attempt commit changed
-- run: ['git', 'show', '592a97f', '--', 'tests/test_screen.py'] — see the test change in the first attempt
-- run: ['git', 'show', 'cd5415d'] — see the retry commit's full diff
+- bash: cd /Users/okalistratov/Documents/sites/code && git status --short && echo ---- && grep -n "def test_" tests/test_screen.py — Check current working tree and which tests exist in test_screen.py
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Confirm the repository gate passes on the current tree
+- run: ['grep', '-n', 'def test_', 'tests/test_screen.py'] — List the tests present in tests/test_screen.py
+- run: ['git', 'status', '--short'] — See what is currently uncommitted
 - read_file: tests/test_screen.py
-- run: ['git', 'show', '592a97f', '--stat'] — list files changed by the first attempt
-- read_file: forgel_code/screen.py
-- search_files: class ScreenPainter|def paint|tail|_written|region @ forgel_code/screen.py
-- read_file: forgel_code/screen.py
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; from tests.test_screen import composition\ncomp = composition(); comp.add_answer(); comp.set_work(['state: idle'])\nd = Display(40,14); written=[]\ndef w(t):\n    written.append(t); d.write(t)\np = screen.ScreenPainter(w,40)\ncomp.append_text('The entry point opens the settings file and hands it to the session.')\np.paint(comp,40,14,'','forgel> ',0)\nprint('FIRST', repr(''.join(written))); written.clear()\ncomp.append_text(' The tests around it still need work before it is complete.')\np.paint(comp,40,14,'','forgel> ',0)\nprint('SECOND', repr(''.join(written)))\nprint(d.text())"] — observe what the current painter writes as an answer grows
-- read_file: tests/test_screen.py
-- edit_file: tests/test_screen.py
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', '-v'] — run the screen tests
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the repository test gate
-- run: ['git', 'status', '--short'] — confirm only the test file changed
+- run: ['git', 'log', '--oneline', '-8'] — Confirm the previous attempt's change set is in history
+- run: ['git', 'show', '--stat', 'HEAD'] — See what the most recent commit contains
+- run: ['python3', '-m', 'unittest', 'tests.test_screen', '-v'] — Verify the restored test and the full screen test module pass
+- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; from tests.test_screen import composition\ncomp = composition(); comp.add_answer(); comp.set_work(['state: idle'])\nd = Display(40,14); written=[]\ndef w(t):\n    written.append(t); d.write(t)\np = screen.ScreenPainter(w,40)\ncomp.append_text('The entry point opens the settings file and hands it to the session.')\np.paint(comp,40,14,'','forgel> ',0)\nprint('FIRST', repr(''.join(written))); written.clear()\ncomp.append_text(' The tests around it still need work before it is complete.')\np.paint(comp,40,14,'','forgel> ',0)\nprint('SECOND', repr(''.join(written)))\nprint(d.text())"] — Check the restored test asserts something non-vacuous (second paint writes only the continuation)
+- run: ['git', 'diff', 'e59133d', 'HEAD', '--stat'] — Show the full change set of this task relative to the pre-task version
+- run: ['git', 'diff', 'e59133d', 'HEAD', '--', 'tests/test_screen.py'] — Confirm no test lines were removed from tests/test_screen.py
+- run: ['git', 'log', '--oneline', '--follow', '--', 'tests/test_idle_session.py'] — Confirm the idle test rename belongs to another task, not this one
+- run: ['git', 'show', '--stat', 'cd5415d'] — Check the earlier commit of this task for removed tests
+- run: ['git', 'show', 'cd5415d', '--', 'tests/test_screen.py'] — Inspect the three-line change made by the earlier retry
+- run: ['git', 'diff', '592a97f~1', '79f07e3', '--stat'] — Show the combined diff of this task's own commits
+- run: ['git', 'diff', '592a97f~1', '79f07e3', '--', 'tests'] — Verify this task's commits only add tests and remove none

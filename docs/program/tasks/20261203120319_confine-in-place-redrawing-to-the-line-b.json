@@ -71,10 +71,10 @@
   "carry_over": {},
   "status": "done",
   "created_at": "2026-12-03T12:03:19+00:00",
-  "started_at": "2026-12-04T04:17:09+00:00",
-  "finished_at": "2026-12-04T07:40:23+00:00",
+  "started_at": "2026-12-04T10:09:39+00:00",
+  "finished_at": "2026-12-04T10:25:37+00:00",
   "result": {
-    "summary": "Addressed the single remaining review defect of this retry: the test `test_a_growing_answer_line_is_written_once_as_it_arrives` had disappeared from `tests/test_screen.py` when the interrupted retry reverted the file, and the reviewer rightly flagged it as an unjustified test removal. The test is restored in `ScreenPainterTest` with assertions that match the delivered behaviour: the first part of an answer is written on arrival, the later part continues the same line where it stopped (the already-written text is not written again), the earlier text appears exactly once and in order above the new text, and the input line stays below it. The pre-existing `test_a_growing_answer_line_is_drawn_once_where_it_stands` is kept, so no test is removed anywhere. The rest of the task's delivered work (journal-style screen painting, input-line-only in-place drawing, redraw-scope tests, README note) was left as it stands.",
+    "summary": "The reviewer's single blocking defect — the unjustified removal of `test_a_growing_answer_line_is_written_once_as_it_arrives` from `tests/test_screen.py` — is resolved in the current tree. Verification this attempt:\n\n- `tests/test_screen.py` contains both `test_a_growing_answer_line_is_drawn_once_where_it_stands` and the restored `test_a_growing_answer_line_is_written_once_as_it_arrives` (line 191). Nothing is removed anywhere: the task's change to `tests/test_screen.py` relative to the pre-task version is a pure addition of 33 lines, and the earlier retry commit `cd5415d` (which renamed the test) is followed by `79f07e3` (which restores it under its original name with assertions matching the delivered behaviour).\n- The restored test is a real guard, not a vacuous one: the first part of the answer is written on arrival, the later part continues on the same line where it stopped (the already-written text is not written again), the earlier text appears exactly once and before the new text, and the input line stays below it. I confirmed with a direct run of the painter that the second paint emits only the continuation (`'\\x1b[1A\\r…'`), never the earlier answer text, while the continuation still reaches the display — so the `assertNotIn` cannot pass by accident.\n- `python3 -m unittest tests.test_screen -v` — 16 tests, OK.\n- Repository gate `python3 -m unittest discover -s tests` — 659 tests, OK, on the committed tree with a clean working tree.\n\nNo further code change was needed: the delivered work (journal-style screen painting, in-place drawing confined to the composed input line, redraw-scope tests, README note) stands as committed and matches the specification's work packages.",
     "files_changed": [
       "README.md",
       "forgel_code/interactive.py",
@@ -876,32 +876,181 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; from tests.test_screen import composition\ncomp = composition(); comp.add_answer(); comp.set_work(['state: idle'])\nd = Display(40,14); written=[]\ndef w(t):\n    written.append(t); d.write(t)\np = screen.ScreenPainter(w,40)\ncomp.append_text('The entry point opens the settings file and hands it to the session.')\np.paint(comp,40,14,'','forgel> ',0)\nprint('FIRST', repr(''.join(written))); written.clear()\ncomp.append_text(' The tests around it still need work before it is complete.')\np.paint(comp,40,14,'','forgel> ',0)\nprint('SECOND', repr(''.join(written)))\nprint(d.text())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "e59133d",
+          "HEAD",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "e59133d",
+          "HEAD",
+          "--",
+          "tests/test_screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--follow",
+          "--",
+          "tests/test_idle_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "cd5415d"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "cd5415d",
+          "--",
+          "tests/test_screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "592a97f~1",
+          "79f07e3",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "592a97f~1",
+          "79f07e3",
+          "--",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "...................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 659 tests in 859.967s\n\nOK\n",
+    "test_output": "...................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 659 tests in 432.992s\n\nOK\n",
     "assumptions": [
-      "The reviewer's defect concerns the missing test name, so the test was restored under that name next to the existing one instead of renaming the pre-existing test, which would itself remove a test name from the repository.",
-      "The task's earlier delivered work is complete and unchanged; only the missing test needed to be reinstated."
+      "The review defect referred to the earlier rename of the growing-answer test; keeping both the renamed behaviour check and the restored original test is the way to satisfy it without weakening coverage.",
+      "No new edit was made this attempt because the fix was already present and committed (79f07e3) with a clean working tree and a green repository gate.",
+      "The real-terminal end-to-end proof remains the later step of this release, as the specification records; the QA environment run outside this repository is not part of this task's gate."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 160,
-      "estimated_input_tokens": 12429500,
-      "provider_input_tokens": 26346741,
-      "provider_output_tokens": 225030,
-      "cache_hit_tokens": 26159104,
-      "cache_miss_tokens": 187637,
-      "estimated_tokens": 32356,
+      "model_calls": 170,
+      "estimated_input_tokens": 12677933,
+      "provider_input_tokens": 26634964,
+      "provider_output_tokens": 230962,
+      "cache_hit_tokens": 26424704,
+      "cache_miss_tokens": 210260,
+      "estimated_tokens": 31649,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "58cfa901f4e18ca69c3e44d8c3f39d1ad051b0d7",
+      "base": "79f07e3b3cc49fa63757b09528119b0518e0bb1f",
       "head": "79f07e3b3cc49fa63757b09528119b0518e0bb1f",
       "commit": "79f07e3b3cc49fa63757b09528119b0518e0bb1f",
       "commits": [
@@ -912,13 +1061,13 @@
     },
     "report": "docs/program/agent/20261203120319_confine-in-place-redrawing-to-the-line-b.md",
     "qa": {
-      "status": "pass",
+      "status": "fail",
       "runtime": "local + environment.yaml",
       "report": "docs/program/agent/20261203120319_confine-in-place-redrawing-to-the-line-b.qa.md",
       "commands": [
         {
           "command": "python3 -m unittest discover -s tests",
-          "exit_code": 0,
+          "exit_code": 1,
           "scope": "environment",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness"
@@ -946,7 +1095,7 @@
         },
         {
           "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
-          "exit_code": 0,
+          "exit_code": 1,
           "scope": "e2e",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness"
@@ -963,13 +1112,13 @@
         {
           "criterion": "environment test",
           "command": "python3 -m unittest discover -s tests",
-          "exit_code": 0,
-          "verdict": "pass",
+          "exit_code": 1,
+          "verdict": "fail",
           "scope": "environment",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "",
-          "failure": ""
+          "output": "… [truncated]\n\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[github] GitHub API is unreachable; the branch is pushed without pull-request checks\n[github] demo-5beb2ded: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request\n...................................................................................error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpzn1ehwnu/model-script.json does not exist\n....[spec] task 1/1: writing\n[plan] client-172b1372: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n................................................................................................................................................................................................................................................F....................................................................................................................................................................................................................................................................................................[spec] task 1/1: writing\n[plan] proposals-258ff2c0: 1 task(s) recorded and queued\n................................................................................................................................................................................................................................................................................................................................................................................................................\n======================================================================\nFAIL: test_the_declared_e2e_commands_exit_zero (test_e2e.DeclaredE2ETest.test_the_declared_e2e_commands_exit_zero)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/tests/test_e2e.py\", line 80, in test_the_declared_e2e_commands_exit_zero\n    self.assertEqual(\n    ~~~~~~~~~~~~~~~~^\n        completed.returncode,\n        ^^^^^^^^^^^^^^^^^^^^^\n        0,\n        ^^\n        completed.stdout[-4000:] + completed.stderr[-4000:],\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\nAssertionError: 1 != 0 : === CONTROL REPOSITORY E2E ===\nPASS the control repository is separate [/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-4olqfkfr/probe-program]\nPASS the working repository keeps its instructions\nPASS the control repository gets project instructions\nPASS both working repositories are in the program manifest\nFAIL the driver did not crash [Traceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_control_e2e.py\", line 275, in main\n    plan = plan_project(\n        settings, ledger, project, \"Add a greeting.\", client=client,\n        log=lambda _m: None,\n    )\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/planner.py\", line 781, in plan_project\n    raise PlanningError(\n    ...<3 lines>...\n    )\nforgel.planner.PlanningError: Model work is paused during DeepSeek peak hours (01:00-04:00 UTC, 06:00-10:00 UTC, weekdays). The window closes at 10:00 UTC (in 1h 41m); work resumes automatically. Override: /peak always or [models] peak_policy = \"always\".\n]\nTMP /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-4olqfkfr\nFAIL the driver did not crash\n\n\n----------------------------------------------------------------------\nRan 1026 tests in 409.488s\n\nFAILED (failures=1)",
+          "failure": "check"
         },
         {
           "criterion": "environment e2e",
@@ -1007,13 +1156,13 @@
         {
           "criterion": "environment e2e",
           "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
-          "exit_code": 0,
-          "verdict": "pass",
+          "exit_code": 1,
+          "verdict": "fail",
           "scope": "e2e",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "",
-          "failure": ""
+          "output": "$ env PYTHONPATH=src python tests/e2e/run_control_e2e.py\n# cwd: /Users/okalistratov/Documents/sites/metaharness\n=== CONTROL REPOSITORY E2E ===\nPASS the control repository is separate [/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-u0vmv2un/probe-program]\nPASS the working repository keeps its instructions\nPASS the control repository gets project instructions\nPASS both working repositories are in the program manifest\nFAIL the driver did not crash [Traceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_control_e2e.py\", line 275, in main\n    plan = plan_project(\n        settings, ledger, project, \"Add a greeting.\", client=client,\n        log=lambda _m: None,\n    )\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/planner.py\", line 781, in plan_project\n    raise PlanningError(\n    ...<3 lines>...\n    )\nforgel.planner.PlanningError: Model work is paused during DeepSeek peak hours (01:00-04:00 UTC, 06:00-10:00 UTC, weekdays). The window closes at 10:00 UTC (in 1h 37m); work resumes automatically. Override: /peak always or [models] peak_policy = \"always\".\n]\nTMP /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-u0vmv2un\nFAIL the driver did not crash",
+          "failure": "check"
         },
         {
           "criterion": "repository test",
@@ -1028,7 +1177,7 @@
         }
       ],
       "review_required": false,
-      "failure_kind": ""
+      "failure_kind": "check"
     },
     "review": {
       "status": "fail",
@@ -1044,15 +1193,15 @@
     ],
     "rework_count": 0,
     "last_failure": {
-      "kind": "external",
-      "message": "the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
-      "retryable": true
+      "kind": "check",
+      "message": "task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] [done] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [github] GitHub API is unreachable; the branch is pushed without pull-request checks [github] demo-5beb2ded: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request ...................................................................................error: unknown project 'missing-project' ..error: unknown project 'missing-project' ...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpzn1ehwnu/model-script.json does not exist ....[spec] task 1/1: writing [plan] client-172b1372: 1 task(s) recorded and queued .error: say needs text: --text \"...\" or a trailing argument ..............................................................................................................................................................................................",
+      "retryable": null
     },
     "resume_count": 1,
     "resumed_at": "2026-12-03T16:00:50+00:00",
     "last_summary": "Confined the client's in-place redrawing to the input line being composed, and made everything else the session writes strictly write-once.\n\nWhat changed in `forgel_code/screen.py`:\n\n- The screen is now a journal with the input line under it. Everything the session has to say — the turns of the conversation, the agent's answers as they arrive, the actions and proposals, and the state of the work — is written once, in the order it happened. The state of the work is no longer a redrawn area above the input line: it is written into the journal where it changed, under its own title once, and is not written again while it says the same.\n- The growing answer row is no longer drawn again in place. Its row is written where it reached and continued where it stopped; the continuation is computed from the characters the new row and the written row share, so no character is re-written, duplicated or lost when a line rewraps as it grows. A line that has ended is written once the text has moved past it, so a construct that later turns out to be a table or a fenced block is drawn once as a whole instead of leaving its earlier rendering behind.\n- `ScreenPainter.draw` writes new journal rows above the input line and then draws only the rows of the input line, from the row it starts on. It moves the cursor to the end of the row still being written instead of erasing it, erases only from the input line down, and keeps the rows of the input line that did not change. A resize ends the growing row where it stopped instead of continuing it at the old width.\n- Fixed the common-prefix optimisation of the input line, which could erase a row it then did not draw again when the caret sat above the rows that changed.\n\n`forgel_code/interactive.py` describes the drawing as it now happens. `README.md` states the behaviour the owner gets (every shown line stays as written, a selection over an earlier answer survives until copied, the input line is placed for the display size) instead of \"the screen reflows\".\n\nTests: added `tests/test_redraw_scope.py` (11 tests) which observes the client through a terminal that keeps every row it ever showed, including rows that scrolled off, and records the row each erase starts on. It covers the finished answer keeping its first rows, answer parts appended in order exactly once, a session's lines appearing once in production order, a keystroke and a multi-row input rewriting only the input line's rows, a growing answer touching no row above the input line, an idle session writing nothing, the state written once per change, a resize rewriting no finished row, and the same discipline through a real `InteractiveSession` driven with a typed key. Renamed one existing painter test (and its comment) that described the removed in-place redraw; its assertions are unchanged.\n\nGate: `python3 -m unittest discover -s tests` — 630 tests, OK.; task review failed",
     "attempts": 0,
-    "manual_retries": 1,
+    "manual_retries": 2,
     "failure": {}
   }
 }
