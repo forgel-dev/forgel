@@ -15,6 +15,8 @@ command.
 from __future__ import annotations
 
 import json
+import os
+import stat
 import sys
 import threading
 from typing import Any
@@ -163,6 +165,25 @@ def task_view(task: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _answer_stream() -> bool:
+    """Whether the request's own input is a stream that can carry an answer.
+
+    A caller that hands the request a stream can answer a proposal on it. A
+    request read from a terminal, or with no input at all, cannot, and keeps the
+    outcome it had without a proposal.
+    """
+
+    stream = sys.stdin
+    if stream is None or stream.isatty():
+        return False
+    try:
+        mode = os.fstat(stream.fileno()).st_mode
+    except (AttributeError, OSError, ValueError):
+        # An input without a descriptor is a buffer the caller filled.
+        return True
+    return not stat.S_ISCHR(mode)
+
+
 def say(settings: Settings, ledger: Ledger, args: Any) -> int:
     """Route one free-text message through the shared command router."""
 
@@ -182,13 +203,14 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
     key = session_store.set_session_project(
         ledger, getattr(args, "session", None), project["id"]
     )
+    # Only a request whose input can carry the owner's decision may propose a
+    # change of the project's files; every other caller keeps its outcome.
+    decidable = bool(getattr(args, "json", False) and _answer_stream())
     agent = None
     client = build_model_client(settings.home, log=_log)
     if client is not None:
         agent = ProjectAgent(settings, ledger, client)
-        # A request from the client may carry a change of the project's files,
-        # which the client shows and asks the owner to decide on.
-        agent.change_proposals = True
+        agent.change_proposals = decidable
     router = CommandRouter(settings, ledger, daemon_enabled=True, agent=agent)
     actor = str(getattr(args, "actor", "") or "local")
     try:
@@ -197,7 +219,7 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
         )
     except Exception as exc:  # noqa: BLE001 - one bad turn must not crash
         return fail(args, "say", str(exc))
-    if outcome.kind == "file_changes" and getattr(args, "json", False):
+    if outcome.kind == "file_changes" and decidable:
         return settle_changes(args, project, key, outcome)
     payload = dict(outcome.payload)
     if payload.get("task") is not None:
@@ -256,9 +278,10 @@ def settle_changes(
 ) -> int:
     """Show each change one request proposes and apply the decision taken on it.
 
-    The proposal is reported while the request is still open, and none of it is
-    written before the owner's decision arrives on the request's own input. A
-    request whose input carries no answer changes no file.
+    A request of the client is open while the engine works: the proposed change
+    is reported on that request before any of it is written, and the owner's
+    decision arrives on the same request's input. A request whose input carries
+    no answer changes no file.
     """
 
     layout = ProjectLayout.detect(project["workspace"])

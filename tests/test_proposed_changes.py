@@ -810,7 +810,7 @@ class LiveCommandTest(_Base):
 
 
 class ScriptedProposalDecisionTest(_Base):
-    """One routed command offers its change and takes the decision on its input."""
+    """One request of the client offers its change and takes its decision."""
 
     def _say(self, response: str, answer: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         (self.home / "model-script.json").write_text(
@@ -881,6 +881,44 @@ class ScriptedProposalDecisionTest(_Base):
             _greeting_proposal(), json.dumps({"proposal": "p1", "decision": "reject"})
         )
         self.assertEqual(data["proposal"][0]["decision"], "reject")
+        self.assertFalse(self._exists("app/greeting.py"))
+        self.assertEqual(self._text("README.md"), README_BEFORE)
+
+    def test_a_command_that_cannot_answer_keeps_its_previous_outcome(self) -> None:
+        (self.home / "model-script.json").write_text(
+            json.dumps({"responses": [_greeting_proposal()]}), encoding="utf-8"
+        )
+        out = io.StringIO()
+        environment = {
+            "FORGEL_MODEL_MODE": "script",
+            "FORGEL_MODEL_API_KEY": "",
+            "FORGEL_PEAK_POLICY": "always",
+        }
+        with patch.dict(os.environ, environment, clear=False):
+            with open(os.devnull, encoding="utf-8") as no_input:
+                with patch("sys.stdin", no_input):
+                    with redirect_stdout(out):
+                        code = entry.main(
+                            [
+                                "say",
+                                "--project",
+                                self.project_id,
+                                "--text",
+                                "add a greeting module",
+                                "--json",
+                                "--home",
+                                str(self.home),
+                            ]
+                        )
+        self.assertEqual(code, 0, out.getvalue())
+        objects = [
+            json.loads(line)
+            for line in out.getvalue().splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(len(objects), 1, out.getvalue())
+        self.assertEqual(objects[0]["kind"], "answer")
+        self.assertNotIn("proposal", objects[0])
         self.assertFalse(self._exists("app/greeting.py"))
         self.assertEqual(self._text("README.md"), README_BEFORE)
 
