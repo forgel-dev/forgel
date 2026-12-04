@@ -122,10 +122,1405 @@
   ],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "failed",
   "created_at": "2026-12-04T17:08:25+00:00",
   "started_at": "2026-12-04T17:08:25+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-04T21:50:19+00:00",
+  "result": {
+    "summary": "The two capabilities are now exercised and proven in a real terminal, but the task's acceptance cannot be judged in this repository state: the installed client refuses this repository's engine before any scenario step runs.\n\nWhat was implemented and verified\n- `tests/e2e/run_client_terminal_e2e.py` + `tests/e2e/terminal_driver.py`: three separately reported, failing-the-run steps — the turn's action entry shown in the ordinary view, Ctrl+O opening the whole target (whole path present across its wrapped rows under the client's own `target:` label), the session returning to the ordinary view where the next turn's entry is compact again with the conversation and prompt usable, and two editing steps: the caret walked inside one line, four characters removed and a word inserted at it, the sent text matching the screen exactly; and a three-line message edited on two lines plus a deletion/insertion on the third, the whole edited message arriving with its line breaks in order. Existing steps are unchanged; the fixture gained one long-nested notes file and one action-producing request.\n- A real-terminal run showed the detailed view never receives the activity: the client renders action events, but the engine's client-facing `say` request reports only its closing answer (the proposals path is the only other streamed event). `src/forgel/client_cli.py` now reports each step of a request whose caller reads the stream (`tool` started / `tool_result` completed or failed, with a stable id so the entry settles in place), and keeps one object for every other caller; `tests/test_client.py` pins both. This is the narrow repair the spec allows where a real run shows the capability does not respond (D-026); the gate's earlier diff step needed the same kind of change.\n- Verified end to end in a real xterm on Xvfb: with the same engine code declaring version 0.3.0, all steps of the gate passed, including the three detailed-view steps and both editing steps (`PASS client terminal e2e is green`). `tests/test_client`, `tests/test_proposed_changes`, `tests/test_live`, `tests/test_integration` pass (83 tests).\n- `tests/e2e/README.md` describes the new steps (documentation, review-only).\n\nBlocker and exact decision needed\n- Running the gate as delivered fails before any step: `forgel-code requires engine version 0.1.0 or newer, and could not confirm the engine's version from its answer. The answer names 0.3.0-alpha.1.` The engine reports `{\"ok\": true, \"kind\": \"version\", \"version\": \"0.3.0-alpha.1\"}` (pyproject was 0.2.0 when the gate task was accepted; it is 0.3.0-alpha.1 now). The installed client's `compat.confirm` rejects any version with a non-numeric component although its own `version_key`/`supported` accept internal pre-releases. The cross-repository client gate (`run_client_e2e.py`) is red with the same message, so the whole release verification is blocked, not only this task.\n- Not fixable here: this repository may not write the final release version before the release finalizer (version policy), and the client lives in the `code` repository, which this task may not change. Decision needed: either fix the client's engine-version confirmation to accept this repository's internal pre-release versions, or change how the release train versions the engine while the gates run. Until one of these is decided, the task's acceptance (the automated run reporting the new steps as passed) cannot be produced.\n\nFiles changed: `src/forgel/client_cli.py`, `tests/test_client.py`, `tests/e2e/run_client_terminal_e2e.py`, `tests/e2e/terminal_driver.py`, `tests/e2e/README.md`. No tests were removed.",
+    "files_changed": [
+      "src/forgel/client_cli.py",
+      "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/e2e/terminal_driver.py",
+      "tests/test_client.py",
+      "tmp/engine-final/pyproject.toml"
+    ],
+    "commands": [
+      {
+        "command": [
+          "find",
+          "tests",
+          "-maxdepth",
+          "2",
+          "-type",
+          "f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          ".."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "../code/forgel_code",
+          "-maxdepth",
+          "2",
+          "-type",
+          "f",
+          "-name",
+          "*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          ".venv/lib/python3.14/site-packages/forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "activity view",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "Ctrl",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-no",
+          "Ctrl[-+][A-Za-z0-9]*",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-no",
+          "detail[a-z]*",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "action",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "on_step",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "kind\": \"file_changes\"",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "observer",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "_step_taken",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "action",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "action\\|Observations\\|read_file",
+          "tests/e2e/scripted_responder.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "Xvfb",
+          "xterm"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Ctrl",
+          "README.md",
+          "docs/engine-behaviour.md",
+          "docs/program/decisions.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "toggle\\|expand",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "forgel-code",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Ctrl+O\\|detail\\|expand",
+          "docs/program/agent/20261203120319_confine-in-place-redrawing-to-the-line-b.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Ctrl+O\\|detail\\|expand\\|arrow\\|Left",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Ctrl",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "read_file",
+          "docs/program/agent/20261201123012_show-the-agent-s-actions-and-tool-calls-.review.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "ACTION_",
+          "docs/program/agent/20261201123012_show-the-agent-s-actions-and-tool-calls-.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "expanded",
+          "docs/program/agent/20261201123012_show-the-agent-s-actions-and-tool-calls-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "action_outcome_done",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\\\"action_target\\\"",
+          "docs/program/agent"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "action_outcome_[a-z_]*[\"']: [\"'][^\"']*",
+          "docs/program/agent"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "action_target[^,}]*",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "action_done[^,}]*",
+          "docs/program/agent"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "action_outcome[^,}]*",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "\\\"result\\\": {[^}]*}",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "step\\|stream\\|answerable\\|_answer_stream",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "STEP\\|event.*step",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def emit\\|def write\\|on_text\\|on_step\\|stream",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "more message\\|waiting for the engine\\|accepted",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "forgel live[^\\\"']*",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "forgel live[^\\\"']*",
+          "docs/program/agent/20261203111750_keep-diffs-and-the-in-session-decision-r.md"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "forgel live[^\\\\\\\"']\\{0,40\\}",
+          "docs/program/agent/20261203111750_keep-diffs-and-the-in-session-decision-r.transcript.jsonl"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "action-details\\|toggle\\|detail\\|Ctrl",
+          "docs/program/agent/20261203120319_confine-in-place-redrawing-to-the-line-b.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "## Summary",
+          "docs/program/agent/20261203120319_confine-in-place-redrawing-to-the-line-b.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "\\\"(home|end|up|down|left|right)\\\": \\\"[a-z-]*\\\"",
+          "docs/program/agent"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "KEY_[A-Z_]* = \\\"[a-z-]*\\\"",
+          "docs/program/agent"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Home",
+          "docs/program/agent/20261201000618_compose-messages-with-full-keyboard-edit.md"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "Home end\\|home\\|line start",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Home\\|End\\|Ctrl",
+          "docs/program/agent/20261201123012_open-a-keyboard-driven-interactive-termi.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "((LEFT|RIGHT|UP|DOWN|HOME|END|BACKSPACE|DELETE)[A-Z_]* = \\\"[a-z-]*\\\")",
+          "docs/program/agent"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "name == \\\"(left|right|up|down|home|end|backspace|delete)\\\"",
+          "docs/program/agent"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "\"home\"[^,)]*",
+          "docs/program/agent/20261201123012_open-a-keyboard-driven-interactive-termi.transcript.jsonl"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "\"end\"[^,)]*",
+          "docs/program/agent/20261201123012_open-a-keyboard-driven-interactive-termi.transcript.jsonl"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "live",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"event\"",
+          "src/forgel/client_cli.py",
+          "src/forgel/agent.py",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def emit",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "write(\\|emit(",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "say --json",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.review.md",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.qa.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "action\\|step",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.review.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "say\\|live\\|stream",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "add_parser\\|set_defaults",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "client_cli",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "live\\|say",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def build(",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "18",
+          "def _step_target",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "# -- ",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import Xlib; print(Xlib.__version__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 124
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "version",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel",
+          "version",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "could not confirm the engine",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-no",
+          ".\\{0,300\\}could not confirm the engine.\\{0,500\\}",
+          "docs/program/agent/20261124152248_check-the-engine-version-at-client-start.transcript.jsonl"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "version",
+          "docs/program/agent/20261124152248_check-the-engine-version-at-client-start.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "version",
+          "--json",
+          "--home",
+          "/tmp/forgel-probe"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "--version"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-A",
+          "6",
+          "version --json\\|\"kind\": \"version\"",
+          "docs/engine-behaviour.md",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "version",
+          "src/forgel/engine_version.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def supported",
+          "docs/program/agent/20261124152248_check-the-engine-version-at-client-start.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class Engine",
+          "docs/program/agent/20261124152248_check-the-engine-version-at-client-start.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "The answer names",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "The answer names",
+          "docs/program/agent/20261202104018_release-audit-on-an-engine-at-the-declar.md",
+          "docs/program/agent/20261202055601_release-audit-launching-the-installed-te.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "confirm",
+          "docs/program/agent/20261202104018_release-audit-on-an-engine-at-the-declar.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "def reported_version",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "The answer names",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def reported_version",
+          "docs/program/agent/20261204170825_release-audit-a-user-who-opens-the-detai.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "version",
+          "--json",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; print(sys.version); print(sys.executable)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "The answer names",
+          "docs/program/agent/20261203120319_echo-typed-characters-immediately.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "version",
+          "pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "0.3.0-alpha.1",
+          "docs/program/releases"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "0.3.0-alpha.1",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "alpha",
+          "docs/install.md",
+          "README.md",
+          "docs/program/releases/20261202180122204305_forgel-code-usable-terminal-session-and-real-ter/plan.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "unconfirmed_message(found)",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "0.3.0",
+          "docs/program/releases/20261202180122204305_forgel-code-usable-terminal-session-and-real-ter/plan.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "pyproject.toml",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "internal alpha",
+          "docs/program/specs"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "docs/program/specs",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "0.3.0\\|0.2.0\\|version",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.qa.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "0.3.0-alpha\\|engine.*version\\|minimum",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "terminal",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.qa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "CLIENT TERMINAL",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.qa.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-no",
+          "0\\.[23]\\.0[^\\\\\\\" ]*",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "8",
+          "registry_path:templates_path\\|registry_path:",
+          "src/forgel/config.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "registry_path",
+          "src/forgel/entry.py",
+          "src/forgel/cli.py",
+          "src/forgel/config.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "tmp",
+          ".gitignore"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "mkdir",
+          "-p",
+          "tmp/engine-final"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cp",
+          "-R",
+          "src",
+          "tmp/engine-final/src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cp",
+          "pyproject.toml",
+          "tmp/engine-final/pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cp",
+          "-R",
+          "registry",
+          "tmp/engine-final/registry"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cp",
+          "-R",
+          "jurisdiction",
+          "tmp/engine-final/jurisdiction"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=tmp/engine-final/src",
+          "python3",
+          "-m",
+          "forgel",
+          "version",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 124
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "stream.Runner",
+          "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "forgel_code/stream.py",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ACTION = \\|TEXT = \\|PROPOSAL = \\|def parse_event\\|def event(",
+          "docs/program/agent/20261201123012_show-the-agent-s-actions-and-tool-calls-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def classify\\|ACTION\\b",
+          "docs/program/agent/20261201123012_show-proposed-file-changes-as-diffs-and-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ACTION_NAME_FIELDS\\|ACTION_STATE_FIELDS\\|STARTED_STATES\\|\\\"step\\\"",
+          "docs/program/agent/20261201123012_show-proposed-file-changes-as-diffs-and-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "step",
+          "docs/program/agent/20261201123012_show-the-agent-s-actions-and-tool-calls-.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "ACTION_NAME_FIELDS = [^\\n]*",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rho",
+          "ACTION_STATE_FIELDS = [^\\n]*",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-A",
+          "8",
+          "ACTION_NAME_FIELDS = (",
+          "docs/program/agent/20261201123012_show-proposed-file-changes-as-diffs-and-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "say",
+          "tests/test_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "classify\\|def handle_outcome",
+          "src/forgel/outcome.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "def _message_outcome",
+          "src/forgel/outcome.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "model-script",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "30",
+          "class ScriptedModelClient",
+          "src/forgel/model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "rm",
+          "-rf",
+          "tmp/engine-final/src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cp",
+          "-R",
+          "src",
+          "tmp/engine-final/src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py",
+          "src/forgel/client_cli.py",
+          "tests/test_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"say\"",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "say --json\\|'say', '--json'\\|\"say\", \"--json\"",
+          "tests",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_proposed_changes",
+          "tests.test_live",
+          "tests.test_integration"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "rm",
+          "-rf",
+          "tmp/engine-final"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_MODEL_MODE=script",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "DETAIL_",
+          "tests/e2e"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "engine-final",
+          "tests",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py",
+          "src/forgel/client_cli.py",
+          "tests/test_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      }
+    ],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 189,
+      "estimated_input_tokens": 32526905,
+      "provider_input_tokens": 43449121,
+      "provider_output_tokens": 135023,
+      "cache_hit_tokens": 43175936,
+      "cache_miss_tokens": 273185,
+      "estimated_tokens": 272900,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "d08c505d7fc7bc9fa85867f9ef063864af91518b",
+      "head": "d08c505d7fc7bc9fa85867f9ef063864af91518b",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {
+      "kind": "agent",
+      "message": "The two capabilities are now exercised and proven in a real terminal, but the task's acceptance cannot be judged in this repository state: the installed client refuses this repository's engine before any scenario step runs.\n\nWhat was implemented and verified\n- `tests/e2e/run_client_terminal_e2e.py` + `tests/e2e/terminal_driver.py`: three separately reported, failing-the-run steps — the turn's action entry shown in the ordinary view, Ctrl+O opening the whole target (whole path present across its wrapped rows under the client's own `target:` label), the session returning to the ordinary view where the next turn's entry is compact again with the conversation and prompt usable, and two editing steps: the caret walked inside one line, four characters removed and a word inserted at it, the sent text matching the screen exactly; and a three-line message edited on two lines plus a deletion/insertion on the third, the whole edited message arriving with its line breaks in order. Existing steps are unchanged; the fixture gained one long-nested notes file and one action-producing request.\n- A real-terminal run showed the detailed view never receives the activity: the client renders action events, but the engine's client-facing `say` request reports only its closing answer (the proposals path is the only other streamed event). `src/forgel/client_cli.py` now reports each step of a request whose caller reads the stream (`tool` started / `tool_result` completed or failed, with a stable id so the entry settles in place), and keeps one object for every other caller; `tests/test_client.py` pins both. This is the narrow repair the spec allows where a real run shows the capability does not respond (D-026); the gate's earlier diff step needed the same kind of change.\n- Verified end to end in a real xterm on Xvfb: with the same engine code declaring version 0.3.0, all steps of the gate passed, including the three detailed-view steps and both editing steps (`PASS client terminal e2e is green`). `tests/test_client`, `tests/test_proposed_changes`, `tests/test_live`, `tests/test_integration` pass (83 tests).\n- `tests/e2e/README.md` describes the new steps (documentation, review-only).\n\nBlocker and exact decision needed\n- Running the gate as delivered fails before any step: `forgel-code requires engine version 0.1.0 or newer, and could not confirm the engine's version from its answer. The answer names 0.3.0-alpha.1.` The engine reports `{\"ok\": true, \"kind\": \"version\", \"version\": \"0.3.0-alpha.1\"}` (pyproject was 0.2.0 when the gate task was accepted; it is 0.3.0-alpha.1 now). The installed client's `compat.confirm` rejects any version with a non-numeric component although its own `version_key`/`supported` accept internal pre-releases. The cross-repository client gate (`run_client_e2e.py`) is red with the same message, so the whole release verification is blocked, not only this task.\n- Not fixable here: this repository may not write the final release version before the release finalizer (version policy), and the client lives in the `code` repository, which this task may not change. Decision needed: either fix the client's engine-version confirmation to accept this repository's internal pre-release versions, or change how the release train versions the engine while the gates run. Until one of these is decided, the task's acceptance (the automated run reporting the new steps as passed) cannot be produced.\n\nFiles changed: `src/forgel/client_cli.py`, `tests/test_client.py`, `tests/e2e/run_client_terminal_e2e.py`, `tests/e2e/terminal_driver.py`, `tests/e2e/README.md`. No tests were removed."
+    },
+    "report": "docs/program/agent/20261204170825_release-audit-a-user-who-opens-the-detai.md"
+  },
   "request": ""
 }
