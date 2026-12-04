@@ -5,7 +5,7 @@
 - Runtime: local + environment.yaml
 - Verdict: **PASS**
 - Exit code: 0
-- Finished: 2026-12-03T17:32:58+00:00
+- Finished: 2026-12-04T10:38:46+00:00
 
 ## Checks
 
@@ -21,9 +21,9 @@
 ```
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/metaharness
-[agent] 20261203172030_inspect-and-finish: context handoff to session 2 (~8854/3072 tokens)
-[agent] 20261203172037_record-the-handoff: context handoff to session 2 (~5104/3072 tokens)
-[agent] 20261203172037_record-the-handoff: context handoff to session 3 (~9379/3072 tokens)
+[agent] 20261204102630_inspect-and-finish: context handoff to session 2 (~8851/3072 tokens)
+[agent] 20261204102636_record-the-handoff: context handoff to session 2 (~5095/3072 tokens)
+[agent] 20261204102636_record-the-handoff: context handoff to session 3 (~9370/3072 tokens)
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -451,25 +451,25 @@ $ python3 -m unittest discover -s tests
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-640dc308: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-5b34f856: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 ...................................................................................error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpmi6hr4u7/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpnr5bu0vs/model-script.json does not exist
 ....[spec] task 1/1: writing
-[plan] client-8f2c2f85: 1 task(s) recorded and queued
+[plan] client-fc416906: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
 .....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................[spec] task 1/1: writing
-[plan] proposals-7cd84210: 1 task(s) recorded and queued
+[plan] proposals-7b02b00d: 1 task(s) recorded and queued
 ................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1026 tests in 309.547s
+Ran 1026 tests in 298.158s
 
 OK
 $ env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 === SELF-HOSTING E2E ===
 PASS a milestone was planned [1]
-PASS the daemon ran the task [['selfhost-6aafbf3c']]
+PASS the daemon ran the task [['selfhost-647b0553']]
 PASS FORGEL_MODEL_MODE=script [script]
 PASS the task stopped at the staging approval gate [review]
 PASS task QA passed [pass]
@@ -480,18 +480,18 @@ PASS self-hosting gate is green and parked for human approval
 $ env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 === CLIENT E2E ===
-PASS the client reads the project list [{"command": "projects", "project": null, "ok": true, "result": {"ok": true, "kind": "projects", "text": "Projects: 1\n  client-e2e-ff2b0e22  client e2e\n    gen 1  adopted", "error": "", "session": "local", "projects": [{"id": "client-e2e-ff2b0e22", "name": "client e2e", "generation": 1, "state": "adopted", "selected": false}]}}
+PASS the client reads the project list [{"command": "projects", "project": null, "ok": true, "result": {"ok": true, "kind": "projects", "text": "Projects: 1\n  client-e2e-28728071  client e2e\n    gen 1  adopted", "error": "", "session": "local", "projects": [{"id": "client-e2e-28728071", "name": "client e2e", "generation": 1, "state": "adopted", "selected": false}]}}
 ]
-PASS the client selects the project [{"command": "use", "project": "client-e2e-ff2b0e22", "ok": true, "result": {"ok": true, "kind": "use", "text": "Selected client e2e (client-e2e-ff2b0e22) for session local.", "error": "", "session": "local", "project": {"id": "client-e2e-ff2b0e22", "name": "client e2e"}}}
+PASS the client selects the project [{"command": "use", "project": "client-e2e-28728071", "ok": true, "result": {"ok": true, "kind": "use", "text": "Selected client e2e (client-e2e-28728071) for session local.", "error": "", "session": "local", "project": {"id": "client-e2e-28728071", "name": "client e2e"}}}
 ]
-PASS status carries the selected project [{"command": "status", "project": "client-e2e-ff2b0e22", "ok": true, "result": {"ok": true, "kind": "status", "text": "client-e2e-ff2b0e22: adopted (generation 1, checkpoint none)", "error": "", "project": {"id": "client-e2e-ff2b0e22", "name": "client e2e", "layout": "container", "recipe": null, "generation": 1, "checkpoint": "none", "state": "adopted", "task": null, "staging": null, "approvals": {"staging": null, "production": null}, "reconciliation": "none", "proposals": 0, "events": []}}}
+PASS status carries the selected project [{"command": "status", "project": "client-e2e-28728071", "ok": true, "result": {"ok": true, "kind": "status", "text": "client-e2e-28728071: adopted (generation 1, checkpoint none)", "error": "", "project": {"id": "client-e2e-28728071", "name": "client e2e", "layout": "container", "recipe": null, "generation": 1, "checkpoint": "none", "state": "adopted", "task": null, "staging": null, "approvals": {"staging": null, "production": null}, "reconciliation": "none", "proposals": 0, "events": []}}}
 ]
-PASS the engine session points to the project [{"command": "session", "project": "client-e2e-ff2b0e22", "ok": true, "result": {"ok": true, "kind": "session", "text": "Session local selects client e2e (client-e2e-ff2b0e22).", "error": "", "session": "local", "project": {"id": "client-e2e-ff2b0e22", "name": "client e2e"}}}
+PASS the engine session points to the project [{"command": "session", "project": "client-e2e-28728071", "ok": true, "result": {"ok": true, "kind": "session", "text": "Session local selects client e2e (client-e2e-28728071).", "error": "", "session": "local", "project": {"id": "client-e2e-28728071", "name": "client e2e"}}}
 ]
-PASS say reaches the engine through --text [{"command": "say", "project": "client-e2e-ff2b0e22", "ok": true, "result": {"ok": true, "kind": "answer", "text": "Integration answer.", "error": ""}}
+PASS say reaches the engine through --text [{"command": "say", "project": "client-e2e-28728071", "ok": true, "result": {"ok": true, "kind": "answer", "text": "Integration answer.", "error": ""}}
 ]
-PASS the engine receives --project on status [status --project client-e2e-ff2b0e22 --json]
-PASS say sends --text and --project [say --text hello integration --project client-e2e-ff2b0e22 --json]
+PASS the engine receives --project on status [status --project client-e2e-28728071 --json]
+PASS say sends --text and --project [say --text hello integration --project client-e2e-28728071 --json]
 PASS client e2e is green
 $ env PYTHONPATH=src python tests/e2e/run_session_e2e.py
 # cwd: /Users/okalistratov/Documents/sites/metaharness
@@ -538,5 +538,5 @@ PASS terminal: no piece arrives after the end is reported [no event of r1 after 
 PASS terminal: two messages sent during an answer survive and run after it in the order they were sent [r2 and r3 were accepted during r1, then answered in that order after its outcome]
 PASS terminal: a long and a short request are handled the same way [7501 and 25 characters, all completed and answered in full]
 PASS terminal: a multi-line request reaches the work unal
-... [truncated, 26366 chars]
+... [truncated, 26395 chars]
 ```

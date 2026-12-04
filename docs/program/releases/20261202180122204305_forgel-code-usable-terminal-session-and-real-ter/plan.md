@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: The owner reports that the released Forgel Code client cannot be used in practice: almost any terminal action (scrolling, selecting text) makes the status message print again, a mouse selection immediately disappears so text cannot be copied, and typed characters appear with a visible delay of roughly half a second. The owner suspects the interactive behaviour was never exercised in a real terminal and asks for a full end-to-end verification that drives the real client in a real terminal (container-based or equivalent) through the main usage scenarios: typing text, entering commands, scrolling, selecting and copying, and the different answer formats such as diffs and markdown. The request is to make the client behave like a normal terminal application and to prove it with real-terminal end-to-end verification that fails when these basic behaviours regress.
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-03T12:03:19+00:00
 - Plan: `20261203114106_the-owner-reports-that-the-released-forg`
 
@@ -26,10 +26,10 @@ The owner reports that the released Forgel Code client cannot be used in practic
 - `20261203111750_stop-re-printing-the-status-message-on-s` — Stop re-printing the status message on scroll, selection and idle time (code, cancelled)
 - `20261203111750_verify-the-client-in-a-real-terminal-end` — Verify the client in a real terminal end to end (main, cancelled)
 - `20261203120319_confine-in-place-redrawing-to-the-line-b` — Confine in-place redrawing to the line being edited (code, pending)
-- `20261203120319_draw-answers-as-the-constructs-they-are-` — Draw answers as the constructs they are written with (code, pending)
-- `20261203120319_echo-typed-characters-immediately` — Echo typed characters immediately (code, pending)
-- `20261203120319_gate-the-client-on-a-real-terminal-end-t` — Gate the client on a real-terminal end-to-end run (main, pending)
-- `20261203120319_write-nothing-while-the-owner-is-not-typ` — Write nothing while the owner is not typing (code, pending)
+- `20261203120319_draw-answers-as-the-constructs-they-are-` — Draw answers as the constructs they are written with (code, done)
+- `20261203120319_echo-typed-characters-immediately` — Echo typed characters immediately (code, done)
+- `20261203120319_gate-the-client-on-a-real-terminal-end-t` — Gate the client on a real-terminal end-to-end run (main, failed)
+- `20261203120319_write-nothing-while-the-owner-is-not-typ` — Write nothing while the owner is not typing (code, done)
 
 ## Audit
 
