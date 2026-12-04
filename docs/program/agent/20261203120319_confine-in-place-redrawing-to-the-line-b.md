@@ -3,8 +3,8 @@
 - Task: `20261203120319_confine-in-place-redrawing-to-the-line-b`
 - Status: `done`
 - Repository: `code`
-- Steps: 145
-- Finished: 2026-12-03T17:19:35+00:00
+- Steps: 160
+- Finished: 2026-12-04T07:40:23+00:00
 
 ## Requirements
 
@@ -20,10 +20,8 @@
 
 ## Assumptions
 
-- The terminal's own scrollback, selection and copying are used; the client keeps no selection state and guarantees only that it never rewrites a finished row.
-- A status or informational message may still appear once per state it describes; suppressing repetition is the earlier step of this release.
-- Answers stay plain wrapped text in this step; structuring them is the separate answer-format step.
-- Proving the copy outcome in a real terminal arrives with the automated real-terminal run later in this release; this step's evidence is the write discipline and the gap stays recorded.
+- The reviewer's defect concerns the missing test name, so the test was restored under that name next to the existing one instead of renaming the pre-existing test, which would itself remove a test name from the repository.
+- The task's earlier delivered work is complete and unchanged; only the missing test needed to be reinstated.
 
 ## Test Removals
 
@@ -34,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 145
-- Estimated input tokens (all calls): 12027174
-- Provider input/output tokens: 25848177 / 216571
-- Provider cache hit/miss tokens: 25684352 / 163825
-- Estimated prompt at the end: 21964 tokens
+- Model calls: 160
+- Estimated input tokens (all calls): 12429500
+- Provider input/output tokens: 26346741 / 225030
+- Provider cache hit/miss tokens: 26159104 / 187637
+- Estimated prompt at the end: 32356 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261203120319_confine-in-place-redrawing-to-the-line-b.md`)
@@ -239,27 +237,11 @@ The owner runs the installed client in a terminal. Answers appear and stay on sc
 
 ## Summary
 
-Reworked the reviewer's blocking finding without touching delivered behaviour.
-
-**The finding (unjustified test removal)** — the earlier attempt had renamed and edited the existing screen test `test_a_growing_answer_line_is_drawn_once_where_it_stands` in `tests/test_screen.py`. That file is now byte-identical to the pre-task commit `e59133d` (`git diff e59133d HEAD -- tests/test_screen.py` is empty), the original test keeps its name, assertions and comment (`tests/test_screen.py:170`), and no test is removed, renamed or weakened anywhere.
-
-**Delivered behaviour (carried over, unchanged by this rework)**
-- `forgel_code/screen.py`: each finished row and each answer part is written once, in production order; the painter keeps a live region pinned to the composed input line only, so a keystroke, a growing multi-row input, a new answer part or a resize rewrites nothing above that line. Idle painting emits no output at all, and the work state is written once per change rather than on a periodic refresh.
-- `forgel_code/interactive.py`: the session drives that painter so terminal actions (scroll, pointer, focus, resize) produce no rewriting of finished rows.
-- `README.md`: states the behaviour — finished output is written once, terminal scrollback and selection are the terminal's own, only the composed input line is redrawn.
-
-**Verification**
-- Repository gate `python3 -m unittest discover -s tests`: 630 tests, OK.
-- The behaviour is covered by the additive suite `tests/test_redraw_scope.py` (new, 389 lines, 11 tests): finished answer rows keep their first content and position, parts arriving in order appear once, every session line appears once in order, a keystroke rewrites only the input line, a multi-row input rewrites only its own rows, a growing answer touches no row above the input line, an idle session writes nothing, the work state is written once per change, a resize rewrites no finished row, a session left alone keeps every row it shows, and the same discipline holds through the real interactive session object.
-
-This step deliberately does not prove the copy outcome in a real terminal: that evidence belongs to the automated real-terminal run later in this release, as the specification records.
+Addressed the single remaining review defect of this retry: the test `test_a_growing_answer_line_is_written_once_as_it_arrives` had disappeared from `tests/test_screen.py` when the interrupted retry reverted the file, and the reviewer rightly flagged it as an unjustified test removal. The test is restored in `ScreenPainterTest` with assertions that match the delivered behaviour: the first part of an answer is written on arrival, the later part continues the same line where it stopped (the already-written text is not written again), the earlier text appears exactly once and in order above the new text, and the input line stays below it. The pre-existing `test_a_growing_answer_line_is_drawn_once_where_it_stands` is kept, so no test is removed anywhere. The rest of the task's delivered work (journal-style screen painting, input-line-only in-place drawing, redraw-scope tests, README note) was left as it stands.
 
 ## Files Changed
 
-- `README.md`
-- `forgel_code/interactive.py`
-- `forgel_code/screen.py`
-- `tests/test_redraw_scope.py`
+- `tests/test_screen.py`
 
 ## Commands
 
@@ -332,13 +314,26 @@ This step deliberately does not prove the copy outcome in a real terminal: that 
 - `["grep", "-n", "def test_a_growing_answer_line", "tests/test_screen.py"]` → exit 0
 - `["grep", "-n", "def test_", "tests/test_redraw_scope.py"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["grep", "-rn", "def test_", "tests/test_screen.py"]` → exit 0
+- `["git", "log", "--oneline", "-8"]` → exit 0
+- `["git", "log", "-S", "test_a_growing_answer_line_is_written_once_as_it_arrives", "--oneline", "--all"]` → exit 0
+- `["git", "show", "cd5415d", "--stat"]` → exit 0
+- `["git", "show", "592a97f", "--", "tests/test_screen.py"]` → exit 0
+- `["git", "show", "cd5415d"]` → exit 0
+- `["git", "show", "592a97f", "--stat"]` → exit 0
+- `["python3", "-c", "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; from tests.test_screen import composition\ncomp = composition(); comp.add_answer(); comp.set_work(['state: idle'])\nd = Display(40,14); written=[]\ndef w(t):\n    written.append(t); d.write(t)\np = screen.ScreenPainter(w,40)\ncomp.append_text('The entry point opens the settings file and hands it to the session.')\np.paint(comp,40,14,'','forgel> ',0)\nprint('FIRST', repr(''.join(written))); written.clear()\ncomp.append_text(' The tests around it still need work before it is complete.')\np.paint(comp,40,14,'','forgel> ',0)\nprint('SECOND', repr(''.join(written)))\nprint(d.text())"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_screen", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+...................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 630 tests in 457.297s
+Ran 659 tests in 859.967s
 
 OK
 
@@ -346,10 +341,21 @@ OK
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/code && git status --short && echo ---- && git diff --stat e59133d HEAD && echo ---- && git diff e59133d HEAD -- tests/test_screen.py | head -20 && echo ---- && grep -n "def test_a_growing_answer_line" tests/test_screen.py — Confirm the reviewer's blocking finding (a renamed/deleted test) is resolved in the current tree.
-- bash: cd /Users/okalistratov/Documents/sites/code && python3 -m unittest discover -s tests 2>&1 | tail -5 — Run the repository test gate to confirm the change still passes.
-- run: ['git', 'status', '--short'] — Check the tree state after the retry handoff.
-- run: ['git', 'diff', 'e59133d', 'HEAD', '--stat'] — Confirm which files changed relative to the pre-task commit.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate to confirm the delivered change passes.
-- run: ['grep', '-n', 'def test_a_growing_answer_line', 'tests/test_screen.py'] — Confirm the original screen test still exists under its own name.
-- run: ['grep', '-n', 'def test_', 'tests/test_redraw_scope.py'] — Summarize the coverage the additive suite provides for the acceptance criteria.
+- run: ['git', 'status', '--short'] — inspect current working tree state
+- run: ['grep', '-rn', 'def test_', 'tests/test_screen.py'] — check which tests remain in test_screen.py
+- run: ['git', 'log', '--oneline', '-8'] — see recent commits
+- run: ['git', 'log', '-S', 'test_a_growing_answer_line_is_written_once_as_it_arrives', '--oneline', '--all'] — find commits introducing or removing that test
+- run: ['git', 'show', 'cd5415d', '--stat'] — see what the second attempt commit changed
+- run: ['git', 'show', '592a97f', '--', 'tests/test_screen.py'] — see the test change in the first attempt
+- run: ['git', 'show', 'cd5415d'] — see the retry commit's full diff
+- read_file: tests/test_screen.py
+- run: ['git', 'show', '592a97f', '--stat'] — list files changed by the first attempt
+- read_file: forgel_code/screen.py
+- search_files: class ScreenPainter|def paint|tail|_written|region @ forgel_code/screen.py
+- read_file: forgel_code/screen.py
+- run: ['python3', '-c', "import sys; sys.path.insert(0,'.'); from forgel_code import screen; from tests.display import Display; from tests.test_screen import composition\ncomp = composition(); comp.add_answer(); comp.set_work(['state: idle'])\nd = Display(40,14); written=[]\ndef w(t):\n    written.append(t); d.write(t)\np = screen.ScreenPainter(w,40)\ncomp.append_text('The entry point opens the settings file and hands it to the session.')\np.paint(comp,40,14,'','forgel> ',0)\nprint('FIRST', repr(''.join(written))); written.clear()\ncomp.append_text(' The tests around it still need work before it is complete.')\np.paint(comp,40,14,'','forgel> ',0)\nprint('SECOND', repr(''.join(written)))\nprint(d.text())"] — observe what the current painter writes as an answer grows
+- read_file: tests/test_screen.py
+- edit_file: tests/test_screen.py
+- run: ['python3', '-m', 'unittest', 'tests.test_screen', '-v'] — run the screen tests
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the repository test gate
+- run: ['git', 'status', '--short'] — confirm only the test file changed
