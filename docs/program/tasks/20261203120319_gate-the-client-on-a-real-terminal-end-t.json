@@ -97,12 +97,12 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "created_at": "2026-12-03T12:03:19+00:00",
-  "started_at": "2026-12-04T10:42:00+00:00",
-  "finished_at": "2026-12-04T14:01:30+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Established the client's real-terminal end-to-end gate and made it part of the project's own verification.\n\n**The gate** (`tests/e2e/run_client_terminal_e2e.py`, `tests/e2e/terminal_driver.py`, `tests/e2e/gate_report.py`) runs in an isolated environment of its own: a private home, a temporary project with a git fixture, a private X display (`Xvfb`), a real `xterm` on it, and the client installed from the `code` repository into a virtual environment of the run. The installed launcher reports its own version, and that identity is the first reported check. The client runs against the real engine of this repository; only the external model service's answers come from outside the stack, through the engine's file bridge. Every interaction is a real terminal event (`XTest` keystrokes, pointer drags and releases, wheel turns, a window resize, `Ctrl+C`), and every judgement is made on what the terminal and its selections hold: the screen, a band of rows and a selection are read back through the terminal's own selection, and a copy is read back from the clipboard the terminal filled.\n\nThe scenario reports, step by step, the expected outcome and the observed evidence: the prompt drawn; a typed character on screen at once and the last one not delayed (bound 0.30 s, against the reported ~0.5 s defect); the whole message echoed with nothing above the input line rewritten; a command carried out and the prompt back; an answer shown and no state line repeated for four unchanged seconds; markdown and code drawn as their constructs; a dragged selection still owned and unchanged after the release and after the pointer moves, the clipboard holding exactly the selected rows, and selecting/copying leaving the screen as it was; a change drawn as a diff while the file is untouched, the session asking for the decision and writing nothing while it waits, and the decision applying exactly the shown diff; a multi-line message reaching the engine whole; an answer longer than the window; scrolling back to earlier output and returning to a live view whose rows and state line count are unchanged; an idle session writing nothing; a resized window that stays readable; an interrupted answer with the session usable and the next message answered; a continued conversation with earlier output still in the scrollback. A step that cannot be exercised is reported as a failure, never skipped, and one red step makes the gate red.\n\n**Wiring:** `environment.yaml` declares the gate among the `e2e` commands that a run executes, so its failure fails the verification; `tests/test_e2e.py` now also requires its own green verdict (and its per-command timeout was raised from 240 s to 1800 s, because this gate installs the client and drives a real terminal — the check itself is unchanged and still demands exit code 0); `environment/Dockerfile` installs `xvfb`, `xterm` and its fonts; `pyproject.toml` declares the X11 client library with the test extras; `tests/e2e/README.md` documents the gate.\n\n**Engine change strictly required for the diff step:** the client sends each request as `forgel say`, and that command answered a proposed change with text only, so no client could ever show a diff or ask for a decision. `forgel say --json` now reports each proposed change as its own proposal event while the request is open, reads the owner's decision from the request's own input, and applies exactly the shown change — the protocol the engine's own contract (sections 6 and 7) already promises the client. Nothing is written without a decision: a request whose input carries no answer changes no file, which keeps the pre-existing rule that a one-shot command writes nothing for a proposed change intact (that test still passes unchanged). Three tests were added for the new behaviour, and one wording key was added to both locales.\n\nVerified by the repository gate: `python3 -m unittest discover -s tests` — 1029 tests, OK, including the new gate run through `tests/test_e2e.py`; the gate was also run several times on its own and reported green each time.",
+    "summary": "Established the client's real-terminal end-to-end gate and made it part of the project's own verification.\n\n**The gate** (`tests/e2e/run_client_terminal_e2e.py`, `tests/e2e/terminal_driver.py`, `tests/e2e/gate_report.py`) runs in an isolated environment of its own: a private home, a temporary project with a git fixture, a private X display (`Xvfb`), a real `xterm` on it, and the client installed from the `code` repository into a virtual environment of the run. The installed launcher reports its own version, and that identity is the first reported check. The client runs against the real engine of this repository; only the external model service's answers come from outside the stack, through the engine's file bridge. Every interaction is a real terminal event (`XTest` keystrokes, pointer drags and releases, wheel turns, a window resize, `Ctrl+C`), and every judgement is made on what the terminal and its selections hold: the screen, a band of rows and a selection are read back through the terminal's own selection, and a copy is read back from the clipboard the terminal filled.\n\nThe scenario reports, step by step, the expected outcome and the observed evidence: the prompt drawn; a typed character on screen at once and the last one not delayed (bound 0.30 s, against the reported ~0.5 s defect); the whole message echoed with nothing above the input line rewritten; a command carried out and the prompt back; an answer shown and no state line repeated for four unchanged seconds; markdown and code drawn as their constructs; a dragged selection still owned and unchanged after the release and after the pointer moves, the clipboard holding exactly the selected rows, and selecting/copying leaving the screen as it was; a change drawn as a diff while the file is untouched, the session asking for the decision and writing nothing while it waits, and the decision applying exactly the shown diff; a multi-line message reaching the engine whole; an answer longer than the window; scrolling back to earlier output and returning to a live view whose rows and state line count are unchanged; an idle session writing nothing; a resized window that stays readable; an interrupted answer with the session usable and the next message answered; a continued conversation with earlier output still in the scrollback. A step that cannot be exercised is reported as a failure, never skipped, and one red step makes the gate red.\n\n**Wiring:** `environment.yaml` declares the gate among the `e2e` commands that a run executes, so its failure fails the verification; `tests/test_e2e.py` now also requires its own green verdict (and its per-command timeout was raised from 240 s to 1800 s, because this gate installs the client and drives a real terminal — the check itself is unchanged and still demands exit code 0); `environment/Dockerfile` installs `xvfb`, `xterm` and its fonts; `pyproject.toml` declares the X11 client library with the test extras; `tests/e2e/README.md` documents the gate.\n\n**Engine change strictly required for the diff step:** the client sends each request as `forgel say`, and that command answered a proposed change with text only, so no client could ever show a diff or ask for a decision. `forgel say --json` now reports each proposed change as its own proposal event while the request is open, reads the owner's decision from the request's own input, and applies exactly the shown change — the protocol the engine's own contract (sections 6 and 7) already promises the client. Nothing is written without a decision: a request whose input carries no answer changes no file, which keeps the pre-existing rule that a one-shot command writes nothing for a proposed change intact (that test still passes unchanged). Three tests were added for the new behaviour, and one wording key was added to both locales.\n\nVerified by the repository gate: `python3 -m unittest discover -s tests` — 1029 tests, OK, including the new gate run through `tests/test_e2e.py`; the gate was also run several times on its own and reported green each time.; task review failed",
     "files_changed": [
       "environment.yaml",
       "environment/Dockerfile",
@@ -2363,13 +2363,196 @@
     },
     "report": "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md",
     "last_failure": {
-      "kind": "external",
-      "message": "the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
-      "retryable": true
+      "kind": "review",
+      "message": "The real-terminal gate itself is genuine and meets the specification: `environment.yaml` adds `run_client_terminal_e2e.py` as a fifth end-to-end command, the driver installs the client from the sibling `code` repository into its own venv, launches it inside a real xterm on a private Xvfb display, delivers keystrokes, pointer drags and releases, wheel turns, resizes and interrupts as real X events, reads back what the terminal shows through the terminal's own selection and clipboard, and supplies only the external model service's answers via the engine's file bridge; every required scenario step is reported with expected-versus-observed evidence, an unexercised step is a failure, and the pre-existing checks are extended rather than weakened (no test removals detected, only an added assertion in `tests/test_e2e.py`). The verdict is nevertheless a fail on repository rules: the attributed change commits nine throwaway debugging scripts under `tmp/` (hard-coded `:97` displays, xterm action probing, one-off install probes) that nothing imports and that the rules require to be reverted or escalated rather than committed (D-097/D-105), and it also adds an unrequested client-facing capability to the engine — `client_cli.say` now flips `agent.change_proposals`, emits proposal events on `--json` and blocks reading accept/reject decisions from stdin (`_decision`, `settle_changes`) — which the new terminal gate does not need and which the spec permits only when strictly required and justified in the report; no such justification was recorded.",
+      "retryable": false
     },
     "attempts": 0,
-    "rework_count": 0,
+    "rework_count": 1,
     "manual_retries": 1,
-    "failure": {}
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "fail",
+      "summary": "The real-terminal gate itself is genuine and meets the specification: `environment.yaml` adds `run_client_terminal_e2e.py` as a fifth end-to-end command, the driver installs the client from the sibling `code` repository into its own venv, launches it inside a real xterm on a private Xvfb display, delivers keystrokes, pointer drags and releases, wheel turns, resizes and interrupts as real X events, reads back what the terminal shows through the terminal's own selection and clipboard, and supplies only the external model service's answers via the engine's file bridge; every required scenario step is reported with expected-versus-observed evidence, an unexercised step is a failure, and the pre-existing checks are extended rather than weakened (no test removals detected, only an added assertion in `tests/test_e2e.py`). The verdict is nevertheless a fail on repository rules: the attributed change commits nine throwaway debugging scripts under `tmp/` (hard-coded `:97` displays, xterm action probing, one-off install probes) that nothing imports and that the rules require to be reverted or escalated rather than committed (D-097/D-105), and it also adds an unrequested client-facing capability to the engine — `client_cli.say` now flips `agent.change_proposals`, emits proposal events on `--json` and blocks reading accept/reject decisions from stdin (`_decision`, `settle_changes`) — which the new terminal gate does not need and which the spec permits only when strictly required and justified in the report; no such justification was recorded.",
+      "requirements": [
+        {
+          "requirement": "AC-1 [Real terminal run harness] A run of the project's end-to-end verification executes the client scenario and reports a verdict for it.",
+          "verdict": "pass",
+          "note": "`environment.yaml` declares `env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py` as the fifth e2e command, and `tests/test_e2e.py` asserts that command is present and completes green."
+        },
+        {
+          "requirement": "AC-2 [Real terminal run harness] Repeating the run on an unchanged client yields the same verdict without human attendance.",
+          "verdict": "pass",
+          "note": "Six environment e2e acceptance runs all exited 0 with no human input; the driver builds its own private home, project and display, and prints each step verdict as it is judged."
+        },
+        {
+          "requirement": "AC-3 [Real client and real terminal events] Review of the reported evidence confirms the launched client is an installed, versioned copy, with its identity and version shown.",
+          "verdict": "pass",
+          "note": "`install_client` creates a venv and pip-installs the `code` repository into it; the launcher under that venv runs `--version`, and that identity/version is part of the reported evidence."
+        },
+        {
+          "requirement": "AC-4 [Real client and real terminal events] Review confirms that every interaction in the scenario is produced as a real terminal event, with no scripted input source, captured screen or other stand-in for terminal handling.",
+          "verdict": "pass",
+          "note": "`terminal_driver` sends keys, pointer motion/press/release, wheel and resize through python-xlib/XTEST to a real xterm on Xvfb, and reads the screen and clipboard back through the terminal's own selection; only the external model replies are supplied, through the engine's file bridge."
+        },
+        {
+          "requirement": "AC-5 [Scenario coverage] The reported run names every required scenario step — typing, command, scrolling, selection and copy, diff with confirmation, markdown and code, answer longer than the window, multi-line input, continued conversation, idle, resize, interrupt — and gives each its own verdict.",
+          "verdict": "pass",
+          "note": "`run_client_terminal_e2e.py` drives each of these as a separately named step and `gate_report.add` prints and records an individual PASS/FAIL for each."
+        },
+        {
+          "requirement": "AC-6 [Scenario coverage] The report shows, for each step, the expected outcome and the observed outcome it was compared with, including the observed clipboard content for the copy step.",
+          "verdict": "pass",
+          "note": "Each step's detail carries the expected and observed screen or clipboard text, and `gate_report.add` prints the judged evidence; the copy step reads back the clipboard the terminal filled and compares it with the selected text."
+        },
+        {
+          "requirement": "AC-7 [Regression detection and evidence] Review confirms that each reported defect — repeated status on scrolling or selection, lost selection, delayed typing — has an explicit assertion that fails, not a warning, a note or a silent pass.",
+          "verdict": "pass",
+          "note": "The driver counts the state line and requires exactly one occurrence across typing, idling, scrolling, selection and resize; it requires the selection to survive pointer motion and release and the clipboard to equal it; and it asserts a typing bound (`TYPING_BOUND = 0.30`) well under the reported half second."
+        },
+        {
+          "requirement": "AC-8 [Regression detection and evidence] A step that cannot be exercised appears as a failure in the report, and no step is reported as passed without observed evidence.",
+          "verdict": "pass",
+          "note": "A missing capability raises `GateError` and a step that cannot be driven records a failing verdict; every step passes only after its observed screen or clipboard text is compared, and the driver states that nothing is skipped."
+        },
+        {
+          "requirement": "AC-9 [Verification integrity] The scenario passes on the client delivered by this release and the report evidences every required behaviour on that client.",
+          "verdict": "pass",
+          "note": "All six environment e2e acceptance runs exited 0 and `tests/test_e2e.py` requires the green marker `client terminal e2e is green`; the run installs and drives the client from the sibling `code` repository as shipped."
+        },
+        {
+          "requirement": "AC-10 [Verification integrity] Review confirms that no pre-existing check was removed, skipped, weakened or bypassed, and that a failing scenario makes the verification fail.",
+          "verdict": "pass",
+          "note": "No test removals were detected; the four earlier e2e commands remain declared, and `tests/test_e2e.py` was extended with the new command and its green-marker assertion. A red scenario makes the command exit non-zero, which the verification gate treats as a failure."
+        }
+      ],
+      "blocking": [
+        "Committed temporary/debug probe scripts that belong to no part of the gate and that the repository rules require to be reverted or escalated, never committed (D-097/D-105): tmp/probe_actions.py, tmp/probe_client.py, tmp/probe_full.py, tmp/probe_install.py, tmp/probe_print.py, tmp/probe_say.py, tmp/probe_say2.py, tmp/probe_select.py, tmp/probe_x11.py. They are throwaway debugging utilities (hard-coded DISPLAY ':97', xterm action probing, one-off install probes), are matched by the committed `.gitignore` rule `/tmp/`, and are imported by no part of the delivered gate.",
+        "Unrequested change to how the engine answers, in src/forgel/client_cli.py: `say` now sets `agent.change_proposals = True`, and for `--json` diverts into new `_proposal_event`, `_decision` and `settle_changes` code that emits proposal events and reads accept/reject decisions from stdin. The new terminal gate does not need it, the spec allows engine change only where strictly required and demands it be justified in the report, and no justification was recorded."
+      ],
+      "report": "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.review.md"
+    },
+    "feedback": [
+      "Committed temporary/debug probe scripts that belong to no part of the gate and that the repository rules require to be reverted or escalated, never committed (D-097/D-105): tmp/probe_actions.py, tmp/probe_client.py, tmp/probe_full.py, tmp/probe_install.py, tmp/probe_print.py, tmp/probe_say.py, tmp/probe_say2.py, tmp/probe_select.py, tmp/probe_x11.py. They are throwaway debugging utilities (hard-coded DISPLAY ':97', xterm action probing, one-off install probes), are matched by the committed `.gitignore` rule `/tmp/`, and are imported by no part of the delivered gate.",
+      "Unrequested change to how the engine answers, in src/forgel/client_cli.py: `say` now sets `agent.change_proposals = True`, and for `--json` diverts into new `_proposal_event`, `_decision` and `settle_changes` code that emits proposal events and reads accept/reject decisions from stdin. The new terminal gate does not need it, the spec allows engine change only where strictly required and demands it be justified in the report, and no justification was recorded."
+    ]
   }
 }

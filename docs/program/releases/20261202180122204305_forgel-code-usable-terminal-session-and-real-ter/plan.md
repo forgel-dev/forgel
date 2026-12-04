@@ -25,10 +25,10 @@ The owner reports that the released Forgel Code client cannot be used in practic
 - `20261203111750_render-markdown-code-and-long-answers-co` — Render markdown, code and long answers correctly in the terminal (code, cancelled)
 - `20261203111750_stop-re-printing-the-status-message-on-s` — Stop re-printing the status message on scroll, selection and idle time (code, cancelled)
 - `20261203111750_verify-the-client-in-a-real-terminal-end` — Verify the client in a real terminal end to end (main, cancelled)
-- `20261203120319_confine-in-place-redrawing-to-the-line-b` — Confine in-place redrawing to the line being edited (code, pending)
+- `20261203120319_confine-in-place-redrawing-to-the-line-b` — Confine in-place redrawing to the line being edited (code, done)
 - `20261203120319_draw-answers-as-the-constructs-they-are-` — Draw answers as the constructs they are written with (code, done)
 - `20261203120319_echo-typed-characters-immediately` — Echo typed characters immediately (code, done)
-- `20261203120319_gate-the-client-on-a-real-terminal-end-t` — Gate the client on a real-terminal end-to-end run (main, failed)
+- `20261203120319_gate-the-client-on-a-real-terminal-end-t` — Gate the client on a real-terminal end-to-end run (main, pending)
 - `20261203120319_write-nothing-while-the-owner-is-not-typ` — Write nothing while the owner is not typing (code, done)
 
 ## Audit
