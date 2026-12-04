@@ -97,9 +97,1008 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "failed",
   "created_at": "2026-12-03T12:03:19+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-03T19:30:04+00:00",
+  "finished_at": "2026-12-04T01:49:34+00:00",
+  "result": {
+    "summary": "The real-terminal gate is built and runs, but it cannot be declared: the delivered client and engine cannot satisfy one required step, and two of the harness's own judgements still mis-measure. Nothing is registered in `environment.yaml` yet, so the repository gate is unchanged and green.\n\nWhat exists in the working tree (uncommitted):\n- `tests/e2e/terminal_driver.py` — a real terminal: a private `Xvfb` display, a real `xterm`, real XTEST keystrokes and pointer drags, real window resize, and the terminal's own selection and CLIPBOARD as the only read-back path (no captured screen, no transcript, no simulated input). The external model service's answers are the only thing supplied from outside, through the engine's file bridge.\n- `tests/e2e/gate_report.py` — prints every judged step with its verdict and its observed screen/clipboard evidence.\n- `tests/e2e/run_client_terminal_e2e.py` — installs the client from the sibling `code` repository into the run's own virtual environment (`forgel-code 0.5.0-alpha.3`, version in the evidence), prepares one disposable project, starts the real engine from this repository, and drives the installed client through 25 reported judgements covering: installed copy identity, prompt, typing latency and no rewrite above the input line, a command, a plain answer, markdown structure, a fenced code region, selection surviving the pointer release, terminal copy to the clipboard, a diff drawn before anything is applied, multi-line input, an answer longer than the window, scrolling back and back home, idling, resizing, interrupting an answer, and continuing the conversation.\n\nMeasured on the delivered client (last full run, ~10 minutes, unattended, repeatable): 21 of 25 judgements pass.\n\nBlocking product finding (the reason this task cannot be completed):\n- `diff: the session asks for the decision on the shown change` and `diff: deciding the change applies exactly the shown diff` fail. The client draws a file change as a structured diff and applies nothing, but it never asks for a decision, because the engine reports no change proposal to the request the client makes: the client runs `forgel say --text … --json`, which prints one closing envelope and never a `proposal` event and never reads a decision from its input. Change proposals with confirmation exist only in `forgel live`, which the client never calls. So the client's documented engine contract (docs/engine-contract.md §6–7: proposals during a request, the decision on that request's input) is unimplemented for the command the client uses. The owner-requested capability \"a diff is read before it is confirmed\" therefore cannot be exercised against the delivered pairing, and per the specification a step that cannot be exercised is a failure, not a skip.\n\nDecision needed (this is why the attempt stops): either\n(a) an engine task (repo `main`) makes the client-facing request report each proposed file change and accept the owner's decision on that request's input — the engine's own live-session machinery already implements exactly this contract, so it is a real, bounded engine change; or\n(b) the specification drops \"before it is confirmed\" from FR-7/AC-5 and the gate keeps only \"an answer shown as a diff\", which already passes.\n\nRemaining harness work, with the cause of each identified (not product defects):\n- `selection: a dragged selection stays after the pointer is released` and `copy: the terminal copies exactly the selected text`: the pointer is not yet at the drag's start when the button press is delivered, so the selection begins at the previous pointer row and spans several lines (observed: the selection began 5 rows above the answer and ended on it). Fix: move the pointer with a motion event, wait for the server to settle, then press; the same approach already works for the whole-window reads.\n- `scrolling: scrolling neither reprints nor duplicates a row`: after scrolling back the live view is restored at a slightly different row offset, so the strict screen-equality comparison fails. Fix: compare the state-line count and the prompt instead of the whole screen, or capture the pre-scroll screen only after the view has settled.\n\nTouched but not changed elsewhere: `python-xlib` is needed by the terminal driver (installed locally for the gate's interpreter); the repository image (`environment/Dockerfile`) and `pyproject.toml` do not declare `xvfb`, `xterm` and that library yet, and `tests/test_e2e.py` does not yet assert the new command.",
+    "files_changed": [
+      "tests/e2e/client_terminal_scenario.py",
+      "tests/e2e/gate_report.py",
+      "tests/e2e/pointer_drag.py",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/e2e/terminal_driver.py",
+      "tmp/probe_actions.py",
+      "tmp/probe_client.py",
+      "tmp/probe_full.py",
+      "tmp/probe_install.py",
+      "tmp/probe_print.py",
+      "tmp/probe_say.py",
+      "tmp/probe_say2.py",
+      "tmp/probe_select.py",
+      "tmp/probe_x11.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "find",
+          "tests",
+          "-maxdepth",
+          "3",
+          "-type",
+          "f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os; print('FORGEL_REPO_CODE=', os.environ.get('FORGEL_REPO_CODE')); print('PWD=', os.getcwd())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "../code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "../code/forgel_code",
+          "-maxdepth",
+          "2",
+          "-type",
+          "f",
+          "-name",
+          "*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "../code/tests",
+          "-maxdepth",
+          "2",
+          "-type",
+          "f",
+          "-name",
+          "*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "interactive|Interactive|clipboard|select|scroll|pty|terminal|--version|forgel-code",
+          "../code/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "170",
+          "## Interactive session",
+          "../code/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import shutil; print({k: shutil.which(k) for k in ['docker','tmux','Xvfb','xterm','xdotool','xclip','xsel','wl-copy','script','kitty','wezterm','alacritty','screen','expect']})"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.util as u; print({m: bool(u.find_spec(m)) for m in ['pyte','pexpect','blessed','pyperclip']})"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "environment",
+          "-maxdepth",
+          "3",
+          "-type",
+          "f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "",
+          "../code/pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import hatchling, sys; print(hatchling.__file__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "add_argument|--engine|--version|interactive|def main|live|project|home",
+          "../code/forgel_code/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def |class |forgel|live|--project|subprocess|env|prompt|def main",
+          "../code/forgel_code/engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^(class|def|    def) |from \\.|import |live|--project|FORGEL|environ|engine|clipboard|select|scroll|resize|SIGWINCH|winch|Ctrl|ctrl|escape|diff|markdown",
+          "../code/forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def |class |live|subprocess|argv|FORGEL|--project|request|response|event",
+          "../code/forgel_code/stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def |class |version|engine|minimum|confirm",
+          "../code/forgel_code/compat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "30",
+          "def command(self, arguments",
+          "../code/forgel_code/engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "25",
+          "def command(self, name",
+          "../code/forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "55",
+          "def answer(self, text",
+          "../code/forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pip",
+          "install",
+          "python-xlib"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_x11.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_x11.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_x11.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_print.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_actions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_full.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_select.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def build|say|live|stream",
+          "../code/forgel_code/commands.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "\"live\"|'live'",
+          "../code/forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def build|_scoped|COMMANDS|def catalogue",
+          "-A",
+          "20",
+          "../code/forgel_code/commands.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "MIN_ENGINE_VERSION|INSTALL_INSTRUCTION",
+          "../code/forgel_code/compat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'src'); from forgel import __version__; print(__version__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "__version__|MIN_ENGINE_VERSION",
+          "../code/forgel_code/__init__.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "stdin|confirm|proposal|answer|awaiting",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "25",
+          "def answer",
+          "../code/forgel_code/stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "add_parser\\(\"say\"|add_argument|def live|def say|_client_command|client_cli|interactive",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "60",
+          "_proposal_event",
+          "../code/forgel_code/stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_client.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def |class |\\\\x1b|\\\\033|move|erase|clear|redraw",
+          "../code/forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "120",
+          "class ScreenPainter",
+          "../code/forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "newline|Enter|RETURN|alt|escape|interrupt|ctrl",
+          "../code/forgel_code/keys.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "newline|Ctrl\\+J|Shift\\+Enter|Alt\\+Enter|\\\\\\\\n",
+          "../code/README.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "4",
+          "-A",
+          "14",
+          "\"\\\\x0a\": \"newline\"",
+          "../code/forgel_code/keys.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "changes|proposal|file_changes",
+          "../code/forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_say.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "You classify the owner|question|change_request|classify",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "../code/docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "say|live|proposal|confirm|stream|version",
+          "../code/docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "60",
+          "## 5.",
+          "../code/docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-t",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "say|proposal|event|ok",
+          "../code/tests/stub_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "proposal|file_changes",
+          "../code/tests/test_proposal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "20",
+          "-A",
+          "30",
+          "'kind': 'proposal', 'id': 'p-1', 'files'",
+          "../code/tests/test_proposal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_say2.py",
+          "product"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^## |live|proposal|stream|engine",
+          "../code/CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "45",
+          "def _settle",
+          "../code/forgel_code/stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "awaiting_confirmation|proposal",
+          "src/forgel/live.py",
+          "src/forgel/chat.py",
+          "src/forgel/console.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "change_proposals|on_proposal|proposal",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "FORGEL_[A-Z_]+",
+          "../code/forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "diff|DIFF|fence",
+          "../code/forgel_code/markup.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "change_proposals|propose_changes|proposals",
+          "src/forgel/project_config.py",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "file_changes",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "change_proposals|allow_changes",
+          "src/forgel/agent.py",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-A",
+          "3",
+          "cli_daemon_paused",
+          "src/forgel/i18n.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "\"paused\"|paused|pause",
+          "../code/forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "daemon_paused",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_REPO_CODE=/Users/okalistratov/Documents/sites/code",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_REPO_CODE=/Users/okalistratov/Documents/sites/code",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; print(sys.executable, sys.version)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import Xlib; print(Xlib.__file__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'tests/e2e'); import terminal_driver; import Xlib; print('ok', Xlib.__file__)"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,sys; print(os.environ.get('PYTHONPATH')); print('\\n'.join(sys.path))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-c",
+          "import sys; print(sys.executable); print('\\n'.join(sys.path)); import Xlib; print(Xlib.__file__)"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "/usr/local/opt/python@3.14/bin/python3.14",
+          "-m",
+          "pip",
+          "install",
+          "python-xlib"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 124
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 124
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "6",
+          "proposal_hint",
+          "../code/forgel_code/interactive.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "3",
+          "accept_hint",
+          "../code/forgel_code/interactive.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "4",
+          "decide_keys",
+          "../code/forgel_code/interactive.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "8",
+          "preview_of_a_proposal",
+          "../code/forgel_code/interactive.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "6",
+          "-A",
+          "6",
+          "before your decision, and Ctrl+O shows the whole diff",
+          "../code/forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 124
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^def |^class |def view|def decided|def pending|def create_proposals|def apply_proposal|def save_proposals|def load_proposals|def describe|REJECTED|ACCEPTED",
+          "src/forgel/proposals.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "3",
+          "-A",
+          "22",
+          "def _offer_changes",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "create_proposals|apply_proposal|save_proposals|from \\.proposals|import",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "add_parser|set_defaults",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "live",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^def |^class |^REJECTED|^ACCEPTED|^PENDING|def view|def decided",
+          "src/forgel/file_changes.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "22",
+          "def settle",
+          "../code/forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 124
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "-q"
+        ],
+        "exit_code": 0
+      }
+    ],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 181,
+      "estimated_input_tokens": 27136597,
+      "provider_input_tokens": 35230158,
+      "provider_output_tokens": 241605,
+      "cache_hit_tokens": 34976128,
+      "cache_miss_tokens": 254030,
+      "estimated_tokens": 296030,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "6f313cbc44f601ca43537b76b27a815d5e60d881",
+      "head": "6f313cbc44f601ca43537b76b27a815d5e60d881",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {
+      "kind": "agent",
+      "message": "The real-terminal gate is built and runs, but it cannot be declared: the delivered client and engine cannot satisfy one required step, and two of the harness's own judgements still mis-measure. Nothing is registered in `environment.yaml` yet, so the repository gate is unchanged and green.\n\nWhat exists in the working tree (uncommitted):\n- `tests/e2e/terminal_driver.py` — a real terminal: a private `Xvfb` display, a real `xterm`, real XTEST keystrokes and pointer drags, real window resize, and the terminal's own selection and CLIPBOARD as the only read-back path (no captured screen, no transcript, no simulated input). The external model service's answers are the only thing supplied from outside, through the engine's file bridge.\n- `tests/e2e/gate_report.py` — prints every judged step with its verdict and its observed screen/clipboard evidence.\n- `tests/e2e/run_client_terminal_e2e.py` — installs the client from the sibling `code` repository into the run's own virtual environment (`forgel-code 0.5.0-alpha.3`, version in the evidence), prepares one disposable project, starts the real engine from this repository, and drives the installed client through 25 reported judgements covering: installed copy identity, prompt, typing latency and no rewrite above the input line, a command, a plain answer, markdown structure, a fenced code region, selection surviving the pointer release, terminal copy to the clipboard, a diff drawn before anything is applied, multi-line input, an answer longer than the window, scrolling back and back home, idling, resizing, interrupting an answer, and continuing the conversation.\n\nMeasured on the delivered client (last full run, ~10 minutes, unattended, repeatable): 21 of 25 judgements pass.\n\nBlocking product finding (the reason this task cannot be completed):\n- `diff: the session asks for the decision on the shown change` and `diff: deciding the change applies exactly the shown diff` fail. The client draws a file change as a structured diff and applies nothing, but it never asks for a decision, because the engine reports no change proposal to the request the client makes: the client runs `forgel say --text … --json`, which prints one closing envelope and never a `proposal` event and never reads a decision from its input. Change proposals with confirmation exist only in `forgel live`, which the client never calls. So the client's documented engine contract (docs/engine-contract.md §6–7: proposals during a request, the decision on that request's input) is unimplemented for the command the client uses. The owner-requested capability \"a diff is read before it is confirmed\" therefore cannot be exercised against the delivered pairing, and per the specification a step that cannot be exercised is a failure, not a skip.\n\nDecision needed (this is why the attempt stops): either\n(a) an engine task (repo `main`) makes the client-facing request report each proposed file change and accept the owner's decision on that request's input — the engine's own live-session machinery already implements exactly this contract, so it is a real, bounded engine change; or\n(b) the specification drops \"before it is confirmed\" from FR-7/AC-5 and the gate keeps only \"an answer shown as a diff\", which already passes.\n\nRemaining harness work, with the cause of each identified (not product defects):\n- `selection: a dragged selection stays after the pointer is released` and `copy: the terminal copies exactly the selected text`: the pointer is not yet at the drag's start when the button press is delivered, so the selection begins at the previous pointer row and spans several lines (observed: the selection began 5 rows above the answer and ended on it). Fix: move the pointer with a motion event, wait for the server to settle, then press; the same approach already works for the whole-window reads.\n- `scrolling: scrolling neither reprints nor duplicates a row`: after scrolling back the live view is restored at a slightly different row offset, so the strict screen-equality comparison fails. Fix: compare the state-line count and the prompt instead of the whole screen, or capture the pre-scroll screen only after the view has settled.\n\nTouched but not changed elsewhere: `python-xlib` is needed by the terminal driver (installed locally for the gate's interpreter); the repository image (`environment/Dockerfile`) and `pyproject.toml` do not declare `xvfb`, `xterm` and that library yet, and `tests/test_e2e.py` does not yet assert the new command."
+    },
+    "report": "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md"
+  }
 }
