@@ -554,12 +554,13 @@ def _release_replan(
                 "superseded_by": "release_replan",
             },
         )
+    request_path = ""
     try:
         from .agent import ProjectAgent
 
-        ProjectAgent(settings, ledger, client).refresh_request(
-            layout, dict(project), "local", log
-        )
+        request_path = ProjectAgent(
+            settings, ledger, client
+        ).refresh_request(layout, dict(project), "local", log)
     except Exception as exc:  # noqa: BLE001 - the refresh is best effort
         log(f"[release] request refresh failed: {exc}")
     goal = str(release.get("request") or release.get("title") or "")
@@ -630,6 +631,21 @@ def _release_replan(
             release["detail"] = reply
         save_release(layout, release)
         return reply
+    if request_path:
+        # The refreshed request is the input to this plan: link the two so
+        # the owner can refer to the request later and find its plan.
+        try:
+            from .agent import mark_request
+
+            mark_request(
+                layout, request_path, "Planned", plan=planned.plan_id
+            )
+            log(
+                f"[release] request {request_path} linked to "
+                f"plan {planned.plan_id}"
+            )
+        except Exception as exc:  # noqa: BLE001 - the link is best effort
+            log(f"[release] request link failed: {exc}")
     new_tasks = [dict(item) for item in planned.tasks]
     new_ids: list[str] = []
     for item in new_tasks:

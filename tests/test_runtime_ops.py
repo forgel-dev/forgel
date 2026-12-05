@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from forgel import specs
+from forgel.agent import append_history
 from forgel.artifacts import write_text
 from forgel.config import Settings
 from forgel.layout import ProjectLayout
@@ -152,6 +153,65 @@ class RuntimeOpsTest(unittest.TestCase):
         )
         self.assertEqual(refreshed["status"], "planned")
         self.assertEqual(refreshed["plan_id"], "plan-2")
+
+    def test_the_refreshed_request_is_linked_to_the_new_plan(self) -> None:
+        task = self._task(status="running")
+        release_id = self._release(status="running")
+        update_task(
+            self.layout, str(task["id"]), release_id=release_id
+        )
+        release = load_release(self.layout, release_id)
+        assert release is not None
+        release["tasks"] = [str(task["id"])]
+        release["request"] = "Build the feature"
+        release["release_class"] = "minor"
+        save_release(self.layout, release)
+        append_history(
+            self.layout, "user", "Change the feature", "@tester"
+        )
+        new_task = create_task(
+            self.layout, "New work", ["N"], ["N"], repo_id="main"
+        )
+        plan = SimpleNamespace(
+            plan_id="plan-2",
+            tasks=[
+                {
+                    "task_id": str(new_task["id"]),
+                    "repo_id": "main",
+                }
+            ],
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "title": "Refreshed request",
+                        "summary": "The refreshed request.",
+                        "requirements": ["Do it"],
+                        "acceptance": ["It works"],
+                    }
+                )
+            ]
+        )
+        with patch(
+            "forgel.planner.plan_project", return_value=plan
+        ):
+            run_operation(
+                self.settings,
+                self.ledger,
+                self.project,
+                "release_replan",
+                {"release_id": release_id},
+                client,
+                log=lambda _m: None,
+            )
+        requests = sorted(
+            self.layout.artifact("docs/program/requests").glob("*.md")
+        )
+        self.assertEqual(len(requests), 1)
+        text = requests[0].read_text(encoding="utf-8")
+        self.assertIn("| Status | Planned |", text)
+        self.assertIn("`plan-2`", text)
 
     def test_a_blocked_replan_keeps_the_planned_release_record(
         self,
