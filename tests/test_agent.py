@@ -13,9 +13,12 @@ from forgel.agent import (
     UNFORMATTED_REPLY,
     append_history,
     build_context,
+    continue_request,
     conversation_path,
     load_history,
     load_session_state,
+    mark_request,
+    open_requests,
     parse_answer,
 )
 from forgel.artifacts import write_text
@@ -235,6 +238,98 @@ class AgentTest(unittest.TestCase):
         self.assertIn("`20260101000000_widget`", context)
         self.assertIn("blocked", context)
         self.assertIn("the audit could not run", context)
+
+    def test_a_plan_with_a_request_reference_continues_it(self) -> None:
+        project = self._project("Requests", "A brief.")
+        layout = ProjectLayout.detect(project["workspace"])
+        relative = (
+            "docs/program/requests/20260101000000_add-widget.md"
+        )
+        write_text(
+            layout.artifact(relative),
+            "\n".join(
+                [
+                    "# Feature: Add the widget",
+                    "",
+                    "| Field | Value |",
+                    "|---|---|",
+                    "| Feature | Add the widget |",
+                    "| Status | New |",
+                    "| Plan | — |",
+                    "",
+                    "## Overview",
+                    "The owner wants a widget.",
+                ]
+            )
+            + "\n",
+        )
+        answer = {
+            "kind": "action",
+            "reply": "Планирую виджет.",
+            "action": "plan",
+            "action_args": {
+                "goal": "Add the widget",
+                "title": "Add the widget",
+                "summary": "The owner wants a widget.",
+                "request": relative,
+            },
+        }
+        client = ScriptedModelClient(
+            [json.dumps(answer)], classification="product_request"
+        )
+        result = ProjectAgent(
+            self.settings, self.ledger, client
+        ).handle(project, "посмотри мой предыдущий запрос", "@tester")
+        self.assertEqual(result.action, "plan")
+        self.assertEqual(result.request, relative)
+        self.assertEqual(
+            len(list(layout.artifact("docs/program/requests").glob("*.md"))),
+            1,
+        )
+        text = layout.artifact(relative).read_text(encoding="utf-8")
+        self.assertIn("| Status | Planning |", text)
+
+    def test_an_open_request_is_listed_and_continued(self) -> None:
+        project = self._project("Requests", "A brief.")
+        layout = ProjectLayout.detect(project["workspace"])
+        relative = (
+            "docs/program/requests/20260101000000_add-widget.md"
+        )
+        write_text(
+            layout.artifact(relative),
+            "\n".join(
+                [
+                    "# Feature: Add the widget",
+                    "",
+                    "| Field | Value |",
+                    "|---|---|",
+                    "| Feature | Add the widget |",
+                    "| Status | New |",
+                    "| Plan | — |",
+                    "",
+                    "## Overview",
+                    "The owner wants a widget.",
+                    "",
+                    "## Roadmap",
+                    "- Add the widget",
+                ]
+            )
+            + "\n",
+        )
+
+        context = build_context(layout, project, self.ledger)
+        self.assertIn(relative, context)
+        self.assertIn("The owner wants a widget.", context)
+
+        self.assertEqual(continue_request(layout, relative), relative)
+        text = layout.artifact(relative).read_text(encoding="utf-8")
+        self.assertIn("| Status | Planning |", text)
+
+        mark_request(layout, relative, "Planned", "plan-1")
+        text = layout.artifact(relative).read_text(encoding="utf-8")
+        self.assertIn("| Status | Planned |", text)
+        self.assertIn("`plan-1`", text)
+        self.assertEqual(open_requests(layout), [])
 
     def test_a_user_visible_report_keeps_its_producer(self) -> None:
         project = self._project("Reports", "A brief.")

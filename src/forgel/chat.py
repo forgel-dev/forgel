@@ -31,7 +31,13 @@ from .adopt import (
     publish_repository,
     set_dependencies,
 )
-from .agent import ProjectAgent, RequestInterrupted, append_history, build_context
+from .agent import (
+    ProjectAgent,
+    RequestInterrupted,
+    append_history,
+    build_context,
+    mark_request,
+)
 from .approvals import ApprovalError, is_approved, latest_approval, record_approval
 from .artifacts import read_json
 from .config import Settings
@@ -1547,6 +1553,7 @@ class CommandRouter:
         user_experience: str = "",
         roadmap: list[str] | None = None,
         max_tasks: int | None = None,
+        request_path: str = "",
     ) -> Reply:
         project = self._selected(chat_id)
         if isinstance(project, Reply):
@@ -1604,6 +1611,7 @@ class CommandRouter:
             return Reply("\n".join(lines))
         if not goal:
             return self._error(chat_id, "chat_plan_usage")
+        layout = ProjectLayout.detect(project["workspace"])
         try:
             result = plan_project(
                 self.settings,
@@ -1623,7 +1631,14 @@ class CommandRouter:
                 ),
             )
         except PlanningError as exc:
+            if request_path:
+                mark_request(layout, request_path, "New")
             return self._error(chat_id, "chat_error", error=exc)
+        if request_path:
+            # The document the owner asked to continue now names its plan.
+            mark_request(
+                layout, request_path, "Planned", plan=result.plan_id
+            )
         lines = [
             self._text(
                 chat_id,
@@ -1955,6 +1970,7 @@ class CommandRouter:
                     ).strip(),
                     roadmap=roadmap,
                     max_tasks=max_tasks,
+                    request_path=str(args.get("request") or ""),
                 )
             )
         if action == "status":

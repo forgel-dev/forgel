@@ -266,6 +266,13 @@ return a product request as an answer, and never queue a task of your own.
 A product request with several deliverables is one plan with a roadmap, not
 several plan actions.
 
+When the owner refers to an earlier request — for example "look at my
+previous request", "continue that request" or "plan it" — use an open request
+from the context. Return the plan action with the goal and the other fields
+taken from that request and set "request" to its document path; the runtime
+continues that document instead of recording a duplicate. Never ask the owner
+to repeat a request that is already listed.
+
 A user request may contain several executable steps. Return every step that
 can be executed now as kind="actions", in order. Do not defer an executable
 step to a later user message. Stop only when a required argument is missing,
@@ -279,7 +286,8 @@ the action cannot run without it):
 - plan {goal, product_intent?, user_experience?, roadmap?, release_class?,
   max_tasks?, title?, summary?, requirements?, acceptance?, constraints?,
   user_decisions?, goals?, non_goals?, user_stories?, tests?, risks?,
-  open_questions?, assumptions?, research?}: turn a product or code request
+  open_questions?, assumptions?, research?, request?}: turn a product or code
+  request
   into an ordered backlog and one release. The planner decides the task count:
   one task for an atomic change, several for a milestone. Pass the product
   intent, the experience, the roadmap and the request fields exactly as the
@@ -886,6 +894,27 @@ def build_context(
     else:
         parts.append("Current work: no tasks planned yet.")
 
+    requests = open_requests(layout)
+    if requests:
+        blocks: list[str] = []
+        for item in requests:
+            body = [
+                f"Title: {item['title']}",
+                f"Status: {item['status']}",
+                "Overview:",
+                _cap(item["overview"], 1_500),
+            ]
+            if item["roadmap"]:
+                body.extend(["Roadmap:", _cap(item["roadmap"], 1_200)])
+            blocks.append(
+                f"--- {item['path']} ---\n" + "\n".join(body)
+            )
+        parts.append(
+            "Open requests (recorded, not yet planned; continue one by its "
+            "path instead of asking the owner to repeat it):\n"
+            + "\n\n".join(blocks)
+        )
+
     releases = [
         release
         for release in list_releases(layout)
@@ -972,6 +1001,132 @@ def build_context(
 def _slug(title: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
     return slug[:60] or "request"
+
+
+REQUEST_DIR = "docs/program/requests"
+
+
+def _request_field(text: str, name: str) -> str:
+    match = re.search(
+        rf"^\|\s*{re.escape(name)}\s*\|\s*(.*?)\s*\|$", text, re.MULTILINE
+    )
+    return match.group(1).strip() if match else ""
+
+
+def _request_section(text: str, heading: str) -> str:
+    match = re.search(
+        rf"^## {re.escape(heading)}\s*$\n(.*?)(?=^## |\Z)",
+        text,
+        re.MULTILINE | re.DOTALL,
+    )
+    return match.group(1).strip() if match else ""
+
+
+def _request_path(layout: ProjectLayout, reference: str) -> Path | None:
+    """A recorded request document, or None when the reference is not one."""
+
+    relative = str(reference or "").strip().strip("`")
+    if not relative:
+        return None
+    directory = layout.artifact(REQUEST_DIR)
+    if relative.startswith("docs/program/"):
+        path = layout.artifact(relative)
+    else:
+        path = directory / Path(relative).name
+    try:
+        resolved = path.resolve()
+        resolved.relative_to(directory.resolve())
+    except (OSError, ValueError):
+        return None
+    return resolved if resolved.is_file() else None
+
+
+def open_requests(layout: ProjectLayout) -> list[dict[str, str]]:
+    """Request documents recorded but not yet planned, newest first."""
+
+    directory = layout.artifact(REQUEST_DIR)
+    if not directory.is_dir():
+        return []
+    items: list[dict[str, str]] = []
+    for path in sorted(directory.glob("*.md"), reverse=True):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        status = _request_field(text, "Status")
+        plan = _request_field(text, "Plan")
+        if status not in {"New", "Planning"} or plan not in {"", "—"}:
+            continue
+        items.append(
+            {
+                "path": f"{REQUEST_DIR}/{path.name}",
+                "title": _request_field(text, "Feature")
+                or _request_section(text, "Overview")[:120],
+                "status": status,
+                "overview": _request_section(text, "Overview"),
+                "roadmap": _request_section(text, "Roadmap"),
+            }
+        )
+        if len(items) >= 5:
+            break
+    return items
+
+
+def mark_request(
+    layout: ProjectLayout,
+    reference: str,
+    status: str,
+    plan: str = "",
+) -> None:
+    """Move a request document to another status, and optionally name its plan."""
+
+    path = _request_path(layout, reference)
+    if path is None:
+        return
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return
+    text = re.sub(
+        r"^\| Status \|.*$",
+        f"| Status | {status} |",
+        text,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    if plan:
+        text = re.sub(
+            r"^\| Plan \|.*$",
+            f"| Plan | `{plan}` |",
+            text,
+            count=1,
+            flags=re.MULTILINE,
+        )
+    write_text(path, text)
+
+
+def continue_request(
+    layout: ProjectLayout, reference: str
+) -> str | None:
+    """Mark an open request as being planned and return its path.
+
+    None means the reference is not an open request document; the caller then
+    records the owner's message as a new request instead.
+    """
+
+    path = _request_path(layout, reference)
+    if path is None:
+        return None
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    if _request_field(text, "Status") not in {"New", "Planning"}:
+        return None
+    if _request_field(text, "Plan") not in {"", "—"}:
+        return None
+    mark_request(layout, reference, "Planning")
+    return f"{REQUEST_DIR}/{path.name}"
 
 
 def _repo_map(
@@ -2329,10 +2484,17 @@ class ProjectAgent:
             # The request document is recorded before the plan runs, so the
             # planner's specification writers and the release requirements
             # gate read the same paraphrase the owner's message produced.
-            fields = _plan_request_fields(answer, plans[-1], text)
-            request = self._record_request(
-                layout, project, text, actor, fields
+            # A plan that names an open request continues that document
+            # instead of recording the same request a second time.
+            reference = str(plans[-1].get("request") or "").strip()
+            request = (
+                continue_request(layout, reference) if reference else None
             )
+            if request is None:
+                fields = _plan_request_fields(answer, plans[-1], text)
+                request = self._record_request(
+                    layout, project, text, actor, fields
+                )
 
         if self.on_step is None:
             append_history(
