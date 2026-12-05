@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import dependencies, language, model_adapters, specs, tasks
+from . import dependencies, model_adapters, specs, tasks
 from .adopt import AdoptError, add_repository, create_repository
 from .agent import build_context
 from .artifacts import write_text
@@ -286,7 +286,8 @@ Rules:
   its own real UI path and its own way of exercising the user behavior.
 - Follow the project and repository instructions in the context. Repository
   rules are more specific and take precedence on conflict. Write task titles,
-  summaries and notes in the artifact language they require.
+  summaries and notes in English, the project artifact language, regardless
+  of the language of the conversation.
 - When the request names a reference product, an unfamiliar domain or an
   external interface, establish the facts before planning: use what you
   already know, then web_search and web_fetch; record the sources and the
@@ -923,7 +924,7 @@ def plan_project(
         notes = notes + "\n\n## Integration deferred\n\n" + deferred
         log(f"[plan] {project['id']}: {deferred}")
     plan_id = _plan_id(goal)
-    task_language = language.detect(goal)
+    task_language = "en"
 
     if dry_run:
         preview: list[dict[str, Any]] = []

@@ -70,6 +70,15 @@ class EndToEndPromptTest(unittest.TestCase):
         )
 
 
+class LanguageRuleTest(unittest.TestCase):
+    def test_the_artifact_language_is_explicit_and_checked(self) -> None:
+        for prompt in (SPEC_SYSTEM_PROMPT, RELEASE_REVIEW_PROMPT):
+            self.assertIn("English", prompt)
+        self.assertIn("7. Language:", RELEASE_REVIEW_PROMPT)
+        self.assertIn("concrete language" + " defect", " ".join(RELEASE_REVIEW_PROMPT.split()))
+        self.assertIn("| language |", RELEASE_REVIEW_PROMPT)
+
+
 class ImplementationDetailTest(unittest.TestCase):
     def test_commands_files_and_runtime_steps_are_rejected(self) -> None:
         problems = implementation_problems(

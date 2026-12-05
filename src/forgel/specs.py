@@ -263,7 +263,7 @@ Rules:
   dependency scout investigates it.
 - Follow the project and repository instructions in the prompt. Repository
   rules are more specific and take precedence on conflict. Write the
-  specification in the artifact language they require.
+  specification in English, the project artifact language.
 - Return JSON only; no tool-call markup, XML or prose.
 """
 
@@ -278,8 +278,8 @@ style change, a simpler alternative, missing polish, or an opportunity to make
 an already valid plan better.
 
 Follow the project and repository instructions in the prompt. Repository rules
-are more specific and take precedence on conflict. Write findings in the
-artifact language they require.
+are more specific and take precedence on conflict. Write findings in English,
+the project artifact language.
 
 Check the set as a whole:
 1. Cross-task contradiction: requirements, acceptance criteria, constraints,
@@ -316,7 +316,12 @@ Check the set as a whole:
    tasks. A single task is only correct for an atomic request: one small
    feature, one fix, one cohesive change. A plan that puts a multi-part
    request into one task is a finding: the planner must decompose it.
-7. End-to-end verification: every product with a UI is verified through the
+7. Language: every task title, description, specification, decision,
+   assumption and user decision is in English (D-025), the project artifact
+   language. A document written in another language is a concrete language
+   defect for that task; name the language and quote the first affected text
+   so the writer can rewrite it.
+8. End-to-end verification: every product with a UI is verified through the
    real UI (a real browser, emulator, simulator or real device, the real
    desktop application with its full UI, or a real interactive console
    session). Real local services, databases, caches, brokers and integral
@@ -376,7 +381,7 @@ that relies on one is a coverage finding.
 Return exactly one JSON object:
 {"sufficient": true | false,
  "findings": [{"task": 0,
-               "kind": "contradiction | coverage | completeness | defect | open_question",
+               "kind": "contradiction | coverage | completeness | defect | language | open_question",
                "issue": "concrete conflicting statements or missing outcome"}],
  "coverage": [
    {"requirement": "owner requirement or capability",

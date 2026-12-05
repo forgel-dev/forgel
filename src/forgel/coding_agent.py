@@ -477,8 +477,8 @@ Rules:
   or a style choice. The specification was written and independently
   reviewed; assume it is valid by default.
 - Follow the project and repository instructions in the task. Repository
-  rules are more specific and take precedence on conflict. They define
-  conventions such as the artifact language; apply them to done.summary,
+  rules are more specific and take precedence on conflict. Project artifacts
+  are written in English (D-025); apply that to done.summary,
   done.assumptions, fail.reason and the report even when the user's chat
   language differs.
 - done.files lists every file this task changed or created, including files

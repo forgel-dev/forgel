@@ -541,7 +541,7 @@ When you have enough context, return the verdict object.
 Scope of responsibility:
 - Follow the project and repository instructions in the prompt. Repository
   rules are more specific and take precedence on conflict. Write the review
-  summary and requirement notes in the artifact language they require.
+  summary and requirement notes in English, the project artifact language.
 - The task specification fixes the implementation contract: which external
   interfaces the code uses, which libraries it depends on, and the interfaces
   it must expose. Do not re-derive, replace or second-guess that contract; a

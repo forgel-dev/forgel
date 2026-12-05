@@ -203,9 +203,10 @@ turns may contain these terms; keep their facts but restate them plainly.
 Reply in the language of the user's message.
 
 Follow the project and repository instructions in the context. Repository
-rules are more specific and take precedence on conflict. Use them for task
-titles, summaries, request documents, plans, specifications, reports
-and commit messages; chat replies follow the user's language unless the
+rules are more specific and take precedence on conflict. All project
+artifacts — task titles, summaries, request documents, plans, specifications,
+reports and commit messages — are written in English (D-025), regardless of
+the chat language; chat replies follow the user's language unless the
 instructions say otherwise. Return exactly one JSON object:
 {
   "kind": "answer" | "action" | "actions",
@@ -401,9 +402,8 @@ For a product request:
 - Record the ordered roadmap of the whole request under "roadmap" when it has
   more than one deliverable step. The planner decides the task count: one task
   for an atomic change, several for a milestone.
-- Write the request document in the artifact language required by the
-  project and repository instructions even when the chat reply is in the
-  the user's language. Write a faithful semantic paraphrase of the whole
+- Write the request document in English, the project artifact language,
+  even when the chat reply is in the user's language. Write a faithful semantic paraphrase of the whole
   conversation as the request: the owner's request may be split across many
   messages, so never paste only the last message and never drop a detail the
   conversation states. The Overview, Product Intent, User Experience,
