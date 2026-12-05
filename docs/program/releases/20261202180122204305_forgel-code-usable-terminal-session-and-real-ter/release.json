@@ -8,12 +8,12 @@
   "created_at": "2026-12-03T12:03:19+00:00",
   "status": "running",
   "tasks": [
+    "20261204170825_release-audit-a-user-who-opens-the-detai",
     "20261203120319_write-nothing-while-the-owner-is-not-typ",
     "20261203120319_confine-in-place-redrawing-to-the-line-b",
     "20261203120319_echo-typed-characters-immediately",
     "20261203120319_draw-answers-as-the-constructs-they-are-",
-    "20261203120319_gate-the-client-on-a-real-terminal-end-t",
-    "20261204170825_release-audit-a-user-who-opens-the-detai"
+    "20261203120319_gate-the-client-on-a-real-terminal-end-t"
   ],
   "repos": {
     "code": {
