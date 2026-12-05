@@ -39,6 +39,25 @@ SLOW_MESSAGE = "Write the long report again."
 LONG_MESSAGE = "Write the long report."
 AFTER_INTERRUPT = "Answer again after the interruption."
 CONTINUE_MESSAGE = "What did we cover so far?"
+ACTIVITY_MESSAGE = "Show the fixture notes as the actions you took."
+ACTIVITY_AGAIN = "Show the fixture notes once more."
+EDIT_MESSAGE = "Describe the whole fixture briefly."
+MULTI_COMPOSED = "Summarize\nin two lines\nfor the owner."
+MULTI_EDITED = (
+    "Summarize the fixture briefly\nin two lines still\nfor the owner!"
+)
+
+# The action the engine takes for the activity message, and what it reads. The
+# path is longer than one row of the ordinary view, so the whole target is only
+# on the terminal once the detailed view is opened.
+ACTIVITY_PATH = (
+    "app/fixture_notes/for_the_owner/written_for_the_activity_view/"
+    "and_kept_for_the_detail/notes_about_the_whole_target.md"
+)
+ACTIVITY_CONTENT = "The activity view shows the whole target of this read.\n"
+ACTIVITY_NAME = "read_file"
+# The client's own label before the whole target of an expanded action entry.
+ACTION_TARGET_LABEL = "target:"
 
 # What the model service answers, outside the stack.
 ANSWER = "The fixture is a single repository with two files."
@@ -87,6 +106,10 @@ LONG_ANSWER = (
 MULTI_LINE_ANSWER = "Two lines: the fixture has a readme and a module."
 AFTER_INTERRUPT_ANSWER = "The answer after the interruption."
 CONTINUE_ANSWER = "We described the fixture and interrupted one answer."
+ACTIVITY_ANSWER = "I read the fixture notes for you."
+ACTIVITY_AGAIN_ANSWER = "I read the fixture notes once more."
+EDIT_ANSWER = "The whole fixture is described in one line."
+MULTI_EDITED_ANSWER = "Two lines still: the fixture has a readme and a module."
 
 GREETING_BEFORE = "def greet() -> str:\n    return 'hello'\n"
 GREETING_AFTER = "def greet() -> str:\n    return 'hello there'\n"
@@ -109,8 +132,34 @@ REPLIES: dict[str, dict[str, Any]] = {
     LONG_MESSAGE: {"kind": "answer", "reply": LONG_ANSWER},
     SLOW_MESSAGE: {"kind": "answer", "reply": LONG_ANSWER},
     MULTI_LINE: {"kind": "answer", "reply": MULTI_LINE_ANSWER},
+    MULTI_EDITED: {"kind": "answer", "reply": MULTI_EDITED_ANSWER},
     AFTER_INTERRUPT: {"kind": "answer", "reply": AFTER_INTERRUPT_ANSWER},
     CONTINUE_MESSAGE: {"kind": "answer", "reply": CONTINUE_ANSWER},
+    ACTIVITY_MESSAGE: {"kind": "answer", "reply": ACTIVITY_ANSWER},
+    ACTIVITY_AGAIN: {"kind": "answer", "reply": ACTIVITY_AGAIN_ANSWER},
+    EDIT_MESSAGE: {"kind": "answer", "reply": EDIT_ANSWER},
+}
+
+# A request the model answers with an action of its own first. The engine takes
+# the action, reports it to the session as it begins and as it ends, and asks
+# the model again with the result; the second answer closes the request.
+SEQUENCES: dict[str, list[dict[str, Any]]] = {
+    ACTIVITY_MESSAGE: [
+        {
+            "kind": "action",
+            "action": ACTIVITY_NAME,
+            "action_args": {"path": ACTIVITY_PATH},
+        },
+        {"kind": "answer", "reply": ACTIVITY_ANSWER},
+    ],
+    ACTIVITY_AGAIN: [
+        {
+            "kind": "action",
+            "action": ACTIVITY_NAME,
+            "action_args": {"path": ACTIVITY_PATH},
+        },
+        {"kind": "answer", "reply": ACTIVITY_AGAIN_ANSWER},
+    ],
 }
 
 # How long a typed character may take to reach the terminal. The reported
@@ -151,14 +200,19 @@ class Bridge(threading.Thread):
     CLASSIFY = "You classify the owner's message"
     CLASSIFY_ANSWER = {"kind": "question"}
     MARKER = "New message:\n"
+    OBSERVATIONS = "Observations:"
 
     def __init__(self, directory: Path) -> None:
         super().__init__(daemon=True)
         self.directory = directory
         self.answers: dict[str, dict[str, Any]] = dict(REPLIES)
+        self.sequences: dict[str, list[dict[str, Any]]] = {
+            text: list(replies) for text, replies in SEQUENCES.items()
+        }
         self.delays: dict[str, float] = {}
         self.prompts: list[str] = []
         self.requests = 0
+        self._taken: dict[str, int] = {}
         self._answered: set[str] = set()
         self._stop = threading.Event()
 
@@ -196,6 +250,29 @@ class Bridge(threading.Thread):
 
         return [prompt for prompt in self.prompts if self.matches(prompt) == text]
 
+    def carried(self, text: str) -> bool:
+        """Whether this exact message, line breaks included, was given to the model service."""
+
+        return any(self.MARKER + text in prompt for prompt in self.prompts)
+
+    def _round_message(self, messages: list[dict[str, Any]]) -> str:
+        """The request a follow-up round belongs to, from its own messages.
+
+        A round that carries the result of an action does not repeat the
+        owner's message in its last message; the message the request was
+        opened with is still in the conversation the model was given.
+        """
+
+        whole = "\n\n".join(str(item.get("content", "")) for item in messages)
+        found = ""
+        at = -1
+        for text in self.answers:
+            position = whole.rfind(self.MARKER + text)
+            if position > at:
+                found = text
+                at = position
+        return found
+
     def _reply(self, name: str, request: dict[str, Any]) -> None:
         messages = request.get("messages") or []
         system = str(messages[0].get("content", "")) if messages else ""
@@ -206,12 +283,21 @@ class Bridge(threading.Thread):
         self.prompts.append(prompt)
         carried = self.matches(prompt)
         if not carried:
+            carried = self._round_message(messages)
+        if not carried:
             self._write(name, json.dumps({"kind": "answer", "reply": ""}))
             return
+        sequence = self.sequences.get(carried)
+        if sequence:
+            index = self._taken.get(carried, 0)
+            self._taken[carried] = index + 1
+            reply = sequence[min(index, len(sequence) - 1)]
+        else:
+            reply = self.answers[carried]
         delay = self.delays.get(carried, 0.0)
         if delay:
             self._stop.wait(delay)
-        self._write(name, json.dumps(self.answers[carried]))
+        self._write(name, json.dumps(reply))
 
     def _write(self, name: str, text: str) -> None:
         path = self.directory / f"{name}.response.txt"

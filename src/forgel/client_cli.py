@@ -1,8 +1,10 @@
 """Machine-readable client commands.
 
 Every operation the local client shows is a parameterized ``forgel`` subcommand.
-With ``--json`` a command writes exactly one JSON object to stdout and nothing
-else; without the flag it keeps the human-readable text.
+With ``--json`` a command writes one JSON object to stdout as its closing answer
+and nothing else; a request from a caller that reads its input as a stream
+reports the work it does as further JSON objects before that answer. Without the
+flag the command keeps the human-readable text.
 
 The envelope is flat: ``ok``, ``kind``, ``text``, ``error`` plus one
 operation-specific field (``task``, ``tasks``, ``plan``, ``project``,
@@ -119,6 +121,41 @@ def emit(args: Any, data: dict[str, Any]) -> None:
         print(data.get("text") or "")
 
 
+class StepEvents:
+    """Report the steps of one request to a caller that reads the stream.
+
+    A caller that hands the request an input it can answer on reads the request
+    as a stream: every action the request takes is reported as it begins and
+    again when it ends, in the shape the client shows, so the work is visible
+    while it happens and its whole target and result stay readable afterwards.
+    A caller whose input cannot carry an answer keeps the single closing object.
+    """
+
+    def __init__(self) -> None:
+        self.number = 0
+        self.open = ""
+
+    def __call__(
+        self, action: str, target: str, state: str, detail: str
+    ) -> None:
+        if state == "running":
+            self.number += 1
+            self.open = "say.%d" % self.number
+        event: dict[str, Any] = {
+            "kind": "tool" if state == "running" else "tool_result",
+            "id": self.open or "say.%d" % self.number,
+            "tool": str(action),
+            "state": "started" if state == "running" else str(state),
+        }
+        if target:
+            event["target"] = str(target)
+        if state != "running":
+            if detail:
+                event["error"] = {"message": str(detail)}
+            self.open = ""
+        print(json.dumps(event, ensure_ascii=False), flush=True)
+
+
 def fail(args: Any, kind: str, message: str) -> int:
     """Report an error; a JSON client still gets exactly one object."""
 
@@ -211,6 +248,10 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
     if client is not None:
         agent = ProjectAgent(settings, ledger, client)
         agent.change_proposals = decidable
+        if decidable:
+            # The caller reads this request as a stream, so the work it does
+            # is reported to it as it happens, not only in the closing answer.
+            agent.on_step = StepEvents()
     router = CommandRouter(settings, ledger, daemon_enabled=True, agent=agent)
     actor = str(getattr(args, "actor", "") or "local")
     try:

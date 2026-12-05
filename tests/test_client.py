@@ -375,6 +375,63 @@ class ClientCommandsTest(unittest.TestCase):
         self.assertEqual(data["text"], "It is an app.")
         self.assertEqual(list_tasks(self.layout), [])
 
+    def test_say_reports_the_actions_of_a_streamed_request(self) -> None:
+        repo = self.layout.repo_path("main")
+        repo.mkdir(parents=True, exist_ok=True)
+        (repo / "notes.md").write_text("fixture notes\n", encoding="utf-8")
+        (self.home / "model-script.json").write_text(
+            json.dumps(
+                {
+                    "responses": [
+                        json.dumps(
+                            {
+                                "kind": "action",
+                                "action": "read_file",
+                                "action_args": {"path": "notes.md"},
+                            }
+                        ),
+                        json.dumps(
+                            {"kind": "answer", "reply": "It is a fixture."}
+                        ),
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        out = io.StringIO()
+        with patch.dict(os.environ, self.env, clear=False):
+            with patch("sys.stdin", io.StringIO("")):
+                with redirect_stdout(out):
+                    code = entry.main(
+                        [
+                            "say",
+                            "--project",
+                            self.project_id,
+                            "--text",
+                            "what is in the notes?",
+                            "--json",
+                            "--home",
+                            str(self.home),
+                        ]
+                    )
+        self.assertEqual(code, 0, out.getvalue())
+        events = [
+            json.loads(line)
+            for line in out.getvalue().splitlines()
+            if line.strip()
+        ]
+        tools = [
+            item
+            for item in events
+            if str(item.get("kind", "")).startswith("tool")
+        ]
+        self.assertEqual([item["state"] for item in tools], ["started", "completed"])
+        self.assertEqual(tools[0]["tool"], "read_file")
+        self.assertEqual(tools[0]["target"], "notes.md")
+        self.assertEqual(tools[0]["id"], tools[1]["id"])
+        self.assertEqual(events[-1]["kind"], "answer")
+        self.assertEqual(events[-1]["text"], "It is a fixture.")
+
     def test_without_json_the_human_readable_text_is_printed(self) -> None:
         task_id = self._review_task()
         code, text = self._raw("tasks", self.project_id)

@@ -15,13 +15,15 @@ the answer of the external model service the engine depends on is supplied from
 outside the stack, through the engine's documented file bridge.
 
 The scenario drives, as separately reported steps: typing a message, entering a
-command, selecting text and copying it, reading a change as a diff before it is
-decided, an answer written as markdown and code, a multi-line message, an answer
-longer than the window, scrolling through earlier output, idling, resizing the
-window, interrupting a running answer and continuing the conversation. Every
-step states its expected observable outcome and records the screen and clipboard
-evidence it was judged on. A step that cannot be exercised is a failure: nothing
-is skipped here, and one red step makes the gate red.
+command, selecting text and copying it, opening the detailed view of the
+agent's own activity and returning from it, reading a change as a diff before
+it is decided, an answer written as markdown and code, a multi-line message, a
+message corrected in place inside one line and inside a message of several
+lines, an answer longer than the window, scrolling through earlier output,
+idling, resizing the window, interrupting a running answer and continuing the
+conversation. Every step states its expected observable outcome and records the
+screen and clipboard evidence it was judged on. A step that cannot be exercised
+is a failure: nothing is skipped here, and one red step makes the gate red.
 """
 
 from __future__ import annotations
@@ -48,6 +50,14 @@ from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
 from gate_report import add, tail  # noqa: E402
 from terminal_driver import (  # noqa: E402
+    ACTION_TARGET_LABEL,
+    ACTIVITY_AGAIN,
+    ACTIVITY_AGAIN_ANSWER,
+    ACTIVITY_ANSWER,
+    ACTIVITY_CONTENT,
+    ACTIVITY_MESSAGE,
+    ACTIVITY_NAME,
+    ACTIVITY_PATH,
     AFTER_INTERRUPT,
     AFTER_INTERRUPT_ANSWER,
     ANSWER,
@@ -59,11 +69,16 @@ from terminal_driver import (  # noqa: E402
     DIFF_MESSAGE,
     DIFF_PATH,
     DIFF_REPLY,
+    EDIT_ANSWER,
+    EDIT_MESSAGE,
     GREETING_AFTER,
     GREETING_BEFORE,
     LONG_MESSAGE,
     MARKED_MESSAGE,
     MESSAGE,
+    MULTI_COMPOSED,
+    MULTI_EDITED,
+    MULTI_EDITED_ANSWER,
     MULTI_LINE,
     MULTI_LINE_ANSWER,
     PROMPT,
@@ -89,6 +104,9 @@ MAIN_ENTRY = {
 # How long one observable outcome may take. Everything here is driven by a
 # scripted model service, so a longer wait means the behaviour is missing.
 SEND_TIMEOUT = 90.0
+# How long the model service holds its answer to the activity request, so the
+# entry it reports stays the live one while the view is read and toggled.
+DETAILS_HOLD = 6.0
 # The longest answer the scenario scrolls back through, in wheel turns.
 SCROLL_LIMIT = 400
 
@@ -185,6 +203,9 @@ def prepare(home: Path) -> tuple[Ledger, str, Path]:
     (repo / "app").mkdir(parents=True, exist_ok=True)
     (repo / "README.md").write_text("# fixture\n", encoding="utf-8")
     (repo / "app" / "greeting.py").write_text(GREETING_BEFORE, encoding="utf-8")
+    notes = repo / ACTIVITY_PATH
+    notes.parent.mkdir(parents=True, exist_ok=True)
+    notes.write_text(ACTIVITY_CONTENT, encoding="utf-8")
     for command in (
         ["git", "init", "-q"],
         ["git", "add", "-A"],
@@ -326,6 +347,25 @@ class Steps:
         """The rows already written above the input line."""
 
         return "\n".join(screen_lines(self.screen)[: self.prompt_row]).rstrip()
+
+    def _compact_entry(self, screen: str) -> bool:
+        """Whether the newest action entry is drawn in its ordinary compact form."""
+
+        rows = screen_lines(screen)
+        last_detail = max(
+            (
+                index
+                for index, row in enumerate(rows)
+                if ACTION_TARGET_LABEL in row
+            ),
+            default=-1,
+        )
+        return any(
+            ACTIVITY_NAME in row
+            and "done" in row
+            and ACTION_TARGET_LABEL not in row
+            for row in rows[last_detail + 1 :]
+        )
 
     def _wait(self, needle: str, timeout: float = SEND_TIMEOUT) -> str:
         self.screen = self.terminal.wait_for(
@@ -500,7 +540,97 @@ class Steps:
             ),
         )
 
-    # -- 5. answers as the constructs they are written with --------------
+    # -- 5. the detailed view of the agent's activity --------------------
+    def details(self) -> None:
+        """Open the detailed view of the turn, read it, and come back.
+
+        The model opens the turn with a read of its own, so the session reports
+        the action as it begins and as it ends, and the answer that closes the
+        turn is held back for a few seconds. While the entry is the live one
+        the ordinary view shortens its long target; Ctrl+O shows the whole of
+        it under the client's own label, and the second toggle returns the
+        session to the ordinary view, where the next turn's entry is compact
+        again and the conversation and the prompt stay usable.
+        """
+
+        self._ask(ACTIVITY_MESSAGE)
+        self.screen = self.terminal.wait_for(
+            lambda value: self._compact_entry(value)
+            and PROMPT in value
+            and ACTIVITY_ANSWER not in value,
+            timeout=SEND_TIMEOUT,
+        )
+        self._locate_prompt()
+        compact = self.screen
+        entry = self._compact_entry(compact)
+        self._add(
+            "detailed view: the session shows the actions the turn took",
+            entry and ACTION_TARGET_LABEL not in _text(compact),
+            "the live turn shows the %s action in its ordinary compact entry, "
+            "with its long target shortened and the whole-target label absent "
+            "(%s): %s"
+            % (
+                ACTIVITY_NAME,
+                ACTION_TARGET_LABEL not in _text(compact),
+                tail(compact, 600),
+            ),
+        )
+        self.terminal.press("o", ctrl=True)
+        expanded = self.terminal.wait_for(
+            lambda value: ACTION_TARGET_LABEL in value
+            and ACTIVITY_NAME in value,
+            timeout=20,
+        )
+        self.screen = expanded
+        self._locate_prompt()
+        whole = "".join(row.strip() for row in screen_lines(expanded))
+        shown = (
+            ACTION_TARGET_LABEL in _text(expanded)
+            and ACTIVITY_NAME in _text(expanded)
+            and ACTIVITY_PATH in whole
+        )
+        self._add(
+            "detailed view: the detailed view opens and carries the activity "
+            "of the session",
+            shown,
+            "after Ctrl+O the terminal shows the whole target of the %s entry "
+            "under the label %r, with the path %r present across its wrapped "
+            "rows: %s; it shows: %s"
+            % (
+                ACTIVITY_NAME,
+                ACTION_TARGET_LABEL,
+                ACTIVITY_PATH,
+                shown,
+                tail(expanded, 700),
+            ),
+        )
+        self.terminal.press("o", ctrl=True)
+        self._ready()
+        self._ask(ACTIVITY_AGAIN)
+        again = self._wait(ACTIVITY_AGAIN_ANSWER)
+        self._ready()
+        ordinary = self.screen
+        self._add(
+            "detailed view: the session returns to the ordinary view and "
+            "stays usable",
+            self._compact_entry(ordinary)
+            and ACTIVITY_NAME in ordinary
+            and PROMPT in ordinary
+            and ACTIVITY_AGAIN_ANSWER in again,
+            "after the second Ctrl+O the session continued: the next turn ran "
+            "and its action is drawn in the ordinary compact entry again "
+            "(%s), the earlier activity is still on the terminal (%s) with the "
+            "prompt (%s), and the turn was answered (%s); it shows: %s"
+            % (
+                self._compact_entry(ordinary),
+                ACTIVITY_NAME in ordinary,
+                PROMPT in ordinary,
+                ACTIVITY_AGAIN_ANSWER in again,
+                tail(ordinary, 400),
+            ),
+        )
+
+    # -- 6. answers as the constructs they are written with --------------
     def markup(self) -> None:
         self._ask(MARKED_MESSAGE)
         screen = self._wait("Fixture summary")
@@ -558,7 +688,7 @@ class Steps:
                 return row
         return None
 
-    # -- 6. selecting text and copying it -------------------------------
+    # -- 7. selecting text and copying it -------------------------------
     def select_and_copy(self) -> None:
         found, screen, turns = self._scroll_until(ANSWER)
         first = _text(screen).splitlines()[:1]
@@ -617,7 +747,7 @@ class Steps:
             % (after == before, tail(after, 400)),
         )
 
-    # -- 7. a change read as a diff before it is decided ----------------
+    # -- 8. a change read as a diff before it is decided ----------------
     def diff(self) -> None:
         self._ask(DIFF_MESSAGE)
         screen = self.terminal.wait_for(
@@ -686,7 +816,7 @@ class Steps:
         )
         self._ready()
 
-    # -- 8. multi-line input --------------------------------------------
+    # -- 9. multi-line input --------------------------------------------
     def multi_line(self) -> None:
         parts = MULTI_LINE.split("\n")
         for index, part in enumerate(parts):
@@ -707,7 +837,112 @@ class Steps:
         )
         self._ready()
 
-    # -- 9. an answer longer than the window ----------------------------
+    # -- 9. correcting the line being composed --------------------------
+    def edit_line(self) -> None:
+        """Move the caret inside a line, remove and insert there, then send.
+
+        The composed sentence repeats a word; the caret is walked back inside
+        the line, the repeat is removed at the caret and the missing word is
+        inserted at the same place, and the corrected sentence is what the
+        session sends.
+        """
+
+        self.terminal.kill_line()
+        self._send("Describe the the fixture briefly.")
+        time.sleep(0.2)
+        self._read()
+        for _ in range(17):
+            self.terminal.press("Left")
+        for _ in range(4):
+            self.terminal.press("BackSpace")
+        self._send(" whole")
+        time.sleep(0.2)
+        screen = self._read()
+        shown = EDIT_MESSAGE in " ".join(screen_lines(screen))
+        self.terminal.press("Return")
+        answered = self._wait(EDIT_ANSWER)
+        arrived = self.bridge.carried(EDIT_MESSAGE)
+        self._add(
+            "editing: text is corrected in place inside the line and arrives "
+            "exactly as edited",
+            shown and arrived and EDIT_ANSWER in answered,
+            "the caret was moved inside the line, characters were removed and "
+            "inserted there, and the terminal showed %r before sending: %s; "
+            "the model service was given exactly that sentence, with nothing "
+            "lost or duplicated: %s; the terminal answered: %s; it shows: %s"
+            % (
+                EDIT_MESSAGE,
+                shown,
+                arrived,
+                EDIT_ANSWER in answered,
+                tail(answered, 400),
+            ),
+        )
+        self._ready()
+
+    # -- 10. correcting a message written over several lines -------------
+    def edit_multi_line(self) -> None:
+        """Edit a multi-line message on more than one of its lines, then send.
+
+        The caret is moved between the lines with the arrow keys, text is added
+        at the end of two of them, and a character is removed and another
+        inserted on the last one. The whole edited message, with its line
+        breaks in order, is what the session sends.
+        """
+
+        self.terminal.kill_line()
+        for index, part in enumerate(MULTI_COMPOSED.split("\n")):
+            if index:
+                self.terminal.newline()
+            self._send(part)
+        self.terminal.press("Up")
+        self._send(" still")
+        self.terminal.press("Up")
+        self._send(" the fixture briefly")
+        self.terminal.press("Down")
+        self.terminal.press("Down")
+        self.terminal.press("BackSpace")
+        self._send("!")
+        time.sleep(0.2)
+        screen = self._read()
+        rows = screen_lines(screen)
+        front = 0
+        ordered = True
+        for line in MULTI_EDITED.split("\n"):
+            found = next(
+                (
+                    index
+                    for index in range(front, len(rows))
+                    if line in rows[index]
+                ),
+                None,
+            )
+            if found is None:
+                ordered = False
+                break
+            front = found + 1
+        self.terminal.press("Return")
+        answered = self._wait(MULTI_EDITED_ANSWER)
+        arrived = self.bridge.carried(MULTI_EDITED)
+        self._add(
+            "editing: a message written over several lines is edited on more "
+            "than one line and arrives whole",
+            ordered and arrived and MULTI_EDITED_ANSWER in answered,
+            "the edited lines were on the terminal in order: %s; the model "
+            "service was given the whole edited message %r with its line "
+            "breaks in order and nothing lost or duplicated: %s; the terminal "
+            "answered: %s; it shows: %s"
+            % (
+                ordered,
+                MULTI_EDITED,
+                arrived,
+                MULTI_EDITED_ANSWER in answered,
+                tail(answered, 400),
+            ),
+        )
+        self._ready()
+
+    # -- 12. an answer longer than the window ---------------------------
     def long_answer(self) -> None:
         self._ask(LONG_MESSAGE)
         screen = self._wait("Report end.", timeout=180)
@@ -719,7 +954,7 @@ class Steps:
         )
         self._ready()
 
-    # -- 10. scrolling through earlier output ---------------------------
+    # -- 13. scrolling through earlier output ---------------------------
     def scrolling(self) -> None:
         before = self._settled()
         reached, up, turns = self._scroll_until("Report start.")
@@ -753,7 +988,7 @@ class Steps:
             ),
         )
 
-    # -- 11. idling -----------------------------------------------------
+    # -- 14. idling -----------------------------------------------------
     def idle(self) -> None:
         before = self._settled()
         time.sleep(5.0)
@@ -766,7 +1001,7 @@ class Steps:
             % (_text(before) == _text(after), tail(after, 300)),
         )
 
-    # -- 12. resizing the window ---------------------------------------
+    # -- 15. resizing the window ---------------------------------------
     def resize(self) -> None:
         before = state_count(self._settled())
         self.terminal.resize(64, 20)
@@ -790,7 +1025,7 @@ class Steps:
         self.terminal.wait_for(lambda value: PROMPT in value, timeout=90)
         self._ready()
 
-    # -- 13. interrupting a running answer -----------------------------
+    # -- 16. interrupting a running answer -----------------------------
     def interrupt(self) -> None:
         self._ask(SLOW_MESSAGE)
         self.terminal.wait_for(lambda value: WORKING in value, timeout=90)
@@ -811,7 +1046,7 @@ class Steps:
         )
         self._ready()
 
-    # -- 14. continuing the conversation -------------------------------
+    # -- 17. continuing the conversation -------------------------------
     def continuing(self) -> None:
         self._ask(CONTINUE_MESSAGE)
         screen = self._wait(CONTINUE_ANSWER)
@@ -851,7 +1086,10 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         )
         ledger, project_id, repo = prepare(home)
         bridge = Bridge(home / "bridge")
-        bridge.delays = {SLOW_MESSAGE: SLOW_SECONDS}
+        bridge.delays = {
+            SLOW_MESSAGE: SLOW_SECONDS,
+            ACTIVITY_MESSAGE: DETAILS_HOLD,
+        }
         bridge.start()
         engine = engine_wrapper(home)
         values = environment(home, engine, launcher)
@@ -874,10 +1112,13 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         steps.typing()
         steps.command()
         steps.answer()
+        steps.details()
         steps.markup()
         steps.select_and_copy()
         steps.diff()
         steps.multi_line()
+        steps.edit_line()
+        steps.edit_multi_line()
         steps.long_answer()
         steps.scrolling()
         steps.idle()

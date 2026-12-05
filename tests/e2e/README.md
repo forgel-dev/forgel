@@ -128,16 +128,21 @@ The scenario reports, step by step, with the expected outcome and the observed
 one: the client drawing its prompt, a typed character appearing at once, the
 whole message echoed without rewriting the rows above it, a command carried out,
 an answer shown, a state line that is not repeated while the state is unchanged,
-markdown and code drawn as their constructs, a selected row still selected after
-the release and after the pointer moves, the clipboard holding exactly the
-selected text, a change drawn as a diff while the file is still untouched, the
-session asking for the decision and writing nothing while it waits, the decision
-applying exactly the shown diff, a multi-line message reaching the engine whole,
-an answer longer than the window, scrolling through earlier output without a
-reprint, an idle session that writes nothing, a resized window that stays
-readable, an interrupted answer with the session still usable, and a continued
-conversation. A step that cannot be exercised is reported as a failure, never
-skipped, and one red step makes the gate red.
+the action a turn took shown as its own entry while the turn runs, the detailed
+view opened with the whole target of that entry on the terminal and then left
+for the ordinary view with the conversation and the prompt still there, markdown
+and code drawn as their constructs, a selected row still selected after the
+release and after the pointer moves, the clipboard holding exactly the selected
+text, a change drawn as a diff while the file is still untouched, the session
+asking for the decision and writing nothing while it waits, the decision applying
+exactly the shown diff, a multi-line message reaching the engine whole, text
+corrected in place inside one line and inside a message of several lines with
+the edited text arriving exactly as edited, an answer longer than the window,
+scrolling through earlier output without a reprint, an idle session that writes
+nothing, a resized window that stays readable, an interrupted answer with the
+session still usable, and a continued conversation. A step that cannot be
+exercised is reported as a failure, never skipped, and one red step makes the
+gate red.
 
 The run needs `Xvfb`, `xterm` and the Python X11 client library; the environment
 contract's image installs the terminal, and the library is declared with the
