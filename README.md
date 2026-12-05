@@ -107,6 +107,13 @@ explicit because they are entry points or touch sensitive state.
 - `.env.local` is the local client setup (model, GitHub, task pipeline, peak
   hours, sandbox). SSH and other deployment settings live only in
   `.env.deploy` and are not needed locally; see `docs/deploy.md`.
+- One runtime works a queue at a time. The daemon holds a lock row in the
+  ledger and renews it every five minutes; a lock whose heartbeat is ten
+  minutes old, or whose process is gone on this host, is taken over. A second
+  daemon refuses to start while a live lock exists, and the console's run
+  takes the same lease. `forgel daemon --ensure` starts a background daemon
+  when none is running and reports the pid; Forgel Code asks for it before a
+  request that changes work.
 - After each command the daemon runs until it needs a human: a task awaiting
   acceptance, a stalled or finished milestone, or a scheduled retry (it waits
   through the backoff; Ctrl-C returns to the prompt).
@@ -139,7 +146,7 @@ forgel projects [--json]
 forgel session [<id>] [--session <key>] [--json]
 forgel use <id> [--session <key>] [--json]
 forgel history [--session <key>] [--limit N] [--json]
-forgel daemon [--once|--loop] [--interval S] [--max-cycles N] [--json]
+forgel daemon [--once|--loop] [--interval S] [--max-cycles N] [--ensure] [--json]
 forgel pause [--json]
 forgel resume [--json]
 ```
@@ -226,6 +233,10 @@ For continuous work without a prompt, run the daemon in another terminal:
 ```bash
 PYTHONPATH=src python3 -m forgel daemon --home .forgel-demo
 ```
+
+`--ensure` starts the same daemon in the background only when no live one
+holds the lock, so scripts and clients can ask for it safely; the lock and its
+heartbeat keep two daemons from working the same queue.
 
 The pipeline parks at the staging approval gate; nothing reaches `done`
 without a human decision:
