@@ -122,12 +122,12 @@
   ],
   "language": "",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "created_at": "2026-12-04T17:08:25+00:00",
-  "started_at": "2026-12-04T17:08:25+00:00",
-  "finished_at": "2026-12-05T00:18:16+00:00",
+  "started_at": "2026-12-05T12:41:09+00:00",
+  "finished_at": "2026-12-05T14:00:09+00:00",
   "result": {
-    "summary": "the controlling agent stopped: the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
+    "summary": "Finished the release-audit gap: the real-terminal end-to-end verification now exercises the detailed view of the agent's activity and in-place editing of the text being composed, and the engine reports a streamed request's steps so the detailed view has the session's activity to show.\n\nProduct change: a `say` request whose caller reads its input as a stream (the interactive client's condition) now reports every step of the turn to that caller as it begins and ends, in the tool event shape the client draws, ending with the same single closing answer as before. A caller that cannot answer keeps exactly one JSON object. One unit test covers the started/completed pair and the closing answer.\n\nVerification change (tests/e2e): five new reported steps drive the installed, versioned `forgel-code` in a real X11 terminal with input delivered as the terminal's own key and paste events — the turn's action drawn while it runs, the detailed view opened with the whole target of that action on screen, the return to the ordinary view with the conversation and prompt still usable and the next turn completed, a line corrected in place (caret moved, characters removed and inserted) arriving at the engine exactly as edited, and a three-line message edited on more than one line arriving whole with its breaks in order. Each step states its expected outcome and records the screen and what the engine received. A held answer keeps the entry live while the view is read and toggled; the fixture gained the long action target. Every pre-existing step is unchanged, nothing is skipped, and one red step still fails the run. The e2e README lists the new steps.\n\nTested: `python3 -m unittest discover -s tests` (1054 tests, OK) and `python3 tests/e2e/run_client_terminal_e2e.py` (every step PASS, run green, including the three detailed-view steps and both editing steps).",
     "files_changed": [
       "src/forgel/client_cli.py",
       "tests/e2e/README.md",
@@ -1489,39 +1489,209 @@
           "tests.test_client"
         ],
         "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short",
+          "--untracked-files=all"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "tests/e2e/README.md",
+          "tests/test_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short",
+          "--untracked-files=all",
+          "--",
+          "tmp"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "engine-final",
+          "tests",
+          "src",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "exactly one JSON",
+          "docs",
+          "README.md",
+          "INTERNAL.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "--include=*.md",
+          "-e",
+          "one JSON object",
+          "docs/engine-behaviour.md",
+          "docs/install.md",
+          "README.md",
+          "INTERNAL.md",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "install\\|source\\|forgel-code\\|launcher",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "12",
+          "def _add\\|def wait_for\\|def run_gate",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "",
-    "assumptions": [],
+    "test_output": "[agent] 20261205133312_inspect-and-finish: context handoff to session 2 (~8854/3072 tokens)\n[agent] 20261205133318_record-the-handoff: context handoff to session 2 (~5095/3072 tokens)\n[agent] 20261205133318_record-the-handoff: context handoff to session 3 (~9370/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[sp\n... [output truncated, 10714 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The interactive client lives in the sibling `code` repository and consumes the engine's streamed step events; the change here is the engine side that makes the session's activity available to the detailed view.",
+      "A step whose expected screen never appears is reported from the last screen it read, so it is named as a failing step and fails the run rather than aborting the driver.",
+      "The temporary engine copy used while developing the change was removed; no temporary or generated file is part of the change."
+    ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 189,
-      "estimated_input_tokens": 32526905,
-      "provider_input_tokens": 43449121,
-      "provider_output_tokens": 135023,
-      "cache_hit_tokens": 43175936,
-      "cache_miss_tokens": 273185,
-      "estimated_tokens": 272900,
+      "model_calls": 204,
+      "estimated_input_tokens": 33068473,
+      "provider_input_tokens": 44063943,
+      "provider_output_tokens": 140887,
+      "cache_hit_tokens": 43745024,
+      "cache_miss_tokens": 318919,
+      "estimated_tokens": 46498,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "d08c505d7fc7bc9fa85867f9ef063864af91518b",
-      "head": "d08c505d7fc7bc9fa85867f9ef063864af91518b",
-      "commit": "",
-      "commits": []
+      "base": "f0fbcd0fbec860133f09e3632ec6b07630e34f1f",
+      "head": "4f812659f3d63b83726f8b35979478a8fd0e7371",
+      "commit": "4f812659f3d63b83726f8b35979478a8fd0e7371",
+      "commits": [
+        "4f812659f3d63b83726f8b35979478a8fd0e7371"
+      ]
     },
-    "failure": {
+    "report": "docs/program/agent/20261204170825_release-audit-a-user-who-opens-the-detai.md",
+    "last_failure": {
       "kind": "external",
       "message": "the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
       "retryable": true
     },
-    "report": "docs/program/agent/20261204170825_release-audit-a-user-who-opens-the-detai.md"
+    "feedback": [
+      "The release stopped only because the controlling model returned no decision for the release-audit task (last_error: 'the controlling model is unavailable: it did not return a decision; try again later', error_retries 1). No audit finding, no product or test defect and no repository change is recorded from that run, so the audit simply never concluded. Re-running the release audit now lets the same change set be audited to a real verdict instead of failing on a runtime outage."
+    ],
+    "resume_count": 1,
+    "resumed_at": "2026-12-05T12:41:08+00:00",
+    "last_summary": "the controlling agent stopped: the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
+    "failure": {}
   },
   "request": ""
 }

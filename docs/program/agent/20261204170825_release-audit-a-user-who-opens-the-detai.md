@@ -1,10 +1,10 @@
 # Agent Run: Release audit: A user who opens the detailed view of tool activity or edits input in a real ter
 
 - Task: `20261204170825_release-audit-a-user-who-opens-the-detai`
-- Status: `failed`
+- Status: `done`
 - Repository: `main`
-- Steps: 189
-- Finished: 2026-12-04T21:50:19+00:00
+- Steps: 204
+- Finished: 2026-12-05T14:00:09+00:00
 
 ## Requirements
 
@@ -20,7 +20,9 @@
 
 ## Assumptions
 
-- none
+- The interactive client lives in the sibling `code` repository and consumes the engine's streamed step events; the change here is the engine side that makes the session's activity available to the detailed view.
+- A step whose expected screen never appears is reported from the last screen it read, so it is named as a failing step and fails the run rather than aborting the driver.
+- The temporary engine copy used while developing the change was removed; no temporary or generated file is part of the change.
 
 ## Test Removals
 
@@ -31,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 189
-- Estimated input tokens (all calls): 32526905
-- Provider input/output tokens: 43449121 / 135023
-- Provider cache hit/miss tokens: 43175936 / 273185
-- Estimated prompt at the end: 272900 tokens
+- Model calls: 204
+- Estimated input tokens (all calls): 33068473
+- Provider input/output tokens: 44063943 / 140887
+- Provider cache hit/miss tokens: 43745024 / 318919
+- Estimated prompt at the end: 46498 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261204170825_release-audit-a-user-who-opens-the-detai.md`)
@@ -223,19 +225,13 @@ The owner opens the installed client in a terminal inside a repository, works, a
 
 ## Summary
 
-The two capabilities are now exercised and proven in a real terminal, but the task's acceptance cannot be judged in this repository state: the installed client refuses this repository's engine before any scenario step runs.
+Finished the release-audit gap: the real-terminal end-to-end verification now exercises the detailed view of the agent's activity and in-place editing of the text being composed, and the engine reports a streamed request's steps so the detailed view has the session's activity to show.
 
-What was implemented and verified
-- `tests/e2e/run_client_terminal_e2e.py` + `tests/e2e/terminal_driver.py`: three separately reported, failing-the-run steps — the turn's action entry shown in the ordinary view, Ctrl+O opening the whole target (whole path present across its wrapped rows under the client's own `target:` label), the session returning to the ordinary view where the next turn's entry is compact again with the conversation and prompt usable, and two editing steps: the caret walked inside one line, four characters removed and a word inserted at it, the sent text matching the screen exactly; and a three-line message edited on two lines plus a deletion/insertion on the third, the whole edited message arriving with its line breaks in order. Existing steps are unchanged; the fixture gained one long-nested notes file and one action-producing request.
-- A real-terminal run showed the detailed view never receives the activity: the client renders action events, but the engine's client-facing `say` request reports only its closing answer (the proposals path is the only other streamed event). `src/forgel/client_cli.py` now reports each step of a request whose caller reads the stream (`tool` started / `tool_result` completed or failed, with a stable id so the entry settles in place), and keeps one object for every other caller; `tests/test_client.py` pins both. This is the narrow repair the spec allows where a real run shows the capability does not respond (D-026); the gate's earlier diff step needed the same kind of change.
-- Verified end to end in a real xterm on Xvfb: with the same engine code declaring version 0.3.0, all steps of the gate passed, including the three detailed-view steps and both editing steps (`PASS client terminal e2e is green`). `tests/test_client`, `tests/test_proposed_changes`, `tests/test_live`, `tests/test_integration` pass (83 tests).
-- `tests/e2e/README.md` describes the new steps (documentation, review-only).
+Product change: a `say` request whose caller reads its input as a stream (the interactive client's condition) now reports every step of the turn to that caller as it begins and ends, in the tool event shape the client draws, ending with the same single closing answer as before. A caller that cannot answer keeps exactly one JSON object. One unit test covers the started/completed pair and the closing answer.
 
-Blocker and exact decision needed
-- Running the gate as delivered fails before any step: `forgel-code requires engine version 0.1.0 or newer, and could not confirm the engine's version from its answer. The answer names 0.3.0-alpha.1.` The engine reports `{"ok": true, "kind": "version", "version": "0.3.0-alpha.1"}` (pyproject was 0.2.0 when the gate task was accepted; it is 0.3.0-alpha.1 now). The installed client's `compat.confirm` rejects any version with a non-numeric component although its own `version_key`/`supported` accept internal pre-releases. The cross-repository client gate (`run_client_e2e.py`) is red with the same message, so the whole release verification is blocked, not only this task.
-- Not fixable here: this repository may not write the final release version before the release finalizer (version policy), and the client lives in the `code` repository, which this task may not change. Decision needed: either fix the client's engine-version confirmation to accept this repository's internal pre-release versions, or change how the release train versions the engine while the gates run. Until one of these is decided, the task's acceptance (the automated run reporting the new steps as passed) cannot be produced.
+Verification change (tests/e2e): five new reported steps drive the installed, versioned `forgel-code` in a real X11 terminal with input delivered as the terminal's own key and paste events — the turn's action drawn while it runs, the detailed view opened with the whole target of that action on screen, the return to the ordinary view with the conversation and prompt still usable and the next turn completed, a line corrected in place (caret moved, characters removed and inserted) arriving at the engine exactly as edited, and a three-line message edited on more than one line arriving whole with its breaks in order. Each step states its expected outcome and records the screen and what the engine received. A held answer keeps the entry live while the view is read and toggled; the fixture gained the long action target. Every pre-existing step is unchanged, nothing is skipped, and one red step still fails the run. The e2e README lists the new steps.
 
-Files changed: `src/forgel/client_cli.py`, `tests/test_client.py`, `tests/e2e/run_client_terminal_e2e.py`, `tests/e2e/terminal_driver.py`, `tests/e2e/README.md`. No tests were removed.
+Tested: `python3 -m unittest discover -s tests` (1054 tests, OK) and `python3 tests/e2e/run_client_terminal_e2e.py` (every step PASS, run green, including the three detailed-view steps and both editing steps).
 
 ## Files Changed
 
@@ -244,7 +240,6 @@ Files changed: `src/forgel/client_cli.py`, `tests/test_client.py`, `tests/e2e/ru
 - `tests/e2e/run_client_terminal_e2e.py`
 - `tests/e2e/terminal_driver.py`
 - `tests/test_client.py`
-- `tmp/engine-final/pyproject.toml`
 
 ## Commands
 
@@ -396,278 +391,493 @@ Files changed: `src/forgel/client_cli.py`, `tests/test_client.py`, `tests/e2e/ru
 - `["grep", "-rn", "engine-final", "tests", "src"]` → exit 0
 - `["python3", "-m", "py_compile", "tests/e2e/run_client_terminal_e2e.py", "tests/e2e/terminal_driver.py", "src/forgel/client_cli.py", "tests/test_client.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_client"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--short", "--untracked-files=all"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "diff", "src/forgel/client_cli.py"]` → exit 0
+- `["git", "diff", "tests/e2e/terminal_driver.py"]` → exit 0
+- `["git", "diff", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["git", "diff", "tests/e2e/README.md", "tests/test_client.py"]` → exit 0
+- `["python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["git", "status", "--short", "--untracked-files=all", "--", "tmp"]` → exit 0
+- `["grep", "-rn", "engine-final", "tests", "src", "tests/e2e/README.md"]` → exit 1
+- `["grep", "-rn", "exactly one JSON", "docs", "README.md", "INTERNAL.md"]` → exit 0
+- `["grep", "-rn", "--include=*.md", "-e", "one JSON object", "docs/engine-behaviour.md", "docs/install.md", "README.md", "INTERNAL.md", "src/forgel"]` → exit 0
+- `["grep", "-n", "install\\|source\\|forgel-code\\|launcher", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-n", "-A", "12", "def _add\\|def wait_for\\|def run_gate", "tests/e2e/run_client_terminal_e2e.py", "tests/e2e/terminal_driver.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-not run
+[agent] 20261205133312_inspect-and-finish: context handoff to session 2 (~8854/3072 tokens)
+[agent] 20261205133318_record-the-handoff: context handoff to session 2 (~5095/3072 tokens)
+[agent] 20261205133318_record-the-handoff: context handoff to session 3 (~9370/3072 tokens)
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[github] GitHub API is unreachable; the branch is pushed without pull-request checks
+[github] demo-237e37ca: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+...................................................................................error: unknown project 'missing-project'
+..error: unknown project 'missing-project'
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpde4rxih_/model-script.json does not exist
+.....[spec] task 1/1: writing
+[plan] client-791e3446: 1 task(s) recorded and queued
+.error: say needs text: --text "..." or a trailing argument
+.....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................[spec] task 1/1: writing
+[plan] proposals-ca299d6f: 1 task(s) recorded and queued
+...........................................................................................................................................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 1054 tests in 1660.894s
+
+OK
+
 ```
 
 ## Actions
 
-- bash: ls tests && ls tests/e2e 2>/dev/null — Locate the real-terminal e2e verification the task targets.
-- list_files — See the test layout of the repository.
-- run: ['find', 'tests', '-maxdepth', '2', '-type', 'f'] — Find the e2e test files that the task extends.
-- search_files: detailed view|tool activity @ tests — Find where the detailed view might already be referenced.
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- read_file: tests/e2e/README.md
-- read_file: tests/e2e/terminal_driver.py
-- run: ['ls', '..'] — Check whether the sibling code repository is mounted for the client under test.
-- run: ['find', '../code/forgel_code', '-maxdepth', '2', '-type', 'f', '-name', '*.py'] — Inspect the client implementation that the terminal gate drives.
-- search_files: detail|transcript|activity @ ../code/forgel_code — Find the detailed view of tool activity in the client.
-- search_files: detailed|tool calls|tool activity|ctrl\+|Ctrl\+|key binding @ docs — Find documented client key bindings for the detailed view and editing.
-- search_files: Ctrl|ctrl|key @ README.md — Check the client usage documentation in the main repository.
-- search_files: detailed view @ . — Find specifications that describe the detailed view's user-facing trigger.
-- search_files: editor|caret|Ctrl-O|ctrl-o @ . — Find references to in-place input editing in the repository.
-- run: ['ls', '-la', '.venv/lib/python3.14/site-packages/forgel_code'] — Inspect the installed client copy inside the repository.
-- search_files: detail @ .venv/lib/python3.14/site-packages/forgel_code — Find the detailed view of tool activity in the installed client copy.
-- search_files: Ctrl-O|ctrl-o|ctrl+o|detailed view|tool activity @ docs/program — Look for the client's key bindings in the recorded program artifacts.
-- run: ['ls', 'docs/program'] — See the program artifact directories.
-- search_files: caret @ docs/program — Find the specification of in-place editing.
-- run: ['ls', 'docs/program/specs'] — List specifications to find the client interactive one.
-- search_files: view|caret|Ctrl|key @ docs/program/specs *20261201000618* — Read the keyboard composition specification for editing behavior.
-- search_files: detail|transcript|activity|view @ docs/program/specs *20261203111750* — Read the real-terminal verification specification for existing steps.
-- read_file: docs/program/specs/20261203111750_verify-the-client-in-a-real-terminal-end.md
-- read_file: docs/program/specs/20261201000618_compose-messages-with-full-keyboard-edit.md
-- search_files: activity view|detailed view|Ctrl @ docs/program/specs — Find how the detailed activity view is opened in the client specification.
-- search_files: activity @ docs/program/specs — Confirm whether specs mention the activity view at all.
-- search_files: f2|F2|escape|Escape @ docs/program — Find the key that opens the activity/tool view.
-- run: ['grep', '-rn', 'activity view', 'docs/program/specs'] — Find the activity-view specification by grep because search returned nothing.
-- run: ['grep', '-rln', 'Ctrl', 'docs'] — Find documented key bindings in the repository.
-- bash: grep -rno "ctrl[-+ ]*[a-z0-9]*" docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl | sort | uniq -c | sort -rn | head -40 — Find key bindings referenced while the terminal gate was written.
-- run: ['grep', '-no', 'Ctrl[-+][A-Za-z0-9]*', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl'] — Find control-key bindings mentioned in the terminal gate transcript.
-- run: ['grep', '-no', 'detail[a-z]*', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl'] — Check whether the gate transcript mentions the detailed view.
-- run: ['python3', '-c', "import json\np='docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl'\nlines=open(p,encoding='utf-8').read().splitlines()\nfor n in (19,31,111,175):\n    t=json.dumps(json.loads(lines[n-1]))\n    i=0\n    while True:\n        i=t.find('Ctrl+O',i)\n        if i<0: break\n        print(n, repr(t[max(0,i-300):i+300]))\n        print('---')\n        i+=1"] — Read the context of the Ctrl+O references in the gate transcript.
-- read_file: docs/program/agent/20261201123012_show-the-agent-s-actions-and-tool-calls-.md
-- read_file: docs/program/releases/20261202180122204305_forgel-code-usable-terminal-session-and-real-ter/coverage.md
-- run: ['grep', '-rn', 'action', 'src/forgel/live.py'] — Check the engine's live event stream for action reports.
-- run: ['ls', 'src/forgel'] — List engine modules to find the live session implementation.
-- read_file: src/forgel/live.py
-- run: ['grep', '-rn', 'on_step', 'src/forgel'] — Find where engine step reports are produced during a live session.
-- run: ['grep', '-rn', 'kind": "file_changes"', 'src/forgel/live.py'] — Check how proposals are delivered in the live stream.
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- run: ['grep', '-n', 'observer', 'src/forgel/agent.py'] — See where step observers are called.
-- run: ['grep', '-rn', '_step_taken', 'src/forgel'] — Find the callers that report research steps during a session.
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/live.py
-- read_file: src/forgel/live.py
-- run: ['grep', '-n', 'action', 'tests/e2e/run_session_e2e.py'] — See how the session gate produces engine action reports through the bridge.
-- run: ['grep', '-n', 'action\\|Observations\\|read_file', 'tests/e2e/scripted_responder.py'] — Check the scripted bridge responder for action replies.
-- read_file: tests/e2e/run_session_e2e.py
-- read_file: tests/e2e/run_session_e2e.py
-- read_file: tests/e2e/run_session_e2e.py
-- read_file: tests/e2e/gate_report.py
-- run: ['ls'] — Check the repository root for the environment contract.
-- run: ['which', 'Xvfb', 'xterm'] — Check whether the real terminal tooling exists in this sandbox.
-- read_file: environment.yaml
-- read_file: tests/test_e2e.py
-- run: ['grep', '-rn', 'Ctrl', 'README.md', 'docs/engine-behaviour.md', 'docs/program/decisions.md'] — Find documented client keys in user documentation.
-- run: ['grep', '-rn', 'toggle\\|expand', 'tests/e2e'] — Check the terminal gate for any existing detail-toggle support.
-- run: ['grep', '-rln', 'forgel-code', 'docs'] — Find which documents describe the client.
-- read_file: docs/program/specs/20261203120319_gate-the-client-on-a-real-terminal-end-t.md
-- run: ['grep', '-n', 'Ctrl+O\\|detail\\|expand', 'docs/program/agent/20261203120319_confine-in-place-redrawing-to-the-line-b.md'] — Check whether the client rework kept the detail toggle.
-- run: ['grep', '-n', 'Ctrl+O\\|detail\\|expand\\|arrow\\|Left', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md'] — Check the gate task report for the client's keys observed in a real terminal.
-- read_file: docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md
-- run: ['grep', '-n', 'Ctrl', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md'] — Find the gate report's description of Ctrl+O and the client's screen.
-- read_file: docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl
-- run: ['grep', '-rn', 'read_file', 'docs/program/agent/20261201123012_show-the-agent-s-actions-and-tool-calls-.review.md'] — Find the reviewer's description of rendered action entries.
-- run: ['grep', '-rn', 'ACTION_', 'docs/program/agent/20261201123012_show-the-agent-s-actions-and-tool-calls-.md'] — Find action-entry rendering vocabulary in the client task report.
-- run: ['grep', '-n', 'expanded', 'docs/program/agent/20261201123012_show-the-agent-s-actions-and-tool-calls-.transcript.jsonl'] — Locate the recorded sample of the expanded action view.
-- run: ['grep', '-rn', 'action_outcome_done', 'docs/program/agent'] — Find the English outcome labels the client renders.
-- run: ['grep', '-rn', '\\"action_target\\"', 'docs/program/agent'] — Find the English labels of the expanded action fields.
-- run: ['grep', '-rho', 'action_outcome_[a-z_]*["\']: ["\'][^"\']*', 'docs/program/agent'] — Extract the outcome label mapping the client uses.
-- run: ['grep', '-rho', 'action_target[^,}]*', 'docs/program/agent'] — Find the target label in the client label tables.
-- run: ['grep', '-rho', 'action_done[^,}]*', 'docs/program/agent'] — Find the done label mapping.
-- run: ['grep', '-rho', 'action_outcome[^,}]*', 'docs/program/agent'] — Find the English outcome labels.
-- run: ['grep', '-rho', '\\"result\\": {[^}]*}', 'docs/program/agent'] — Confirm the English result label of an expanded action entry.
-- run: ['grep', '-n', 'step\\|stream\\|answerable\\|_answer_stream', 'src/forgel/client_cli.py'] — Check the engine's client-facing say protocol for step events.
-- run: ['grep', '-rn', 'STEP\\|event.*step', 'src/forgel/agent.py'] — See whether the agent's say path emits step events.
-- read_file: src/forgel/client_cli.py
-- run: ['grep', '-n', 'def emit\\|def write\\|on_text\\|on_step\\|stream', 'src/forgel/client_cli.py'] — Identify the say streaming path and its event producers.
-- run: ['grep', '-n', 'more message\\|waiting for the engine\\|accepted', 'src/forgel/live.py'] — Confirm which engine command produces the client's session events.
-- run: ['grep', '-rho', 'forgel live[^\\"\']*', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md'] — Confirm the client drives the engine's live session.
-- run: ['grep', '-rho', 'forgel live[^\\"\']*', 'docs/program/agent/20261203111750_keep-diffs-and-the-in-session-decision-r.md'] — Confirm the client's engine command in the diff task report.
-- run: ['grep', '-rho', 'forgel live[^\\\\\\"\']\\{0,40\\}', 'docs/program/agent/20261203111750_keep-diffs-and-the-in-session-decision-r.transcript.jsonl'] — Find the client's live-session invocation in its task transcript.
-- run: ['ls', 'docs/program/agent'] — Find the exact agent artifact names for the client decision task.
-- run: ['grep', '-n', 'action-details\\|toggle\\|detail\\|Ctrl', 'docs/program/agent/20261203120319_confine-in-place-redrawing-to-the-line-b.md'] — Check how the client rework treats the detail toggle.
-- run: ['grep', '-n', '## Summary', 'docs/program/agent/20261203120319_confine-in-place-redrawing-to-the-line-b.md'] — Locate the summary of the client rework report.
-- read_file: docs/program/agent/20261203120319_confine-in-place-redrawing-to-the-line-b.md
-- run: ['grep', '-rho', '\\"(home|end|up|down|left|right)\\": \\"[a-z-]*\\"', 'docs/program/agent'] — Find the composer key names for Home/End and arrows.
-- run: ['grep', '-rho', 'KEY_[A-Z_]* = \\"[a-z-]*\\"', 'docs/program/agent'] — Find the client's key constant names.
-- run: ['grep', '-rn', 'Home', 'docs/program/agent/20261201000618_compose-messages-with-full-keyboard-edit.md'] — Check whether the composer specification names Home/End.
-- run: ['grep', '-rln', 'Home end\\|home\\|line start', 'docs/program/agent'] — Find reports that mention Home/End key support in the composer.
-- run: ['grep', '-n', 'Home\\|End\\|Ctrl', 'docs/program/agent/20261201123012_open-a-keyboard-driven-interactive-termi.md'] — Check which editing keys the client composer supports.
-- run: ['grep', '-rho', '((LEFT|RIGHT|UP|DOWN|HOME|END|BACKSPACE|DELETE)[A-Z_]* = \\"[a-z-]*\\")', 'docs/program/agent'] — Extract the composer key constants.
-- run: ['grep', '-rho', 'name == \\"(left|right|up|down|home|end|backspace|delete)\\"', 'docs/program/agent'] — Find composer key handling by key name.
-- run: ['grep', '-rho', '"home"[^,)]*', 'docs/program/agent/20261201123012_open-a-keyboard-driven-interactive-termi.transcript.jsonl'] — Find the home key binding in the client composer transcript.
-- run: ['grep', '-rho', '"end"[^,)]*', 'docs/program/agent/20261201123012_open-a-keyboard-driven-interactive-termi.transcript.jsonl'] — Find the end key binding in the client composer transcript.
-- run: ['grep', '-n', 'live', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md'] — Determine which engine protocol the client uses in the gate.
-- run: ['grep', '-rn', '"event"', 'src/forgel/client_cli.py', 'src/forgel/agent.py', 'src/forgel/live.py'] — Find which engine paths emit request events to a client.
-- run: ['grep', '-rn', 'def emit', 'src/forgel'] — Find the engine's event emitter.
-- run: ['grep', '-n', 'write(\\|emit(', 'src/forgel/client_cli.py'] — See all event writes of the client-facing engine command.
-- read_file: src/forgel/client_cli.py
-- read_file: src/forgel/client_cli.py
-- run: ['grep', '-rn', 'say --json', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.review.md', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.qa.md'] — Check the reviewer's and QA's description of the client-engine protocol.
-- run: ['grep', '-rn', 'action\\|step', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.review.md'] — See whether the review mentions the client's action display.
-- run: ['grep', '-n', 'say\\|live\\|stream', 'src/forgel/cli.py'] — Inspect the engine command surface the client can choose.
-- run: ['grep', '-n', 'add_parser\\|set_defaults', 'src/forgel/client_cli.py'] — List the client-facing engine commands.
-- run: ['grep', '-rn', 'client_cli', 'src/forgel/cli.py'] — Find how client commands are registered.
-- run: ['grep', '-n', 'live\\|say', 'src/forgel/client_cli.py'] — Find the say and live entry points in the client-facing engine module.
-- run: ['grep', '-n', 'def build(', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl'] — Locate the client command-builder source in the gate transcript.
-- run: ['grep', '-n', '-A', '18', 'def _step_target', 'src/forgel/agent.py'] — See how the engine builds the target of a reported action.
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- read_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['grep', '-n', '# -- ', 'tests/e2e/run_client_terminal_e2e.py'] — Check the step numbering of the scenario comments.
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py'] — Check the edited gate modules compile.
-- run: ['python3', '-c', 'import Xlib; print(Xlib.__version__)'] — Confirm the X11 client library is available for the real terminal.
-- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Drive the extended real-terminal scenario and read its evidence.
-- run: ['python3', '-m', 'forgel', 'version', '--json'] — Inspect the engine version answer the client could not confirm.
-- run: ['env', 'PYTHONPATH=src', 'python3', '-m', 'forgel', 'version', '--json'] — Check the engine version answer with the gate's own environment.
-- run: ['grep', '-rln', 'could not confirm the engine', 'docs/program/agent'] — Find the client's engine-version check in the recorded artifacts.
-- run: ['grep', '-no', '.\\{0,300\\}could not confirm the engine.\\{0,500\\}', 'docs/program/agent/20261124152248_check-the-engine-version-at-client-start.transcript.jsonl'] — Read the client's version check around its own message.
-- run: ['grep', '-n', 'version', 'docs/program/agent/20261124152248_check-the-engine-version-at-client-start.md'] — Read how the client confirms the engine version.
-- run: ['python3', '-m', 'forgel', 'version', '--json', '--home', '/tmp/forgel-probe'] — Reproduce the exact version call the gate's wrapper makes.
-- run: ['python3', '-m', 'forgel', '--version'] — Check the plain version answer the client might parse.
-- run: ['grep', '-rn', '-A', '6', 'version --json\\|"kind": "version"', 'docs/engine-behaviour.md', 'README.md'] — Read the documented machine-readable version answer.
-- run: ['grep', '-rn', 'version', 'src/forgel/engine_version.py'] — Inspect the engine's version answer builder.
-- run: ['grep', '-n', 'def supported', 'docs/program/agent/20261124152248_check-the-engine-version-at-client-start.transcript.jsonl'] — Locate the client's version comparison source in the recorded transcript.
-- run: ['grep', '-n', 'class Engine', 'docs/program/agent/20261124152248_check-the-engine-version-at-client-start.transcript.jsonl'] — Locate the client engine adapter source in the transcript.
-- run: ['grep', '-rln', 'The answer names', 'docs/program/agent'] — Find the exact newer version-check code that produced the message.
-- run: ['grep', '-rn', 'The answer names', 'docs/program/agent/20261202104018_release-audit-on-an-engine-at-the-declar.md', 'docs/program/agent/20261202055601_release-audit-launching-the-installed-te.md'] — Read the audit's account of the engine version confirmation.
-- run: ["grep", "-rn", "confirm", "docs/program/agent/20261202104018_release-audit-on-an-engine-at-the-declar.md"] — Read what the audit found about engine version confirmation.
-- run: ['grep', '-rn', 'confirm', 'docs/program/agent/20261202104018_release-audit-on-an-engine-at-the-declar.md'] — Read the audit finding about the engine version confirmation.
-- run: ['grep', '-rln', 'def reported_version', 'docs/program/agent'] — Find the latest recorded client version-confirmation source.
-- run: ['grep', '-n', 'The answer names', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl'] — Locate the client version-check message in the gate transcript.
-- run: ['grep', '-n', 'def reported_version', 'docs/program/agent/20261204170825_release-audit-a-user-who-opens-the-detai.transcript.jsonl'] — Locate the latest client compat source in this audit's transcript.
-- run: ['python3', '-m', 'forgel', 'version', '--json', '--json'] — Check whether a repeated JSON flag changes the version answer.
-- run: ['python3', '-c', 'import sys; print(sys.version); print(sys.executable)'] — Identify the interpreter the gate installs and runs the client with.
-- run: ['grep', '-n', 'The answer names', 'docs/program/agent/20261203120319_echo-typed-characters-immediately.transcript.jsonl'] — Locate the newer version-check message in a client task transcript.
-- run: ['grep', '-n', 'version', 'pyproject.toml'] — Read the declared internal version of the engine.
-- read_file: src/forgel/engine_version.py
-- run: ['grep', '-rn', '0.3.0-alpha.1', 'docs/program/releases'] — Find when main's internal alpha version was assigned for this release.
-- run: ['grep', '-rn', '0.3.0-alpha.1', 'CHANGELOG.md'] — Check the changelog for the internal version assignment.
-- run: ['grep', '-rn', 'alpha', 'docs/install.md', 'README.md', 'docs/program/releases/20261202180122204305_forgel-code-usable-terminal-session-and-real-ter/plan.md'] — Check how internal alpha versions are meant to work with the installed client.
-- run: ['grep', '-n', 'unconfirmed_message(found)', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl'] — Check whether the installed client at the gate task already rejected alpha versions.
-- run: ["grep", "-n", "numeric_version(found)", "docs/program/agent/20261203120319_echo-typed-characters-immediately.transcript.jsonl"] — Confirm the strict alpha check existed in the client task of the same day.
-- run: ["grep", "-rn", "alpha", "docs/program/state.md", "CHANGELOG.md"] — Check the recorded internal version timeline.
-- run: ['grep', '-rn', '0.3.0', 'docs/program/releases/20261202180122204305_forgel-code-usable-terminal-session-and-real-ter/plan.md'] — Read the release plan's version references.
-- run: ['ls', '-la', 'pyproject.toml', 'tests/e2e/run_client_terminal_e2e.py'] — Compare file timestamps to judge when the internal version was declared.
-- run: ['grep', '-rln', 'internal alpha', 'docs/program/specs'] — Look for a task about the client accepting an internal-alpha engine.
-- run: ['ls', '-la', 'docs/program/specs', 'docs/program/tasks'] — See the most recent task artifacts by timestamp.
-- run: ['grep', '-n', '0.3.0\\|0.2.0\\|version', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.qa.md'] — Check the gate task's QA for the engine version it ran against.
-- run: ['grep', '-n', '0.3.0-alpha\\|engine.*version\\|minimum', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.md'] — Check the gate task report for the engine version pairing.
-- run: ["grep", "-n", "terminal", "docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.qa.md"] — Read the QA evidence for the terminal gate.
-- run: ['grep', '-n', 'terminal', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.qa.md'] — Read the QA evidence for the terminal gate.
-- run: ['grep', '-n', 'CLIENT TERMINAL', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.qa.md'] — Find the client terminal gate evidence in the QA report.
-- run: ['grep', '-no', '0\\.[23]\\.0[^\\\\\\" ]*', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl'] — Find the engine version present during the original gate run.
-- read_file: docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl
-- run: ['grep', '-n', '-A', '8', 'registry_path:templates_path\\|registry_path:', 'src/forgel/config.py'] — Check the engine's default data paths before building a temporary engine copy.
-- run: ['grep', '-rn', 'registry_path', 'src/forgel/entry.py', 'src/forgel/cli.py', 'src/forgel/config.py'] — Find how the engine locates its registry at runtime.
-- read_file: src/forgel/config.py
-- run: ['grep', '-n', 'tmp', '.gitignore'] — Confirm the temporary engine copy is ignored by the repository.
-- run: ['mkdir', '-p', 'tmp/engine-final'] — Create the temporary tree for a diagnostic engine build.
-- run: ['cp', '-R', 'src', 'tmp/engine-final/src'] — Copy the engine package for the diagnostic build.
-- run: ['cp', 'pyproject.toml', 'tmp/engine-final/pyproject.toml'] — Give the diagnostic engine its own version declaration.
-- edit_file: tmp/engine-final/pyproject.toml
-- run: ['ln', '-s', '/Users/okalistratov/Documents/sites/metaharness/registry', 'tmp/engine-final/registry'] — Point the diagnostic engine at the repository registry.
-- read_file: tmp/engine-final/pyproject.toml
-- run: ['ln', '-s', '../../registry', 'tmp/engine-final/registry'] — Link the registry into the diagnostic engine tree.
-- edit_file: tmp/engine-final/pyproject.toml
-- run: ['cp', '-R', 'registry', 'tmp/engine-final/registry'] — Provide the diagnostic engine with the repository registry.
-- run: ['cp', '-R', 'jurisdiction', 'tmp/engine-final/jurisdiction'] — Provide the diagnostic engine with the jurisdiction data.
-- run: ['env', 'PYTHONPATH=tmp/engine-final/src', 'python3', '-m', 'forgel', 'version', '--json'] — Confirm the diagnostic engine reports a version the client accepts.
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Verify the new steps against an engine version the installed client accepts.
-- run: ['grep', '-n', 'stream.Runner', 'docs/program/agent/20261203120319_gate-the-client-on-a-real-terminal-end-t.transcript.jsonl'] — Find how the client reads its request events.
-- run: ['grep', '-rln', 'forgel_code/stream.py', 'docs/program/agent'] — Find a recorded copy of the client stream parser.
-- run: ['grep', '-n', 'ACTION = \\|TEXT = \\|PROPOSAL = \\|def parse_event\\|def event(', 'docs/program/agent/20261201123012_show-the-agent-s-actions-and-tool-calls-.transcript.jsonl'] — Find the client's event classification in the recorded source.
-- run: ['grep', '-n', 'def classify\\|ACTION\\b', 'docs/program/agent/20261201123012_show-proposed-file-changes-as-diffs-and-.transcript.jsonl'] — Find the client stream parser rules for action and proposal events.
-- run: ['grep', '-n', 'ACTION_NAME_FIELDS\\|ACTION_STATE_FIELDS\\|STARTED_STATES\\|\\"step\\"', 'docs/program/agent/20261201123012_show-proposed-file-changes-as-diffs-and-.transcript.jsonl'] — Read which event spellings the client accepts as an action.
-- run: ['grep', '-n', 'step', 'docs/program/agent/20261201123012_show-the-agent-s-actions-and-tool-calls-.md'] — Check whether the client accepts the engine's step event spelling.
-- run: ['grep', '-rho', 'ACTION_NAME_FIELDS = [^\\n]*', 'docs/program/agent'] — Extract the client's accepted action-name fields.
-- run: ['grep', '-rho', 'ACTION_STATE_FIELDS = [^\\n]*', 'docs/program/agent'] — Extract the client's accepted action-state fields.
-- run: ['grep', '-A', '8', 'ACTION_NAME_FIELDS = (', 'docs/program/agent/20261201123012_show-proposed-file-changes-as-diffs-and-.transcript.jsonl'] — Read the accepted action field spellings in the client parser.
-- run: ['grep', '-n', 'say', 'tests/test_client.py'] — Find the existing tests for the engine's client-facing say command.
-- run: ["grep", "-rn", "def say\\|settle_changes\\|_answer_stream", "tests"] — Find tests around the say proposal protocol.
-- read_file: tests/test_client.py
-- read_file: tests/test_client.py
-- read_file: src/forgel/client_cli.py
-- read_file: src/forgel/client_cli.py
-- run: ['grep', '-n', 'classify\\|def handle_outcome', 'src/forgel/outcome.py', 'src/forgel/agent.py'] — Check whether a say request makes a classification model call first.
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/outcome.py
-- run: ['grep', '-n', '-A', '40', 'def _message_outcome', 'src/forgel/outcome.py'] — See whether a free message is classified before the agent answers.
-- run: ["grep", "-rn", "-A", "30", "model-script.json", "src/forgel/model.py"] — Check how scripted model responses are consumed.
-- run: ['grep', '-rn', 'model-script', 'src/forgel'] — Find the scripted model client.
-- read_file: src/forgel/model.py
-- run: ['grep', '-n', '-A', '30', 'class ScriptedModelClient', 'src/forgel/model.py'] — Read how the scripted client serves repeated calls.
-- edit_file: src/forgel/client_cli.py
-- edit_file: src/forgel/client_cli.py
-- edit_file: src/forgel/client_cli.py
-- edit_file: tests/test_client.py
-- run: ['python3', '-m', 'unittest', 'tests.test_client', '-v'] — Verify the new step reporting and the existing client commands.
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['rm', '-rf', 'tmp/engine-final/src'] — Refresh the diagnostic engine copy with the new engine code.
-- run: ['cp', '-R', 'src', 'tmp/engine-final/src'] — Copy the changed engine into the diagnostic tree.
-- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Verify the detailed view and in-place editing in the real terminal after the engine repair.
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py', 'src/forgel/client_cli.py', 'tests/test_client.py'] — Check the edited modules compile before the long gate run.
-- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run the real-terminal gate to judge the corrected steps.
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- read_file: tests/e2e/README.md
-- edit_file: tests/e2e/README.md
-- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Verify the live-turn detailed view step now passes end to end.
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm the return-from-detail step now judges the ordinary view correctly.
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py'] — Check the updated scenario compiles.
-- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Verify the return-from-detail step through the next turn's compact entry.
-- run: ['grep', '-rn', '"say"', 'tests'] — Check every test that runs the say command for the streamed-events change.
-- run: ['grep', '-rn', 'say --json\\|\'say\', \'--json\'\\|"say", "--json"', 'tests', 'src'] — Find callers that parse a single say answer.
-- run: ['python3', '-m', 'unittest', 'tests.test_client', 'tests.test_proposed_changes', 'tests.test_live', 'tests.test_integration'] — Check the engine change against the say, proposal and live session tests.
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['rm', '-rf', 'tmp/engine-final'] — Remove the temporary diagnostic engine tree from the repository.
-- run: ['env', 'FORGEL_MODEL_MODE=script', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_e2e.py'] — Check the cross-repository client gate still passes after the say change.
-- run: ['grep', '-rn', 'DETAIL_', 'tests/e2e'] — Check no reference to the removed detail constants remains.
-- run: ['grep', '-rn', 'engine-final', 'tests', 'src'] — Confirm no diagnostic path remains in the delivered code.
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py', 'src/forgel/client_cli.py', 'tests/test_client.py'] — Final compile check of the delivered files.
-- run: ['python3', '-m', 'unittest', 'tests.test_client'] — Final run of the engine tests for the changed command.
+- bash: git status --short 2>/dev/null | head -50; echo ---; git log --oneline -5 2>/dev/null — See the current uncommitted state of the task files
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && python3 -m unittest discover -s tests 2>&1 | tail -20 — Run the repository test gate to see the current state
+- run: ['git', 'status', '--short'] — See the working tree state of the task files
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate to check the current state
+- run: ['git', 'status', '--short', '--untracked-files=all'] — Check for untracked temp files left by the previous attempt
+- run: ['git', 'diff', '--stat'] — Size of the task diff
+- run: ['git', 'diff', 'src/forgel/client_cli.py'] — Review the product change
+- run: ['git', 'diff', 'tests/e2e/terminal_driver.py'] — Review the driver change
+- run: ['git', 'diff', 'tests/e2e/run_client_terminal_e2e.py'] — Review the e2e verification change
+- run: ['git', 'diff', 'tests/e2e/README.md', 'tests/test_client.py'] — Review documentation and unit test changes
+- run: ['python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the real-terminal end-to-end verification this task extends
+- run: ['git', 'status', '--short', '--untracked-files=all', '--', 'tmp'] — Confirm no leftover temporary engine copy remains
+- run: ['grep', '-rn', 'engine-final', 'tests', 'src', 'tests/e2e/README.md'] — Confirm no reference to the temporary engine copy remains
+- run: ['grep', '-rn', 'exactly one JSON', 'docs', 'README.md', 'INTERNAL.md'] — Check user documentation for the previous single-object claim
+- run: ['grep', '-rn', '--include=*.md', '-e', 'one JSON object', 'docs/engine-behaviour.md', 'docs/install.md', 'README.md', 'INTERNAL.md', 'src/forgel'] — Check docs for a single-object contract for the say command
+- read_file: README.md — Read the README statement about machine output
+- run: ['grep', '-n', 'install\\|source\\|forgel-code\\|launcher', 'tests/e2e/run_client_terminal_e2e.py'] — Understand where the installed client comes from in the e2e
+- run: ['grep', '-n', '-A', '12', 'def _add\\|def wait_for\\|def run_gate', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py'] — Check how a failing step is reported and whether a timeout aborts the run
+- read_file: tests/e2e/terminal_driver.py — See what wait_for does on timeout
+- read_file: tests/e2e/run_client_terminal_e2e.py — See run_gate exception handling and step reporting
+- read_file: src/forgel/client_cli.py — Confirm the streamed-request condition and event wiring in say
