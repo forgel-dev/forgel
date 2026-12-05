@@ -17,6 +17,21 @@ from typing import Sequence
 
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
+    from .model import ModelUnavailable
+
+    try:
+        return _dispatch(arguments)
+    except ModelUnavailable as exc:
+        print(f"forgel: {exc}", file=sys.stderr)
+        print(
+            "forgel: the run is stopped; start it again when the model "
+            "is reachable.",
+            file=sys.stderr,
+        )
+        return 1
+
+
+def _dispatch(arguments: Sequence[str]) -> int:
     if arguments and arguments[0] == "cost":
         from .costs import cost_command
 

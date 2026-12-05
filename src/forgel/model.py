@@ -33,6 +33,33 @@ class ModelError(RuntimeError):
     """The model endpoint is not configured or returned an invalid answer."""
 
 
+class ModelUnavailable(BaseException):
+    """The model did not answer for its whole budget and no judge did either.
+
+    The call spent its entire sixty-minute budget while every liveness check
+    in that window also failed to produce a verdict. Calling it again cannot
+    help: the provider accepts requests and never answers, and the judge that
+    would decide liveness is stuck on the same provider. This is not a failed
+    call to retry, so it is not a ``ModelError`` and no ordinary handler
+    catches it: the process stops with its reason.
+
+    A verdict of "hung" is not this case: that is a normal stop of one call
+    and the runtime carries on with the next step.
+    """
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _unavailable(seconds: float) -> ModelUnavailable:
+    minutes = max(1, int(round(float(seconds) / 60.0)))
+    return ModelUnavailable(
+        "the model is unavailable: the call and every liveness check for "
+        f"{minutes} minute(s) got no answer"
+    )
+
+
 def _answer_content(body: Mapping[str, Any]) -> str | None:
     """The text of the first answer, or ``None`` for an empty answer."""
 
@@ -250,16 +277,20 @@ class OpenAICompatibleClient:
     def _timeout_for_attempt(self) -> float | None:
         remaining = self.budget.remaining()
         if remaining is not None and remaining <= 0:
-            raise ModelError(
-                f"model call exceeded the {self.budget.seconds:g}s deadline "
-                "without a successful liveness check"
-            )
+            raise _unavailable(self.budget.seconds)
         transport = float(self.config.timeout or 0)
         if remaining is None:
             return transport or None
         if transport > 0:
             return min(transport, remaining)
         return remaining
+
+    def _raise_if_budget_spent(self, exc: BaseException) -> None:
+        """A transport failure after the budget ended is model unavailability."""
+
+        remaining = self.budget.remaining()
+        if remaining is not None and remaining <= 0:
+            raise _unavailable(self.budget.seconds) from exc
 
     def complete(
         self,
@@ -328,6 +359,7 @@ class OpenAICompatibleClient:
                     )
                 ) from exc
             except (urllib.error.URLError, OSError) as exc:
+                self._raise_if_budget_spent(exc)
                 if attempt < attempts:
                     self._retry_sleep(attempt)
                     continue
@@ -489,6 +521,7 @@ class OpenAICompatibleClient:
                 urllib.error.URLError,
                 OSError,
             ) as exc:
+                self._raise_if_budget_spent(exc)
                 if attempt < attempts and not produced:
                     self._retry_sleep(attempt)
                     continue
@@ -564,10 +597,7 @@ class BridgeModelClient:
     def _remaining(self) -> float | None:
         remaining = self.budget.remaining()
         if remaining is not None and remaining <= 0:
-            raise ModelError(
-                f"model call exceeded the {self.budget.seconds:g}s deadline "
-                "without a successful liveness check"
-            )
+            raise _unavailable(self.budget.seconds)
         return remaining
 
     def complete(

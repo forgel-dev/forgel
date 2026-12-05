@@ -41,5 +41,12 @@ The ten-minute threshold and interval can be changed for an environment with
 A model call has a sixty-minute budget that the judge renews after every
 verdict. While the judge keeps answering, the call has no deadline of its own;
 the budget only ends a call that no verdict has reached for sixty minutes —
-when the call and the judge are both stuck on the same unresponsive endpoint.
-A stream renews its budget on every piece it produces.
+when the call and every liveness check in that window got no answer from the
+same unresponsive endpoint. A stream renews its budget on every piece it
+produces.
+
+A verdict that stops one call as hung is a normal step failure: the runtime
+records it and carries on with the next step. Only the absence of any verdict
+for the whole budget means the model is unavailable, and then the runtime
+stops the process with that reason instead of turning it into a failed step
+for the next step to retry.

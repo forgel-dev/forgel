@@ -16,6 +16,7 @@ from forgel.model import (
     ModelConfig,
     ModelError,
     ModelMessage,
+    ModelUnavailable,
     OpenAICompatibleClient,
     UsageCounter,
     build_model_client,
@@ -147,9 +148,10 @@ class ModelDeadlineTest(unittest.TestCase):
     def test_a_call_without_a_verdict_hits_its_budget(self) -> None:
         client = self._client(0.05)
         client.budget.deadline = time.monotonic() - 1
-        with self.assertRaises(ModelError) as ctx:
+        with self.assertRaises(ModelUnavailable) as ctx:
             client._timeout_for_attempt()
-        self.assertIn("deadline", str(ctx.exception))
+        self.assertIn("unavailable", str(ctx.exception))
+        self.assertNotIsInstance(ctx.exception, ModelError)
 
     def test_a_verdict_renews_the_budget(self) -> None:
         client = self._client(0.2)
@@ -163,6 +165,40 @@ class ModelDeadlineTest(unittest.TestCase):
         self.assertEqual(
             client.complete([ModelMessage("user", "hello")]), "answered"
         )
+
+    def test_a_transport_failure_after_the_budget_is_unavailability(self) -> None:
+        client = self._client(0.05)
+        client.budget.deadline = time.monotonic() - 1
+        with self.assertRaises(ModelUnavailable):
+            client._raise_if_budget_spent(OSError("timed out"))
+
+    def test_ordinary_handlers_do_not_swallow_the_stop(self) -> None:
+        try:
+            raise ModelUnavailable("the model is unavailable")
+        except ModelError:
+            self.fail("a ModelError handler swallowed the stop")
+        except Exception:
+            self.fail("a generic handler swallowed the stop")
+        except ModelUnavailable:
+            pass
+
+    def test_the_process_stops_with_the_reason(self) -> None:
+        import contextlib
+        import io
+
+        from forgel import entry
+
+        stderr = io.StringIO()
+        with patch(
+            "forgel.cli.main",
+            side_effect=ModelUnavailable(
+                "the model is unavailable: no answer came for 60 minute(s)"
+            ),
+        ), contextlib.redirect_stderr(stderr):
+            code = entry.main(["status", "p"])
+        self.assertEqual(code, 1)
+        self.assertIn("the model is unavailable", stderr.getvalue())
+        self.assertIn("the run is stopped", stderr.getvalue())
 
 
 class ModelRetryTest(unittest.TestCase):
