@@ -92,6 +92,17 @@ Operations:
   task_review re-runs QA and the independent review; when you believe a
   failed review's verdict is wrong, put the concrete reason in "reason" (or
   "feedback") and the reviewer re-examines the diff with that note;
+- task_finalize: run the completion finalizer on this task's uncommitted
+  files. It decides commit, revert, ignore or escalate for every path and
+  commits the selected set. Use it before QA when the QA failure says the
+  task repository still has uncommitted files; the finalizer's verdict is
+  final unless you return the paths with a concrete note;
+- task_pause: pause this task without cancelling it; its place in the plan
+  stays and a later retry resumes it;
+- task_handover: write a requirements document and queue a new task — for an
+  unrelated defect that blocks this task, or for escalated files that are
+  useful but unrelated. Pause this task when it cannot proceed until the new
+  one lands; retry it after that;
 - release_resume, release_replan, release_audit, release_finalize,
   release_fix: run a release operation now;
 - ask_user: stop and ask the owner; only when required access is missing or
@@ -122,7 +133,14 @@ Return exactly one JSON object:
   "feedback": ["concrete instruction for rework or reject"],
   "issue": "the specification defect for respec",
   "question": "the one question for ask_user",
-  "release_id": "the release for a release operation, when not the current one"
+  "release_id": "the release for a release operation, when not the current one",
+  "args": {"task_id": "task for a task operation",
+           "note": "the controller's note to the finalizer",
+           "title": "title for task_handover",
+           "request": "the behaviour task_handover must deliver",
+           "repo_id": "repository for task_handover",
+           "paths": ["escalated or uncommitted paths for task_handover"],
+           "pause": true}
 }
 
 Return JSON only. Never emit tool-call markup such as <｜｜DSML｜｜> or XML;
@@ -157,6 +175,9 @@ TASK_ACTIONS = {
     "task_process",
     "task_qa",
     "task_review",
+    "task_finalize",
+    "task_pause",
+    "task_handover",
     "block",
     "ask_user",
 }
@@ -218,6 +239,9 @@ PERMISSIONS = """You decide the next step; you do not edit files, run commands o
 - cancel/block/stop: end the work and report the state.
 The coding agent edits files and runs repository commands; its git is read-only. The runtime commits the selected change set. Never send work back to make the agent run a git write command or perform a commit. Never ask the coding agent to commit, revert, ignore, stage, clean or keep repository files or artifacts: the completion step owns the commit set and the reviewer owns the review.
 Before retry or rework, compare the failure with the checks and the environment: if the same command would produce the same result, a repeat cannot help; stop when the task cannot succeed as written.
+
+When QA fails because the task repository still has uncommitted files, do not run QA again: use task_finalize first and let it decide commit, revert, ignore or escalate for every file, then continue the stage. If the finalizer escalates files that are useful but unrelated to this task, hand them over as a new task. If its decision was wrong — the files belong to this task or must be removed — return them to the finalizer with a concrete note.
+When a task is blocked by an unrelated defect in the product or in its tests, do not rework the task for that defect: pause the task, hand over a new task that fixes the unrelated defect, and retry the paused task after the new one lands. The failure record carries the command output that shows the defect; use it to decide.
 When the stop is a review rejection, the task cannot be accepted while the review verdict is fail. If you believe the verdict is wrong, use task_review with your concrete note so the reviewer re-examines the attributed diff; otherwise use rework with the reviewer's blocking findings. Accept only after a later independent review passes. The review verdict is the task's result: a rework after a review rejection carries the reviewer's blocking findings in its feedback, never an earlier stage error or an unavailable-controller note."""
 
 
@@ -873,8 +897,9 @@ STAGE_NOTES: dict[str, str] = {
         "the result: task_retry (same work again), task_restart (rewrite "
         "the specification and start over), task_respec (rewrite the "
         "requirements for the issue, then run), task_rework (same "
-        "specification, concrete feedback), task_cancel, block, "
-        "ask_user, or stop. The task keeps its status unless your "
+        "specification, concrete feedback), task_cancel, task_pause, "
+        "task_handover, task_finalize, block, ask_user, or stop. The task "
+        "keeps its status unless your "
         "operation changes it."
     ),
 }

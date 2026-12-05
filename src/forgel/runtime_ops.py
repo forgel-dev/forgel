@@ -263,6 +263,213 @@ def run_operation(
             return "The runtime had nothing runnable."
         return "The runtime advanced: " + ", ".join(processed) + "."
 
+    if name == "task_finalize":
+        task = _task(layout, str(args.get("task_id") or ""))
+        _workable(layout, task)
+        if client is None:
+            raise ValueError(
+                "no model is configured for the completion finalizer"
+            )
+        from .coding_agent import CodingAgent
+
+        note = str(
+            args.get("note") or args.get("reason") or ""
+        ).strip()
+        stage = tasks.task_stage(task)
+        result = CodingAgent(settings, ledger, client).finalize(
+            dict(project), dict(task), log, note=note
+        )
+        stored = tasks.get_task(layout, str(task["id"])) or task
+        data = dict(stored.get("result") or {})
+        if data.get("failure"):
+            data["last_failure"] = data["failure"]
+        data.pop("failure", None)
+        data["files_changed"] = list(result.get("committed") or [])
+        data["escalated"] = list(result.get("escalated") or [])
+        data["finalized"] = {
+            "commit": result.get("commit") or "",
+            "committed": list(result.get("committed") or []),
+            "reverted": list(result.get("reverted") or []),
+            "ignored": list(result.get("ignored") or []),
+        }
+        if result.get("escalated"):
+            # Files the finalizer left for the planner: the controller decides
+            # whether they become their own task or go back to the finalizer.
+            tasks.update_task(layout, str(task["id"]), result=data)
+            return str(result.get("summary") or "")
+        data["resume_stage"] = (
+            stage if stage in {"qa", "review"} else "qa"
+        )
+        tasks.update_task(
+            layout,
+            str(task["id"]),
+            status="pending",
+            started_at="",
+            finished_at="",
+            result=data,
+        )
+        return (
+            str(result.get("summary") or "")
+            + f" Task {task['id']} continues at {data['resume_stage']}."
+        )
+
+    if name == "task_pause":
+        task = _task(layout, str(args.get("task_id") or ""))
+        _workable(layout, task)
+        reason = str(
+            args.get("reason") or args.get("notes") or ""
+        ).strip()
+        paused = tasks.pause_task(layout, str(task["id"]), reason)
+        return (
+            f"Task {paused['id']} is paused"
+            + (f": {reason}" if reason else ".")
+        )
+
+    if name == "task_handover":
+        import subprocess
+
+        from . import git_ops
+        from .program_manifest import entries
+
+        source: dict[str, Any] | None = None
+        reference = str(args.get("task_id") or "").strip()
+        if reference:
+            source = _task(layout, reference)
+            _workable(layout, source)
+        title = str(args.get("title") or "").strip()
+        request = str(
+            args.get("request")
+            or args.get("goal")
+            or args.get("description")
+            or ""
+        ).strip()
+        if not title or not request:
+            raise ValueError(
+                "task_handover needs a title and a request"
+            )
+        repo_id = str(
+            args.get("repo_id")
+            or (source or {}).get("repo_id")
+            or ""
+        ).strip()
+        known = [str(item["id"]) for item in entries(layout)]
+        if not repo_id and len(known) == 1:
+            repo_id = known[0]
+        if repo_id not in known:
+            raise ValueError(
+                f"unknown repository {repo_id!r}; expected one of "
+                + ", ".join(known)
+            )
+        if client is None:
+            raise ValueError(
+                "no model is configured for the requirements writer"
+            )
+        raw_paths = args.get("paths") or []
+        if isinstance(raw_paths, str):
+            raw_paths = [raw_paths]
+        paths = [
+            str(item).strip()
+            for item in raw_paths
+            if str(item).strip()
+        ]
+        repo = layout.repo_path(repo_id)
+        diffs: list[str] = []
+        if paths:
+            dirty = set(git_ops.status_paths(repo))
+            missing = [item for item in paths if item not in dirty]
+            if missing:
+                raise ValueError(
+                    "not uncommitted files of the task: "
+                    + ", ".join(missing)
+                )
+            for path in paths:
+                try:
+                    completed = subprocess.run(
+                        ["git", "-C", str(repo), "diff", "--no-color",
+                         "--", path],
+                        capture_output=True, text=True, timeout=30,
+                    )
+                    diffs.append(completed.stdout)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+        spec = specs.write_task_spec(
+            settings,
+            layout,
+            request,
+            "",
+            {
+                "title": title,
+                "summary": request,
+                "repo_id": repo_id,
+            },
+            client,
+            log,
+        )
+        task_id = tasks.new_task_id(title)
+        spec_ref = f"docs/program/specs/{task_id}.md"
+        write_text(
+            layout.artifact(spec_ref),
+            specs.render_spec(
+                spec,
+                task_id,
+                plan_id=str((source or {}).get("plan_id") or ""),
+                repo_id=repo_id,
+            ),
+        )
+        created = tasks.create_task(
+            layout,
+            title,
+            list(spec.get("requirements") or []),
+            list(spec.get("acceptance") or []),
+            constraints=list(spec.get("constraints") or []),
+            work_packages=list(spec.get("work_packages") or []),
+            repo_id=repo_id,
+            spec=spec_ref,
+            assumptions=list(spec.get("assumptions") or []),
+            plan_id=str((source or {}).get("plan_id") or ""),
+            plan_goal=str((source or {}).get("plan_goal") or ""),
+            release_id=str((source or {}).get("release_id") or ""),
+            release_class=str(
+                (source or {}).get("release_class") or ""
+            ),
+            summary=str(spec.get("summary") or request),
+            e2e=list(spec.get("e2e") or []),
+            carry_over={
+                "from_tasks": [str(source["id"])] if source else [],
+                "files": paths,
+                "diff": "\n\n".join(item for item in diffs if item),
+            },
+            task_id=task_id,
+        )
+        if source is not None and args.get("pause"):
+            tasks.pause_task(
+                layout,
+                str(source["id"]),
+                f"handed over its work to task {task_id}",
+            )
+        if source is not None:
+            escalation = layout.artifact(
+                f"docs/program/escalations/{source['id']}.md"
+            )
+            if escalation.is_file():
+                try:
+                    write_text(
+                        escalation,
+                        escalation.read_text(encoding="utf-8")
+                        + f"\n- Handed over to task `{task_id}`.\n",
+                    )
+                except OSError:
+                    pass
+        return (
+            f"Task {created['id']} is queued with its requirements "
+            f"document; {len(paths)} uncommitted file(s) were handed over."
+            + (
+                f" Task {source['id']} is paused until it lands."
+                if source is not None and args.get("pause")
+                else ""
+            )
+        )
+
     if name == "task_cancel":
         task = _task(layout, str(args.get("task_id") or ""))
         task_id = str(task["id"])

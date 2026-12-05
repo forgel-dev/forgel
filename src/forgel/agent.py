@@ -325,7 +325,11 @@ the action cannot run without it):
   changes without starting or restarting it; the task status is unchanged),
   task_cancel (stop a task for good: it leaves the task list and its
   requirements document is marked cancelled), task_process (QA, review and
-  acceptance for a task), task_qa, task_review, release_resume,
+  acceptance for a task), task_qa, task_review,
+  task_finalize (decide and apply what happens to a task's uncommitted
+  files), task_pause (pause a task without cancelling it), task_handover
+  (write a requirements document and queue a new task for unrelated work),
+  release_resume,
   release_audit, release_finalize. When the
   user asks only to change or rewrite the requirements, use task_respec with
   changes and do not start or restart the task. When the user asks to restart

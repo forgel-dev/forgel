@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from forgel import specs
+from forgel import specs, tasks
 from forgel.agent import append_history
 from forgel.artifacts import write_text
 from forgel.config import Settings
@@ -15,6 +16,7 @@ from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.model import ScriptedModelClient
 from forgel.projects import create_project
+from forgel.program_manifest import set_entries
 from forgel.release_train import load_release, save_release
 from forgel.runtime_ops import OPERATIONS, run_operation
 from forgel.tasks import create_task, get_task, listed_tasks, update_task
@@ -90,6 +92,221 @@ class RuntimeOpsTest(unittest.TestCase):
             },
         )
         return release_id
+
+    def test_task_pause_resumes_on_retry(self) -> None:
+        task = self._task(status="failed")
+        text = run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "task_pause",
+            {"task_id": task["id"], "reason": "blocked by another defect"},
+            ScriptedModelClient([]),
+            log=lambda _m: None,
+        )
+        self.assertIn("paused", text)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "paused")
+        retried = tasks.retry_task(self.layout, task["id"])
+        self.assertEqual(retried["status"], "pending")
+
+    def test_finalize_commits_the_files_and_resumes_at_qa(self) -> None:
+        set_entries(
+            self.layout,
+            [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        repo = self.layout.repo_path("main")
+        repo.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        for key, value in (
+            ("user.name", "t"),
+            ("user.email", "t@example.com"),
+        ):
+            subprocess.run(
+                ["git", "config", key, value], cwd=repo, check=True
+            )
+        task = self._task(status="failed")
+        update_task(
+            self.layout,
+            task["id"],
+            result={
+                "files_changed": ["README.md"],
+                "qa": {"status": "fail"},
+                "failure": {"kind": "check", "message": "uncommitted"},
+            },
+        )
+        (repo / "README.md").write_text("fixed\n", encoding="utf-8")
+        decision = json.dumps(
+            {
+                "commit": ["README.md"],
+                "revert": [],
+                "ignore": [],
+                "escalate": [],
+            }
+        )
+        text = run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "task_finalize",
+            {"task_id": task["id"]},
+            ScriptedModelClient([decision]),
+            log=lambda _m: None,
+        )
+        self.assertIn("continues at qa", text)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertEqual(
+            stored["result"]["resume_stage"], "qa"
+        )
+        self.assertEqual(
+            stored["result"]["files_changed"], ["README.md"]
+        )
+        self.assertEqual(
+            subprocess.run(
+                ["git", "-C", str(repo), "status", "--porcelain",
+                 "--", "README.md"],
+                capture_output=True,
+                text=True,
+            ).stdout.strip(),
+            "",
+        )
+
+    def test_handover_creates_a_task_and_pauses_the_source(self) -> None:
+        set_entries(
+            self.layout,
+            [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        task = self._task(status="failed")
+        spec = json.dumps(
+            {
+                "problem": "The installer check is flaky.",
+                "outcome": "The installer check is stable.",
+                "scope": ["the installer check"],
+                "non_goals": [],
+                "requirements": ["Make the installer check stable"],
+                "acceptance": ["The installer check passes repeatedly"],
+                "constraints": [],
+                "assumptions": [],
+                "risks": [],
+                "goals": ["The installer check is stable"],
+                "user_decisions": [],
+                "user_stories": [],
+                "open_questions": [],
+                "related_documents": [],
+                "revision_history": [],
+                "external_dependencies": [],
+            }
+        )
+        client = ScriptedModelClient([spec])
+        text = run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "task_handover",
+            {
+                "task_id": task["id"],
+                "title": "Stabilize the installer check",
+                "request": "Make the installer check stable.",
+                "pause": True,
+            },
+            client,
+            log=lambda _m: None,
+        )
+        self.assertIn("queued", text)
+        source = get_task(self.layout, task["id"])
+        assert source is not None
+        self.assertEqual(source["status"], "paused")
+        created = [
+            item
+            for item in listed_tasks(self.layout)
+            if item.get("title") == "Stabilize the installer check"
+        ]
+        self.assertEqual(len(created), 1)
+        self.assertEqual(created[0]["status"], "pending")
+        self.assertTrue(
+            self.layout.artifact(created[0]["spec"]).is_file()
+        )
+
+    def test_handover_carries_uncommitted_files_to_the_new_task(self) -> None:
+        set_entries(
+            self.layout,
+            [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        repo = self.layout.repo_path("main")
+        repo.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        (repo / "notes.txt").write_text("notes\n", encoding="utf-8")
+        task = self._task(status="failed")
+        spec = json.dumps(
+            {
+                "problem": "The notes are useful.",
+                "outcome": "The notes live in the repository.",
+                "scope": ["the notes"],
+                "non_goals": [],
+                "requirements": ["Keep the notes"],
+                "acceptance": ["The notes are present"],
+                "constraints": [],
+                "assumptions": [],
+                "risks": [],
+                "goals": ["The notes are present"],
+                "user_decisions": [],
+                "user_stories": [],
+                "open_questions": [],
+                "related_documents": [],
+                "revision_history": [],
+                "external_dependencies": [],
+            }
+        )
+        run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "task_handover",
+            {
+                "task_id": task["id"],
+                "title": "Keep the notes",
+                "request": "Keep the notes in the repository.",
+                "paths": ["notes.txt"],
+            },
+            ScriptedModelClient([spec]),
+            log=lambda _m: None,
+        )
+        created = [
+            item
+            for item in listed_tasks(self.layout)
+            if item.get("title") == "Keep the notes"
+        ]
+        self.assertEqual(len(created), 1)
+        self.assertEqual(
+            created[0]["carry_over"]["files"], ["notes.txt"]
+        )
 
     def test_release_replan_supersedes_and_carries_over(self) -> None:
         task = self._task(status="running")

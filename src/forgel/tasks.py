@@ -28,6 +28,7 @@ CONTROL_PATHS = (
 VALID_STATUSES = {
     "pending",
     "running",
+    "paused",
     "review",
     "blocked",
     "done",
@@ -313,7 +314,7 @@ def task_stage(task: Mapping[str, Any]) -> str:
         return existing
     if status == "review":
         return "acceptance"
-    if status != "failed":
+    if status not in {"failed", "paused"}:
         return "developer"
     failure = dict(
         result.get("failure") or result.get("last_failure") or {}
@@ -358,6 +359,7 @@ def retry_task(
     data.pop("failure", None)
     data.pop("retry_after", None)
     data.pop("resume_stage", None)
+    data.pop("pause_reason", None)
     if stage in {"qa", "review"}:
         data["resume_stage"] = stage
     data["attempts"] = 0
@@ -373,6 +375,30 @@ def retry_task(
     )
     unblock_for_retry(layout, task_id)
     return updated
+
+
+def pause_task(
+    layout: ProjectLayout, task_id: str, reason: str = ""
+) -> dict[str, Any]:
+    """Pause a task without cancelling it.
+
+    The task leaves the runnable queue and keeps its place in the plan; a
+    later retry resumes it from the stage its result shows.
+    """
+
+    task = get_task(layout, task_id)
+    if task is None:
+        raise ValueError(f"unknown task {task_id!r}")
+    if task.get("status") == "cancelled":
+        raise ValueError(f"task {task_id} is cancelled")
+    data = dict(task.get("result") or {})
+    data["pause_reason"] = str(reason or "").strip()
+    return update_task(
+        layout,
+        task_id,
+        status="paused",
+        result=data,
+    )
 
 
 def rework_task(

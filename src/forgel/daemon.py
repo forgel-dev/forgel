@@ -530,6 +530,30 @@ def _apply_controller_decision(
     from . import controller
 
     operation = str(decision.operation)
+    if operation in {
+        "task_finalize",
+        "task_pause",
+        "task_handover",
+    }:
+        from . import runtime_ops
+
+        operation_args = dict(getattr(decision, "args", None) or {})
+        operation_args.setdefault("task_id", task_id)
+        try:
+            text = runtime_ops.run_operation(
+                settings,
+                ledger,
+                project,
+                operation,
+                operation_args,
+                client,
+                log,
+            )
+        except ValueError as exc:
+            log(f"[controller] task {task_id}: {operation}: {exc}")
+            return False
+        log(f"[controller] task {task_id}: {operation}: {text}")
+        return True
     if operation in {"task_retry", "task_restart"}:
         from . import runtime_ops
 
@@ -842,6 +866,9 @@ def handle_failure(
                     },
                     "failure": failure,
                     "result": {
+                        "summary": data.get("summary") or "",
+                        "test_output": _tail(data.get("test_output")),
+                        "escalated": data.get("escalated") or [],
                         "qa": data.get("qa"),
                         "review": data.get("review"),
                         "feedback": data.get("feedback") or [],
@@ -1129,6 +1156,28 @@ def _apply_progress_decision(
             or [reason or "The controlling agent returned the work."],
         )
         log(f"[controller] task {task_id}: rework")
+        return
+    if operation in {
+        "task_finalize",
+        "task_pause",
+        "task_handover",
+    }:
+        operation_args = dict(control.get("args") or {})
+        operation_args.setdefault("task_id", task_id)
+        try:
+            text = runtime_ops.run_operation(
+                settings,
+                ledger,
+                project,
+                operation,
+                operation_args,
+                client,
+                log,
+            )
+        except ValueError as exc:
+            log(f"[controller] task {task_id}: {operation}: {exc}")
+        else:
+            log(f"[controller] task {task_id}: {operation}: {text}")
         return
     # task_retry, retry or an operation without a progress meaning: run the
     # same work again.

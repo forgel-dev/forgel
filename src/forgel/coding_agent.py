@@ -1332,6 +1332,123 @@ class CodingAgent:
         except SandboxError as exc:
             raise AgentError(f"sandbox: {exc}") from exc
 
+    def finalize(
+        self,
+        project: Mapping[str, Any],
+        task: Mapping[str, Any],
+        log: Callable[[str], None] = print,
+        note: str = "",
+    ) -> dict[str, Any]:
+        """Decide and apply what happens to a task's uncommitted files.
+
+        The controller may force this after an attempt failed before its own
+        completion step. The same decision function is used, so a file the
+        task needs is committed, a temporary one is reverted, an artifact is
+        ignored and an unrelated one is escalated for a separate task.
+        """
+
+        layout = ProjectLayout.detect(str(project["workspace"]))
+        stored = tasks.get_task(layout, str(task["id"])) or dict(task)
+        task_id = str(stored["id"])
+        repo_id = str(stored.get("repo_id") or "")
+        if not repo_id:
+            raise ValueError("the task has no repository for its files")
+        repo = layout.repo_path(repo_id)
+        if not (repo / ".git").exists():
+            raise ValueError(f"repository not found: {repo}")
+        dirty = git_ops.status_paths(repo)
+        dirty_product = [path for path in dirty if _task_path(path)]
+        result = dict(stored.get("result") or {})
+        if not dirty_product:
+            return {
+                "summary": "No uncommitted product files.",
+                "committed": [],
+                "reverted": [],
+                "ignored": [],
+                "escalated": [],
+                "commit": "",
+            }
+        reported = [
+            path
+            for path in (
+                _task_path(str(item))
+                for item in (result.get("files_changed") or [])
+            )
+            if path
+        ]
+        candidates = sorted({*dirty_product, *reported})
+        decision = self._completion_files(
+            stored, layout, repo, candidates, dirty_product, log, note
+        )
+        if decision is None:
+            dirty_set = set(dirty_product)
+            commit_files = sorted(
+                path for path in candidates if path in dirty_set
+            )
+            decision = {
+                "commit": commit_files,
+                "revert": [],
+                "ignore": [],
+                "escalate": [
+                    {
+                        "path": path,
+                        "reason": (
+                            "the finalizer did not decide; left for the "
+                            "planner"
+                        ),
+                    }
+                    for path in dirty_product
+                    if path not in commit_files
+                ],
+            }
+        summary: list[str] = []
+        if decision["revert"]:
+            git_ops.revert_paths(repo, decision["revert"])
+            summary.append(
+                "reverted " + ", ".join(decision["revert"][:10])
+            )
+        if decision["ignore"]:
+            added = git_ops.add_ignores(repo, decision["ignore"])
+            summary.append(
+                "ignored " + ", ".join(decision["ignore"][:10])
+            )
+            if added and ".gitignore" not in decision["commit"]:
+                decision["commit"].append(".gitignore")
+        escalated = list(decision["escalate"])
+        if escalated:
+            self._record_escalation(
+                layout, project, stored, escalated, log
+            )
+            summary.append(
+                "escalated "
+                + ", ".join(item["path"] for item in escalated[:10])
+            )
+        commit_files = sorted(decision["commit"])
+        commit_sha = ""
+        if commit_files:
+            commit_sha = git_ops.commit_paths(
+                repo,
+                commit_files,
+                f"Agent: {stored.get('title') or task_id}",
+            )
+            summary.append(
+                "committed " + ", ".join(commit_files[:10])
+            )
+        if not summary:
+            summary.append("nothing to do")
+        text = (
+            f"Task {task_id} files finalized: " + "; ".join(summary) + "."
+        )
+        log(f"[agent] {task_id}: {text}")
+        return {
+            "summary": text,
+            "committed": commit_files,
+            "reverted": list(decision["revert"]),
+            "ignored": list(decision["ignore"]),
+            "escalated": escalated,
+            "commit": commit_sha,
+        }
+
     def _completion_files(
         self,
         task: Mapping[str, Any],
@@ -1340,6 +1457,7 @@ class CodingAgent:
         changed: Sequence[str],
         candidates: Sequence[str],
         log: Callable[[str], None],
+        note: str = "",
     ) -> dict[str, Any] | None:
         """Decide every uncommitted product file: commit, revert, ignore or escalate.
 
@@ -1421,6 +1539,13 @@ class CodingAgent:
                 f"{review_context}\n\n"
                 f"Files the agent reported:\n{attributed}\n\n"
                 f"Uncommitted product files:\n{candidates_text}\n\n"
+                + (
+                    "The controlling agent's note on these files:\n"
+                    + str(note).strip()
+                    + "\n\n"
+                    if str(note).strip()
+                    else ""
+                )
                 + "\n\n".join(previews),
             ),
         ]

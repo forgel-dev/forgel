@@ -102,9 +102,9 @@ the release policy changes.
   the rejected option and stay consistent with the acceptance; the writer
   decides the remaining details and never leaves an open alternative.
 - **Every runtime operation is directly available (D-108):** drive, task
-  retry/restart/cancel/process/qa/review and release resume/audit/finalize;
-  a task can be retried or restarted from its requirements in any
-  status. A cancelled task leaves the task list, its requirements document is
+  retry/restart/cancel/process/qa/review/finalize/pause/handover and release
+  resume/audit/finalize; a task can be retried or restarted from its
+  requirements in any status. A cancelled task leaves the task list, its requirements document is
   marked at the top and is refused by the runtime on every work path; commits
   it already made stay for the release audit.
 - **Documentation states behavior and contracts (D-109):** it may describe

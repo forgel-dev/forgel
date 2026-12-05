@@ -167,6 +167,86 @@ class CodingAgentTest(unittest.TestCase):
             with self.assertRaises(AgentError):
                 agent._command(command, self.repo)
 
+    def test_the_forced_finalizer_commits_the_tasks_files(self) -> None:
+        task = create_task(
+            self.layout, "Finalize me", ["A"], ["B"], repo_id="main"
+        )
+        update_task(
+            self.layout,
+            task["id"],
+            status="failed",
+            result={"files_changed": ["README.md"]},
+        )
+        (self.repo / "README.md").write_text(
+            "changed\n", encoding="utf-8"
+        )
+        decision = json.dumps(
+            {
+                "commit": ["README.md"],
+                "revert": [],
+                "ignore": [],
+                "escalate": [],
+            }
+        )
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([decision])
+        )
+        result = agent.finalize(
+            self.project, task, lambda _m: None
+        )
+        self.assertEqual(result["committed"], ["README.md"])
+        self.assertTrue(result["commit"])
+        self.assertEqual(
+            subprocess.run(
+                [
+                    "git", "-C", str(self.repo), "status",
+                    "--porcelain", "--", "README.md",
+                ],
+                capture_output=True,
+                text=True,
+            ).stdout.strip(),
+            "",
+        )
+
+    def test_the_forced_finalizer_escalates_an_unrelated_file(self) -> None:
+        task = create_task(
+            self.layout, "Finalize me", ["A"], ["B"], repo_id="main"
+        )
+        update_task(
+            self.layout,
+            task["id"],
+            status="failed",
+            result={"files_changed": ["README.md"]},
+        )
+        (self.repo / "README.md").write_text(
+            "unrelated\n", encoding="utf-8"
+        )
+        decision = json.dumps(
+            {
+                "commit": [],
+                "revert": [],
+                "ignore": [],
+                "escalate": [
+                    {"path": "README.md", "reason": "unrelated"}
+                ],
+            }
+        )
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([decision])
+        )
+        result = agent.finalize(
+            self.project, task, lambda _m: None
+        )
+        self.assertEqual(
+            [item["path"] for item in result["escalated"]],
+            ["README.md"],
+        )
+        self.assertTrue(
+            self.layout.artifact(
+                f"docs/program/escalations/{task['id']}.md"
+            ).exists()
+        )
+
     def test_the_coder_prompt_requires_real_e2e(self) -> None:
         self.assertIn("real UI", SYSTEM_PROMPT)
         self.assertIn("real local services and databases", SYSTEM_PROMPT)
