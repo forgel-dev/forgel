@@ -240,9 +240,15 @@ def _run_local(
     environment: Environment | None,
     repo_id: str,
     checks: Sequence[dict[str, Any]],
-    timeout: float = 3_600.0,
     diagnoser: Any | None = None,
 ) -> list[tuple[dict[str, Any], int, str]]:
+    """Run the checks with no deadline of their own.
+
+    A check that outlives the watchdog threshold is judged for liveness: a
+    slow but live suite or e2e keeps running, and only a call that cannot
+    finish by itself is stopped.
+    """
+
     fallback = _workdir(layout, environment, repo_id)
     env = {
         key: os.environ[key]
@@ -269,7 +275,7 @@ def _run_local(
             argv,
             cwd=workdir,
             env=env,
-            timeout=max(60.0, float(timeout)),
+            timeout=0,
             context=watchdog.CallContext(
                 kind="check",
                 caller="QA",
@@ -797,14 +803,6 @@ def run_task_qa(
             environment,
             repo_id,
             run_checks,
-            max(
-                60.0,
-                limits.get(
-                    layout,
-                    "check_timeout",
-                    3_600,
-                ),
-            ),
             diagnoser=watchdog.diagnoser_for_home(settings.home, log=log),
         )
         runtime = "local"

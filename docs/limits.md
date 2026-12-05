@@ -21,12 +21,16 @@ guard against a hung process, not against a slow but legitimate run.
 | Limit | Default | Meaning |
 |---|---|---|
 | `command_timeout` | 3600 s | one repository command (build, test suite, probe) |
-| `check_timeout` | 3600 s | one acceptance check or environment gate |
 | `audit_timeout` | 1800 s | the whole-change-set release audit's model call |
 | `github_check_timeout` | 3600 s | waiting for a commit's CI checks |
 | `sandbox_timeout` | 3600 s | one command inside the sandbox |
 | `git_timeout` | 3600 s | one git operation (clone, fetch, push, diff) |
 | `clone_timeout` | 3600 s | cloning an adopted repository |
+
+Acceptance checks have no wall-clock limit of their own: a check that runs
+longer than the liveness watchdog's threshold is judged for liveness and
+stopped only when it cannot finish, so a slow but live suite or environment
+gate keeps running.
 
 Configure per project with `docs/program/limits.json`, for example
 `{"command_timeout": 7200}`, or with the command:
