@@ -239,6 +239,23 @@ class AgentTest(unittest.TestCase):
         self.assertIn("blocked", context)
         self.assertIn("the audit could not run", context)
 
+    def test_a_request_older_than_the_newest_plan_is_not_open(self) -> None:
+        project = self._project("Requests", "A brief.")
+        layout = ProjectLayout.detect(project["workspace"])
+        write_text(
+            layout.artifact(
+                "docs/program/requests/20260101000000_old.md"
+            ),
+            "# Feature: Old\n\n| Status | New |\n| Plan | — |\n",
+        )
+        write_text(
+            layout.artifact(
+                "docs/program/plans/20260102000000_plan.md"
+            ),
+            "# Plan: Something else\n",
+        )
+        self.assertEqual(open_requests(layout), [])
+
     def test_a_plan_with_a_request_reference_continues_it(self) -> None:
         project = self._project("Requests", "A brief.")
         layout = ProjectLayout.detect(project["workspace"])

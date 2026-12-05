@@ -1041,14 +1041,33 @@ def _request_path(layout: ProjectLayout, reference: str) -> Path | None:
     return resolved if resolved.is_file() else None
 
 
+def _plan_stamp(layout: ProjectLayout) -> str:
+    directory = layout.artifact("docs/program/plans")
+    if not directory.is_dir():
+        return ""
+    stamps = [
+        path.stem.split("_", 1)[0] for path in directory.glob("*.md")
+    ]
+    return max(stamps) if stamps else ""
+
+
 def open_requests(layout: ProjectLayout) -> list[dict[str, str]]:
-    """Request documents recorded but not yet planned, newest first."""
+    """Request documents recorded but not yet planned, newest first.
+
+    A request recorded before the newest plan was the input to that plan or
+    to an earlier one; those documents predate the status field that links a
+    request to its plan, so the plan timestamp keeps them out of the open
+    list. A request recorded after the newest plan is still open.
+    """
 
     directory = layout.artifact(REQUEST_DIR)
     if not directory.is_dir():
         return []
+    latest_plan = _plan_stamp(layout)
     items: list[dict[str, str]] = []
     for path in sorted(directory.glob("*.md"), reverse=True):
+        if latest_plan and path.stem.split("_", 1)[0] <= latest_plan:
+            continue
         try:
             text = path.read_text(encoding="utf-8")
         except OSError:
