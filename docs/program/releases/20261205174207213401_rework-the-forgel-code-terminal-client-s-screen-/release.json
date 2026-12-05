@@ -47,9 +47,22 @@
     "verdict": "",
     "summary": "",
     "report": "",
-    "task_ids": []
+    "task_ids": [
+      "20261205190805_show-a-compact-project-scoped-work-state",
+      "20261205190805_open-the-session-with-an-ascii-logo-and-",
+      "20261205190805_give-each-screen-region-its-own-colour-a",
+      "20261205190805_assert-the-compact-work-state-in-the-rea",
+      "20261205190805_assert-the-startup-identity-block-and-re"
+    ]
   },
   "control_push": {},
   "finalized_at": "",
-  "detail": ""
+  "detail": "replanned",
+  "superseded_tasks": [
+    "20261205175634_kompakte-arbeitszustands-sektion-statt-a",
+    "20261205175634_kompakte-arbeitszustands-sektion-im-echt",
+    "20261205175634_sitzung-mit-logo-und-beiden-versionen-er",
+    "20261205175634_jedem-bildschirmbereich-eine-eigene-farb",
+    "20261205175634_identit-tsblock-und-bereichsfarben-im-ec"
+  ]
 }
