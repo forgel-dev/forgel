@@ -27,7 +27,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from . import git_ops, limits, prerelease, tasks
+from . import git_ops, limits, prerelease, tasks, versions
 from .artifacts import write_json, write_text
 from .config import Settings
 from .instructions import instruction_context
@@ -69,7 +69,6 @@ UNRESOLVED_RELEASE_DETAIL = (
 MAX_DIFF_CHARS = 60_000
 MAX_STAT_CHARS = 8_000
 RELEASE_CLASSES = {"patch", "minor", "major"}
-SEMVER = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$")
 CHANGELOG_SECTION = re.compile(
     r"^##\s+\[?v?(\d+\.\d+\.\d+(?:[-+][^\]]*)?)\]?", re.MULTILINE
 )
@@ -289,10 +288,10 @@ def new_release_id(title: str) -> str:
 
 
 def parse_version(value: str) -> tuple[int, int, int] | None:
-    match = SEMVER.match(str(value or "").strip())
-    if not match:
+    components = versions.components(value)
+    if components is None or len(components) != 3:
         return None
-    return (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+    return (components[0], components[1], components[2])
 
 
 def _format(version: tuple[int, int, int]) -> str:

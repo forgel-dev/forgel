@@ -57,7 +57,17 @@ from typing import NoReturn
 CHANNEL = "https://pypi.org/pypi/forgel/json"
 CHANNELS = {"", "pypi", "channel", "official"}
 DISTRIBUTION = "forgel"
-VERSION = re.compile(r"^v?(\d+\.\d+\.\d+)$")
+VERSION = re.compile(
+    r"^v?(\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.?\d+|(?:a|b|rc)\d+)?"
+    r"(?:\+[0-9A-Za-z.-]+)?)$"
+)
+PRERELEASE = re.compile(
+    r"^(?P<base>\d+\.\d+\.\d+)"
+    r"(?:-(?P<kind>alpha|beta|rc)\.?(?P<number>\d+)"
+    r"|(?P<pep>a|b|rc)(?P<pep_number>\d+))?$"
+)
+STAGES = {"alpha": 0, "a": 0, "beta": 1, "b": 1, "rc": 2}
+FINAL_STAGE = 3
 LATEST = {"", "latest", "latest-stable", "stable"}
 START = "# >>> forgel installer >>>"
 END = "# <<< forgel installer <<<"
@@ -94,7 +104,12 @@ def fail(cause: str, next_action: str) -> NoReturn:
 
 
 def comparable(raw: object) -> str:
-    """The version carried by ``raw`` as ``major.minor.patch``, or empty."""
+    """The version carried by ``raw``, or empty.
+
+    A release may be an internal pre-release (``X.Y.Z-alpha.N`` and the other
+    forms); a pre-release sorts below the final version with the same
+    components.
+    """
 
     if not isinstance(raw, str):
         return ""
@@ -102,9 +117,22 @@ def comparable(raw: object) -> str:
     return match.group(1) if match else ""
 
 
-def ordering(version: str) -> tuple[int, int, int]:
-    major, minor, patch = version.split(".")
-    return (int(major), int(minor), int(patch))
+def ordering(version: str) -> tuple[int, int, int, int, int]:
+    text = version.strip()
+    if text[:1] in ("v", "V"):
+        text = text[1:]
+    text = text.split("+", 1)[0]
+    match = PRERELEASE.match(text)
+    if match is None:
+        return (0, 0, 0, FINAL_STAGE, 0)
+    major, minor, patch = (
+        int(part) for part in match.group("base").split(".")
+    )
+    kind = match.group("kind") or match.group("pep")
+    if kind is None:
+        return (major, minor, patch, FINAL_STAGE, 0)
+    number = int(match.group("number") or match.group("pep_number"))
+    return (major, minor, patch, STAGES[kind], number)
 
 
 def reported_version(text: str) -> str:

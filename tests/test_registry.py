@@ -135,14 +135,23 @@ class RegistryTest(unittest.TestCase):
                 load_registry(path, TEMPLATES)
             self.assertIn("malformed composes entry", str(caught.exception))
 
-    def test_validate_rejects_non_numeric_version(self) -> None:
+    def test_validate_rejects_unreadable_version(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = _write_registry(
                 Path(tmp) / "recipes.json", [_recipe(version="latest")]
             )
             with self.assertRaises(RegistryError) as caught:
                 load_registry(path, TEMPLATES)
-            self.assertIn("not numeric", str(caught.exception))
+            self.assertIn("is not a version", str(caught.exception))
+
+    def test_validate_accepts_an_internal_prerelease_version(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = _write_registry(
+                Path(tmp) / "recipes.json",
+                [_recipe(version="1.2.3-alpha.4")],
+            )
+            recipes = load_registry(path, TEMPLATES)
+            self.assertEqual(recipes[0].version, "1.2.3-alpha.4")
 
     def test_validate_rejects_unknown_status(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

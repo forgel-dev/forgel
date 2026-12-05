@@ -44,6 +44,9 @@ forgel version --json
 
 The answer is exactly one JSON object on standard output, and its `version`
 field is the installed engine version — the same value the install reported.
+An internal pre-release (`X.Y.Z-alpha.N` and the other forms) is a comparable
+version: it sorts below the final version with the same components, and alpha
+sorts below beta, beta below rc.
 Reading it needs no project, no model credential and no particular working
 directory, and it writes nothing. A program consumes that object directly
 instead of interpreting human-oriented text, so this report is the supported

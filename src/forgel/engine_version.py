@@ -16,16 +16,26 @@ no model credential and no network, and writes nothing.
 from __future__ import annotations
 
 import importlib.metadata
-import re
 import sys
 import tomllib
 from pathlib import Path
 from typing import Sequence
 
+from . import versions
+
 DISTRIBUTION = "forgel"
-COMPARABLE = re.compile(
-    r"^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.?\d+|(?:a|b|rc)\d+)?$"
-)
+
+
+def COMPARABLE(version: str) -> bool:
+    """Whether the engine's report may state ``version``.
+
+    An engine release declares ``major.minor.patch`` and may carry an internal
+    pre-release suffix; a version with fewer components is not an engine
+    release and is not reported.
+    """
+
+    parsed = versions.parse(version)
+    return parsed is not None and len(parsed[0]) == 3
 
 
 class EngineVersionError(RuntimeError):
@@ -63,7 +73,7 @@ def resolved_version() -> str:
 
     for source in (declared_version, installed_version):
         version = source().strip()
-        if COMPARABLE.match(version):
+        if COMPARABLE(version):
             return version
     return ""
 

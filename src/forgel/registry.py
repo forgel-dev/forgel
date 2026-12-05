@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import versions
 from .presets import PresetError, load_presets
 
 DEFAULT_TEMPLATES_PATH = Path(__file__).resolve().parent / "templates"
@@ -35,20 +36,16 @@ class Recipe:
 
 
 def _version_key(version: str) -> tuple[int, ...]:
-    parts: list[int] = []
-    for part in version.split("."):
-        try:
-            parts.append(int(part))
-        except ValueError:
-            parts.append(0)
-    return tuple(parts)
+    """A sortable key for a recipe version, pre-releases included."""
+
+    key = versions.key(version)
+    return key if key is not None else ()
 
 
-def _is_numeric_version(version: str) -> bool:
-    parts = version.split(".")
-    if not version or not parts:
-        return False
-    return all(part.isdigit() for part in parts)
+def _is_version(version: str) -> bool:
+    """Whether ``version`` is a version a recipe may carry."""
+
+    return versions.is_version(version)
 
 
 def validate_recipes(
@@ -57,7 +54,7 @@ def validate_recipes(
     """Validate loaded recipes, raising :class:`RegistryError` on the first fault.
 
     The checks are deterministic and follow registry order: duplicate ids,
-    malformed ``composes`` entries, non-numeric versions, unknown statuses and
+    malformed ``composes`` entries, unreadable versions, unknown statuses and
     conformant recipes whose template directory is missing.
     """
 
@@ -77,9 +74,9 @@ def validate_recipes(
                     "(expected name@version)"
                 )
 
-        if not _is_numeric_version(recipe.version):
+        if not _is_version(recipe.version):
             raise RegistryError(
-                f"Recipe {recipe.id}: version {recipe.version!r} is not numeric"
+                f"Recipe {recipe.id}: version {recipe.version!r} is not a version"
             )
 
         if recipe.status not in KNOWN_STATUSES:
