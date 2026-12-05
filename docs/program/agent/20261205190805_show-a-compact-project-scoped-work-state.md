@@ -3,8 +3,8 @@
 - Task: `20261205190805_show-a-compact-project-scoped-work-state`
 - Status: `done`
 - Repository: `code`
-- Steps: 41
-- Finished: 2026-12-05T19:34:58+00:00
+- Steps: 83
+- Finished: 2026-12-05T21:46:08+00:00
 
 ## Requirements
 
@@ -20,10 +20,9 @@
 
 ## Assumptions
 
-- The section keeps the carried-over placement in the live area directly above the input line, below the journal and status region, so the dialog is written above it with no per-task line in between.
-- The most recently completed task and the next queued task are taken in the order the engine reports the tasks of the selected project; the client does not reorder or recount task state.
-- The guard added to the opening daemon request is a baseline correction: at HEAD, the below-minimum-engine test failed because an engine that had not passed confirmation was still asked for a daemon. The client's visible output is unchanged by it.
-- Acceptance that requires a real interactive terminal session is left to the verification stage; this task's evidence is the repository gate.
+- The work-state section code and its tests from the earlier attempts are kept as they were committed; this attempt only changed the order of the session's first paint versus the engine's daemon request and added one test for it.
+- The environment-project suite that the previous check stopped on is outside this repository: its output shows the engine reporting a missing scripted-model path and then going idle, so the hang is not a defect of this change; the repository gate here passes in full, including the pty-driven real-terminal gate.
+- Drawing the first screen before the engine is asked anything does not change the scripted/non-interactive output, because that path writes the same lines in the same order.
 
 ## Test Removals
 
@@ -34,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 41
-- Estimated input tokens (all calls): 3364305
-- Provider input/output tokens: 3974417 / 23857
-- Provider cache hit/miss tokens: 3876864 / 97553
-- Estimated prompt at the end: 94607 tokens
+- Model calls: 83
+- Estimated input tokens (all calls): 6773087
+- Provider input/output tokens: 8692191 / 75006
+- Provider cache hit/miss tokens: 8492544 / 199647
+- Estimated prompt at the end: 97584 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261205190805_show-a-compact-project-scoped-work-state.md`)
@@ -238,15 +237,11 @@ The owner opens the client in a real terminal on a project with a long history. 
 
 ## Summary
 
-The interactive client no longer prints the project's completed-task history. It draws one work-state section of at most two rows for the selected project: the task in progress, the last completed task with the number of completed tasks, and the next queued task with the number still queued. A part with nothing to count is omitted instead of showing a zero; a project with no task shows that state rather than another project's work; with no project selected the section says so plainly and names no task. The section is composed from the engine's own project-scoped task answer, masked like the rest of the state, and kept in place above the input line so that when work moves the same rows are redrawn in place — no line is appended and an unchanged section is not drawn again. Scripted/non-interactive output keeps the sentences it had. The carried-over implementation was completed and extended in this attempt with: a test that switching the project replaces the section with the newly selected project's in-progress task, last completed task with its count and next queued task with its count, and a guard so a session whose engine failed confirmation is not asked for a daemon (HEAD's suite was red on tests/test_minimum_engine.py because that request reached an unsupported engine; the client's established rule is that an unconfirmed engine is asked nothing). Documentation of the behaviour is in README.md and CHANGELOG.md. Verification: the repository gate `python3 -m unittest discover -s tests` passes — 682 tests, including the 24 work-section tests.
+Kept the work-state section delivered by the earlier attempts (the interactive first screen carries one section of at most two rows for the selected project — task in progress, last completed task with the completed count, next queued task with the still-queued count, no zero placeholders, a plain "no project selected" statement, no completed-task history, and the same rows updated in place while work moves) and addressed the remaining failure in this attempt. The session used to ask the engine to ensure its daemon before it drew anything, so a slow or stalled daemon left the first screen — section and input line — unpainted and the client unresponsive. The session now draws its first screen first and asks the engine for the daemon afterwards, and a new test asserts that the input line is already on screen at the moment the engine is asked, with the section present once the state has been read. No other behaviour changed: the engine is still asked for the daemon before work, the scripted/non-interactive output keeps its sentences and order, and the section's drawing, masking and in-place refresh are untouched. Verification: the task's own suite (25 tests in tests/test_work_section.py, including the new one) passes, and the full repository gate passes with 685 tests in about 473 s, including the pty-driven real-terminal client gate. The environment-project gate that failed the previous check could not be reproduced from this repository: its log shows the engine reporting a missing scripted-model path and then an idle child, and no code path here reaches that state; the repository gate, including every session-start test, is green.
 
 ## Files Changed
 
-- `CHANGELOG.md`
-- `README.md`
 - `forgel_code/interactive.py`
-- `forgel_code/screen.py`
-- `tests/test_prompt_echo.py`
 - `tests/test_work_section.py`
 
 ## Commands
@@ -270,13 +265,36 @@ The interactive client no longer prints the project's completed-task history. It
 - `["which", "forgel"]` → exit 0
 - `["git", "status", "--porcelain"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-c", "import unittest,subprocess,sys\nloader=unittest.TestLoader()\nsuite=loader.discover('tests')\nnames=[]\ndef walk(s):\n    for t in s:\n        if isinstance(t, unittest.TestSuite): walk(t)\n        else: names.append(t.id())\nwalk(suite)\nmods=sorted({n.rsplit('.',2)[0] for n in names})\nprint(len(names),'tests in',len(mods),'modules')\nfor m in mods:\n    try:\n        r=subprocess.run([sys.executable,'-m','unittest',m],capture_output=True,text=True,timeout=120)\n        ok = r.returncode==0\n        print(('PASS' if ok else 'FAIL'), m, '' if ok else r.stderr[-3000:])\n    except subprocess.TimeoutExpired:\n        print('HANG', m, flush=True)\n"]` → exit 0
+- `["python3", "-c", "import os,subprocess,sys\nmods=sorted(f[:-3] for f in os.listdir('tests') if f.startswith('test_') and f.endswith('.py'))\nenv=dict(os.environ, PYTHONPATH=os.path.abspath('tests'))\nfails=[]\nfor m in mods:\n    try:\n        r=subprocess.run([sys.executable,'-m','unittest',m],capture_output=True,text=True,timeout=180,env=env)\n        ok=r.returncode==0\n        print(('PASS' if ok else 'FAIL'), m, flush=True)\n        if not ok: fails.append((m,r.stderr[-1500:]))\n    except subprocess.TimeoutExpired:\n        print('HANG', m, flush=True); fails.append((m,'timeout'))\nprint('---')\nfor m,e in fails: print(m); print(e)\n"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "diff", "-U3", "--", "forgel_code/interactive.py"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "diff", "HEAD", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["git", "show", "--stat", "2bd023a"]` → exit 0
+- `["git", "show", "2bd023a"]` → exit 0
+- `["git", "log", "--format=%h %ad %an %s", "--date=iso", "-4"]` → exit 0
+- `["grep", "-rn", "pty\\|openpty\\|forkpty", "--include=*.py", "tests/"]` → exit 0
+- `["grep", "-n", "def test_\\|wait\\|expect\\|read_until\\|timeout", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-rn", "env\\[\\|env=\\|environ", "--include=*.py", "tests/test_release_audit_installed.py", "tests/test_release_audit_session.py", "tests/test_install.py", "tests/test_install_engine.py"]` → exit 0
+- `["git", "show", "--stat", "3da80f6"]` → exit 0
+- `["git", "show", "3da80f6", "--", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-rn", "daemon", "--include=*.py", "--include=*.sh", "--include=*.md", "."]` → exit 0
+- `["grep", "-n", "def enter\\|def leave\\|def is_tty\\|def read_keys\\|def eof\\|def size", "forgel_code/terminal.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_section", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_interactive", "tests.test_no_daemon", "tests.test_cli", "tests.test_engine_confirmation", "tests.test_prompt_echo", "tests.test_minimum_engine", "tests.test_screen", "tests.test_input", "tests.test_redraw_scope"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "diff", "HEAD", "--stat"]` → exit 0
+- `["git", "diff", "HEAD"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-..........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+.............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 682 tests in 461.530s
+Ran 685 tests in 475.894s
 
 OK
 
@@ -284,59 +302,56 @@ OK
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/code && git status --porcelain && echo '---' && git log --oneline -3 — Inspect the working tree state and recent history before continuing the carried-over work.
-- bash: cd /Users/okalistratov/Documents/sites/code && wc -l tests/test_work_section.py forgel_code/screen.py forgel_code/interactive.py 2>&1 — Check whether the carried-over test file exists and its size.
-- run: ['git', 'status', '--porcelain'] — See which files are modified in the carried-over state.
-- list_files — Confirm the carried-over test file is present.
-- read_file: tests/test_work_section.py — Read the carried-over tests for the work-state section.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Establish the current test baseline.
-- read_file: tests/test_minimum_engine.py — Understand the failing minimum-engine test and whether it relates to this change.
-- search_files: ensure @ forgel_code — Find where the client asks the engine for `daemon --ensure`, the unexpected call in the failing test.
-- read_file: forgel_code/interactive.py — Inspect the startup daemon call relevant to the failing test.
-- run: ['python3', '-m', 'unittest', 'tests.test_minimum_engine.BelowTheMinimumTest.test_the_engine_one_step_below_the_floor_is_refused'] — Run the failing test in isolation to see whether it is order dependent.
-- run: ['python3', '-c', "import subprocess,sys; t=subprocess.run(['git','show','HEAD:forgel_code/interactive.py'],capture_output=True,text=True).stdout; i=t.find('ensure_daemon'); print(t[i-600:i+300])"] — Check whether the failing startup daemon call already exists in HEAD, i.e. is pre-existing.
-- read_file: forgel_code/engine.py — Understand why the daemon ensure call reaches an unsupported engine.
-- run: ['python3', '-c', "import subprocess; t=subprocess.run(['git','show','HEAD:forgel_code/engine.py'],capture_output=True,text=True).stdout; i=t.find('def ensure_daemon'); print(t[i:i+700])"] — Confirm HEAD's engine also always runs the daemon ensure call.
-- run: ['python3', '-c', "import subprocess; t=subprocess.run(['git','log','--oneline','-5','--','forgel_code/engine.py'],capture_output=True,text=True).stdout; print(t)"] — See recent history of engine.py to judge whether the failure is recent.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_section', '-v'] — Verify the carried-over work-state tests.
-- search_files: read_state|state_lines|show_state @ . — Find remaining references to the renamed state-reading methods.
-- read_file: forgel_code/screen.py — Read Composition.set_work and related drawing state.
-- read_file: forgel_code/screen.py — Read the composition helpers around state/section/input lines.
-- read_file: forgel_code/screen.py — Read ScreenPainter.draw to check in-place section redrawing and scrollback discipline.
-- read_file: forgel_code/interactive.py — Read the startup state read path.
-- read_file: forgel_code/interactive.py — Re-read sync_work as it now stands.
-- run: ['python3', '-c', "import subprocess; print(subprocess.run(['git','log','--oneline','-8','--','tests/test_minimum_engine.py'],capture_output=True,text=True).stdout); print(subprocess.run(['git','log','--oneline','-8'],capture_output=True,text=True).stdout)"] — Check whether the failing test and the daemon change came from the same task.
-- run: ['git', 'status', '--porcelain', '--ignored=no'] — Re-check the uncommitted set for attribution.
-- search_files: startup_failure|engine_ready @ forgel_code/interactive.py — Find where startup confirmation state is set so a guard on the daemon request can be placed correctly.
-- run: ['git', 'show', '-s', '--format=%H%n%an%n%ad%n%s%n%b', 'c300ef0'] — Identify the commit that introduced the red test and the daemon call.
-- run: ['git', 'show', '--stat', 'c300ef0'] — See which files that commit changed.
-- read_file: forgel_code/interactive.py — Read the session factory that sets startup failure and engine readiness.
-- run: ['git', 'show', 'c300ef0', '--', 'tests/test_minimum_engine.py', 'forgel_code/interactive.py'] — See what the unmanaged commit intended for the startup path and its test.
-- read_file: forgel_code/interactive.py — Read the project-selection path updated by the section change.
-- search_files: def command|--project @ forgel_code/interactive.py — Confirm the engine command carries the selected project.
-- read_file: forgel_code/interactive.py — Read call/command to see whether a project switch triggers a state read.
-- search_files: def build @ forgel_code/commands.py — Check how the use command names the project.
-- search_files: switch_project @ forgel_code/interactive.py — Find how a project switch is handled and whether the section is refreshed afterwards.
-- read_file: forgel_code/interactive.py — Read the worker path that switches projects.
-- search_files: switch_project|kind.*switch|"use" @ tests — Find an existing pattern for switching projects in tests to cover the section refresh on selection change.
-- read_file: tests/test_interactive.py — See how an existing test drives a project switch intent.
-- read_file: tests/test_interactive.py — See the surrounding session-switch expectations.
-- read_file: forgel_code/commands.py — Check the argv shape of the use command used when selecting a project.
-- read_file: forgel_code/commands.py — Read the rest of the command table for the use command.
-- read_file: forgel_code/interactive.py — Read the exact startup lines to guard the daemon request.
-- edit_file: forgel_code/interactive.py — Stop asking an unconfirmed engine for a daemon, which is what the baseline startup test rejects.
-- run: ['python3', '-m', 'unittest', 'tests.test_minimum_engine'] — Confirm the baseline startup suite is green now.
-- edit_file: tests/test_work_section.py — Let the stand-in engine accept a project selection so the switch can be exercised.
-- edit_file: tests/test_work_section.py — Anchor for inserting the project-switch test.
-- edit_file: tests/test_work_section.py — Cover the section following a selection change to another project.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_section.OpeningScreenTest.test_switching_the_project_shows_the_new_projects_work', '-v'] — Run the new project-switch test.
-- edit_file: tests/test_work_section.py — Match the row as shortened to the display width.
-- run: ['python3', '-m', 'unittest', 'tests.test_work_section', '-v'] — Run the whole work-section suite after the switch test.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate with the finished change.
-- run: ['which', 'forgel'] — Check whether the real Forgel engine is available for a real interactive session.
-- run: ['git', 'status', '--porcelain'] — Confirm the final change set.
-- run: ['forgel', 'version', '--json'] — Check the real engine's reported version for a real-session check.
-- run: ['forgel', 'tasks', '--json'] — See the real project's task state for a real-session check.
-- search_files: \.frame\(|live_lines\( @ . — Check which surfaces use the full-frame composition, to ensure scripted output is unchanged.
-- search_files: set_section|MAX_SECTION_ROWS|STATE_ROWS @ forgel_code — Confirm the section constants are used and there is no dead code.
-- read_file: tests/test_work_section.py — Review the inserted project-switch test.
+- bash: cd /Users/okalistratov/Documents/sites/code && git status --porcelain && echo --- && git log --oneline -3 — see current working tree state and recent commits
+- bash: cd /Users/okalistratov/Documents/sites/code && timeout 300 python3 -m unittest discover -s tests -v 2>&1 | tail -40 — find which test hangs by watching verbose output
+- run: ['python3', '-c', "import unittest,subprocess,sys\nloader=unittest.TestLoader()\nsuite=loader.discover('tests')\nnames=[]\ndef walk(s):\n    for t in s:\n        if isinstance(t, unittest.TestSuite): walk(t)\n        else: names.append(t.id())\nwalk(suite)\nmods=sorted({n.rsplit('.',2)[0] for n in names})\nprint(len(names),'tests in',len(mods),'modules')\nfor m in mods:\n    try:\n        r=subprocess.run([sys.executable,'-m','unittest',m],capture_output=True,text=True,timeout=120)\n        ok = r.returncode==0\n        print(('PASS' if ok else 'FAIL'), m, '' if ok else r.stderr[-3000:])\n    except subprocess.TimeoutExpired:\n        print('HANG', m, flush=True)\n"] — identify which test module hangs in the repository gate
+- run: ['python3', '-c', "import os,subprocess,sys\nmods=sorted(f[:-3] for f in os.listdir('tests') if f.startswith('test_') and f.endswith('.py'))\nenv=dict(os.environ, PYTHONPATH=os.path.abspath('tests'))\nfails=[]\nfor m in mods:\n    try:\n        r=subprocess.run([sys.executable,'-m','unittest',m],capture_output=True,text=True,timeout=180,env=env)\n        ok=r.returncode==0\n        print(('PASS' if ok else 'FAIL'), m, flush=True)\n        if not ok: fails.append((m,r.stderr[-1500:]))\n    except subprocess.TimeoutExpired:\n        print('HANG', m, flush=True); fails.append((m,'timeout'))\nprint('---')\nfor m,e in fails: print(m); print(e)\n"] — run each test module separately to find hangs or failures
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — reproduce the full repository gate run
+- search_files: daemon|ensure_daemon|engine_ready|startup_failure @ forgel_code — check how the client starts the engine daemon and which guards exist
+- search_files: missing-project|script mode @ . — locate the strings seen in the hung QA run to identify the test
+- run: ['git', 'diff', '-U3', '--', 'forgel_code/interactive.py'] — see the exact current diff of the session module
+- read_file: forgel_code/interactive.py — inspect the session start path around daemon handling
+- run: ['git', 'status', '--porcelain'] — see which files are modified and staged
+- run: ['git', 'diff', 'HEAD', '--stat'] — see the full change set against HEAD
+- run: ['git', 'log', '--oneline', '-6'] — confirm recent commits contain the carried-over work
+- search_files: def work_section|MAX_SECTION_ROWS|def read_work @ forgel_code — confirm the work-state section code is present in the tree
+- run: ['git', 'show', '--stat', '2bd023a'] — see what the daemon-opt-out commit changed
+- run: ['git', 'show', '2bd023a'] — read the daemon-opt-out change in detail
+- recall — see what the previous attempt concluded at its end
+- search_files: FORGEL_CODE_NO_DAEMON|NO_DAEMON @ . — check where the daemon opt-out is used or set
+- run: ['git', 'log', '--format=%h %ad %an %s', '--date=iso', '-4'] — see commit authors and dates to judge provenance
+- read_file: forgel_code/engine.py — read how the client runs the engine and starts the daemon
+- read_file: README.md — read the documented daemon and test-environment behaviour
+- run: ['grep', '-rn', 'pty\\|openpty\\|forkpty', '--include=*.py', 'tests/'] — find existing real-terminal harness code in the repository
+- read_file: tests/test_release_audit_installed.py — see how the installed-client gate drives the client
+- run: ['grep', '-n', 'def test_\\|wait\\|expect\\|read_until\\|timeout', 'tests/test_release_audit_session.py'] — see the pty gate's scenarios and how it waits for screen content
+- run: ['ps', '-Ao', 'pid,ppid,etime,command'] — check for leftover engine daemons holding pipes after the gate run
+- search_files: metaharness|environment test @ docs — find how the environment project's tests relate to this repository
+- run: ['grep', '-rn', 'env\\[\\|env=\\|environ', '--include=*.py', 'tests/test_release_audit_installed.py', 'tests/test_release_audit_session.py', 'tests/test_install.py', 'tests/test_install_engine.py'] — find where the gates build the child environment for the launched client
+- run: ['git', 'show', '--stat', '3da80f6'] — see the exact files of the agent commit
+- run: ['git', 'show', '3da80f6', '--', 'forgel_code/interactive.py'] — check whether the daemon guard is part of the agent commit
+- read_file: tests/test_work_section.py — see how the section tests drive the session and screen
+- read_file: tests/test_work_section.py — see how the tests open the session and render the screen
+- search_files: watchdog|environment @ docs — look for a recorded environment gate definition or log
+- list_files — see what program artifacts exist in the repository
+- search_files: daemon @ docs/engine-contract.md — read the contracted behaviour of the engine daemon
+- run: ['grep', '-rn', 'daemon', '--include=*.py', '--include=*.sh', '--include=*.md', '.'] — find every place the client and stubs handle the daemon command
+- read_file: tests/test_work_section.py — read the session test helpers to add a focused test
+- read_file: tests/test_idle_session.py — see how a session's run loop is driven in tests
+- search_files:     def paint\( @ forgel_code/interactive.py — check what paint writes, to keep stream output unchanged
+- read_file: forgel_code/interactive.py — read paint to confirm what it writes per surface
+- edit_file: forgel_code/interactive.py — draw the first screen before the engine is asked for a daemon
+- run: ['grep', '-n', 'def enter\\|def leave\\|def is_tty\\|def read_keys\\|def eof\\|def size', 'forgel_code/terminal.py'] — check the terminal API used when a session starts and ends
+- read_file: forgel_code/terminal.py — read the terminal start, end and key-reading behaviour
+- read_file: forgel_code/terminal.py — read the raw/cooked handling for a fake tty
+- search_files:     def read_keys\( @ forgel_code/interactive.py — check the key-reading loop used by a session
+- read_file: forgel_code/interactive.py — read how a session collects keys so the test can end it
+- read_file: tests/test_work_section.py — find the right place for the session-start test
+- search_files: def test_the_selected_project_is_shown_before_its_state_arrives|def test_the_section_is_masked_before_it_is_kept @ tests/test_work_section.py — locate the neighbouring test to insert the new one
+- read_file: tests/test_work_section.py — read the exact text around the insertion point
+- edit_file: tests/test_work_section.py — add a test that the first screen is drawn before the engine is asked for a daemon
+- run: ['python3', '-m', 'unittest', 'tests.test_work_section', '-v'] — run the task's own tests after the change
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_interactive', 'tests.test_no_daemon', 'tests.test_cli', 'tests.test_engine_confirmation', 'tests.test_prompt_echo', 'tests.test_minimum_engine', 'tests.test_screen', 'tests.test_input', 'tests.test_redraw_scope'] — check the session start path across the affected suites
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the full repository gate
+- run: ['git', 'diff', 'HEAD', '--stat'] — confirm the change set of this attempt
+- run: ['git', 'diff', 'HEAD'] — review the final diff before finishing

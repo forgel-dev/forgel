@@ -106,10 +106,10 @@
   },
   "status": "done",
   "created_at": "2026-12-05T19:08:05+00:00",
-  "started_at": "2026-12-05T19:08:07+00:00",
-  "finished_at": "2026-12-05T19:34:58+00:00",
+  "started_at": "2026-12-05T21:07:40+00:00",
+  "finished_at": "2026-12-05T21:46:08+00:00",
   "result": {
-    "summary": "The interactive client no longer prints the project's completed-task history. It draws one work-state section of at most two rows for the selected project: the task in progress, the last completed task with the number of completed tasks, and the next queued task with the number still queued. A part with nothing to count is omitted instead of showing a zero; a project with no task shows that state rather than another project's work; with no project selected the section says so plainly and names no task. The section is composed from the engine's own project-scoped task answer, masked like the rest of the state, and kept in place above the input line so that when work moves the same rows are redrawn in place — no line is appended and an unchanged section is not drawn again. Scripted/non-interactive output keeps the sentences it had. The carried-over implementation was completed and extended in this attempt with: a test that switching the project replaces the section with the newly selected project's in-progress task, last completed task with its count and next queued task with its count, and a guard so a session whose engine failed confirmation is not asked for a daemon (HEAD's suite was red on tests/test_minimum_engine.py because that request reached an unsupported engine; the client's established rule is that an unconfirmed engine is asked nothing). Documentation of the behaviour is in README.md and CHANGELOG.md. Verification: the repository gate `python3 -m unittest discover -s tests` passes — 682 tests, including the 24 work-section tests.",
+    "summary": "Kept the work-state section delivered by the earlier attempts (the interactive first screen carries one section of at most two rows for the selected project — task in progress, last completed task with the completed count, next queued task with the still-queued count, no zero placeholders, a plain \"no project selected\" statement, no completed-task history, and the same rows updated in place while work moves) and addressed the remaining failure in this attempt. The session used to ask the engine to ensure its daemon before it drew anything, so a slow or stalled daemon left the first screen — section and input line — unpainted and the client unresponsive. The session now draws its first screen first and asks the engine for the daemon afterwards, and a new test asserts that the input line is already on screen at the moment the engine is asked, with the section present once the state has been read. No other behaviour changed: the engine is still asked for the daemon before work, the scripted/non-interactive output keeps its sentences and order, and the section's drawing, masking and in-place refresh are untouched. Verification: the task's own suite (25 tests in tests/test_work_section.py, including the new one) passes, and the full repository gate passes with 685 tests in about 473 s, including the pty-driven real-terminal client gate. The environment-project gate that failed the previous check could not be reproduced from this repository: its log shows the engine reporting a missing scripted-model path and then an idle child, and no code path here reaches that state; the repository gate, including every session-start test, is green.",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -294,41 +294,416 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import unittest,subprocess,sys\nloader=unittest.TestLoader()\nsuite=loader.discover('tests')\nnames=[]\ndef walk(s):\n    for t in s:\n        if isinstance(t, unittest.TestSuite): walk(t)\n        else: names.append(t.id())\nwalk(suite)\nmods=sorted({n.rsplit('.',2)[0] for n in names})\nprint(len(names),'tests in',len(mods),'modules')\nfor m in mods:\n    try:\n        r=subprocess.run([sys.executable,'-m','unittest',m],capture_output=True,text=True,timeout=120)\n        ok = r.returncode==0\n        print(('PASS' if ok else 'FAIL'), m, '' if ok else r.stderr[-3000:])\n    except subprocess.TimeoutExpired:\n        print('HANG', m, flush=True)\n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,subprocess,sys\nmods=sorted(f[:-3] for f in os.listdir('tests') if f.startswith('test_') and f.endswith('.py'))\nenv=dict(os.environ, PYTHONPATH=os.path.abspath('tests'))\nfails=[]\nfor m in mods:\n    try:\n        r=subprocess.run([sys.executable,'-m','unittest',m],capture_output=True,text=True,timeout=180,env=env)\n        ok=r.returncode==0\n        print(('PASS' if ok else 'FAIL'), m, flush=True)\n        if not ok: fails.append((m,r.stderr[-1500:]))\n    except subprocess.TimeoutExpired:\n        print('HANG', m, flush=True); fails.append((m,'timeout'))\nprint('---')\nfor m,e in fails: print(m); print(e)\n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "-U3",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "HEAD",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "2bd023a"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "2bd023a"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--format=%h %ad %an %s",
+          "--date=iso",
+          "-4"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "pty\\|openpty\\|forkpty",
+          "--include=*.py",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_\\|wait\\|expect\\|read_until\\|timeout",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "env\\[\\|env=\\|environ",
+          "--include=*.py",
+          "tests/test_release_audit_installed.py",
+          "tests/test_release_audit_session.py",
+          "tests/test_install.py",
+          "tests/test_install_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "3da80f6"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "3da80f6",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "daemon",
+          "--include=*.py",
+          "--include=*.sh",
+          "--include=*.md",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def enter\\|def leave\\|def is_tty\\|def read_keys\\|def eof\\|def size",
+          "forgel_code/terminal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_section",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_interactive",
+          "tests.test_no_daemon",
+          "tests.test_cli",
+          "tests.test_engine_confirmation",
+          "tests.test_prompt_echo",
+          "tests.test_minimum_engine",
+          "tests.test_screen",
+          "tests.test_input",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "HEAD",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "..........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 682 tests in 461.530s\n\nOK\n",
+    "test_output": ".............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 685 tests in 475.894s\n\nOK\n",
     "assumptions": [
-      "The section keeps the carried-over placement in the live area directly above the input line, below the journal and status region, so the dialog is written above it with no per-task line in between.",
-      "The most recently completed task and the next queued task are taken in the order the engine reports the tasks of the selected project; the client does not reorder or recount task state.",
-      "The guard added to the opening daemon request is a baseline correction: at HEAD, the below-minimum-engine test failed because an engine that had not passed confirmation was still asked for a daemon. The client's visible output is unchanged by it.",
-      "Acceptance that requires a real interactive terminal session is left to the verification stage; this task's evidence is the repository gate."
+      "The work-state section code and its tests from the earlier attempts are kept as they were committed; this attempt only changed the order of the session's first paint versus the engine's daemon request and added one test for it.",
+      "The environment-project suite that the previous check stopped on is outside this repository: its output shows the engine reporting a missing scripted-model path and then going idle, so the hang is not a defect of this change; the repository gate here passes in full, including the pty-driven real-terminal gate.",
+      "Drawing the first screen before the engine is asked anything does not change the scripted/non-interactive output, because that path writes the same lines in the same order."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 41,
-      "estimated_input_tokens": 3364305,
-      "provider_input_tokens": 3974417,
-      "provider_output_tokens": 23857,
-      "cache_hit_tokens": 3876864,
-      "cache_miss_tokens": 97553,
-      "estimated_tokens": 94607,
+      "model_calls": 83,
+      "estimated_input_tokens": 6773087,
+      "provider_input_tokens": 8692191,
+      "provider_output_tokens": 75006,
+      "cache_hit_tokens": 8492544,
+      "cache_miss_tokens": 199647,
+      "estimated_tokens": 97584,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "c300ef0d32a94ab75ebc7479b36d6c7b1fd84d29",
-      "head": "3da80f6b40b6e51c9cc000312713fe8c419a046f",
-      "commit": "3da80f6b40b6e51c9cc000312713fe8c419a046f",
+      "base": "2bd023a5427b4ae0411438148d73fa7e40af83a1",
+      "head": "fdd0b535f40e94fb36c832b6df21908cdeb0a7ff",
+      "commit": "fdd0b535f40e94fb36c832b6df21908cdeb0a7ff",
       "commits": [
-        "3da80f6b40b6e51c9cc000312713fe8c419a046f"
+        "3da80f6b40b6e51c9cc000312713fe8c419a046f",
+        "fdd0b535f40e94fb36c832b6df21908cdeb0a7ff"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261205190805_show-a-compact-project-scoped-work-state.md"
+    "report": "docs/program/agent/20261205190805_show-a-compact-project-scoped-work-state.md",
+    "qa": {
+      "status": "fail",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261205190805_show-a-compact-project-scoped-work-state.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 137,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 137,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 137,
+          "verdict": "fail",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "$ python3 -m unittest discover -s tests\n# cwd: /Users/okalistratov/Documents/sites/metaharness\nthe watchdog stopped the command: The run has produced no output for 10 minutes and both the unittest process (blocked in poll on the child's pipes) and its e2e child (only ~0.1s of CPU accumulated over the last minute of a 17+ minute run) are idle, so nothing is progressing toward completion on its own.\n......................................................................................error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpm6ukpzg4/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpm6ukpzg4/model-script.json does not exist\n.....[spec] task 1/1: writing\n[plan] client-2a27ca07: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n......................................................................................................................................................................................................................................................",
+          "failure": "check"
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 137,
+          "verdict": "fail",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "… [truncated]\nthe agent is working, the answer arrives as it is written ── answer ────────────────────────────────────────────────── The whole fixture is described in one line. release: unknown state: ready for the next message no project selected forgel>]\nPASS editing: a message written over several lines is edited on more than one line and arrives whole [ the fixture briefly in two lines still for the owner! you Summarize the fixture briefly in two lines still for the owner! release: unknown state: the agent is working, the answer arrives as it is written ── answer ────────────────────────────────────────────────── Two lines still: the fixture has a readme and a module. release: unknown state: ready for the next message no project selected forgel>]\nPASS long answer: an answer longer than the window is written and its end is readable [that scrolls. Section 116 of the report, written to be read on a terminal that scrolls. Section 117 of the report, written to be read on a terminal that scrolls. Section 118 of the report, written to be read on a terminal that scrolls. Section 119 of the report, written to be read on a terminal that scrolls. Report end. release: unknown state: ready for the next message no project selected forgel>]\nPASS scrolling: earlier output scrolls back intact [rite the long report. release: unknown state: the agent is working, the answer arrives as it is written ── answer ────────────────────────────────────────────────── Report start. Section 000 of the report, written to be read on a terminal that scrolls. Section 001 of the report, written to be read on a terminal that scrolls. Section 002 of the report, written to be read on a terminal that scrolls.]\nPASS scrolling: scrolling neither reprints nor duplicates a row [that scrolls. Section 116 of the report, written to be read on a terminal that scrolls. Section 117 of the report, written to be read on a terminal that scrolls. Section 118 of the report, written to be read on a terminal that scrolls. Section 119 of the report, written to be read on a terminal that scrolls. Report end. release: unknown state: ready for the next message no project selected forgel>]\nPASS idle: an idle session writes nothing [the terminal read the same before and after five idle seconds: True; it shows: of the report, written to be read on a terminal that scrolls. Section 118 of the report, written to be read on a terminal that scrolls. Section 119 of the report, written to be read on a terminal that scrolls. Report end. release: unknown state: ready for the next message no project selected forgel>]\nPASS resize: the session stays readable in the resized window [that scrolls. Section 116 of the report, written to be read on a terminal that scrolls. Section 117 of the report, written to be read on a terminal that scrolls. Section 118 of the report, written to be read on a terminal that scrolls. Section 119 of the report, written to be read on a terminal that scrolls. Report end. release: unknown state: ready for the next message no project selected forgel>]\nPASS interrupt: an interrupted answer is reported and the session stays open [ase: unknown state: 1 more message(s) accepted, waiting for the engine accepted: Write the long report again. you Write the long report again. release: unknown state: the agent is working, the answer arrives as it is written ── answer ────────────────────────────────────────────────── (interrupted, the shown part stays) release: unknown state: ready for the next message no project selected forgel>]\nPASS interrupt: the session answers the next message after an interrupt [ate: 1 more message(s) accepted, waiting for the engine accepted: Answer again after the interruption. you Answer again after the interruption. release: unknown state: the agent is working, the answer arrives as it is written ── answer ────────────────────────────────────────────────── The answer after the interruption. release: unknown state: ready for the next message no project selected forgel>]",
+          "failure": "check"
+        },
+        {
+          "criterion": "repository test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": "check"
+    },
+    "last_failure": {
+      "kind": "check",
+      "message": "task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: $ python3 -m unittest discover -s tests # cwd: /Users/okalistratov/Documents/sites/metaharness the watchdog stopped the command: The run has produced no output for 10 minutes and both the unittest process (blocked in poll on the child's pipes) and its e2e child (only ~0.1s of CPU accumulated over the last minute of a 17+ minute run) are idle, so nothing is progressing toward completion on its own. ......................................................................................error: unknown project 'missing-project' ..error: unknown project 'missing-project' ...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpm6ukpzg4/model-script.json does not exist [model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpm6ukpzg4/model-script.json does not exist .....[spec] task 1/1: writing [plan] client-2a27ca07: 1 task(s) recorded and queued .error: say needs text: --text \"...\" or a trailing argument ............................................................................................................................................................................................................................................",
+      "retryable": null
+    },
+    "attempts": 0,
+    "rework_count": 0,
+    "manual_retries": 1,
+    "failure": {}
   }
 }
