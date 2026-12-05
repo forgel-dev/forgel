@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Sequence
 
-from . import __version__, git_ops, language, peak, specs, tasks
+from . import __version__, git_ops, language, specs, tasks
 from .adopt import (
     AdoptError,
     add_repository,
@@ -1580,10 +1580,13 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             accept=settings.task_accept,
         ),
     )
-    if peak.should_defer(
-        settings.peak_policy, hours=settings.peak_hours
-    ):
-        boundary = peak.next_off_peak(hours=settings.peak_hours)
+    from .model_profiles import adapter_for
+
+    adapter = adapter_for("")
+    if adapter.defer(settings.peak_policy, settings.peak_hours):
+        boundary = adapter.next_allowed(
+            settings.peak_policy, settings.peak_hours
+        )
         report(
             "model schedule",
             _say(

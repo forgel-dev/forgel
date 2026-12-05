@@ -977,13 +977,16 @@ def build_model_client(
     environ: Mapping[str, str] | None = None,
     log: Callable[[str], None] | None = None,
     watch: bool = True,
+    gate: Callable[[], None] | None = None,
 ) -> ModelClient | None:
     """Build the configured client, watched for liveness unless disabled.
 
     Every call a model makes through the client is watched: once it runs
     longer than the watchdog threshold, a judging agent decides whether it
     can finish by itself. ``watch=False`` builds the raw client the judge
-    itself uses, so the judge never watches itself.
+    itself uses, so the judge never watches itself. ``gate`` is asked before
+    every watched call; the model family's adapter uses it to hold the step
+    while its own schedule says work must not start.
     """
 
     client = _build_model_client(home, environ=environ, log=log)
@@ -991,4 +994,4 @@ def build_model_client(
         return client
     from .watchdog import WatchedModelClient
 
-    return WatchedModelClient(client, log=log)
+    return WatchedModelClient(client, log=log, gate=gate)

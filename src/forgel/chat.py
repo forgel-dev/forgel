@@ -17,7 +17,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable
 
-from . import config_store, daemon_config, peak, specs
+from . import config_store, daemon_config, model_adapters, specs
+from .model_profiles import adapter_for
 from .i18n import has as _has
 from .i18n import t as _t
 from .language import detect as detect_language
@@ -1721,13 +1722,20 @@ class CommandRouter:
                 return self._error(chat_id, "chat_error", error=exc)
             policy = argument
         elif argument in {"", "status"}:
-            policy = peak.project_policy(self.settings, layout.control)
+            policy = model_adapters.project_policy(
+                self.settings, layout.control
+            )
         else:
             return self._error(chat_id, "chat_peak_usage")
+        from .model import project_model_name
+
+        adapter = adapter_for(
+            project_model_name(layout.control)
+        )
         return Reply(
-            peak.status_text(
+            adapter.status(
                 policy,
-                hours=self.settings.peak_hours,
+                self.settings.peak_hours,
                 tz_name=self.settings.timezone,
                 lang=self._language(chat_id),
             )
@@ -2183,11 +2191,19 @@ class CommandRouter:
         if isinstance(project, Reply):
             return project
         layout = ProjectLayout.detect(project["workspace"])
-        policy = peak.project_policy(self.settings, layout.control)
-        if peak.should_defer(policy, hours=self.settings.peak_hours):
+        from .model import project_model_name
+
+        adapter = adapter_for(
+            project_model_name(layout.control)
+        )
+        policy = model_adapters.project_policy(
+            self.settings, layout.control
+        )
+        if adapter.defer(policy, self.settings.peak_hours):
             return Reply(
-                peak.defer_message(
-                    hours=self.settings.peak_hours,
+                adapter.defer_message(
+                    policy,
+                    self.settings.peak_hours,
                     tz_name=self.settings.timezone,
                     lang=self._language(chat_id),
                 )

@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import peak
+from . import model_adapters
 from .model_profiles import default_profile
 
 SANDBOX_MODES = {"local", "docker"}
@@ -167,13 +167,13 @@ class Settings:
             raise ValueError(
                 "FORGEL_CONTEXT_WINDOW must be an integer of at least 4096"
             )
-        peak_policy = peak.policy_from_env()
-        if peak_policy not in peak.POLICIES:
+        peak_policy = model_adapters.policy_from_env()
+        if peak_policy not in model_adapters.POLICIES:
             raise ValueError(
                 "FORGEL_PEAK_POLICY must be one of: off_peak, always"
             )
-        peak_hours = peak.hours_from_env()
-        peak.parse_hours(peak_hours)
+        peak_hours = model_adapters.hours_from_env()
+        model_adapters.parse_hours(peak_hours)
         task_accept = (
             os.environ.get("FORGEL_TASK_ACCEPT", "auto").strip().lower()
             or "auto"

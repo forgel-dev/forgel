@@ -820,7 +820,7 @@ class SelectionAndAgentTest(unittest.TestCase):
         router = CommandRouter(self.settings, self.ledger, agent=agent)
         project = self._project("Peak", "A brief.")
         self.ledger.set_session(7, project)
-        with patch("forgel.chat.peak.should_defer", return_value=True):
+        with patch("forgel.model_adapters.DeepSeekAdapter.defer", return_value=True):
             reply = router.handle(7, "Build a page", "@tester")
         self.assertIn("paused", reply.text)
         self.assertEqual(client.requests, [])

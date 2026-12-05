@@ -132,7 +132,7 @@ class FreeTextSpecTest(unittest.TestCase):
             ]
         )
         with patch(
-            "forgel.daemon.peak.project_policy", return_value="always"
+            "forgel.model_adapters.project_policy", return_value="always"
         ):
             run_daemon(
                 self.settings,
@@ -181,7 +181,7 @@ class FreeTextSpecTest(unittest.TestCase):
             ]
         )
         with patch(
-            "forgel.daemon.peak.project_policy", return_value="always"
+            "forgel.model_adapters.project_policy", return_value="always"
         ):
             run_daemon(
                 self.settings,

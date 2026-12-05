@@ -40,12 +40,13 @@ from .config import Settings
 from .control import is_paused
 from .costs import cost_report
 from .daemon import next_retry_wait, run_once
-from . import i18n, peak
+from . import i18n, model_adapters
 from .i18n import t as _t
 from .language import detect as detect_language
 from .layout import ProjectLayout
 from .ledger import Ledger
-from .model import build_model_client
+from .model import build_model_client, project_model_name
+from .model_profiles import adapter_for
 from .outcome import _Recorder
 from .planner import plan_status
 from .projects import ProjectError, resolve_project
@@ -741,13 +742,14 @@ def _peak_wait(
         layout = ProjectLayout.detect(project["workspace"])
         if next_pending_task(layout) is None:
             continue
-        policy = peak.project_policy(settings, layout.control)
-        if not peak.should_defer(
-            policy, now=now, hours=settings.peak_hours
-        ):
+        adapter = adapter_for(
+            project_model_name(layout.control)
+        )
+        policy = model_adapters.project_policy(settings, layout.control)
+        if not adapter.defer(policy, settings.peak_hours, now=now):
             continue
         boundaries.append(
-            peak.next_off_peak(now, settings.peak_hours)
+            adapter.next_allowed(policy, settings.peak_hours, now=now)
         )
     if not boundaries:
         return None

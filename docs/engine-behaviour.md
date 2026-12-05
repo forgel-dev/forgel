@@ -136,7 +136,10 @@ no new work; a resume lets new work start again.
 
 **Held paid work.** When the peak-hour policy holds paid model work, the hold
 carries a stated reason instead of silent idling: it names the policy, the time
-the cheap window closes and how to override the policy.
+the cheap window closes and how to override the policy. A task that is already
+running checks the policy before its next step: inside a window it waits for
+the window to close and then continues; the task is not interrupted and its
+state is not changed.
 
 **Retries.** A task that failed is retried on its own schedule, and each later
 attempt waits longer than the one before. The time of the next attempt is

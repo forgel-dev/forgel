@@ -11,7 +11,15 @@ small and declarative.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from .model_adapters import (
+    DEEPSEEK_ADAPTER,
+    DEEPSEEK_POLICY,
+    DEEPSEEK_WINDOWS,
+    GENERIC_ADAPTER,
+    ModelAdapter,
+)
 
 
 @dataclass(frozen=True)
@@ -31,6 +39,8 @@ class ModelProfile:
     # The research provider this model family offers natively; empty means
     # the runtime's default research backend.
     research: str = ""
+    # The engine asks this adapter before every model step.
+    adapter: ModelAdapter = field(default=GENERIC_ADAPTER)
 
     def matches(self, model: str) -> bool:
         name = model.strip().lower()
@@ -50,8 +60,8 @@ DEEPSEEK = ModelProfile(
     context_window=1_000_000,
     tokenizer_encoding="cl100k_base",
     # Published DeepSeek schedule: weekdays, UTC; peak costs 2x off-peak.
-    peak_windows="1-4,6-10",
-    peak_policy="off_peak",
+    peak_windows=DEEPSEEK_WINDOWS,
+    peak_policy=DEEPSEEK_POLICY,
     notes=(
         "DeepSeek peak hours are 01:00-04:00 and 06:00-10:00 UTC on "
         "weekdays; weekends are off-peak."
@@ -59,6 +69,7 @@ DEEPSEEK = ModelProfile(
     input_price=0.28,
     output_price=0.42,
     research="deepseek",
+    adapter=DEEPSEEK_ADAPTER,
 )
 
 GENERIC = ModelProfile(
@@ -71,6 +82,7 @@ GENERIC = ModelProfile(
     peak_windows="",
     peak_policy="always",
     notes="No provider-specific schedule is known; peak gating is off.",
+    adapter=GENERIC_ADAPTER,
 )
 
 PROFILES: tuple[ModelProfile, ...] = (DEEPSEEK, GENERIC)
@@ -89,3 +101,9 @@ def profile_for(model: str = "") -> ModelProfile:
     if not model.strip():
         return DEEPSEEK
     return GENERIC
+
+
+def adapter_for(model: str = "") -> ModelAdapter:
+    """The schedule adapter of the model family that serves ``model``."""
+
+    return profile_for(model).adapter

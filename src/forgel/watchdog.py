@@ -810,18 +810,29 @@ class WatchedModelClient:
         client: Any,
         diagnoser: Diagnoser | None = None,
         log: Callable[[str], None] | None = None,
+        gate: Callable[[], None] | None = None,
     ) -> None:
         self.inner = client
         self.diagnoser = diagnoser or Diagnoser(
             _judge_client(client), log=log
         )
         self.log = log
+        self.gate = gate
         self.supports_tools = bool(
             getattr(client, "supports_tools", False)
         )
         self.supports_stream = bool(
             getattr(client, "supports_stream", False)
         )
+
+    def set_gate(self, gate: Callable[[], None] | None) -> None:
+        """Set the per-step gate checked before every watched call."""
+
+        self.gate = gate
+
+    def _wait_for_step(self) -> None:
+        if self.gate is not None:
+            self.gate()
 
     def __getattr__(self, name: str) -> Any:
         if name == "inner":
@@ -873,6 +884,7 @@ class WatchedModelClient:
     ) -> str:
         from .model import ModelError
 
+        self._wait_for_step()
         try:
             return guard_call(
                 lambda: self.inner.complete(messages, model=model),
@@ -892,6 +904,7 @@ class WatchedModelClient:
     ) -> Any:
         from .model import ModelError
 
+        self._wait_for_step()
         try:
             return guard_call(
                 lambda: self.inner.complete_with_tools(
@@ -913,6 +926,7 @@ class WatchedModelClient:
         # A stream is consumed one piece at a time, so it is renewed on
         # progress: every piece the source produces keeps the call's budget
         # alive, while a stream that produces nothing ends with the budget.
+        self._wait_for_step()
         stream = getattr(self.inner, "stream", None)
         if stream is None:
             from .model import ModelError

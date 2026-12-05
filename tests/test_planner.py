@@ -1063,7 +1063,7 @@ class PlannerTest(unittest.TestCase):
 
     def test_peak_hours_defer_planning(self) -> None:
         with patch(
-            "forgel.planner.peak.should_defer", return_value=True
+            "forgel.model_adapters.DeepSeekAdapter.defer", return_value=True
         ):
             with self.assertRaises(PlanningError) as ctx:
                 self._plan()

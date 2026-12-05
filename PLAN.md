@@ -1418,7 +1418,7 @@ Cost per feature and human minutes are measured from day one and capped by the p
 
 ### M0.5 — Self-Hosting (immediate goal)
 
-**Status:** partial — Telegram gateway (`src/forgel/telegram.py`), planner (`src/forgel/planner.py`), task QA (`src/forgel/task_qa.py`), task review (`src/forgel/task_review.py`), peak policy (`src/forgel/peak.py`), sandbox (`src/forgel/sandbox.py`), adoption (`src/forgel/adopt.py`), the GitHub provider (`src/forgel/providers/github.py`) and the deploy utility (`src/forgel/deploy.py`) exist; what remains is the exit criterion — no Forgel change has yet been specified, implemented, reviewed, QA'd and accepted through Forgel itself — and post-merge smoke with auto-revert, which is still a reserved `[git] auto_revert_on_failure` field (README, "Publish and Merge").
+**Status:** partial — Telegram gateway (`src/forgel/telegram.py`), planner (`src/forgel/planner.py`), task QA (`src/forgel/task_qa.py`), task review (`src/forgel/task_review.py`), model-family adapters (`src/forgel/model_adapters.py`), sandbox (`src/forgel/sandbox.py`), adoption (`src/forgel/adopt.py`), the GitHub provider (`src/forgel/providers/github.py`) and the deploy utility (`src/forgel/deploy.py`) exist; what remains is the exit criterion — no Forgel change has yet been specified, implemented, reviewed, QA'd and accepted through Forgel itself — and post-merge smoke with auto-revert, which is still a reserved `[git] auto_revert_on_failure` field (README, "Publish and Merge").
 
 - Telegram gateway: create a project from a brief, status, sync/reconcile, proposals and approvals.
 - Multi-project chat sessions: one daemon, a selected project per chat, isolated project contexts, configuration from chat.

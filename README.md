@@ -307,9 +307,10 @@ against the recorded evidence.
 expensive model is an explicit configuration choice. Autonomous work defaults
 to DeepSeek's off-peak hours, when the rate is half the peak rate. During a
 peak window the daemon holds model-using work and free text answers with the
-window close time; `/peak` shows the schedule, `/peak always` and `/peak
-off_peak` set the policy, and `FORGEL_PEAK_HOURS` overrides the windows. See
-`PLAN.md` §7.16.
+window close time; a task that is already running holds before its next model
+step and continues when the window closes, without being interrupted.
+`/peak` shows the schedule, `/peak always` and `/peak off_peak` set the
+policy, and `FORGEL_PEAK_HOURS` overrides the windows. See `PLAN.md` §7.16.
 
 Run the tests:
 

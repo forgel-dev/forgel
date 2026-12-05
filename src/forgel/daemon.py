@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from . import dependencies, peak, specs, tasks
+from . import dependencies, model_adapters, specs, tasks
 from .artifacts import write_text
 from .approvals import awaits_approval, latest_approval
 from .coding_agent import CodingAgent
@@ -26,7 +26,8 @@ from .config import Settings
 from .control import is_paused
 from .layout import ProjectLayout
 from .ledger import Ledger
-from .model import ModelClient, build_model_client
+from .model import ModelClient, build_model_client, project_model_name
+from .model_profiles import adapter_for
 from .orchestrator import Orchestrator
 from .release_train import (
     eligible_pending_task,
@@ -1151,10 +1152,18 @@ def _run_task(
             "not started"
         )
         return True
-    policy = peak.project_policy(settings, layout.control)
-    if peak.should_defer(policy, hours=settings.peak_hours):
+    adapter = adapter_for(
+        project_model_name(layout.control)
+    )
+    policy = model_adapters.project_policy(settings, layout.control)
+    if adapter.defer(policy, settings.peak_hours):
         log(
-            f"[daemon] {project['id']}: {peak.defer_message(hours=settings.peak_hours, tz_name=settings.timezone)}"
+            f"[daemon] {project['id']}: "
+            + adapter.defer_message(
+                policy,
+                settings.peak_hours,
+                tz_name=settings.timezone,
+            )
         )
         return False
     stored = dict(task.get("result") or {})
@@ -1167,7 +1176,18 @@ def _run_task(
         result=stored,
     )
     log(f"[daemon] {project['id']}: starting task {task_id}")
-    model = client or build_model_client(settings.home, log=log)
+    step_gate = adapter.step_gate(
+        policy, settings.peak_hours, log=log
+    )
+    if client is None:
+        model = build_model_client(
+            settings.home, log=log, gate=step_gate
+        )
+    else:
+        model = client
+        set_gate = getattr(model, "set_gate", None)
+        if callable(set_gate):
+            set_gate(step_gate)
     if model is None:
         tasks.update_task(
             layout,
@@ -1334,6 +1354,27 @@ def _run_task(
     return True
 
 
+def _project_client(
+    settings: Settings,
+    layout: ProjectLayout,
+    client: ModelClient | None,
+    log: Callable[[str], None],
+) -> ModelClient | None:
+    """The model client for one project, with its per-step peak gate attached."""
+
+    adapter = adapter_for(
+        project_model_name(layout.control)
+    )
+    policy = model_adapters.project_policy(settings, layout.control)
+    gate = adapter.step_gate(policy, settings.peak_hours, log=log)
+    if client is None:
+        return build_model_client(settings.home, log=log, gate=gate)
+    set_gate = getattr(client, "set_gate", None)
+    if callable(set_gate):
+        set_gate(gate)
+    return client
+
+
 def run_once(
     settings: Settings,
     ledger: Ledger,
@@ -1363,7 +1404,12 @@ def run_once(
         if project_is_done(ledger, project_id):
             layout = ProjectLayout.detect(project["workspace"])
             actions = process_releases(
-                settings, ledger, project, layout, client, log
+                settings,
+                ledger,
+                project,
+                layout,
+                _project_client(settings, layout, client, log),
+                log,
             )
             if any(
                 action.startswith(RELEASE_WORK_ACTIONS)
@@ -1386,7 +1432,12 @@ def run_once(
                 f"{task['id']} ({task['status']})"
             )
         release_actions = process_releases(
-            settings, ledger, project, layout, client, log
+            settings,
+            ledger,
+            project,
+            layout,
+            _project_client(settings, layout, client, log),
+            log,
         )
         if any(
             action.startswith(RELEASE_WORK_ACTIONS)

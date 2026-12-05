@@ -697,7 +697,7 @@ class DaemonTest(unittest.TestCase):
             )
             logs: list[str] = []
             with patch(
-                "forgel.daemon.peak.should_defer", return_value=True
+                "forgel.model_adapters.DeepSeekAdapter.defer", return_value=True
             ):
                 processed = run_once(
                     settings, ledger, log=logs.append

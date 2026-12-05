@@ -213,6 +213,23 @@ class WatchedModelClientTest(unittest.TestCase):
             )
         self.assertGreaterEqual(inner.renewed, 1)
 
+    def test_the_step_gate_is_asked_before_every_call(self) -> None:
+        events: list[str] = []
+
+        def gate() -> None:
+            events.append("gate")
+
+        inner = SlowClient(0.0, answer="delegated")
+        client = WatchedModelClient(
+            inner, diagnoser=FakeJudge([]), gate=gate
+        )
+        self.assertEqual(
+            client.complete([ModelMessage("user", "hi")]), "delegated"
+        )
+        client.set_gate(None)
+        client.complete([ModelMessage("user", "hi")])
+        self.assertEqual(events, ["gate"])
+
 
 class DiagnoserTest(unittest.TestCase):
     def test_the_judge_returns_the_last_verdict_it_was_given(self) -> None:

@@ -16,7 +16,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from . import daemon_config, peak
+from . import daemon_config, model_adapters
 from .project_config import (
     VALID_GIT_AUTH,
     VALID_GIT_MERGE,
@@ -173,9 +173,9 @@ def parse_project_value(key: str, raw: str) -> Any:
         return raw
     if kind == "peak":
         lowered = raw.lower()
-        if lowered not in peak.POLICIES:
+        if lowered not in model_adapters.POLICIES:
             raise ConfigError(
-                f"{key} must be one of {sorted(peak.POLICIES)}"
+                f"{key} must be one of {sorted(model_adapters.POLICIES)}"
             )
         return lowered
     if kind == "bool":

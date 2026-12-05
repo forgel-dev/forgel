@@ -12,7 +12,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import peak
+from . import model_adapters
 from .model_profiles import default_profile
 
 _DEFAULT_PROFILE = default_profile()
@@ -223,7 +223,7 @@ def _peak_policy(models: dict[str, object]) -> str:
     value = str(
         models.get("peak_policy", _DEFAULT_PROFILE.peak_policy)
     ).strip().lower()
-    if value not in peak.POLICIES:
+    if value not in model_adapters.POLICIES:
         raise ConfigError(
             "forgel.toml: models.peak_policy must be off_peak or always"
         )

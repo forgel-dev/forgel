@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import dependencies, language, peak, specs, tasks
+from . import dependencies, language, model_adapters, specs, tasks
 from .adopt import AdoptError, add_repository, create_repository
 from .agent import build_context
 from .artifacts import write_text
@@ -33,6 +33,7 @@ from .integration import integration_problem, integration_warning
 from .layout import ProjectLayout
 from .ledger import Ledger
 from .model_output import json_objects
+from .model_profiles import adapter_for
 from .project_config import e2e_enabled
 from .model import (
     ModelClient,
@@ -776,14 +777,28 @@ def plan_project(
     early_deferred = deferred
     if deferred:
         log(f"[plan] {project['id']}: {deferred}")
-    policy = peak.project_policy(settings, layout.control)
-    if peak.should_defer(policy, hours=settings.peak_hours):
+    adapter = adapter_for(
+        project_model_name(layout.control)
+    )
+    policy = model_adapters.project_policy(settings, layout.control)
+    if adapter.defer(policy, settings.peak_hours):
         raise PlanningError(
-            peak.defer_message(
-                hours=settings.peak_hours, tz_name=settings.timezone
+            adapter.defer_message(
+                policy,
+                settings.peak_hours,
+                tz_name=settings.timezone,
             )
         )
-    model_client = client or build_model_client(settings.home, log=log)
+    gate = adapter.step_gate(policy, settings.peak_hours, log=log)
+    if client is None:
+        model_client = build_model_client(
+            settings.home, log=log, gate=gate
+        )
+    else:
+        model_client = client
+        set_gate = getattr(model_client, "set_gate", None)
+        if callable(set_gate):
+            set_gate(gate)
     if model_client is None:
         raise PlanningError(
             "no model configured; set FORGEL_MODEL_API_KEY or a secret"

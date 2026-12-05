@@ -752,10 +752,10 @@ class ConsoleTest(unittest.TestCase):
         boundary = datetime.now(timezone.utc) + timedelta(minutes=20)
         with (
             patch(
-                "forgel.console.peak.should_defer", return_value=True
+                "forgel.model_adapters.DeepSeekAdapter.defer", return_value=True
             ),
             patch(
-                "forgel.console.peak.next_off_peak",
+                "forgel.model_adapters.DeepSeekAdapter.next_allowed",
                 return_value=boundary,
             ),
         ):
