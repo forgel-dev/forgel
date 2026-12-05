@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 TEMPLATE_PATH = Path(__file__).with_name("spec_template.md")
-PLACEHOLDER = re.compile(r"\{\{([a-z_]+)\}\}")
+PLACEHOLDER = re.compile(r"\{\{([a-z0-9_]+)\}\}")
 
 
 def template_text() -> str:

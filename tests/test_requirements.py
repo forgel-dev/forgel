@@ -57,6 +57,7 @@ class RequirementsTemplateTest(unittest.TestCase):
             "user_stories": "- story",
             "tests": "- test",
             "acceptance": requirements.numbered("AC", ["criterion"]),
+            "e2e": "- command",
             "scope": "- scope",
             "risks": "- risk",
             "open_questions": "- none",
@@ -71,6 +72,7 @@ class RequirementsTemplateTest(unittest.TestCase):
         self.assertIn("| D-001 | decision | user |", text)
         self.assertIn("**FR-1**: requirement", text)
         self.assertIn("**AC-1**: criterion", text)
+        self.assertIn("## End-to-end Scope\n\n- command", text)
 
 
 if __name__ == "__main__":
