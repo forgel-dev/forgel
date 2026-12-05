@@ -1903,13 +1903,13 @@
       "notes": ""
     },
     "push": {
-      "status": "failed",
+      "status": "pushed",
       "repo": "main",
-      "branch": "",
-      "detail": "push failed (no force-push is attempted): ssh: Could not resolve hostname github.com: nodename nor servname provided, or not known\nfatal: Не удалось прочитать из внешнего репозитория.\n\nУдостоверьтесь, что у вас есть необходимые права доступа\nи репозиторий существует.",
+      "branch": "main",
+      "detail": "",
       "control": null,
-      "attempts": 1,
-      "next_at": "2026-12-05T15:03:57+00:00"
+      "attempts": 2,
+      "next_at": ""
     }
   },
   "request": ""
