@@ -593,7 +593,16 @@ class AnnouncedModelBehaviourTest(unittest.TestCase):
                     "FORGEL_MODEL_BRIDGE_DIR": str(directory),
                 },
             )
-            self.assertIsInstance(configured, BridgeModelClient)
+            self.assertIsInstance(configured.inner, BridgeModelClient)
+            raw = build_model_client(
+                Path(tmp),
+                {
+                    "FORGEL_MODEL_MODE": "bridge",
+                    "FORGEL_MODEL_BRIDGE_DIR": str(directory),
+                },
+                watch=False,
+            )
+            self.assertIsInstance(raw, BridgeModelClient)
 
 
 if __name__ == "__main__":

@@ -16,13 +16,12 @@ from __future__ import annotations
 
 import json
 import shlex
-import subprocess
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import limits, tasks
+from . import limits, tasks, watchdog
 from .control_flow import CONTROLLER_OPERATIONS
 from .config import Settings
 from .context_window import CONTEXT_ACTION, ContextWindow, Item
@@ -683,6 +682,7 @@ def _tool_observation(
     data: Mapping[str, Any],
     repo_id: str,
     runner: Any | None,
+    diagnoser: Any | None = None,
 ) -> str:
     action = str(data.get("action") or "")
     if action == "run":
@@ -698,17 +698,18 @@ def _tool_observation(
             if runner is not None:
                 code, output = runner.run(command, timeout)
             else:
-                completed = subprocess.run(
+                code, output = watchdog.run_command(
                     command,
-                    cwd=str(repo),
-                    capture_output=True,
-                    text=True,
+                    cwd=repo,
+                    env=None,
                     timeout=timeout,
-                    check=False,
-                )
-                code = completed.returncode
-                output = (completed.stdout or "") + (
-                    completed.stderr or ""
+                    context=watchdog.CallContext(
+                        kind="tool",
+                        caller="controlling agent",
+                        detail=shlex.join(list(command)),
+                        cwd=str(repo),
+                    ),
+                    diagnoser=diagnoser,
                 )
         except Exception as exc:  # noqa: BLE001 - a tool failure is evidence
             return f"cannot run: {exc}"
@@ -1044,7 +1045,11 @@ def decide(
         }:
             model_errors = 0
             observation = _tool_observation(
-                layout, parsed, repo_id, runner
+                layout,
+                parsed,
+                repo_id,
+                runner,
+                watchdog.diagnoser_from(client),
             )
             messages.append(ModelMessage("assistant", raw.strip()))
             messages.append(

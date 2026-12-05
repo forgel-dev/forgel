@@ -35,7 +35,8 @@ report is not this agent's state. The conversation stores the user's dialogue,
 this agent's own turns and the user-visible reports, each labeled by producer.
 
 This applies to every prompt: project agent, planner, spec writer, coder,
-reviewer, QA, release audit, outcome explainer and conversation compaction.
+reviewer, QA, release audit, liveness judge, outcome explainer and conversation
+compaction.
 See [AGENTS.md](AGENTS.md) **Prompt Rules** and [docs/prompts.md](docs/prompts.md).
 
 ## Releases

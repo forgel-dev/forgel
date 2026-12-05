@@ -1008,11 +1008,15 @@ def _audit_client(
     request_timeout = max(
         float(getattr(config, "timeout", 0) or 0), deadline
     )
-    return OpenAICompatibleClient(
-        replace(
-            config,
-            timeout=request_timeout,
-            total_timeout=deadline,
+    from .watchdog import WatchedModelClient
+
+    return WatchedModelClient(
+        OpenAICompatibleClient(
+            replace(
+                config,
+                timeout=request_timeout,
+                total_timeout=deadline,
+            )
         )
     )
 

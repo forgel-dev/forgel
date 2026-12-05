@@ -843,7 +843,7 @@ def project_model_name(
     return DEFAULT_MODEL
 
 
-def build_model_client(
+def _build_model_client(
     home: Path,
     environ: Mapping[str, str] | None = None,
     log: Callable[[str], None] | None = None,
@@ -930,3 +930,25 @@ def build_model_client(
             retry_backoff=tuple(backoff) or (1.0,),
         )
     )
+
+
+def build_model_client(
+    home: Path,
+    environ: Mapping[str, str] | None = None,
+    log: Callable[[str], None] | None = None,
+    watch: bool = True,
+) -> ModelClient | None:
+    """Build the configured client, watched for liveness unless disabled.
+
+    Every call a model makes through the client is watched: once it runs
+    longer than the watchdog threshold, a judging agent decides whether it
+    can finish by itself. ``watch=False`` builds the raw client the judge
+    itself uses, so the judge never watches itself.
+    """
+
+    client = _build_model_client(home, environ=environ, log=log)
+    if client is None or not watch:
+        return client
+    from .watchdog import WatchedModelClient
+
+    return WatchedModelClient(client, log=log)

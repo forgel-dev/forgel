@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import contract, git_ops, language, limits, prerelease, tasks
+from . import contract, git_ops, language, limits, prerelease, tasks, watchdog
 from .artifacts import write_text
 from .config import Settings
 from .instructions import instruction_context
@@ -56,7 +56,6 @@ from .model import (
 )
 from .pricing import token_cost
 from .program_manifest import entries as manifest_entries
-from .proc import merge_output
 from .project_config import ConfigError, load_project_config
 from .coding_tools import TOOL_NAMES, TOOL_SPECS
 from .release_train import load_release
@@ -3226,23 +3225,20 @@ Files:
         env = _safe_env(layout)
         if extra_env:
             env.update(extra_env)
-        try:
-            completed = subprocess.run(
-                argv,
+        code, output = watchdog.run_command(
+            argv,
+            cwd=repo,
+            env=env,
+            timeout=timeout,
+            context=watchdog.CallContext(
+                kind="command",
+                caller="coding agent",
+                detail=shlex.join(argv),
                 cwd=str(repo),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-                check=False,
-            )
-        except subprocess.TimeoutExpired as exc:
-            output = merge_output(exc.stdout, exc.stderr)
-            return 124, _cap(f"timed out after {timeout:g}s\n{output}")
-        except (OSError, subprocess.SubprocessError) as exc:
-            return 127, f"cannot run command: {exc}"
-        output = merge_output(completed.stdout, completed.stderr)
-        return completed.returncode, _cap(output)
+            ),
+            diagnoser=watchdog.diagnoser_from(self.client),
+        )
+        return code, _cap(output)
 
     def _search(
         self,

@@ -1,0 +1,268 @@
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from collections import deque
+from pathlib import Path
+from unittest import mock
+
+from forgel import watchdog
+from forgel.model import ModelError, ModelMessage
+from forgel.watchdog import CallContext, Diagnoser, Verdict, WatchedModelClient
+
+
+def _env(**values: str) -> dict[str, str]:
+    merged = dict(os.environ)
+    merged.update(values)
+    return merged
+
+
+class FakeJudge:
+    """A judge the test drives, recording what it was given."""
+
+    def __init__(self, verdicts, delay: float = 0.0) -> None:
+        self.verdicts = deque(verdicts)
+        self.delay = delay
+        self.calls: list[tuple[CallContext, dict]] = []
+
+    def __call__(self, context, evidence):
+        if self.delay:
+            time.sleep(self.delay)
+        self.calls.append((context, dict(evidence)))
+        if not self.verdicts:
+            return None
+        return self.verdicts.popleft()
+
+
+def _python(code: str) -> list[str]:
+    return [sys.executable, "-c", code]
+
+
+class WatchedCommandTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.cwd = Path(self.tmp.name)
+
+    def run_watched(self, argv, timeout, judge):
+        with mock.patch.dict(
+            os.environ,
+            {
+                "FORGEL_WATCHDOG_AFTER": "0.2",
+                "FORGEL_WATCHDOG_INTERVAL": "0.2",
+            },
+        ):
+            return watchdog.run_command(
+                argv,
+                cwd=self.cwd,
+                env=_env(),
+                timeout=timeout,
+                context=CallContext(
+                    kind="command",
+                    caller="test",
+                    detail=" ".join(argv),
+                    cwd=str(self.cwd),
+                ),
+                diagnoser=judge,
+            )
+
+    def test_a_fast_command_runs_without_the_judge(self) -> None:
+        judge = FakeJudge([])
+        code, output = self.run_watched(
+            _python("print('ok')"), timeout=30, judge=judge
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("ok", output)
+        self.assertEqual(judge.calls, [])
+
+    def test_a_hung_command_is_stopped_with_the_judges_reason(self) -> None:
+        judge = FakeJudge([Verdict(hung=True, reason="no progress")])
+        started = time.monotonic()
+        code, output = self.run_watched(
+            _python("import time; time.sleep(30.0)"),
+            timeout=30,
+            judge=judge,
+        )
+        self.assertEqual(code, 137)
+        self.assertIn("the watchdog stopped the command", output)
+        self.assertIn("no progress", output)
+        self.assertLess(time.monotonic() - started, 10)
+        self.assertTrue(judge.calls)
+        context, evidence = judge.calls[0]
+        self.assertEqual(context.kind, "command")
+        self.assertEqual(context.caller, "test")
+        self.assertIn("sleep(30.0)", context.detail)
+        self.assertGreater(int(evidence["pid"]), 0)
+        self.assertIn("ps", evidence)
+
+    def test_a_command_judged_alive_keeps_running_until_it_ends(self) -> None:
+        judge = FakeJudge(
+            [
+                Verdict(hung=False, reason="still running"),
+                Verdict(hung=False, reason="still running"),
+                Verdict(hung=False, reason="still running"),
+            ]
+        )
+        code, output = self.run_watched(
+            _python("import time; time.sleep(0.7); print('done')"),
+            timeout=30,
+            judge=judge,
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("done", output)
+        self.assertGreaterEqual(len(judge.calls), 1)
+
+    def test_a_judge_that_cannot_answer_does_not_stop_the_call(self) -> None:
+        judge = FakeJudge([])
+        code, output = self.run_watched(
+            _python("import time; time.sleep(0.7); print('done')"),
+            timeout=30,
+            judge=judge,
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("done", output)
+
+    def test_the_callers_own_timeout_still_applies(self) -> None:
+        judge = FakeJudge([Verdict(hung=False, reason="still running")])
+        with mock.patch.dict(
+            os.environ, {"FORGEL_WATCHDOG_AFTER": "60"}
+        ):
+            code, output = watchdog.run_command(
+                _python("import time; time.sleep(5.0)"),
+                cwd=self.cwd,
+                env=_env(),
+                timeout=0.3,
+                context=CallContext(
+                    kind="command", caller="test", detail="sleep"
+                ),
+                diagnoser=judge,
+            )
+        self.assertEqual(code, 124)
+        self.assertIn("timed out", output)
+        self.assertEqual(judge.calls, [])
+
+    def test_the_judge_sees_the_output_the_command_produced(self) -> None:
+        judge = FakeJudge([Verdict(hung=True, reason="waited after output")])
+        code, _ = self.run_watched(
+            _python(
+                "import sys, time; "
+                "sys.stdout.write('progress made'); sys.stdout.flush(); "
+                "time.sleep(30.0)"
+            ),
+            timeout=30,
+            judge=judge,
+        )
+        self.assertEqual(code, 137)
+        context, evidence = judge.calls[0]
+        self.assertIn("progress made", evidence["output_tail"])
+
+
+class SlowClient:
+    supports_tools = False
+
+    def __init__(self, seconds: float, answer: str = "answer") -> None:
+        self.seconds = seconds
+        self.answer = answer
+        self.calls = 0
+
+    def complete(self, messages, model=None):
+        self.calls += 1
+        time.sleep(self.seconds)
+        return self.answer
+
+
+class WatchedModelClientTest(unittest.TestCase):
+    def test_a_hung_model_call_is_stopped(self) -> None:
+        judge = FakeJudge([Verdict(hung=True, reason="no reply")])
+        client = WatchedModelClient(SlowClient(10.0), diagnoser=judge)
+        with mock.patch.dict(
+            os.environ,
+            {
+                "FORGEL_WATCHDOG_AFTER": "0.2",
+                "FORGEL_WATCHDOG_INTERVAL": "0.2",
+            },
+        ):
+            with self.assertRaises(ModelError) as caught:
+                client.complete([ModelMessage("user", "hello")])
+        self.assertIn("no reply", str(caught.exception))
+        self.assertTrue(judge.calls)
+        self.assertIn("messages=", judge.calls[0][0].detail)
+
+    def test_a_call_judged_alive_is_judged_again_and_returns(self) -> None:
+        judge = FakeJudge([Verdict(hung=False, reason="working")] * 5)
+        client = WatchedModelClient(SlowClient(0.7), diagnoser=judge)
+        with mock.patch.dict(
+            os.environ,
+            {
+                "FORGEL_WATCHDOG_AFTER": "0.2",
+                "FORGEL_WATCHDOG_INTERVAL": "0.2",
+            },
+        ):
+            answer = client.complete([ModelMessage("user", "hello")])
+        self.assertEqual(answer, "answer")
+        self.assertGreaterEqual(len(judge.calls), 1)
+
+    def test_the_wrapper_delegates_the_inner_client(self) -> None:
+        inner = SlowClient(0.0, answer="delegated")
+        client = WatchedModelClient(inner, diagnoser=FakeJudge([]))
+        self.assertEqual(
+            client.complete([ModelMessage("user", "hi")]), "delegated"
+        )
+        self.assertIs(watchdog.diagnoser_from(client).client, inner)
+
+
+class DiagnoserTest(unittest.TestCase):
+    def test_the_judge_returns_the_last_verdict_it_was_given(self) -> None:
+        class Client:
+            supports_tools = False
+
+            def __init__(self) -> None:
+                self.messages = []
+
+            def complete(self, messages, model=None):
+                self.messages = list(messages)
+                return (
+                    "some words\n"
+                    + json.dumps(
+                        {"verdict": "hung", "reason": "the process is idle"}
+                    )
+                )
+
+        client = Client()
+        judge = Diagnoser(client)
+        verdict = judge(
+            CallContext(kind="command", caller="test", detail="sleep"),
+            {"elapsed_seconds": 600, "pid": 1},
+        )
+        self.assertIsNotNone(verdict)
+        self.assertTrue(verdict.hung)
+        self.assertEqual(verdict.reason, "the process is idle")
+        self.assertEqual(client.messages[0].role, "system")
+        self.assertIn("liveness judge", client.messages[0].content)
+        self.assertIn("sleep", client.messages[1].content)
+        self.assertIn("elapsed_seconds", client.messages[1].content)
+
+    def test_a_judge_that_answers_nothing_returns_no_verdict(self) -> None:
+        class Client:
+            supports_tools = False
+
+            def complete(self, messages, model=None):
+                return "I cannot decide."
+
+        judge = Diagnoser(Client())
+        self.assertIsNone(
+            judge(CallContext(kind="command", caller="t", detail="d"), {})
+        )
+
+    def test_no_client_means_no_verdict(self) -> None:
+        judge = Diagnoser(None)
+        self.assertIsNone(
+            judge(CallContext(kind="command", caller="t", detail="d"), {})
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -84,8 +84,8 @@ shim and is not part of the public repository.
 
 A prompt carries only: role, state, task, constraints and the provenance of
 its context. Nothing else. This applies to every prompt: project agent,
-planner, spec writer, coder, reviewer, QA, release audit, outcome explainer
-and conversation compaction.
+planner, spec writer, coder, reviewer, QA, release audit, liveness judge,
+outcome explainer and conversation compaction.
 
 1. Never put a concrete scenario in a prompt: no failure example, incident,
    bug, named provider, tool, credential, environment or sequence of steps.

@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from . import capabilities
+from . import capabilities, watchdog
 from .artifacts import write_text
 from .config import Settings
 from .environment import (
@@ -42,7 +42,6 @@ from .integration import integration_problem, integration_warning
 from . import limits
 from .layout import ProjectLayout
 from .ledger import Ledger
-from .proc import merge_output
 from .program_manifest import entries
 from .project_config import e2e_enabled
 from .sandbox import DockerSandbox, SandboxError, docker_runner
@@ -242,6 +241,7 @@ def _run_local(
     repo_id: str,
     checks: Sequence[dict[str, Any]],
     timeout: float = 3_600.0,
+    diagnoser: Any | None = None,
 ) -> list[tuple[dict[str, Any], int, str]]:
     fallback = _workdir(layout, environment, repo_id)
     env = {
@@ -265,34 +265,21 @@ def _run_local(
             results.append((check, 2, f"invalid command: {exc}"))
             continue
         output += f"$ {command}\n# cwd: {workdir}\n"
-        try:
-            completed = subprocess.run(
-                argv,
+        code, text = watchdog.run_command(
+            argv,
+            cwd=workdir,
+            env=env,
+            timeout=max(60.0, float(timeout)),
+            context=watchdog.CallContext(
+                kind="check",
+                caller="QA",
+                detail=f"{check.get('criterion') or 'check'}: {command}",
                 cwd=str(workdir),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=max(60.0, float(timeout)),
-                check=False,
-            )
-        except subprocess.TimeoutExpired as exc:
-            partial = merge_output(exc.stdout, exc.stderr)
-            results.append(
-                (check, 124, output + f"timed out after {timeout:g}s\n{partial}")
-            )
-            continue
-        except (OSError, subprocess.SubprocessError) as exc:
-            results.append(
-                (check, 127, output + f"cannot run command: {exc}")
-            )
-            continue
-        results.append(
-            (
-                check,
-                completed.returncode,
-                output + completed.stdout + completed.stderr,
-            )
+                repo=str(check.get("repo") or repo_id or ""),
+            ),
+            diagnoser=diagnoser,
         )
+        results.append((check, code, output + text))
     return results
 
 
@@ -818,6 +805,7 @@ def run_task_qa(
                     3_600,
                 ),
             ),
+            diagnoser=watchdog.diagnoser_for_home(settings.home, log=log),
         )
         runtime = "local"
         if environment is not None and (environment.test or environment.e2e):
