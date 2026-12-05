@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import socket
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -61,6 +62,22 @@ class DaemonLockTest(unittest.TestCase):
         )
         self.ledger.release_daemon_lock(os.getpid(), self.host)
         self.assertIsNone(self.ledger.daemon_lock_owner())
+
+    def test_the_heartbeat_works_from_its_own_thread(self) -> None:
+        self.assertTrue(
+            self.ledger.acquire_daemon_lock(os.getpid(), self.host)
+        )
+        renewed: list[bool] = []
+
+        def beat() -> None:
+            renewed.append(
+                self.ledger.heartbeat_daemon_lock(os.getpid(), self.host)
+            )
+
+        thread = threading.Thread(target=beat)
+        thread.start()
+        thread.join(5)
+        self.assertEqual(renewed, [True])
 
     def test_the_daemon_does_not_run_while_a_live_lock_exists(self) -> None:
         self.assertTrue(

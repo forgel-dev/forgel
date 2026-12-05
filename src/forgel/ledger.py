@@ -11,6 +11,7 @@ import json
 import os
 import socket
 import sqlite3
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -559,9 +560,13 @@ class Ledger:
             )
         if getattr(self, "_lock_conn", None) is None:
             self._lock_conn = sqlite3.connect(
-                str(self.path), timeout=30, isolation_level=None
+                str(self.path),
+                timeout=30,
+                isolation_level=None,
+                check_same_thread=False,
             )
             self._lock_conn.row_factory = sqlite3.Row
+            self._lock_mutex = threading.Lock()
         return self._lock_conn
 
     @staticmethod
@@ -590,60 +595,65 @@ class Ledger:
         """Take the single daemon slot, or report that a live one holds it."""
 
         conn = self._lock()
-        conn.execute("BEGIN IMMEDIATE")
-        try:
-            row = conn.execute(
-                "SELECT pid, host, heartbeat_at FROM daemon_lock WHERE id = 1"
-            ).fetchone()
-            if row is not None and not self._lock_stale(
-                row, stale_seconds
-            ):
-                conn.execute("ROLLBACK")
-                return False
-            now = utcnow()
-            conn.execute(
-                "INSERT OR REPLACE INTO daemon_lock "
-                "(id, pid, host, started_at, heartbeat_at) "
-                "VALUES (1, ?, ?, ?, ?)",
-                (int(pid), str(host), now, now),
-            )
-            conn.execute("COMMIT")
-            return True
-        except BaseException:
+        with self._lock_mutex:
+            conn.execute("BEGIN IMMEDIATE")
             try:
-                conn.execute("ROLLBACK")
-            except sqlite3.Error:
-                pass
-            raise
+                row = conn.execute(
+                    "SELECT pid, host, heartbeat_at FROM daemon_lock WHERE id = 1"
+                ).fetchone()
+                if row is not None and not self._lock_stale(
+                    row, stale_seconds
+                ):
+                    conn.execute("ROLLBACK")
+                    return False
+                now = utcnow()
+                conn.execute(
+                    "INSERT OR REPLACE INTO daemon_lock "
+                    "(id, pid, host, started_at, heartbeat_at) "
+                    "VALUES (1, ?, ?, ?, ?)",
+                    (int(pid), str(host), now, now),
+                )
+                conn.execute("COMMIT")
+                return True
+            except BaseException:
+                try:
+                    conn.execute("ROLLBACK")
+                except sqlite3.Error:
+                    pass
+                raise
 
     def heartbeat_daemon_lock(self, pid: int, host: str) -> bool:
         """Renew the lock; False means another runtime took it over."""
 
         conn = self._lock()
-        cursor = conn.execute(
-            "UPDATE daemon_lock SET heartbeat_at = ? "
-            "WHERE id = 1 AND pid = ? AND host = ?",
-            (utcnow(), int(pid), str(host)),
-        )
-        return cursor.rowcount > 0
+        with self._lock_mutex:
+            cursor = conn.execute(
+                "UPDATE daemon_lock SET heartbeat_at = ? "
+                "WHERE id = 1 AND pid = ? AND host = ?",
+                (utcnow(), int(pid), str(host)),
+            )
+            return cursor.rowcount > 0
 
     def release_daemon_lock(self, pid: int, host: str) -> None:
         conn = self._lock()
-        conn.execute(
-            "DELETE FROM daemon_lock "
-            "WHERE id = 1 AND pid = ? AND host = ?",
-            (int(pid), str(host)),
-        )
+        with self._lock_mutex:
+            conn.execute(
+                "DELETE FROM daemon_lock "
+                "WHERE id = 1 AND pid = ? AND host = ?",
+                (int(pid), str(host)),
+            )
 
     def daemon_lock_owner(
         self, stale_seconds: float = 600.0
     ) -> dict[str, Any] | None:
         """The live daemon lock, or None when it is absent or stale."""
 
-        row = self._lock().execute(
-            "SELECT pid, host, started_at, heartbeat_at "
-            "FROM daemon_lock WHERE id = 1"
-        ).fetchone()
+        conn = self._lock()
+        with self._lock_mutex:
+            row = conn.execute(
+                "SELECT pid, host, started_at, heartbeat_at "
+                "FROM daemon_lock WHERE id = 1"
+            ).fetchone()
         if row is None or self._lock_stale(row, stale_seconds):
             return None
         return dict(row)
@@ -651,6 +661,7 @@ class Ledger:
     def close(self) -> None:
         lock_conn = getattr(self, "_lock_conn", None)
         if lock_conn is not None:
-            lock_conn.close()
+            with self._lock_mutex:
+                lock_conn.close()
             self._lock_conn = None
         self._conn.close()
