@@ -1,0 +1,81 @@
+{
+  "id": "20261205190805_open-the-session-with-an-ascii-logo-and-",
+  "title": "Open the session with an ASCII logo and both product versions",
+  "spec": "docs/program/specs/20261205190805_open-the-session-with-an-ascii-logo-and-.md",
+  "summary": "Starting the client must show an identity block: an ASCII logo together with the version of Forgel Code and the version of the engine the client is talking to, taken from the engine's own version report. The block is shown once at session start, stays readable on a terminal without colour, and is never reprinted by typing, scrolling, resizing or refreshing other regions; a missing or unreadable engine version is reported plainly instead of being invented.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Startup identity block with logo and both versions",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Plain statement when the engine version is unavailable",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "Shown once at start without delaying typing",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Terminal behaviour and answers preserved",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Scripted output unchanged",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261205185120_rework-the-forgel-code-terminal-client-s",
+  "plan_goal": "Rework the Forgel Code terminal client's screen so that it opens with an ASCII logo together with the engine version and the Forgel Code version, shows a compact working-state section of at most two rows for the selected project — the task in progress, the last completed task with a count of completed tasks and the next queued task with a count of tasks still queued, or a plain statement that no project is selected — instead of printing the entire completed-task history, and gives the current project, the task list, the current work and the input window visually distinct colours with a border around the input window; all of it proven by the client's real-terminal end-to-end verification, which must still fail on repeated status output, a vanishing selection or a delayed keystroke.",
+  "release_id": "20261205174207213401_rework-the-forgel-code-terminal-client-s-screen-",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-05T19:08:05+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

@@ -72,9 +72,12 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "cancelled",
   "created_at": "2026-12-05T17:56:34+00:00",
-  "started_at": "",
+  "started_at": "2026-12-05T17:56:38+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {
+    "summary": "superseded by release replan",
+    "superseded_by": "release_replan"
+  }
 }

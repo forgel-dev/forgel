@@ -37,3 +37,8 @@ must not re-open them. A later decision overrides an earlier one.
 | D-029 | The task section shows only tasks of the current project; when no project is selected it says so instead of showing tasks of other projects | Owner's message, remark 1 |
 | D-030 | On start the client shows an ASCII logo together with the engine version and the Forgel Code version | Owner's message, remark 2 |
 | D-031 | The screen's regions — current project, task list, input window and current work — are made visibly distinct with different colours, and the input window has a border | Owner's message, remark 3 |
+| D-032 | Startup must not print the entire history of completed tasks as one continuous list; instead there is a dedicated section of the screen of at most two rows showing the current task, the last completed task with a completed count when there are any, and the next task in the queue with a remaining-queued count when there are any. | Owner message 'Замечания по Forgel Code', item 1 |
+| D-033 | The task section shows only tasks of the current project; when no project is selected it says so instead of showing tasks of other projects. | Owner message 'Замечания по Forgel Code', item 1 |
+| D-034 | On start the client shows an ASCII logo together with the engine version and the Forgel Code version. | Owner message 'Замечания по Forgel Code', item 2 |
+| D-035 | The screen's regions — current project, task list, input window, and current work — are made visibly distinct with different colors, and the input window has a border. | Owner message 'Замечания по Forgel Code', item 3 |
+| D-036 | Replan the release before continuing execution. | Owner's latest message: 'Перепланируй релиз' |

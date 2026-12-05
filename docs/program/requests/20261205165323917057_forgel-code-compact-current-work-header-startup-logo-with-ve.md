@@ -7,9 +7,9 @@
 | Feature | Forgel Code: compact current work header, startup logo with versions, and clearly separated screen sections |
 | Project | `forgel-1d2bf685` |
 | Task | — |
-| Plan | — |
+| Plan | `20261205174242_rework-the-forgel-code-terminal-client-s` |
 | Repository | — |
-| Status | Planning |
+| Status | Planned |
 | Version | 1.0.0 |
 | Created | 2026-12-05T16:53:23+00:00 |
 | Source | Local console request (local) |

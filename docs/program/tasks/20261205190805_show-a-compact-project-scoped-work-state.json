@@ -1,0 +1,87 @@
+{
+  "id": "20261205190805_show-a-compact-project-scoped-work-state",
+  "title": "Show a compact project-scoped work state instead of the task history",
+  "spec": "docs/program/specs/20261205190805_show-a-compact-project-scoped-work-state.md",
+  "summary": "The screen must stop printing the whole list of completed tasks and instead carry a working-state section of at most two rows describing only the selected project: the task currently in progress, the last completed task with the number of completed tasks, and the next queued task with the number of tasks still queued, or a plain statement that no project is selected when there is none. The section reflects the project's work as it changes while the session stays open, and displaying or refreshing it never prints the history, never duplicates status output and never disturbs typing, scrolling, selection or copying.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Startup shows a bounded work-state section instead of the task history",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "The section states the current, last completed and next queued work with counts",
+      "requirements": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "The section is scoped to the selected project",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "The section stays correct in place while the session stays open",
+      "requirements": [
+        11,
+        12
+      ],
+      "acceptance": [
+        7
+      ]
+    },
+    {
+      "title": "The terminal keeps behaving as a terminal while the section refreshes",
+      "requirements": [
+        13,
+        14
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261205185120_rework-the-forgel-code-terminal-client-s",
+  "plan_goal": "Rework the Forgel Code terminal client's screen so that it opens with an ASCII logo together with the engine version and the Forgel Code version, shows a compact working-state section of at most two rows for the selected project — the task in progress, the last completed task with a count of completed tasks and the next queued task with a count of tasks still queued, or a plain statement that no project is selected — instead of printing the entire completed-task history, and gives the current project, the task list, the current work and the input window visually distinct colours with a border around the input window; all of it proven by the client's real-terminal end-to-end verification, which must still fail on repeated status output, a vanishing selection or a delayed keystroke.",
+  "release_id": "20261205174207213401_rework-the-forgel-code-terminal-client-s-screen-",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-05T19:08:05+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

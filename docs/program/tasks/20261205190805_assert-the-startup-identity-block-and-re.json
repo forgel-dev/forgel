@@ -1,0 +1,107 @@
+{
+  "id": "20261205190805_assert-the-startup-identity-block-and-re",
+  "title": "Assert the startup identity block and region colours in the real-terminal end-to-end run",
+  "spec": "docs/program/specs/20261205190805_assert-the-startup-identity-block-and-re.md",
+  "summary": "The same real-terminal end-to-end run must assert that opening the client shows an ASCII logo with the engine version and the Forgel Code version, and that the current project, the task list, the current work and the bordered input window are visually distinct. The run fails when the logo, either version, the region colours or the input border is missing, and it still fails on repeated status output, a vanishing selection and a delayed keystroke.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Startup identity block on the first screen",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Distinct region colours and the bounded input window",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Earlier terminal regressions stay covered",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "One real-terminal run with real evidence only",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261205185120_rework-the-forgel-code-terminal-client-s",
+  "plan_goal": "Rework the Forgel Code terminal client's screen so that it opens with an ASCII logo together with the engine version and the Forgel Code version, shows a compact working-state section of at most two rows for the selected project — the task in progress, the last completed task with a count of completed tasks and the next queued task with a count of tasks still queued, or a plain statement that no project is selected — instead of printing the entire completed-task history, and gives the current project, the task list, the current work and the input window visually distinct colours with a border around the input window; all of it proven by the client's real-terminal end-to-end verification, which must still fail on repeated status output, a vanishing selection or a delayed keystroke.",
+  "release_id": "20261205174207213401_rework-the-forgel-code-terminal-client-s-screen-",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [
+    {
+      "name": "Virtual display server",
+      "interface": "The end-to-end harness starts the private virtual display and launches the terminal window on it; if no display is available, the run fails with an explicit missing-display error.",
+      "docs": "tests/e2e/README.md",
+      "mode": "direct",
+      "evidence": "tests/e2e/README.md documents the virtual display server as a prerequisite for the real-terminal end-to-end run and describes the failure when it is absent.",
+      "stub": ""
+    },
+    {
+      "name": "Terminal emulator",
+      "interface": "The harness launches the real terminal emulator on the virtual display, sends keystrokes, pointer events, wheel turns and resizes to it, and reads the rendered screen and copied text back from it.",
+      "docs": "tests/e2e/README.md",
+      "mode": "direct",
+      "evidence": "tests/e2e/README.md documents the real terminal emulator used by the end-to-end run and the input/output behaviour the run depends on.",
+      "stub": ""
+    },
+    {
+      "name": "Terminal-automation library for Python",
+      "interface": "The e2e harness imports the Python terminal-automation package declared in the project's test extras to drive the emulator and read back the displayed screen and selections.",
+      "docs": "tests/e2e/README.md",
+      "mode": "direct",
+      "evidence": "tests/e2e/README.md names the Python terminal-automation dependency, and the project's test extras declare it for the e2e test environment.",
+      "stub": ""
+    },
+    {
+      "name": "External model service answers",
+      "interface": "The real-terminal run supplies scripted external model answers through the documented file bridge; the engine reads those fixture answers unchanged while the terminal UI is exercised.",
+      "docs": "environment.yaml; tests/e2e/README.md",
+      "mode": "direct",
+      "evidence": "environment.yaml and tests/e2e/README.md document the model-answer file bridge used to provide deterministic external answers for the end-to-end run.",
+      "stub": ""
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-05T19:08:05+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
