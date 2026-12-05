@@ -1,0 +1,80 @@
+{
+  "id": "20261205175634_kompakte-arbeitszustands-sektion-statt-a",
+  "title": "Kompakte Arbeitszustands-Sektion statt Aufgabenhistorie anzeigen",
+  "spec": "docs/program/specs/20261205175634_kompakte-arbeitszustands-sektion-statt-a.md",
+  "summary": "Die Sitzung muss beim Öffnen und in ihrem Zustandsbereich die aktuelle Arbeit des gewählten Projekts auf höchstens zwei Zeilen darstellen: die laufende Aufgabe, die zuletzt abgeschlossene Aufgabe mit der Anzahl abgeschlossener Aufgaben und die nächste wartende Aufgabe mit der Anzahl noch wartender Aufgaben; ist kein Projekt gewählt, sagt sie das schlicht und zeigt keine Aufgabe eines anderen Projekts. Heute liest die Sitzung die vollständige Aufgabenliste und druckt jeden Eintrag, sodass der Eigentümer eine ungegliederte Liste sieht. Das Ergebnis ist eine kleine, stabile Sektion, die beantwortet, was gerade geschieht, und die nicht erneut gezeichnet wird, solange sie dasselbe aussagt.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Compact working-state section with counts",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Selected project only, with a plain no-project state",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "No history dump, and a section that stays current in place",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Terminal behaviour preserved",
+      "requirements": [
+        10,
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261205174242_rework-the-forgel-code-terminal-client-s",
+  "plan_goal": "Rework the Forgel Code terminal client's screen so that it opens with an ASCII logo together with the engine version and the Forgel Code version, shows a compact working-state section of at most two rows for the selected project — the task in progress, the last completed task with a count of completed tasks and the next queued task with a count of tasks still queued, or a plain statement that no project is selected — instead of printing the entire completed-task history, and gives the current project, the task list, the current work and the input window visually distinct colours with a border around the input window; all of it proven by the client's real-terminal end-to-end verification, which must still fail on repeated status output, a vanishing selection or a delayed keystroke.",
+  "release_id": "20261205174207213401_rework-the-forgel-code-terminal-client-s-screen-",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-05T17:56:34+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

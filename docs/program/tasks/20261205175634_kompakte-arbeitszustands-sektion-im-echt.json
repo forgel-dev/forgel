@@ -1,0 +1,89 @@
+{
+  "id": "20261205175634_kompakte-arbeitszustands-sektion-im-echt",
+  "title": "Kompakte Arbeitszustands-Sektion im echten Terminal prüfen",
+  "spec": "docs/program/specs/20261205175634_kompakte-arbeitszustands-sektion-im-echt.md",
+  "summary": "Die Ende-zu-Ende-Prüfung des Clients im echten Terminal muss die neue Arbeitszustands-Sektion am installierten Client in einer echten Terminal-Sitzung ausüben: dass sie höchstens zwei Zeilen belegt, die laufende Aufgabe nennt, die zuletzt abgeschlossene Aufgabe mit ihrer Anzahl und die nächste wartende Aufgabe mit ihrer Anzahl für das gewählte Projekt zeigt, dass der Start des Clients nicht mehr die Historie abgeschlossener Aufgaben ausgibt und dass der Fall ohne gewähltes Projekt klar sagt, dass nichts gewählt ist. Der Lauf muss weiterhin rot werden bei wiederholter Statuszeile, verschwindender Auswahl und verzögerter Tasteneingabe und darf weder durch simulierte Eingaben noch durch eine aufgezeichnete Mitschrift erfüllt werden.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Real-terminal proof of the compact working-state section",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Working-state section stays correct while work moves",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "No-project state is stated plainly and clears on selection",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "The gate stays real and stays red on regressions",
+      "requirements": [
+        11,
+        12,
+        13,
+        14
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "The rest of the real session keeps working with the new first screen",
+      "requirements": [
+        15,
+        16
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261205174242_rework-the-forgel-code-terminal-client-s",
+  "plan_goal": "Rework the Forgel Code terminal client's screen so that it opens with an ASCII logo together with the engine version and the Forgel Code version, shows a compact working-state section of at most two rows for the selected project — the task in progress, the last completed task with a count of completed tasks and the next queued task with a count of tasks still queued, or a plain statement that no project is selected — instead of printing the entire completed-task history, and gives the current project, the task list, the current work and the input window visually distinct colours with a border around the input window; all of it proven by the client's real-terminal end-to-end verification, which must still fail on repeated status output, a vanishing selection or a delayed keystroke.",
+  "release_id": "20261205174207213401_rework-the-forgel-code-terminal-client-s-screen-",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "created_at": "2026-12-05T17:56:34+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
