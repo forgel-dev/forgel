@@ -1,10 +1,10 @@
 # Agent Run: Show a compact project-scoped work state instead of the task history
 
 - Task: `20261205190805_show-a-compact-project-scoped-work-state`
-- Status: `failed`
+- Status: `done`
 - Repository: `code`
-- Steps: 93
-- Finished: 2026-12-05T22:23:55+00:00
+- Steps: 104
+- Finished: 2026-12-05T22:43:38+00:00
 
 ## Requirements
 
@@ -20,8 +20,9 @@
 
 ## Assumptions
 
-- The daemon opt-out work committed out of band in the repository (its product code and its own test) is an external change by the repository owner and was left intact; only the README sentence the reviewer flagged as an unrelated, local-environment documentation detail was removed.
-- The working-state section's implementation from the earlier attempts satisfies the specification and needed no further change in this attempt; only the documentation defect was reworked.
+- The daemon opt-out is documented as behaviour ("a client started by an environment that owns its runtime starts no daemon of its own") rather than by naming the environment variable or a test harness, following the reviewer's instruction and D-109.
+- No CHANGELOG entry was added for the daemon opt-out: it is the repository owner's own earlier change and this task's documentation change is limited to the two required README passages.
+- tests/test_prompt_echo.py was adapted (not removed) to the new state-snapshot interface; its two scenarios — a read beside the input and an unchanged state writing nothing — are kept.
 
 ## Test Removals
 
@@ -32,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 93
-- Estimated input tokens (all calls): 7424420
-- Provider input/output tokens: 9387945 / 78986
-- Provider cache hit/miss tokens: 9175552 / 212393
-- Estimated prompt at the end: 67553 tokens
+- Model calls: 104
+- Estimated input tokens (all calls): 8159993
+- Provider input/output tokens: 10177045 / 83731
+- Provider cache hit/miss tokens: 9949056 / 227989
+- Estimated prompt at the end: 70676 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261205190805_show-a-compact-project-scoped-work-state.md`)
@@ -236,16 +237,19 @@ The owner opens the client in a real terminal on a project with a long history. 
 
 ## Summary
 
-Addressed the reviewer's blocking defect in the retry. The task's documentation carried an unrelated paragraph in README.md stating that a test environment sets FORGEL_CODE_NO_DAEMON and owns the runtime itself — an interface the requirements do not name and a local test-environment detail, not product behaviour (D-109). This attempt removed exactly those sentences, so the README change set for this task is now only the working-state section paragraph and nothing unrelated remains in it. The delivered behaviour from the earlier attempts is kept untouched: the interactive first screen draws one project-scoped working-state section of at most two rows (task in progress, last completed task with the completed count, next queued task with the still-queued count), omits parts with nothing to report instead of showing zeros, states plainly when no project is selected, prints no completed-task history, and updates the same rows in place while work moves without repeating an unchanged section; the captured-stream/non-interactive text path keeps its previous sentences and order. No product code, test or behaviour changed in this attempt. Verification: the repository gate `python3 -m unittest discover -s tests` passed — 685 tests, OK.; final test command exited 1
+Reworked the reviewer defect of this retry and left the delivered product behaviour untouched.
+
+Documentation now carries both passages the reviewer required, each written as behaviour of the client and each matching behaviour the repository tests exercise:
+1. Work-state passage (previously written in this task, kept verbatim): "The session summarises the task state beside the input line as one compact working-state section of at most two rows, for the project you are working on: the task in progress, the last completed task with the number of completed tasks and the next queued task with the number still queued. A part with nothing to count is left out rather than shown as a zero … When no project is selected the section says that plainly and names no task of any project. The completed-task history is no longer printed as a list … those same rows are updated in place … a section that would say what it already says is not shown again." It corresponds to the behaviour exercised by `tests/test_work_section.py` (bounded two-row project-scoped section, absent zero counts, no-project statement, no history block, in-place update without repeating an unchanged section) and `tests/test_prompt_echo.py` (an unchanged state writes nothing).
+2. Daemon opt-out passage (restored in this attempt in place of the removed sentences): "A client started by an environment that owns its runtime starts no daemon of its own, so starting and supervising the runtime stays with that environment." It corresponds to the behaviour exercised by `tests/test_no_daemon.py` (the engine call that ensures a daemon is skipped when the environment owns the runtime, and still made otherwise). The wording states what the client does and avoids the switch identifier, the harness and any local-setup description that the earlier attempt's sentence carried.
+
+No product code, test or behaviour changed in this attempt; `forgel_code/interactive.py`, `forgel_code/screen.py`, `CHANGELOG.md`, `tests/test_work_section.py` and `tests/test_prompt_echo.py` keep the delivered work-state section and its tests from the earlier attempts. No documentation other than these two passages was touched.
+
+Verification: `python3 -m unittest discover -s tests` — 685 tests, OK.
 
 ## Files Changed
 
-- `CHANGELOG.md`
 - `README.md`
-- `forgel_code/interactive.py`
-- `forgel_code/screen.py`
-- `tests/test_prompt_echo.py`
-- `tests/test_work_section.py`
 
 ## Commands
 
@@ -304,42 +308,47 @@ Addressed the reviewer's blocking defect in the retry. The task's documentation 
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["git", "diff", "HEAD", "--stat"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 1
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "diff", "HEAD", "--stat"]` → exit 0
+- `["git", "diff", "HEAD", "--", "README.md"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["git", "show", "2bd023a", "--", "README.md", "CHANGELOG.md"]` → exit 0
+- `["git", "show", "--stat", "2bd023a"]` → exit 0
+- `["grep", "-n", "working-state\\|daemon working", "README.md"]` → exit 0
+- `["git", "show", "HEAD:README.md"]` → exit 0
+- `["grep", "-n", "daemon", "CHANGELOG.md"]` → exit 1
+- `["git", "diff", "HEAD", "--", "README.md"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-........................................................................................................................................................................................................................................................................................F....................................................................................................................................................................................................................................................................................................................................................................................................................
-======================================================================
-FAIL: test_step_inside_the_bound_keeps_its_own_nonzero_outcome (test_install_timeout_verdict.TimeoutVerdictOrderingTest.test_step_inside_the_bound_keeps_its_own_nonzero_outcome)
-A step that finished in time yields its own status, not a timeout.
+.............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_install_timeout_verdict.py", line 206, in test_step_inside_the_bound_keeps_its_own_nonzero_outcome
-    self.assertIn("the fresh login shell exited with status 3", result.stderr)
-    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: 'the fresh login shell exited with status 3' not found in 'install.sh: the fresh login shell did not put forgel-code on PATH\ninstall.sh: the check was stopped after 1s; a timed-out or signalled check is a failure\ninstall.sh: login shell: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tzev5hhn/stubs/bash\ninstall.sh: profile file: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tzev5hhn/home/.bash_profile\ninstall.sh: launcher: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tzev5hhn/bin/forgel-code\ninstall.sh: PATH block written:\n# >>> forgel-code >>>\ncase ":$PATH:" in\n    *":/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tzev5hhn/bin:"*) ;;\n    *) PATH="/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tzev5hhn/bin:$PATH" ;;\nesac\nexport PATH\n# <<< forgel-code <<<\ninstall.sh: PATH in the fresh shell: <empty>\ninstall.sh: forgel-code resolves to: <not found>\ninstall.sh: check that /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tzev5hhn/stubs/bash reads /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tzev5hhn/home/.bash_profile when it starts a login session\n'
+Ran 685 tests in 456.925s
 
-----------------------------------------------------------------------
-Ran 685 tests in 468.987s
-
-FAILED (failures=1)
+OK
 
 ```
 
 ## Actions
 
-- run: ['grep', '-n', 'NO_DAEMON', 'README.md', 'CHANGELOG.md'] — Locate the unrelated test-environment paragraph in the documentation
-- run: ['git', 'diff', 'HEAD', '--', 'README.md'] — See the exact README change set under review
-- run: ['git', 'status', '--porcelain'] — Check the working tree state
-- read_file: README.md — Read the work-state paragraph and surrounding text
-- read_file: README.md — Read the paragraph documenting the test-only daemon switch
-- run: ['git', 'log', '--oneline', '-6'] — Check whether prior work is already committed
-- run: ['git', 'log', '-S', 'FORGEL_CODE_NO_DAEMON', '--oneline', '--', 'README.md'] — Find the commit that added the unrelated paragraph
-- run: ['git', 'show', '--stat', 'fdd0b53'] — Inspect what the latest agent commit changed
-- run: ['git', 'show', '2bd023a', '--', 'README.md'] — See the README change of the daemon opt-out commit
-- run: ['git', 'diff', 'c300ef0', 'HEAD', '--', 'README.md', 'CHANGELOG.md'] — See the documentation diff against the pre-task base
-- edit_file: README.md — Remove the unrelated test-environment paragraph the reviewer flagged
-- run: ['git', 'diff', 'c300ef0', '--', 'README.md'] — Confirm the README change set is now only the work-state paragraph
-- run: ['git', 'diff', 'c300ef0', '--stat'] — Review the whole change set relative to the pre-task base
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate after the documentation fix
-- run: ['git', 'diff', 'HEAD', '--stat'] — Confirm this attempt changed only the README paragraph
+- bash: cd /Users/okalistratov/Documents/sites/code && git status --porcelain && echo --- && git log --oneline -5 — Check the current tree state before continuing the retry.
+- read_file: tests/test_no_daemon.py — See what behaviour the daemon opt-out test exercises.
+- run: ['git', 'status', '--porcelain'] — Inspect uncommitted files in the task repository.
+- run: ['git', 'diff', 'HEAD', '--stat'] — See the size of the pending change set.
+- run: ['git', 'diff', 'HEAD', '--', 'README.md'] — See the pending README change.
+- run: ['git', 'log', '--oneline', '-6'] — Understand what has been committed in this task.
+- run: ['git', 'show', '2bd023a', '--', 'README.md', 'CHANGELOG.md'] — See the owner's original documentation of the daemon opt-out.
+- run: ['git', 'show', '--stat', '2bd023a'] — See the files the owner's daemon opt-out commit touched.
+- run: ['grep', '-n', 'working-state\\|daemon working', 'README.md'] — Locate the work-state and daemon passages in the README.
+- run: ['git', 'show', 'HEAD:README.md'] — Compare the committed README with the working copy.
+- read_file: README.md — Read the daemon passage in the working copy to edit it precisely.
+- run: ['grep', '-n', 'daemon', 'CHANGELOG.md'] — Check whether the daemon opt-out already has a changelog entry.
+- edit_file: README.md — State the daemon opt-out as product behaviour without naming the switch, the harness or a local setup.
+- run: ['git', 'diff', 'HEAD', '--', 'README.md'] — Confirm the README now restores the daemon behaviour passage in product wording.
+- read_file: README.md — Check the work-state documentation passage still reads as delivered behaviour.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate for the retry.
+- run: ['git', 'status', '--porcelain'] — Confirm the only pending change is the README documentation passage.
