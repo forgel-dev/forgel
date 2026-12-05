@@ -1,10 +1,10 @@
 # Agent Run: Show a compact project-scoped work state instead of the task history
 
 - Task: `20261205190805_show-a-compact-project-scoped-work-state`
-- Status: `done`
+- Status: `failed`
 - Repository: `code`
-- Steps: 83
-- Finished: 2026-12-05T21:46:08+00:00
+- Steps: 93
+- Finished: 2026-12-05T22:23:55+00:00
 
 ## Requirements
 
@@ -20,9 +20,8 @@
 
 ## Assumptions
 
-- The work-state section code and its tests from the earlier attempts are kept as they were committed; this attempt only changed the order of the session's first paint versus the engine's daemon request and added one test for it.
-- The environment-project suite that the previous check stopped on is outside this repository: its output shows the engine reporting a missing scripted-model path and then going idle, so the hang is not a defect of this change; the repository gate here passes in full, including the pty-driven real-terminal gate.
-- Drawing the first screen before the engine is asked anything does not change the scripted/non-interactive output, because that path writes the same lines in the same order.
+- The daemon opt-out work committed out of band in the repository (its product code and its own test) is an external change by the repository owner and was left intact; only the README sentence the reviewer flagged as an unrelated, local-environment documentation detail was removed.
+- The working-state section's implementation from the earlier attempts satisfies the specification and needed no further change in this attempt; only the documentation defect was reworked.
 
 ## Test Removals
 
@@ -33,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 83
-- Estimated input tokens (all calls): 6773087
-- Provider input/output tokens: 8692191 / 75006
-- Provider cache hit/miss tokens: 8492544 / 199647
-- Estimated prompt at the end: 97584 tokens
+- Model calls: 93
+- Estimated input tokens (all calls): 7424420
+- Provider input/output tokens: 9387945 / 78986
+- Provider cache hit/miss tokens: 9175552 / 212393
+- Estimated prompt at the end: 67553 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261205190805_show-a-compact-project-scoped-work-state.md`)
@@ -237,11 +236,15 @@ The owner opens the client in a real terminal on a project with a long history. 
 
 ## Summary
 
-Kept the work-state section delivered by the earlier attempts (the interactive first screen carries one section of at most two rows for the selected project — task in progress, last completed task with the completed count, next queued task with the still-queued count, no zero placeholders, a plain "no project selected" statement, no completed-task history, and the same rows updated in place while work moves) and addressed the remaining failure in this attempt. The session used to ask the engine to ensure its daemon before it drew anything, so a slow or stalled daemon left the first screen — section and input line — unpainted and the client unresponsive. The session now draws its first screen first and asks the engine for the daemon afterwards, and a new test asserts that the input line is already on screen at the moment the engine is asked, with the section present once the state has been read. No other behaviour changed: the engine is still asked for the daemon before work, the scripted/non-interactive output keeps its sentences and order, and the section's drawing, masking and in-place refresh are untouched. Verification: the task's own suite (25 tests in tests/test_work_section.py, including the new one) passes, and the full repository gate passes with 685 tests in about 473 s, including the pty-driven real-terminal client gate. The environment-project gate that failed the previous check could not be reproduced from this repository: its log shows the engine reporting a missing scripted-model path and then an idle child, and no code path here reaches that state; the repository gate, including every session-start test, is green.
+Addressed the reviewer's blocking defect in the retry. The task's documentation carried an unrelated paragraph in README.md stating that a test environment sets FORGEL_CODE_NO_DAEMON and owns the runtime itself — an interface the requirements do not name and a local test-environment detail, not product behaviour (D-109). This attempt removed exactly those sentences, so the README change set for this task is now only the working-state section paragraph and nothing unrelated remains in it. The delivered behaviour from the earlier attempts is kept untouched: the interactive first screen draws one project-scoped working-state section of at most two rows (task in progress, last completed task with the completed count, next queued task with the still-queued count), omits parts with nothing to report instead of showing zeros, states plainly when no project is selected, prints no completed-task history, and updates the same rows in place while work moves without repeating an unchanged section; the captured-stream/non-interactive text path keeps its previous sentences and order. No product code, test or behaviour changed in this attempt. Verification: the repository gate `python3 -m unittest discover -s tests` passed — 685 tests, OK.; final test command exited 1
 
 ## Files Changed
 
+- `CHANGELOG.md`
+- `README.md`
 - `forgel_code/interactive.py`
+- `forgel_code/screen.py`
+- `tests/test_prompt_echo.py`
 - `tests/test_work_section.py`
 
 ## Commands
@@ -288,70 +291,55 @@ Kept the work-state section delivered by the earlier attempts (the interactive f
 - `["git", "diff", "HEAD", "--stat"]` → exit 0
 - `["git", "diff", "HEAD"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-n", "NO_DAEMON", "README.md", "CHANGELOG.md"]` → exit 0
+- `["git", "diff", "HEAD", "--", "README.md"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["git", "log", "-S", "FORGEL_CODE_NO_DAEMON", "--oneline", "--", "README.md"]` → exit 0
+- `["git", "show", "--stat", "fdd0b53"]` → exit 0
+- `["git", "show", "2bd023a", "--", "README.md"]` → exit 0
+- `["git", "diff", "c300ef0", "HEAD", "--", "README.md", "CHANGELOG.md"]` → exit 0
+- `["git", "diff", "c300ef0", "--", "README.md"]` → exit 0
+- `["git", "diff", "c300ef0", "--stat"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "diff", "HEAD", "--stat"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 1
 
 ## Final Test Output
 
 ```
-.............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+........................................................................................................................................................................................................................................................................................F....................................................................................................................................................................................................................................................................................................................................................................................................................
+======================================================================
+FAIL: test_step_inside_the_bound_keeps_its_own_nonzero_outcome (test_install_timeout_verdict.TimeoutVerdictOrderingTest.test_step_inside_the_bound_keeps_its_own_nonzero_outcome)
+A step that finished in time yields its own status, not a timeout.
 ----------------------------------------------------------------------
-Ran 685 tests in 475.894s
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_install_timeout_verdict.py", line 206, in test_step_inside_the_bound_keeps_its_own_nonzero_outcome
+    self.assertIn("the fresh login shell exited with status 3", result.stderr)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'the fresh login shell exited with status 3' not found in 'install.sh: the fresh login shell did not put forgel-code on PATH\ninstall.sh: the check was stopped after 1s; a timed-out or signalled check is a failure\ninstall.sh: login shell: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tzev5hhn/stubs/bash\ninstall.sh: profile file: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tzev5hhn/home/.bash_profile\ninstall.sh: launcher: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tzev5hhn/bin/forgel-code\ninstall.sh: PATH block written:\n# >>> forgel-code >>>\ncase ":$PATH:" in\n    *":/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tzev5hhn/bin:"*) ;;\n    *) PATH="/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tzev5hhn/bin:$PATH" ;;\nesac\nexport PATH\n# <<< forgel-code <<<\ninstall.sh: PATH in the fresh shell: <empty>\ninstall.sh: forgel-code resolves to: <not found>\ninstall.sh: check that /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tzev5hhn/stubs/bash reads /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-tzev5hhn/home/.bash_profile when it starts a login session\n'
 
-OK
+----------------------------------------------------------------------
+Ran 685 tests in 468.987s
+
+FAILED (failures=1)
 
 ```
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/code && git status --porcelain && echo --- && git log --oneline -3 — see current working tree state and recent commits
-- bash: cd /Users/okalistratov/Documents/sites/code && timeout 300 python3 -m unittest discover -s tests -v 2>&1 | tail -40 — find which test hangs by watching verbose output
-- run: ['python3', '-c', "import unittest,subprocess,sys\nloader=unittest.TestLoader()\nsuite=loader.discover('tests')\nnames=[]\ndef walk(s):\n    for t in s:\n        if isinstance(t, unittest.TestSuite): walk(t)\n        else: names.append(t.id())\nwalk(suite)\nmods=sorted({n.rsplit('.',2)[0] for n in names})\nprint(len(names),'tests in',len(mods),'modules')\nfor m in mods:\n    try:\n        r=subprocess.run([sys.executable,'-m','unittest',m],capture_output=True,text=True,timeout=120)\n        ok = r.returncode==0\n        print(('PASS' if ok else 'FAIL'), m, '' if ok else r.stderr[-3000:])\n    except subprocess.TimeoutExpired:\n        print('HANG', m, flush=True)\n"] — identify which test module hangs in the repository gate
-- run: ['python3', '-c', "import os,subprocess,sys\nmods=sorted(f[:-3] for f in os.listdir('tests') if f.startswith('test_') and f.endswith('.py'))\nenv=dict(os.environ, PYTHONPATH=os.path.abspath('tests'))\nfails=[]\nfor m in mods:\n    try:\n        r=subprocess.run([sys.executable,'-m','unittest',m],capture_output=True,text=True,timeout=180,env=env)\n        ok=r.returncode==0\n        print(('PASS' if ok else 'FAIL'), m, flush=True)\n        if not ok: fails.append((m,r.stderr[-1500:]))\n    except subprocess.TimeoutExpired:\n        print('HANG', m, flush=True); fails.append((m,'timeout'))\nprint('---')\nfor m,e in fails: print(m); print(e)\n"] — run each test module separately to find hangs or failures
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — reproduce the full repository gate run
-- search_files: daemon|ensure_daemon|engine_ready|startup_failure @ forgel_code — check how the client starts the engine daemon and which guards exist
-- search_files: missing-project|script mode @ . — locate the strings seen in the hung QA run to identify the test
-- run: ['git', 'diff', '-U3', '--', 'forgel_code/interactive.py'] — see the exact current diff of the session module
-- read_file: forgel_code/interactive.py — inspect the session start path around daemon handling
-- run: ['git', 'status', '--porcelain'] — see which files are modified and staged
-- run: ['git', 'diff', 'HEAD', '--stat'] — see the full change set against HEAD
-- run: ['git', 'log', '--oneline', '-6'] — confirm recent commits contain the carried-over work
-- search_files: def work_section|MAX_SECTION_ROWS|def read_work @ forgel_code — confirm the work-state section code is present in the tree
-- run: ['git', 'show', '--stat', '2bd023a'] — see what the daemon-opt-out commit changed
-- run: ['git', 'show', '2bd023a'] — read the daemon-opt-out change in detail
-- recall — see what the previous attempt concluded at its end
-- search_files: FORGEL_CODE_NO_DAEMON|NO_DAEMON @ . — check where the daemon opt-out is used or set
-- run: ['git', 'log', '--format=%h %ad %an %s', '--date=iso', '-4'] — see commit authors and dates to judge provenance
-- read_file: forgel_code/engine.py — read how the client runs the engine and starts the daemon
-- read_file: README.md — read the documented daemon and test-environment behaviour
-- run: ['grep', '-rn', 'pty\\|openpty\\|forkpty', '--include=*.py', 'tests/'] — find existing real-terminal harness code in the repository
-- read_file: tests/test_release_audit_installed.py — see how the installed-client gate drives the client
-- run: ['grep', '-n', 'def test_\\|wait\\|expect\\|read_until\\|timeout', 'tests/test_release_audit_session.py'] — see the pty gate's scenarios and how it waits for screen content
-- run: ['ps', '-Ao', 'pid,ppid,etime,command'] — check for leftover engine daemons holding pipes after the gate run
-- search_files: metaharness|environment test @ docs — find how the environment project's tests relate to this repository
-- run: ['grep', '-rn', 'env\\[\\|env=\\|environ', '--include=*.py', 'tests/test_release_audit_installed.py', 'tests/test_release_audit_session.py', 'tests/test_install.py', 'tests/test_install_engine.py'] — find where the gates build the child environment for the launched client
-- run: ['git', 'show', '--stat', '3da80f6'] — see the exact files of the agent commit
-- run: ['git', 'show', '3da80f6', '--', 'forgel_code/interactive.py'] — check whether the daemon guard is part of the agent commit
-- read_file: tests/test_work_section.py — see how the section tests drive the session and screen
-- read_file: tests/test_work_section.py — see how the tests open the session and render the screen
-- search_files: watchdog|environment @ docs — look for a recorded environment gate definition or log
-- list_files — see what program artifacts exist in the repository
-- search_files: daemon @ docs/engine-contract.md — read the contracted behaviour of the engine daemon
-- run: ['grep', '-rn', 'daemon', '--include=*.py', '--include=*.sh', '--include=*.md', '.'] — find every place the client and stubs handle the daemon command
-- read_file: tests/test_work_section.py — read the session test helpers to add a focused test
-- read_file: tests/test_idle_session.py — see how a session's run loop is driven in tests
-- search_files:     def paint\( @ forgel_code/interactive.py — check what paint writes, to keep stream output unchanged
-- read_file: forgel_code/interactive.py — read paint to confirm what it writes per surface
-- edit_file: forgel_code/interactive.py — draw the first screen before the engine is asked for a daemon
-- run: ['grep', '-n', 'def enter\\|def leave\\|def is_tty\\|def read_keys\\|def eof\\|def size', 'forgel_code/terminal.py'] — check the terminal API used when a session starts and ends
-- read_file: forgel_code/terminal.py — read the terminal start, end and key-reading behaviour
-- read_file: forgel_code/terminal.py — read the raw/cooked handling for a fake tty
-- search_files:     def read_keys\( @ forgel_code/interactive.py — check the key-reading loop used by a session
-- read_file: forgel_code/interactive.py — read how a session collects keys so the test can end it
-- read_file: tests/test_work_section.py — find the right place for the session-start test
-- search_files: def test_the_selected_project_is_shown_before_its_state_arrives|def test_the_section_is_masked_before_it_is_kept @ tests/test_work_section.py — locate the neighbouring test to insert the new one
-- read_file: tests/test_work_section.py — read the exact text around the insertion point
-- edit_file: tests/test_work_section.py — add a test that the first screen is drawn before the engine is asked for a daemon
-- run: ['python3', '-m', 'unittest', 'tests.test_work_section', '-v'] — run the task's own tests after the change
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_interactive', 'tests.test_no_daemon', 'tests.test_cli', 'tests.test_engine_confirmation', 'tests.test_prompt_echo', 'tests.test_minimum_engine', 'tests.test_screen', 'tests.test_input', 'tests.test_redraw_scope'] — check the session start path across the affected suites
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the full repository gate
-- run: ['git', 'diff', 'HEAD', '--stat'] — confirm the change set of this attempt
-- run: ['git', 'diff', 'HEAD'] — review the final diff before finishing
+- run: ['grep', '-n', 'NO_DAEMON', 'README.md', 'CHANGELOG.md'] — Locate the unrelated test-environment paragraph in the documentation
+- run: ['git', 'diff', 'HEAD', '--', 'README.md'] — See the exact README change set under review
+- run: ['git', 'status', '--porcelain'] — Check the working tree state
+- read_file: README.md — Read the work-state paragraph and surrounding text
+- read_file: README.md — Read the paragraph documenting the test-only daemon switch
+- run: ['git', 'log', '--oneline', '-6'] — Check whether prior work is already committed
+- run: ['git', 'log', '-S', 'FORGEL_CODE_NO_DAEMON', '--oneline', '--', 'README.md'] — Find the commit that added the unrelated paragraph
+- run: ['git', 'show', '--stat', 'fdd0b53'] — Inspect what the latest agent commit changed
+- run: ['git', 'show', '2bd023a', '--', 'README.md'] — See the README change of the daemon opt-out commit
+- run: ['git', 'diff', 'c300ef0', 'HEAD', '--', 'README.md', 'CHANGELOG.md'] — See the documentation diff against the pre-task base
+- edit_file: README.md — Remove the unrelated test-environment paragraph the reviewer flagged
+- run: ['git', 'diff', 'c300ef0', '--', 'README.md'] — Confirm the README change set is now only the work-state paragraph
+- run: ['git', 'diff', 'c300ef0', '--stat'] — Review the whole change set relative to the pre-task base
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate after the documentation fix
+- run: ['git', 'diff', 'HEAD', '--stat'] — Confirm this attempt changed only the README paragraph
