@@ -36,7 +36,7 @@ Forgel is a tool, not a closed pipeline. It can run the whole lifecycle, or coex
 
 Forgel runs as a long-lived control-plane process. It never polishes endlessly: each iteration has a finite goal, a definition of done and a budget. When the goal is met or the budget is exhausted, the iteration closes with a recorded verdict, and the daemon waits for the next trigger.
 
-The immediate goal is self-hosting: Forgel develops itself through its own daemon and Telegram interface. Another harness may be used for bottlenecks, but it is not the main development environment.
+Self-hosting is in place: Forgel develops itself through its own daemon and Telegram interface (M0.5). Another harness may be used for bottlenecks, but it is not the main development environment.
 
 ### Who It Is For
 
@@ -1416,9 +1416,9 @@ Cost per feature and human minutes are measured from day one and capped by the p
 - Context-file resolver (`FORGEL.md` → `AGENTS.md` → `CLAUDE.md`) and `forgel.toml` project config.
 - **Exit:** the process reaches staging with no manual action except approval; production readiness is reported honestly.
 
-### M0.5 — Self-Hosting (immediate goal)
+### M0.5 — Self-Hosting
 
-**Status:** exit criterion met — this repository is the project's own application repository (`.forgel/project.json`: linked brownfield project of this engine and the sibling client), and changes to it are specified, implemented, reviewed, QA'd and accepted through Forgel's own daemon. The ledger records 86 accepted task results, 85 passing reviews and 95 passing QA runs, and the release/version pipeline has run on the engine itself (`Version 0.3.0-alpha.2`). Remaining M0.5 items outside the exit criterion: the daemon is not deployed on a server with Compose yet, and GitHub App credentials are not configured, so branches are pushed without pull-request checks. Post-merge smoke with auto-revert is an M2 item, not an M0.5 one.
+**Status:** done — the self-hosting exit criterion is met. This repository is the project's own application repository (`.forgel/project.json`: a linked brownfield project of this engine and the sibling client), and its changes are specified, implemented, reviewed, QA'd and accepted through Forgel's own daemon. The ledger records 86 accepted task results, 85 passing reviews and 95 passing QA runs, and the engine's release and version pipeline has run on the engine itself (`Version 0.3.0-alpha.2`).
 
 - Telegram gateway: create a project from a brief, status, sync/reconcile, proposals and approvals.
 - Multi-project chat sessions: one daemon, a selected project per chat, isolated project contexts, configuration from chat.

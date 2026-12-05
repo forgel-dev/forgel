@@ -12,7 +12,7 @@
   with your model key.
 </p>
 
-**Status:** pre-alpha. M0 — Skeleton: done. M0.5 — Self-Hosting: exit met — Forgel specifies, implements, reviews, QA's and accepts changes to its own engine and client through its own daemon (86 accepted task results, 85 passing reviews and 95 passing QA runs, with the engine's release and version pipeline run on itself). Remaining M0.5 items outside the exit criterion: the daemon has not been deployed on a server with Compose, and GitHub App credentials are not configured, so branches are pushed without pull-request checks. Post-merge auto-revert belongs to M2. Evidence and remaining items: [PLAN.md §10](PLAN.md#10-roadmap).
+**Status:** pre-alpha. M0 — Skeleton: done. M0.5 — Self-Hosting: done — Forgel specifies, implements, reviews, QA's and accepts changes to its own engine and client through its own daemon (86 accepted task results, 85 passing reviews and 95 passing QA runs, with the engine's release and version pipeline run on itself). Evidence: [PLAN.md §10](PLAN.md#10-roadmap).
 
 ## Install
 
