@@ -25,7 +25,7 @@ from typing import Any
 
 from .approvals import latest_approval
 from .artifacts import copy_template, read_json, write_json, write_text
-from . import limits
+from . import watchdog
 from .complexity import evaluate, measure_patch, write_report
 from .config import Settings
 from .environment import (
@@ -38,7 +38,6 @@ from .intake import build_requirements
 from .jurisdiction import resolve_pack
 from .layout import ProjectLayout
 from .ledger import Ledger
-from .proc import merge_output
 from .program_manifest import entries as manifest_entries
 from .program_manifest import repo_control_path, write_program
 from .project_config import (
@@ -86,6 +85,42 @@ class Orchestrator:
     def __init__(self, settings: Settings, ledger: Ledger) -> None:
         self.settings = settings
         self.ledger = ledger
+        self._judge: watchdog.Diagnoser | None = None
+        self._judge_ready = False
+
+    def _diagnoser(self) -> watchdog.Diagnoser | None:
+        if not self._judge_ready:
+            self._judge_ready = True
+            self._judge = watchdog.diagnoser_for_home(
+                self.settings.home, log=print
+            )
+        return self._judge
+
+    def _run_watched(
+        self,
+        argv: list[str],
+        *,
+        cwd: str | Path,
+        env: dict[str, str] | None = None,
+        what: str = "",
+    ) -> tuple[int, str]:
+        """Run one project command under the liveness judge, without a deadline."""
+
+        from .watchdog import CallContext
+
+        return watchdog.run_command(
+            argv,
+            cwd=str(cwd),
+            env=env,
+            context=CallContext(
+                kind="project command",
+                caller="orchestrator",
+                detail=what or shlex.join(argv),
+                cwd=str(cwd),
+            ),
+            diagnoser=self._diagnoser(),
+            log=print,
+        )
 
     # ------------------------------------------------------------------ run
 
@@ -173,15 +208,6 @@ class Orchestrator:
 
     def _ref(self, project: dict[str, Any], path: Path) -> str:
         return str(path.relative_to(self._workspace(project)))
-
-    def _command_timeout(self, project: dict[str, Any]) -> float:
-        """The crash guard for a repository command, configurable per project."""
-
-        return limits.get(
-            self._layout(project),
-            "command_timeout",
-            self.settings.command_timeout or 3_600.0,
-        )
 
     def _repo_ref(
         self, project: dict[str, Any], repo_id: str, relative: str = ""
@@ -1144,7 +1170,7 @@ See `docs/program/jurisdiction/requirements.md` and
                     argv = shlex.split(command)
                     if not argv:
                         raise StageError("environment command is empty")
-                    returncode, text = session.run(argv, timeout=self._command_timeout(project))
+                    returncode, text = session.run(argv)
                     output += text
                     if returncode != 0:
                         return returncode, output, label
@@ -1182,25 +1208,18 @@ See `docs/program/jurisdiction/requirements.md` and
             except EnvironmentError as exc:
                 raise StageError(f"environment command: {exc}") from exc
             try:
-                completed = subprocess.run(
+                code, text = self._run_watched(
                     argv,
-                    cwd=str(workdir),
+                    cwd=workdir,
                     env={**os.environ, **environment.env_map},
-                    capture_output=True,
-                    text=True,
-                    timeout=self._command_timeout(project),
-                    check=False,
+                    what=command,
                 )
-            except subprocess.TimeoutExpired as exc:
-                partial = merge_output(exc.stdout, exc.stderr)
-                output += f"timed out after 300s\n{partial}"
-                return 124, output
             except (OSError, subprocess.SubprocessError) as exc:
                 output += f"cannot run command: {exc}\n"
                 return 127, output
-            output += merge_output(completed.stdout, completed.stderr)
-            if completed.returncode != 0:
-                return completed.returncode, output
+            output += text
+            if code != 0:
+                return code, output
         return 0, output
 
     def _run_qa_local(self, project: dict[str, Any]) -> tuple[int, str]:
@@ -1209,18 +1228,11 @@ See `docs/program/jurisdiction/requirements.md` and
         script = layout.root / affected["e2e"]
         if not script.exists():
             raise StageError(f"QA script not found: {script}")
-        completed = subprocess.run(
+        return self._run_watched(
             [sys.executable, str(script)],
-            cwd=str(script.parent),
-            capture_output=True,
-            text=True,
-            timeout=self._command_timeout(project),
-            check=False,
+            cwd=script.parent,
+            what=f"QA script {script.name}",
         )
-        output = completed.stdout
-        if completed.stderr:
-            output += "\n" + completed.stderr
-        return completed.returncode, output
 
     def _run_qa_docker(
         self, project: dict[str, Any]
@@ -1237,17 +1249,13 @@ See `docs/program/jurisdiction/requirements.md` and
         env = {**os.environ, "APP_PORT": str(port)}
         base_url = f"http://127.0.0.1:{port}"
         output = f"$ docker compose -f {compose} up -d --build\n"
-        result = subprocess.run(
+        returncode, text = self._run_watched(
             ["docker", "compose", "-f", str(compose), "up", "-d", "--build"],
-            cwd=str(layout.root),
+            cwd=layout.root,
             env=env,
-            capture_output=True,
-            text=True,
-            timeout=self._command_timeout(project),
-            check=False,
+            what="docker compose up",
         )
-        output += merge_output(result.stdout, result.stderr)
-        returncode = result.returncode
+        output += text
 
         try:
             if returncode == 0:
@@ -1260,18 +1268,13 @@ See `docs/program/jurisdiction/requirements.md` and
             output += f"\nQA runtime error: {exc}\n"
             returncode = 1
         finally:
-            down = subprocess.run(
+            _down_code, down = self._run_watched(
                 ["docker", "compose", "-f", str(compose), "down", "-v"],
-                cwd=str(layout.root),
+                cwd=layout.root,
                 env=env,
-                capture_output=True,
-                text=True,
-                timeout=self._command_timeout(project),
-                check=False,
+                what="docker compose down",
             )
-            output += "\n$ docker compose down -v\n" + merge_output(
-                down.stdout, down.stderr
-            )
+            output += "\n$ docker compose down -v\n" + down
 
         return returncode, output, "docker + headless Chrome"
 
@@ -1292,33 +1295,24 @@ See `docs/program/jurisdiction/requirements.md` and
 
         output = ""
         if npm is not None and not (qa_dir / "node_modules" / "puppeteer-core").exists():
-            install = subprocess.run(
+            code, text = self._run_watched(
                 [npm, "install", "--no-package-lock", "--no-audit", "--no-fund"],
-                cwd=str(qa_dir),
-                capture_output=True,
-                text=True,
-                timeout=self._command_timeout(project),
-                check=False,
+                cwd=qa_dir,
+                what="npm install for the browser runner",
             )
-            output += "$ npm install\n" + merge_output(
-                install.stdout, install.stderr
-            )
-            if install.returncode != 0:
-                return install.returncode, output
+            output += "$ npm install\n" + text
+            if code != 0:
+                return code, output
 
-        completed = subprocess.run(
+        code, text = self._run_watched(
             [node, str(runner), "--base-url", base_url],
-            cwd=str(layout.root),
-            capture_output=True,
-            text=True,
-            timeout=self._command_timeout(project),
-            check=False,
+            cwd=layout.root,
+            what="browser QA runner",
         )
         output += (
-            f"\n$ node {affected['runner']} --base-url ...\n"
-            + merge_output(completed.stdout, completed.stderr)
+            f"\n$ node {affected['runner']} --base-url ...\n" + text
         )
-        return completed.returncode, output
+        return code, output
 
     @staticmethod
     def _docker_available() -> bool:

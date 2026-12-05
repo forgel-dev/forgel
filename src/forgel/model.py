@@ -11,7 +11,6 @@ from __future__ import annotations
 import http.client
 import json
 import os
-import threading
 import time
 import urllib.error
 import urllib.request
@@ -173,12 +172,49 @@ def _answer_message(body: Mapping[str, Any]) -> dict[str, Any] | None:
     }
 
 
+# The longest one model call may run without a successful liveness check.
+# The watchdog's judge renews it after every verdict, so this bound only fires
+# when both the call and the judge are stuck: an endpoint that accepts the
+# connection and never answers.
+MODEL_BUDGET_SECONDS = 3_600.0
+
+
+class CallBudget:
+    """The time one model call may use without a successful liveness check.
+
+    The watchdog renews the budget after every verdict it gets. A call that a
+    working judge keeps calling alive therefore has no deadline of its own;
+    the budget only ends a call that no verdict has reached for an hour.
+    """
+
+    def __init__(self, seconds: float) -> None:
+        self.seconds = float(seconds or 0)
+        self.deadline = 0.0
+        self.start()
+
+    def start(self) -> None:
+        self.deadline = (
+            time.monotonic() + self.seconds if self.seconds > 0 else 0.0
+        )
+
+    def remaining(self) -> float | None:
+        if self.seconds <= 0:
+            return None
+        return max(0.0, self.deadline - time.monotonic())
+
+    def renew(self) -> None:
+        self.start()
+
+
 @dataclass(frozen=True)
 class ModelConfig:
     base_url: str
     api_key: str
-    timeout: float = 600.0
-    total_timeout: float = 3_600.0
+    # A transport timeout for one HTTP request; 0 leaves it to the budget.
+    timeout: float = 0.0
+    # The length of the renewable budget described by ``CallBudget``; 0 means
+    # no budget at all.
+    total_timeout: float = MODEL_BUDGET_SECONDS
     retries: int = 5
     retry_backoff: tuple[float, ...] = (1.0, 3.0, 9.0)
 
@@ -198,39 +234,40 @@ class OpenAICompatibleClient:
         self,
         config: ModelConfig,
         opener: Callable[..., Any] | None = None,
+        budget: CallBudget | None = None,
     ) -> None:
         self.config = config
         self._opener = opener or urllib.request.urlopen
         self.last_usage: dict[str, Any] | None = None
         self.last_stream_whole = False
+        self.budget = budget or CallBudget(config.total_timeout)
+
+    def renew_deadline(self) -> None:
+        """Extend the budget after a successful liveness verdict."""
+
+        self.budget.renew()
+
+    def _timeout_for_attempt(self) -> float | None:
+        remaining = self.budget.remaining()
+        if remaining is not None and remaining <= 0:
+            raise ModelError(
+                f"model call exceeded the {self.budget.seconds:g}s deadline "
+                "without a successful liveness check"
+            )
+        transport = float(self.config.timeout or 0)
+        if remaining is None:
+            return transport or None
+        if transport > 0:
+            return min(transport, remaining)
+        return remaining
 
     def complete(
         self,
         messages: Sequence[ModelMessage],
         model: str | None = None,
     ) -> str:
-        total = float(self.config.total_timeout or 0)
-        if total <= 0:
-            return self._complete(messages, model)
-        result: dict[str, Any] = {}
-        errors: list[BaseException] = []
-
-        def run() -> None:
-            try:
-                result["text"] = self._complete(messages, model)
-            except BaseException as exc:  # noqa: BLE001 - re-raised below
-                errors.append(exc)
-
-        worker = threading.Thread(target=run, daemon=True)
-        worker.start()
-        worker.join(total)
-        if worker.is_alive():
-            raise ModelError(
-                f"model call exceeded the {total:g}s deadline"
-            )
-        if errors:
-            raise errors[0]
-        return str(result.get("text") or "")
+        self.budget.start()
+        return self._complete(messages, model)
 
     def _request(
         self,
@@ -253,6 +290,7 @@ class OpenAICompatibleClient:
         body: Any = None
         self.last_usage = None
         for attempt in range(1, attempts + 1):
+            timeout = self._timeout_for_attempt()
             request = urllib.request.Request(
                 request_url,
                 data=json.dumps(payload).encode("utf-8"),
@@ -262,9 +300,7 @@ class OpenAICompatibleClient:
                 },
             )
             try:
-                with self._opener(
-                    request, timeout=self.config.timeout
-                ) as response:
+                with self._opener(request, timeout=timeout) as response:
                     body = json.loads(response.read().decode("utf-8"))
             except urllib.error.HTTPError as exc:
                 if exc.code in {429, 500, 502, 503, 504} and (
@@ -360,6 +396,7 @@ class OpenAICompatibleClient:
         the whole answer over in one body yields it as one piece.
         """
 
+        self.budget.start()
         payload: dict[str, Any] = {
             "model": model or DEFAULT_MODEL,
             "messages": [
@@ -374,6 +411,7 @@ class OpenAICompatibleClient:
         self.last_usage = None
         self.last_stream_whole = False
         for attempt in range(1, attempts + 1):
+            timeout = self._timeout_for_attempt()
             request = urllib.request.Request(
                 request_url,
                 data=json.dumps(payload).encode("utf-8"),
@@ -384,9 +422,7 @@ class OpenAICompatibleClient:
             )
             produced = False
             try:
-                with self._opener(
-                    request, timeout=self.config.timeout
-                ) as response:
+                with self._opener(request, timeout=timeout) as response:
                     for raw in response:
                         line = (
                             raw.decode("utf-8")
@@ -482,29 +518,9 @@ class OpenAICompatibleClient:
     ) -> ModelReply:
         """One model turn with native tool definitions."""
 
-        total = float(self.config.total_timeout or 0)
-        if total <= 0:
-            answer = self._request(messages, model, tools)
-            return _reply(answer)
-        result: dict[str, Any] = {}
-        errors: list[BaseException] = []
-
-        def run() -> None:
-            try:
-                result["answer"] = self._request(messages, model, tools)
-            except BaseException as exc:  # noqa: BLE001 - re-raised below
-                errors.append(exc)
-
-        worker = threading.Thread(target=run, daemon=True)
-        worker.start()
-        worker.join(total)
-        if worker.is_alive():
-            raise ModelError(
-                f"model call exceeded the {total:g}s deadline"
-            )
-        if errors:
-            raise errors[0]
-        return _reply(result.get("answer") or {})
+        self.budget.start()
+        answer = self._request(messages, model, tools)
+        return _reply(answer)
 
     def _retry_sleep(self, attempt: int) -> None:
         backoff = self.config.retry_backoff or (1.0,)
@@ -529,14 +545,30 @@ class BridgeModelClient:
     def __init__(
         self,
         directory: Path,
-        timeout: float = 900.0,
+        timeout: float | None = None,
         poll_interval: float = 0.05,
     ) -> None:
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
-        self.timeout = timeout
+        self.budget = CallBudget(
+            MODEL_BUDGET_SECONDS if timeout is None else timeout
+        )
         self.poll_interval = poll_interval
         self.last_stream_whole = False
+
+    def renew_deadline(self) -> None:
+        """Extend the budget after a successful liveness verdict."""
+
+        self.budget.renew()
+
+    def _remaining(self) -> float | None:
+        remaining = self.budget.remaining()
+        if remaining is not None and remaining <= 0:
+            raise ModelError(
+                f"model call exceeded the {self.budget.seconds:g}s deadline "
+                "without a successful liveness check"
+            )
+        return remaining
 
     def complete(
         self,
@@ -548,6 +580,7 @@ class BridgeModelClient:
             + "-"
             + uuid.uuid4().hex[:8]
         )
+        self.budget.start()
         request = {
             "id": request_id,
             "model": model or "",
@@ -561,8 +594,8 @@ class BridgeModelClient:
         response_path = self.directory / f"{request_id}.response.json"
         text_path = self.directory / f"{request_id}.response.txt"
         error_path = self.directory / f"{request_id}.error.json"
-        deadline = time.monotonic() + self.timeout
-        while time.monotonic() < deadline:
+        while True:
+            self._remaining()
             if text_path.exists():
                 content = text_path.read_text(encoding="utf-8")
                 if content.strip():
@@ -598,10 +631,6 @@ class BridgeModelClient:
                     detail = "driver reported an error"
                 raise ModelError(f"bridge driver error: {detail}")
             time.sleep(self.poll_interval)
-        raise ModelError(
-            f"bridge timed out after {self.timeout:g}s; "
-            f"request {request_id} is in {self.directory}"
-        )
 
     supports_stream = True
 
@@ -618,6 +647,7 @@ class BridgeModelClient:
         """
 
         request_id = datetime_stamp() + "-" + uuid.uuid4().hex[:8]
+        self.budget.start()
         request = {
             "id": request_id,
             "model": model or "",
@@ -632,12 +662,12 @@ class BridgeModelClient:
         text_path = self.directory / f"{request_id}.response.txt"
         response_path = self.directory / f"{request_id}.response.json"
         error_path = self.directory / f"{request_id}.error.json"
-        deadline = time.monotonic() + self.timeout
         emitted = 0
         self.last_stream_whole = False
         quiet_since: float | None = None
         quiet = max(0.5, self.poll_interval * 4)
-        while time.monotonic() < deadline:
+        while True:
+            self._remaining()
             if error_path.exists():
                 try:
                     data = json.loads(
@@ -690,10 +720,6 @@ class BridgeModelClient:
             ):
                 return
             time.sleep(self.poll_interval)
-        raise ModelError(
-            f"bridge timed out after {self.timeout:g}s; "
-            f"request {request_id} is in {self.directory}"
-        )
 
     @staticmethod
     def _read_text(path: Path) -> str | None:
@@ -894,23 +920,9 @@ def _build_model_client(
             log(f"[model] invalid base URL: {base_url!r}")
         return None
     try:
-        timeout = float(env.get("FORGEL_MODEL_TIMEOUT", "600"))
-    except ValueError:
-        timeout = 600.0
-    if timeout <= 0:
-        timeout = 600.0
-    try:
         retries = int(env.get("FORGEL_MODEL_RETRIES", "5"))
     except ValueError:
         retries = 5
-    try:
-        total_timeout = float(
-            env.get("FORGEL_MODEL_TOTAL_TIMEOUT", "3600")
-        )
-    except ValueError:
-        total_timeout = 3_600.0
-    if total_timeout <= 0:
-        total_timeout = 3_600.0
     retries = max(0, min(retries, 10))
     backoff: list[float] = []
     for item in env.get("FORGEL_MODEL_RETRY_BACKOFF", "1,3,9").split(","):
@@ -924,8 +936,6 @@ def _build_model_client(
         ModelConfig(
             base_url=base_url,
             api_key=key,
-            timeout=timeout,
-            total_timeout=total_timeout,
             retries=retries,
             retry_backoff=tuple(backoff) or (1.0,),
         )

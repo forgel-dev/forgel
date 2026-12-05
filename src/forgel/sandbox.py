@@ -32,10 +32,9 @@ from pathlib import Path
 from typing import Any, Callable, Protocol, Sequence
 
 from .config import Settings
-from . import limits
+from . import watchdog
 from .environment import Environment, command_argv, mount_env_name
 from .layout import ProjectLayout
-from .proc import merge_output
 
 WORKDIR = "/workspace"
 CONTAINER_NAME = re.compile(r"forgel-sbx-[a-z0-9-]+")
@@ -54,7 +53,7 @@ class SandboxError(RuntimeError):
 
 
 class CommandRunner(Protocol):
-    def run(self, command: Sequence[str], timeout: float) -> tuple[int, str]: ...
+    def run(self, command: Sequence[str]) -> tuple[int, str]: ...
 
 
 @dataclass(frozen=True)
@@ -86,6 +85,8 @@ class DockerSandbox:
     ) -> None:
         self.settings = settings
         self.log = log
+        self._judge: watchdog.Diagnoser | None = None
+        self._judge_ready = False
 
     # ------------------------------------------------------------- plumbing
 
@@ -116,13 +117,50 @@ class DockerSandbox:
         env["HOME"] = home
         return env
 
+    def _diagnoser(self) -> watchdog.Diagnoser | None:
+        if not self._judge_ready:
+            self._judge_ready = True
+            self._judge = watchdog.diagnoser_for_home(
+                self.settings.home, log=self.log
+            )
+        return self._judge
+
+    def _watch(
+        self,
+        argv: Sequence[str],
+        *,
+        kind: str,
+        what: str,
+        cwd: str = "",
+        repo: str = "",
+    ) -> tuple[int, str]:
+        """Run one docker CLI call under the liveness judge, without a deadline."""
+
+        return watchdog.run_command(
+            [*self._cli(), *argv],
+            cwd=cwd or str(self.settings.home),
+            env=self._env(),
+            context=watchdog.CallContext(
+                kind=kind,
+                caller="sandbox",
+                detail=what,
+                cwd=cwd,
+                repo=repo,
+            ),
+            diagnoser=self._diagnoser(),
+            log=self.log,
+        )
+
     def _run(
         self,
         argv: Sequence[str],
         timeout: float,
         input_text: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
-        """Run one docker CLI call. Tests override this method."""
+        """Run one short docker CLI call: a probe, a start or a cleanup.
+
+        Work that may legitimately run long goes through ``_watch`` instead.
+        """
 
         try:
             return subprocess.run(
@@ -232,7 +270,7 @@ class DockerSandbox:
                 f"environment build context has no Dockerfile: {context}"
             )
         tag = f"forgel-env-{_slug(project_id)}:latest"
-        self._checked(
+        code, text = self._watch(
             [
                 "build",
                 "-t",
@@ -241,9 +279,14 @@ class DockerSandbox:
                 self.daemon_path(dockerfile),
                 self.daemon_path(context),
             ],
-            timeout=limits.get(layout, "sandbox_timeout", 3_600.0),
+            kind="sandbox image build",
             what=f"build of {tag}",
+            cwd=str(context),
         )
+        if code != 0:
+            raise SandboxError(
+                f"build of {tag} failed: {text[-MAX_OUTPUT:]}"
+            )
         return tag
 
     def daemon_path(self, path: Path) -> str:
@@ -308,7 +351,6 @@ class DockerSandbox:
             env=tuple(env),
             extra_mounts=extra,
             log=self.log,
-            timeout=limits.get(layout, "sandbox_timeout", 3_600.0),
         )
 
 
@@ -326,7 +368,6 @@ class DockerSession:
         extra_mounts: Sequence[tuple[str, str]] = (),
         log: Callable[[str], None] = print,
         name: str | None = None,
-        timeout: float = 3_600.0,
     ) -> None:
         self.sandbox = sandbox
         self.project_id = project_id
@@ -336,7 +377,6 @@ class DockerSession:
         self.env = tuple(env)
         self.extra_mounts = tuple(extra_mounts)
         self.log = log
-        self.timeout = timeout
         self.name = name or (
             f"forgel-sbx-{_slug(project_id)}-{secrets.token_hex(4)}"
         )
@@ -439,38 +479,33 @@ class DockerSession:
                 argv = command_argv(command)
             except Exception as exc:  # noqa: BLE001 - reported as a sandbox error
                 raise SandboxError(f"invalid setup command {command!r}: {exc}") from exc
-            code, output = self._exec(argv, timeout=self.timeout)
+            code, output = self._exec(argv, what=command)
             if code != 0:
                 raise SandboxError(
                     f"setup command exited {code}: {command}\n{_cap(output)}"
                 )
 
-    def run(
-        self, command: Sequence[str], timeout: float = 3_600.0
-    ) -> tuple[int, str]:
+    def run(self, command: Sequence[str]) -> tuple[int, str]:
         if self._dead:
             raise SandboxError(
-                "the sandbox session ended after a timed-out command"
+                "the sandbox session ended after a command the judge stopped"
             )
         if not self._running:
             raise SandboxError("the sandbox session is not running")
-        try:
-            return self._exec(list(command), timeout)
-        except subprocess.TimeoutExpired as exc:
-            partial = merge_output(exc.stdout, exc.stderr)
+        return self._exec(list(command), what=" ".join(command))
+
+    def _exec(self, command: list[str], what: str = "") -> tuple[int, str]:
+        code, output = self.sandbox._watch(
+            ["exec", self.name, *command],
+            kind="sandbox command",
+            what=what or " ".join(command),
+            cwd=self.mount,
+            repo=self.project_id,
+        )
+        if code == 137:
             self._dead = True
             self.stop()
-            return 124, _cap(
-                f"timed out after {timeout:g}s; the sandbox was stopped\n"
-                f"{partial}"
-            )
-
-    def _exec(self, command: list[str], timeout: float) -> tuple[int, str]:
-        result = self.sandbox._run(
-            ["exec", self.name, *command], timeout=timeout
-        )
-        output = merge_output(result.stdout, result.stderr)
-        return result.returncode, _cap(output)
+        return code, _cap(output)
 
 
 def docker_runner(settings: Settings) -> DockerSandbox | None:

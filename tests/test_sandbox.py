@@ -56,14 +56,30 @@ class RecordingSandbox(DockerSandbox):
         self.calls.append(command)
         if command and command[0] == "version":
             return _result(0, "27.5.1\n")
+        return _result(0, "")
+
+    def _watch(
+        self,
+        argv: list[str] | tuple[str, ...],
+        *,
+        kind: str,
+        what: str,
+        cwd: str = "",
+        repo: str = "",
+    ) -> tuple[int, str]:
+        command = list(argv)
+        self.calls.append(command)
         if command and command[0] == "exec":
             target = command[2] if len(command) > 2 else ""
             if target == "slow":
-                raise subprocess.TimeoutExpired(cmd="docker exec", timeout=timeout)
+                return (
+                    137,
+                    "the watchdog stopped the command: no progress\n",
+                )
             if target == "fail":
-                return _result(2, "boom\n")
-            return _result(0, "ok\n")
-        return _result(0, "")
+                return 2, "boom\n"
+            return 0, "ok\n"
+        return 0, ""
 
     def call(self, name: str) -> list[str]:
         for command in reversed(self.calls):
@@ -249,16 +265,16 @@ class SessionTest(unittest.TestCase):
                     pass
         sandbox.call("stop")
 
-    def test_a_timeout_stops_the_session(self) -> None:
+    def test_a_command_the_judge_stops_ends_the_session(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             sandbox, layout, _repo = self._sandbox(root)
             with sandbox.session(
                 layout, Environment(image="python:3.12-slim"), "proj", "main"
             ) as session:
-                code, output = session.run(["slow"], timeout=5)
-                self.assertEqual(code, 124)
-                self.assertIn("timed out", output)
+                code, output = session.run(["slow"])
+                self.assertEqual(code, 137)
+                self.assertIn("the watchdog stopped", output)
                 with self.assertRaises(SandboxError):
                     session.run(["python", "-V"])
         sandbox.call("stop")

@@ -27,9 +27,6 @@ from typing import Any, Callable, Mapping, Sequence
 
 AFTER_SECONDS = 600.0
 INTERVAL_SECONDS = 600.0
-# The judge's own call must finish before the next check; a judge that cannot
-# answer is not a verdict and the call keeps running.
-DIAGNOSIS_SECONDS = 180.0
 MAX_OUTPUT = 262_144
 MAX_LOG_BYTES = 8_000_000
 EVIDENCE_TAIL = 8_000
@@ -56,9 +53,9 @@ def interval_seconds() -> float:
 
 
 def diagnosis_seconds() -> float:
-    """The longest the judge's own call may take."""
+    """The longest the judge's own call may run: one interval."""
 
-    return _number("FORGEL_WATCHDOG_DIAGNOSIS", DIAGNOSIS_SECONDS)
+    return interval_seconds()
 
 
 class WatchdogStopped(RuntimeError):
@@ -81,7 +78,6 @@ class CallContext:
     cwd: str = ""
     repo: str = ""
     task: str = ""
-    timeout: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -377,7 +373,6 @@ class Diagnoser:
                 "working_directory": context.cwd,
                 "repository": context.repo,
                 "task": context.task,
-                "call_timeout_seconds": context.timeout or None,
             },
             "observed": dict(evidence),
         }
@@ -466,6 +461,37 @@ class Diagnoser:
         return f"unknown inspection: {call.name}"
 
 
+def _judge_client(client: Any) -> Any:
+    """The client the judge uses, bounded by one interval.
+
+    The judge runs on its own copy: its request timeout is the interval, and
+    its budget is the interval too. A judge call that has not answered by the
+    next verdict is therefore terminated instead of accumulating.
+    """
+
+    from dataclasses import replace
+
+    from .model import BridgeModelClient, OpenAICompatibleClient
+
+    seconds = diagnosis_seconds()
+    if isinstance(client, OpenAICompatibleClient):
+        return OpenAICompatibleClient(
+            replace(
+                client.config,
+                timeout=seconds,
+                total_timeout=seconds,
+            ),
+            opener=getattr(client, "_opener", None),
+        )
+    if isinstance(client, BridgeModelClient):
+        return BridgeModelClient(
+            client.directory,
+            timeout=seconds,
+            poll_interval=client.poll_interval,
+        )
+    return client
+
+
 def diagnoser_from(
     client: Any,
     model: str | None = None,
@@ -485,7 +511,7 @@ def diagnoser_from(
         if wrapped is None:
             break
         inner = wrapped
-    return Diagnoser(inner, model=model, log=log)
+    return Diagnoser(_judge_client(inner), model=model, log=log)
 
 
 def diagnoser_for_home(
@@ -500,7 +526,7 @@ def diagnoser_for_home(
     client = build_model_client(home, log=log, watch=False)
     if client is None:
         return None
-    return Diagnoser(client, model=model, log=log)
+    return Diagnoser(_judge_client(client), model=model, log=log)
 
 
 # --------------------------------------------------------------------------
@@ -593,15 +619,15 @@ def run_command(
     argv: Sequence[str],
     cwd: str | Path,
     env: Mapping[str, str] | None,
-    timeout: float,
     context: CallContext,
     diagnoser: Diagnoser | None = None,
     log: Callable[[str], None] | None = None,
 ) -> tuple[int, str]:
     """Run one command, with the judge watching it once it outlives the threshold.
 
-    Returns the same ``(exit code, output)`` shape as a plain run. A command
-    the judge stops returns 137 and a message naming the judge's reason.
+    Returns the same ``(exit code, output)`` shape as a plain run. There is no
+    deadline of the caller's own: a command that outlives the threshold is
+    judged for liveness, and one the judge stops returns 137 with its reason.
     """
 
     try:
@@ -616,6 +642,16 @@ def run_command(
         )
     except OSError as exc:
         return 127, f"cannot run command: {exc}"
+    return watch_process(proc, context, diagnoser, log)
+
+
+def watch_process(
+    proc: subprocess.Popen[Any],
+    context: CallContext,
+    diagnoser: Diagnoser | None = None,
+    log: Callable[[str], None] | None = None,
+) -> tuple[int, str]:
+    """Watch an already started process until it ends or the judge stops it."""
 
     capture = _Capture()
 
@@ -641,22 +677,8 @@ def run_command(
     code: int
     try:
         while True:
-            now = time.monotonic()
-            if timeout and now - started >= timeout:
-                finished = proc.poll()
-                if finished is not None:
-                    code = finished
-                    break
-                _stop(proc)
-                reader.join(timeout=5)
-                return 124, (
-                    f"timed out after {timeout:g}s\n" + capture.text()
-                )
-            wait = 0.25
-            if timeout:
-                wait = max(0.01, min(0.25, timeout - (now - started)))
             try:
-                code = proc.wait(timeout=wait)
+                code = proc.wait(timeout=0.25)
                 break
             except subprocess.TimeoutExpired:
                 pass
@@ -666,7 +688,6 @@ def run_command(
             size, text = capture.snapshot()
             evidence = {
                 "elapsed_seconds": round(now - started, 1),
-                "call_timeout_seconds": timeout or None,
                 "log_path": str(capture.log),
                 "pid": proc.pid,
                 "output_growth_bytes": size - previous_size,
@@ -675,6 +696,7 @@ def run_command(
                 "since_last_check": round(now - previous_at, 1),
             }
             evidence.update(process_state(proc.pid))
+            check_started = now
             verdict = diagnoser(context, evidence)
             previous_size = size
             previous_at = now
@@ -696,7 +718,7 @@ def run_command(
                     + "\n"
                     + capture.text()
                 )
-            next_check = now + interval
+            next_check = check_started + interval
         reader.join(timeout=5)
         return code, capture.text()
     finally:
@@ -719,6 +741,7 @@ def guard_call(
     context: CallContext,
     diagnoser: Diagnoser | None,
     log: Callable[[str], None] | None = None,
+    renew: Callable[[], None] | None = None,
 ) -> Any:
     """Run one call and judge it once it outlives the threshold."""
 
@@ -758,7 +781,12 @@ def guard_call(
             "since_last_check": round(now - previous, 1),
         }
         evidence.update(process_state(os.getpid()))
+        check_started = now
         verdict = diagnoser(context, evidence)
+        if verdict is not None and renew is not None:
+            # A working judge renews the call's own budget: the model call
+            # keeps running as long as a verdict keeps arriving.
+            renew()
         previous = now
         if verdict is not None and log is not None:
             log(
@@ -771,7 +799,7 @@ def guard_call(
             )
         if verdict is not None and verdict.hung:
             raise WatchdogStopped(verdict.reason)
-        next_check = now + interval
+        next_check = check_started + interval
 
 
 class WatchedModelClient:
@@ -784,7 +812,9 @@ class WatchedModelClient:
         log: Callable[[str], None] | None = None,
     ) -> None:
         self.inner = client
-        self.diagnoser = diagnoser or Diagnoser(client, log=log)
+        self.diagnoser = diagnoser or Diagnoser(
+            _judge_client(client), log=log
+        )
         self.log = log
         self.supports_tools = bool(
             getattr(client, "supports_tools", False)
@@ -809,11 +839,6 @@ class WatchedModelClient:
             role = str(getattr(message, "role", ""))
             content = str(getattr(message, "content", "") or "")
             parts.append(f"{role}:{len(content)}")
-        config = getattr(self.inner, "config", None)
-        try:
-            timeout = float(getattr(config, "total_timeout", 0) or 0)
-        except (TypeError, ValueError):
-            timeout = 0.0
         return CallContext(
             kind=kind,
             caller="agent",
@@ -821,8 +846,25 @@ class WatchedModelClient:
                 f"model={model or 'default'}; messages="
                 + ",".join(parts)
             ),
-            timeout=timeout,
         )
+
+    def _renew(self) -> None:
+        """Renew the inner client's budget after a successful verdict."""
+
+        inner = self.inner
+        seen: set[int] = set()
+        while id(inner) not in seen:
+            seen.add(id(inner))
+            renew = getattr(inner, "renew_deadline", None)
+            if callable(renew):
+                renew()
+                return
+            wrapped = getattr(inner, "inner", None)
+            if wrapped is None:
+                wrapped = getattr(inner, "client", None)
+            if wrapped is None:
+                return
+            inner = wrapped
 
     def complete(
         self,
@@ -837,6 +879,7 @@ class WatchedModelClient:
                 self._context(messages, model),
                 self.diagnoser,
                 self.log,
+                self._renew,
             )
         except WatchdogStopped as exc:
             raise ModelError(str(exc)) from exc
@@ -857,6 +900,7 @@ class WatchedModelClient:
                 self._context(messages, model, "model tool call"),
                 self.diagnoser,
                 self.log,
+                self._renew,
             )
         except WatchdogStopped as exc:
             raise ModelError(str(exc)) from exc
@@ -866,13 +910,17 @@ class WatchedModelClient:
         messages: Sequence[Any],
         model: str | None = None,
     ) -> Any:
-        # A stream is consumed by the caller one piece at a time; the pieces
-        # carry their own transport timeouts. The watchdog watches the calls
-        # that produce one answer, not the reading of an answer already
-        # flowing.
+        # A stream is consumed one piece at a time, so it is renewed on
+        # progress: every piece the source produces keeps the call's budget
+        # alive, while a stream that produces nothing ends with the budget.
         stream = getattr(self.inner, "stream", None)
         if stream is None:
             from .model import ModelError
 
             raise ModelError("the model client cannot stream an answer")
-        return stream(messages, model=model)
+        return self._watched_stream(stream(messages, model=model))
+
+    def _watched_stream(self, pieces: Any) -> Any:
+        for piece in pieces:
+            self._renew()
+            yield piece

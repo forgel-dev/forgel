@@ -47,7 +47,7 @@ class WatchedCommandTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.cwd = Path(self.tmp.name)
 
-    def run_watched(self, argv, timeout, judge):
+    def run_watched(self, argv, judge):
         with mock.patch.dict(
             os.environ,
             {
@@ -59,7 +59,6 @@ class WatchedCommandTest(unittest.TestCase):
                 argv,
                 cwd=self.cwd,
                 env=_env(),
-                timeout=timeout,
                 context=CallContext(
                     kind="command",
                     caller="test",
@@ -72,7 +71,7 @@ class WatchedCommandTest(unittest.TestCase):
     def test_a_fast_command_runs_without_the_judge(self) -> None:
         judge = FakeJudge([])
         code, output = self.run_watched(
-            _python("print('ok')"), timeout=30, judge=judge
+            _python("print('ok')"), judge=judge
         )
         self.assertEqual(code, 0)
         self.assertIn("ok", output)
@@ -83,7 +82,6 @@ class WatchedCommandTest(unittest.TestCase):
         started = time.monotonic()
         code, output = self.run_watched(
             _python("import time; time.sleep(30.0)"),
-            timeout=30,
             judge=judge,
         )
         self.assertEqual(code, 137)
@@ -108,7 +106,6 @@ class WatchedCommandTest(unittest.TestCase):
         )
         code, output = self.run_watched(
             _python("import time; time.sleep(0.7); print('done')"),
-            timeout=30,
             judge=judge,
         )
         self.assertEqual(code, 0)
@@ -119,30 +116,10 @@ class WatchedCommandTest(unittest.TestCase):
         judge = FakeJudge([])
         code, output = self.run_watched(
             _python("import time; time.sleep(0.7); print('done')"),
-            timeout=30,
             judge=judge,
         )
         self.assertEqual(code, 0)
         self.assertIn("done", output)
-
-    def test_the_callers_own_timeout_still_applies(self) -> None:
-        judge = FakeJudge([Verdict(hung=False, reason="still running")])
-        with mock.patch.dict(
-            os.environ, {"FORGEL_WATCHDOG_AFTER": "60"}
-        ):
-            code, output = watchdog.run_command(
-                _python("import time; time.sleep(5.0)"),
-                cwd=self.cwd,
-                env=_env(),
-                timeout=0.3,
-                context=CallContext(
-                    kind="command", caller="test", detail="sleep"
-                ),
-                diagnoser=judge,
-            )
-        self.assertEqual(code, 124)
-        self.assertIn("timed out", output)
-        self.assertEqual(judge.calls, [])
 
     def test_the_judge_sees_the_output_the_command_produced(self) -> None:
         judge = FakeJudge([Verdict(hung=True, reason="waited after output")])
@@ -152,7 +129,6 @@ class WatchedCommandTest(unittest.TestCase):
                 "sys.stdout.write('progress made'); sys.stdout.flush(); "
                 "time.sleep(30.0)"
             ),
-            timeout=30,
             judge=judge,
         )
         self.assertEqual(code, 137)
@@ -213,6 +189,30 @@ class WatchedModelClientTest(unittest.TestCase):
         )
         self.assertIs(watchdog.diagnoser_from(client).client, inner)
 
+    def test_a_verdict_renews_the_model_call_budget(self) -> None:
+        class BudgetClient(SlowClient):
+            def __init__(self, seconds: float) -> None:
+                super().__init__(seconds)
+                self.renewed = 0
+
+            def renew_deadline(self) -> None:
+                self.renewed += 1
+
+        inner = BudgetClient(0.7)
+        judge = FakeJudge([Verdict(hung=False, reason="working")] * 5)
+        client = WatchedModelClient(inner, diagnoser=judge)
+        with mock.patch.dict(
+            os.environ,
+            {
+                "FORGEL_WATCHDOG_AFTER": "0.2",
+                "FORGEL_WATCHDOG_INTERVAL": "0.2",
+            },
+        ):
+            self.assertEqual(
+                client.complete([ModelMessage("user", "hello")]), "answer"
+            )
+        self.assertGreaterEqual(inner.renewed, 1)
+
 
 class DiagnoserTest(unittest.TestCase):
     def test_the_judge_returns_the_last_verdict_it_was_given(self) -> None:
@@ -262,6 +262,21 @@ class DiagnoserTest(unittest.TestCase):
         self.assertIsNone(
             judge(CallContext(kind="command", caller="t", detail="d"), {})
         )
+
+    def test_the_judge_client_is_bounded_by_the_interval(self) -> None:
+        from forgel.model import ModelConfig, OpenAICompatibleClient
+
+        inner = OpenAICompatibleClient(
+            ModelConfig(base_url="https://example.test/v1", api_key="k")
+        )
+        with mock.patch.dict(
+            os.environ, {"FORGEL_WATCHDOG_INTERVAL": "0.2"}
+        ):
+            judge = watchdog.diagnoser_from(inner)
+        assert judge is not None
+        self.assertEqual(judge.client.config.timeout, 0.2)
+        self.assertEqual(judge.client.config.total_timeout, 0.2)
+        self.assertIsNot(judge.client, inner)
 
 
 if __name__ == "__main__":

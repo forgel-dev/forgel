@@ -22,12 +22,11 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from . import git_ops, limits, prerelease, tasks, versions
+from . import git_ops, prerelease, tasks, versions
 from .artifacts import write_json, write_text
 from .config import Settings
 from .instructions import instruction_context
@@ -37,7 +36,6 @@ from .model import (
     ModelClient,
     ModelError,
     ModelMessage,
-    OpenAICompatibleClient,
     build_model_client,
     project_model_name,
 )
@@ -61,7 +59,6 @@ RELEASES_DIR = "docs/program/releases"
 REPO_RELEASES_DIR = "releases"
 CHANGELOG = "CHANGELOG.md"
 INITIAL_VERSION = "0.1.0"
-AUDIT_TOTAL_TIMEOUT = limits.LIMITS["audit_timeout"]
 RELEASE_RETRY_SECONDS = 60
 UNRESOLVED_RELEASE_DETAIL = (
     "the release has a failed or cancelled task"
@@ -989,36 +986,6 @@ def resume_release(
     return release
 
 
-def _audit_client(
-    client: ModelClient, total_timeout: float = AUDIT_TOTAL_TIMEOUT
-) -> ModelClient:
-    """Give the whole-change-set audit its own deadline.
-
-    One audit call may use the whole deadline: the per-request timeout a turn
-    inherits would cut a slow answer into retries before the deadline is
-    reached.
-    """
-
-    config = getattr(client, "config", None)
-    if config is None:
-        return client
-    deadline = float(total_timeout)
-    if deadline <= 0:
-        return client
-    request_timeout = max(
-        float(getattr(config, "timeout", 0) or 0), deadline
-    )
-    from .watchdog import WatchedModelClient
-
-    return WatchedModelClient(
-        OpenAICompatibleClient(
-            replace(
-                config,
-                timeout=request_timeout,
-                total_timeout=deadline,
-            )
-        )
-    )
 
 
 def _primary_repo(
@@ -1315,8 +1282,6 @@ def audit_release(
         save_release(layout, release)
         log(f"[release] {release['id']}: audit requires a model")
         return False
-    deadline = limits.get(layout, "audit_timeout")
-    client = _audit_client(client, deadline)
     messages = [
         ModelMessage("system", AUDIT_PROMPT),
         ModelMessage(
@@ -2495,10 +2460,6 @@ def process_releases(
                                 ),
                             },
                             "last_error": release.get("last_error") or {},
-                            "limits": {
-                                **limits.LIMITS,
-                                **limits.load(layout),
-                            },
                             "tasks": [
                                 {
                                     "id": task.get("id"),
@@ -2577,31 +2538,6 @@ def process_releases(
                     )
                     actions.append(f"blocked:{release_id}")
                     continue
-                if decision.operation == "set_limit":
-                    limit_name = str(
-                        decision.args.get("name") or "command_timeout"
-                    ).strip()
-                    try:
-                        value = limits.set_value(
-                            layout,
-                            limit_name,
-                            decision.args.get("seconds"),
-                        )
-                    except Exception as exc:  # noqa: BLE001
-                        _record_release_error(
-                            release,
-                            "set_limit",
-                            exc,
-                            str(stopped[0]["id"]),
-                        )
-                        _hand_back_release(
-                            release, layout, actions, release_id, log
-                        )
-                        continue
-                    log(
-                        f"[release] {release_id}: {limit_name} raised to "
-                        f"{value:g}s"
-                    )
                 if action == "respec":
                     from . import runtime_ops
 

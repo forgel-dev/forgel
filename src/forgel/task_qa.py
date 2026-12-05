@@ -39,7 +39,6 @@ from .environment import (
 )
 from .git_ops import status_paths
 from .integration import integration_problem, integration_warning
-from . import limits
 from .layout import ProjectLayout
 from .ledger import Ledger
 from .program_manifest import entries
@@ -275,7 +274,6 @@ def _run_local(
             argv,
             cwd=workdir,
             env=env,
-            timeout=0,
             context=watchdog.CallContext(
                 kind="check",
                 caller="QA",
@@ -353,17 +351,7 @@ def _run_sandbox(
                     results.append((check, 2, output + "empty command\n"))
                     continue
                 try:
-                    code, text = session.run(
-                        argv,
-                        timeout=max(
-                            60.0,
-                            limits.get(
-                                layout,
-                                "command_timeout",
-                                settings.command_timeout or 3_600,
-                            ),
-                        ),
-                    )
+                    code, text = session.run(argv)
                 except SandboxError as exc:
                     results.append(
                         (check, 1, output + f"sandbox error: {exc}")

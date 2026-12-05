@@ -22,7 +22,6 @@ from forgel.coding_agent import (
     _prompt_observation,
     _safe_env,
 )
-from forgel import limits
 from forgel.config import Settings
 from forgel.daemon import run_daemon
 from forgel.layout import ProjectLayout
@@ -689,11 +688,11 @@ class CodingAgentTest(unittest.TestCase):
         agent = CodingAgent(
             self.settings, self.ledger, ScriptedModelClient([])
         )
-        calls: list[tuple[list[str], float]] = []
+        calls: list[list[str]] = []
 
         class Runner:
-            def run(self, command, timeout):
-                calls.append((list(command), timeout))
+            def run(self, command):
+                calls.append(list(command))
                 return 0, "ok"
 
         observation, command = agent._execute(
@@ -708,7 +707,7 @@ class CodingAgentTest(unittest.TestCase):
         )
         self.assertIn("exit code 0", observation)
         self.assertEqual(
-            calls[0][0],
+            calls[0],
             ["sh", "-c", "python -m unittest 2>&1 | tail -3"],
         )
         assert command is not None
@@ -2258,7 +2257,7 @@ class CodingAgentTest(unittest.TestCase):
         self.assertEqual(result.status, "failed")
         self.assertIn("README.md", result.files_changed)
 
-    def test_a_timed_out_command_keeps_its_partial_output(self) -> None:
+    def test_a_failed_command_keeps_its_partial_output(self) -> None:
         agent = CodingAgent(
             self.settings, self.ledger, ScriptedModelClient([])
         )
@@ -2268,14 +2267,12 @@ class CodingAgentTest(unittest.TestCase):
             [
                 sys.executable,
                 "-c",
-                "import sys, time; "
+                "import sys; "
                 "sys.stderr.write('partial error'); sys.stderr.flush(); "
-                "time.sleep(2)",
+                "sys.exit(3)",
             ],
-            timeout=0.3,
         )
-        self.assertEqual(code, 124)
-        self.assertIn("timed out", output)
+        self.assertEqual(code, 3)
         self.assertIn("partial error", output)
 
     def test_agent_env_keeps_docker_client_config(self) -> None:

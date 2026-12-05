@@ -593,34 +593,6 @@ def _apply_controller_decision(
         )
         log(f"[controller] task {task_id}: rework")
         return True
-    if action == "set_limit":
-        from . import limits
-
-        limit_name = str(
-            decision.args.get("name") or "command_timeout"
-        ).strip()
-        value = limits.set_value(
-            layout, limit_name, decision.args.get("seconds")
-        )
-        data["feedback"] = [
-            f"The {limit_name} limit was raised to {value:g}s; "
-            "continue the work with the new limit."
-        ]
-        data["last_failure"] = failure
-        data.pop("failure", None)
-        tasks.update_task(
-            layout,
-            task_id,
-            status="pending",
-            started_at="",
-            finished_at="",
-            result=data,
-        )
-        log(
-            f"[controller] task {task_id}: {limit_name} raised to "
-            f"{value:g}s"
-        )
-        return True
     if action == "respec":
         issue = str(decision.issue or failure.get("message") or "")
         if client is not None and _rewrite_spec_from_failure(
@@ -832,7 +804,7 @@ def handle_failure(
             log,
         )
         return
-    from . import controller, limits
+    from . import controller
 
     while True:
         task = tasks.get_task(layout, task_id)
@@ -863,10 +835,6 @@ def handle_failure(
                         "constraints": task.get("constraints") or [],
                     },
                     "failure": failure,
-                    "limits": {
-                        **limits.LIMITS,
-                        **limits.load(layout),
-                    },
                     "result": {
                         "qa": data.get("qa"),
                         "review": data.get("review"),
@@ -1118,20 +1086,6 @@ def _apply_progress_decision(
             f"[controller] task {task_id}: {operation}: "
             f"{data['summary'][:200]}"
         )
-        return
-    if operation == "set_limit":
-        from . import limits
-
-        try:
-            limits.set_value(
-                layout,
-                str(control.get("args", {}).get("name") or "command_timeout"),
-                (control.get("args") or {}).get("seconds"),
-            )
-        except Exception as exc:  # noqa: BLE001 - a limit is not the work
-            log(f"[controller] task {task_id}: set_limit: {exc}")
-        tasks.retry_task(layout, task_id)
-        log(f"[controller] task {task_id}: limit raised; task queued again")
         return
     if operation in {"task_restart", "task_respec"}:
         try:

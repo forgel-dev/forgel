@@ -131,24 +131,38 @@ class NativeToolCallTest(unittest.TestCase):
 
 
 class ModelDeadlineTest(unittest.TestCase):
-    def test_a_hanging_call_hits_the_total_deadline(self) -> None:
-        def opener(_request, timeout=None):
-            time.sleep(5)
-            return _Response(_body("late"))
-
-        client = OpenAICompatibleClient(
+    def _client(self, total_timeout: float) -> OpenAICompatibleClient:
+        return OpenAICompatibleClient(
             ModelConfig(
                 base_url="https://example.test/v1",
                 api_key="secret-key",
-                timeout=1,
-                total_timeout=0.1,
+                total_timeout=total_timeout,
                 retries=0,
             ),
-            opener=opener,
+            opener=lambda _request, timeout=None: _Response(
+                _body("answered")
+            ),
         )
+
+    def test_a_call_without_a_verdict_hits_its_budget(self) -> None:
+        client = self._client(0.05)
+        client.budget.deadline = time.monotonic() - 1
         with self.assertRaises(ModelError) as ctx:
-            client.complete([ModelMessage("user", "hello")])
+            client._timeout_for_attempt()
         self.assertIn("deadline", str(ctx.exception))
+
+    def test_a_verdict_renews_the_budget(self) -> None:
+        client = self._client(0.2)
+        client.budget.deadline = time.monotonic() - 1
+        client.renew_deadline()
+        self.assertGreater(client._timeout_for_attempt(), 0)
+
+    def test_each_call_starts_with_a_fresh_budget(self) -> None:
+        client = self._client(0.2)
+        client.budget.deadline = time.monotonic() - 1
+        self.assertEqual(
+            client.complete([ModelMessage("user", "hello")]), "answered"
+        )
 
 
 class ModelRetryTest(unittest.TestCase):

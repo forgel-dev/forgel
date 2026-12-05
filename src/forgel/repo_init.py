@@ -13,10 +13,10 @@ from __future__ import annotations
 import json
 import os
 import shlex
-import subprocess
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
+from . import watchdog
 from .coding_agent import ALLOWED_EXECUTABLES, NPM_ALLOWED
 from .model import ModelClient, ModelError, ModelMessage
 from .model_output import json_objects
@@ -44,7 +44,7 @@ SAFE_ENV_KEYS = {
     "SYSTEMROOT",
     "COMSPEC",
 }
-INVALID_EXIT_CODES = {124, 125, 126, 127}
+INVALID_EXIT_CODES = {124, 125, 126, 127, 137}
 
 SYSTEM_PROMPT = """You initialize one repository for a project.
 
@@ -61,7 +61,7 @@ Rules:
   test framework or rewrite its setup.
 - Run every command you intend to report. A command is valid when the process
   starts and returns, whatever its exit code: tests may be absent or failing.
-  A missing executable or a timeout is not valid.
+  A missing executable or a command stopped as hung is not valid.
 - Prefer one command that runs the whole suite. If several commands are
   needed, return them in execution order.
 - If no command can be established, report an empty list.
@@ -70,7 +70,7 @@ Reply with exactly one JSON object per turn:
 {"action": "list_files", "path": "."}
 {"action": "read_file", "path": "relative/path"}
 {"action": "write_file", "path": "relative/path", "content": "..."}
-{"action": "run", "command": ["command", "arg"], "timeout": 600}
+{"action": "run", "command": ["command", "arg"]}
 {"action": "done", "test": ["command string", "another command"]}
 
 On done, list only commands you actually ran and that were valid. Return JSON
@@ -291,34 +291,25 @@ class RepoInitAgent:
             for item in command
         ):
             return "shell operators are not allowed"
-        timeout = action.get("timeout", 600)
-        try:
-            seconds = max(30.0, min(float(timeout), 900.0))
-        except (TypeError, ValueError):
-            seconds = 600.0
         env = {
             key: os.environ[key]
             for key in SAFE_ENV_KEYS
             if key in os.environ
         }
-        try:
-            completed = subprocess.run(
-                command,
+        code, text = watchdog.run_command(
+            command,
+            cwd=repo,
+            env=env,
+            context=watchdog.CallContext(
+                kind="command",
+                caller="repo setup",
+                detail=shlex.join(command),
                 cwd=str(repo),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=seconds,
-                check=False,
-            )
-        except subprocess.TimeoutExpired:
-            return f"$ {shlex.join(command)}\ntimed out after {seconds:g}s"
-        except (OSError, subprocess.SubprocessError) as exc:
-            return f"$ {shlex.join(command)}\ncannot run: {exc}"
-        output = (completed.stdout + completed.stderr)[-MAX_OUTPUT:]
-        if completed.returncode not in INVALID_EXIT_CODES:
-            self._valid.add(shlex.join(command))
-        return (
-            f"$ {shlex.join(command)}\n"
-            f"exit code {completed.returncode}\n{output}"
+            ),
+            diagnoser=watchdog.diagnoser_from(self.client),
+            log=self.log,
         )
+        output = text[-MAX_OUTPUT:]
+        if code not in INVALID_EXIT_CODES:
+            self._valid.add(shlex.join(command))
+        return f"$ {shlex.join(command)}\n{output}"

@@ -21,10 +21,8 @@ from forgel.projects import create_project
 from forgel.providers.github import GithubProvider
 from forgel.release_train import (
     AUDIT_PROMPT,
-    AUDIT_TOTAL_TIMEOUT,
     INITIAL_VERSION,
     UNRESOLVED_RELEASE_DETAIL,
-    _audit_client,
     _audit_observation,
     _parse_audit,
     _publish_dirty_paths,
@@ -1689,10 +1687,6 @@ class ReleaseTrainTest(unittest.TestCase):
                             "operation": operation,
                             "reason": "a reason",
                             "question": "a question",
-                            "args": {
-                                "name": "command_timeout",
-                                "seconds": 7200,
-                            },
                         }
                     ),
                 ]
@@ -1740,10 +1734,6 @@ class ReleaseTrainTest(unittest.TestCase):
                             "operation": operation,
                             "reason": "a reason",
                             "question": "a question",
-                            "args": {
-                                "name": "command_timeout",
-                                "seconds": 7200,
-                            },
                         }
                     )
                 ]
@@ -2246,48 +2236,6 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertFalse(stored.get("next_at"))
         self.assertNotIn("last_error", stored)
 
-    def test_a_bad_set_limit_is_handed_to_the_controller(self) -> None:
-        release, task = self._release()
-        update_task(
-            self.layout,
-            str(task["id"]),
-            status="failed",
-            result={
-                "summary": "broken",
-                "failure": {"kind": "agent", "message": "bad limit"},
-            },
-        )
-        client = ScriptedModelClient(
-            [
-                json.dumps(
-                    {
-                        "operation": "set_limit",
-                        "reason": "raise the limit",
-                        "args": {
-                            "name": "command_timeout",
-                            "seconds": "not-a-number",
-                        },
-                    }
-                )
-            ]
-        )
-
-        process_releases(
-            self.settings,
-            self.ledger,
-            self.project,
-            self.layout,
-            client,
-            log=lambda _m: None,
-        )
-
-        stored = load_release(self.layout, str(release["id"]))
-        assert stored is not None
-        self.assertEqual(stored["status"], "running")
-        self.assertFalse(stored.get("next_at"))
-        self.assertEqual(stored["last_error"]["stage"], "set_limit")
-        self.assertIn("positive number", stored["last_error"]["message"])
-
     def test_the_controller_receives_the_last_internal_error(
         self,
     ) -> None:
@@ -2552,27 +2500,6 @@ class ReleaseTrainTest(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             resume_release(self.layout, str(release["id"]))
-
-    def test_the_audit_gets_a_longer_deadline(self) -> None:
-        scripted = ScriptedModelClient([])
-        self.assertIs(_audit_client(scripted), scripted)
-
-        from forgel.model import ModelConfig, OpenAICompatibleClient
-
-        client = OpenAICompatibleClient(
-            ModelConfig(
-                base_url="http://example.test",
-                api_key="k",
-                total_timeout=300.0,
-            )
-        )
-        audited = _audit_client(client)
-        self.assertEqual(
-            audited.config.total_timeout, AUDIT_TOTAL_TIMEOUT
-        )
-        self.assertEqual(
-            audited.config.timeout, AUDIT_TOTAL_TIMEOUT
-        )
 
     def test_an_audit_error_does_not_consume_a_round(self) -> None:
         release, _task = self._release()

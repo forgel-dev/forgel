@@ -33,7 +33,6 @@ RUNTIME_OPERATIONS: tuple[str, ...] = (
     "release_replan",
     "release_audit",
     "release_finalize",
-    "set_limit",
 )
 
 CONTROLLER_OPERATIONS: tuple[str, ...] = (
@@ -58,7 +57,6 @@ CONTROLLER_OPERATIONS: tuple[str, ...] = (
     "release_audit",
     "release_finalize",
     "release_fix",
-    "set_limit",
     "ask_user",
     "stop",
 )

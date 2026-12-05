@@ -317,7 +317,7 @@ the action cannot run without it):
   task_cancel (stop a task for good: it leaves the task list and its
   requirements document is marked cancelled), task_process (QA, review and
   acceptance for a task), task_qa, task_review, release_resume,
-  release_audit, release_finalize, set_limit (raise a runtime limit). When the
+  release_audit, release_finalize. When the
   user asks only to change or rewrite the requirements, use task_respec with
   changes and do not start or restart the task. When the user asks to restart
   a task and states requirement changes, pass them in changes; without changes

@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import contract, git_ops, language, limits, prerelease, tasks, watchdog
+from . import contract, git_ops, language, prerelease, tasks, watchdog
 from .artifacts import write_text
 from .config import Settings
 from .instructions import instruction_context
@@ -373,8 +373,8 @@ runtime understands only the JSON actions below.
 {"action": "edit_file", "path": "relative/path", "old": "exact current text", "new": "replacement text", "expected_sha256": "value shown by read_file"}
 {"action": "write_file", "path": "relative/path", "content": "..."}
 {"action": "delete_file", "path": "relative/path"}
-{"action": "run", "command": ["python", "-m", "unittest"], "timeout": 60}
-{"action": "bash", "command": "python -m unittest 2>&1 | tail -40", "timeout": 120}
+{"action": "run", "command": ["python", "-m", "unittest"]}
+{"action": "bash", "command": "python -m unittest 2>&1 | tail -40"}
 {"action": "done", "summary": "what was implemented and how it was tested", "files": ["relative/path changed or created by this task"], "assumptions": ["what you decided where the task was silent"], "test_command": ["command", "arg"], "test_removals": [{"test": "tests/test_x.py::test_y", "reason": "removed|replaced|wrong", "replacement": "tests/test_x.py::test_z"}], "spec_issues": [{"requirement": "the requirement or contract point", "problem": "why it cannot be implemented as written", "proposal": "what the specification should say instead"}]}
 {"action": "fail", "reason": "why the task cannot be completed"}
 
@@ -1805,26 +1805,6 @@ class CodingAgent:
                             f"[agent] {task['id']}: progress checkpoint: "
                             "continue from the same place"
                         )
-                    elif decision.operation == "set_limit":
-                        attempt_steps = 0
-                        try:
-                            limits.set_value(
-                                layout,
-                                str(
-                                    decision.args.get("name")
-                                    or "command_timeout"
-                                ),
-                                decision.args.get("seconds"),
-                            )
-                        except Exception as exc:  # noqa: BLE001
-                            log(
-                                f"[agent] {task['id']}: checkpoint "
-                                f"set_limit failed: {exc}"
-                            )
-                        log(
-                            f"[agent] {task['id']}: progress checkpoint: "
-                            "limit raised; continue"
-                        )
                     elif decision.operation == "finish":
                         # The controller judges the work complete; the coder
                         # did not return done by itself. The runtime finishes
@@ -2169,14 +2149,6 @@ class CodingAgent:
                     layout,
                     repo,
                     final_command,
-                    timeout=max(
-                        60.0,
-                        limits.get(
-                            layout,
-                            "command_timeout",
-                            self.settings.command_timeout or 3_600,
-                        ),
-                    ),
                     runner=runner,
                     extra_env=environment.env_map if environment else None,
                 )
@@ -2416,7 +2388,6 @@ class CodingAgent:
             "recent_transcript": recent_entries,
             "attempt_history": attempt_history,
             "state": _cap(state_text, 8_000),
-            "limits": {**limits.LIMITS, **limits.load(layout)},
         }
         log(
             f"[agent] {task['id']}: progress checkpoint after "
@@ -2888,24 +2859,10 @@ Files:
                         "this command was not executed.",
                         None,
                     )
-                limit = max(
-                    60.0,
-                    limits.get(
-                        layout,
-                        "command_timeout",
-                        self.settings.command_timeout or 3_600,
-                    ),
-                )
-                timeout = action.get("timeout", limit)
-                try:
-                    timeout_value = max(5, min(int(timeout), int(limit)))
-                except (TypeError, ValueError):
-                    timeout_value = int(limit)
                 code, output = self._run_command(
                     layout,
                     repo,
                     command,
-                    timeout=timeout_value,
                     runner=runner,
                     extra_env=extra_env,
                 )
@@ -2932,24 +2889,10 @@ Files:
                         "set for the runtime to commit",
                         None,
                     )
-                limit = max(
-                    60.0,
-                    limits.get(
-                        layout,
-                        "command_timeout",
-                        self.settings.command_timeout or 3_600,
-                    ),
-                )
-                timeout = action.get("timeout", limit)
-                try:
-                    timeout_value = max(5, min(int(timeout), int(limit)))
-                except (TypeError, ValueError):
-                    timeout_value = int(limit)
                 code, output = self._run_command(
                     layout,
                     repo,
                     ["sh", "-c", command],
-                    timeout=timeout_value,
                     runner=runner,
                     extra_env=extra_env,
                 )
@@ -3210,13 +3153,12 @@ Files:
         layout: ProjectLayout,
         repo: Path,
         command: Sequence[str],
-        timeout: float,
         runner: CommandRunner | None = None,
         extra_env: Mapping[str, str] | None = None,
     ) -> tuple[int, str]:
         if runner is not None:
             try:
-                return runner.run(list(command), timeout=timeout)
+                return runner.run(list(command))
             except SandboxError as exc:
                 return 125, _cap(f"sandbox error: {exc}")
         argv = list(command)
@@ -3229,7 +3171,6 @@ Files:
             argv,
             cwd=repo,
             env=env,
-            timeout=timeout,
             context=watchdog.CallContext(
                 kind="command",
                 caller="coding agent",

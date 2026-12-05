@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import limits, tasks, watchdog
+from . import tasks, watchdog
 from .control_flow import CONTROLLER_OPERATIONS
 from .config import Settings
 from .context_window import CONTEXT_ACTION, ContextWindow, Item
@@ -94,8 +94,6 @@ Operations:
   "feedback") and the reviewer re-examines the diff with that note;
 - release_resume, release_replan, release_audit, release_finalize,
   release_fix: run a release operation now;
-- set_limit {name, seconds}: raise a runtime limit when the work
-  legitimately needs more room (the limits block lists the known limits);
 - ask_user: stop and ask the owner; only when required access is missing or
   the action is irreversible and only the owner can make it. A product choice
   after the intake clarification is decided by the runtime, never asked;
@@ -152,7 +150,6 @@ TASK_ACTIONS = {
     "retry",
     "task_retry",
     "task_restart",
-    "set_limit",
     "rework",
     "respec",
     "accept",
@@ -169,7 +166,6 @@ RELEASE_ACTIONS = {
     "fix",
     "block",
     "ask_user",
-    "set_limit",
     "task_retry",
     "task_restart",
     "respec",
@@ -191,8 +187,6 @@ def task_action(operation: str) -> str:
     name = str(operation or "").strip().lower()
     if name in {"task_retry", "task_restart"}:
         return name
-    if name == "set_limit":
-        return "set_limit"
     if name in {"retry", "run_task"}:
         return "retry"
     if name in TASK_ACTIONS:
@@ -204,8 +198,6 @@ def release_action(operation: str) -> str:
     name = str(operation or "").strip().lower()
     if name in {"task_retry", "task_restart"}:
         return name
-    if name == "set_limit":
-        return "set_limit"
     if name == "respec":
         return "respec"
     if name in {"release_resume", "release_replan", "release_audit"}:
@@ -220,13 +212,12 @@ def release_action(operation: str) -> str:
 
 PERMISSIONS = """You decide the next step; you do not edit files, run commands or change a check.
 - retry: requeue the same work unchanged. The agent runs again with the same task and the same repository tests.
-- rework: send the work back with feedback. The same repository tests run again; feedback cannot change a test command, a limit or a missing tool.
+- rework: send the work back with feedback. The same repository tests run again; feedback cannot change a test command or a missing tool.
 - respec: rewrite the specification text from "issue"; the repository test commands and the environment gate stay as they are. The issue states the behavior defect in plain product terms: never a command, file path, code, tool name or runtime mechanic.
-- set_limit {name, seconds}: raise a runtime limit (the limits item lists them).
 - accept/reject: decide on work that already meets or misses the requirements.
 - cancel/block/stop: end the work and report the state.
 The coding agent edits files and runs repository commands; its git is read-only. The runtime commits the selected change set. Never send work back to make the agent run a git write command or perform a commit. Never ask the coding agent to commit, revert, ignore, stage, clean or keep repository files or artifacts: the completion step owns the commit set and the reviewer owns the review.
-Before retry or rework, compare the failure with the checks, the environment and the limits: if the same command would produce the same result, a repeat cannot help. Use set_limit when a limit cut the work; stop when the task cannot succeed as written.
+Before retry or rework, compare the failure with the checks and the environment: if the same command would produce the same result, a repeat cannot help; stop when the task cannot succeed as written.
 When the stop is a review rejection, the task cannot be accepted while the review verdict is fail. If you believe the verdict is wrong, use task_review with your concrete note so the reviewer re-examines the attributed diff; otherwise use rework with the reviewer's blocking findings. Accept only after a later independent review passes. The review verdict is the task's result: a rework after a review rejection carries the reviewer's blocking findings in its feedback, never an earlier stage error or an unavailable-controller note."""
 
 
@@ -693,16 +684,14 @@ def _tool_observation(
         repo = _controller_repo(layout, data, repo_id)
         if repo is None:
             return "error: no repository to run in"
-        timeout = limits.get(layout, "command_timeout")
         try:
             if runner is not None:
-                code, output = runner.run(command, timeout)
+                code, output = runner.run(command)
             else:
                 code, output = watchdog.run_command(
                     command,
                     cwd=repo,
                     env=None,
-                    timeout=timeout,
                     context=watchdog.CallContext(
                         kind="tool",
                         caller="controlling agent",
@@ -821,24 +810,6 @@ def _window(
                 instructions,
             )
         )
-    values = {**limits.LIMITS, **limits.load(layout)}
-    items.append(
-        Item(
-            "limits",
-            "runtime limits and how to raise them",
-            json.dumps(
-                {
-                    "values": values,
-                    "reasons": limits.REASONS,
-                    "set_with": (
-                        'set_limit {"name": "<limit>", "seconds": <n>}'
-                    ),
-                },
-                ensure_ascii=False,
-                indent=1,
-            ),
-        )
-    )
     items.append(
         Item(
             "permissions",
@@ -902,7 +873,7 @@ STAGE_NOTES: dict[str, str] = {
         "the result: task_retry (same work again), task_restart (rewrite "
         "the specification and start over), task_respec (rewrite the "
         "requirements for the issue, then run), task_rework (same "
-        "specification, concrete feedback), task_cancel, set_limit, block, "
+        "specification, concrete feedback), task_cancel, block, "
         "ask_user, or stop. The task keeps its status unless your "
         "operation changes it."
     ),

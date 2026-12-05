@@ -1,0 +1,45 @@
+# Call lifetimes
+
+There are no runtime limits on commands. A build, a test suite, an
+environment gate or a sandbox command runs until it ends; what can stop it is
+the liveness judge, never a clock of its own.
+
+Transport timeouts of a single network or git operation remain socket-level
+guards of that operation.
+
+## Liveness judgement of a long call
+
+A call that has not returned says nothing about whether it can still finish.
+The runtime watches every command an agent, QA, the controller or the
+orchestrator runs — including commands and image builds inside the docker
+sandbox — and every model call that is not a stream. When a call has been
+running for ten minutes, a dedicated judging agent is asked whether the call
+can finish by itself or must be stopped; while it keeps running, the judge is
+asked again every ten minutes.
+
+The judge receives the runtime's own record of the call: what it is, who
+started it, the invocation, the working directory, the output it has produced
+and the state of the process that carries it. Where the model client supports
+tool calls, the judge can also read more of the captured output, the process
+tree, a stack sample and the open files.
+
+The judge decides that one question and nothing else. A call judged able to
+finish keeps running. A call judged hung is stopped with its process group,
+and the caller receives a normal failure naming the judge's reason, so the
+surrounding work reports a failed step instead of waiting forever.
+
+The judge's own call may not outlive the interval: a judge call that has not
+answered when the next verdict is due is terminated, and a fresh judge is
+asked. A judge that cannot answer is not a verdict, and the call under it
+keeps running.
+
+The ten-minute threshold and interval can be changed for an environment with
+`FORGEL_WATCHDOG_AFTER` and `FORGEL_WATCHDOG_INTERVAL` (seconds).
+
+## Model call budget
+
+A model call has a sixty-minute budget that the judge renews after every
+verdict. While the judge keeps answering, the call has no deadline of its own;
+the budget only ends a call that no verdict has reached for sixty minutes —
+when the call and the judge are both stuck on the same unresponsive endpoint.
+A stream renews its budget on every piece it produces.
