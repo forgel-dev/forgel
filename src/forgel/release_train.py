@@ -110,6 +110,9 @@ Check:
   from sibling repositories ran for real; only genuinely external calls were
   stubbed. A skipped real e2e, a stand-in for user behavior or an acceptance
   that only a stub satisfies is a finding.
+- the program e2e commands the runtime ran once for this audit: a nonzero
+  exit is a release defect. Report it as a finding — code_defect when a task
+  broke the behaviour, requirement_gap when a required behaviour is missing.
 - documentation is text: judge it by reading. Never propose a test, guard or
   automated check for a documentation file, and never report the absence of
   such a test as a defect.
@@ -1253,6 +1256,56 @@ def _render_audit(
 """
 
 
+def _run_program_e2e(
+    layout: ProjectLayout,
+    client: ModelClient,
+    log: Callable[[str], None],
+) -> tuple[str, list[tuple[str, int, str]]]:
+    """Run every declared program e2e command once for the audit.
+
+    Returns the results for the audit context and the failed commands with
+    their exit code and output, so a failure is counted even when the audit
+    model misses it.
+    """
+
+    from . import task_qa, watchdog
+    from .environment import load_environment
+
+    environment = load_environment(layout)
+    if environment is None or not environment.e2e:
+        return (
+            "The environment contract declares no program e2e commands.",
+            [],
+        )
+    workdir = environment.workdir(layout)
+    checks = [
+        {
+            "criterion": "environment e2e",
+            "command": command,
+            "scope": "e2e",
+            "repo": environment.repository(layout),
+            "workdir": str(workdir),
+        }
+        for command in environment.e2e
+    ]
+    log(f"[release] running {len(checks)} program e2e command(s) for the audit")
+    results = task_qa._run_local(
+        layout,
+        environment,
+        "",
+        checks,
+        diagnoser=watchdog.diagnoser_from(client),
+    )
+    lines: list[str] = []
+    failures: list[tuple[str, int, str]] = []
+    for check, code, text in results:
+        tail = text.strip()[-4_000:]
+        lines.append(f"$ {check['command']}\nexit {code}\n" + tail)
+        if code != 0:
+            failures.append((str(check["command"]), code, tail))
+    return "\n\n".join(lines), failures
+
+
 def audit_release(
     settings: Settings,
     layout: ProjectLayout,
@@ -1283,11 +1336,15 @@ def audit_release(
         save_release(layout, release)
         log(f"[release] {release['id']}: audit requires a model")
         return False
+    e2e_text, e2e_failures = _run_program_e2e(layout, client, log)
     messages = [
         ModelMessage("system", AUDIT_PROMPT),
         ModelMessage(
             "user",
             _audit_observation(layout, project, release, items)
+            + "\n\nProgram e2e results (run once by the runtime for this "
+            "audit):\n"
+            + e2e_text
             + "\n\nReturn the audit JSON now.",
         ),
     ]
@@ -1297,6 +1354,28 @@ def audit_release(
             model=project_model_name(layout.control),
         )
         parsed = _parse_audit(raw)
+        if e2e_failures:
+            parsed["verdict"] = "fail"
+            for command, code, output in e2e_failures:
+                parsed["findings"].append(
+                    {
+                        "kind": "requirement_gap",
+                        "task": -1,
+                        "issue": (
+                            "the program e2e command "
+                            f"{command!r} exited {code}: {output[-800:]}"
+                        ),
+                    }
+                )
+            parsed["summary"] = (
+                str(parsed.get("summary") or "")
+                + " Program e2e failed: "
+                + "; ".join(
+                    f"{command} (exit {code})"
+                    for command, code, _output in e2e_failures
+                )
+                + "."
+            )
     except (ModelError, ValueError) as exc:
         # An infrastructure error says nothing about the change set: it does
         # not consume an audit round and does not stop the release.

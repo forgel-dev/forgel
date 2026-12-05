@@ -48,13 +48,20 @@ VALID = {
 class EndToEndPromptTest(unittest.TestCase):
     def test_the_writer_and_gate_define_real_e2e(self) -> None:
         for prompt in (SPEC_SYSTEM_PROMPT, RELEASE_REVIEW_PROMPT):
-            self.assertIn("real browser", prompt)
-            self.assertIn("emulator, simulator or real", prompt)
-            self.assertIn("a fake", prompt)
-            self.assertIn("transcript", prompt)
-            self.assertIn("genuinely external calls", prompt)
-            self.assertIn("database", prompt)
-            self.assertIn("cache", prompt)
+            flat = " ".join(prompt.split())
+            self.assertIn("real UI", flat)
+            self.assertIn("fake screen", flat)
+            self.assertIn("recorded transcript", flat)
+        self.assertIn("real browser", SPEC_SYSTEM_PROMPT)
+        self.assertIn(
+            "emulator, simulator or real", SPEC_SYSTEM_PROMPT
+        )
+        self.assertIn("genuinely external calls", SPEC_SYSTEM_PROMPT)
+        gate = " ".join(RELEASE_REVIEW_PROMPT.split())
+        self.assertIn("named scenarios", gate)
+        self.assertIn(
+            "release audit runs the full declared set once", gate
+        )
         self.assertIn(
             "recorded user decision that names a scenario",
             SPEC_SYSTEM_PROMPT,

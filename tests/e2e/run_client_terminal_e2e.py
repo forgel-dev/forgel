@@ -246,6 +246,7 @@ def environment(home: Path, engine: Path, launcher: Path) -> dict[str, str]:
             "FORGEL_MODEL_MODE": "bridge",
             "FORGEL_MODEL_BRIDGE_DIR": str(home / "bridge"),
             "FORGEL_CODE_HOME": str(home / "client-home"),
+            "FORGEL_CODE_NO_DAEMON": "1",
             "FORGEL_PEAK_POLICY": "always",
             "PYTHONPATH": str(ROOT / "src"),
             "PYTHONIOENCODING": "utf-8",
@@ -1109,22 +1110,41 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         terminal = Terminal([str(launcher)], repo, values, display_number(), 100, 30)
         steps = Steps(checks, terminal, repo, bridge)
         steps.start()
-        steps.typing()
-        steps.command()
-        steps.answer()
-        steps.details()
-        steps.markup()
-        steps.select_and_copy()
-        steps.diff()
-        steps.multi_line()
-        steps.edit_line()
-        steps.edit_multi_line()
-        steps.long_answer()
-        steps.scrolling()
-        steps.idle()
-        steps.resize()
-        steps.interrupt()
-        steps.continuing()
+        sequence = [
+            ("typing", steps.typing),
+            ("command", steps.command),
+            ("answer", steps.answer),
+            ("details", steps.details),
+            ("markup", steps.markup),
+            ("select_and_copy", steps.select_and_copy),
+            ("diff", steps.diff),
+            ("multi_line", steps.multi_line),
+            ("edit_line", steps.edit_line),
+            ("edit_multi_line", steps.edit_multi_line),
+            ("long_answer", steps.long_answer),
+            ("scrolling", steps.scrolling),
+            ("idle", steps.idle),
+            ("resize", steps.resize),
+            ("interrupt", steps.interrupt),
+            ("continuing", steps.continuing),
+        ]
+        requested = {
+            item.strip()
+            for item in os.environ.get(
+                "FORGEL_E2E_SCENARIOS", ""
+            ).split(",")
+            if item.strip()
+        }
+        unknown = requested - {name for name, _step in sequence}
+        if unknown:
+            raise GateError(
+                "unknown e2e scenario(s): "
+                + ", ".join(sorted(unknown))
+            )
+        for name, step in sequence:
+            if requested and name not in requested:
+                continue
+            step()
     finally:
         if terminal is not None:
             terminal.close()

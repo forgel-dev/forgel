@@ -180,7 +180,29 @@ def _qa_checks(
         for command in environment.test:
             add("environment test", command, "environment", root, env_repo)
         if include_e2e:
-            for command in environment.e2e:
+            for entry in task.get("e2e") or []:
+                if not isinstance(entry, dict):
+                    continue
+                command = str(entry.get("command") or "").strip()
+                if command not in environment.e2e:
+                    continue
+                scenarios = [
+                    str(item).strip()
+                    for item in (entry.get("scenarios") or [])
+                    if str(item).strip()
+                ]
+                declared = environment.scenarios(command)
+                if declared:
+                    scenarios = [
+                        item for item in scenarios if item in declared
+                    ]
+                if scenarios:
+                    command = (
+                        "env FORGEL_E2E_SCENARIOS="
+                        + ",".join(scenarios)
+                        + " "
+                        + command
+                    )
                 add("environment e2e", command, "e2e", root, env_repo)
     repository_entry = next(
         (entry for entry in entries(layout) if entry["id"] == repo_id),
@@ -650,7 +672,16 @@ def run_task_qa(
             log,
         )
     e2e_on = e2e_enabled(layout.control)
-    problem = integration_problem(layout, environment)
+    task_e2e = {
+        str(item.get("command") or "").strip()
+        for item in (task.get("e2e") or [])
+        if isinstance(item, dict)
+    }
+    if environment is not None:
+        task_e2e &= set(environment.e2e)
+    else:
+        task_e2e = set()
+    problem = integration_problem(layout, environment) if task_e2e else ""
     integration_skips: list[dict[str, Any]] = []
     if problem:
         # The plan carries a task that declares the e2e. Until that task
@@ -680,9 +711,11 @@ def run_task_qa(
     other_checks = [
         item for item in executable if item.get("scope") != "e2e"
     ]
-    deferred = integration_warning(layout, environment)
+    deferred = integration_warning(layout, environment) if task_e2e else ""
     missing = (
-        capabilities.unavailable(environment, layout) if e2e_on else []
+        capabilities.unavailable(environment, layout)
+        if e2e_on and task_e2e
+        else []
     )
     skipped_e2e: list[dict[str, Any]] = []
     run_checks = list(executable)

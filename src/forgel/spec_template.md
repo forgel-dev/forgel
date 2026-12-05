@@ -63,6 +63,10 @@
 
 {{work_packages}}
 
+## End-to-end Scope
+
+{{e2e}}
+
 ## Scope Boundaries
 
 {{scope}}

@@ -11,7 +11,15 @@ from unittest import mock
 
 from forgel import watchdog
 from forgel.model import ModelError, ModelMessage
-from forgel.watchdog import CallContext, Diagnoser, Verdict, WatchedModelClient
+from forgel.watchdog import (
+    CallContext,
+    Diagnoser,
+    ProcessObserver,
+    Verdict,
+    WatchedModelClient,
+    _cpu_seconds,
+    _sample_tree,
+)
 
 
 def _env(**values: str) -> dict[str, str]:
@@ -95,6 +103,8 @@ class WatchedCommandTest(unittest.TestCase):
         self.assertIn("sleep(30.0)", context.detail)
         self.assertGreater(int(evidence["pid"]), 0)
         self.assertIn("ps", evidence)
+        self.assertIn("process_tree", evidence)
+        self.assertIn(int(evidence["pid"]), evidence["pids"])
 
     def test_a_command_judged_alive_keeps_running_until_it_ends(self) -> None:
         judge = FakeJudge(
@@ -134,6 +144,56 @@ class WatchedCommandTest(unittest.TestCase):
         self.assertEqual(code, 137)
         context, evidence = judge.calls[0]
         self.assertIn("progress made", evidence["output_tail"])
+
+
+class ProcessTreeTest(unittest.TestCase):
+    def test_cpu_time_is_parsed_from_ps(self) -> None:
+        self.assertEqual(_cpu_seconds("00:01"), 1.0)
+        self.assertEqual(_cpu_seconds("1:02:03"), 3723.0)
+        self.assertEqual(_cpu_seconds("2-01:00:00"), 176400.0)
+        self.assertEqual(_cpu_seconds("garbage"), 0.0)
+
+    def test_the_tree_is_recursive_and_excludes_strangers(self) -> None:
+        table = "\n".join(
+            [
+                "  PID  PPID STAT     TIME     ELAPSED COMMAND",
+                "  100     1 S      00:00:01  00:00:05 root",
+                "  101   100 S      00:00:02  00:00:04 child",
+                "  102   101 R      00:00:03  00:00:01 grandchild",
+                "  200     1 S      00:00:01  00:00:05 other",
+            ]
+        )
+        with mock.patch(
+            "forgel.watchdog._run_inspection", return_value=table
+        ):
+            tree = _sample_tree(100)
+        self.assertEqual(sorted(tree), [100, 101, 102])
+        self.assertEqual(tree[102]["cpu"], 3.0)
+        self.assertEqual(tree[101]["ppid"], 100)
+
+    def test_the_observer_reports_changes_between_samples(self) -> None:
+        first = {
+            10: {"ppid": 1, "state": "S", "cpu": 1.0, "elapsed": "", "command": "root"},
+            11: {"ppid": 10, "state": "S", "cpu": 1.0, "elapsed": "", "command": "child"},
+        }
+        second = {
+            10: {"ppid": 1, "state": "S", "cpu": 1.5, "elapsed": "", "command": "root"},
+            12: {"ppid": 10, "state": "R", "cpu": 0.5, "elapsed": "", "command": "new"},
+        }
+        observer = ProcessObserver(10)
+        with mock.patch(
+            "forgel.watchdog._sample_tree",
+            side_effect=[first, second],
+        ):
+            observer._take()
+            observer._take()
+        sample = observer.history[-1]
+        self.assertEqual(sample["processes"][10]["cpu_delta"], 0.5)
+        self.assertTrue(sample["processes"][12]["new"])
+        self.assertEqual(sample["exited"], [11])
+        summary = observer.summary()
+        self.assertIn('"samples"', summary)
+        self.assertIn("cpu_delta", summary)
 
 
 class SlowClient:

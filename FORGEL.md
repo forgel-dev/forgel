@@ -22,6 +22,16 @@ review reports, documentation and commit messages. Chat replies and
 clarifying questions follow the user's language. Repository instruction files
 may add conventions, but the artifact language stays English.
 
+## Tests
+
+Unit tests and the program end-to-end gates are separate. A task is proven by
+the unit tests of its repository plus only the end-to-end commands and named
+scenarios that its specification declares as affected by its change; it runs
+only those scenarios, never the whole set, and never adds an end-to-end run to
+its own test command. A task that does not touch the end-to-end surface is
+proven by unit tests only. The release audit runs the full declared
+end-to-end set once, and a failed command is a release defect.
+
 ## Prompts
 
 A prompt is role, state, task, constraints and context provenance. It never

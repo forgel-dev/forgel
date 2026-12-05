@@ -48,6 +48,7 @@ SPEC_KEYS = {
     "acceptance",
     "constraints",
     "external_dependencies",
+    "e2e",
 }
 SPEC_DIR = "docs/program/specs"
 CANCEL_MARKER = "<!-- forgel:cancelled -->"
@@ -110,6 +111,10 @@ Return exactly one JSON object:
   "requirements": ["explicit, testable requirement"],
   "acceptance": ["observable acceptance criterion"],
   "constraints": ["constraint"],
+  "e2e": [
+    {"command": "exact program e2e command from the contract",
+     "scenarios": ["only the named scenarios this task affects"]}
+  ],
   "assumptions": ["what you assumed where the intent was silent"],
   "external_dependencies": [
     {"name": "service, tool or format",
@@ -208,6 +213,14 @@ Rules:
   environment's end-to-end command; the agent does not modify it. It is not
   an external dependency and never belongs in external_dependencies. Record
   the behavior this task's side of the contract must guarantee.
+- Declare "e2e" with only the exact program e2e commands whose behavior this
+  task changes or whose scenario it adds, and inside each entry only the named
+  scenarios the task touches. A command that declares scenarios must be
+  narrowed to them; a command with no declared scenarios is the whole unit.
+  A task that does not touch that surface declares an empty list and is proven
+  by unit tests only; the release audit runs the full program e2e once. Never
+  add an e2e run to this task's own tests and never claim the full program
+  e2e here.
 - Product decisions recorded in the project's user-decision log are binding.
   Include the decisions relevant to this task under "user_decisions" with
   their IDs and sources; do not re-open them. If the task contradicts a
@@ -321,18 +334,19 @@ Check the set as a whole:
    language. A document written in another language is a concrete language
    defect for that task; name the language and quote the first affected text
    so the writer can rewrite it.
-8. End-to-end verification: every product with a UI is verified through the
-   real UI (a real browser, emulator, simulator or real device, the real
-   desktop application with its full UI, or a real interactive console
-   session). Real local services, databases, caches, brokers and integral
-   parts of the product from sibling repositories run in the end-to-end
-   stack; only genuinely external calls may be stubbed. User behavior replaced
-   by a stub, a fake screen, a recorded transcript or simulated input is not
-   end-to-end and is a finding. If the product has several independent user
-   surfaces, each needs its own check with its own services and real UI path;
-   one surface's check never stands in for another. A missing real end-to-end
-   verification, or one accepted as a skip without an explicit owner
-   decision, is a finding.
+8. End-to-end scope: the program e2e commands and their named scenarios are
+   declared by the environment contract. A task that changes behaviour covered
+   by one of them, or adds a scenario one of them covers, must name exactly
+   those commands in its e2e list and, inside each, only the scenarios it
+   affects — never the whole command when it declares scenarios, and never a
+   command it does not touch. A task that does not touch that surface must
+   declare an empty list and is proven by unit tests only. The release audit
+   runs the full declared set once, and a task specification never claims to
+   replace that run. A declared command must exercise the real product (real
+   UI, real terminal, real services); a stub, fake screen, recorded transcript
+   or simulated input is not end-to-end. A missing real end-to-end
+   verification for the behaviour a declared scenario covers, or one accepted
+   as a skip without an explicit owner decision, is a finding.
 
 Open questions and external dependencies: check both lists in every task.
 - An open_question is valid only for a product decision the owner alone can
@@ -516,6 +530,29 @@ def _normalize_work_packages(
     return packages
 
 
+def _e2e_scope(data: Mapping[str, Any]) -> list[dict[str, Any]]:
+    raw = data.get("e2e") or []
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, list):
+        return []
+    entries: list[dict[str, Any]] = []
+    for item in raw:
+        if isinstance(item, str):
+            command = item.strip()
+            scenarios: list[str] = []
+        elif isinstance(item, dict):
+            command = str(item.get("command") or "").strip()
+            scenarios = _strings(item.get("scenarios"))
+        else:
+            continue
+        if command:
+            entries.append(
+                {"command": command, "scenarios": scenarios}
+            )
+    return entries
+
+
 def _normalize_spec(
     data: Mapping[str, Any],
     intent: Mapping[str, Any],
@@ -560,6 +597,7 @@ def _normalize_spec(
         "acceptance": acceptance,
         "work_packages": work_packages,
         "constraints": _strings(data.get("constraints")),
+        "e2e": _e2e_scope(data),
         "assumptions": _strings(data.get("assumptions")),
         "external_dependencies": external_dependencies,
         "risks": _strings(data.get("risks")),
@@ -783,6 +821,10 @@ def write_task_spec(
     instructions = instruction_context(
         layout, [repo_id] if repo_id else None
     )
+    from .environment import load_environment
+
+    environment = load_environment(layout)
+    e2e_commands = list(environment.e2e) if environment is not None else []
     owner = _latest_request(layout)
     conversation = _latest_conversation(layout)
     messages = [
@@ -804,6 +846,25 @@ def write_task_spec(
             + f"Task intent:\n{json.dumps(dict(intent), ensure_ascii=False)}\n\n"
             f"User decision log:\n{decisions_text}\n\n"
             f"Project repositories:\n{repo_lines}\n\n"
+            "Program e2e commands declared by the environment contract "
+            "(declare in \"e2e\" only the ones this task changes or adds; "
+            "otherwise leave the list empty):\n"
+            + (
+                "\n".join(
+                    f"- {item}"
+                    + (
+                        " (scenarios: "
+                        + ", ".join(environment.scenarios(item))
+                        + ")"
+                        if environment is not None
+                        and environment.scenarios(item)
+                        else " (whole command)"
+                    )
+                    for item in e2e_commands
+                )
+                or "- none declared"
+            )
+            + "\n\n"
             "Runtime process and requirement rules:\n"
             f"{process_model(layout, {}, role='requirements writer')}\n\n"
             + (
@@ -1025,6 +1086,26 @@ def write_task_spec(
     return parsed
 
 
+def _e2e_text(spec: Mapping[str, Any]) -> str:
+    entries = []
+    for item in spec.get("e2e") or []:
+        if not isinstance(item, Mapping):
+            continue
+        command = str(item.get("command") or "").strip()
+        if not command:
+            continue
+        scenarios = _strings(item.get("scenarios"))
+        entries.append(
+            f"- {command}"
+            + (
+                " (scenarios: " + ", ".join(scenarios) + ")"
+                if scenarios
+                else " (whole command)"
+            )
+        )
+    return "\n".join(entries) or "- none: proven by unit tests only."
+
+
 def spec_text(spec: Mapping[str, Any]) -> str:
     """Every review-relevant field of one specification as plain text."""
 
@@ -1107,6 +1188,7 @@ def spec_text(spec: Mapping[str, Any]) -> str:
             "User stories:\n" + bullets("user_stories"),
             "Open questions:\n" + bullets("open_questions"),
             "Work packages:\n" + packages(),
+            "End-to-end scope:\n" + _e2e_text(spec),
             "External dependencies:\n" + dependencies(),
             "Risks:\n" + bullets("risks"),
             "Related documents:\n" + bullets("related_documents"),

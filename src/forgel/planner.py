@@ -1466,6 +1466,7 @@ def plan_project(
             external_dependencies=list(
                 spec.get("external_dependencies") or []
             ),
+            e2e=list(spec.get("e2e") or []),
             task_id=ids[index],
             release_id=release_id,
             release_class=release_class,

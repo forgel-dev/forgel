@@ -23,6 +23,13 @@ shim and is not part of the public repository.
 - The core, SDK, official plugins, templates and schemas are Apache-2.0.
   Generated project code belongs to the user.
 - The orchestrator is deterministic; the LLM works only inside a step.
+- Unit tests and the program e2e gates are separate. A task is proven by its
+  repository's unit tests plus only the e2e commands and named scenarios its
+  specification declares as affected; it runs only those scenarios, never the
+  whole set, and never adds an e2e run to its own test command. A task that
+  does not touch that surface is proven by unit tests only. The release audit
+  runs the full declared e2e set once and counts a failed command as a
+  release defect.
 - Roles have clean context: spec writer, developer, reviewer, QA, acceptor.
 - Artifacts in git are the source of truth; memory is an index.
 - Process prohibitions live in code (gates, ledger, runners), not only in prose.

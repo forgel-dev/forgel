@@ -74,6 +74,7 @@ def create_task(
     language: str = "",
     spec: str = "",
     external_dependencies: list[dict[str, Any]] | None = None,
+    e2e: list[dict[str, Any]] | None = None,
     task_id: str = "",
     release_id: str = "",
     release_class: str = "",
@@ -117,6 +118,19 @@ def create_task(
         "external_dependencies": [
             dict(item) for item in (external_dependencies or [])
             if isinstance(item, dict)
+        ],
+        "e2e": [
+            {
+                "command": str(item.get("command") or "").strip(),
+                "scenarios": [
+                    str(value).strip()
+                    for value in (item.get("scenarios") or [])
+                    if str(value).strip()
+                ],
+            }
+            for item in (e2e or [])
+            if isinstance(item, dict)
+            and str(item.get("command") or "").strip()
         ],
         "language": language.strip().lower(),
         "carry_over": dict(carry_over or {}),

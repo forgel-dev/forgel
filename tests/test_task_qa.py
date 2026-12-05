@@ -62,7 +62,9 @@ class TaskQATest(unittest.TestCase):
         )
         (self.layout.repo_path("main")).mkdir(parents=True)
 
-    def _task(self, test_command: list[str]) -> dict:
+    def _task(
+        self, test_command: list[str], e2e: list[str] | None = None
+    ) -> dict:
         task = create_task(
             self.layout,
             "Do work",
@@ -71,7 +73,15 @@ class TaskQATest(unittest.TestCase):
             repo_id="main",
             test_command=test_command,
         )
-        update_task(self.layout, task["id"], status="done")
+        update_task(
+            self.layout,
+            task["id"],
+            status="done",
+            e2e=[
+                {"command": command, "scenarios": []}
+                for command in (e2e or [])
+            ],
+        )
         return task
 
     def test_documentation_only_task_skips_executable_checks(self) -> None:
@@ -283,7 +293,9 @@ class TaskQATest(unittest.TestCase):
             "python -c \"import sys; sys.exit(3)\"",
             e2e=("python -c \"import sys; sys.exit(4)\"",),
         )
-        task = self._task([])
+        task = self._task(
+            [], e2e=["python -c \"import sys; sys.exit(4)\""]
+        )
         result = run_task_qa(
             self.settings,
             self.ledger,
@@ -304,30 +316,6 @@ class TaskQATest(unittest.TestCase):
             if item["scope"] == "e2e"
         )
         self.assertEqual(e2e["verdict"], "fail")
-
-    def test_a_required_e2e_missing_fails(self) -> None:
-        self._add_code_repo(depends_on=["main"])
-        self._environment("python -c \"print('environment')\"")
-        task = self._task([])
-        result = run_task_qa(
-            self.settings,
-            self.ledger,
-            self.project,
-            task,
-            log=lambda _m: None,
-        )
-        self.assertEqual(result.status, "fail", result.output)
-        self.assertEqual(result.failure_kind, "spec")
-        self.assertIn("needs a real program e2e", result.output)
-        stored = get_task(self.layout, task["id"])
-        assert stored is not None
-        e2e = next(
-            item
-            for item in stored["result"]["qa"]["checks"]
-            if item["scope"] == "e2e"
-        )
-        self.assertEqual(e2e["verdict"], "skipped")
-        self.assertIn("needs a real program e2e", e2e["output"])
 
     def _git_repo(self) -> Path:
         repo = self.layout.repo_path("main")
@@ -392,8 +380,13 @@ class TaskQATest(unittest.TestCase):
                 }
             ],
         )
-        self._environment("python -c \"print('environment')\"")
-        task = self._task([])
+        self._environment(
+            "python -c \"print('environment')\"",
+            e2e=("python -c \"print('e2e')\"",),
+        )
+        task = self._task(
+            [], e2e=["python -c \"print('e2e')\""]
+        )
         missing = Capability(
             "mobile-simulator",
             False,
@@ -484,7 +477,9 @@ class TaskQATest(unittest.TestCase):
             "python -c \"print('environment')\"",
             e2e=("python -c \"import sys; sys.exit(3)\"",),
         )
-        task = self._task([])
+        task = self._task(
+            [], e2e=["python -c \"import sys; sys.exit(3)\""]
+        )
         missing = Capability(
             "mobile-simulator",
             False,

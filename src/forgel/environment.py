@@ -47,6 +47,7 @@ FIELDS = {
     "setup",
     "test",
     "e2e",
+    "e2e_scenarios",
     "e2e_requires",
     "env",
     "ports",
@@ -91,6 +92,7 @@ class Environment:
     setup: tuple[str, ...] = ()
     test: tuple[str, ...] = ()
     e2e: tuple[str, ...] = ()
+    e2e_scenarios: tuple[tuple[str, tuple[str, ...]], ...] = ()
     e2e_requires: tuple[str, ...] = ()
     env: tuple[tuple[str, str], ...] = ()
     ports: tuple[int, ...] = ()
@@ -102,6 +104,11 @@ class Environment:
     @property
     def env_map(self) -> dict[str, str]:
         return dict(self.env)
+
+    def scenarios(self, command: str) -> tuple[str, ...]:
+        """The named scenarios one e2e command exposes, if it declares any."""
+
+        return dict(self.e2e_scenarios).get(command, ())
 
     def commands(self, name: str) -> tuple[str, ...]:
         if name not in COMMAND_FIELDS:
@@ -137,12 +144,18 @@ class Environment:
             "services",
             "setup",
             "test",
-            "e2e",
             "e2e_requires",
         ):
             values = getattr(self, key)
             if values:
                 data[key] = list(values)
+        if self.e2e:
+            data["e2e"] = list(self.e2e)
+        if self.e2e_scenarios:
+            data["e2e_scenarios"] = [
+                f"{command} :: {', '.join(names)}"
+                for command, names in self.e2e_scenarios
+            ]
         if self.env:
             data["env"] = self.env_map
         if self.ports:
@@ -374,6 +387,45 @@ def _strings(data: dict[str, Any], key: str, source: str) -> tuple[str, ...]:
     return tuple(items)
 
 
+def _e2e_entries(
+    data: dict[str, Any], source: str
+) -> tuple[tuple[str, ...], tuple[tuple[str, tuple[str, ...]], ...]]:
+    """E2e commands and the named scenarios each of them can run alone.
+
+    The contract lists a command in ``e2e`` and, when the command can run a
+    subset of its work alone, names that subset in ``e2e_scenarios`` as
+    ``<command> :: <name>,<name>``. A command without a line there is one
+    whole unit; the audit always runs every command whole.
+    """
+
+    commands = _commands(data, "e2e", source)
+    scenario_sets: list[tuple[str, tuple[str, ...]]] = []
+    for item in _strings(data, "e2e_scenarios", source):
+        command, separator, names = item.partition(" :: ")
+        command = command.strip()
+        if not separator or not command:
+            raise EnvironmentError(
+                f"{source}: 'e2e_scenarios' needs '<command> :: <name>,<name>'"
+            )
+        if command not in commands:
+            raise EnvironmentError(
+                f"{source}: 'e2e_scenarios' names an undeclared e2e command"
+            )
+        parsed = tuple(
+            dict.fromkeys(
+                name.strip()
+                for name in names.split(",")
+                if name.strip()
+            )
+        )
+        if not parsed:
+            raise EnvironmentError(
+                f"{source}: 'e2e_scenarios' names no scenario for {command!r}"
+            )
+        scenario_sets.append((command, parsed))
+    return commands, tuple(scenario_sets)
+
+
 def _commands(data: dict[str, Any], key: str, source: str) -> tuple[str, ...]:
     commands = _strings(data, key, source)
     for command in commands:
@@ -495,6 +547,7 @@ def parse_environment(
         raise EnvironmentError(
             f"{source}: 'health' must be a path or an http(s) URL"
         )
+    e2e, e2e_scenarios = _e2e_entries(data, source)
     e2e_requires = tuple(
         dict.fromkeys(_strings(data, "e2e_requires", source))
     )
@@ -512,7 +565,8 @@ def parse_environment(
         services=services,
         setup=_commands(data, "setup", source),
         test=_commands(data, "test", source),
-        e2e=_commands(data, "e2e", source),
+        e2e=e2e,
+        e2e_scenarios=e2e_scenarios,
         e2e_requires=e2e_requires,
         env=_env_map(data, source),
         ports=ports,

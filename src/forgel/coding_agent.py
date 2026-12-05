@@ -481,6 +481,11 @@ Rules:
   are written in English (D-025); apply that to done.summary,
   done.assumptions, fail.reason and the report even when the user's chat
   language differs.
+- Unit tests and the program end-to-end gates are separate. Write and run
+  unit tests for this change. A program e2e command belongs to the task only
+  when the specification's end-to-end scope names it, and the task QA runs
+  it; never add an e2e command to done.test_command and never claim the full
+  program e2e.
 - done.files lists every file this task changed or created, including files
   from earlier sessions and attempts. Do not list unrelated or parallel work;
   the runtime commits the files it observed plus the ones you list.

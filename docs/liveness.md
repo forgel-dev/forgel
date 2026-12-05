@@ -18,10 +18,21 @@ can finish by itself or must be stopped; while it keeps running, the judge is
 asked again every ten minutes.
 
 The judge receives the runtime's own record of the call: what it is, who
-started it, the invocation, the working directory, the output it has produced
-and the state of the process that carries it. Where the model client supports
-tool calls, the judge can also read more of the captured output, the process
-tree, a stack sample and the open files.
+started it, the invocation, the working directory, and the call's whole
+process tree sampled over time. Every sample carries each process's state,
+CPU time and CPU delta since the previous sample, its wait channel and file
+and socket counts where the platform reports them, its read and written bytes
+where the platform reports them, the processes that appeared or exited, and
+the call's output growth. Where the model client supports tool calls, the
+judge can also read more of the captured output, request the tree history, a
+stack sample of any process in it and that process's open files.
+
+Progress is a change in those facts, not a line a test printed. The call is
+alive while anything in its tree changes — CPU grows, a process appears or
+exits, I/O or output grows — or while a process waits on a live child, socket
+or bounded timer. It is hung when the whole tree is unchanged across samples
+and no wait in it can end by itself. Output alone is not progress, and a
+silent process is not a hang by itself.
 
 The judge decides that one question and nothing else. A call judged able to
 finish keeps running. A call judged hung is stopped with its process group,

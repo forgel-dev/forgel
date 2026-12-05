@@ -180,6 +180,7 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
             {
                 "FORGEL_MODEL_MODE": "script",
                 "FORGEL_CODE_HOME": str(client_home),
+                "FORGEL_CODE_NO_DAEMON": "1",
                 "FORGEL_TEST_ARGV": str(argv_log),
                 "PYTHONPATH": os.pathsep.join(
                     [str(ROOT / "src"), str(client_root)]
