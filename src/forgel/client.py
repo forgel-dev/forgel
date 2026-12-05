@@ -113,6 +113,7 @@ def build_parser() -> argparse.ArgumentParser:
     resume.set_defaults(func=client_cli.resume)
 
     daemon = common("daemon", "Run the daemon now", project=False)
+    daemon.add_argument("--ensure", action="store_true")
     daemon.add_argument("--interval", type=float, default=5.0)
     daemon.add_argument("--once", action="store_true", default=True)
     daemon.add_argument("--loop", dest="once", action="store_false")

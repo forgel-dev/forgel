@@ -32,7 +32,7 @@ from .artifacts import read_json
 from .chat import CommandRouter
 from .config import Settings
 from .control import is_paused, set_paused
-from .daemon import project_state, run_daemon
+from .daemon import ensure_daemon, project_state, run_daemon
 from .file_changes import ChangeError, apply_proposal, create_proposals
 from .i18n import has as _has
 from .i18n import t as _t
@@ -975,6 +975,30 @@ def resume(settings: Settings, ledger: Ledger, args: Any) -> int:
 
 
 def daemon(settings: Settings, ledger: Ledger, args: Any) -> int:
+    if getattr(args, "ensure", False):
+        info = ensure_daemon(settings, ledger, _log)
+        running = bool(info.get("running"))
+        key = "client_daemon_running" if not info.get("started") else "client_daemon_started"
+        if not running:
+            key = "client_daemon_failed"
+        emit(
+            args,
+            envelope(
+                running,
+                "daemon",
+                _say(
+                    args,
+                    key,
+                    pid=info.get("pid") or "",
+                    log=info.get("log") or "",
+                ),
+                running=running,
+                started=bool(info.get("started")),
+                pid=info.get("pid") or 0,
+                log=info.get("log") or "",
+            ),
+        )
+        return 0 if running else 1
     cycles = run_daemon(
         settings,
         ledger,

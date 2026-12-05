@@ -200,7 +200,7 @@
   "chat_plan_none": "Планов для этого проекта нет.",
   "chat_plan_status_header": "План {plan}: {status} ({count} задач)",
   "chat_plan_goal": "Цель: {goal}",
-  "chat_plan_blocked": " (ждёт {blocked})",
+  "chat_plan_blocked": "План записан, но эти пункты ждут вашего решения, прежде чем работа продолжится:\n{blockers}\nСкажите по каждому: делать ли, на какой стадии и в каком объёме.",
   "chat_plan_task": "- {status}: {title}{suffix}",
   "chat_plan_usage": "Использование: /plan [--dry-run] <цель вехи> или /plan status",
   "chat_plan_header": "План {plan}: {count} задач(и).",
@@ -208,7 +208,6 @@
   "chat_plan_checks": " ({count} проверок)",
   "chat_plan_dry_run": "(пробный прогон; задачи не созданы)",
   "chat_plan_queued": "Демон выполнит их в том порядке, в котором они записаны в плане.",
-  "chat_plan_blocked": "План записан, но эти пункты ждут вашего решения, прежде чем работа продолжится:\n{blockers}\nСкажите по каждому: делать ли, на какой стадии и в каком объёме.",
   "chat_plan_blocked_task": " — нужно ваше решение",
   "chat_sole": "единственный",
   "chat_peak_usage": "Использование: /peak [always|off_peak]",
@@ -505,5 +504,9 @@
   "chat_release_repo": "{repo}: {tag} на {sha} — {detail}",
   "chat_release_resumed": "Релиз {release} снова в релизном поезде; аудит и публикация продолжатся сами.",
   "cli_release_header": "Релиз {version}: {status}. Манифест: {manifest}",
-  "cli_release_repo": "{repo}: {tag} на {sha} — {detail}"
+  "cli_release_repo": "{repo}: {tag} на {sha} — {detail}",
+  "client_daemon_started": "Демон запущен (pid {pid}).",
+  "client_daemon_running": "Демон уже работает (pid {pid}).",
+  "client_daemon_failed": "Демон не запустился; смотрите {log}.",
+  "console_daemon_running": "Уже работает другой рантайм; он продолжит работу."
 }

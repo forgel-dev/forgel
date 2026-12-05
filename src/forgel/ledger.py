@@ -8,6 +8,8 @@ new generation without deleting the old history.
 from __future__ import annotations
 
 import json
+import os
+import socket
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -112,6 +114,14 @@ class Ledger:
                 chat_id     INTEGER PRIMARY KEY,
                 project_id  TEXT NOT NULL REFERENCES projects(id),
                 updated_at  TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS daemon_lock (
+                id            INTEGER PRIMARY KEY CHECK (id = 1),
+                pid           INTEGER NOT NULL,
+                host          TEXT NOT NULL DEFAULT '',
+                started_at    TEXT NOT NULL,
+                heartbeat_at  TEXT NOT NULL
             );
             """
         )
@@ -538,5 +548,109 @@ class Ledger:
         self._conn.execute("DELETE FROM sessions WHERE chat_id = ?", (chat_id,))
         self._conn.commit()
 
+    # ---------------------------------------------------------- daemon lock
+
+    def _lock(self) -> sqlite3.Connection:
+        """A connection for the daemon lock, kept outside the ledger's txn."""
+
+        if self.read_only:
+            raise RuntimeError(
+                "a read-only ledger cannot hold the daemon lock"
+            )
+        if getattr(self, "_lock_conn", None) is None:
+            self._lock_conn = sqlite3.connect(
+                str(self.path), timeout=30, isolation_level=None
+            )
+            self._lock_conn.row_factory = sqlite3.Row
+        return self._lock_conn
+
+    @staticmethod
+    def _lock_stale(row: sqlite3.Row, stale_seconds: float) -> bool:
+        try:
+            beat = datetime.fromisoformat(str(row["heartbeat_at"]))
+        except (TypeError, ValueError):
+            return True
+        if beat.tzinfo is None:
+            beat = beat.replace(tzinfo=timezone.utc)
+        age = (datetime.now(timezone.utc) - beat).total_seconds()
+        if age > stale_seconds:
+            return True
+        if str(row["host"]) == socket.gethostname():
+            try:
+                os.kill(int(row["pid"]), 0)
+            except ProcessLookupError:
+                return True
+            except (PermissionError, OSError, ValueError):
+                pass
+        return False
+
+    def acquire_daemon_lock(
+        self, pid: int, host: str, stale_seconds: float = 600.0
+    ) -> bool:
+        """Take the single daemon slot, or report that a live one holds it."""
+
+        conn = self._lock()
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            row = conn.execute(
+                "SELECT pid, host, heartbeat_at FROM daemon_lock WHERE id = 1"
+            ).fetchone()
+            if row is not None and not self._lock_stale(
+                row, stale_seconds
+            ):
+                conn.execute("ROLLBACK")
+                return False
+            now = utcnow()
+            conn.execute(
+                "INSERT OR REPLACE INTO daemon_lock "
+                "(id, pid, host, started_at, heartbeat_at) "
+                "VALUES (1, ?, ?, ?, ?)",
+                (int(pid), str(host), now, now),
+            )
+            conn.execute("COMMIT")
+            return True
+        except BaseException:
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
+            raise
+
+    def heartbeat_daemon_lock(self, pid: int, host: str) -> bool:
+        """Renew the lock; False means another runtime took it over."""
+
+        conn = self._lock()
+        cursor = conn.execute(
+            "UPDATE daemon_lock SET heartbeat_at = ? "
+            "WHERE id = 1 AND pid = ? AND host = ?",
+            (utcnow(), int(pid), str(host)),
+        )
+        return cursor.rowcount > 0
+
+    def release_daemon_lock(self, pid: int, host: str) -> None:
+        conn = self._lock()
+        conn.execute(
+            "DELETE FROM daemon_lock "
+            "WHERE id = 1 AND pid = ? AND host = ?",
+            (int(pid), str(host)),
+        )
+
+    def daemon_lock_owner(
+        self, stale_seconds: float = 600.0
+    ) -> dict[str, Any] | None:
+        """The live daemon lock, or None when it is absent or stale."""
+
+        row = self._lock().execute(
+            "SELECT pid, host, started_at, heartbeat_at "
+            "FROM daemon_lock WHERE id = 1"
+        ).fetchone()
+        if row is None or self._lock_stale(row, stale_seconds):
+            return None
+        return dict(row)
+
     def close(self) -> None:
+        lock_conn = getattr(self, "_lock_conn", None)
+        if lock_conn is not None:
+            lock_conn.close()
+            self._lock_conn = None
         self._conn.close()

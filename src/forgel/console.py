@@ -39,7 +39,12 @@ from .chat import CommandRouter, Reply
 from .config import Settings
 from .control import is_paused
 from .costs import cost_report
-from .daemon import next_retry_wait, run_once
+from .daemon import (
+    acquire_daemon,
+    next_retry_wait,
+    release_daemon,
+    run_once,
+)
 from . import i18n, model_adapters
 from .i18n import t as _t
 from .language import detect as detect_language
@@ -758,6 +763,41 @@ def _peak_wait(
 
 
 def _drain(
+    settings: Settings,
+    ledger: Ledger,
+    output: Callable[[str], None],
+    sleep_fn: Callable[[float], None] = time.sleep,
+    lang: str = "en",
+    agent: ProjectAgent | None = None,
+    project: dict | None = None,
+    session: str = "",
+    user_text: str = "",
+    actor: str = "local",
+) -> bool:
+    """Run the work under the one runtime lease, or leave it to the daemon."""
+
+    lease = acquire_daemon(ledger, output)
+    if lease is None:
+        output(_t(lang, "console_daemon_running"))
+        return False
+    try:
+        return _drain_work(
+            settings,
+            ledger,
+            output,
+            sleep_fn=sleep_fn,
+            lang=lang,
+            agent=agent,
+            project=project,
+            session=session,
+            user_text=user_text,
+            actor=actor,
+        )
+    finally:
+        release_daemon(ledger, lease)
+
+
+def _drain_work(
     settings: Settings,
     ledger: Ledger,
     output: Callable[[str], None],

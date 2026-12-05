@@ -32,7 +32,7 @@ from .config import Settings
 from .console import run_console
 from .context import effective_context, resolve_context
 from .control import is_paused, set_paused
-from .daemon import project_state, run_daemon
+from .daemon import ensure_daemon, project_state, run_daemon
 from .deploy import (
     DeployConfig,
     DeployError,
@@ -748,6 +748,17 @@ def cmd_daemon(args: argparse.Namespace) -> int:
     settings = _settings(args)
     ledger = _ledger(settings)
     try:
+        if args.ensure:
+            info = ensure_daemon(settings, ledger, print)
+            if info.get("running"):
+                where = f"pid {info.get('pid')}"
+                print(f"daemon is running ({where})")
+                return 0
+            print(
+                "daemon did not take the lock; see "
+                f"{info.get('log')}"
+            )
+            return 1
         run_daemon(
             settings,
             ledger,
@@ -2329,6 +2340,7 @@ def build_parser() -> argparse.ArgumentParser:
         "daemon", help="Run the long-lived orchestrator loop"
     )
     daemon.add_argument("--home", default=None)
+    daemon.add_argument("--ensure", action="store_true")
     daemon.add_argument("--interval", type=float, default=5.0)
     daemon.add_argument("--once", action="store_true")
     daemon.add_argument("--max-cycles", type=int, default=None)

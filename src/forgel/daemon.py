@@ -7,6 +7,11 @@ on again; new work starts a new iteration.
 
 from __future__ import annotations
 
+import os
+import socket
+import subprocess
+import sys
+import threading
 import time
 import traceback
 from datetime import datetime, timedelta, timezone
@@ -1505,6 +1510,146 @@ def next_retry_wait(ledger: Ledger) -> float | None:
     return max(1.0, min((min(future) - now).total_seconds(), 3600.0))
 
 
+DAEMON_HEARTBEAT_SECONDS = 300.0
+DAEMON_STALE_SECONDS = 600.0
+
+
+def _daemon_seconds(name: str, default: float) -> float:
+    try:
+        value = float(os.environ.get(name, ""))
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else default
+
+
+def daemon_identity() -> tuple[int, str]:
+    return os.getpid(), socket.gethostname()
+
+
+def acquire_daemon(
+    ledger: Ledger, log: Callable[[str], None] = print
+) -> tuple[int, str, threading.Event, threading.Event, threading.Thread] | None:
+    """Take the single runtime slot, renewing it in the background.
+
+    Returns the lease, or None when a live runtime already holds it. A lock
+    whose heartbeat stopped arriving for the stale interval is taken over, so
+    a crashed or frozen process never blocks the runtime forever.
+    """
+
+    pid, host = daemon_identity()
+    stale = _daemon_seconds("FORGEL_DAEMON_STALE", DAEMON_STALE_SECONDS)
+    if not ledger.acquire_daemon_lock(pid, host, stale):
+        owner = ledger.daemon_lock_owner(stale)
+        if owner is not None:
+            log(
+                "[daemon] another runtime holds the lock "
+                f"(pid {owner['pid']} on {owner['host']}, "
+                f"heartbeat {owner['heartbeat_at']})"
+            )
+        else:
+            log("[daemon] another runtime holds the lock")
+        return None
+    stop = threading.Event()
+    lost = threading.Event()
+    interval = _daemon_seconds(
+        "FORGEL_DAEMON_HEARTBEAT", DAEMON_HEARTBEAT_SECONDS
+    )
+
+    def beat() -> None:
+        while not stop.wait(interval):
+            try:
+                renewed = ledger.heartbeat_daemon_lock(pid, host)
+            except Exception as exc:  # noqa: BLE001 - the lock decides
+                log(f"[daemon] heartbeat failed: {exc}")
+                lost.set()
+                return
+            if not renewed:
+                lost.set()
+                log("[daemon] the lock was taken over; stopping")
+                return
+
+    thread = threading.Thread(target=beat, daemon=True)
+    thread.start()
+    return pid, host, stop, lost, thread
+
+
+def release_daemon(
+    ledger: Ledger,
+    lease: tuple[int, str, threading.Event, threading.Event, threading.Thread],
+) -> None:
+    pid, host, stop, _lost, thread = lease
+    stop.set()
+    thread.join(5)
+    try:
+        ledger.release_daemon_lock(pid, host)
+    except Exception:  # noqa: BLE001 - the process is ending anyway
+        pass
+
+
+def ensure_daemon(
+    settings: Settings,
+    ledger: Ledger,
+    log: Callable[[str], None] = print,
+) -> dict[str, Any]:
+    """Start the daemon in the background when no live one is running.
+
+    The daemon itself takes the lock, so two clients asking at the same time
+    still leave exactly one daemon: the loser sees a live lock and exits.
+    """
+
+    stale = _daemon_seconds("FORGEL_DAEMON_STALE", DAEMON_STALE_SECONDS)
+    owner = ledger.daemon_lock_owner(stale)
+    if owner is not None:
+        return {
+            "running": True,
+            "started": False,
+            "pid": owner["pid"],
+            "host": owner["host"],
+            "log": "",
+        }
+    log_path = Path(settings.home) / "daemon.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    launcher = Path(str(sys.argv[0] if sys.argv else "forgel"))
+    if launcher.name == "__main__.py" and launcher.parent.name == "forgel":
+        # The engine was started as ``python -m forgel``; the module entry is
+        # the only way to start it again with the same package.
+        prefix = [sys.executable, "-m", "forgel"]
+    else:
+        if not launcher.is_absolute():
+            launcher = (Path.cwd() / launcher).resolve()
+        prefix = [sys.executable, str(launcher)]
+    argv = [*prefix, "daemon", "--home", str(settings.home)]
+    with log_path.open("ab") as handle:
+        child = subprocess.Popen(
+            argv,
+            stdin=subprocess.DEVNULL,
+            stdout=handle,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+            close_fds=True,
+        )
+    deadline = time.monotonic() + 3.0
+    while time.monotonic() < deadline:
+        owner = ledger.daemon_lock_owner(stale)
+        if owner is not None:
+            return {
+                "running": True,
+                "started": True,
+                "pid": owner["pid"],
+                "child": child.pid,
+                "host": owner["host"],
+                "log": str(log_path),
+            }
+        time.sleep(0.1)
+    return {
+        "running": False,
+        "started": True,
+        "pid": child.pid,
+        "host": socket.gethostname(),
+        "log": str(log_path),
+    }
+
+
 def run_daemon(
     settings: Settings,
     ledger: Ledger,
@@ -1516,20 +1661,30 @@ def run_daemon(
 ) -> int:
     """Run the control-plane loop. Returns the number of cycles executed."""
 
+    lease = acquire_daemon(ledger, log)
+    if lease is None:
+        return 0
+    pid, _host, _stop, lost, _thread = lease
     cycles = 0
-    while True:
-        if is_paused(settings.home):
-            processed = []
-            log("[daemon] paused")
-        else:
-            processed = run_once(settings, ledger, log, client)
-        cycles += 1
-        if once or (max_cycles is not None and cycles >= max_cycles):
-            return cycles
-        wait = interval
-        if not processed:
-            retry_wait = next_retry_wait(ledger)
-            if retry_wait is not None:
-                wait = retry_wait
-            log(f"[daemon] idle; next poll in {wait:g}s")
-        time.sleep(wait)
+    try:
+        while True:
+            if lost.is_set():
+                log("[daemon] the lock was taken over; stopping")
+                return cycles
+            if is_paused(settings.home):
+                processed = []
+                log("[daemon] paused")
+            else:
+                processed = run_once(settings, ledger, log, client)
+            cycles += 1
+            if once or (max_cycles is not None and cycles >= max_cycles):
+                return cycles
+            wait = interval
+            if not processed:
+                retry_wait = next_retry_wait(ledger)
+                if retry_wait is not None:
+                    wait = retry_wait
+                log(f"[daemon] idle; next poll in {wait:g}s")
+            time.sleep(wait)
+    finally:
+        release_daemon(ledger, lease)

@@ -200,7 +200,7 @@
   "chat_plan_none": "No plans for this project.",
   "chat_plan_status_header": "Plan {plan}: {status} ({count} tasks)",
   "chat_plan_goal": "Goal: {goal}",
-  "chat_plan_blocked": " (blocked by {blocked})",
+  "chat_plan_blocked": "The plan is recorded, but these items need your decision before work can continue:\n{blockers}\nTell me for each whether to do it, at which stage, and with what scope.",
   "chat_plan_task": "- {status}: {title}{suffix}",
   "chat_plan_usage": "Usage: /plan [--dry-run] <milestone goal> or /plan status",
   "chat_plan_header": "Plan {plan}: {count} task(s).",
@@ -208,7 +208,6 @@
   "chat_plan_checks": " ({count} checks)",
   "chat_plan_dry_run": "(dry run; no tasks created)",
   "chat_plan_queued": "The daemon runs them in the order the plan lists them.",
-  "chat_plan_blocked": "The plan is recorded, but these items need your decision before work can continue:\n{blockers}\nTell me for each whether to do it, at which stage, and with what scope.",
   "chat_plan_blocked_task": " — needs your decision",
   "chat_sole": "sole",
   "chat_peak_usage": "Usage: /peak [always|off_peak]",
@@ -505,5 +504,9 @@
   "chat_release_repo": "{repo}: {tag} at {sha} — {detail}",
   "chat_release_resumed": "Release {release} is back in the release train; the audit and publication continue on their own.",
   "cli_release_header": "Release {version}: {status}. Manifest: {manifest}",
-  "cli_release_repo": "{repo}: {tag} at {sha} — {detail}"
+  "cli_release_repo": "{repo}: {tag} at {sha} — {detail}",
+  "client_daemon_started": "Daemon started (pid {pid}).",
+  "client_daemon_running": "Daemon is already running (pid {pid}).",
+  "client_daemon_failed": "The daemon did not start; see {log}.",
+  "console_daemon_running": "Another runtime is running; it continues the work."
 }
