@@ -141,6 +141,15 @@ the release.
   the description presents the new arrangement and no longer presents the one
   it replaced.
 
+## [0.3.0] - 2026-12-05
+
+### Added
+
+- Verify the client in a real terminal end to end — A verification that starts the real installed client in a real interactive terminal session and drives the main usage scenarios: typing, entering commands, scrolling, selecting and copying, multi-line input, long output, diffs with the in-session decision, markdown and code answers, and continuing an earlier session. It must fail when one of these basic behaviours regresses, and it is declared so that a release cannot pass without it. It belongs to the control repository because that repository owns the environment contract and the cross-repository end-to-end runs.
+- Gate the client on a real-terminal end-to-end run — The project's end-to-end run launches the real client, as installed, inside a container in a real interactive terminal and drives it with real keystrokes and real terminal events through typing a message, entering a command, scrolling, selecting and copying, an answer in each format, a long answer, multi-line input and a continued session, failing whenever one of these behaviours regresses; the environment contract declares this run as the client's end-to-end verification. This is the proof the owner asked for, and it cannot be satisfied by a stub, a recorded transcript or simulated input.
+- Release audit: A user who opens the detailed view of tool activity or edits input in a real ter — A user who opens the detailed view of tool activity or edits input in a real terminal has no evidence from this release that those offered capabilities still respond; the release verifies typing, commands, scrolling, selection and copying, diff with confirmation, markdown/code, long output, multi-line input and continuation, but not these two capabilities named in FR-10 and AC-8.
+
+
 ## [0.2.0] - 2026-12-02
 
 ### Added
