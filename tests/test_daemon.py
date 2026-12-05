@@ -151,6 +151,55 @@ class DaemonTest(unittest.TestCase):
                 (workspace / "docs/program/iterations/1/close.md").exists()
             )
 
+    def test_a_retried_task_resumes_at_the_stage_that_stopped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings, ledger, project, layout, task = self._failed_task(tmp)
+            tasks.retry_task(layout, task["id"])
+            with patch(
+                "forgel.daemon.process_task_result"
+            ) as pipeline, patch(
+                "forgel.daemon.CodingAgent"
+            ) as agent:
+                run_daemon(
+                    settings,
+                    ledger,
+                    once=True,
+                    log=lambda _m: None,
+                    client=ScriptedModelClient([]),
+                )
+            pipeline.assert_called_once()
+            self.assertFalse(pipeline.call_args.kwargs.get("skip_qa"))
+            agent.assert_not_called()
+
+    def test_a_review_stopped_task_resumes_at_review(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings, ledger, project, layout, task = self._failed_task(tmp)
+            tasks.update_task(
+                layout,
+                task["id"],
+                result={
+                    "qa": {"status": "pass"},
+                    "review": {"status": "fail"},
+                    "failure": {"kind": "review", "message": "no"},
+                },
+            )
+            tasks.retry_task(layout, task["id"])
+            with patch(
+                "forgel.daemon.process_task_result"
+            ) as pipeline, patch(
+                "forgel.daemon.CodingAgent"
+            ) as agent:
+                run_daemon(
+                    settings,
+                    ledger,
+                    once=True,
+                    log=lambda _m: None,
+                    client=ScriptedModelClient([]),
+                )
+            pipeline.assert_called_once()
+            self.assertTrue(pipeline.call_args.kwargs.get("skip_qa"))
+            agent.assert_not_called()
+
     def test_an_infrastructure_failure_goes_to_the_controller(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             settings, ledger, project, layout, task = self._failed_task(tmp)

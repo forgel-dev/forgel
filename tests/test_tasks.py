@@ -139,6 +139,69 @@ class TasksTest(unittest.TestCase):
         assert released is not None
         self.assertEqual(released["status"], "pending")
 
+    def test_retry_resumes_at_the_stage_that_stopped(self) -> None:
+        qa_task = tasks.create_task(
+            self.layout, "QA stopped", ["A"], ["B"], repo_id="main"
+        )
+        tasks.update_task(
+            self.layout,
+            qa_task["id"],
+            status="failed",
+            result={
+                "failure": {"kind": "check", "message": "red"},
+                "qa": {"status": "fail"},
+            },
+        )
+        retried = tasks.retry_task(self.layout, qa_task["id"])
+        self.assertEqual(retried["status"], "pending")
+        self.assertEqual(retried["result"]["resume_stage"], "qa")
+
+        review_task = tasks.create_task(
+            self.layout, "Review stopped", ["A"], ["B"], repo_id="main"
+        )
+        tasks.update_task(
+            self.layout,
+            review_task["id"],
+            status="failed",
+            result={
+                "failure": {"kind": "review", "message": "no"},
+                "qa": {"status": "pass"},
+                "review": {"status": "fail"},
+            },
+        )
+        retried = tasks.retry_task(self.layout, review_task["id"])
+        self.assertEqual(retried["status"], "pending")
+        self.assertEqual(
+            retried["result"]["resume_stage"], "review"
+        )
+
+        agent_task = tasks.create_task(
+            self.layout, "Agent stopped", ["A"], ["B"], repo_id="main"
+        )
+        tasks.update_task(
+            self.layout,
+            agent_task["id"],
+            status="failed",
+            result={"failure": {"kind": "agent", "message": "x"}},
+        )
+        retried = tasks.retry_task(self.layout, agent_task["id"])
+        self.assertEqual(retried["status"], "pending")
+        self.assertNotIn("resume_stage", retried["result"])
+
+    def test_retry_leaves_an_acceptance_pending_task_alone(self) -> None:
+        task = tasks.create_task(
+            self.layout, "Awaiting acceptance", ["A"], ["B"],
+            repo_id="main",
+        )
+        tasks.update_task(
+            self.layout,
+            task["id"],
+            status="review",
+            result={"review": {"status": "pass"}},
+        )
+        retried = tasks.retry_task(self.layout, task["id"])
+        self.assertEqual(retried["status"], "review")
+
     def test_a_delayed_retry_is_not_picked_until_its_time(self) -> None:
         from datetime import datetime, timezone
 

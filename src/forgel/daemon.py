@@ -1213,6 +1213,61 @@ def _run_task(
             settings, ledger, project, layout, task_id, None, log
         )
         return True
+    resume_stage = str(stored.pop("resume_stage", "") or "").strip()
+    if resume_stage:
+        tasks.update_task(layout, task_id, result=stored)
+        if resume_stage == "acceptance":
+            tasks.update_task(
+                layout, task_id, status="review", started_at=""
+            )
+            log(
+                f"[daemon] {project['id']}: task {task_id} is waiting "
+                "for acceptance"
+            )
+            return True
+        log(
+            f"[daemon] {project['id']}: resuming task {task_id} at "
+            f"{resume_stage}"
+        )
+        try:
+            process_task_result(
+                settings,
+                ledger,
+                project,
+                task,
+                model,
+                log,
+                skip_qa=(resume_stage == "review"),
+            )
+        except Exception as exc:  # noqa: BLE001 - the daemon stays up
+            current = tasks.get_task(layout, task_id) or task
+            tasks.update_task(
+                layout,
+                task_id,
+                status="failed",
+                finished_at=_now(),
+                result={
+                    **dict(current.get("result") or {}),
+                    "summary": f"resumed pipeline failed: {exc}",
+                    "failure": _failure(
+                        "external",
+                        f"resumed pipeline failed: {exc}",
+                        retryable=False,
+                    ),
+                },
+            )
+            log(
+                f"[daemon] {project['id']}: task {task_id} resume "
+                f"failed: {exc}"
+            )
+        handle_failure(
+            settings, ledger, project, layout, task_id, model, log
+        )
+        try:
+            tasks.commit_control(layout, f"Task {task_id}: result")
+        except Exception:  # noqa: BLE001 - a commit must not stop the daemon
+            pass
+        return True
     try:
         if settings.free_text_spec:
             task = _ensure_formal_spec(

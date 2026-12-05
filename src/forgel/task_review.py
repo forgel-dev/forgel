@@ -1319,8 +1319,14 @@ def process_task_result(
     client: ModelClient | None,
     log: Callable[[str], None] = print,
     review_note: str = "",
+    skip_qa: bool = False,
 ) -> None:
-    """Run the post-agent pipeline: QA, review, acceptance."""
+    """Run the post-agent pipeline: QA, review, acceptance.
+
+    ``skip_qa`` resumes a task whose QA already passed and whose reviewer was
+    the stage that stopped it; a missing or failed stored QA runs again
+    instead of skipping.
+    """
 
     layout = ProjectLayout.detect(str(project["workspace"]))
     task = get_task(layout, str(task["id"])) or task
@@ -1331,11 +1337,17 @@ def process_task_result(
     if not (settings.task_qa or settings.task_review):
         return
     qa: TaskQAResult | None = None
-    if settings.task_qa:
+    stored_qa = dict((task.get("result") or {}).get("qa") or {})
+    run_qa = settings.task_qa and (
+        not skip_qa
+        or str(stored_qa.get("status") or "") != "pass"
+    )
+    if run_qa:
         qa = run_task_qa(
             settings, ledger, project, task, log
         )
         task = get_task(layout, str(task["id"])) or task
+        stored_qa = dict((task.get("result") or {}).get("qa") or {})
         if qa.status == "fail":
             return
     if settings.task_review:
@@ -1362,7 +1374,11 @@ def process_task_result(
     review_status = str(
         (result.get("review") or {}).get("status", review.status)
     )
-    review_required = bool(qa.review_required) if qa is not None else False
+    review_required = (
+        bool(qa.review_required)
+        if qa is not None
+        else bool(stored_qa.get("review_required"))
+    )
     if settings.task_accept == "auto" and review_status == "pass":
         accept_task(
             settings, ledger, project, task, actor="auto", notes=""

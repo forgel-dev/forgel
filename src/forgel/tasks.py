@@ -297,6 +297,41 @@ def unblock_for_retry(
     return changed
 
 
+def task_stage(task: Mapping[str, Any]) -> str:
+    """The stage a stopped task should resume from.
+
+    A task that already produced its change resumes at the stage that judged
+    it: QA after a QA failure, review after a review failure, and acceptance
+    when the review passed. Only a task that never got past implementation
+    goes back to the developer.
+    """
+
+    result = dict(task.get("result") or {})
+    status = str(task.get("status") or "")
+    existing = str(result.get("resume_stage") or "")
+    if existing in {"qa", "review"} and status in {"pending", "running", "failed"}:
+        return existing
+    if status == "review":
+        return "acceptance"
+    if status != "failed":
+        return "developer"
+    failure = dict(
+        result.get("failure") or result.get("last_failure") or {}
+    )
+    kind = str(failure.get("kind") or "").strip().lower()
+    qa = result.get("qa") if isinstance(result.get("qa"), dict) else {}
+    review = (
+        result.get("review") if isinstance(result.get("review"), dict) else {}
+    )
+    if kind == "review" or str(review.get("status") or "") in {"fail", "error"}:
+        return "review"
+    if kind in {"qa", "check", "environment"} or str(
+        qa.get("status") or ""
+    ) == "fail":
+        return "qa"
+    return "developer"
+
+
 def retry_task(
     layout: ProjectLayout, task_id: str
 ) -> dict[str, Any]:
@@ -315,8 +350,16 @@ def retry_task(
     data = dict(task.get("result") or {})
     if data.get("failure"):
         data["last_failure"] = data["failure"]
+    stage = task_stage(task)
+    if stage == "acceptance":
+        # The work is waiting for the owner's acceptance decision; nothing
+        # in the runtime can resume it. Leave the task where it is.
+        return task
     data.pop("failure", None)
     data.pop("retry_after", None)
+    data.pop("resume_stage", None)
+    if stage in {"qa", "review"}:
+        data["resume_stage"] = stage
     data["attempts"] = 0
     data["rework_count"] = 0
     data["manual_retries"] = int(data.get("manual_retries", 0)) + 1
