@@ -69,7 +69,7 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "review",
+  "status": "done",
   "created_at": "2026-12-05T19:08:05+00:00",
   "started_at": "2026-12-06T04:14:28+00:00",
   "finished_at": "2026-12-06T05:46:20+00:00",
@@ -440,9 +440,10 @@
       "report": "docs/program/agent/20261205190805_give-each-screen-region-its-own-colour-a.review.md"
     },
     "acceptance": {
-      "status": "pending",
-      "reason": "the reviewer could not produce a verdict",
-      "at": "2026-12-06T06:39:54+00:00"
+      "status": "accepted",
+      "actor": "auto",
+      "at": "2026-12-06T13:06:44+00:00",
+      "notes": ""
     },
     "prerelease": {
       "version": "0.6.0-alpha.3",
