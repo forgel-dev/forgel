@@ -69,9 +69,251 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-05T19:08:05+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-06T04:14:28+00:00",
+  "finished_at": "2026-12-06T05:46:20+00:00",
+  "result": {
+    "summary": "The interactive screen now draws each of its four areas in a colour of its own and encloses the input window in a visible frame.\n\n**What changed**\n\n- `forgel_code/screen.py`:\n  - Four named regions with one colour code each — current project (cyan), task list (green), current work (magenta), input window (yellow) — plus `region_styled()`, which carries a row in its region's colour and takes no cells of its own. A surface that shows no colour draws the same rows unstyled.\n  - `Composition` now keeps the project statement apart from the current-work state (`set_work(lines, project=...)`), and `work_lines()`, `state_title()`, `state_lines()` and `section_lines()` draw each part in its region's colour; the journal writer (`LogPainter`) writes the state area through them. Empty states (no project selected, an empty task list) are drawn in their region's colour too.\n  - `input_lines()` now returns a framed input window: a border above, one row per row of the message with side borders on every row and a border below. The editable area is `width - 4` cells wide, padded so no row exceeds the display width, and the caret is placed inside the frame. The window spends a bounded number of rows and shows the rows nearest the caret.\n  - The fitting that used to cut the live region from the top (`fit_region`) is gone: the input window is now always drawn whole, and the state/section above it keep whatever rows the display has left, so the frame is never cut in half (`live_lines`, `frame`, `ScreenPainter.paint`).\n- `forgel_code/interactive.py`: the session's journal always states the project (including the plain \"none selected\" statement) and passes it beside the current work, so the project colour is present on the startup screen and on every later drawing.\n- `README.md` and `CHANGELOG.md` describe the new look and its no-colour fallback.\n- Tests: a new `tests/test_regions.py` covers the four distinct colours (startup, after work moves, after a resize, in the empty states), the framed input (empty, multi-row, narrow, tiny display, nothing drawn outside the frame), the no-colour fallback (no escape reaches the screen, regions stay apart by labels/separators/frame), and the preserved behaviour (keystroke echo without rewriting the journal, an unchanged screen writing nothing, resize, whole diff and marked-up answers, plain scripted output). Tests that located the input row by the bare prompt were adapted to the framed layout, and the real-terminal proof in `tests/test_release_audit_session.py` now asserts the framed window and the four region colours on a real pty session of the installed client.\n\n**Testing**: `python3 -m unittest discover -s tests` — 723 tests, all passing (22 of them new). The suite includes the repository's real-terminal pty proof of the whole session, which passes with the frame and the region colours in place.",
+    "files_changed": [
+      "CHANGELOG.md",
+      "README.md",
+      "forgel_code/interactive.py",
+      "forgel_code/screen.py",
+      "tests/test_input.py",
+      "tests/test_prompt_echo.py",
+      "tests/test_redraw_scope.py",
+      "tests/test_regions.py",
+      "tests/test_release_audit_session.py",
+      "tests/test_screen.py",
+      "tests/test_work_section.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input",
+          "tests.test_screen",
+          "tests.test_work_section",
+          "tests.test_redraw_scope",
+          "tests.test_prompt_echo",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_regions",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import markup, screen; L={'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'(interrupted)','above':'above','failed':'failed'}; c=screen.Composition(dict(L), markup.COLOUR); c.set_work(['release: 0.6.0','state: ready'], ['project: acme']); c.set_section(['in progress: t-1']); print(len(c.state_lines(60))); print(repr(c.state_title(60))); print([repr(r) for r in c.frame(60,20,'', 'forgel> ', 0)[0]][:4])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_regions"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_regions"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_regions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,re; sys.path.insert(0,'.'); from forgel_code import markup, screen; L={'dialog':'dialog','answer':'answer','state':'state','you':'you','interrupted':'(interrupted)','above':'above','failed':'(failed)'}; c=screen.Composition(dict(L), markup.COLOUR); c.set_work(['release: 0.6.0','state: ready for the next message'], ['project: acme']); c.set_section(['in progress: t-1 add a login screen','completed 2, last: t-2 write the docs · queued 1, next: t-3 review']); c.add_owner('look at the release'); c.add_answer(); c.append_text('# Notes\\n\\n- one item\\n'); c.finish(screen.DONE); lines,_=c.frame(72,24,'a longer message\\nthat spans two lines', 'forgel> ', 20); print('\\n'.join(re.sub('\\x1b\\\\[[0-9;]*m','',r) for r in lines))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_work_section",
+          "tests.test_redraw_scope",
+          "tests.test_input",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_work_section",
+          "tests.test_prompt_echo",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_regions",
+          "tests.test_interactive",
+          "tests.test_idle_session",
+          "tests.test_identity_block"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 723 tests in 521.594s\n\nOK\n",
+    "assumptions": [
+      "The four areas the screen lays out are the current project (the project statement in the state area), the task list (the compact working-state section), the current work (the release and session state beside the project) and the input window; this colours and frames them without moving or restyling their content.",
+      "The project statement is now drawn in the journal even when no project is selected, because otherwise the project area would be missing from the screen the client opens with and its colour could not be seen there.",
+      "The palette and the frame characters are chosen by the implementation: ANSI cyan/green/magenta/yellow for the four areas and box-drawing characters for the frame, so the areas stay legible on both dark and light backgrounds and the frame needs no colour.",
+      "The input window spends four cells of each row on its border and padding and one extra row above and below, so on a very small display fewer rows of a long message are shown at once than before; the frame is never cut and no typed text is drawn outside it."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 137,
+      "estimated_input_tokens": 15415003,
+      "provider_input_tokens": 22265658,
+      "provider_output_tokens": 93427,
+      "cache_hit_tokens": 22131328,
+      "cache_miss_tokens": 134330,
+      "estimated_tokens": 150091,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "1e05d5a32e039d6f72db00208304ccc943abbeb2",
+      "head": "88f85c87bd25147ee09c8faaa4b134f17c676845",
+      "commit": "88f85c87bd25147ee09c8faaa4b134f17c676845",
+      "commits": [
+        "88f85c87bd25147ee09c8faaa4b134f17c676845"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261205190805_give-each-screen-region-its-own-colour-a.md"
+  }
 }
