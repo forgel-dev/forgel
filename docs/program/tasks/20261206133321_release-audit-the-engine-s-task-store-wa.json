@@ -138,7 +138,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "created_at": "2026-12-06T13:33:21+00:00",
   "started_at": "2026-12-06T16:22:09+00:00",
   "finished_at": "2026-12-06T16:58:31+00:00",
@@ -581,7 +581,152 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261206133321_release-audit-the-engine-s-task-store-wa.md"
+    "report": "docs/program/agent/20261206133321_release-audit-the-engine-s-task-store-wa.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261206133321_release-audit-the-engine-s-task-store-wa.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change is a coherent release-audit contribution: it adds the missing engine behaviours and the documentation that states them. `src/forgel/tasks.py` now records a `state_history` alongside the single current status, initialized at creation and capped defensively; `src/forgel/daemon.py` gains a hold-reason helper so the project state conveys why work is held back and reports a paused task; `docs/engine-behaviour.md` and `docs/engine-behaviour-audit.md` state the paused/blocked/history behaviours as outcome and record the differences closed; `CHANGELOG.md` matches the new wording. New verification was added in `tests/test_tasks.py` (state history, paused-queue) and `tests/test_task_review.py`, no existing verification was removed, skipped or weakened, and no test reads a documentation file. Documentation is text and is consistent with the stated behaviour. The QA verdict passed and the environment gate passed, so the repository test command exercising these behaviours is green.",
+      "requirements": [
+        {
+          "requirement": "R1 — one current state per task record, accepted/failed/cancelled final, pause non-final, passed states readable afterwards",
+          "verdict": "pass",
+          "note": "create_task initializes state_history and update_task appends entries; documented in engine-behaviour.md."
+        },
+        {
+          "requirement": "R2 — interrupting stops the task, leaves the working list, marks and refuses requirements, keeps produced work",
+          "verdict": "pass",
+          "note": "Existing cancellation/refusal/commit-range behaviour retained; audit doc records it and named checks cover it."
+        },
+        {
+          "requirement": "R3 — retry/restart from requirements in any state, with visible resulting state",
+          "verdict": "pass",
+          "note": "retry_task/restart accept any status; documented and exercised by any-status, paused and restart checks."
+        },
+        {
+          "requirement": "R4 — one task at a time, finished/interrupted never delays next waiting task",
+          "verdict": "pass",
+          "note": "Queue ordering retained; audit doc cites cancellation-leaves-next-free and queue-draining checks."
+        },
+        {
+          "requirement": "R5 — unattended queue advances to empty then waits, project not repicked until new work",
+          "verdict": "pass",
+          "note": "Daemon iteration behaviour retained; documented and covered."
+        },
+        {
+          "requirement": "R6 — failed task retried on increasing-wait schedule, next attempt time readable",
+          "verdict": "pass",
+          "note": "Backoff ladder and retry moment retained, surfaced via project_state and task record."
+        },
+        {
+          "requirement": "R7 — paused task never started, project does not advance past it, release held, only retry/rework/restart lifts",
+          "verdict": "pass",
+          "note": "daemon project_state reports 'task paused'; audit doc records the pause-queue difference closed with a paused-queue check."
+        },
+        {
+          "requirement": "R8 — work the engine cannot place is held back with stated reason in project state",
+          "verdict": "pass",
+          "note": "daemon _hold_reason/_held_back_state produce 'task blocked: <reason>' for both shown task and queue-stopping hold."
+        },
+        {
+          "requirement": "R9 — release advances only after all tasks accepted and change set audited; refuse missing/unfinished/foreign audit verdict",
+          "verdict": "pass",
+          "note": "Release-train publication guard retained; audit doc records it delivered."
+        },
+        {
+          "requirement": "R10 — already published version refused before record/history touched; published version matches reported outcome",
+          "verdict": "pass",
+          "note": "Audit doc records the immutability refusal and version/outcome agreement."
+        },
+        {
+          "requirement": "R11 — critical/major finding returns change set to work; failing audit without blocking finding publishes with findings",
+          "verdict": "pass",
+          "note": "AUDIT_PROMPT and release-train handling reflect this; documented as behaviour."
+        },
+        {
+          "requirement": "R12 — completion order checks, independent review, acceptance; auto/manual/parked and failing check/review never completes",
+          "verdict": "pass",
+          "note": "task_review pipeline retained; audit doc cites QA, review, acceptance-order, auto- and parked-acceptance checks."
+        },
+        {
+          "requirement": "R13 — no usable model answer after retry ends as infrastructure interruption handed to controller, record says where stopped",
+          "verdict": "pass",
+          "note": "Documented and covered by interrupted-run recovery checks."
+        },
+        {
+          "requirement": "R14 — one answer per request, worked as text without tool calls, deployment chooses endpoint/credentials",
+          "verdict": "pass",
+          "note": "Model client behaviour retained; documented in engine-behaviour and CHANGELOG."
+        },
+        {
+          "requirement": "R15 — unavailable/unusable answer asked again; unreadable answer ends request with cause/next step, session stays open",
+          "verdict": "pass",
+          "note": "Documented; audit doc records the unreadable-answer difference closed with console checks."
+        },
+        {
+          "requirement": "R16 — cost recorded per run: model calls and tokens including cache share",
+          "verdict": "pass",
+          "note": "Documented in behaviour doc and CHANGELOG."
+        },
+        {
+          "requirement": "R17 — every stated behaviour exercised by project verification so a regression turns it red, and it passes",
+          "verdict": "pass",
+          "note": "New state-history, paused-queue, hold-reason and retry checks added; QA and environment gate pass."
+        },
+        {
+          "requirement": "R18 / AC17 — no existing verification removed, skipped or weakened, and none reads documentation",
+          "verdict": "pass",
+          "note": "Test-removal report shows none; added tests (test_tasks.py, test_task_review.py) do not read documentation."
+        },
+        {
+          "requirement": "R19 / AC18 — stated behaviours described with acceptance as behaviour/outcome in behaviour documentation",
+          "verdict": "pass",
+          "note": "engine-behaviour.md lists paused state, history readability, pause hold, hold reason; engine-behaviour-audit.md records closed differences against named checks; read only, no test required."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261206133321_release-audit-the-engine-s-task-store-wa.review.md"
+    },
+    "prerelease": {
+      "version": "0.4.0-alpha.3",
+      "tag": "v0.4.0-alpha.3",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.4.0-alpha.3"
+      },
+      "status": "pushed"
+    }
   },
   "request": ""
 }
