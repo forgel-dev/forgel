@@ -310,10 +310,23 @@ def task_stage(task: Mapping[str, Any]) -> str:
     result = dict(task.get("result") or {})
     status = str(task.get("status") or "")
     existing = str(result.get("resume_stage") or "")
-    if existing in {"qa", "review"} and status in {"pending", "running", "failed"}:
+    if existing in {"qa", "review"} and status in {
+        "pending",
+        "running",
+        "failed",
+        "paused",
+    }:
         return existing
     if status == "review":
         return "acceptance"
+    if status == "paused":
+        previous = str(result.get("paused_from") or "")
+        if previous == "review":
+            return "acceptance"
+        if previous in {"pending", "running", "blocked"}:
+            return "developer"
+        # A pause recorded by an older task has no previous status: infer it
+        # from the recorded result below.
     if status not in {"failed", "paused"}:
         return "developer"
     failure = dict(
@@ -324,12 +337,22 @@ def task_stage(task: Mapping[str, Any]) -> str:
     review = (
         result.get("review") if isinstance(result.get("review"), dict) else {}
     )
+    if (
+        status in {"review", "paused"}
+        and str(review.get("status") or "") == "pass"
+    ):
+        return "acceptance"
     if kind == "review" or str(review.get("status") or "") in {"fail", "error"}:
         return "review"
     if kind in {"qa", "check", "environment"} or str(
         qa.get("status") or ""
     ) == "fail":
         return "qa"
+    if (
+        status == "paused"
+        and str(qa.get("status") or "") == "pass"
+    ):
+        return "review"
     return "developer"
 
 
@@ -353,6 +376,12 @@ def retry_task(
         data["last_failure"] = data["failure"]
     stage = task_stage(task)
     if stage == "acceptance":
+        if str(task.get("status") or "") == "paused":
+            data.pop("pause_reason", None)
+            data.pop("paused_from", None)
+            return update_task(
+                layout, task_id, status="review", result=data
+            )
         # The work is waiting for the owner's acceptance decision; nothing
         # in the runtime can resume it. Leave the task where it is.
         return task
@@ -360,6 +389,7 @@ def retry_task(
     data.pop("retry_after", None)
     data.pop("resume_stage", None)
     data.pop("pause_reason", None)
+    data.pop("paused_from", None)
     if stage in {"qa", "review"}:
         data["resume_stage"] = stage
     data["attempts"] = 0
@@ -389,10 +419,16 @@ def pause_task(
     task = get_task(layout, task_id)
     if task is None:
         raise ValueError(f"unknown task {task_id!r}")
-    if task.get("status") == "cancelled":
+    status = str(task.get("status") or "")
+    if status == "cancelled":
         raise ValueError(f"task {task_id} is cancelled")
+    if status == "done":
+        raise ValueError(f"task {task_id} is finished and cannot be paused")
+    if status == "paused":
+        return task
     data = dict(task.get("result") or {})
     data["pause_reason"] = str(reason or "").strip()
+    data["paused_from"] = status
     return update_task(
         layout,
         task_id,

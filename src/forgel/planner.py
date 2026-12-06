@@ -136,6 +136,9 @@ def plan_status(
     reviewing = any(
         status == "review" for status in statuses.values()
     )
+    paused = any(
+        status == "paused" for status in statuses.values()
+    )
     if all(
         status in {"done", "cancelled"} for status in statuses.values()
     ):
@@ -146,6 +149,8 @@ def plan_status(
         state = "stalled"
     elif reviewing and not runnable:
         state = "review"
+    elif paused and not runnable and not failed and not blocked:
+        state = "paused"
     else:
         state = "running"
     goal = next(

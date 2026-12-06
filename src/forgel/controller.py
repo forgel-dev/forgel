@@ -885,6 +885,16 @@ def _window(
 
 
 STAGE_NOTES: dict[str, str] = {
+    "release_failed_task": (
+        "The release waits because its tasks are not all accepted. A task "
+        "in paused status is an explicit hold, not a failure: task_retry "
+        "resumes it from the stage its result shows; do not rework or "
+        "restart it just to clear the pause. If the release must wait for "
+        "the owner, block or ask_user and name the paused task. A failed "
+        "or blocked task follows its failure record; a task whose files "
+        "are uncommitted needs task_finalize before QA. Do not accept a "
+        "task without a passing review and QA."
+    ),
     "task_progress": (
         "This is a progress checkpoint, not a failure. The task is still "
         "running and has produced work. If the change set meets the "

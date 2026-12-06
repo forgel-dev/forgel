@@ -87,6 +87,7 @@ def project_state(ledger: Ledger, project: dict[str, Any]) -> str:
     if task is not None and task.get("status") in {
         "pending",
         "running",
+        "paused",
         "review",
         "blocked",
         "failed",
@@ -97,6 +98,11 @@ def project_state(ledger: Ledger, project: dict[str, Any]) -> str:
         and tasks.blocked_pending(layout)
     ):
         return "task blocked"
+    if tasks.next_pending_task(layout) is None and any(
+        str(item.get("status") or "") == "paused"
+        for item in tasks.list_tasks(layout)
+    ):
+        return "task paused"
     state = ledger.checkpoint_state(project_id)
     if state is None:
         if task is not None and task.get("status") == "done":
@@ -1230,6 +1236,16 @@ def _run_task(
         result=stored,
     )
     log(f"[daemon] {project['id']}: starting task {task_id}")
+    raced = tasks.get_task(layout, task_id) or task
+    if str(raced.get("status") or "") == "paused":
+        tasks.update_task(
+            layout,
+            task_id,
+            status="paused",
+            result=dict(raced.get("result") or {}),
+        )
+        log(f"[daemon] {project['id']}: task {task_id} paused before start")
+        return True
     step_gate = adapter.step_gate(
         policy, settings.peak_hours, log=log
     )
@@ -1379,6 +1395,15 @@ def _run_task(
                 tasks.commit_control(layout, f"Task {task_id}: result")
             except Exception:  # noqa: BLE001
                 pass
+            return True
+        if result.status == "paused":
+            tasks.update_task(
+                layout, task_id, status="paused", finished_at=""
+            )
+            log(
+                f"[daemon] {project['id']}: task {task_id} paused "
+                "while it ran"
+            )
             return True
         spec_blocked = False
         if result.status == "done":
@@ -1561,6 +1586,14 @@ def run_once(
                 settings, ledger, project, layout, task, client, log
             ):
                 processed.append(project_id)
+            continue
+        if any(
+            str(item.get("status") or "") == "paused"
+            for item in tasks.list_tasks(layout)
+        ):
+            # A paused task is an explicit hold: the runtime does not start
+            # it and does not advance the project past it.
+            log(f"[daemon] {project['id']}: task paused")
             continue
         if layout.metadata().get("mode") == "brownfield":
             # No pending task: idle. A blocked/retrying task is visible in

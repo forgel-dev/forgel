@@ -525,7 +525,15 @@ def _record(
             data["summary"] = (
                 (summary + "; " if summary else "") + note
             )
-    update_task(layout, task_id, status=status, result=data)
+    current = get_task(layout, task_id)
+    if (
+        current is not None
+        and str(current.get("status") or "") == "paused"
+    ):
+        # The pause wins over the stage verdict: the work stays held.
+        update_task(layout, task_id, result=data)
+    else:
+        update_task(layout, task_id, status=status, result=data)
     attempt = attempt_number(task)
     ledger.append_event(
         str(project["id"]),

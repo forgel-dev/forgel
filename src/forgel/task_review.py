@@ -739,7 +739,15 @@ def _record_review(
             "message": result.summary,
             "retryable": False,
         }
-    update_task(layout, task_id, status=status, result=data)
+    current = get_task(layout, task_id)
+    if (
+        current is not None
+        and str(current.get("status") or "") == "paused"
+    ):
+        # The pause wins over the stage verdict: the work stays held.
+        update_task(layout, task_id, result=data)
+    else:
+        update_task(layout, task_id, status=status, result=data)
     attempt = attempt_number(task)
     ledger.append_event(
         str(project["id"]),
@@ -1334,6 +1342,8 @@ def process_task_result(
         layout, task
     ):
         return
+    if str(task.get("status") or "") == "paused":
+        return
     if not (settings.task_qa or settings.task_review):
         return
     qa: TaskQAResult | None = None
@@ -1350,6 +1360,8 @@ def process_task_result(
         stored_qa = dict((task.get("result") or {}).get("qa") or {})
         if qa.status == "fail":
             return
+        if str(task.get("status") or "") == "paused":
+            return
     if settings.task_review:
         review = run_task_review(
             settings,
@@ -1361,6 +1373,8 @@ def process_task_result(
             note=review_note,
         )
         task = get_task(layout, str(task["id"])) or task
+        if str(task.get("status") or "") == "paused":
+            return
         if review.status == "fail":
             return
         if review.status == "pass":
@@ -1379,6 +1393,9 @@ def process_task_result(
         if qa is not None
         else bool(stored_qa.get("review_required"))
     )
+    task = get_task(layout, str(task["id"])) or task
+    if str(task.get("status") or "") == "paused":
+        return
     if settings.task_accept == "auto" and review_status == "pass":
         accept_task(
             settings, ledger, project, task, actor="auto", notes=""

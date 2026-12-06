@@ -1613,6 +1613,47 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(stored["status"], "running")
         self.assertEqual(len(client.requests), 1)
 
+    def test_a_paused_task_holds_the_release_until_the_controller_resumes_it(
+        self,
+    ) -> None:
+        release, task = self._release()
+        update_task(
+            self.layout,
+            str(task["id"]),
+            status="paused",
+            result={
+                "pause_reason": "waiting for another task",
+                "paused_from": "failed",
+                "qa": {"status": "fail"},
+                "failure": {"kind": "check", "message": "red"},
+            },
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "operation": "task_retry",
+                        "reason": "the hold can be lifted",
+                    }
+                )
+            ]
+        )
+        process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            client,
+            log=lambda _m: None,
+        )
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertEqual(stored["result"]["resume_stage"], "qa")
+        updated = load_release(self.layout, str(release["id"]))
+        assert updated is not None
+        self.assertEqual(updated["status"], "running")
+
     def test_the_release_state_tree(self) -> None:
         defined = {
             "planned",
@@ -1634,7 +1675,9 @@ class ReleaseTrainTest(unittest.TestCase):
             "released",
             "tagged",
         ):
-            for task_state in ("pending", "review", "failed", "done"):
+            for task_state in (
+                "pending", "review", "paused", "failed", "done"
+            ):
                 self.setUp()
                 release, task = self._release()
                 release["status"] = release_status

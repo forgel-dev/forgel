@@ -475,6 +475,16 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
         "coding agent",
     ),
     (
+        "runtime",
+        "a task is paused and its project or release cannot advance",
+        "controlling agent",
+    ),
+    (
+        "controlling agent",
+        "the hold is lifted, or the paused work moves to another task",
+        "runtime",
+    ),
+    (
         "controlling agent",
         "the work cannot proceed without the owner",
         "project agent",

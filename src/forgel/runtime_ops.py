@@ -364,6 +364,15 @@ def run_operation(
             raise ValueError(
                 "no model is configured for the requirements writer"
             )
+        if (
+            source is not None
+            and args.get("pause")
+            and str(source.get("status") or "") == "done"
+        ):
+            raise ValueError(
+                "a finished task cannot be paused; hand the files over "
+                "without pausing it"
+            )
         raw_paths = args.get("paths") or []
         if isinstance(raw_paths, str):
             raw_paths = [raw_paths]

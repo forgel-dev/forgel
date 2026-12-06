@@ -72,7 +72,9 @@ def _plan_line(summary: dict, lang: str) -> str:
     counts = summary.get("counts") or {}
     parts = [
         _t(lang, f"count_{key}") + f" {counts[key]}"
-        for key in ("done", "failed", "blocked", "review", "pending")
+        for key in (
+            "done", "failed", "blocked", "review", "pending", "paused"
+        )
         if counts.get(key)
     ]
     return _t(
@@ -86,7 +88,9 @@ def _plan_line(summary: dict, lang: str) -> str:
 
 def _attention_task(layout: ProjectLayout) -> dict | None:
     tasks = list_tasks(layout)
-    for status in ("review", "failed", "pending", "blocked", "running"):
+    for status in (
+        "review", "failed", "paused", "pending", "blocked", "running"
+    ):
         items = [
             task for task in tasks if task.get("status") == status
         ]
@@ -280,6 +284,7 @@ def _changed_tasks(
             "done",
             "failed",
             "review",
+            "paused",
             "pending",
             "blocked",
             "cancelled",

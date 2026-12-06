@@ -52,6 +52,12 @@ class ControlFlowTest(unittest.TestCase):
         self.assertIn("recovery", state.detail)
         self.assertNotIn("chat chooses", state.handoff)
 
+    def test_paused_task_is_led_by_controller(self) -> None:
+        self._task("paused")
+        state = control_state(self.layout)
+        self.assertEqual(state.leader, CONTROLLER)
+        self.assertIn("paused", state.detail)
+
     def test_stopped_release_is_led_by_controller(self) -> None:
         self._release("blocked")
         state = control_state(self.layout)

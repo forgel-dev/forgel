@@ -306,6 +306,86 @@ class TasksTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             tasks.restart_task(self.layout, task["id"])
 
+    def test_a_paused_task_resumes_explicitly_at_its_stage(self) -> None:
+        qa_task = tasks.create_task(
+            self.layout, "QA hold", ["A"], ["B"], repo_id="main"
+        )
+        tasks.update_task(
+            self.layout,
+            qa_task["id"],
+            status="failed",
+            result={
+                "qa": {"status": "fail"},
+                "failure": {"kind": "check", "message": "red"},
+            },
+        )
+        paused = tasks.pause_task(self.layout, qa_task["id"], "wait")
+        self.assertEqual(paused["status"], "paused")
+        self.assertEqual(paused["result"]["paused_from"], "failed")
+        retried = tasks.retry_task(self.layout, qa_task["id"])
+        self.assertEqual(retried["status"], "pending")
+        self.assertEqual(retried["result"]["resume_stage"], "qa")
+        self.assertNotIn("pause_reason", retried["result"])
+
+        review_task = tasks.create_task(
+            self.layout, "Acceptance hold", ["A"], ["B"], repo_id="main"
+        )
+        tasks.update_task(
+            self.layout,
+            review_task["id"],
+            status="review",
+            result={"review": {"status": "pass"}},
+        )
+        tasks.pause_task(self.layout, review_task["id"], "wait")
+        resumed = tasks.retry_task(self.layout, review_task["id"])
+        self.assertEqual(resumed["status"], "review")
+
+        queued_task = tasks.create_task(
+            self.layout, "Queued hold", ["A"], ["B"], repo_id="main"
+        )
+        tasks.update_task(
+            self.layout,
+            queued_task["id"],
+            status="pending",
+            result={"resume_stage": "review"},
+        )
+        tasks.pause_task(self.layout, queued_task["id"], "wait")
+        resumed = tasks.retry_task(self.layout, queued_task["id"])
+        self.assertEqual(resumed["result"]["resume_stage"], "review")
+
+        running_task = tasks.create_task(
+            self.layout, "Running hold", ["A"], ["B"], repo_id="main"
+        )
+        tasks.update_task(
+            self.layout, running_task["id"], status="running"
+        )
+        tasks.pause_task(self.layout, running_task["id"], "wait")
+        resumed = tasks.retry_task(self.layout, running_task["id"])
+        self.assertEqual(resumed["status"], "pending")
+        self.assertNotIn("resume_stage", resumed["result"])
+
+        done_task = tasks.create_task(
+            self.layout, "Done hold", ["A"], ["B"], repo_id="main"
+        )
+        tasks.update_task(
+            self.layout, done_task["id"], status="done"
+        )
+        with self.assertRaises(ValueError):
+            tasks.pause_task(self.layout, done_task["id"], "wait")
+
+    def test_a_paused_task_is_not_runnable_and_is_reported(self) -> None:
+        task = tasks.create_task(
+            self.layout, "Hold", ["A"], ["B"], repo_id="main"
+        )
+        tasks.update_task(
+            self.layout, task["id"], status="running"
+        )
+        tasks.pause_task(self.layout, task["id"], "wait")
+        self.assertIsNone(tasks.next_pending_task(self.layout))
+        self.assertEqual(
+            project_state(self.ledger, self.project), "task paused"
+        )
+
     def test_project_state_tracks_tasks(self) -> None:
         self.assertEqual(
             project_state(self.ledger, self.project), "adopted"

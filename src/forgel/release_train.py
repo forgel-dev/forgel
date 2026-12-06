@@ -2500,7 +2500,7 @@ def process_releases(
                 task
                 for task in active
                 if str(task.get("status") or "")
-                in {"failed", "blocked"}
+                in {"failed", "blocked", "paused"}
             ]
             inactive = [
                 task

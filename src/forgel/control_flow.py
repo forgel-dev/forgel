@@ -102,11 +102,16 @@ def control_state(layout: ProjectLayout) -> ControlState:
 
     current = tasks.current_task(layout)
     status = str(current.get("status") or "") if current is not None else ""
-    if current is not None and status in {"failed", "blocked"}:
+    if current is not None and status in {"failed", "blocked", "paused"}:
         task_id = str(current.get("id") or "current task")
+        detail = (
+            f"controller owns the hold on {task_id} (paused)"
+            if status == "paused"
+            else f"controller owns recovery of {task_id} ({status})"
+        )
         return ControlState(
             leader=CONTROLLER,
-            detail=f"controller owns recovery of {task_id} ({status})",
+            detail=detail,
             handoff=(
                 "chat preserves the user's intent and reports the outcome; "
                 "it does not improvise a separate recovery path"

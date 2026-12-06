@@ -1207,7 +1207,11 @@ class CodingAgent:
         tasks.update_task(
             layout,
             str(task["id"]),
-            status="done" if status == "done" else "failed",
+            status=(
+                "done"
+                if status == "done"
+                else ("paused" if status == "paused" else "failed")
+            ),
             finished_at=_now(),
             result={
                 **previous_result,
@@ -1982,6 +1986,14 @@ class CodingAgent:
                     status = "failed"
                     failure_kind = "agent"
                     summary = "task cancelled by the runtime"
+                    terminal = True
+                    break
+                if (
+                    current is not None
+                    and str(current.get("status") or "") == "paused"
+                ):
+                    status = "paused"
+                    summary = "the task was paused while the attempt ran"
                     terminal = True
                     break
                 estimated_input_tokens += budget.usage(messages, model)
