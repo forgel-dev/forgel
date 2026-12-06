@@ -141,6 +141,27 @@ the release.
   the description presents the new arrangement and no longer presents the one
   it replaced.
 
+#### Admitted additional change: what the client's real-terminal verification proves
+
+- The client's real-terminal end-to-end run starts the installed client on a
+  real terminal in a disposable project that holds finished, in-progress and
+  queued tasks, and reports a step that judges the working-state area as the
+  terminal draws it: at most two rows naming the task in progress, the last
+  completed task with the number completed and the next queued task with the
+  number still queued, and no listing of the finished tasks.
+- In that same open session the in-progress task finishes and the next queued
+  task starts, and the run judges that the same two rows, in the same place,
+  now name the new task in progress, the task that has just finished with the
+  completed count and the following queued task with the number still queued,
+  with no completed-task history block and no line added per change.
+- A session started on a second project that also holds work names only that
+  project's tasks and counts, and a session with no project selected states
+  plainly that none is selected and names no task of any project.
+- The run keeps its earlier failures — a status message printed again, a
+  selection that disappears, a keystroke that arrives late — and fails as well
+  when the working-state area goes missing, stops following the work or prints
+  the completed tasks as a list.
+
 ## [0.3.0] - 2026-12-05
 
 ### Added

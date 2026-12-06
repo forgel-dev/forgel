@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import select
 import subprocess
 import threading
 import time
@@ -735,9 +736,17 @@ class _X11:
             self.display.flush()
             deadline = time.monotonic() + 5.0
             while time.monotonic() < deadline:
+                # The owner's answer is waited for on the connection itself, so
+                # a request that is never answered ends this read instead of
+                # blocking the run on a terminal that will not speak again.
+                if not self.display.pending_events():
+                    ready, _writable, _broken = select.select(
+                        [self.display.fileno()], [], [], 0.05
+                    )
+                    if not ready:
+                        continue
                 event = self.display.next_event()
                 if event.type != X.SelectionNotify:
-                    time.sleep(0.005)
                     continue
                 if not event.property:
                     return ""

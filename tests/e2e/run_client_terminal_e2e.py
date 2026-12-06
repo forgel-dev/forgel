@@ -14,7 +14,10 @@ judgement is made on what the terminal and its selections actually hold. Only
 the answer of the external model service the engine depends on is supplied from
 outside the stack, through the engine's documented file bridge.
 
-The scenario drives, as separately reported steps: typing a message, entering a
+The scenario drives, as separately reported steps: the compact working-state
+area of the selected project on the first screen, the same area following the
+work while that session stays open, the area of a second project the session is
+started on, a session with no project selected, typing a message, entering a
 command, selecting text and copying it, opening the detailed view of the
 agent's own activity and returning from it, reading a change as a diff before
 it is decided, an answer written as markdown and code, a multi-line message, a
@@ -29,13 +32,16 @@ is a failure: nothing is skipped here, and one red step makes the gate red.
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Sequence
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
@@ -48,6 +54,11 @@ from forgel.ledger import Ledger  # noqa: E402
 from forgel.program_manifest import set_entries  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
+from forgel.session import (  # noqa: E402
+    clear_session_project,
+    set_session_project,
+)
+from forgel.tasks import create_task, update_task  # noqa: E402
 from gate_report import add, tail  # noqa: E402
 from terminal_driver import (  # noqa: E402
     ACTION_TARGET_LABEL,
@@ -109,12 +120,78 @@ SEND_TIMEOUT = 90.0
 DETAILS_HOLD = 6.0
 # The longest answer the scenario scrolls back through, in wheel turns.
 SCROLL_LIMIT = 400
+# How long the working-state area may take to show work that has moved. The
+# section follows the work while the session stays open, so a longer wait means
+# it does not.
+MOVEMENT_TIMEOUT = 90.0
+
+# The two disposable projects the session is started on, and the work each of
+# them holds: the tasks it finished in the order it finished them, the task it
+# is working on and the queue behind it. Every task carries its own word, so
+# the screen can be read for exactly the tasks the working-state area of the
+# selected project is expected to name and for none of the others.
+SELECTED_PROJECT = "terminal e2e"
+OTHER_PROJECT = "terminal e2e second"
+SELECTED_WORK: dict[str, Any] = {
+    "finished": ("quill", "vireo", "wren"),
+    "running": "tern",
+    "queued": ("kite", "lark"),
+}
+OTHER_WORK: dict[str, Any] = {
+    "finished": ("plover",),
+    "running": "finch",
+    "queued": ("snipe",),
+}
+
+
+def work_tokens(work: dict[str, Any]) -> list[str]:
+    """Every word a project's task titles carry."""
+
+    return [*work["finished"], work["running"], *work["queued"]]
+
+
+def expected_state(work: dict[str, Any]) -> tuple[set[str], set[str]]:
+    """The tasks and the counts a project's working-state area states."""
+
+    return (
+        {work["finished"][-1], work["running"], work["queued"][0]},
+        {str(len(work["finished"])), str(len(work["queued"]))},
+    )
+
+
+def moved_work(work: dict[str, Any]) -> dict[str, Any]:
+    """The same project once its in-progress task finished and the next started."""
+
+    return {
+        "finished": (*work["finished"], work["running"]),
+        "running": work["queued"][0],
+        "queued": tuple(work["queued"][1:]),
+    }
 
 
 def _text(screen: str) -> str:
     """A screen without its trailing blank rows, for an exact comparison."""
 
     return "\n".join(screen_lines(screen)).rstrip("\n")
+
+
+def says_no_project(row: str) -> bool:
+    """Whether one rendered row plainly states that no project is selected."""
+
+    text = row.casefold()
+    if "project" not in text:
+        return False
+    return any(
+        marker in text
+        for marker in (
+            "no project",
+            "project: none",
+            "project: -",
+            "project: \u2014",
+            "project none",
+            "none selected",
+        )
+    )
 
 
 # --------------------------------------------------------------------------
@@ -178,25 +255,71 @@ def install_client(home: Path, root: Path) -> tuple[Path, str]:
     return launcher, " ".join(version.stdout.split())
 
 
-def prepare(home: Path) -> tuple[Ledger, str, Path]:
+@dataclass(frozen=True)
+class Fixture:
+    """The disposable projects the session is started on, and their work."""
+
+    ledger: Ledger
+    repo: Path
+    selected: str
+    other: str
+    selected_layout: ProjectLayout
+    selected_tasks: dict[str, str]
+
+
+def seed_work(
+    layout: ProjectLayout,
+    prefix: str,
+    work: dict[str, Any],
+) -> dict[str, str]:
+    """Record one project's finished work, its task in progress and its queue.
+
+    The tasks are written through the engine's own task store, in the order the
+    project finished and queued them, so the session reads them the way it
+    reads the work of any project.
+    """
+
+    ids: dict[str, str] = {}
+    finished = tuple(work["finished"])
+    for offset, token in enumerate(work_tokens(work)):
+        moment = "2026-01-01T00:%02d:00+00:00" % offset
+        created = create_task(
+            layout,
+            title=token,
+            requirements=[f"The fixture states the {token} requirement."],
+            acceptance=[f"The fixture states the {token} acceptance."],
+            task_id=f"{prefix}{offset + 1:02d}_{token}-task",
+            repo_id="main",
+        )
+        if token in finished:
+            update_task(
+                layout,
+                created["id"],
+                status="done",
+                started_at=moment,
+                finished_at=moment,
+            )
+        elif token == work["running"]:
+            update_task(
+                layout, created["id"], status="running", started_at=moment
+            )
+        ids[token] = created["id"]
+    return ids
+
+
+def prepare_project(
+    settings: Settings,
+    ledger: Ledger,
+    name: str,
+    prefix: str,
+    work: dict[str, Any],
+) -> tuple[str, ProjectLayout, Path, dict[str, str]]:
     """One disposable project with a repository the client works in."""
 
-    settings = Settings(
-        home=home,
-        registry_path=ROOT / "registry" / "recipes.json",
-        templates_path=ROOT / "src" / "forgel" / "templates",
-        jurisdiction_path=ROOT / "jurisdiction",
-        qa_runtime="local",
-        sandbox="local",
-        peak_policy="always",
-    )
-    ledger = Ledger(settings.db_path)
-    project_id = create_project(
-        settings, ledger, "terminal e2e", BRIEF, mode="brownfield"
-    )
+    project_id = create_project(settings, ledger, name, BRIEF, mode="brownfield")
     project = ledger.get_project(project_id)
     if project is None:
-        raise GateError("the prepared project is missing from the ledger")
+        raise GateError(f"the prepared project {name!r} is missing from the ledger")
     layout = ProjectLayout.detect(project["workspace"])
     set_entries(layout, [MAIN_ENTRY])
     repo = layout.repo_path("main")
@@ -224,10 +347,39 @@ def prepare(home: Path) -> tuple[Ledger, str, Path]:
         subprocess.run(command, cwd=str(repo), check=False, capture_output=True)
     write_text(
         layout.control / "forgel.toml",
-        render_project_config("terminal e2e", model_peak_policy="always"),
+        render_project_config(name, model_peak_policy="always"),
     )
-    ledger.set_session(0, project_id)
-    return ledger, project_id, repo
+    return project_id, layout, repo, seed_work(layout, prefix, work)
+
+
+def prepare(home: Path) -> Fixture:
+    """Two disposable projects: the selected one and one holding its own work."""
+
+    settings = Settings(
+        home=home,
+        registry_path=ROOT / "registry" / "recipes.json",
+        templates_path=ROOT / "src" / "forgel" / "templates",
+        jurisdiction_path=ROOT / "jurisdiction",
+        qa_runtime="local",
+        sandbox="local",
+        peak_policy="always",
+    )
+    ledger = Ledger(settings.db_path)
+    selected, selected_layout, repo, selected_tasks = prepare_project(
+        settings, ledger, SELECTED_PROJECT, "202601010001", SELECTED_WORK
+    )
+    other, _other_layout, _other_repo, _other_tasks = prepare_project(
+        settings, ledger, OTHER_PROJECT, "202601010002", OTHER_WORK
+    )
+    ledger.set_session(0, selected)
+    return Fixture(
+        ledger=ledger,
+        repo=repo,
+        selected=selected,
+        other=other,
+        selected_layout=selected_layout,
+        selected_tasks=selected_tasks,
+    )
 
 
 def environment(home: Path, engine: Path, launcher: Path) -> dict[str, str]:
@@ -286,15 +438,30 @@ class Steps:
         self,
         checks: list[tuple[str, bool, str]],
         terminal: Terminal,
-        repo: Path,
+        fixture: Fixture,
         bridge: Bridge,
+        launcher: Path,
+        values: dict[str, str],
+        display: str,
     ) -> None:
         self.checks = checks
         self.terminal = terminal
-        self.repo = repo
+        self.fixture = fixture
+        self.repo = fixture.repo
         self.bridge = bridge
+        self.launcher = launcher
+        self.values = values
+        self.display = display
+        self.work: Terminal | None = None
         self.screen = ""
         self.prompt_row = 0
+        self.selected_tokens = work_tokens(SELECTED_WORK)
+        self.other_tokens = work_tokens(OTHER_WORK)
+        self.every_token = self.selected_tokens + self.other_tokens
+        self._sessions = 0
+        work_home = Path(values["FORGEL_CODE_HOME"]).parent / "work"
+        work_home.mkdir(parents=True, exist_ok=True)
+        self.work_values = dict(values, FORGEL_CODE_HOME=str(work_home))
 
     # -- helpers --------------------------------------------------------
     def _add(self, name: str, ok: bool, detail: str = "") -> None:
@@ -318,26 +485,147 @@ class Steps:
         rests in between two drawings.
         """
 
-        deadline = time.monotonic() + settle
-        self.screen = self.terminal.screen()
-        while PROMPT not in self.screen and time.monotonic() < deadline:
-            time.sleep(0.05)
-            self.screen = self.terminal.screen()
+        self.screen = self._prompted(self.terminal, settle)
         self._locate_prompt()
         return self.screen
 
-    def _settled(self, timeout: float = 30.0) -> str:
-        """The screen once the session stops changing it without being asked."""
+    def _prompted(self, terminal: Terminal, settle: float = 3.0) -> str:
+        """A session's screen, read until its prompt is drawn."""
+
+        deadline = time.monotonic() + settle
+        screen = terminal.screen()
+        while PROMPT not in screen and time.monotonic() < deadline:
+            time.sleep(0.05)
+            screen = terminal.screen()
+        return screen
+
+    def _still(self, terminal: Terminal, timeout: float = 30.0) -> str:
+        """A session's screen once it stops changing it without being asked."""
 
         deadline = time.monotonic() + timeout
-        last = self._read()
+        last = self._prompted(terminal)
         while time.monotonic() < deadline:
             time.sleep(0.8)
-            now = self._read()
+            now = self._prompted(terminal)
             if _text(now) == _text(last):
                 return now
             last = now
         return last
+
+    def _settled(self, timeout: float = 30.0) -> str:
+        """The screen once the session stops changing it without being asked."""
+
+        self.screen = self._still(self.terminal, timeout)
+        self._locate_prompt()
+        return self.screen
+
+    # -- what the working state of a screen says --------------------------
+    def _area(self, screen: str) -> list[tuple[int, str]]:
+        """The rendered rows of a screen that name a task of a fixture project."""
+
+        return self._rows_naming(screen, self.every_token)
+
+    def _rows_naming(
+        self, screen: str, tokens: Sequence[str]
+    ) -> list[tuple[int, str]]:
+        """The rendered rows that name one of the given tasks."""
+
+        wanted = [token.casefold() for token in tokens]
+        return [
+            (index, row)
+            for index, row in enumerate(screen_lines(screen))
+            if any(token in row.casefold() for token in wanted)
+        ]
+
+    def _named(
+        self, rows: Sequence[tuple[int, str]], tokens: Sequence[str]
+    ) -> set[str]:
+        """Which of the given tasks a group of rows names."""
+
+        text = " ".join(row for _index, row in rows).casefold()
+        return {token for token in tokens if token in text}
+
+    def _counts(self, rows: Sequence[tuple[int, str]]) -> set[str]:
+        """The numbers a group of rendered rows states."""
+
+        return set(re.findall(r"\d+", " ".join(row for _index, row in rows)))
+
+    @staticmethod
+    def _shown(rows: Sequence[tuple[int, str]]) -> str:
+        """Rendered rows, in one line, as the evidence of a judgement."""
+
+        return " | ".join(f"{index}: {row.strip()}" for index, row in rows)
+
+    @staticmethod
+    def _place(rows: Sequence[tuple[int, str]], prompt_row: int) -> list[int]:
+        """Where a group of rows sits on the screen, relative to the input line."""
+
+        return [index - prompt_row for index, _row in rows]
+
+    @staticmethod
+    def _contiguous(rows: Sequence[tuple[int, str]]) -> bool:
+        """Whether a group of rows is drawn as one block."""
+
+        indices = [index for index, _row in rows]
+        return indices == list(range(indices[0], indices[0] + len(indices)))
+
+    # -- more real sessions on the same engine ----------------------------
+    def _select(self, project: str, values: dict[str, str]) -> None:
+        """Select a project the way the owner does, with the client itself."""
+
+        chosen = subprocess.run(
+            [str(self.launcher), "use", project],
+            env=values,
+            capture_output=True,
+            text=True,
+            timeout=180,
+            check=False,
+        )
+        if chosen.returncode != 0:
+            raise GateError(
+                "the installed client did not select a prepared project: "
+                + tail(chosen.stdout + chosen.stderr)
+            )
+
+    def _session(self, values: dict[str, str]) -> Terminal:
+        """Start the delivered client on its own real terminal and display."""
+
+        self._sessions += 1
+        display = ":%d" % (int(self.display.lstrip(":")) + self._sessions)
+        terminal = Terminal(
+            [str(self.launcher)], self.repo, values, display, 100, 30
+        )
+        terminal.wait_for(lambda value: PROMPT in value, timeout=120)
+        return terminal
+
+    def _second_session(self, values: dict[str, str]) -> str:
+        """Another real session, read on its first screen and closed again."""
+
+        terminal = self._session(values)
+        try:
+            return self._still(terminal)
+        finally:
+            terminal.close()
+
+    def _work_session(self) -> Terminal:
+        """The one open session the project's work state is judged on.
+
+        It is a session of the delivered client that the owner started on the
+        selected project, and it stays open from the first screen through the
+        work moving.
+        """
+
+        if self.work is None:
+            self._select(self.fixture.selected, self.work_values)
+            self.work = self._session(self.work_values)
+        return self.work
+
+    def close(self) -> None:
+        """Close the session that was kept open for the project's work state."""
+
+        if self.work is not None:
+            self.work.close()
+            self.work = None
 
     def _input(self) -> str:
         """The rows the prompt and the message being written occupy."""
@@ -431,6 +719,280 @@ class Steps:
             "session: the installed client draws its prompt on the terminal",
             PROMPT in screen,
             "the terminal shows: " + tail(screen, 600),
+        )
+
+    # -- 2. the selected project's work on the first screen --------------
+    def work_state(self) -> None:
+        """The first screen carries the selected project's work in two rows.
+
+        The area is judged as it is drawn — the rows that name the project's
+        tasks and the numbers they state — against the work the engine holds,
+        not against a fixed line of text.
+        """
+
+        terminal = self._work_session()
+        screen = self._still(terminal)
+        self.screen = screen
+        self._locate_prompt()
+        rows = self._area(screen)
+        named = self._named(rows, self.selected_tokens)
+        counts = self._counts(rows)
+        wanted, wanted_counts = expected_state(SELECTED_WORK)
+        above = all(index < self.prompt_row for index, _row in rows)
+        self._add(
+            "work state: the selected project's work is drawn in an area of at "
+            "most two rows",
+            bool(rows) and len(rows) <= 2 and above,
+            "expected the work of %r in no more than two rows above the input "
+            "line; the terminal drew %d row(s) naming a task of a fixture "
+            "project, above the input line: %s: %s"
+            % (
+                SELECTED_PROJECT,
+                len(rows),
+                above,
+                self._shown(rows) or "no such row",
+            ),
+        )
+        self._add(
+            "work state: the area names the task in progress, the last "
+            "completed task and the next queued task with their counts",
+            named == wanted and wanted_counts <= counts,
+            "expected %s, with %s completed and %s still queued; the area names "
+            "%s and states the numbers %s: %s"
+            % (
+                ", ".join(sorted(wanted)),
+                len(SELECTED_WORK["finished"]),
+                len(SELECTED_WORK["queued"]),
+                ", ".join(sorted(named)) or "no task",
+                ", ".join(sorted(counts)) or "no number",
+                self._shown(rows) or "no such row",
+            ),
+        )
+        everywhere = self._named(
+            list(enumerate(screen_lines(screen))), self.selected_tokens
+        )
+        self._add(
+            "work state: the project's completed tasks are not printed as one "
+            "continuous list",
+            len(rows) <= 2 and everywhere <= wanted,
+            "expected no listing of the finished tasks on the first screen; the "
+            "screen names the tasks %s in %d row(s) and names no task outside "
+            "the area: %s"
+            % (
+                ", ".join(sorted(everywhere)) or "no task",
+                len(rows),
+                self._shown(rows) or "no such row",
+            ),
+        )
+        if not rows:
+            return
+        width = terminal.window.get_geometry().width - 3
+        selected = terminal.select(
+            (2, terminal.row_y(rows[0][0])),
+            (width, terminal.row_y(rows[-1][0])),
+        )
+        held = self._named(
+            list(enumerate(_text(selected).splitlines())), self.selected_tokens
+        )
+        terminal.point((width // 2, terminal.row_y(0)))
+        kept = terminal.selection("PRIMARY")
+        owned = terminal.owns("PRIMARY")
+        copied = terminal.copy()
+        self._add(
+            "work state: a selection over the area stays put and copies it",
+            held == wanted
+            and owned
+            and _text(kept) == _text(selected)
+            and _text(copied) == _text(selected),
+            "a real pointer drag over the area selected the tasks %s; after the "
+            "pointer moved over the screen the terminal still owned the "
+            "selection: %s and it still held it unchanged; the copy holds %r"
+            % (
+                ", ".join(sorted(held)) or "no task",
+                owned,
+                tail(copied, 200),
+            ),
+        )
+
+    # -- 3. the same area following the work of the open session ----------
+    def work_movement(self) -> None:
+        """The project's in-progress task finishes and the next queued starts.
+
+        Both changes are recorded in the engine's own task store while the
+        session keeps running; the owner then sends the session a message, and
+        the area is read again on the screen of that same open session.
+        """
+
+        terminal = self._work_session()
+        before = self._still(terminal)
+        self.screen = before
+        self._locate_prompt()
+        before_place = self._place(self._area(before), self.prompt_row)
+        moment = "2026-01-01T00:10:00+00:00"
+        update_task(
+            self.fixture.selected_layout,
+            self.fixture.selected_tasks[SELECTED_WORK["running"]],
+            status="done",
+            finished_at=moment,
+        )
+        update_task(
+            self.fixture.selected_layout,
+            self.fixture.selected_tasks[SELECTED_WORK["queued"][0]],
+            status="running",
+            started_at=moment,
+        )
+        wanted, wanted_counts = expected_state(moved_work(SELECTED_WORK))
+        terminal.type(MESSAGE, delay=0.02)
+        terminal.press("Return")
+        terminal.wait_for(lambda value: ANSWER in value, timeout=SEND_TIMEOUT)
+        screen = terminal.wait_for(
+            lambda value: wanted
+            <= self._named(self._area(value), self.selected_tokens),
+            timeout=MOVEMENT_TIMEOUT,
+        )
+        self.screen = screen
+        self._locate_prompt()
+        rows = self._area(screen)
+        named = self._named(rows, self.selected_tokens)
+        counts = self._counts(rows)
+        place = self._place(rows, self.prompt_row)
+        everywhere = self._named(
+            list(enumerate(screen_lines(screen))), self.selected_tokens
+        )
+        self._add(
+            "work movement: the same area now names the new task in progress, "
+            "the task that has just finished and the next queued task with "
+            "their counts",
+            bool(rows)
+            and len(rows) <= 2
+            and named == wanted
+            and wanted_counts <= counts,
+            "the in-progress task finished and the next queued task started "
+            "while the session stayed open; expected %s, with %s completed and "
+            "%s still queued; the area names %s and states the numbers %s: %s"
+            % (
+                ", ".join(sorted(wanted)),
+                len(moved_work(SELECTED_WORK)["finished"]),
+                len(moved_work(SELECTED_WORK)["queued"]),
+                ", ".join(sorted(named)) or "no task",
+                ", ".join(sorted(counts)) or "no number",
+                self._shown(rows) or "no such row",
+            ),
+        )
+        self._add(
+            "work movement: the area moved in place without a new line per "
+            "change or a reprinted history block",
+            bool(rows)
+            and len(rows) <= 2
+            and self._contiguous(rows)
+            and place == before_place
+            and everywhere <= wanted,
+            "expected the area in the same place, its %d row(s) holding the "
+            "moved work and nothing of the finished history; the rows naming a "
+            "task sat at %s before the work moved and %s after it, and the "
+            "screen names the tasks %s: %s"
+            % (
+                len(before_place),
+                before_place,
+                place,
+                ", ".join(sorted(everywhere)) or "no task",
+                self._shown(rows) or "no such row",
+            ),
+        )
+
+    # -- 4. the work state of the other project ---------------------------
+    def other_project(self) -> None:
+        """A session started on the other project names only its own work."""
+
+        self._select(self.fixture.other, self.work_values)
+        try:
+            screen = self._second_session(self.work_values)
+        finally:
+            self._select(self.fixture.selected, self.work_values)
+        rows = self._area(screen)
+        named = self._named(rows, self.other_tokens)
+        counts = self._counts(rows)
+        wanted, wanted_counts = expected_state(OTHER_WORK)
+        self._add(
+            "work state: a session on another project names that project's "
+            "task in progress, last completed task and next queued task with "
+            "their counts",
+            bool(rows)
+            and len(rows) <= 2
+            and named == wanted
+            and wanted_counts <= counts,
+            "expected %s, with %s completed and %s still queued, for %r; the "
+            "area names %s and states the numbers %s: %s"
+            % (
+                ", ".join(sorted(wanted)),
+                len(OTHER_WORK["finished"]),
+                len(OTHER_WORK["queued"]),
+                OTHER_PROJECT,
+                ", ".join(sorted(named)) or "no task",
+                ", ".join(sorted(counts)) or "no number",
+                self._shown(rows) or "no such row",
+            ),
+        )
+        leaked = self._named(
+            list(enumerate(screen_lines(screen))), self.selected_tokens
+        )
+        self._add(
+            "work state: the session of the other project names no task or "
+            "count of the first project",
+            not leaked and not (expected_state(SELECTED_WORK)[1] & counts),
+            "expected no task and none of the counts %s of %r; the screen of "
+            "%r names %s of the other project and states the numbers %s: %s"
+            % (
+                ", ".join(sorted(expected_state(SELECTED_WORK)[1])),
+                SELECTED_PROJECT,
+                OTHER_PROJECT,
+                ", ".join(sorted(leaked)) or "no task",
+                ", ".join(sorted(counts)) or "no number",
+                self._shown(rows) or "no such row",
+            ),
+        )
+
+    # -- 5. a session with no project selected ----------------------------
+    def no_project(self) -> None:
+        """With no project selected the session says so and names no task."""
+
+        # Neither the engine's own session nor a client home of its own has a
+        # project selected, so no project's work can reach the area.
+        clear_session_project(self.fixture.ledger)
+        unselected = Path(self.values["FORGEL_CODE_HOME"]).parent / "unselected"
+        unselected.mkdir(parents=True, exist_ok=True)
+        try:
+            screen = self._second_session(
+                dict(self.values, FORGEL_CODE_HOME=str(unselected))
+            )
+        finally:
+            set_session_project(
+                self.fixture.ledger, None, self.fixture.selected
+            )
+        rows = self._area(screen)
+        stated = [
+            row for row in screen_lines(screen) if says_no_project(row)
+        ]
+        self._add(
+            "work state: a session with no project selected states plainly "
+            "that none is selected",
+            bool(stated),
+            "expected the session to state that no project is selected; the "
+            "rows it drew: %s"
+            % (
+                " | ".join(
+                    row.strip() for row in screen_lines(screen) if row.strip()
+                )
+                or "no row",
+            ),
+        )
+        self._add(
+            "work state: a session with no project selected names no task of "
+            "any project",
+            not rows,
+            "expected no task on the screen of the session with no project; %d "
+            "row(s) name a task of a fixture project: %s"
+            % (len(rows), self._shown(rows) or "no such row"),
         )
 
     # -- 2. typing ------------------------------------------------------
@@ -1076,7 +1638,8 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
     root = client_root()
     bridge: Bridge | None = None
     terminal: Terminal | None = None
-    ledger: Ledger | None = None
+    fixture: Fixture | None = None
+    steps: Steps | None = None
     try:
         launcher, version = install_client(home, root)
         add(
@@ -1085,7 +1648,7 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
             launcher.exists() and "forgel-code" in version,
             f"launched {launcher}, which reports {tail(version, 200)}",
         )
-        ledger, project_id, repo = prepare(home)
+        fixture = prepare(home)
         bridge = Bridge(home / "bridge")
         bridge.delays = {
             SLOW_MESSAGE: SLOW_SECONDS,
@@ -1095,7 +1658,7 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         engine = engine_wrapper(home)
         values = environment(home, engine, launcher)
         selected = subprocess.run(
-            [str(engine), "use", project_id, "--json"],
+            [str(engine), "use", fixture.selected, "--json"],
             env=values,
             capture_output=True,
             text=True,
@@ -1107,10 +1670,19 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                 "the engine did not select the prepared project: "
                 + tail(selected.stdout + selected.stderr)
             )
-        terminal = Terminal([str(launcher)], repo, values, display_number(), 100, 30)
-        steps = Steps(checks, terminal, repo, bridge)
+        display = display_number()
+        terminal = Terminal(
+            [str(launcher)], fixture.repo, values, display, 100, 30
+        )
+        steps = Steps(
+            checks, terminal, fixture, bridge, launcher, values, display
+        )
         steps.start()
         sequence = [
+            ("work_state", steps.work_state),
+            ("work_movement", steps.work_movement),
+            ("other_project", steps.other_project),
+            ("no_project", steps.no_project),
             ("typing", steps.typing),
             ("command", steps.command),
             ("answer", steps.answer),
@@ -1144,14 +1716,25 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         for name, step in sequence:
             if requested and name not in requested:
                 continue
+            reported = len(checks)
             step()
+            if not [item for item in checks[reported:] if item[2].strip()]:
+                add(
+                    checks,
+                    f"{name}: the step reports the outcome it judged",
+                    False,
+                    "the step finished without judging anything on the screen, "
+                    "so its behaviour was neither observed nor passed",
+                )
     finally:
+        if steps is not None:
+            steps.close()
         if terminal is not None:
             terminal.close()
         if bridge is not None:
             bridge.stop()
-        if ledger is not None:
-            ledger.close()
+        if fixture is not None:
+            fixture.ledger.close()
         shutil.rmtree(home, ignore_errors=True)
 
 

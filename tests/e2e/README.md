@@ -111,8 +111,8 @@ terminal**:
 env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py
 ```
 
-The run happens in an isolated environment of its own: a private home, a
-temporary project with a git fixture, a private X display (`Xvfb`), a real
+The run happens in an isolated environment of its own: a private home, two
+temporary projects with their git fixtures, a private X display (`Xvfb`), a real
 terminal emulator (`xterm`) on it, and a client installed from the `code`
 repository into a virtual environment of the run. The launched client reports
 its own version, and that identity is part of the reported evidence. It talks to
@@ -125,9 +125,16 @@ terminal events, and every judgement is made on what the terminal shows and what
 its selections hold: the screen and each row are read back through the terminal's
 own selection, and a copy is read back from the clipboard the terminal filled.
 The scenario reports, step by step, with the expected outcome and the observed
-one: the client drawing its prompt, a typed character appearing at once, the
-whole message echoed without rewriting the rows above it, a command carried out,
-an answer shown, a state line that is not repeated while the state is unchanged,
+one: the client drawing its prompt, the selected project's work drawn in a
+working-state area of at most two rows that names the task in progress, the last
+completed task with the completed count and the next queued task with the queued
+count and prints no listing of the finished tasks, the same area following the
+work while that session stays open — the in-progress task finishing and the next
+queued task starting, in the same two rows and with no history block — a second
+project's work named only for that project, a session with no project selected
+saying so and naming no task, a typed character appearing at once, the whole
+message echoed without rewriting the rows above it, a command carried out, an
+answer shown, a state line that is not repeated while the state is unchanged,
 the action a turn took shown as its own entry while the turn runs, the detailed
 view opened with the whole target of that entry on the terminal and then left
 for the ordinary view with the conversation and the prompt still there, markdown
@@ -143,6 +150,12 @@ nothing, a resized window that stays readable, an interrupted answer with the
 session still usable, and a continued conversation. A step that cannot be
 exercised is reported as a failure, never skipped, and one red step makes the
 gate red.
+
+The working-state steps start sessions of their own: one in which the owner
+selects a project and leaves it open from the first screen through the work
+moving, one on the second project, and one on a client home in which nothing is
+selected. The `e2e_scenarios` entry in `environment.yaml` names each of them, so
+a task can run only the steps its change affects.
 
 The run needs `Xvfb`, `xterm` and the Python X11 client library; the environment
 contract's image installs the terminal, and the library is declared with the
