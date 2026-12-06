@@ -78,14 +78,14 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "created_at": "2026-12-06T13:33:21+00:00",
-  "started_at": "2026-12-06T15:25:30+00:00",
-  "finished_at": "2026-12-06T16:22:09+00:00",
+  "started_at": "2026-12-06T17:57:57+00:00",
+  "finished_at": "2026-12-06T18:15:26+00:00",
   "result": {
     "resume_count": 1,
     "resumed_at": "2026-12-06T14:53:05+00:00",
-    "summary": "the controlling agent stopped: the model request failed (the controlling model did not return a decision: {\"action\": \"task_review\", \"reason\": \"The reviewer blocked on 'tests were deleted without a justification', but the diff shows no deletion: test_the_scope_table_names_no_command_that_takes_no_project was renamed to test_the_scope_table_names_exactly_the_engine_commands_that_take_one and its assertion); try again later",
+    "summary": "Resume now works inside a session that has a project selected, and the client-side cause is fixed rather than worked around: the scope table in `forgel_code/commands.py` is keyed by the engine's own command names, so `resume`, `pause`, `history`, `projects` and `daemon` never receive a `--project` key the engine refuses as malformed, while every engine command that does declare the key (`say`, `status`, `tasks`, `task`, `plan`, `session`) still gets the selected project. The interactive session's project-scoped intents (`accept`, `rework`, `retry`, `task`) reach the engine as its `task` command and therefore carry the selected key, so after a project is selected the session's operations act on that project. When a resume cannot be honoured the client states the engine's own reason in plain words inside the running session, keeps the session usable and gives the terminal back as it was found. Resume with no project selected is unchanged. The real-terminal verification (`tests/test_release_audit_session.py`) now selects a project through the client's own interactive interface, asks to resume inside that session, and fails on any invalid-request rejection, on foreign tasks shown as resumed state, on a refused resume without a plain reason, and when the terminal is not restored; the delivery engine stand-in gained the project-scoped and refusing-resume behaviours the proof needs, and the client stub/contract documentation and changelog describe the project scoping.\n\nThis retry addressed only the review defect: the test the reviewer reported as removed, `test_the_scope_table_names_no_command_that_takes_no_project` in `tests/test_cli.py`, is present again under its original name. Its body now asserts the same property against the current table: the installation commands (and the client intent names) are absent and the table holds exactly the engine commands that take a project key. No test is deleted or weakened; the additional project-propagation, interactive and real-terminal tests added earlier remain.\n\nVerification: `python3 -m unittest discover -s tests` — 732 tests, OK.",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -174,38 +174,205 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "HEAD:tests/test_stub_contract.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-S",
+          "test_the_scope_table_names_no_command_that_takes_no_project",
+          "--all"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "a99480e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "a522ac5"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "dc5d825",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "dc5d825:tests/test_stub_contract.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "dc5d825:tests/test_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "-A",
+          "45",
+          "test_the_scope_table_names_no_command_that_takes_no_project",
+          "dc5d825",
+          "--",
+          "tests/test_cli.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "dc5d825..HEAD",
+          "--",
+          "tests/test_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "a522ac5",
+          "--",
+          "tests/test_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "a99480e",
+          "--",
+          "tests/test_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli.ProjectPropagationTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "a522ac5",
+          "--",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 732 tests in 519.404s\n\nOK\n",
+    "test_output": "............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 732 tests in 484.956s\n\nOK\n",
     "assumptions": [
-      "The shared project-key table is keyed by the engine's command names, because the option is an engine-side declaration; client intents that the engine serves through `task` are scoped through `task` rather than by their own names.",
-      "A resume that cannot be honoured is reported inside the running interactive session, as already implemented, rather than ending it.",
-      "The player-visible project-key behaviour for accept, rework and retry is unchanged on the wire: they still send the selected project's key, now declared and tested through the engine's `task` command."
+      "Resume in a session with no project selected keeps its previous behaviour, since the reported defect only appears once a project is selected.",
+      "A resume that cannot be honoured is reported inside the running interactive session instead of ending it, so the owner keeps the conversation they tried to resume.",
+      "The exact wording of a resume failure message is not prescribed, so the client shows the engine's own reason with a short next-step hint.",
+      "Restoring the flagged test under its original name with assertions valid for the current scope table satisfies the review, because the test name and the property it checks are unchanged."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 60,
-      "estimated_input_tokens": 2315588,
-      "provider_input_tokens": 2757253,
-      "provider_output_tokens": 24999,
-      "cache_hit_tokens": 2669440,
-      "cache_miss_tokens": 87813,
-      "estimated_tokens": 47962,
+      "model_calls": 74,
+      "estimated_input_tokens": 2751507,
+      "provider_input_tokens": 3269676,
+      "provider_output_tokens": 32936,
+      "cache_hit_tokens": 3144704,
+      "cache_miss_tokens": 124972,
+      "estimated_tokens": 45454,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "a522ac5bbae826ff24161df2d5f39f15e63c4899",
-      "head": "a99480edfdaf15502e85a2b70a5202a94f70e9ea",
-      "commit": "a99480edfdaf15502e85a2b70a5202a94f70e9ea",
+      "base": "a99480edfdaf15502e85a2b70a5202a94f70e9ea",
+      "head": "0c61bea98eae84f519248f2f7cd960f7f80bf934",
+      "commit": "0c61bea98eae84f519248f2f7cd960f7f80bf934",
       "commits": [
         "a522ac5bbae826ff24161df2d5f39f15e63c4899",
-        "a99480edfdaf15502e85a2b70a5202a94f70e9ea"
+        "a99480edfdaf15502e85a2b70a5202a94f70e9ea",
+        "0c61bea98eae84f519248f2f7cd960f7f80bf934"
       ]
     },
     "report": "docs/program/agent/20261206133321_release-audit-after-the-owner-selects-a-.md",
@@ -268,17 +435,29 @@
     "feedback": [
       "Unjustified test removal: line:def test_the_scope_table_names_no_command_that_takes_no_project(self) -> None:"
     ],
-    "rework_count": 1,
+    "rework_count": 0,
     "last_failure": {
       "kind": "review",
-      "message": "The change fixes the reported case in a straightforward way: the client stops attaching the selected project's key to `resume`, `pause`, `history` and `projects`, which the engine contract recorded in the same change declares as installation-level commands that take no project key and refuse one as a usage error, and both stand-in engines now model that refusal, so an invalid-request rejection for resume disappears while resume with no project keeps its old request shape. The screen work of the release is untouched, the delivery stand-in can select a project through the session's own `use` path and answer `tasks` per project, and resume refusal is modelled with a plain reason. However, the change is not internally consistent: the client's project-key table kept `accept`, `rework` and `retry`, and the same change documents and models (in both stand-ins) that only `say`, `status`, `tasks`, `task`, `plan` and `session` take the project key. Those three operations therefore still carry an option the recorded contract says the engine refuses, so the very usage-error refusal this task exists to remove stays reachable for them, and the new documentation statement that the client 'sends a project key only to the commands that take one' is false for them. The spec's own risk list names exactly this failure mode (a narrow fix that leaves other project-scoped operations malformed).",
+      "message": "Tests were deleted without a justification.",
       "retryable": false
     },
-    "failure": {
-      "kind": "external",
-      "message": "the model request failed (the controlling model did not return a decision: {\"action\": \"task_review\", \"reason\": \"The reviewer blocked on 'tests were deleted without a justification', but the diff shows no deletion: test_the_scope_table_names_no_command_that_takes_no_project was renamed to test_the_scope_table_names_exactly_the_engine_commands_that_take_one and its assertion); try again later",
-      "retryable": true
-    }
+    "attempts": 0,
+    "manual_retries": 1,
+    "failure": {}
   },
-  "request": ""
+  "request": "",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-06T17:57:57+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-06T17:57:57+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-06T18:15:26+00:00"
+    }
+  ]
 }
