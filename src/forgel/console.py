@@ -829,109 +829,121 @@ def _drain_work(
     )
     last_note: tuple[str, str] | None = None
     answered = False
-    while True:
-        before = _task_snapshot(layout) if layout is not None else {}
-        before_releases = (
-            _release_snapshot(layout) if layout is not None else {}
-        )
-        try:
-            processed = run_once(settings, ledger, log=output)
-        except Exception as exc:  # noqa: BLE001 - the console must stay up
-            output(_t(lang, "daemon_error", error=exc))
-            return answered
-        if layout is not None:
-            produced_by = "release"
-            explanation = _explain_release_outcome(
-                agent,
-                project,
-                layout,
-                before_releases,
-                lang,
-                user_text,
-                session=session,
+    heartbeat = (
+        _WorkHeartbeat(layout, output, lang)
+        if layout is not None
+        else None
+    )
+    if heartbeat is not None:
+        heartbeat.start()
+    try:
+        while True:
+            before = _task_snapshot(layout) if layout is not None else {}
+            before_releases = (
+                _release_snapshot(layout) if layout is not None else {}
             )
-            if not explanation:
-                produced_by = "task"
-                explanation = _explain_outcomes(
+            try:
+                processed = run_once(settings, ledger, log=output)
+            except Exception as exc:  # noqa: BLE001 - the console must stay up
+                output(_t(lang, "daemon_error", error=exc))
+                return answered
+            if layout is not None:
+                produced_by = "release"
+                explanation = _explain_release_outcome(
                     agent,
                     project,
                     layout,
-                    before,
+                    before_releases,
                     lang,
                     user_text,
                     session=session,
                 )
-            if explanation:
-                # The user sees this text, so it belongs to the conversation;
-                # it is stored as a report from the run that produced it, not
-                # as one of the project agent's own turns.
-                output(explanation)
-                append_history(
-                    layout,
-                    "report",
-                    explanation,
-                    actor,
-                    session=session,
-                    agent=produced_by,
-                )
-                answered = True
-        if processed:
-            continue
-        retry_wait = next_retry_wait(ledger)
-        peak_wait = _peak_wait(settings, ledger)
-        if retry_wait is None and peak_wait is None:
-            return answered
-        if peak_wait is not None and (
-            retry_wait is None or peak_wait[0] <= retry_wait
-        ):
-            wait, moment = peak_wait
-            note = ("peak", moment.isoformat())
-            if note != last_note:
-                output(
-                    _t(
+                if not explanation:
+                    produced_by = "task"
+                    explanation = _explain_outcomes(
+                        agent,
+                        project,
+                        layout,
+                        before,
                         lang,
-                        "peak_waiting",
-                        moment=moment.strftime("%H:%M UTC"),
-                        minutes=f"{wait / 60:.0f}",
+                        user_text,
+                        session=session,
                     )
-                )
-                last_note = note
-        else:
-            wait = retry_wait or 1.0
-            moment = None
-            for item in ledger.list_projects():
-                item_layout = ProjectLayout.detect(
-                    item["workspace"]
-                )
-                task = latest_task(item_layout)
-                if task is not None:
-                    moment = retry_moment(task) or moment
-            note = (
-                "retry",
-                moment.isoformat() if moment else "unknown",
-            )
-            if note != last_note:
-                when = (
-                    moment.strftime("%H:%M UTC") if moment else ""
-                )
-                output(
-                    _t(
-                        lang,
-                        "waiting",
-                        moment=when,
-                        minutes=f"{wait / 60:.0f}",
+                if explanation:
+                    # The user sees this text, so it belongs to the conversation;
+                    # it is stored as a report from the run that produced it, not
+                    # as one of the project agent's own turns.
+                    output(explanation)
+                    append_history(
+                        layout,
+                        "report",
+                        explanation,
+                        actor,
+                        session=session,
+                        agent=produced_by,
                     )
+                    answered = True
+            if processed:
+                continue
+            retry_wait = next_retry_wait(ledger)
+            peak_wait = _peak_wait(settings, ledger)
+            if retry_wait is None and peak_wait is None:
+                return answered
+            if peak_wait is not None and (
+                retry_wait is None or peak_wait[0] <= retry_wait
+            ):
+                wait, moment = peak_wait
+                note = ("peak", moment.isoformat())
+                if note != last_note:
+                    output(
+                        _t(
+                            lang,
+                            "peak_waiting",
+                            moment=moment.strftime("%H:%M UTC"),
+                            minutes=f"{wait / 60:.0f}",
+                        )
+                    )
+                    last_note = note
+            else:
+                wait = retry_wait or 1.0
+                moment = None
+                for item in ledger.list_projects():
+                    item_layout = ProjectLayout.detect(
+                        item["workspace"]
+                    )
+                    task = latest_task(item_layout)
+                    if task is not None:
+                        moment = retry_moment(task) or moment
+                note = (
+                    "retry",
+                    moment.isoformat() if moment else "unknown",
                 )
-                last_note = note
-        try:
-            sleep_fn(min(wait, WAIT_SLICE_SECONDS))
-        except KeyboardInterrupt:
-            output(_t(lang, "stopped"))
-            _report_state(
-                ledger, output, agent, lang, session
-            )
-            return True
+                if note != last_note:
+                    when = (
+                        moment.strftime("%H:%M UTC") if moment else ""
+                    )
+                    output(
+                        _t(
+                            lang,
+                            "waiting",
+                            moment=when,
+                            minutes=f"{wait / 60:.0f}",
+                        )
+                    )
+                    last_note = note
+            try:
+                sleep_fn(min(wait, WAIT_SLICE_SECONDS))
+            except KeyboardInterrupt:
+                output(_t(lang, "stopped"))
+                _report_state(
+                    ledger, output, agent, lang, session
+                )
+                return True
 
+
+    finally:
+        if heartbeat is not None:
+            heartbeat.stop()
 
 def _flush_pending_input() -> None:
     """Drop keys typed while the daemon was working, before the prompt."""
@@ -1070,6 +1082,90 @@ class _Spinner:
             self._thread.join(timeout=1)
         sys.stdout.write("\r\033[K")
         sys.stdout.flush()
+
+
+def _running_work_line(
+    layout: ProjectLayout, lang: str
+) -> str:
+    """One line about the task the runtime is carrying right now."""
+
+    running = [
+        task
+        for task in list_tasks(layout)
+        if str(task.get("status") or "") == "running"
+    ]
+    if not running:
+        return ""
+    task = running[-1]
+    started = str(task.get("started_at") or "")
+    try:
+        moment = datetime.fromisoformat(started)
+    except (TypeError, ValueError):
+        minutes = 0
+    else:
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        minutes = max(
+            0,
+            int(
+                (
+                    datetime.now(timezone.utc) - moment
+                ).total_seconds()
+                // 60
+            ),
+        )
+    return _t(
+        lang,
+        "console_work_progress",
+        task=str(task.get("title") or task.get("id") or ""),
+        status=_status_name(lang, "running"),
+        minutes=minutes,
+    )
+
+
+class _WorkHeartbeat:
+    """Write a periodic line while a task is running, not silence."""
+
+    def __init__(
+        self,
+        layout: ProjectLayout,
+        output: Callable[[str], None],
+        lang: str,
+        interval: float = 30.0,
+    ) -> None:
+        self.layout = layout
+        self.output = output
+        self.lang = lang
+        self.interval = interval
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._last = ""
+
+    def start(self) -> None:
+        if self._thread is not None:
+            return
+        self._thread = threading.Thread(
+            target=self._run, daemon=True
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        thread = self._thread
+        if thread is not None:
+            thread.join(2)
+
+    def _run(self) -> None:
+        while not self._stop.wait(self.interval):
+            try:
+                line = _running_work_line(
+                    self.layout, self.lang
+                )
+            except Exception:  # noqa: BLE001 - a heartbeat never breaks work
+                continue
+            if line and line != self._last:
+                self.output(line)
+                self._last = line
 
 
 def _task_snapshot(layout: ProjectLayout) -> dict[str, str]:

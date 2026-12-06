@@ -25,6 +25,7 @@ from forgel.console import (
     _read_input,
     _release_fallback,
     _report_task_change,
+    _running_work_line,
     _task_observation,
     _task_snapshot,
     run_console,
@@ -283,6 +284,30 @@ class ConsoleTest(unittest.TestCase):
         ) as planning:
             self._run(["Добавь страницу", "/quit"], agent=agent)
         self.assertEqual(planning.call_args.args[3], "Добавить страницу")
+
+    def test_a_running_task_has_a_visible_work_line(self) -> None:
+        project_id = create_project(
+            self.settings, self.ledger, "Running", "A brief."
+        )
+        project = self.ledger.get_project(project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        task = create_task(
+            layout,
+            "Fix the login screen",
+            ["Update the screen"],
+            ["The screen works"],
+            repo_id="main",
+        )
+        update_task(
+            layout,
+            str(task["id"]),
+            status="running",
+            started_at="2026-12-06T10:00:00+00:00",
+        )
+        line = _running_work_line(layout, "en")
+        self.assertIn("Fix the login screen", line)
+        self.assertIn("min", line)
 
     def test_task_observation_contains_the_real_cause(self) -> None:
         project_id = create_project(
