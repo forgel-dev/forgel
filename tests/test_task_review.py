@@ -569,6 +569,46 @@ class TaskReviewTest(unittest.TestCase):
                 log=lambda _m: None,
             )
 
+    def test_a_marked_requirements_document_is_refused_on_every_work_path(
+        self,
+    ) -> None:
+        from forgel import specs
+
+        task = self._task(status="review")
+        document = self.layout.artifact(specs.document_path(task))
+        document.parent.mkdir(parents=True, exist_ok=True)
+        write_text(document, specs.CANCEL_NOTE + "\n# Task\n")
+        self.assertTrue(specs.cancelled(self.layout, task))
+
+        with self.assertRaisesRegex(ValueError, "cancelled"):
+            accept_task(
+                self.settings,
+                self.ledger,
+                self.project,
+                task,
+                actor="tester",
+            )
+        with self.assertRaisesRegex(ValueError, "cancelled"):
+            rerun_review(
+                self.settings,
+                self.ledger,
+                self.project,
+                task["id"],
+                ScriptedModelClient([PASS]),
+                log=lambda _m: None,
+            )
+        process_task_result(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            ScriptedModelClient([PASS]),
+            log=lambda _m: None,
+        )
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "review")
+
     def test_a_failed_task_can_be_rereviewed_repeatedly(self) -> None:
         settings = Settings(
             home=self.home,

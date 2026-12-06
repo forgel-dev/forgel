@@ -55,19 +55,25 @@ commands with their own result while a console session stands open at its
 prompt.
 Where the
 release's wording and the engine's recorded wording differ, they were read as
-the same thing: *waiting* is the engine's `pending`, *accepted* is a task whose
-record carries the accepted decision, and *held back* is the engine's `blocked`.
+the same thing: *waiting* is the engine's `pending`, *in review* is its
+`review`, *accepted* is a task whose record carries the accepted decision,
+*held back* is the engine's `blocked`, and *interrupted* is the engine's
+`cancelled` task whose requirements document is marked at the top.
 *Resume* is the engine's retry of the recorded work: the specification and the
 recorded run are kept, so the next attempt continues from where it stopped;
 *restart* rewrites the requirements first and starts over.
 
 ## Result
 
-- Area 1, task run lifecycle: delivered as announced.
-- Area 2, unattended engine behaviour: one difference found and closed — a
+- Area 1, task run lifecycle: two differences found and closed — a task's
+  record now keeps the states it passed through, in order and with the moment
+  each was entered, and a paused task now keeps its project from advancing
+  past it. The rest is delivered as announced.
+- Area 2, unattended engine behaviour: two differences found and closed — a
   retried task now records its next attempt on the task's own backoff ladder,
-  so each later attempt waits longer and the time is readable. The rest is
-  delivered as announced.
+  so each later attempt waits longer and the time is readable, and the
+  project's state now states the reason work was held back instead of naming
+  the hold alone. The rest is delivered as announced.
 - Area 3, model communication: delivered as announced.
 - Area 4, release advance: two differences found and closed — publication now
   refuses a change set whose audit verdict is missing, unfinished or made for
@@ -113,12 +119,26 @@ recorded run are kept, so the next attempt continues from where it stopped;
 
 | Announced behaviour | Result | Evidence |
 |---|---|---|
-| A task is in exactly one of waiting, running, paused, review, held back, accepted, failed or cancelled at a time; accepted, failed and cancelled are the only final states; a pause is a non-final hold; the states it passed through stay readable. | Confirmed | A task record carries one status value at a time. The record keeps when it was created, started and finished, and its result keeps the current failure, QA, review and acceptance; the durable ledger keeps every stage event of the run. The current state and the recorded history are visible through the task and status views. Exercised by the task state and project state checks. |
-| A project works on one task at a time, its other tasks wait, and a finished or interrupted task does not delay the next waiting task. | Confirmed | The queue is ordered and a project takes one runnable task at a time; cancelled work leaves the working list and a finished task no longer blocks the queue. Exercised by the task ordering, cancellation and queue-draining checks, including the check that a project takes its next queued task until the queue is empty. |
+| A task is in exactly one of waiting, running, paused, review, held back, accepted, failed or cancelled at a time; accepted, failed and cancelled are the only final states; a pause is a non-final hold; the states it passed through stay readable. | Confirmed — difference closed | A task record carries one status value at a time, and it keeps the states it passed through in order with the moment it entered each, so a pause that was lifted is still readable afterwards. The record also keeps when it was created, started and finished, and its result keeps the current failure, QA, review and acceptance; the durable ledger keeps every stage event of the run. The current state and the recorded history are visible through the task and status views. Exercised by the state-history check and the project state checks. |
+| A project works on one task at a time, its other tasks wait, and a finished or interrupted task does not delay the next waiting task. | Confirmed | The queue is ordered and a project takes one runnable task at a time; cancelled work leaves the working list and a finished task no longer blocks the queue, so the next waiting task is the one the queue offers. Exercised by the task ordering, cancellation and queue-draining checks, including the check that a cancelled task leaves the next waiting task free and the check that a project takes its next queued task until the queue is empty. |
 | Completion runs the task's own checks, then an independent review finding the change acceptable, then acceptance; automatic acceptance completes a task with nobody present; a task left to a person stays in review until the decision is recorded; a task failing its checks or review does not complete. | Confirmed | The post-agent pipeline runs the task checks, then the independent review, and only a green review reaches acceptance; automatic acceptance records the decision, while a task parked for a person stays in review until the decision is recorded. A failing check or review fails the task instead of completing it. Exercised by the QA, review, acceptance-order, automatic-acceptance and parked-acceptance checks. |
 | Interrupting a running task stops it, takes it out of the project's working task list, marks it interrupted at the top of its own requirements, makes those requirements refused on every later work path, and keeps the work it already produced for the audit of the change set. | Confirmed | Cancelling stops the task and marks its requirements document at the top; the marked document is refused by every operation and by the daemon even when the status alone does not say cancelled; the record keeps the commit range the task already produced. Exercised by the cancellation, refusal and marked-document checks. |
-| Resume, retry and restart are available from a task's requirements while the task is waiting, running, paused, in review, held back and finished; the engine locks a task against none of them; the resulting state is visible. | Confirmed | Retry requeues a task in any status and keeps its specification and recorded run, so it resumes from the stage that stopped it; restart rewrites the requirements and starts over; both accept a running, paused, review, blocked or finished task and the new state is visible. An interrupted process is resumed from its recorded run state. Exercised by the any-status retry, paused-task and restart checks and the interrupted-run recovery check. |
-| A paused task is never started by the queue and never advances the project past it; only an explicit retry, rework or restart lifts the pause; a release that still contains a paused task is handed to the controlling agent, and stays unaudited until the task is resumed or the release is stopped. | Confirmed | The queue selects only waiting tasks; the project reports the pause and stays idle; a release whose tasks are not accepted with a paused task asks the controller for a decision instead of silently blocking; retry resumes at the recorded stage. Exercised by the paused lifecycle and release-hold checks. |
+| Resume, retry and restart are available from a task's requirements while the task is waiting, running, paused, in review, held back and finished; the engine locks a task against none of them; a retry continues from where the run stopped, a restart rewrites the requirements and starts over, and the resulting state is visible. | Confirmed | Retry requeues a task in any status and keeps its specification and recorded run, so it resumes from the stage that stopped it; restart rewrites the requirements first and starts over; both accept a running, paused, review, blocked or finished task and the new state is visible. An interrupted process is resumed from its recorded run state, and an interrupted task is the one case the engine refuses. Exercised by the any-status retry, paused-task, restart and interrupted-run recovery checks. |
+| A paused task is never started by the queue and never advances the project past it; only an explicit retry, rework or restart lifts the pause; a release that still contains a paused task is handed to the controlling agent, and stays unaudited until the task is resumed or the release is stopped. | Confirmed — difference closed | The queue starts no task of a project that holds a paused task, so the project never advances past it, and the project state reports the pause; only a retry, rework or restart lifts it, and the task then resumes at the recorded stage; a release whose tasks are not accepted with a paused task asks the controller for a decision instead of silently blocking. Exercised by the paused-queue, paused lifecycle and release-hold checks. |
+
+**Closed difference: a task's record did not keep the states it passed
+through.** The record carried one status value, so each new state replaced the
+last one and a reader of the finished task could no longer see where it had
+been — that a task was paused and later resumed, or how often it returned to
+waiting, was visible only while it was happening. The record now keeps the
+states a task passed through in the order it entered them with the moment of
+each entry, so the states stay readable after later ones replace them.
+
+**Closed difference: a pause did not keep its project from advancing past
+it.** The queue started the next waiting task of a project even while another
+of its tasks stood paused, so the project moved on past an explicit hold. The
+queue now starts no task of a project that holds a paused task; only a retry,
+rework or restart lifts the hold, and the project then continues normally.
 
 ## 2. Unattended engine behaviour
 
@@ -128,7 +148,13 @@ recorded run are kept, so the next attempt continues from where it stopped;
 | The engine can be paused and resumed; while paused it starts no new work, and resuming lets new work start again. | Confirmed | Pause is a durable switch shared by the daemon, the client and the other entry points; a paused pass starts no task, and clearing the pause lets the next pass run one. Exercised by the pause/resume check. |
 | When the peak-hour policy holds paid model work, the hold states the policy, the time the cheap window closes and how to override the policy. | Confirmed | The hold reports the model and the peak windows, the moment the window closes and how long that is, and the override; the peak status view states the active policy and the next cheap window. Exercised by the peak-window and deferral checks and the daemon deferral check. |
 | A task that failed is retried on its own schedule with increasing waits, and the time of the next attempt is readable. | Confirmed — difference closed | A failure the controlling agent retries now records the next attempt on the task's own backoff ladder: the ladder is a list of increasing waits, later attempts move one rung further, and the recorded moment is readable in the task record and reported by the project state as the retry time. A manual retry clears the wait. Exercised by the increasing-wait check, the delayed-retry check and the retry settings check. |
-| Work the engine cannot place is not dropped: it is held back awaiting a decision, and the project's state says so. | Confirmed | Work the engine cannot place is stored as blocked with the reason and stays in the blocked set awaiting a decision; the project state reports it as blocked. Exercised by the blocked-state check and the controller's block decisions. |
+| Work the engine cannot place is not dropped: it is held back awaiting a decision, and the project's state says so together with the reason. | Confirmed — difference closed | Work the engine cannot place is stored as blocked with the reason and stays in the blocked set awaiting a decision; the project state reports it as held back and states the reason it was recorded with. Exercised by the blocked-state check and the controller's block decisions. |
+
+**Closed difference: the project state named a hold without its reason.** A
+project whose work was held back reported only that a task was blocked, so a
+reader could not tell a hold from a stall or see why the work waited. The
+project state now states the reason the work was held back with the hold, both
+for the task the project is showing and for a hold that stops the queue.
 
 **Closed difference: the failed-task retry schedule.** The earlier engine
 handed a retried failure back to the queue immediately: it recorded no next

@@ -440,10 +440,142 @@ class TasksTest(unittest.TestCase):
             result={"blocked_by": "owner"},
         )
         self.assertEqual(
-            project_state(self.ledger, self.project), "task blocked"
+            project_state(self.ledger, self.project),
+            "task blocked: owner",
         )
         blocked = tasks.blocked_pending(self.layout)
         self.assertEqual([item["id"] for item in blocked], [task["id"]])
+
+    def test_the_project_state_states_the_reason_work_is_held_back(
+        self,
+    ) -> None:
+        first = tasks.create_task(
+            self.layout, "Held back", ["a"], ["b"],
+            task_id="20260101000000_held",
+        )
+        tasks.update_task(
+            self.layout,
+            first["id"],
+            status="blocked",
+            result={"summary": "blocked: the owner must decide the schema"},
+        )
+        state = project_state(self.ledger, self.project)
+        self.assertEqual(
+            state, "task blocked: the owner must decide the schema"
+        )
+
+        tasks.update_task(self.layout, first["id"], status="done")
+        later = tasks.create_task(
+            self.layout, "Also held", ["a"], ["b"],
+            task_id="20260101000001_also",
+        )
+        tasks.update_task(
+            self.layout,
+            later["id"],
+            status="blocked",
+            result={"summary": "needs the owner: choose a provider"},
+        )
+        self.assertEqual(
+            project_state(self.ledger, self.project),
+            "task blocked: needs the owner: choose a provider",
+        )
+
+    def test_the_states_a_task_passed_through_stay_readable(self) -> None:
+        task = tasks.create_task(
+            self.layout, "Walk through states", ["a"], ["b"],
+            task_id="20260101000000_walk",
+        )
+        tasks.update_task(self.layout, task["id"], status="running")
+        tasks.update_task(self.layout, task["id"], status="failed")
+        tasks.update_task(self.layout, task["id"], status="pending")
+        tasks.update_task(self.layout, task["id"], status="review")
+        tasks.update_task(self.layout, task["id"], status="done")
+
+        stored = tasks.get_task(self.layout, task["id"])
+        assert stored is not None
+        history = tasks.state_history(stored)
+        self.assertEqual(
+            [item["status"] for item in history],
+            ["pending", "running", "failed", "pending", "review", "done"],
+        )
+        self.assertEqual(history[-1]["status"], stored["status"])
+        self.assertEqual(len(history), 6)
+        self.assertTrue(all(item["at"] for item in history))
+
+    def test_a_status_is_one_current_state_and_a_pause_is_a_hold(
+        self,
+    ) -> None:
+        task = tasks.create_task(
+            self.layout, "Held", ["a"], ["b"],
+            task_id="20260101000000_held",
+        )
+        paused = tasks.pause_task(self.layout, task["id"], "waiting")
+        self.assertEqual(paused["status"], "paused")
+        self.assertEqual(tasks.state_history(paused)[-1]["status"], "paused")
+        self.assertEqual(paused["result"]["paused_from"], "pending")
+        lifted = tasks.retry_task(self.layout, task["id"])
+        self.assertEqual(lifted["status"], "pending")
+        self.assertEqual(tasks.state_history(lifted)[-1]["status"], "pending")
+        finished = tasks.update_task(
+            self.layout, task["id"], status="done"
+        )
+        self.assertEqual(finished["status"], "done")
+        self.assertEqual(tasks.state_history(finished)[-1]["status"], "done")
+        with self.assertRaises(ValueError):
+            tasks.update_task(
+                self.layout, task["id"], status="waiting"
+            )
+
+    def test_a_cancelled_task_does_not_hold_the_next_waiting_task(
+        self,
+    ) -> None:
+        first = tasks.create_task(
+            self.layout, "Interrupted", ["a"], ["b"],
+            task_id="20260101000000_first",
+        )
+        second = tasks.create_task(
+            self.layout, "Waiting", ["a"], ["b"],
+            task_id="20260101000001_second",
+        )
+        tasks.update_task(self.layout, first["id"], status="running")
+        tasks.cancel_task(self.layout, first["id"])
+        self.assertEqual(
+            tasks.next_pending_task(self.layout)["id"], second["id"]
+        )
+        self.assertEqual(
+            [item["id"] for item in tasks.listed_tasks(self.layout)],
+            [second["id"]],
+        )
+
+    def test_a_paused_task_holds_its_project_queue(self) -> None:
+        from forgel.release_train import eligible_pending_task
+
+        held = tasks.create_task(
+            self.layout, "Held", ["a"], ["b"],
+            repo_id="main",
+            task_id="20260101000000_held",
+        )
+        waiting = tasks.create_task(
+            self.layout, "Waits behind the pause", ["a"], ["b"],
+            repo_id="main",
+            task_id="20260101000001_waits",
+        )
+        tasks.update_task(self.layout, held["id"], status="running")
+        tasks.pause_task(self.layout, held["id"], "waiting")
+        self.assertIsNone(eligible_pending_task(self.layout))
+        self.assertEqual(
+            project_state(self.ledger, self.project), "task paused"
+        )
+        tasks.retry_task(self.layout, held["id"])
+        eligible = eligible_pending_task(self.layout)
+        assert eligible is not None
+        self.assertEqual(eligible["id"], held["id"])
+        self.assertEqual(
+            tasks.next_pending_task(self.layout)["id"], held["id"]
+        )
+        still_waiting = tasks.get_task(self.layout, waiting["id"])
+        assert still_waiting is not None
+        self.assertEqual(still_waiting["status"], "pending")
 
     def test_pending_tasks_follow_the_plan_order(self) -> None:
         later = tasks.create_task(

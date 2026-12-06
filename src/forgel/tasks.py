@@ -35,6 +35,9 @@ VALID_STATUSES = {
     "failed",
     "cancelled",
 }
+# A task keeps the states it passed through, newest last. The cap only
+# protects the record from unbounded growth; a task does not reach it.
+STATE_HISTORY_LIMIT = 50
 
 
 def _now() -> str:
@@ -92,6 +95,7 @@ def create_task(
     if not spec and not acceptance:
         raise ValueError("a task needs at least one acceptance criterion")
     task_id = task_id.strip() or new_task_id(title)
+    created_at = _now()
     data = {
         "id": task_id,
         "title": title,
@@ -136,7 +140,8 @@ def create_task(
         "language": language.strip().lower(),
         "carry_over": dict(carry_over or {}),
         "status": "pending",
-        "created_at": _now(),
+        "state_history": [{"status": "pending", "at": created_at}],
+        "created_at": created_at,
         "started_at": "",
         "finished_at": "",
         "result": {},
@@ -176,14 +181,42 @@ def get_task(
 def update_task(
     layout: ProjectLayout, task_id: str, **updates: Any
 ) -> dict[str, Any]:
+    """Apply updates to a task record.
+
+    A status change is appended to the task's own state history, so the
+    states the task passed through stay readable after later ones replace
+    them.
+    """
+
     task = get_task(layout, task_id)
     if task is None:
         raise ValueError(f"unknown task {task_id!r}")
     if "status" in updates and updates["status"] not in VALID_STATUSES:
         raise ValueError(f"unknown task status {updates['status']!r}")
+    if (
+        "status" in updates
+        and str(updates["status"]) != str(task.get("status") or "")
+    ):
+        history = [
+            dict(item)
+            for item in (task.get("state_history") or [])
+            if isinstance(item, dict)
+        ]
+        history.append({"status": str(updates["status"]), "at": _now()})
+        updates["state_history"] = history[-STATE_HISTORY_LIMIT:]
     task.update(updates)
     write_json(task_path(layout, task_id), task)
     return task
+
+
+def state_history(task: Mapping[str, Any]) -> list[dict[str, str]]:
+    """The states a task passed through, oldest first."""
+
+    return [
+        {"status": str(item.get("status") or ""), "at": str(item.get("at") or "")}
+        for item in (task.get("state_history") or [])
+        if isinstance(item, dict)
+    ]
 
 
 def recover_running(

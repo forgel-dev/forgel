@@ -38,9 +38,11 @@ the release.
 #### Admitted additional change: what a task run does
 
 - A task you give the engine is queued and run one at a time per project. You
-  can follow it through these states: waiting, running, review, accepted, or
-  failed. A task that is already finished or cancelled does not hold a later
-  task back.
+  can follow it through these states: waiting, running, paused, review, held
+  back, accepted, failed or cancelled — one at a time, with the states it
+  passed through kept in its record. A task that is already finished or
+  cancelled does not hold a later task back; a paused task is the one hold
+  that stays, and its project starts no other task until you lift it.
 - You can interrupt a running task: it stops, leaves the working task list and
   is marked cancelled at the top of its own requirements document, and the
   engine refuses to run that document again on any work path. Any commit the
@@ -55,7 +57,8 @@ the release.
 - A task completes only after its checks and an independent review, and then
   acceptance, which is automatic or yours.
 - About a run you can read what happened: each task keeps a record with its
-  identity, its status, when it started and finished, and its result; the
+  identity, its status, the states it passed through and when it entered them,
+  when it started and finished, and its result; the
   runtime keeps a durable ledger of every stage event; and the agent's working
   transcript of a run is kept with the project artifacts. These records, in
   git, are the state of record rather than any memory of the engine.
@@ -74,7 +77,8 @@ the release.
 - A task that failed is retried on its own schedule with increasing waits, and
   you can see when the next attempt is due.
 - A task the engine cannot place is not silently dropped: it is held as
-  blocked and waits for your decision, and the project's state says so.
+  blocked and waits for your decision, and the project's state says so together
+  with the reason it was held back.
 
 #### Admitted additional change: how the engine talks to the model
 

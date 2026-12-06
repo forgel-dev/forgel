@@ -72,6 +72,25 @@ def has_blocking_reconciliation(workspace: Path) -> bool:
     return "- Status: pending" in text or "- Status: fix_required" in text
 
 
+def _hold_reason(task: dict[str, Any]) -> str:
+    """The reason a task is held back, as it was recorded with the task."""
+
+    data = task.get("result") or {}
+    reason = str(data.get("summary") or "").strip()
+    if reason.lower().startswith("blocked:"):
+        reason = reason[len("blocked:") :].strip()
+    if not reason:
+        reason = str(data.get("blocked_by") or "").strip()
+    return reason
+
+
+def _held_back_state(task: dict[str, Any]) -> str:
+    """The project state for work the engine cannot place, with its reason."""
+
+    reason = _hold_reason(task)
+    return f"task blocked: {reason}" if reason else "task blocked"
+
+
 def project_state(ledger: Ledger, project: dict[str, Any]) -> str:
     """Return a short human-readable state used by status and notifications."""
 
@@ -80,6 +99,13 @@ def project_state(ledger: Ledger, project: dict[str, Any]) -> str:
     if has_blocking_reconciliation(Path(project["workspace"])):
         return "reconciliation pending"
     task = tasks.latest_task(layout)
+    if task is not None and task.get("status") == "blocked":
+        return _held_back_state(task)
+    task_list = tasks.list_tasks(layout)
+    if any(str(item.get("status") or "") == "running" for item in task_list):
+        return "task running"
+    if any(str(item.get("status") or "") == "paused" for item in task_list):
+        return "task paused"
     if task is not None and task.get("status") == "pending":
         moment = tasks.retry_moment(task)
         if moment is not None and moment > datetime.now(timezone.utc):
@@ -87,22 +113,13 @@ def project_state(ledger: Ledger, project: dict[str, Any]) -> str:
     if task is not None and task.get("status") in {
         "pending",
         "running",
-        "paused",
         "review",
-        "blocked",
         "failed",
     }:
         return f"task {task['status']}"
-    if (
-        tasks.next_pending_task(layout) is None
-        and tasks.blocked_pending(layout)
-    ):
-        return "task blocked"
-    if tasks.next_pending_task(layout) is None and any(
-        str(item.get("status") or "") == "paused"
-        for item in tasks.list_tasks(layout)
-    ):
-        return "task paused"
+    blocked = tasks.blocked_pending(layout)
+    if tasks.next_pending_task(layout) is None and blocked:
+        return _held_back_state(blocked[0])
     state = ledger.checkpoint_state(project_id)
     if state is None:
         if task is not None and task.get("status") == "done":

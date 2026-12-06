@@ -67,17 +67,24 @@ in one state at a time:
 
 - *waiting* — queued for its project and not started;
 - *running* — being worked on;
+- *paused* — on an explicit hold: it is not started, its project does not
+  advance past it, and only a retry, a rework or a restart lifts the hold; a
+  pause is not a final state;
 - *review* — its own checks have passed and an independent review is deciding
   whether the change is acceptable;
-- *blocked* — held because the engine cannot place the work, with the project's
-  state saying so;
-- *accepted*, *failed* or *cancelled* — the final states.
+- *blocked* — held because the engine cannot place the work, awaiting a
+  decision, with the project's state saying so together with the reason;
+- *accepted*, *failed* or *cancelled* — the final states a run ends in.
 
-Every state change is readable afterwards from the task's recorded state.
+A task's record names exactly one current state at a time, and the states the
+task passed through before stay readable afterwards from the same record, in
+the order it entered them and with when it entered each.
 
 **No blocking.** A task that has finished — accepted, failed or cancelled —
-does not hold a later task back. The next task in the project's queue
-proceeds.
+does not hold a later task back: the next task in the project's queue proceeds,
+and a cancelled task also leaves the project's working task list. A pause is
+the one hold that does stay: its project starts no other task until the hold is
+lifted.
 
 **Completion.** A task completes only after three things, in this order: its
 own checks pass, an independent review finds the change acceptable, and
@@ -99,17 +106,25 @@ not pass does not complete.
 **Resume, retry and restart.** A task can be resumed, retried or restarted from
 its requirements in any state, including while it is running, while it is in
 review and after it has finished. The engine does not lock a task against these
-operations, and a retry or a restart continues from the task's requirements
-rather than from an improvised path. The person sees the resulting state.
+operations. A retry continues from where the run stopped, so the work already
+produced is not thrown away; a restart rewrites the requirements first and
+starts the task over from the beginning. Either way the resulting state is
+visible, and a pause is lifted by the same operations. An interrupted task is
+the one task this does not reopen: its own requirements were marked and are
+refused on every later work path.
 
 ### Acceptance
 
 Delivery of this area is judged by reading, and is accepted when a reader can
 confirm each of the following from the text above:
 
-- every observable state of a submitted task is named, and accepted, failed and
-  cancelled are its final states;
-- a finished or cancelled task does not delay the next task of its project;
+- every observable state of a submitted task is named, a task's record names
+  one current state at a time, and accepted, failed and cancelled are its final
+  states while a pause is a non-final hold;
+- the states a task passed through stay readable afterwards, in order and with
+  when each was entered;
+- a finished or cancelled task does not delay the next task of its project, and
+  a pause does hold its project;
 - completion requires, in order, the task's own checks, an independent review
   and then acceptance, and acceptance is automatic by default or taken by the
   person;
@@ -117,7 +132,9 @@ confirm each of the following from the text above:
   it cancelled at the top of its own requirements document, makes it refused on
   every later work path, and keeps the work it produced for the release audit;
 - resume, retry and restart are available from the task's requirements in any
-  state, running, in review and finished included.
+  state, running, in review and finished included, a retry continues from where
+  the run stopped, a restart rewrites the requirements and starts over, and the
+  resulting state is visible.
 
 ## 2. Unattended engine behaviour
 
@@ -134,6 +151,14 @@ new work arrives for it.
 **Pausing.** The engine can be paused and resumed. While it is paused it starts
 no new work; a resume lets new work start again.
 
+**A paused task holds its project.** A paused task is never started, and its
+project does not advance past it: the project starts no other task while the
+pause stands, and its state says the project is paused. Only an explicit retry,
+rework or restart lifts the pause, and the task then continues from the stage
+the pause recorded. A release that still holds a paused task is handed to the
+agent that controls the run for a decision instead of waiting silently, and
+stays unaudited until the task is resumed or the release is stopped.
+
 **Held paid work.** When the peak-hour policy holds paid model work, the hold
 carries a stated reason instead of silent idling: it names the policy, the time
 the cheap window closes and how to override the policy. A task that is already
@@ -143,11 +168,11 @@ state is not changed.
 
 **Retries.** A task that failed is retried on its own schedule, and each later
 attempt waits longer than the one before. The time of the next attempt is
-visible.
+visible in the task's own record.
 
 **Held work awaiting a decision.** Work the engine cannot place is not dropped
 silently: it is held as blocked and waits for a decision, and the project's
-state says so.
+state says so together with the reason it was held back.
 
 ### Acceptance
 
@@ -159,12 +184,16 @@ confirm each of the following from the text above:
 - a project with nothing left is not picked up again until new work arrives;
 - the engine continues through a project's queue until it is empty;
 - pausing stops new work from starting and resuming lets it start again;
+- a paused task is never started, its project starts no other task while the
+  pause stands, only a retry, rework or restart lifts it, and a release that
+  still holds it is handed to the controlling agent and stays unaudited until
+  the task is resumed or the release is stopped;
 - held paid work states its reason, the time the window closes and how to
   override the policy;
 - a failed task is retried on a schedule of increasing waits, and the time of
-  the next attempt is visible;
+  the next attempt is readable in the task's own record;
 - work the engine cannot place is held as blocked awaiting a decision, and the
-  project's state says so.
+  project's state says so together with the reason.
 
 ## 3. Model communication
 

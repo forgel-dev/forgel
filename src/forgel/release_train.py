@@ -828,8 +828,16 @@ def blocking_release(
 def eligible_pending_task(
     layout: ProjectLayout, now: Any = None
 ) -> dict[str, Any] | None:
-    """The first pending task whose repository has no earlier open release."""
+    """The first pending task whose repository has no earlier open release.
 
+    A paused task is an explicit hold on its project: the queue starts no
+    task of that project until one of its tasks is retried, reworked or
+    restarted, so the project never advances past the pause.
+    """
+
+    for task in tasks.list_tasks(layout):
+        if str(task.get("status") or "") == "paused":
+            return None
     candidates: list[dict[str, Any]] = []
     for task in tasks.list_tasks(layout):
         if task.get("status") != "pending":
