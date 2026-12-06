@@ -734,6 +734,10 @@ def _record_review(
             str(item) for item in result.blocking if str(item).strip()
         ] or [result.summary or "task review failed"]
     elif result.status == "error":
+        # A reviewer that produced no verdict is a failed stage, not a work
+        # item waiting for the owner. The task goes back to the recovery
+        # path, which retries the stage or asks the controlling agent.
+        status = "failed"
         data["failure"] = {
             "kind": "external",
             "message": result.summary,
@@ -1375,7 +1379,7 @@ def process_task_result(
         task = get_task(layout, str(task["id"])) or task
         if str(task.get("status") or "") == "paused":
             return
-        if review.status == "fail":
+        if review.status in {"fail", "error"}:
             return
         if review.status == "pass":
             _assign_prerelease(

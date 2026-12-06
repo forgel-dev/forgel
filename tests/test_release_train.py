@@ -1613,6 +1613,57 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(stored["status"], "running")
         self.assertEqual(len(client.requests), 1)
 
+    def test_a_review_error_is_not_an_acceptance_wait(self) -> None:
+        release, task = self._release()
+        update_task(
+            self.layout,
+            str(task["id"]),
+            status="review",
+            result={
+                "qa": {"status": "pass"},
+                "review": {
+                    "status": "error",
+                    "summary": "the reviewer produced no verdict",
+                },
+                "acceptance": {
+                    "status": "pending",
+                    "reason": "the reviewer could not produce a verdict",
+                },
+            },
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "operation": "task_review",
+                        "reason": "run the review again",
+                    }
+                )
+            ]
+        )
+        with patch(
+            "forgel.runtime_ops.run_operation",
+            return_value="the review ran again",
+        ) as operation:
+            process_releases(
+                self.settings,
+                self.ledger,
+                self.project,
+                self.layout,
+                client,
+                log=lambda _m: None,
+            )
+        operation.assert_called_once()
+        self.assertEqual(
+            operation.call_args.args[3], "task_review"
+        )
+        self.assertEqual(
+            operation.call_args.args[4]["task_id"], task["id"]
+        )
+        updated = load_release(self.layout, str(release["id"]))
+        assert updated is not None
+        self.assertEqual(updated["status"], "running")
+
     def test_a_paused_task_holds_the_release_until_the_controller_resumes_it(
         self,
     ) -> None:

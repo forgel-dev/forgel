@@ -189,7 +189,9 @@ RELEASE_ACTIONS = {
     "ask_user",
     "task_retry",
     "task_restart",
+    "task_review",
     "respec",
+    "review",
 }
 # Any operation the model may choose is mapped to a stage action. Nothing
 # falls through: a tool that does not exist for the stage is its equivalent,
@@ -219,6 +221,8 @@ def release_action(operation: str) -> str:
     name = str(operation or "").strip().lower()
     if name in {"task_retry", "task_restart"}:
         return name
+    if name == "task_review":
+        return "review"
     if name == "respec":
         return "respec"
     if name in {"release_resume", "release_replan", "release_audit"}:
@@ -892,8 +896,11 @@ STAGE_NOTES: dict[str, str] = {
         "restart it just to clear the pause. If the release must wait for "
         "the owner, block or ask_user and name the paused task. A failed "
         "or blocked task follows its failure record; a task whose files "
-        "are uncommitted needs task_finalize before QA. Do not accept a "
-        "task without a passing review and QA."
+        "are uncommitted needs task_finalize before QA. A task in review "
+        "whose reviewer produced no verdict (review error) is not waiting "
+        "for the owner: task_review runs QA and the review again, and "
+        "task_retry resumes at that stage. Do not accept a task without a "
+        "passing review and QA."
     ),
     "task_progress": (
         "This is a progress checkpoint, not a failure. The task is still "

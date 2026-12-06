@@ -318,6 +318,13 @@ def task_stage(task: Mapping[str, Any]) -> str:
     }:
         return existing
     if status == "review":
+        review = (
+            result.get("review")
+            if isinstance(result.get("review"), dict)
+            else {}
+        )
+        if str(review.get("status") or "") in {"error", "fail"}:
+            return "review"
         return "acceptance"
     if status == "paused":
         previous = str(result.get("paused_from") or "")

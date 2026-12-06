@@ -773,6 +773,15 @@ def plan_release(
     return release
 
 
+def _review_error(task: Mapping[str, Any]) -> bool:
+    """A review that produced no verdict is a failed stage, not a wait."""
+
+    if str(task.get("status") or "") != "review":
+        return False
+    review = (task.get("result") or {}).get("review") or {}
+    return str(review.get("status") or "") == "error"
+
+
 def _accepted(task: Mapping[str, Any]) -> bool:
     result = task.get("result") or {}
     acceptance = result.get("acceptance") or {}
@@ -2488,25 +2497,34 @@ def process_releases(
             save_release(layout, release)
             actions.append(f"blocked:{release_id}")
             continue
-        statuses = {str(task.get("status") or "") for task in active}
-        if (
-            not statuses & {"pending", "running", "review"}
-            and not all(
-                task.get("status") == "done" and _accepted(task)
-                for task in active
+        review_errors = [
+            task for task in active if _review_error(task)
+        ]
+        live = [
+            task
+            for task in active
+            if str(task.get("status") or "") in {"pending", "running"}
+            or (
+                str(task.get("status") or "") == "review"
+                and not _review_error(task)
             )
+        ]
+        if not live and not all(
+            task.get("status") == "done" and _accepted(task)
+            for task in active
         ):
             stopped = [
                 task
                 for task in active
                 if str(task.get("status") or "")
                 in {"failed", "blocked", "paused"}
-            ]
+            ] + review_errors
             inactive = [
                 task
                 for task in items
                 if str(task.get("status") or "")
                 not in {"pending", "running", "review"}
+                or _review_error(task)
             ]
             decision = None
             controller_error = ""
@@ -2662,6 +2680,37 @@ def process_releases(
                     save_release(layout, release)
                     actions.append(f"respec:{task_id}")
                     log(f"[release] {release_id}: {text}; task queued")
+                    continue
+                if action == "review":
+                    from . import runtime_ops
+
+                    task = stopped[0]
+                    task_id = str(task.get("id") or "")
+                    try:
+                        text = runtime_ops.run_operation(
+                            settings,
+                            ledger,
+                            project,
+                            "task_review",
+                            {"task_id": task_id},
+                            client,
+                            log,
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        _record_release_error(
+                            release, "task_review", exc, task_id
+                        )
+                        _hand_back_release(
+                            release, layout, actions, release_id, log
+                        )
+                        continue
+                    release["status"] = "running"
+                    release["detail"] = ""
+                    release["next_at"] = ""
+                    _clear_release_error(release)
+                    save_release(layout, release)
+                    actions.append(f"review:{task_id}")
+                    log(f"[release] {release_id}: {text}")
                     continue
                 if decision.operation in {"task_retry", "task_restart"}:
                     from . import runtime_ops

@@ -641,7 +641,9 @@ class TaskReviewTest(unittest.TestCase):
         self.assertEqual(result.status, "error")
         stored = get_task(self.layout, task["id"])
         assert stored is not None
-        self.assertEqual(stored["status"], "done")
+        # No verdict is a failed stage, not a parked acceptance: the runtime
+        # returns to it and retries the review.
+        self.assertEqual(stored["status"], "failed")
 
     def test_process_requires_acceptance_after_a_green_review(self) -> None:
         task = self._task()

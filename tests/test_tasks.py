@@ -373,6 +373,23 @@ class TasksTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             tasks.pause_task(self.layout, done_task["id"], "wait")
 
+    def test_a_review_error_resumes_at_review_not_acceptance(self) -> None:
+        task = tasks.create_task(
+            self.layout, "Review error", ["A"], ["B"], repo_id="main"
+        )
+        tasks.update_task(
+            self.layout,
+            task["id"],
+            status="review",
+            result={
+                "qa": {"status": "pass"},
+                "review": {"status": "error", "summary": "no verdict"},
+            },
+        )
+        retried = tasks.retry_task(self.layout, task["id"])
+        self.assertEqual(retried["status"], "pending")
+        self.assertEqual(retried["result"]["resume_stage"], "review")
+
     def test_a_paused_task_is_not_runnable_and_is_reported(self) -> None:
         task = tasks.create_task(
             self.layout, "Hold", ["A"], ["B"], repo_id="main"
