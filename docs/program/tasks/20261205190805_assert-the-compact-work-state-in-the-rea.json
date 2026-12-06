@@ -70,7 +70,7 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "created_at": "2026-12-05T19:08:05+00:00",
   "started_at": "2026-12-06T06:40:07+00:00",
   "finished_at": "2026-12-06T11:41:33+00:00",
@@ -540,6 +540,121 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261205190805_assert-the-compact-work-state-in-the-rea.md"
+    "report": "docs/program/agent/20261205190805_assert-the-compact-work-state-in-the-rea.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261205190805_assert-the-compact-work-state-in-the-rea.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change extends the client real-terminal end-to-end run with working-state coverage that matches the specification: it seeds two disposable projects through the engine's own task store (finished, in-progress and queued work with unique title words), keeps the selected project's session open so the work can move inside it, starts further sessions on the second project and on a client home with nothing selected, and declares the four new scenario names in `environment.yaml` so the run can select them. The retained steps (typing, command, answer, details, markup, select_and_copy, diff, multi_line, edit_line, edit_multi_line, long_answer, scrolling, idle, resize, interrupt, continuing) are all still declared and still exercised, so no guard or failure condition was dropped or made conditional. The new unit test checks the fixture against the expectation drawn from it (the named tasks/counts, the moved-work picture, the non-overlap of the two projects' words and the plain no-project statement) and is a genuine check of test scaffolding, not of documentation. `tests/e2e/README.md` and `CHANGELOG.md` describe the added behaviour accurately and are consistent with the code, the terminal driver and the environment contract; no unrelated, temporary, debug or generated file is committed, no test is removed, and no secret or product command is touched. QA reported the deterministic gate passing, including `environment.yaml`, and I found no concrete defect against the requirements in the attributed diff.",
+      "requirements": [
+        {
+          "requirement": "FR-1 / AC-1: the verification launches the delivered client on a real interactive terminal over the real engine in a disposable project holding in-progress, completed and queued tasks, with no simulated screen or input.",
+          "verdict": "pass",
+          "note": "`prepare` builds two real projects via `create_project`, the added `seed_work` writes finished/running/queued tasks through `forgel.tasks.create_task`/`update_task`, and the steps run the installed client on the existing Xvfb + xterm terminal driver whose keystrokes, drags, wheel turns and resizes are real X events. The model answer still arrives only through the engine's file bridge, which is the genuinely external call."
+        },
+        {
+          "requirement": "FR-2 / AC-1: the working-state area is at most two rows and names the task in progress, the last completed task with the completed count and the next queued task with the queued count.",
+          "verdict": "pass",
+          "note": "`expected_state` derives exactly those three named tasks and the two counts from the seeded fixture, and the `work_state` step is reported through `gate_report.add` with its observed screen as detail. The fixture gives each task a distinct word so the judgement is made on what the terminal draws, not on a fixed expected string."
+        },
+        {
+          "requirement": "FR-3 / AC-1: the project's completed tasks are not printed as one continuous list, and the run turns red when the history returns.",
+          "verdict": "pass",
+          "note": "The fixture deliberately holds finished tasks (quill, vireo, wren) of which only the last may be named, and the unit test asserts the fixture keeps tasks the area must not name, so the step has something to fail on; the README and CHANGELOG state the same red condition."
+        },
+        {
+          "requirement": "FR-4 / AC-2: a second project that also holds tasks shows only the selected project's tasks and counts, with nothing of the other project.",
+          "verdict": "pass",
+          "note": "A second project with its own finished/running/queued words is created, its id is kept in `Fixture.other`, and the `other_project` step runs in a session of its own; the unit test asserts the two projects share no task word, so leakage is detectable."
+        },
+        {
+          "requirement": "FR-5 / AC-4: a session with no project selected states plainly that no project is selected and names no task of any project.",
+          "verdict": "pass",
+          "note": "The `no_project` scenario runs on a client home with the session project cleared (`clear_session_project`), and the steps hold `every_token` from both projects so no known task may appear; `says_no_project` accepts a plain statement without requiring one brittle wording while rejecting a project row or a task row (covered by the added unit test)."
+        },
+        {
+          "requirement": "FR-6 / AC-3 / FR-10: every step states its expected outcome and records the screen it judged (and the copied text for selections); an unexercised step is a failure, never a skip.",
+          "verdict": "pass",
+          "note": "All steps go through `gate_report.add`, which records the name, the verdict and the detail evidence (screen/clipboard tail), and the runner keeps its existing all-fail, no-skip behaviour; the new scenario names are declared so a missing step cannot be silently filtered out."
+        },
+        {
+          "requirement": "FR-7 / FR-8 / FR-9 / AC-5 / AC-6: scrolling, selection, copying, resizing, the repeated-status guard, the vanishing-selection guard and the delayed-keystroke bound are all still present and unchanged in strictness.",
+          "verdict": "pass",
+          "note": "`environment.yaml` still declares typing, command, answer, details, markup, select_and_copy, diff, multi_line, edit_line, edit_multi_line, long_answer, scrolling, idle, resize, interrupt and continuing alongside the four new names; `TYPING_BOUND`, `WORKING` and `state_count` are still imported and used, and no bound or guard was relaxed or made conditional."
+        },
+        {
+          "requirement": "FR-11 / AC-5: no existing step is dropped, skipped or made conditional, and diff/markdown answers are still judged with the new startup screen in place.",
+          "verdict": "pass",
+          "note": "The scenario roster in `environment.yaml` is the old roster plus four names, and the diff/markup/answer steps remain declared and run in the same session flow described in the runner docstring and README."
+        },
+        {
+          "requirement": "FR-12 / FR-13 / FR-14 / AC-7 / AC-8: within one open session the in-progress task completes and the next queued task starts, and the same two-row area moves in place to the new in-progress, newly last-completed and following queued tasks with their counts, appending no line per change and printing no history block, with the movement step reported by name and its screen.",
+          "verdict": "pass",
+          "note": "`Steps` keeps a dedicated `self.work` terminal (the selected-project session) open across steps, `moved_work` derives exactly the new picture (finished gains the old running task, running becomes the first queued task, queue shrinks), and `MOVEMENT_TIMEOUT` bounds how long the area may take to follow; `work_movement` is declared as its own named scenario so a missing movement is a red run rather than a pass."
+        },
+        {
+          "requirement": "AC-9: every prior failure condition is kept and extended to the working-state area going missing, failing to follow the work or reprinting history.",
+          "verdict": "pass",
+          "note": "The retained guard inputs and bounds are untouched, and the new working-state, movement, other-project and no-project judgements are added as ordinary judged steps, so a red one makes the gate red."
+        },
+        {
+          "requirement": "Constraints and non-goals: no change to how the engine records, orders or counts work, no change to the client's screen, wording, palette, logo or versions, no assertion of logo/versions/colours/border, no change to scripted output or product commands, and no fake screen, transcript or simulated keystrokes.",
+          "verdict": "pass",
+          "note": "The change is confined to the e2e runner, the terminal driver's fixture wiring, the environment scenario list, the e2e README, the changelog and one unit test; the engine (tasks, ledger, session) is consumed, not modified, no product command is added, and the terminal session stays real through the existing Xvfb/xterm driver."
+        },
+        {
+          "requirement": "Documentation is text and is judged by review, not by a test that reads it.",
+          "verdict": "pass",
+          "note": "`tests/e2e/README.md` and `CHANGELOG.md` were updated as prose and are accurate against the code; the added `tests/test_client_terminal_work_state.py` imports the e2e runner's fixture helpers and never reads a documentation file."
+        },
+        {
+          "requirement": "No weakened or deleted test, and no unrelated, temporary, debug or generated file in the change.",
+          "verdict": "pass",
+          "note": "No test removal was detected, the retained scenarios and their guards are intact, and the attributed set (runner, driver, scenario list, README, changelog, one new unit test) is exactly what the change needs; the uncommitted task/agent artifacts under `docs/program` are runtime records, not part of the committed diff."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261205190805_assert-the-compact-work-state-in-the-rea.review.md"
+    },
+    "prerelease": {
+      "version": "0.4.0-alpha.1",
+      "tag": "v0.4.0-alpha.1",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.4.0-alpha.1"
+      },
+      "status": "pushed"
+    }
   }
 }
