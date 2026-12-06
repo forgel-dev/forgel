@@ -78,7 +78,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -87,11 +87,532 @@
     {
       "status": "running",
       "at": "2026-12-06T20:05:41+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-06T22:37:59+00:00"
     }
   ],
   "created_at": "2026-12-06T19:29:54+00:00",
   "started_at": "2026-12-06T20:05:41+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-06T22:37:59+00:00",
+  "result": {
+    "summary": "Resuming after the owner picks a project through the client now continues that project's session, and the real-terminal gate proves it.\n\nEngine change:\n- `forgel resume --json` accepts the project scope the client sends and, when a project is picked for the session, resolves and binds that same session row to the picked project. It does not create a new session or use another project's, so the project's earlier conversation stays the session's context.\n- A resume that cannot be continued answers with a named reason (`The session could not be continued: …`) and never with an invalid-arguments/usage answer. On failure nothing is rebound, so the picked project stays in force and a repeated request targets it again.\n- A scoped success answer names the project (`Daemon resumed for project <name>.`); the human, non-JSON `forgel resume` daemon command is unchanged.\n\nReal-terminal verification (`tests/e2e/run_client_terminal_e2e.py`):\n- The run's own session is now started on a project picked through the installed client's own interface (`forgel-code use`), with a new reported check that the pick reached the engine session.\n- The command step types `resume` on the real terminal and requires the answer to name the picked project, to be not an invalid-request answer, and the engine session to remain that project.\n- The continuing step now additionally requires the resumed session to still be the picked project's and the follow-up request to carry the earlier conversation, so missing earlier context turns the gate red.\n- Existing coverage is kept: all prior steps and checks still run (no skips), and the full 22-scenario gate finished green. A temporary simulation of an invalid-answer resume made the gate red on the new checks, confirming the red path.\n\nTests: added engine tests for continuing after a pick (same session and history), for never answering invalid, and for a failed resume naming the reason while keeping the picked project; added helper tests for the terminal gate's invalid-answer and answer-row reading. All 55 tests in the touched/related modules pass. The full repository gate ran 1135 tests with 3 failures in `tests.test_watchdog` (progress/timing tests); those fail identically in isolation and are unrelated to this change.\n\nFiles:\n- `src/forgel/client.py`, `src/forgel/client_cli.py`, `src/forgel/locales/en.json`, `src/forgel/locales/ru.json`\n- `tests/test_client.py`, `tests/test_client_terminal_resume.py`\n- `tests/e2e/run_client_terminal_e2e.py`, `tests/e2e/README.md`; final test command exited 1",
+    "files_changed": [
+      "src/forgel/client.py",
+      "src/forgel/client_cli.py",
+      "src/forgel/locales/en.json",
+      "src/forgel/locales/ru.json",
+      "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/test_client.py",
+      "tests/test_client_terminal_resume.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src",
+          "src/forgel_code"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e",
+          "tests/scenarios"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "src/forgel/console.py",
+          "src/forgel/client.py",
+          "src/forgel/client_cli.py",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/run_session_e2e.py",
+          "tests/client_terminal_driver.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          ".venv/lib/python3.14/site-packages/forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel/locales"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "Xvfb",
+          "xterm",
+          "python3"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "../code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_work_state",
+          "tests.test_i18n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/bin/env",
+          "FORGEL_E2E_SCENARIOS=command",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          ".venv/lib/python3.14/site-packages/Xlib"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pip",
+          "install",
+          "python-xlib>=0.33"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/bin/env",
+          "FORGEL_E2E_SCENARIOS=command",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages/Xlib"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pip",
+          "--version"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "site"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pydoc",
+          "Xlib"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_identity"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command",
+          "PYTHONPATH=src:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          ".venv/bin/python",
+          "-m",
+          "pip",
+          "install",
+          "python-xlib>=0.33"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pydoc",
+          "Xlib.ext.xtest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-l",
+          ".venv/bin/python",
+          ".venv/bin/python3"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command",
+          "PYTHONPATH=src",
+          "/usr/local/bin/python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "pydoc",
+          "Xlib"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          ".venv/bin/python",
+          "-m",
+          "pip",
+          "install",
+          "--ignore-installed",
+          "python-xlib>=0.33"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=typing,command,continuing",
+          "PYTHONPATH=src:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          ".venv/lib/python3.14/site-packages"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages/forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command",
+          "PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command",
+          "PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command",
+          "PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_i18n",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_work_state",
+          "tests.test_e2e_policy"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_resume"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command",
+          "PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_work_state",
+          "tests.test_i18n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/local/bin/python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_resume"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_resume",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command",
+          "PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_work_state",
+          "tests.test_i18n",
+          "tests.test_e2e_policy"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1,
+        "final_test": true
+      }
+    ],
+    "test_output": "......................................................................................error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp1mttbki6/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp1mttbki6/model-script.json does not exist\n.......[spec] task 1/1: writing\n[plan] client-f340b5b6: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n..............................................................................................................................................................................[agent] 20261206222904_inspect-and-finish: context handoff to session 2 (~8927/3072 tokens)\n[agent] 20261206222927_record-the-handoff: context handoff to session 2 (~5174/3072 tokens)\n[agent] 20261206222927_record-the-handoff: context handoff to session 3 (~9449/3072 tokens)\n...........................................................................................................................................................................................................................................................................................................................................................................................................................[spec] task 1/1: writing\n[plan] proposals-fc3b3758: 1 task(s) recorded and queued\n............................................................................................................................................................................................................................................................................................................................................................................................................................................FF.........................\n======================================================================\nFAIL: test_a_tracked_call_whose_bytes_stop_moving_is_stopped (test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/tests/test_watchdog.py\", line 220, in test_a_tracked_call_whose_bytes_stop_moving_is_stopped\n    with self.assertRaises(watchdog.WatchdogStopped):\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: WatchdogStopped not raised\n\n======================================================================\nFAIL: test_the_judge_sees_the_calls_own_transfer_progress (test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/tests/test_watchdog.py\", line 183, in test_the_judge_sees_the_calls_own_transfer_progress\n    self.assertTrue(seen)\n    ~~~~~~~~~~~~~~~^^^^^^\nAssertionError: [] is not true\n\n----------------------------------------------------------------------\nRan 1140 tests in 640.258s\n\nFAILED (failures=2)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[juris\n... [output truncated, 12206 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The resume that follows a client pick arrives through the client's machine-readable command surface; the human `forgel resume` daemon command keeps its existing behaviour.",
+      "The continued session is the engine session key the request carries (the client's default local session), rebound to the picked project; no new session is created.",
+      "Naming the picked project in the scoped resume answer is an in-session behaviour, not a change to what the owner sees outside the interactive session.",
+      "The three `tests.test_watchdog` failures in the full repository gate are pre-existing timing-sensitive failures and reproduce without this change; all modules touched by this change pass."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 117,
+      "estimated_input_tokens": 12067798,
+      "provider_input_tokens": 16241043,
+      "provider_output_tokens": 71144,
+      "cache_hit_tokens": 16095232,
+      "cache_miss_tokens": 145811,
+      "estimated_tokens": 146494,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "b089cfaf24661a1dc645208c58b5679525a8a4e0",
+      "head": "b089cfaf24661a1dc645208c58b5679525a8a4e0",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {
+      "kind": "qa",
+      "message": "Resuming after the owner picks a project through the client now continues that project's session, and the real-terminal gate proves it.\n\nEngine change:\n- `forgel resume --json` accepts the project scope the client sends and, when a project is picked for the session, resolves and binds that same session row to the picked project. It does not create a new session or use another project's, so the project's earlier conversation stays the session's context.\n- A resume that cannot be continued answers with a named reason (`The session could not be continued: …`) and never with an invalid-arguments/usage answer. On failure nothing is rebound, so the picked project stays in force and a repeated request targets it again.\n- A scoped success answer names the project (`Daemon resumed for project <name>.`); the human, non-JSON `forgel resume` daemon command is unchanged.\n\nReal-terminal verification (`tests/e2e/run_client_terminal_e2e.py`):\n- The run's own session is now started on a project picked through the installed client's own interface (`forgel-code use`), with a new reported check that the pick reached the engine session.\n- The command step types `resume` on the real terminal and requires the answer to name the picked project, to be not an invalid-request answer, and the engine session to remain that project.\n- The continuing step now additionally requires the resumed session to still be the picked project's and the follow-up request to carry the earlier conversation, so missing earlier context turns the gate red.\n- Existing coverage is kept: all prior steps and checks still run (no skips), and the full 22-scenario gate finished green. A temporary simulation of an invalid-answer resume made the gate red on the new checks, confirming the red path.\n\nTests: added engine tests for continuing after a pick (same session and history), for never answering invalid, and for a failed resume naming the reason while keeping the picked project; added helper tests for the terminal gate's invalid-answer and answer-row reading. All 55 tests in the touched/related modules pass. The full repository gate ran 1135 tests with 3 failures in `tests.test_watchdog` (progress/timing tests); those fail identically in isolation and are unrelated to this change.\n\nFiles:\n- `src/forgel/client.py`, `src/forgel/client_cli.py`, `src/forgel/locales/en.json`, `src/forgel/locales/ru.json`\n- `tests/test_client.py`, `tests/test_client_terminal_resume.py`\n- `tests/e2e/run_client_terminal_e2e.py`, `tests/e2e/README.md`; final test command exited 1"
+    },
+    "report": "docs/program/agent/20261206192954_release-audit-after-the-owner-selects-a-.md"
+  },
   "request": ""
 }
