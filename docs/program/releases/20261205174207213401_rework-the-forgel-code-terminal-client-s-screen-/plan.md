@@ -29,7 +29,7 @@ Rework the Forgel Code terminal client's screen so that it opens with an ASCII l
 - `20261205190805_open-the-session-with-an-ascii-logo-and-` — Open the session with an ASCII logo and both product versions (code, done)
 - `20261205190805_show-a-compact-project-scoped-work-state` — Show a compact project-scoped work state instead of the task history (code, done)
 - `20261206133321_release-audit-after-the-owner-selects-a-` — Release audit: After the owner selects a project, the client's resume command reports 'invalid (code, pending)
-- `20261206133321_release-audit-the-engine-s-task-store-wa` — Release audit: The engine's task-store, watchdog, release-train, task-review, controller and mo (main, pending)
+- `20261206133321_release-audit-the-engine-s-task-store-wa` — Release audit: The engine's task-store, watchdog, release-train, task-review, controller and mo (main, done)
 
 ## Audit
 

@@ -3,7 +3,7 @@
 - Task: `20261206133321_release-audit-after-the-owner-selects-a-`
 - Project: `forgel-1d2bf685`
 - Verdict: **FAIL**
-- Finished: 2026-12-06T16:20:17+00:00
+- Finished: 2026-12-06T18:28:45+00:00
 
 ## Summary
 
@@ -15,10 +15,10 @@ Tests were deleted without a justification.
 
 ## Blocking
 
-- Unjustified test removal: line:def test_the_scope_table_names_no_command_that_takes_no_project(self) -> None:
+- Unjustified test removal: line:def test_the_scope_table_names_exactly_the_engine_commands_that_take_one(
 
 ## Test Removals
 
-- line:def test_the_scope_table_names_no_command_that_takes_no_project(self) -> None:
+- line:def test_the_scope_table_names_exactly_the_engine_commands_that_take_one(
 
 

@@ -5,7 +5,7 @@
 - Runtime: local + environment.yaml
 - Verdict: **PASS**
 - Exit code: 0
-- Finished: 2026-12-06T16:20:17+00:00
+- Finished: 2026-12-06T18:28:45+00:00
 
 ## Checks
 
@@ -19,21 +19,21 @@ $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 ......................................................................................error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmph8wyqgh2/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmph8wyqgh2/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp05ab299r/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp05ab299r/model-script.json does not exist
 .....[spec] task 1/1: writing
-[plan] client-b93ac883: 1 task(s) recorded and queued
+[plan] client-a14ae1ff: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
 ..............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................[spec] task 1/1: writing
-[plan] proposals-1eeccf39: 1 task(s) recorded and queued
-............................................................................................................................................................................................................................................................................................................................................................................................................................................................
+[plan] proposals-7f2f9709: 1 task(s) recorded and queued
+....................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1115 tests in 287.772s
+Ran 1123 tests in 302.072s
 
 OK
-[agent] 20261206160800_inspect-and-finish: context handoff to session 2 (~8924/3072 tokens)
-[agent] 20261206160808_record-the-handoff: context handoff to session 2 (~5171/3072 tokens)
-[agent] 20261206160808_record-the-handoff: context handoff to session 3 (~9446/3072 tokens)
+[agent] 20261206181622_inspect-and-finish: context handoff to session 2 (~8927/3072 tokens)
+[agent] 20261206181629_record-the-handoff: context handoff to session 2 (~5168/3072 tokens)
+[agent] 20261206181629_record-the-handoff: context handoff to session 3 (~9443/3072 tokens)
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -461,12 +461,12 @@ OK
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-dec5302b: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-a63dad28: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/code
 ............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 732 tests in 505.289s
+Ran 732 tests in 495.767s
 
 OK
 
