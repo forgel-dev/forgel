@@ -99,7 +99,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "created_at": "2026-12-05T19:08:05+00:00",
   "started_at": "2026-12-06T11:48:15+00:00",
   "finished_at": "2026-12-06T12:34:07+00:00",
@@ -744,6 +744,21 @@
         "tag": "v0.4.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "acceptance": {
+      "status": "accepted",
+      "actor": "auto",
+      "at": "2026-12-06T12:39:30+00:00",
+      "notes": ""
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
