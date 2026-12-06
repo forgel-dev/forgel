@@ -78,7 +78,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -91,11 +91,15 @@
     {
       "status": "failed",
       "at": "2026-12-06T22:37:59+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-06T22:38:56+00:00"
     }
   ],
   "created_at": "2026-12-06T19:29:54+00:00",
-  "started_at": "2026-12-06T20:05:41+00:00",
-  "finished_at": "2026-12-06T22:37:59+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Resuming after the owner picks a project through the client now continues that project's session, and the real-terminal gate proves it.\n\nEngine change:\n- `forgel resume --json` accepts the project scope the client sends and, when a project is picked for the session, resolves and binds that same session row to the picked project. It does not create a new session or use another project's, so the project's earlier conversation stays the session's context.\n- A resume that cannot be continued answers with a named reason (`The session could not be continued: …`) and never with an invalid-arguments/usage answer. On failure nothing is rebound, so the picked project stays in force and a repeated request targets it again.\n- A scoped success answer names the project (`Daemon resumed for project <name>.`); the human, non-JSON `forgel resume` daemon command is unchanged.\n\nReal-terminal verification (`tests/e2e/run_client_terminal_e2e.py`):\n- The run's own session is now started on a project picked through the installed client's own interface (`forgel-code use`), with a new reported check that the pick reached the engine session.\n- The command step types `resume` on the real terminal and requires the answer to name the picked project, to be not an invalid-request answer, and the engine session to remain that project.\n- The continuing step now additionally requires the resumed session to still be the picked project's and the follow-up request to carry the earlier conversation, so missing earlier context turns the gate red.\n- Existing coverage is kept: all prior steps and checks still run (no skips), and the full 22-scenario gate finished green. A temporary simulation of an invalid-answer resume made the gate red on the new checks, confirming the red path.\n\nTests: added engine tests for continuing after a pick (same session and history), for never answering invalid, and for a failed resume naming the reason while keeping the picked project; added helper tests for the terminal gate's invalid-answer and answer-row reading. All 55 tests in the touched/related modules pass. The full repository gate ran 1135 tests with 3 failures in `tests.test_watchdog` (progress/timing tests); those fail identically in isolation and are unrelated to this change.\n\nFiles:\n- `src/forgel/client.py`, `src/forgel/client_cli.py`, `src/forgel/locales/en.json`, `src/forgel/locales/ru.json`\n- `tests/test_client.py`, `tests/test_client_terminal_resume.py`\n- `tests/e2e/run_client_terminal_e2e.py`, `tests/e2e/README.md`; final test command exited 1",
     "files_changed": [
@@ -608,11 +612,27 @@
       "commit": "",
       "commits": []
     },
-    "failure": {
+    "report": "docs/program/agent/20261206192954_release-audit-after-the-owner-selects-a-.md",
+    "last_failure": {
       "kind": "qa",
       "message": "Resuming after the owner picks a project through the client now continues that project's session, and the real-terminal gate proves it.\n\nEngine change:\n- `forgel resume --json` accepts the project scope the client sends and, when a project is picked for the session, resolves and binds that same session row to the picked project. It does not create a new session or use another project's, so the project's earlier conversation stays the session's context.\n- A resume that cannot be continued answers with a named reason (`The session could not be continued: …`) and never with an invalid-arguments/usage answer. On failure nothing is rebound, so the picked project stays in force and a repeated request targets it again.\n- A scoped success answer names the project (`Daemon resumed for project <name>.`); the human, non-JSON `forgel resume` daemon command is unchanged.\n\nReal-terminal verification (`tests/e2e/run_client_terminal_e2e.py`):\n- The run's own session is now started on a project picked through the installed client's own interface (`forgel-code use`), with a new reported check that the pick reached the engine session.\n- The command step types `resume` on the real terminal and requires the answer to name the picked project, to be not an invalid-request answer, and the engine session to remain that project.\n- The continuing step now additionally requires the resumed session to still be the picked project's and the follow-up request to carry the earlier conversation, so missing earlier context turns the gate red.\n- Existing coverage is kept: all prior steps and checks still run (no skips), and the full 22-scenario gate finished green. A temporary simulation of an invalid-answer resume made the gate red on the new checks, confirming the red path.\n\nTests: added engine tests for continuing after a pick (same session and history), for never answering invalid, and for a failed resume naming the reason while keeping the picked project; added helper tests for the terminal gate's invalid-answer and answer-row reading. All 55 tests in the touched/related modules pass. The full repository gate ran 1135 tests with 3 failures in `tests.test_watchdog` (progress/timing tests); those fail identically in isolation and are unrelated to this change.\n\nFiles:\n- `src/forgel/client.py`, `src/forgel/client_cli.py`, `src/forgel/locales/en.json`, `src/forgel/locales/ru.json`\n- `tests/test_client.py`, `tests/test_client_terminal_resume.py`\n- `tests/e2e/run_client_terminal_e2e.py`, `tests/e2e/README.md`; final test command exited 1"
     },
-    "report": "docs/program/agent/20261206192954_release-audit-after-the-owner-selects-a-.md"
+    "finalized": {
+      "commit": "ae033e7f6277475805d86fdf710456ede11431bf",
+      "committed": [
+        "src/forgel/client.py",
+        "src/forgel/client_cli.py",
+        "src/forgel/locales/en.json",
+        "src/forgel/locales/ru.json",
+        "tests/e2e/README.md",
+        "tests/e2e/run_client_terminal_e2e.py",
+        "tests/test_client.py",
+        "tests/test_client_terminal_resume.py"
+      ],
+      "reverted": [],
+      "ignored": []
+    },
+    "resume_stage": "qa"
   },
   "request": ""
 }
