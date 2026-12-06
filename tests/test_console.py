@@ -28,6 +28,7 @@ from forgel.console import (
     _running_work_line,
     _task_observation,
     _task_snapshot,
+    _WorkHeartbeat,
     run_console,
 )
 from forgel.layout import ProjectLayout
@@ -308,6 +309,60 @@ class ConsoleTest(unittest.TestCase):
         line = _running_work_line(layout, "en")
         self.assertIn("Fix the login screen", line)
         self.assertIn("min", line)
+
+    def test_the_work_line_is_one_line_of_its_own_and_cleared(self) -> None:
+        project_id = create_project(
+            self.settings, self.ledger, "Running", "A brief."
+        )
+        project = self.ledger.get_project(project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        task = create_task(
+            layout,
+            "Fix the login screen",
+            ["Update the screen"],
+            ["The screen works"],
+            repo_id="main",
+        )
+        update_task(
+            layout,
+            str(task["id"]),
+            status="running",
+            started_at="2026-12-06T10:00:00+00:00",
+        )
+        drawn: list[str] = []
+        heartbeat = _WorkHeartbeat(
+            layout, "en", write=drawn.append, terminal=True
+        )
+        heartbeat._frame()
+        self.assertTrue(drawn)
+        self.assertIn("Fix the login screen", drawn[0])
+        # The activity is drawn in place on one line of its own: it never
+        # becomes a line of the dialog.
+        self.assertTrue(drawn[0].startswith("\r"))
+        self.assertEqual(drawn[0].count("\n"), 0)
+
+        # An unchanged line is not written again, so nothing is repeated.
+        heartbeat._frame()
+        self.assertEqual(len(drawn), 1)
+
+        # A changed line replaces the same line instead of adding one.
+        with patch(
+            "forgel.console._running_work_line",
+            return_value="another task — running, 1 min.",
+        ):
+            heartbeat._frame()
+        self.assertEqual(len(drawn), 2)
+        self.assertTrue(drawn[1].startswith("\r"))
+        self.assertEqual(drawn[1].count("\n"), 0)
+
+        # The line is cleared when the work is over.
+        heartbeat.stop()
+        self.assertEqual(drawn[-1], "\r\033[K")
+        self.assertFalse(
+            [line for line in drawn if "\n" in line],
+            "the activity never starts a dialog line",
+        )
 
     def test_task_observation_contains_the_real_cause(self) -> None:
         project_id = create_project(

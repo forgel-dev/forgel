@@ -597,6 +597,156 @@ class AnnouncedModelBehaviourTest(unittest.TestCase):
         self.assertEqual(counter.cache_hit_tokens, 20)
         self.assertEqual(counter.cache_miss_tokens, 10)
 
+    def test_an_unusable_answer_from_the_local_driver_is_asked_again(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "model-bridge"
+            client = BridgeModelClient(
+                directory, timeout=5, poll_interval=0.01
+            )
+
+            stop = threading.Event()
+
+            def driver() -> None:
+                answered: set[str] = set()
+                while not stop.is_set():
+                    for path in sorted(
+                        directory.glob("*.request.json")
+                    ):
+                        request_id = path.name[: -len(".request.json")]
+                        if request_id in answered:
+                            continue
+                        answered.add(request_id)
+                        text_path = (
+                            directory / f"{request_id}.response.txt"
+                        )
+                        attempt = len(answered)
+                        if attempt == 1:
+                            # An empty answer, then an answer that cannot be
+                            # read, then the usable one.
+                            (
+                                directory / f"{request_id}.response.json"
+                            ).write_text(
+                                json.dumps({"content": ""}),
+                                encoding="utf-8",
+                            )
+                        elif attempt == 2:
+                            (
+                                directory / f"{request_id}.response.json"
+                            ).write_text("not json", encoding="utf-8")
+                        else:
+                            text_path.write_text(
+                                "served outside", encoding="utf-8"
+                            )
+                    time.sleep(0.01)
+
+            worker = threading.Thread(target=driver, daemon=True)
+            worker.start()
+            try:
+                answer = client.complete([ModelMessage("user", "hello")])
+            finally:
+                stop.set()
+                worker.join(2)
+
+            self.assertEqual(answer, "served outside")
+            requests = sorted(directory.glob("*.request.json"))
+            self.assertEqual(len(requests), 3, "the answer was asked again")
+
+    def test_an_empty_streamed_answer_is_asked_again(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "model-bridge"
+            client = BridgeModelClient(
+                directory, timeout=5, poll_interval=0.01
+            )
+
+            stop = threading.Event()
+
+            def driver() -> None:
+                answered: set[str] = set()
+                while not stop.is_set():
+                    for path in sorted(
+                        directory.glob("*.request.json")
+                    ):
+                        request_id = path.name[: -len(".request.json")]
+                        if request_id in answered:
+                            continue
+                        answered.add(request_id)
+                        response = (
+                            directory / f"{request_id}.response.json"
+                        )
+                        if len(answered) == 1:
+                            response.write_text(
+                                json.dumps({"content": ""}),
+                                encoding="utf-8",
+                            )
+                        else:
+                            response.write_text(
+                                json.dumps({"content": "an answer"}),
+                                encoding="utf-8",
+                            )
+                    time.sleep(0.01)
+
+            worker = threading.Thread(target=driver, daemon=True)
+            worker.start()
+            try:
+                pieces = list(
+                    client.stream([ModelMessage("user", "hello")])
+                )
+            finally:
+                stop.set()
+                worker.join(2)
+
+            self.assertEqual("".join(pieces), "an answer")
+            self.assertEqual(
+                len(sorted(directory.glob("*.request.json"))),
+                2,
+                "an empty streamed answer was asked again",
+            )
+
+    def test_a_driver_that_never_answers_usably_gives_up(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "model-bridge"
+            client = BridgeModelClient(
+                directory, timeout=5, poll_interval=0.01
+            )
+
+            stop = threading.Event()
+
+            def driver() -> None:
+                answered: set[str] = set()
+                while not stop.is_set():
+                    for path in sorted(
+                        directory.glob("*.request.json")
+                    ):
+                        request_id = path.name[: -len(".request.json")]
+                        if request_id in answered:
+                            continue
+                        answered.add(request_id)
+                        (
+                            directory / f"{request_id}.error.json"
+                        ).write_text(
+                            json.dumps({"error": "the provider refused"}),
+                            encoding="utf-8",
+                        )
+                    time.sleep(0.01)
+
+            worker = threading.Thread(target=driver, daemon=True)
+            worker.start()
+            try:
+                with self.assertRaises(ModelError) as raised:
+                    client.complete([ModelMessage("user", "hello")])
+            finally:
+                stop.set()
+                worker.join(2)
+
+            self.assertIn("the provider refused", str(raised.exception))
+            self.assertEqual(
+                len(sorted(directory.glob("*.request.json"))),
+                3,
+                "the engine asked again before it gave up",
+            )
+
     def test_a_local_run_is_served_by_a_driver_outside_the_engine(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "model-bridge"

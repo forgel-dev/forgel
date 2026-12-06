@@ -68,13 +68,21 @@ recorded run are kept, so the next attempt continues from where it stopped;
 - Area 1, task run lifecycle: two differences found and closed — a task's
   record now keeps the states it passed through, in order and with the moment
   each was entered, and a paused task now keeps its project from advancing
-  past it. The rest is delivered as announced.
+  past it. One interruption record was corrected: a reviewer that produced no
+  verdict is recorded as an interruption of the run that can be asked for
+  again, not as an external defect of the change. The rest is delivered as
+  announced.
 - Area 2, unattended engine behaviour: two differences found and closed — a
   retried task now records its next attempt on the task's own backoff ladder,
   so each later attempt waits longer and the time is readable, and the
   project's state now states the reason work was held back instead of naming
   the hold alone. The rest is delivered as announced.
-- Area 3, model communication: delivered as announced.
+- Area 3, model communication: three differences found and closed — an
+  unreadable or empty answer served by a driver outside the engine is now asked
+  for again before the engine gives up, as it already was for a paid endpoint;
+  an empty streamed answer is asked for again instead of failing at once; and
+  the judgement of a call that stops transferring data is stated with its
+  acceptance. The rest is delivered as announced.
 - Area 4, release advance: two differences found and closed — publication now
   refuses a change set whose audit verdict is missing, unfinished or made for
   another change set, and a version that is already published is refused for a
@@ -103,10 +111,12 @@ recorded run are kept, so the next attempt continues from where it stopped;
   lines and a pasted block of more than seven thousand characters included; the
   work was reported line by line in the order it happened; and each of the four
   kinds of failure ended its request with the cause and the next step while the
-  session stayed open and answered the next message. Two differences were found
-  and closed here: the console trimmed the entered text before the engine saw
-  it, and an answer the engine could not obtain left the console without a next
-  step. The console's own checks exercise each of these.
+  session stayed open and answered the next message. Three differences were
+  found and closed here: the console trimmed the entered text before the engine
+  saw it, an answer the engine could not obtain left the console without a next
+  step, and the activity while the work ran was written as dialog lines that
+  stayed on the screen instead of one line of its own cleared when the work was
+  over. The console's own checks exercise each of these.
 - Script surface beside an open session: delivered as announced — with a
   session held in the middle of an answer, the documented non-interactive
   commands returned the same outcome and the same reported content for their
@@ -121,7 +131,7 @@ recorded run are kept, so the next attempt continues from where it stopped;
 |---|---|---|
 | A task is in exactly one of waiting, running, paused, review, held back, accepted, failed or cancelled at a time; accepted, failed and cancelled are the only final states; a pause is a non-final hold; the states it passed through stay readable. | Confirmed — difference closed | A task record carries one status value at a time, and it keeps the states it passed through in order with the moment it entered each, so a pause that was lifted is still readable afterwards. The record also keeps when it was created, started and finished, and its result keeps the current failure, QA, review and acceptance; the durable ledger keeps every stage event of the run. The current state and the recorded history are visible through the task and status views. Exercised by the state-history check and the project state checks. |
 | A project works on one task at a time, its other tasks wait, and a finished or interrupted task does not delay the next waiting task. | Confirmed | The queue is ordered and a project takes one runnable task at a time; cancelled work leaves the working list and a finished task no longer blocks the queue, so the next waiting task is the one the queue offers. Exercised by the task ordering, cancellation and queue-draining checks, including the check that a cancelled task leaves the next waiting task free and the check that a project takes its next queued task until the queue is empty. |
-| Completion runs the task's own checks, then an independent review finding the change acceptable, then acceptance; automatic acceptance completes a task with nobody present; a task left to a person stays in review until the decision is recorded; a task failing its checks or review does not complete. | Confirmed | The post-agent pipeline runs the task checks, then the independent review, and only a green review reaches acceptance; automatic acceptance records the decision, while a task parked for a person stays in review until the decision is recorded. A failing check or review fails the task instead of completing it. Exercised by the QA, review, acceptance-order, automatic-acceptance and parked-acceptance checks. |
+| Completion runs the task's own checks, then an independent review finding the change acceptable, then acceptance; automatic acceptance completes a task with nobody present; a task left to a person stays in review until the decision is recorded; a task failing its checks or review does not complete. | Confirmed — one interruption record corrected | The post-agent pipeline runs the task checks, then the independent review, and only a green review reaches acceptance; automatic acceptance records the decision, while a task parked for a person stays in review until the decision is recorded. A failing check or review fails the task instead of completing it. A reviewer that produced no verdict is recorded as an interruption of the run that is asked again and handed to the controlling agent, never as a defect of the change. Exercised by the QA, review, acceptance-order, automatic-acceptance, parked-acceptance and reviewer-interruption checks. |
 | Interrupting a running task stops it, takes it out of the project's working task list, marks it interrupted at the top of its own requirements, makes those requirements refused on every later work path, and keeps the work it already produced for the audit of the change set. | Confirmed | Cancelling stops the task and marks its requirements document at the top; the marked document is refused by every operation and by the daemon even when the status alone does not say cancelled; the record keeps the commit range the task already produced. Exercised by the cancellation, refusal and marked-document checks. |
 | Resume, retry and restart are available from a task's requirements while the task is waiting, running, paused, in review, held back and finished; the engine locks a task against none of them; a retry continues from where the run stopped, a restart rewrites the requirements and starts over, and the resulting state is visible. | Confirmed | Retry requeues a task in any status and keeps its specification and recorded run, so it resumes from the stage that stopped it; restart rewrites the requirements first and starts over; both accept a running, paused, review, blocked or finished task and the new state is visible. An interrupted process is resumed from its recorded run state, and an interrupted task is the one case the engine refuses. Exercised by the any-status retry, paused-task, restart and interrupted-run recovery checks. |
 | A paused task is never started by the queue and never advances the project past it; only an explicit retry, rework or restart lifts the pause; a release that still contains a paused task is handed to the controlling agent, and stays unaudited until the task is resumed or the release is stopped. | Confirmed — difference closed | The queue starts no task of a project that holds a paused task, so the project never advances past it, and the project state reports the pause; only a retry, rework or restart lifts it, and the task then resumes at the recorded stage; a release whose tasks are not accepted with a paused task asks the controller for a decision instead of silently blocking. Exercised by the paused-queue, paused lifecycle and release-hold checks. |
@@ -139,6 +149,20 @@ it.** The queue started the next waiting task of a project even while another
 of its tasks stood paused, so the project moved on past an explicit hold. The
 queue now starts no task of a project that holds a paused task; only a retry,
 rework or restart lifts the hold, and the project then continues normally.
+
+**Closed difference: a reviewer that produced no verdict was recorded as an
+external defect.** The review stage wrote such a stop as an external failure
+that could not be asked for again, so a reviewer that simply answered nothing
+readable stood against the change instead of against the run. It is now
+recorded as an infrastructure interruption, the review can be asked for again,
+and the controlling agent decides from a record that says where the run
+stopped.
+
+**Closed difference: a release-stage review was turned into a rework.** The
+controlling agent's re-review reached the release as a rework when it was
+chosen under the action's short name, so the change set went back to work
+instead of being reviewed again. Both spellings of the re-review now reach the
+review stage.
 
 ## 2. Unattended engine behaviour
 
@@ -171,8 +195,35 @@ recorded wait.
 |---|---|---|
 | The engine asks for one answer, sends the role and the conversation it wants answered, accepts a single text reply and works from it without the model calling tools. | Confirmed | A request carries the role and the conversation as ordered role-tagged messages and accepts one reply; the reply is consumed as text. Native tool calls are optional and are used only when a stage asks for them; no stage requires the model to call a tool. Exercised by the text-answer check and the existing model-request checks. |
 | A deployment chooses where the model is reached and with which credentials, and a run served by a driver outside the engine completes while spending no paid model budget. | Confirmed | The endpoint, credentials and model name come from the deployment's configuration and secret store. A local run can use the file bridge instead: the engine writes the request and waits for the answer supplied outside it, without a provider credential or a paid call. Exercised by the external-driver check. |
-| Each of no connection, a refused or failed response, an unreadable response and an empty answer is asked for again before the engine gives up; giving up ends the run as an infrastructure interruption handed to the controlling agent, with no fault recorded against the task's change and the recorded state still saying where the run stopped. | Confirmed | A dropped or refused connection, a retryable failed response, an unreadable body and an empty answer are each asked for again; when the attempts are exhausted the run stops with a model failure. The run records that failure as infrastructure, keeps the recorded state and transcript up to the stop, and the failure is handed to the controlling agent rather than recorded as a code fault. Exercised by the retry checks, the empty-answer and unreadable-answer checks, and the infrastructure-failure check. |
+| Each of no connection, a refused or failed response, an unreadable response and an empty answer is asked for again before the engine gives up, whatever serves the answer; giving up ends the run as an infrastructure interruption handed to the controlling agent, with no fault recorded against the task's change and the recorded state still saying where the run stopped. | Confirmed — difference closed | A dropped or refused connection, a retryable failed response, an unreadable body and an empty answer are each asked for again: on a paid endpoint, on its streamed answer, and on an answer served by a driver outside the engine through the file bridge. When the attempts are exhausted the run stops with a model failure. The run records that failure as infrastructure, keeps the recorded state and transcript up to the stop, and the failure is handed to the controlling agent rather than recorded as a code fault. Exercised by the retry checks, the empty-answer and unreadable-answer checks, the infrastructure-failure check, the external-driver retry check, the empty-streamed-answer check and the driver-gives-up check. |
+| A call that stops making progress is judged from the engine's own record of the call: the call's transfer counters beside the state of the processes that carry it; a connection that waits without moving bytes is not progress; a call whose transfers stop growing is frozen and stopped; and the judge's own request is not evidence about the call it judges. | Confirmed — difference closed | A watched call carries its own transfer counters, how long since either changed and whether the transport reports them, in the record the judge is given, next to the process tree with each process's transfer counters and open connection count. A wait on a connection counts as progress only while bytes move, bytes the platform reports without an owning process are credited to no process, and the caller receives a normal failure when the judge stops the call. Exercised by the transfer-progress check, the network-attribution checks, the frozen-call evidence check and the hung-call check. |
 | The record of a run carries the number of model calls made and the tokens the provider reported, including the share served from its cache. | Confirmed | The run record keeps the number of model calls, the reported input and output tokens, and the cache hit and miss tokens; the same figures are written to the durable run event and the run report. Exercised by the run-record cost check and the run event cost check. |
+
+**Closed difference: an unusable answer from a driver outside the engine was
+not asked again.** The file bridge raised its failure as soon as the driver's
+answer was empty, could not be read, or reported an error, so a locally served
+run gave up on the first unusable answer while a paid endpoint asked again. An
+answer that cannot be used is now asked for again before the engine gives up,
+whatever serves it, and the error the run finally records still names the
+driver's cause.
+
+**Closed difference: an empty streamed answer failed at once.** A streamed
+answer that produced nothing raised its failure without asking again, so the
+session's answer could end on a single empty response. It is now asked for
+again the same way a completed call is, and only the last attempt fails.
+
+**Closed difference: bytes of a socket with no owner were credited to another
+process.** On a platform that reports connection bytes per process, a
+connection line without an owner inherited the previous connection's process,
+so an idle process looked like it was moving data and a frozen call could be
+judged alive. Such bytes are now credited to no process.
+
+**Closed difference: the judgement of a call that stops transferring data was
+not stated.** The engine judged a call from process state and CPU alone on the
+platforms that expose no per-process bytes, so a call waiting on a silent
+connection looked alive. The call's own transfer counters are now part of the
+record the judge reads, and the behaviour is stated in the specification with
+its acceptance.
 
 ## 4. Release advance
 
@@ -349,6 +400,13 @@ prompt without saying what to do — the session stayed open, but the person was
 left with a failure and no next step. The console now ends that request with the
 cause and the next step and answers the next message as its own request.
 
+**Closed difference: the activity of a running task was written into the
+dialog.** While the console waited for work, it appended a new line about the
+running task each time the state changed and never removed it, so the dialog
+filled with repeated status lines and the input line could follow one of them on
+the same line. The activity now occupies one line of its own, redrawn where it
+stands, and is cleared before the next dialog line and when the work is over.
+
 ## 7. The script surface beside an open session
 
 | Announced behaviour | Result | Evidence |
@@ -366,10 +424,14 @@ own console session has its own named observations, the script surface beside an
 open session has its own rows, and the differences found were closed in favour
 of the announcement. Nothing announced was removed or weakened.
 
-The engine's console session behaviour that changed in this release range is
-part of this audit rather than outside it: it is stated in the specification as
-the console session's own required behaviour, verified by the checks named K1 to
-K4 above, and judged against those requirements here. No behaviour of the change
-set that alters how a release advances or how a console session behaves is left
-without a requirement and a verdict; had one been found, it would stand here as
-a blocking finding.
+The engine behaviour that changed in this release range is part of this audit
+rather than outside it, and each part of it is stated in the specification with
+its acceptance, exercised by the project's own verification, and judged against
+those requirements here: the task record and its queue, the unattended run of a
+project's queue, the advance of a release, completion and control handoff, model
+communication and the judgement of a call that stops transferring data, and the
+engine's own console session with the words it shows. No behaviour of the change
+set that alters how a task is recorded or requeued, how a release advances, how a
+run completes or is handed over, how the engine talks to the model, or how the
+console behaves is left without a requirement and a verdict; had one been found,
+it would stand here as a blocking finding.

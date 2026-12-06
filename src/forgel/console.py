@@ -830,10 +830,16 @@ def _drain_work(
     last_note: tuple[str, str] | None = None
     answered = False
     heartbeat = (
-        _WorkHeartbeat(layout, output, lang)
-        if layout is not None
-        else None
+        _WorkHeartbeat(layout, lang) if layout is not None else None
     )
+
+    def say(line: str) -> None:
+        # A dialog line never lands on the activity line: the activity line is
+        # erased first, so every dialog line starts on its own.
+        if heartbeat is not None:
+            heartbeat.clear()
+        output(line)
+
     if heartbeat is not None:
         heartbeat.start()
     try:
@@ -843,9 +849,9 @@ def _drain_work(
                 _release_snapshot(layout) if layout is not None else {}
             )
             try:
-                processed = run_once(settings, ledger, log=output)
+                processed = run_once(settings, ledger, log=say)
             except Exception as exc:  # noqa: BLE001 - the console must stay up
-                output(_t(lang, "daemon_error", error=exc))
+                say(_t(lang, "daemon_error", error=exc))
                 return answered
             if layout is not None:
                 produced_by = "release"
@@ -873,7 +879,7 @@ def _drain_work(
                     # The user sees this text, so it belongs to the conversation;
                     # it is stored as a report from the run that produced it, not
                     # as one of the project agent's own turns.
-                    output(explanation)
+                    say(explanation)
                     append_history(
                         layout,
                         "report",
@@ -895,7 +901,7 @@ def _drain_work(
                 wait, moment = peak_wait
                 note = ("peak", moment.isoformat())
                 if note != last_note:
-                    output(
+                    say(
                         _t(
                             lang,
                             "peak_waiting",
@@ -922,7 +928,7 @@ def _drain_work(
                     when = (
                         moment.strftime("%H:%M UTC") if moment else ""
                     )
-                    output(
+                    say(
                         _t(
                             lang,
                             "waiting",
@@ -934,9 +940,9 @@ def _drain_work(
             try:
                 sleep_fn(min(wait, WAIT_SLICE_SECONDS))
             except KeyboardInterrupt:
-                output(_t(lang, "stopped"))
+                say(_t(lang, "stopped"))
                 _report_state(
-                    ledger, output, agent, lang, session
+                    ledger, say, agent, lang, session
                 )
                 return True
 
@@ -1124,25 +1130,35 @@ def _running_work_line(
 
 
 class _WorkHeartbeat:
-    """Write a periodic line while a task is running, not silence."""
+    """One line of activity while a task runs, cleared when the work is over.
+
+    The line is redrawn in place instead of being appended to the dialog, so
+    the person sees the state of the work on a line of its own and the dialog
+    keeps exactly the lines that are part of it. The line is erased before the
+    next dialog line is written and when the work ends.
+    """
 
     def __init__(
         self,
         layout: ProjectLayout,
-        output: Callable[[str], None],
         lang: str,
         interval: float = 30.0,
+        write: Callable[[str], None] | None = None,
+        terminal: bool | None = None,
     ) -> None:
         self.layout = layout
-        self.output = output
         self.lang = lang
         self.interval = interval
+        self._write = write or sys.stdout.write
+        self.terminal = (
+            bool(sys.stdout.isatty()) if terminal is None else terminal
+        )
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
-        self._last = ""
+        self._drawn = ""
 
     def start(self) -> None:
-        if self._thread is not None:
+        if self._thread is not None or not self.terminal:
             return
         self._thread = threading.Thread(
             target=self._run, daemon=True
@@ -1154,18 +1170,39 @@ class _WorkHeartbeat:
         thread = self._thread
         if thread is not None:
             thread.join(2)
+        self.clear()
+
+    def clear(self) -> None:
+        """Erase the activity line so the next line starts on its own."""
+
+        if not self._drawn or not self.terminal:
+            return
+        self._write("\r\033[K")
+        self._flush()
+        self._drawn = ""
+
+    def _flush(self) -> None:
+        flush = getattr(sys.stdout, "flush", None)
+        if callable(flush):
+            flush()
+
+    def _frame(self) -> None:
+        try:
+            line = _running_work_line(self.layout, self.lang)
+        except Exception:  # noqa: BLE001 - a heartbeat never breaks work
+            return
+        if not line:
+            self.clear()
+            return
+        if line == self._drawn or not self.terminal:
+            return
+        self._write("\r\033[K" + line)
+        self._flush()
+        self._drawn = line
 
     def _run(self) -> None:
         while not self._stop.wait(self.interval):
-            try:
-                line = _running_work_line(
-                    self.layout, self.lang
-                )
-            except Exception:  # noqa: BLE001 - a heartbeat never breaks work
-                continue
-            if line and line != self._last:
-                self.output(line)
-                self._last = line
+            self._frame()
 
 
 def _task_snapshot(layout: ProjectLayout) -> dict[str, str]:

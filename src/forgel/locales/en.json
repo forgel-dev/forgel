@@ -512,5 +512,5 @@
   "client_daemon_running": "Daemon is already running (pid {pid}).",
   "client_daemon_failed": "The daemon did not start; see {log}.",
   "console_daemon_running": "Another runtime is running; it continues the work.",
-  "console_work_progress": "Working: {task} — {status}, {minutes} min."
+  "console_work_progress": "{task} — {status}, {minutes} min."
 }

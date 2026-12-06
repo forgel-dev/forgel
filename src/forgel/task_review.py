@@ -734,14 +734,19 @@ def _record_review(
             str(item) for item in result.blocking if str(item).strip()
         ] or [result.summary or "task review failed"]
     elif result.status == "error":
-        # A reviewer that produced no verdict is a failed stage, not a work
-        # item waiting for the owner. The task goes back to the recovery
-        # path, which retries the stage or asks the controlling agent.
+        # A reviewer that produced no verdict is an interruption of the run,
+        # not a defect of the change: it is recorded as infrastructure, the
+        # review can be asked for again, and the controlling agent decides.
         status = "failed"
+        summary = str(data.get("summary") or "").strip()
+        data["summary"] = (
+            (summary + "; " if summary else "")
+            + "the reviewer produced no verdict"
+        )
         data["failure"] = {
-            "kind": "external",
-            "message": result.summary,
-            "retryable": False,
+            "kind": "infrastructure",
+            "message": result.summary or "the reviewer produced no verdict",
+            "retryable": True,
         }
     current = get_task(layout, task_id)
     if (

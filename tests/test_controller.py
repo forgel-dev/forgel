@@ -269,6 +269,12 @@ class ControllerTest(unittest.TestCase):
             self.assertIn(task_action(operation), TASK_ACTIONS)
             self.assertIn(release_action(operation), RELEASE_ACTIONS)
 
+    def test_a_release_review_is_a_review_and_not_a_fix(self) -> None:
+        # Both spellings of the operation mean the same thing at a release:
+        # the change set is reviewed again, not sent back for a fix.
+        self.assertEqual(release_action("task_review"), "review")
+        self.assertEqual(release_action("review"), "review")
+
     def test_finish_is_a_progress_operation(self) -> None:
         from forgel.controller import STAGE_NOTES
 

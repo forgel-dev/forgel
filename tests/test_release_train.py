@@ -1765,6 +1765,48 @@ class ReleaseTrainTest(unittest.TestCase):
         assert updated is not None
         self.assertEqual(updated["status"], "running")
 
+    def test_a_paused_task_keeps_its_release_unaudited(self) -> None:
+        release, task = self._release()
+        update_task(
+            self.layout,
+            str(task["id"]),
+            status="paused",
+            result={"pause_reason": "waiting for another task"},
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "operation": "block",
+                        "reason": "the paused task must be resumed",
+                    }
+                )
+            ]
+        )
+        process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            client,
+            log=lambda _m: None,
+        )
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        # Only an explicit retry, rework or restart lifts the pause.
+        self.assertEqual(stored["status"], "paused")
+        updated = load_release(self.layout, str(release["id"]))
+        assert updated is not None
+        # The release is handed to the controlling agent and stays unaudited
+        # until the task is resumed or the release is stopped.
+        self.assertEqual(updated["status"], "blocked")
+        self.assertEqual(
+            updated.get("detail"), "the paused task must be resumed"
+        )
+        self.assertEqual(
+            str(dict(updated.get("audit") or {}).get("verdict") or ""), ""
+        )
+
     def test_the_release_state_tree(self) -> None:
         defined = {
             "planned",

@@ -27,10 +27,22 @@ from .project_config import ConfigError, load_project_config
 from .secrets import get_secret
 
 DEFAULT_MODEL = default_profile().default_model
+# How many times an answer that arrived but cannot be used is asked for
+# again before the engine gives up, whatever serves it.
+BRIDGE_ATTEMPTS = 3
 
 
 class ModelError(RuntimeError):
     """The model endpoint is not configured or returned an invalid answer."""
+
+
+class _UnusableAnswer(ModelError):
+    """An answer arrived but cannot be used, so the request is asked again.
+
+    The engine asks for the answer again before it gives up, whatever serves
+    the answer: a paid endpoint, or a driver outside the engine that answers
+    through the file bridge.
+    """
 
 
 class ModelUnavailable(BaseException):
@@ -591,6 +603,12 @@ class OpenAICompatibleClient:
                     "model endpoint returned an unreadable body"
                 ) from exc
             if not produced:
+                # An empty answer is a transient provider failure, not a
+                # product defect: ask again the same way as a dropped
+                # response, as a completed call does.
+                if attempt < attempts:
+                    self._retry_sleep(attempt)
+                    continue
                 raise ModelError("model endpoint returned an empty answer")
             return
         raise ModelError("model request failed")
@@ -657,12 +675,29 @@ class BridgeModelClient:
         messages: Sequence[ModelMessage],
         model: str | None = None,
     ) -> str:
+        self.budget.start()
+        problem = ""
+        for attempt in range(1, BRIDGE_ATTEMPTS + 1):
+            try:
+                return self._complete_once(messages, model)
+            except _UnusableAnswer as exc:
+                problem = str(exc)
+                if attempt >= BRIDGE_ATTEMPTS:
+                    break
+                self._remaining()
+                time.sleep(self.poll_interval)
+        raise _UnusableAnswer(problem or "bridge response is empty")
+
+    def _complete_once(
+        self,
+        messages: Sequence[ModelMessage],
+        model: str | None = None,
+    ) -> str:
         request_id = (
             datetime_stamp()
             + "-"
             + uuid.uuid4().hex[:8]
         )
-        self.budget.start()
         request = {
             "id": request_id,
             "model": model or "",
@@ -688,7 +723,7 @@ class BridgeModelClient:
                         response_path.read_text(encoding="utf-8")
                     )
                 except (OSError, json.JSONDecodeError) as exc:
-                    raise ModelError(
+                    raise _UnusableAnswer(
                         f"bridge response is invalid: {exc}"
                     ) from exc
                 content = (
@@ -697,7 +732,7 @@ class BridgeModelClient:
                     else data
                 )
                 if not isinstance(content, str) or not content.strip():
-                    raise ModelError("bridge response is empty")
+                    raise _UnusableAnswer("bridge response is empty")
                 return content
             if error_path.exists():
                 try:
@@ -711,7 +746,7 @@ class BridgeModelClient:
                     )
                 except (OSError, json.JSONDecodeError):
                     detail = "driver reported an error"
-                raise ModelError(f"bridge driver error: {detail}")
+                raise _UnusableAnswer(f"bridge driver error: {detail}")
             time.sleep(self.poll_interval)
 
     supports_stream = True
@@ -725,11 +760,35 @@ class BridgeModelClient:
 
         The driver appends the answer to the response text file and finishes
         it with the response file. A driver that only writes the whole text
-        file is read as one piece once that file stops growing.
+        file is read as one piece once that file stops growing. An answer
+        that cannot be used is asked for again while none of it was
+        delivered.
         """
 
-        request_id = datetime_stamp() + "-" + uuid.uuid4().hex[:8]
         self.budget.start()
+        self.last_stream_whole = False
+        problem = ""
+        for attempt in range(1, BRIDGE_ATTEMPTS + 1):
+            delivered = False
+            try:
+                for piece in self._stream_once(messages, model):
+                    delivered = True
+                    yield piece
+                return
+            except _UnusableAnswer as exc:
+                problem = str(exc)
+                if delivered or attempt >= BRIDGE_ATTEMPTS:
+                    break
+                self._remaining()
+                time.sleep(self.poll_interval)
+        raise _UnusableAnswer(problem or "bridge response is empty")
+
+    def _stream_once(
+        self,
+        messages: Sequence[ModelMessage],
+        model: str | None = None,
+    ) -> Iterator[str]:
+        request_id = datetime_stamp() + "-" + uuid.uuid4().hex[:8]
         request = {
             "id": request_id,
             "model": model or "",
@@ -745,7 +804,6 @@ class BridgeModelClient:
         response_path = self.directory / f"{request_id}.response.json"
         error_path = self.directory / f"{request_id}.error.json"
         emitted = 0
-        self.last_stream_whole = False
         quiet_since: float | None = None
         quiet = max(0.5, self.poll_interval * 4)
         while True:
@@ -762,7 +820,7 @@ class BridgeModelClient:
                     )
                 except (OSError, json.JSONDecodeError):
                     detail = "driver reported an error"
-                raise ModelError(f"bridge driver error: {detail}")
+                raise _UnusableAnswer(f"bridge driver error: {detail}")
             content = self._read_text(text_path)
             if content is not None:
                 if len(content) > emitted:
@@ -778,7 +836,7 @@ class BridgeModelClient:
                         response_path.read_text(encoding="utf-8")
                     )
                 except (OSError, json.JSONDecodeError) as exc:
-                    raise ModelError(
+                    raise _UnusableAnswer(
                         f"bridge response is invalid: {exc}"
                     ) from exc
                 content = (
@@ -787,13 +845,16 @@ class BridgeModelClient:
                     else data
                 )
                 if not isinstance(content, str):
-                    raise ModelError("bridge response is empty")
-                if emitted == 0:
-                    # The driver finished the answer without ever writing it
-                    # in parts: it is one whole answer.
-                    self.last_stream_whole = True
+                    raise _UnusableAnswer("bridge response is empty")
                 if len(content) > emitted:
+                    if emitted == 0:
+                        # The driver finished the answer without ever writing
+                        # it in parts: it is one whole answer.
+                        self.last_stream_whole = True
                     yield content[emitted:]
+                    return
+                if not content.strip():
+                    raise _UnusableAnswer("bridge response is empty")
                 return
             if (
                 content is not None

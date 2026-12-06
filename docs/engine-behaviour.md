@@ -210,11 +210,22 @@ while the engine still makes the request and works from the reply.
 
 **Retry and give-up.** An answer that is unavailable or unusable — no
 connection, a refused or failed response, a response that cannot be read, an
-empty answer — is asked for again before the engine gives up. Giving up ends
-the run as an infrastructure interruption that is handed to the controlling
-agent; it is never blamed on the task's change. Model failures and provider
-limits lose no work: the recorded state still says where the run stopped, and
-the recovery decision is made from it.
+empty answer — is asked for again before the engine gives up, whether a paid
+endpoint or a driver outside the engine serves the answer. Giving up ends the
+run as an infrastructure interruption that is handed to the controlling agent;
+it is never blamed on the task's change. Model failures and provider limits
+lose no work: the recorded state still says where the run stopped, and the
+recovery decision is made from it.
+
+**A call that stops making progress.** While the engine waits for an answer it
+watches the call, and the record it judges carries the call's own transfer
+counters — the bytes its transport read and wrote, how long since either
+changed, and whether the transport reports them at all — beside the state of
+the processes that carry the call. A wait on a connection is progress only
+while bytes move: a call whose transfers stop growing for the whole time the
+engine watched it is frozen and is stopped, and the stopped call is reported
+the same way as an answer that never came. Evidence about the engine's own
+judging request is never evidence about the call it judges.
 
 **Recorded cost.** What a run cost is recorded with the run: the number of
 model calls and the tokens the provider reported, including the share it served
@@ -231,7 +242,10 @@ confirm each of the following from the text above:
   and a local run can be served by a driver outside the engine that supplies
   the answer at no paid model budget;
 - an unavailable or unusable answer is asked for again before the engine gives
-  up;
+  up, whatever serves the answer;
+- a call whose transfers stop growing is frozen and stopped, a connection that
+  waits without moving bytes is not progress, and the engine's own judging
+  request is not evidence about the call it judges;
 - giving up ends the run as an infrastructure interruption handed to the
   controlling agent, not blamed on the task, with the recorded state still
   saying where the run stopped so recovery is decided from it;
@@ -577,7 +591,9 @@ the whole dialog readable and scrollable while the work runs; the answer to a
 message is written into that dialog as its own lines, apart from the steps that
 produced it; and the activity the console shows while it works occupies one line
 of its own, cleared when the work is over, so the input line that follows is
-neither lost nor overwritten.
+neither lost nor overwritten. The activity line is redrawn where it stands and
+is never appended to the dialog: the dialog gains no line from it, and a change
+of the work does not repeat the state on the screen.
 
 **Input as entered.** A request entered in the console reaches the work exactly
 as it was entered. A message continued over several input lines, a message of
@@ -644,6 +660,9 @@ the following:
 - every step of the work is reported in the order it happened, each naming what
   it acts on and the state it reached, as its own line, and a failed step states
   its reason without ending the session;
+- the activity while the work runs occupies one line that is redrawn in place
+  and cleared when the work is over, and it never adds a line to the dialog or
+  repeats the state on the screen;
 - an unreachable, refused, timed-out or unreadable answer ends that request with
   the cause and the next step, leaves the session open with its dialog intact,
   and the next message is answered;
@@ -689,8 +708,9 @@ accepted when a reader can confirm each of the following:
 Every choice this document could have left open is decided above: the state a
 task is in and how it reaches a final one, what interruption does, which
 operations remain available in any state, when the engine works and when it
-waits, when it retries and what a hold states, what a model answer is and what
-giving up means, how a version is computed and published, how a session
+waits, when it retries and what a hold states, what a model answer is, what
+giving up means and what makes a running call frozen, how a version is computed
+and published, how a session
 request's file changes are proposed, decided and applied, how a session
 delivers an answer, takes input during a run, shows its actions and changes,
 survives interruption and reopening, and stays open on a model failure, and what

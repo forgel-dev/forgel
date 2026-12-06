@@ -512,5 +512,5 @@
   "client_daemon_running": "Демон уже работает (pid {pid}).",
   "client_daemon_failed": "Демон не запустился; смотрите {log}.",
   "console_daemon_running": "Уже работает другой рантайм; он продолжит работу.",
-  "console_work_progress": "В работе: {task} — {status}, {minutes} мин."
+  "console_work_progress": "{task} — {status}, {minutes} мин."
 }

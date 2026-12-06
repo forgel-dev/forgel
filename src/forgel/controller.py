@@ -221,7 +221,7 @@ def release_action(operation: str) -> str:
     name = str(operation or "").strip().lower()
     if name in {"task_retry", "task_restart"}:
         return name
-    if name == "task_review":
+    if name in {"task_review", "review"}:
         return "review"
     if name == "respec":
         return "respec"

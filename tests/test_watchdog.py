@@ -190,6 +190,51 @@ class GuardedCallProgressTest(unittest.TestCase):
         self.assertEqual(tracked[0]["bytes_written"], 12)
         self.assertIn("idle_seconds", tracked[0])
 
+    def test_a_tracked_call_whose_bytes_stop_moving_is_stopped(self) -> None:
+        seen: list[dict] = []
+
+        def judge(context, evidence):  # type: ignore[no-untyped-def]
+            progress = evidence["call_progress"]
+            seen.append(progress)
+            if len(seen) < 2:
+                return None
+            # The counters did not move between the samples: the call is
+            # frozen even though the process is still alive.
+            return Verdict(hung=True, reason="the transfers stopped")
+
+        def call():  # type: ignore[no-untyped-def]
+            progress = watchdog.current_progress()
+            self.assertIsNotNone(progress)
+            progress.track()
+            progress.mark_written(10)
+            time.sleep(0.3)
+            return "too late"
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "FORGEL_WATCHDOG_AFTER": "0.05",
+                "FORGEL_WATCHDOG_INTERVAL": "0.05",
+            },
+        ):
+            with self.assertRaises(watchdog.WatchdogStopped):
+                watchdog.guard_call(
+                    call,
+                    CallContext(
+                        kind="model",
+                        caller="test",
+                        detail="a model call",
+                    ),
+                    judge,
+                )
+        self.assertGreaterEqual(len(seen), 2)
+        self.assertTrue(all(item["tracked"] for item in seen))
+        self.assertEqual(seen[0]["bytes_written"], 10)
+        self.assertEqual(seen[-1]["bytes_written"], 10)
+        self.assertGreaterEqual(
+            seen[-1]["idle_seconds"], seen[0]["idle_seconds"]
+        )
+
 
 class ProcessTreeTest(unittest.TestCase):
     def test_network_bytes_are_attributed_to_their_process(self) -> None:
@@ -207,6 +252,35 @@ class ProcessTreeTest(unittest.TestCase):
             usage = watchdog._network_by_pid()
         self.assertEqual(usage[123]["bytes_received"], 120)
         self.assertEqual(usage[123]["bytes_sent"], 3400)
+        self.assertEqual(usage[123]["connections"], 1)
+
+    def test_a_socket_without_an_owner_is_not_credited_to_a_process(
+        self,
+    ) -> None:
+        # `ss -tinp` names the owner on the connection line and its byte
+        # counters on the indented line below. A connection line without an
+        # owner must not inherit the previous connection's process, or that
+        # process would look like it is moving data when it is not.
+        output = "\n".join(
+            [
+                "State Recv-Q Send-Q Local Address:Port Peer Address:Port",
+                (
+                    "ESTAB 0 0 127.0.0.1:8000 127.0.0.1:52000 "
+                    'users:(("python",pid=123,fd=5))'
+                ),
+                "\t cubic bytes_sent:3400 bytes_received:120",
+                "ESTAB 0 0 127.0.0.1:8001 127.0.0.1:52001",
+                "\t cubic bytes_sent:9999 bytes_received:8888",
+            ]
+        )
+        with mock.patch.object(
+            watchdog, "_run_inspection", return_value=output
+        ), mock.patch.object(
+            watchdog.sys, "platform", "linux"
+        ):
+            usage = watchdog._network_by_pid()
+        self.assertEqual(usage[123]["bytes_sent"], 3400)
+        self.assertEqual(usage[123]["bytes_received"], 120)
         self.assertEqual(usage[123]["connections"], 1)
 
     def test_cpu_time_is_parsed_from_ps(self) -> None:

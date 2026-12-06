@@ -797,6 +797,62 @@ class DaemonTest(unittest.TestCase):
                 run_daemon(settings, ledger, once=True, log=logs.append)
             run_task.assert_called_once()
 
+    def test_a_paused_task_holds_its_project_queue(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = self._settings(tmp)
+            ledger = Ledger(settings.db_path)
+            self.addCleanup(ledger.close)
+            project_id = create_project(
+                settings,
+                ledger,
+                "Hold demo",
+                "A demo brief.",
+                mode="brownfield",
+            )
+            project = ledger.get_project(project_id)
+            assert project is not None
+            layout = ProjectLayout.detect(project["workspace"])
+            held = create_task(
+                layout,
+                "The held task",
+                ["Do it"],
+                ["It is done"],
+                repo_id="main",
+                task_id="20260101000001_held",
+            )
+            waiting = create_task(
+                layout,
+                "The next task",
+                ["Do it"],
+                ["It is done"],
+                repo_id="main",
+                task_id="20260101000002_waiting",
+            )
+            tasks.update_task(
+                layout,
+                str(held["id"]),
+                status="paused",
+                result={"pause_reason": "waiting for another task"},
+            )
+            logs: list[str] = []
+
+            with patch("forgel.daemon._run_task") as run_task:
+                processed = run_once(settings, ledger, log=logs.append)
+
+            # A paused task is never started and never lets its project
+            # advance past it.
+            run_task.assert_not_called()
+            self.assertEqual(processed, [])
+            stored = get_task(layout, str(waiting["id"]))
+            assert stored is not None
+            self.assertEqual(stored["status"], "pending")
+            # The project's state says the work is paused.
+            self.assertEqual(
+                project_state(ledger, ledger.get_project(project_id)),
+                "task paused",
+            )
+            self.assertTrue(any("paused" in line for line in logs))
+
     def test_the_engine_takes_the_next_queued_task_until_the_queue_is_empty(
         self,
     ) -> None:

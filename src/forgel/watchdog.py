@@ -442,6 +442,12 @@ def _network_by_pid() -> dict[int, dict[str, int]]:
         text = _run_inspection(["ss", "-tinp"], timeout=8)
         current = 0
         for line in text.splitlines():
+            if line[:1] not in {" ", "\t"}:
+                # A new connection starts here. Until its own owner is named,
+                # its bytes belong to no process: crediting them to the
+                # previous connection's process would make that process look
+                # busy when it is not.
+                current = 0
             match = re.search(r"pid=(\d+)", line)
             if match:
                 current = int(match.group(1))

@@ -55,7 +55,10 @@ the release.
   a new requirements document, cancels, or brings the question back to you. You
   see the resulting state, not an improvised recovery path.
 - A task completes only after its checks and an independent review, and then
-  acceptance, which is automatic or yours.
+  acceptance, which is automatic or yours. A reviewer that answers nothing
+  usable is an interruption of the run, not a defect of your change: it is
+  recorded as infrastructure, the review can be asked for again, and the
+  controlling agent decides from a record that says where the run stopped.
 - About a run you can read what happened: each task keeps a record with its
   identity, its status, the states it passed through and when it entered them,
   when it started and finished, and its result; the
@@ -92,9 +95,15 @@ the release.
   provider budget.
 - When the model is unavailable or answers unusably — no connection, a refused
   or failed response, a response that is not readable, an answer that is empty —
-  the engine asks again before giving up. When it does give up, the run stops
+  the engine asks again before giving up, whether a paid endpoint or a driver
+  outside the engine serves the answer. When it does give up, the run stops
   with a model failure, which is treated as an infrastructure interruption and
   is handed to the controlling agent rather than blamed on the task's code.
+- While the engine waits for an answer it watches the call and judges it from
+  the call's own transfer counters beside the state of the processes that carry
+  it: a connection that waits without moving bytes is not progress, a call whose
+  transfers stop growing is stopped, and the engine's own judging request is not
+  evidence about the call it judges.
 - Model failures and provider limits do not lose a task: the recorded state
   still says where the run stopped, and the recovery decision is made from it.
 - What a run cost is recorded with the run: the number of model calls and the
@@ -181,6 +190,17 @@ the release.
   selection that disappears, a keystroke that arrives late — and fails as well
   when the working-state area goes missing, stops following the work or prints
   the completed tasks as a list.
+
+#### Admitted additional change: the engine's own console session
+
+- While the console waits for work, the activity it shows occupies one line of
+  its own: the line is redrawn where it stands instead of being appended to the
+  dialog, and it is cleared before the next dialog line and when the work is
+  over, so the dialog keeps exactly the lines that belong to it and nothing is
+  printed over the input line that follows.
+- An answer the engine cannot obtain — a model that cannot be reached, refuses,
+  times out or answers nothing readable — ends that request with its cause and
+  the next step while the session stays open and answers the next message.
 
 ## [0.3.0] - 2026-12-05
 
