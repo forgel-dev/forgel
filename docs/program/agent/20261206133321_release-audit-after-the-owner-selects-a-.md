@@ -3,8 +3,8 @@
 - Task: `20261206133321_release-audit-after-the-owner-selects-a-`
 - Status: `done`
 - Repository: `code`
-- Steps: 74
-- Finished: 2026-12-06T18:15:26+00:00
+- Steps: 86
+- Finished: 2026-12-06T18:45:42+00:00
 
 ## Requirements
 
@@ -20,25 +20,23 @@
 
 ## Assumptions
 
-- Resume in a session with no project selected keeps its previous behaviour, since the reported defect only appears once a project is selected.
-- A resume that cannot be honoured is reported inside the running interactive session instead of ending it, so the owner keeps the conversation they tried to resume.
-- The exact wording of a resume failure message is not prescribed, so the client shows the engine's own reason with a short next-step hint.
-- Restoring the flagged test under its original name with assertions valid for the current scope table satisfies the review, because the test name and the property it checks are unchanged.
+- The name flagged by the review was introduced and folded back within this task's own commits, so the pre-existing test it replaced keeps its original name and gains the exact-set assertion; no pre-existing test is removed relative to the task base (dc5d825).
+- No file edit was needed in this attempt: the tree is clean and the gate passes, so making further changes would be unrelated polish.
 
 ## Test Removals
 
-- none
+- tests/test_cli.py::ProjectPropagationTest::test_the_scope_table_names_exactly_the_engine_commands_that_take_one: replaced -> tests/test_cli.py::ProjectPropagationTest::test_the_scope_table_names_no_command_that_takes_no_project
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 74
-- Estimated input tokens (all calls): 2751507
-- Provider input/output tokens: 3269676 / 32936
-- Provider cache hit/miss tokens: 3144704 / 124972
-- Estimated prompt at the end: 45454 tokens
+- Model calls: 86
+- Estimated input tokens (all calls): 3035927
+- Provider input/output tokens: 3621141 / 42987
+- Provider cache hit/miss tokens: 3470976 / 150165
+- Estimated prompt at the end: 34192 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261206133321_release-audit-after-the-owner-selects-a-.md`)
@@ -226,15 +224,29 @@ The owner starts Forgel Code in a real terminal, sees the logo with both version
 
 ## Summary
 
-Resume now works inside a session that has a project selected, and the client-side cause is fixed rather than worked around: the scope table in `forgel_code/commands.py` is keyed by the engine's own command names, so `resume`, `pause`, `history`, `projects` and `daemon` never receive a `--project` key the engine refuses as malformed, while every engine command that does declare the key (`say`, `status`, `tasks`, `task`, `plan`, `session`) still gets the selected project. The interactive session's project-scoped intents (`accept`, `rework`, `retry`, `task`) reach the engine as its `task` command and therefore carry the selected key, so after a project is selected the session's operations act on that project. When a resume cannot be honoured the client states the engine's own reason in plain words inside the running session, keeps the session usable and gives the terminal back as it was found. Resume with no project selected is unchanged. The real-terminal verification (`tests/test_release_audit_session.py`) now selects a project through the client's own interactive interface, asks to resume inside that session, and fails on any invalid-request rejection, on foreign tasks shown as resumed state, on a refused resume without a plain reason, and when the terminal is not restored; the delivery engine stand-in gained the project-scoped and refusing-resume behaviours the proof needs, and the client stub/contract documentation and changelog describe the project scoping.
+This attempt made no new file edits: the task's implementation from earlier attempts is already committed at HEAD (0c61bea) and both remaining failures are resolved there, which I verified rather than reworked.
 
-This retry addressed only the review defect: the test the reviewer reported as removed, `test_the_scope_table_names_no_command_that_takes_no_project` in `tests/test_cli.py`, is present again under its original name. Its body now asserts the same property against the current table: the installation commands (and the client intent names) are absent and the table holds exactly the engine commands that take a project key. No test is deleted or weakened; the additional project-propagation, interactive and real-terminal tests added earlier remain.
+Remaining failure 1 — QA "repository still has uncommitted files after the completion step": the working tree is now clean (`git status --porcelain` empty, before and after running the tests), so the completion step has nothing left to decide and QA can run.
 
-Verification: `python3 -m unittest discover -s tests` — 732 tests, OK.
+Remaining failure 2 — review "unjustified test removal of test_the_scope_table_names_exactly_the_engine_commands_that_take_one": that name existed only inside this task's own commits. The last task commit folded it back into the pre-existing test, which is present at the tip under its original name `test_the_scope_table_names_no_command_that_takes_no_project` (tests/test_cli.py:492) with the assertions extended — the installation-scoped names (`resume`, `pause`, `history`, `projects`, `daemon`, `use`) are still excluded and the scoped set is still pinned exactly. `git diff dc5d825..HEAD -- tests` contains no removed test function anywhere in the suite, so no pre-existing test is lost.
+
+Delivered behaviour of the change set (unchanged this attempt, verified): the client now sends the project key only to the engine commands that declare it (`say`, `status`, `tasks`, `task`, `plan`, `session`), with client intents `accept`/`rework`/`retry` scoped through the engine's `task` command, and sends none for `resume`, `pause`, `history` or `projects`, which the engine refuses a project key for. The client's real-terminal proof selects a project through the session's own interface and resumes inside it, asserting the resumed state is that project's, no rejection text appears, a refused resume is stated in plain words while the session stays usable and the terminal is restored, and resume with no project selected is unchanged.
+
+Verification: repository gate `python3 -m unittest discover -s tests` — 732 tests, OK. The real-terminal proof ran rather than skipped: `tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project` — 1 test, OK (real pseudo-terminal, the install.sh-installed client started by name, engine run as a child process).
 
 ## Files Changed
 
+- `CHANGELOG.md`
+- `README.md`
+- `docs/engine-contract.md`
+- `forgel_code/cli.py`
+- `forgel_code/commands.py`
+- `tests/delivery_engine.py`
+- `tests/stub_engine.py`
 - `tests/test_cli.py`
+- `tests/test_interactive.py`
+- `tests/test_release_audit_session.py`
+- `tests/test_stub_contract.py`
 
 ## Commands
 
@@ -262,13 +274,29 @@ Verification: `python3 -m unittest discover -s tests` — 732 tests, OK.
 - `["git", "diff", "a522ac5", "--", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "log", "--oneline", "-8"]` → exit 0
+- `["git", "log", "--oneline", "--all", "-S", "test_the_scope_table_names_exactly_the_engine_commands_that_take_one"]` → exit 0
+- `["git", "diff", "--stat", "dc5d825..HEAD"]` → exit 0
+- `["git", "show", "a99480e", "--", "tests/test_cli.py"]` → exit 0
+- `["git", "show", "0c61bea", "--", "tests/test_cli.py"]` → exit 0
+- `["git", "diff", "dc5d825..HEAD", "--", "tests/test_cli.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "diff", "dc5d825..HEAD", "--", "forgel_code/"]` → exit 0
+- `["git", "diff", "dc5d825..HEAD", "--", "tests/test_release_audit_session.py"]` → exit 0
+- `["git", "diff", "dc5d825..HEAD", "--", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "-v", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"]` → exit 0
+- `["git", "show", "--stat", "0c61bea"]` → exit 0
+- `["git", "diff", "dc5d825..HEAD", "--", "CHANGELOG.md", "README.md", "docs/engine-contract.md"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
 ............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 732 tests in 484.956s
+Ran 732 tests in 468.725s
 
 OK
 
@@ -276,28 +304,23 @@ OK
 
 ## Actions
 
-- read_file: tests/test_stub_contract.py — Review flagged a test in this file; need current content.
-- read_file: forgel_code/commands.py — Scope table source that the test asserts on.
-- bash: git diff --stat — See which files this task already changed relative to HEAD.
-- bash: git show HEAD:tests/test_stub_contract.py | grep -n "def test_\|scope_table\|PROJECT_COMMANDS\|resume" — Recover the original scope-table test the reviewer flagged as deleted.
-- run: ['git', 'diff', '--stat'] — See which files this task already changed relative to HEAD.
-- run: ['git', 'show', 'HEAD:tests/test_stub_contract.py'] — Recover the original test content the reviewer says was deleted.
-- run: ['git', 'log', '--oneline', '-12'] — Understand which commit is the task change set under review.
-- run: ['git', 'log', '--oneline', '-S', 'test_the_scope_table_names_no_command_that_takes_no_project', '--all'] — Find commits that added or removed the flagged test.
-- run: ['git', 'show', '--stat', 'a99480e'] — Files in the latest task commit.
-- run: ['git', 'show', '--stat', 'a522ac5'] — Files in the first task commit.
-- search_files: scope_table_names @ . — Locate the flagged test or its rename in the current tree.
-- run: ['git', 'show', 'dc5d825', '--stat'] — Check base commit contents.
-- run: ['git', 'show', 'dc5d825:tests/test_stub_contract.py'] — Read the pre-task version of the test module.
-- run: ['git', 'show', 'dc5d825:tests/test_cli.py'] — Read the pre-task test_cli.py to compare the flagged test.
-- read_file: tests/test_cli.py — Current version of the renamed scope-table test.
-- run: ['git', 'grep', '-n', '-A', '45', 'test_the_scope_table_names_no_command_that_takes_no_project', 'dc5d825', '--', 'tests/test_cli.py'] — Read the exact original test body before deciding how to restore it.
-- run: ['git', 'diff', 'dc5d825..HEAD', '--', 'tests/test_cli.py'] — See the full test_cli.py change set of this task.
-- run: ['git', 'show', 'a522ac5', '--', 'tests/test_cli.py'] — See how the first attempt changed the scope-table test.
-- run: ['git', 'show', 'a99480e', '--', 'tests/test_cli.py'] — See how the second attempt changed the scope-table test.
-- read_file: tests/test_cli.py — Exact text of the renamed test to restore.
-- read_file: tests/test_release_audit_session.py — Confirm the real-terminal verification still covers resume inside a selected project.
-- edit_file: tests/test_cli.py — Restore the test the review says was removed, keeping its assertions valid.
-- run: ['python3', '-m', 'unittest', 'tests.test_cli.ProjectPropagationTest'] — Verify the restored test and the project-propagation behavior.
-- run: ['git', 'diff', 'a522ac5', '--', 'tests'] — Confirm no other test name is dropped relative to the first attempt.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate after restoring the test.
+- bash: git status --porcelain; echo ---; git log --oneline -6 — Understand which files the previous attempt changed and the current commit state.
+- search_files: def test_the_scope_table_names @ tests — Locate the scope-table tests the reviewer flagged as an unjustified removal.
+- run: ['git', 'status', '--porcelain'] — See which files are currently modified.
+- run: ['git', 'log', '--oneline', '-8'] — See recent commits to know what is already committed.
+- search_files: test_the_scope_table_names_exactly_the_engine_commands_that_take_one @ . — Check if the flagged test still exists anywhere in the tree.
+- run: ['git', 'log', '--oneline', '--all', '-S', 'test_the_scope_table_names_exactly_the_engine_commands_that_take_one'] — Find when the flagged test was added or removed.
+- run: ['git', 'diff', '--stat', 'dc5d825..HEAD'] — See the total change set of the previous attempts.
+- run: ['git', 'show', 'a99480e', '--', 'tests/test_cli.py'] — See how the flagged test was introduced.
+- run: ['git', 'show', '0c61bea', '--', 'tests/test_cli.py'] — See how the flagged test was removed in the last commit.
+- run: ['git', 'diff', 'dc5d825..HEAD', '--', 'tests/test_cli.py'] — Check whether the net change set still removes or renames the existing test.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository gate to see the current result.
+- run: ['git', 'diff', 'dc5d825..HEAD', '--', 'forgel_code/'] — Confirm the client change that fixes resume under a selected project.
+- run: ['git', 'diff', 'dc5d825..HEAD', '--', 'tests/test_release_audit_session.py'] — Check the real-terminal verification change.
+- run: ['git', 'diff', 'dc5d825..HEAD', '--', 'tests'] — Scan the whole task test diff for any removed test or assertion before deciding what remains to fix.
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — Confirm the real-terminal resume proof runs against the real client and engine rather than skipping.
+- read_file: tests/test_release_audit_session.py — Confirm the proof uses a real terminal, the installed client and the real engine path.
+- run: ['git', 'show', '--stat', '0c61bea'] — Confirm the last commit only restores the pre-existing test and adds nothing stray.
+- run: ['git', 'diff', 'dc5d825..HEAD', '--', 'CHANGELOG.md', 'README.md', 'docs/engine-contract.md'] — Check the documentation part of the change set for coherence with the fix.
+- run: ['git', 'status', '--porcelain'] — Confirm the tree is still clean after running the tests, so the completion step has nothing stray to decide.
+- read_file: tests/test_cli.py — Read the final form of the flagged test to cite it as the replacement evidence.

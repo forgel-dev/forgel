@@ -78,14 +78,14 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "created_at": "2026-12-06T13:33:21+00:00",
-  "started_at": "2026-12-06T17:57:57+00:00",
-  "finished_at": "2026-12-06T18:28:53+00:00",
+  "started_at": "2026-12-06T18:29:05+00:00",
+  "finished_at": "2026-12-06T18:45:42+00:00",
   "result": {
     "resume_count": 1,
     "resumed_at": "2026-12-06T14:53:05+00:00",
-    "summary": "the controlling agent stopped: the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
+    "summary": "This attempt made no new file edits: the task's implementation from earlier attempts is already committed at HEAD (0c61bea) and both remaining failures are resolved there, which I verified rather than reworked.\n\nRemaining failure 1 — QA \"repository still has uncommitted files after the completion step\": the working tree is now clean (`git status --porcelain` empty, before and after running the tests), so the completion step has nothing left to decide and QA can run.\n\nRemaining failure 2 — review \"unjustified test removal of test_the_scope_table_names_exactly_the_engine_commands_that_take_one\": that name existed only inside this task's own commits. The last task commit folded it back into the pre-existing test, which is present at the tip under its original name `test_the_scope_table_names_no_command_that_takes_no_project` (tests/test_cli.py:492) with the assertions extended — the installation-scoped names (`resume`, `pause`, `history`, `projects`, `daemon`, `use`) are still excluded and the scoped set is still pinned exactly. `git diff dc5d825..HEAD -- tests` contains no removed test function anywhere in the suite, so no pre-existing test is lost.\n\nDelivered behaviour of the change set (unchanged this attempt, verified): the client now sends the project key only to the engine commands that declare it (`say`, `status`, `tasks`, `task`, `plan`, `session`), with client intents `accept`/`rework`/`retry` scoped through the engine's `task` command, and sends none for `resume`, `pause`, `history` or `projects`, which the engine refuses a project key for. The client's real-terminal proof selects a project through the session's own interface and resumes inside it, asserting the resumed state is that project's, no rejection text appears, a refused resume is stated in plain words while the session stays usable and the terminal is restored, and resume with no project selected is unchanged.\n\nVerification: repository gate `python3 -m unittest discover -s tests` — 732 tests, OK. The real-terminal proof ran rather than skipped: `tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project` — 1 test, OK (real pseudo-terminal, the install.sh-installed client started by name, engine run as a child process).",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -339,34 +339,197 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--all",
+          "-S",
+          "test_the_scope_table_names_exactly_the_engine_commands_that_take_one"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "dc5d825..HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "a99480e",
+          "--",
+          "tests/test_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "0c61bea",
+          "--",
+          "tests/test_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "dc5d825..HEAD",
+          "--",
+          "tests/test_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "dc5d825..HEAD",
+          "--",
+          "forgel_code/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "dc5d825..HEAD",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "dc5d825..HEAD",
+          "--",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "0c61bea"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "dc5d825..HEAD",
+          "--",
+          "CHANGELOG.md",
+          "README.md",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 732 tests in 484.956s\n\nOK\n",
+    "test_output": "............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 732 tests in 468.725s\n\nOK\n",
     "assumptions": [
-      "Resume in a session with no project selected keeps its previous behaviour, since the reported defect only appears once a project is selected.",
-      "A resume that cannot be honoured is reported inside the running interactive session instead of ending it, so the owner keeps the conversation they tried to resume.",
-      "The exact wording of a resume failure message is not prescribed, so the client shows the engine's own reason with a short next-step hint.",
-      "Restoring the flagged test under its original name with assertions valid for the current scope table satisfies the review, because the test name and the property it checks are unchanged."
+      "The name flagged by the review was introduced and folded back within this task's own commits, so the pre-existing test it replaced keeps its original name and gains the exact-set assertion; no pre-existing test is removed relative to the task base (dc5d825).",
+      "No file edit was needed in this attempt: the tree is clean and the gate passes, so making further changes would be unrelated polish."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 74,
-      "estimated_input_tokens": 2751507,
-      "provider_input_tokens": 3269676,
-      "provider_output_tokens": 32936,
-      "cache_hit_tokens": 3144704,
-      "cache_miss_tokens": 124972,
-      "estimated_tokens": 45454,
+      "model_calls": 86,
+      "estimated_input_tokens": 3035927,
+      "provider_input_tokens": 3621141,
+      "provider_output_tokens": 42987,
+      "cache_hit_tokens": 3470976,
+      "cache_miss_tokens": 150165,
+      "estimated_tokens": 34192,
       "state": ""
     },
-    "test_removals": [],
+    "test_removals": [
+      {
+        "test": "tests/test_cli.py::ProjectPropagationTest::test_the_scope_table_names_exactly_the_engine_commands_that_take_one",
+        "reason": "replaced",
+        "replacement": "tests/test_cli.py::ProjectPropagationTest::test_the_scope_table_names_no_command_that_takes_no_project"
+      }
+    ],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "a99480edfdaf15502e85a2b70a5202a94f70e9ea",
+      "base": "0c61bea98eae84f519248f2f7cd960f7f80bf934",
       "head": "0c61bea98eae84f519248f2f7cd960f7f80bf934",
       "commit": "0c61bea98eae84f519248f2f7cd960f7f80bf934",
       "commits": [
@@ -433,21 +596,17 @@
       "report": "docs/program/agent/20261206133321_release-audit-after-the-owner-selects-a-.review.md"
     },
     "feedback": [
-      "Unjustified test removal: line:def test_the_scope_table_names_exactly_the_engine_commands_that_take_one("
+      "The release-audit task 20261206133321_release-audit-after-the-owner-selects-a- failed at task_qa with 'QA gate could not run: the task repository still has uncommitted files after the completion step'. The stage rule is explicit: a task whose files are uncommitted needs task_finalize before QA. The other five release tasks are done and the remaining audit task is pending behind it, so clearing this task's commit set is the next step that lets the release advance."
     ],
     "rework_count": 0,
     "last_failure": {
-      "kind": "review",
-      "message": "Tests were deleted without a justification.",
-      "retryable": false
-    },
-    "attempts": 0,
-    "manual_retries": 1,
-    "failure": {
       "kind": "external",
       "message": "the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
       "retryable": true
-    }
+    },
+    "attempts": 0,
+    "manual_retries": 1,
+    "failure": {}
   },
   "request": "",
   "state_history": [
@@ -470,6 +629,18 @@
     {
       "status": "failed",
       "at": "2026-12-06T18:28:45+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-06T18:29:05+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-06T18:29:05+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-06T18:45:42+00:00"
     }
   ]
 }
