@@ -99,9 +99,536 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-05T19:08:05+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-06T11:48:15+00:00",
+  "finished_at": "2026-12-06T12:34:07+00:00",
+  "result": {
+    "summary": "Extended the existing real-terminal client gate with the startup identity block and the screen-region evidence the specification requires.\n\nWhat changed:\n- Added two named scenarios/steps, `startup_identity` and `screen_regions`, at the front of the run's sequence, so they judge the run's own session before any typed input.\n- `startup_identity` reads the first screen the terminal displays, accepts a text-art logo over at least two consecutive non-blank rows at the top of that screen, reads the client and engine versions beside their own labels, and compares them exactly with the installed client's `--version` report and the running engine's `version --json` report. A missing logo, a one-line logo, or a missing/different version makes the step red.\n- The same step makes a real pointer selection over the identity block, verifies it survives the release and pointer movement, copies exactly the selected text, and leaves the screen unchanged.\n- `screen_regions` identifies the current project, task list, current work and input window from the rows and labels the client draws, then reads the colour the terminal actually painted for each region from the X11 window pixels (new `Terminal.colour`) and requires four different observed colours. It reports the region, its rows and the observed RGB for each; a missing region or a shared colour makes it red.\n- It verifies the input window is enclosed by its top, side and bottom border rows, reporting those rows, and makes a selection from the task row across the input window's top border to the prompt, verifying it stays selected after release and pointer movement and copies exactly the selected text.\n- Declared both scenarios in `environment.yaml`, documented the new coverage in `tests/e2e/README.md` and `CHANGELOG.md`, and added `tests/test_client_terminal_identity.py` for the identity, region, border and colour verdict logic.\n- The earlier guards (repeated status output on scroll/selection/resize, vanishing selection, delayed keystroke) are untouched; all existing scenarios still run and pass.\n\nVerification:\n- `python3 -m unittest discover -s tests` — 1112 tests, OK.\n- Full `tests/e2e/run_client_terminal_e2e.py` against the installed sibling client (0.6.0-alpha.2) and the real engine (0.4.0-alpha.1) on Xvfb/xterm — green, including every earlier scenario.\n- The two new scenarios alone — green, with the observed logo rows, both versions, each region's colour (`#cdcd00`, `#00cd00`, `#cd00cd`, `#00cdcd`) and the border recorded in the printed evidence.",
+    "files_changed": [
+      "CHANGELOG.md",
+      "environment.yaml",
+      "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/e2e/terminal_driver.py",
+      "tests/test_client_terminal_identity.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py",
+          "tests/e2e/gate_report.py",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          ".."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs/program",
+          "-maxdepth",
+          "2",
+          "-type",
+          "d"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "Xvfb",
+          "xterm"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import Xlib; print(Xlib.__version__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "docs/program/agent/20261205190805_give-each-screen-region-its-own-colour-a.transcript.jsonl",
+          "docs/program/agent/20261205190805_open-the-session-with-an-ascii-logo-and-.transcript.jsonl",
+          "docs/program/agent/20261205190805_assert-the-startup-identity-block-and-re.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "-m",
+          "20",
+          "PROJECT",
+          "docs/program/agent/20261205190805_give-each-screen-region-its-own-colour-a.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "-m",
+          "20",
+          "Forgel Code",
+          "docs/program/agent/20261205190805_open-the-session-with-an-ascii-logo-and-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          ".{120}PROJECT.{200}",
+          "docs/program/agent/20261205190805_give-each-screen-region-its-own-colour-a.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          ".{200}REGION_CODES.{400}",
+          "docs/program/agent/20261205190805_give-each-screen-region-its-own-colour-a.transcript.jsonl"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          ".{250}(?:FRAME|frame|border).{300}",
+          "docs/program/agent/20261205190805_give-each-screen-region-its-own-colour-a.transcript.jsonl"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          ".{200}(?:LOGO|logo|Engine|engine version|Forgel Code version).{300}",
+          "docs/program/agent/20261205190805_open-the-session-with-an-ascii-logo-and-.transcript.jsonl"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          ".{150}REGION_CODES.{250}",
+          "docs/program/agent/20261205190805_give-each-screen-region-its-own-colour-a.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          ".{180}(?:FRAME|frame|border).{250}",
+          "docs/program/agent/20261205190805_give-each-screen-region-its-own-colour-a.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          ".{150}(?:LOGO|logo|Engine|engine version|Forgel Code version).{250}",
+          "docs/program/agent/20261205190805_open-the-session-with-an-ascii-logo-and-.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "version",
+          "--json",
+          "--home",
+          "/tmp/forgel-e2e-version-home"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          ".{100}(?:def state_title|def tasks_title|TASKS_REGION|PROJECT_REGION|WORK_REGION).{220}",
+          "docs/program/agent/20261205190805_give-each-screen-region-its-own-colour-a.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          ".{120}def _title.{260}",
+          "docs/program/agent/20261205190805_give-each-screen-region-its-own-colour-a.transcript.jsonl"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          ".{120}(?:def section_lines|def live_lines).{260}",
+          "docs/program/agent/20261205190805_give-each-screen-region-its-own-colour-a.transcript.jsonl"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          ".{80}(?:── state ─|── tasks ─|── dialog ─|state ─|tasks ─).{180}",
+          "docs/program/agent/20261205190805_give-each-screen-region-its-own-colour-a.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          ".{80}(?:tasks:|in progress|completed [0-9]|queued [0-9]|── tasks).{160}",
+          "docs/program/agent/20261205190805_give-each-screen-region-its-own-colour-a.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, Xlib; print(sys.executable, sys.version, Xlib.__version__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-c",
+          "import sys, Xlib; print(sys.executable, sys.version, Xlib.__version__)"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "which",
+          "-a",
+          "python3"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/local/bin/python3",
+          "-c",
+          "import sys; print(sys.version)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/Users/okalistratov/.forgel-cli/bin/python3",
+          "-c",
+          "import sys, Xlib; print(sys.version, Xlib.__version__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/local/bin/python3",
+          "-m",
+          "pip",
+          "show",
+          "python-xlib"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; print(sys.executable); print(sys.path)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-c",
+          "import sys; print(sys.executable); print(sys.path)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "/Users/okalistratov/.forgel-cli/bin/python3",
+          "tests/e2e/_probe.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "/Users/okalistratov/.forgel-cli/bin/python3",
+          "tests/e2e/_probe.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class GetImage",
+          "-A",
+          "60",
+          "/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages/Xlib/protocol/rq.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "GetImage",
+          "/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages/Xlib"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class GetImage",
+          "-A",
+          "70",
+          "/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages/Xlib/protocol/request.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "/Users/okalistratov/.forgel-cli/bin/python3",
+          "tests/e2e/_probe.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_identity",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=startup_identity,screen_regions",
+          "/Users/okalistratov/.forgel-cli/bin/python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=startup_identity,screen_regions",
+          "/Users/okalistratov/.forgel-cli/bin/python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_work_state",
+          "tests.test_e2e",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=startup_identity,screen_regions",
+          "/Users/okalistratov/.forgel-cli/bin/python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "/Users/okalistratov/.forgel-cli/bin/python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_identity",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=startup_identity,screen_regions",
+          "/Users/okalistratov/.forgel-cli/bin/python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_identity",
+          "tests.test_e2e.DeclaredE2ETest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "......................................................................................error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp6v23bo57/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp6v23bo57/model-script.json does not exist\n.....[spec] task 1/1: writing\n[plan] client-76c4146d: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n.............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................[spec] task 1/1: writing\n[plan] proposals-792bc75a: 1 task(s) recorded and queued\n..........................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 1112 tests in 270.894s\n\nOK\n[agent] 20261206123019_inspect-and-finish: context handoff to session 2 (~8924/3072 tokens)\n[agent] 20261206123026_record-the-handoff: context handoff to session 2 (~5168/3072 tokens)\n[agent] 20261206123026_record-the-handoff: context handoff to session 3 (~9443/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n\n... [output truncated, 10894 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The startup identity and region assertions judge the first settled screen of the run's own main session before typed input. That session's client home has no project selected, so the current-project region is verified in its labelled empty state; the existing working-state steps still cover the selected-project screen.",
+      "Region colours are compared as the exact RGB values read from the terminal window's pixels; equal RGB means the same colour. A terminal without colour support is outside this task's judging scope, as the specification records.",
+      "A logo is accepted as text art when it spans at least two consecutive non-blank rows above the labelled versions and its rows carry at least as many artwork characters as letters, so the check does not depend on the current artwork.",
+      "Version values are compared exactly as the installed client and the running engine report them."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 89,
+      "estimated_input_tokens": 9403736,
+      "provider_input_tokens": 12099038,
+      "provider_output_tokens": 80066,
+      "cache_hit_tokens": 11951616,
+      "cache_miss_tokens": 147422,
+      "estimated_tokens": 158933,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "1ae4fea0c2ac3e2182e5e3aeecd3d0c3ef8d5367",
+      "head": "48ffd7f82a75f6e55b861ea4550a8d9d4c70d1eb",
+      "commit": "48ffd7f82a75f6e55b861ea4550a8d9d4c70d1eb",
+      "commits": [
+        "48ffd7f82a75f6e55b861ea4550a8d9d4c70d1eb"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261205190805_assert-the-startup-identity-block-and-re.md"
+  }
 }
