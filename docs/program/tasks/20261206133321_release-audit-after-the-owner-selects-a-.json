@@ -78,10 +78,93 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "created_at": "2026-12-06T13:33:21+00:00",
-  "started_at": "2026-12-06T13:33:21+00:00",
-  "finished_at": "",
-  "result": {},
+  "started_at": "2026-12-06T14:53:05+00:00",
+  "finished_at": "2026-12-06T15:11:18+00:00",
+  "result": {
+    "resume_count": 1,
+    "resumed_at": "2026-12-06T14:53:05+00:00",
+    "summary": "Fixed the release-audit defect: after a project was selected, the client sent the project key to the engine's installation-scoped `resume` (and `pause`), so the engine refused the request as a usage error and the session could not be resumed.\n\nWhat changed:\n- The set of commands that take a project key is now one shared table in `forgel_code/commands.py` used by both the one-shot client and the interactive session, and it no longer contains `resume`, `pause`, `history` or `projects`. Resume now reaches the engine exactly as the recorded engine contract declares (`forgel resume`), while the selected project stays the one the owner chose through `use`, so the resumed session shows that project's project line, task list, work section and history, and never another project's tasks. Resume with no project selected sends the same argv as before.\n- The interactive session keeps its existing failure path for resume: an engine refusal is shown in plain words (\"failed: …\", \"next step: …\") inside the running session, which stays usable and gives the terminal back unchanged; nothing exits abruptly.\n- The client's real-terminal verification now runs its command step inside a session where the owner selects a project through the session's own interface (`use acme`) and then asks for `resume`; it fails when the resume is rejected as an invalid request or the session cannot be resumed, checks that the resumed state belongs to the selected project only, checks a refused resume is stated plainly while the session stays usable and the terminal is returned, and checks resume with no project selected behaves as before. The existing whole-session proof for the screen (logo with both versions, two-row work section, region colours, framed input window, immediate echo, stable selection, no reprint on scroll/select/resize) still runs unchanged and passes.\n- The recorded engine contract and the README now state that `resume`, `pause`, `history` and `projects` take no project key, and the CHANGELOG records the fix.\n\nTests: `python3 -m unittest discover -s tests` — 731 tests, OK. Unit tests cover the interactive resume-after-selection path, the one-shot project propagation (including that no project key reaches installation commands), and the engine-contract stand-ins that refuse a project key on commands that do not declare one. Tests that previously encoded the defect (a project key sent to an installation-scoped command) were corrected to the engine's recorded contract rather than weakened.\n\nVerification boundary: the repository's real-terminal proof drives the installed client on a real pseudo-terminal against the repository's stand-in for the recorded engine contract (the same design the whole-session proof already used, since the real engine's answers depend on a model); the real-engine run in a real terminal is the task QA's end-to-end job, and the specification's End-to-end Scope section is empty.",
+    "files_changed": [
+      "CHANGELOG.md",
+      "README.md",
+      "docs/engine-contract.md",
+      "forgel_code/cli.py",
+      "forgel_code/commands.py",
+      "tests/delivery_engine.py",
+      "tests/stub_engine.py",
+      "tests/test_cli.py",
+      "tests/test_interactive.py",
+      "tests/test_release_audit_session.py",
+      "tests/test_stub_contract.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import forgel.client_cli as c, inspect; print(inspect.getsource(c.use))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 731 tests in 496.828s\n\nOK\n",
+    "assumptions": [
+      "The engine's `resume` resumes the installation and takes no project key; the owner's selected project is kept in the engine session by `forgel use`, so resume itself must not carry a project key — this is the recorded engine contract and was confirmed against the installed engine (0.4.0-alpha.2).",
+      "The repository's real-terminal verification stands in for the engine with the project's recorded engine-contract stand-in, as the existing whole-session proof does; the real-engine real-terminal run belongs to task QA because the specification declares no end-to-end scope for this task.",
+      "Resume failure wording is not prescribed, so the client reuses its existing plain failure statement (reason plus next step) instead of a new message."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 31,
+      "estimated_input_tokens": 1305258,
+      "provider_input_tokens": 1544877,
+      "provider_output_tokens": 12542,
+      "cache_hit_tokens": 1494784,
+      "cache_miss_tokens": 50093,
+      "estimated_tokens": 60590,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "dc5d8251fd75a3e95c9671dfd6f0095c74986fb9",
+      "head": "a522ac5bbae826ff24161df2d5f39f15e63c4899",
+      "commit": "a522ac5bbae826ff24161df2d5f39f15e63c4899",
+      "commits": [
+        "a522ac5bbae826ff24161df2d5f39f15e63c4899"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261206133321_release-audit-after-the-owner-selects-a-.md"
+  },
   "request": ""
 }
