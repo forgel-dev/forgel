@@ -3,8 +3,8 @@
 - Task: `20261206133321_release-audit-after-the-owner-selects-a-`
 - Status: `done`
 - Repository: `code`
-- Steps: 31
-- Finished: 2026-12-06T15:11:18+00:00
+- Steps: 60
+- Finished: 2026-12-06T15:52:57+00:00
 
 ## Requirements
 
@@ -20,9 +20,9 @@
 
 ## Assumptions
 
-- The engine's `resume` resumes the installation and takes no project key; the owner's selected project is kept in the engine session by `forgel use`, so resume itself must not carry a project key — this is the recorded engine contract and was confirmed against the installed engine (0.4.0-alpha.2).
-- The repository's real-terminal verification stands in for the engine with the project's recorded engine-contract stand-in, as the existing whole-session proof does; the real-engine real-terminal run belongs to task QA because the specification declares no end-to-end scope for this task.
-- Resume failure wording is not prescribed, so the client reuses its existing plain failure statement (reason plus next step) instead of a new message.
+- The shared project-key table is keyed by the engine's command names, because the option is an engine-side declaration; client intents that the engine serves through `task` are scoped through `task` rather than by their own names.
+- A resume that cannot be honoured is reported inside the running interactive session, as already implemented, rather than ending it.
+- The player-visible project-key behaviour for accept, rework and retry is unchanged on the wire: they still send the selected project's key, now declared and tested through the engine's `task` command.
 
 ## Test Removals
 
@@ -33,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 31
-- Estimated input tokens (all calls): 1305258
-- Provider input/output tokens: 1544877 / 12542
-- Provider cache hit/miss tokens: 1494784 / 50093
-- Estimated prompt at the end: 60590 tokens
+- Model calls: 60
+- Estimated input tokens (all calls): 2315588
+- Provider input/output tokens: 2757253 / 24999
+- Provider cache hit/miss tokens: 2669440 / 87813
+- Estimated prompt at the end: 47962 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261206133321_release-audit-after-the-owner-selects-a-.md`)
@@ -225,44 +225,41 @@ The owner starts Forgel Code in a real terminal, sees the logo with both version
 
 ## Summary
 
-Fixed the release-audit defect: after a project was selected, the client sent the project key to the engine's installation-scoped `resume` (and `pause`), so the engine refused the request as a usage error and the session could not be resumed.
+Reworked the release-audit fix so the client's project-key surface matches the engine contract it now documents and the stand-ins it now models.
 
-What changed:
-- The set of commands that take a project key is now one shared table in `forgel_code/commands.py` used by both the one-shot client and the interactive session, and it no longer contains `resume`, `pause`, `history` or `projects`. Resume now reaches the engine exactly as the recorded engine contract declares (`forgel resume`), while the selected project stays the one the owner chose through `use`, so the resumed session shows that project's project line, task list, work section and history, and never another project's tasks. Resume with no project selected sends the same argv as before.
-- The interactive session keeps its existing failure path for resume: an engine refusal is shown in plain words ("failed: …", "next step: …") inside the running session, which stays usable and gives the terminal back unchanged; nothing exits abruptly.
-- The client's real-terminal verification now runs its command step inside a session where the owner selects a project through the session's own interface (`use acme`) and then asks for `resume`; it fails when the resume is rejected as an invalid request or the session cannot be resumed, checks that the resumed state belongs to the selected project only, checks a refused resume is stated plainly while the session stays usable and the terminal is returned, and checks resume with no project selected behaves as before. The existing whole-session proof for the screen (logo with both versions, two-row work section, region colours, framed input window, immediate echo, stable selection, no reprint on scroll/select/resize) still runs unchanged and passes.
-- The recorded engine contract and the README now state that `resume`, `pause`, `history` and `projects` take no project key, and the CHANGELOG records the fix.
+The shared `PROJECT_SCOPED` table in `forgel_code/commands.py` now names only the engine's own commands that declare the option — `say`, `status`, `tasks`, `task`, `plan`, `session` — instead of mixing engine names with client intents. The client's `accept`, `rework` and `retry` actions reach the engine as its `task` command and are scoped through that command, so they still carry the selected project's key and are never refused as a usage error. The one-shot client (`forgel_code/cli.py`) now looks the project key up by the engine command a request becomes, exactly as the interactive session already does through the shared builder. `resume`, `pause`, `history` and `projects` continue to be sent without the key, and resume with no project selected sends the same argv as before.
 
-Tests: `python3 -m unittest discover -s tests` — 731 tests, OK. Unit tests cover the interactive resume-after-selection path, the one-shot project propagation (including that no project key reaches installation commands), and the engine-contract stand-ins that refuse a project key on commands that do not declare one. Tests that previously encoded the defect (a project key sent to an installation-scoped command) were corrected to the engine's recorded contract rather than weakened.
+Tests updated and added:
+- `tests/test_cli.py` now pins `PROJECT_SCOPED` to exactly the six engine commands and asserts the client intent names are not table keys, while the existing propagation test still proves the selected key reaches accept and rework through `task`.
+- `tests/test_interactive.py` adds a test that after a project is selected, accept, rework and retry all reach the engine as `task` calls carrying that project's key.
+- README's "Active project" section now states that the client attaches the key to the engine command a request actually becomes, so the documented statement is true.
 
-Verification boundary: the repository's real-terminal proof drives the installed client on a real pseudo-terminal against the repository's stand-in for the recorded engine contract (the same design the whole-session proof already used, since the real engine's answers depend on a model); the real-engine run in a real terminal is the task QA's end-to-end job, and the specification's End-to-end Scope section is empty.
+Testing: `python3 -m unittest discover -s tests` — 732 tests, OK. The real-terminal release-audit session proof from the earlier attempt (`tests/test_release_audit_session.py` over the delivery stand-in) is unchanged and passes.
 
 ## Files Changed
 
-- `CHANGELOG.md`
 - `README.md`
-- `docs/engine-contract.md`
 - `forgel_code/cli.py`
 - `forgel_code/commands.py`
-- `tests/delivery_engine.py`
-- `tests/stub_engine.py`
 - `tests/test_cli.py`
 - `tests/test_interactive.py`
-- `tests/test_release_audit_session.py`
-- `tests/test_stub_contract.py`
 
 ## Commands
 
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["python3", "-c", "import forgel.client_cli as c, inspect; print(inspect.getsource(c.use))"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_interactive", "tests.test_cli"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-...........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 731 tests in 496.828s
+Ran 732 tests in 519.404s
 
 OK
 
@@ -270,43 +267,44 @@ OK
 
 ## Actions
 
-- recall — See the latest edits and test results to resume from the current state.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the full repository test gate after the latest edits.
-- read_file: forgel_code/commands.py — Review the resume/project propagation implementation as it stands.
-- read_file: forgel_code/cli.py — Review the project-scoped command handling in the CLI.
-- recall — Recheck the engine's resume usage derived earlier.
-- recall — Recheck the engine client parser's resume options.
-- search_files: def (command|_run|resume|_switch|_select)|commands\.build|PROJECT_SCOPED|--project @ forgel_code/interactive.py — Locate the interactive command path and project handling.
-- recall — Recheck the installed engine version reported earlier.
-- read_file: forgel_code/interactive.py — Review how the interactive session builds and runs engine commands.
-- read_file: forgel_code/interactive.py — Review project switching and resume handling in the session.
-- recall — Recheck the engine's resume implementation contract.
-- read_file: tests/test_release_audit_session.py — Review the real-terminal verification added for the project-session resume.
-- search_files: resume|def use|--project|REFUSE_RESUME|acme @ tests/delivery_engine.py — Review the stand-in engine's project and resume behaviour for contract fidelity.
-- read_file: tests/delivery_engine.py — Review the stand-in engine's argument handling around project-scoped commands.
-- read_file: tests/delivery_engine.py — Review the stand-in engine's project command set and header.
-- search_files: resume @ docs/engine-contract.md — Check the documented resume contract matches the engine and the client.
-- read_file: docs/engine-contract.md — Read the contract section describing project-scoped and installation-scoped commands.
-- search_files: PROJECT_SCOPED|commands\.build|def run_command|project @ forgel_code/cli.py — Review how one-shot commands pass the selected project.
-- read_file: forgel_code/cli.py — Read the one-shot command argument construction.
-- read_file: forgel_code/cli.py — Read the one-shot dispatch and project resolution.
-- search_files: class ProjectPropagationTest|resume @ tests/test_cli.py — Review the one-shot resume tests added.
-- search_files: resume|PROJECT_COMMANDS|project @ tests/test_stub_contract.py — Review the stub contract test coverage of the project option.
-- read_file: tests/test_cli.py — Read the one-shot project propagation tests in detail.
-- read_file: tests/test_stub_contract.py — Read the stub contract test cases around the project option.
-- read_file: CHANGELOG.md — Check the changelog entry for this change.
-- read_file: tests/test_cli.py — Review the command case table used by the propagation tests.
-- search_files: resume.*project|project.*resume|invalid @ CHANGELOG.md — Locate the changelog entry describing the resume fix.
-- search_files: resume|--project|installation @ README.md — Review the README description of resume and project scope.
-- read_file: README.md — Read the README's project-scope description for accuracy.
-- search_files: resume @ tests/test_interactive.py — Check the interactive unit tests covering resume with a selected project.
-- search_files: command step|COMMAND_STEP @ tests — Find the client's real-terminal verification command step referred to by the spec.
-- read_file: tests/test_interactive.py — Review the interactive stub's resume and project-scope behaviour.
-- read_file: tests/test_interactive.py — Read the interactive resume tests in detail.
-- read_file: tests/test_interactive.py — Check whether the interactive stub refuses an undeclared project option.
-- search_files: def calls|SESSION_STUB_LOG|argv @ tests/test_interactive.py — See how the interactive stub records and validates argv.
-- search_files: PROJECT_COMMANDS|--project|usage @ tests/stub_engine.py — Review the standalone stub's project-option validation.
-- read_file: tests/stub_engine.py — Read the stub's project command list and refusal.
-- read_file: CHANGELOG.md — Confirm the new entry sits under the Fixed heading.
-- run: ['python3', '-c', 'import forgel.client_cli as c, inspect; print(inspect.getsource(c.use))'] — Confirm the engine's use selects the session's project so resume continues for it.
-- search_files: PROJECT_COMMANDS|PROJECT_SCOPED @ . — Ensure every name used across the code and tests exists.
+- read_file: forgel_code/commands.py — Inspect the shared project-key table that still lists accept/rework/retry.
+- search_files: --project|PROJECT_SCOPED|PROJECT_COMMANDS @ . — Find every place the project-key surface is declared.
+- read_file: forgel_code/cli.py — See how the one-shot client applies the shared table.
+- read_file: tests/stub_engine.py — Check the stand-in's project-key enforcement for task subcommands.
+- read_file: tests/test_cli.py — Read the test that mirrors the client name table.
+- bash: grep -n "commands\.build\|commands\.PROJECT_SCOPED\|from .commands\|from forgel_code import commands\|build(" forgel_code/interactive.py forgel_code/cli.py | head -60 — Locate every use of the shared argv builder and table.
+- bash: grep -n "def _use\|command == \"use\"\|\"use\"" forgel_code/cli.py forgel_code/interactive.py | head -40 — Check whether selecting a project also informs the engine.
+- search_files: commands\.build|commands\.PROJECT_SCOPED|from \.commands|from forgel_code import commands @ forgel_code — Locate every use of the shared argv builder and table.
+- search_files: command == "use"|"use" @ forgel_code/cli.py — Check whether the one-shot use also informs the engine.
+- read_file: forgel_code/cli.py — See how the one-shot client records the selected project.
+- read_file: tests/test_cli.py — Read COMMAND_CASES used by the propagation test.
+- search_files: COMMAND_CASES @ tests — Find the shared command case table.
+- read_file: tests/test_cli.py — Read the command cases to see the engine argv for accept/rework/retry.
+- read_file: README.md — Check the documented project-key surface for consistency.
+- read_file: docs/engine-contract.md — Read the contract statement about which commands take a project key.
+- search_files: PROJECT_SCOPED|PROJECT_COMMANDS @ tests — Find tests that depend on the table naming.
+- edit_file: forgel_code/commands.py — The shared table must name the engine commands that declare the option, not client intents.
+- edit_file: forgel_code/commands.py — Scope client intents by the engine command they actually become.
+- edit_file: forgel_code/cli.py — The one-shot client must look up the engine command it sends, not the client name.
+- read_file: tests/test_cli.py — Exact current text of the table test to rewrite.
+- edit_file: tests/test_cli.py — Pin the shared table to the engine command names the contract declares.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate after the table change.
+- read_file: forgel_code/commands.py — Verify the final shared table and argv builder.
+- read_file: forgel_code/session.py — Check the session comment about the project key.
+- search_files: self\.project @ forgel_code/interactive.py — Confirm the session's project is None or a real selected key.
+- search_files: retry @ forgel_code/cli.py — Confirm whether the one-shot client exposes retry.
+- search_files: retry|accept|rework @ forgel_code/interactive.py — See which project-scoped actions the interactive session performs.
+- read_file: forgel_code/interactive.py — Verify the interactive actions all go through the shared builder.
+- read_file: README.md — Exact text of the Active project paragraph to clarify.
+- edit_file: README.md — State the client-to-engine command mapping so the documented project-key surface matches the client's table.
+- search_files: project key|--project|accept|rework|retry @ CHANGELOG.md — Check the changelog entry for a false claim about the project-key surface.
+- read_file: CHANGELOG.md — Check whether this task's changelog entry is present and accurate.
+- search_files: resume @ CHANGELOG.md — Find this task's changelog entry.
+- read_file: tests/delivery_engine.py — Confirm the delivery stand-in accepts the project key on the task command.
+- read_file: tests/test_stub_contract.py — Check the stub contract test covers task-scoped client intents.
+- search_files: retry|commands\.build @ tests/test_interactive.py — Check coverage of the retry intent's project scoping.
+- search_files: from forgel_code import commands|from forgel_code.commands|commands\.build @ tests — Find direct unit tests of the shared builder.
+- read_file: tests/test_interactive.py — Read the interactive session harness around the retry and project tests.
+- edit_file: tests/test_interactive.py — Guard that accept/rework/retry stay scoped through the engine's task command.
+- run: ['python3', '-m', 'unittest', 'tests.test_interactive', 'tests.test_cli'] — Run the two touched test modules.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Confirm the whole repository gate after the rework.
