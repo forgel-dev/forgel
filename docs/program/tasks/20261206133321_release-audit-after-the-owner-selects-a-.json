@@ -1,0 +1,87 @@
+{
+  "id": "20261206133321_release-audit-after-the-owner-selects-a-",
+  "title": "Release audit: After the owner selects a project, the client's resume command reports 'invalid",
+  "spec": "docs/program/specs/20261206133321_release-audit-after-the-owner-selects-a-.md",
+  "summary": "After the owner selects a project, the client's resume command reports 'invalid arguments' and the session cannot be resumed; the real-terminal `command` step therefore runs only in a no-project session.",
+  "requirements": [
+    "Resume asked for after a project has been selected is accepted, the session continues for that project, and an invalid-request rejection is never reported.",
+    "Resume, like the client's other project-scoped operations, acts on the project the owner selected rather than on another project or on no project.",
+    "After a successful resume with a project selected, everything the client shows as resumed state belongs to that project; tasks of another project never appear as resumed state.",
+    "When resume cannot be honoured — no project selected where one is required, an unknown project, or the engine refusing — the client states the reason in plain words, keeps the interactive session usable, and leaves the terminal in a normal state instead of exiting abruptly.",
+    "Resume in a session with no project selected keeps behaving as it does today.",
+    "The real-terminal verification of the client runs its command step inside a session in which the owner has selected a project through the client's own interactive interface, exercising the real client in a real terminal against the real engine.",
+    "The real-terminal verification of the client fails when resume inside a project session is rejected as an invalid request or the session cannot be resumed.",
+    "The interactive screen and terminal behaviour delivered in this release are unchanged: the first screen still shows the ASCII logo with the engine version and the Forgel Code version and the compact project-scoped work-state section of at most two rows; the current project, task list, current work and input window stay distinguishable by colour with a visible border around the input window; typed characters still appear immediately; scrolling, mouse selection and resizing still produce no repeated status output, and a selection stays selected and copyable."
+  ],
+  "acceptance": [
+    "In a real terminal the owner selects a project and asks to resume; the session continues for that project and no invalid-request rejection appears anywhere in the session. Judged in a real terminal with the real client and the real engine.",
+    "In a real terminal, after resume with a project selected, the current project, task list, current work and history shown are that project's, and no foreign project's tasks are shown as resumed state. Judged in a real terminal with the real client and the real engine.",
+    "In a real terminal, when resume cannot be honoured the client shows a plain reason, the interactive session remains usable and the terminal is left in a normal state. Judged in a real terminal together with review of the shown reason.",
+    "In a real terminal, resume in a session with no project selected still behaves as it did before this change. Judged in a real terminal with the real client and the real engine.",
+    "The real-terminal verification of the client passes its command step with a project selected and fails when resume is rejected as an invalid request or the session cannot be resumed. Judged by that verification's own result.",
+    "In a real terminal the first screen still carries the ASCII logo with both versions, the two-row project-scoped work-state section, distinguishable region colours and a bordered input window; typed characters appear immediately; scrolling, selecting and resizing reprint no status; a selection stays selected and copyable. Judged in a real terminal with the real client and the real engine."
+  ],
+  "work_packages": [
+    {
+      "title": "Resuming a session inside the selected project",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Honest reporting of a resume that cannot be honoured, and unchanged resume with no project",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Real-terminal verification exercised inside a project session",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        4
+      ]
+    },
+    {
+      "title": "Interactive screen and terminal behaviour preserved",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        5
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Rework the Forgel Code terminal client's screen so that it opens with an ASCII logo together with the engine version and the Forgel Code version, shows a compact working-state section of at most two rows for the selected project — the task in progress, the last completed task with a count of completed tasks and the next queued task with a count of tasks still queued, or a plain statement that no project is selected — instead of printing the entire completed-task history, and gives the current project, the task list, the current work and the input window visually distinct colours with a border around the input window; all of it proven by the client's real-terminal end-to-end verification, which must still fail on repeated status output, a vanishing selection or a delayed keystroke.",
+  "release_id": "20261205174207213401_rework-the-forgel-code-terminal-client-s-screen-",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "created_at": "2026-12-06T13:33:21+00:00",
+  "started_at": "2026-12-06T13:33:21+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}

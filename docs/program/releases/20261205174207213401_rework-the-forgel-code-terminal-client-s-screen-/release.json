@@ -6,13 +6,15 @@
   "release_class": "minor",
   "plan_id": "20261205185120_rework-the-forgel-code-terminal-client-s",
   "created_at": "2026-12-05T19:08:06+00:00",
-  "status": "planned",
+  "status": "running",
   "tasks": [
     "20261205190805_show-a-compact-project-scoped-work-state",
     "20261205190805_open-the-session-with-an-ascii-logo-and-",
     "20261205190805_give-each-screen-region-its-own-colour-a",
     "20261205190805_assert-the-compact-work-state-in-the-rea",
-    "20261205190805_assert-the-startup-identity-block-and-re"
+    "20261205190805_assert-the-startup-identity-block-and-re",
+    "20261206133321_release-audit-the-engine-s-task-store-wa",
+    "20261206133321_release-audit-after-the-owner-selects-a-"
   ],
   "repos": {
     "code": {
@@ -43,26 +45,225 @@
     }
   },
   "audit": {
-    "rounds": 0,
-    "verdict": "",
-    "summary": "",
-    "report": "",
+    "rounds": 1,
+    "verdict": "fail",
+    "summary": "All owner-visible screen behaviours are delivered and verified: tasks 7/8/9 implement the four colour-distinct regions with a framed input window, the startup identity block with the engine and Forgel Code versions, and the compact project-scoped two-row work state; tasks 5/6 extend the installed client's real-terminal end-to-end run with startup-identity, region-colour, work-state, work-movement, other-project and no-project steps while keeping the repeated-status, lost-selection and delayed-keystroke guards. Every program e2e command the runtime ran exited 0. Two findings remain: the main-repository range carries substantive engine/runtime product changes that no release task specifies, reviews or accepts, and the client's resume command fails with 'invalid arguments' once a project is selected — discovered by the release's own real-terminal verification and routed around instead of fixed. The coverage matrix supplied with the release was stale (it cited the cancelled tasks 0–4 and claimed no findings); it is corrected here to the tasks that actually delivered the behaviour.",
+    "report": "docs/program/releases/20261205174207213401_rework-the-forgel-code-terminal-client-s-screen-/audit.md",
     "task_ids": [
-      "20261205190805_show-a-compact-project-scoped-work-state",
-      "20261205190805_open-the-session-with-an-ascii-logo-and-",
-      "20261205190805_give-each-screen-region-its-own-colour-a",
+      "20261205175634_identit-tsblock-und-bereichsfarben-im-ec",
+      "20261205175634_jedem-bildschirmbereich-eine-eigene-farb",
+      "20261205175634_kompakte-arbeitszustands-sektion-im-echt",
+      "20261205175634_kompakte-arbeitszustands-sektion-statt-a",
+      "20261205175634_sitzung-mit-logo-und-beiden-versionen-er",
       "20261205190805_assert-the-compact-work-state-in-the-rea",
-      "20261205190805_assert-the-startup-identity-block-and-re"
+      "20261205190805_assert-the-startup-identity-block-and-re",
+      "20261205190805_give-each-screen-region-its-own-colour-a",
+      "20261205190805_open-the-session-with-an-ascii-logo-and-",
+      "20261205190805_show-a-compact-project-scoped-work-state"
+    ],
+    "revisions": {
+      "20261205175634_identit-tsblock-und-bereichsfarben-im-ec": "cancelled||0",
+      "20261205175634_jedem-bildschirmbereich-eine-eigene-farb": "cancelled||0",
+      "20261205175634_kompakte-arbeitszustands-sektion-im-echt": "cancelled||0",
+      "20261205175634_kompakte-arbeitszustands-sektion-statt-a": "cancelled||0",
+      "20261205175634_sitzung-mit-logo-und-beiden-versionen-er": "cancelled||0",
+      "20261205190805_assert-the-compact-work-state-in-the-rea": "done|2345273cc5b45472f6d18c6188182092158912c6|0",
+      "20261205190805_assert-the-startup-identity-block-and-re": "done|48ffd7f82a75f6e55b861ea4550a8d9d4c70d1eb|0",
+      "20261205190805_give-each-screen-region-its-own-colour-a": "done|88f85c87bd25147ee09c8faaa4b134f17c676845|0",
+      "20261205190805_open-the-session-with-an-ascii-logo-and-": "done|5bfef4d37faa5c04640f0ddfdda1e772c8d56e63|0",
+      "20261205190805_show-a-compact-project-scoped-work-state": "done|a1fef312ee12ad993a1d94cd2794c47d3841c26d|0"
+    },
+    "at": "2026-12-06T13:33:20+00:00",
+    "errors": 0,
+    "findings": [
+      {
+        "kind": "process_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "issue": "The main-repository change set contains substantive engine/runtime product changes that no release task specifies, reviews or accepts.",
+        "behavior": "The engine's task-store, watchdog, release-train, task-review, controller and model behaviour ships changed without an attributed, reviewed task; the reviewed `main` work of this release is limited to the e2e test additions of tasks 5 and 6.",
+        "task_id": "",
+        "evidence": "Repository `main` stat lists src/forgel/controller.py (+11/-), model.py (+56/-), release_train.py (+63/-), task_review.py (+6/-), tasks.py (+7), watchdog.py (+161/-) and tests/test_release_train.py, test_task_review.py, test_tasks.py, test_watchdog.py. None of these files appears in task 5's or task 6's files_changed (both list only CHANGELOG.md, environment.yaml, tests/e2e/README.md, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py and their own new tests/test_client_terminal_*.py), and neither review covers them.",
+        "suggestion": "Attribute these behaviour changes to a task that specifies, reviews and verifies them, or revert them from the release range."
+      },
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "code",
+        "issue": "Once a project is selected, the delivered client's `resume` command fails with 'invalid arguments'; the release's own real-terminal verification found this and routed its command step around it instead of fixing it.",
+        "behavior": "After the owner selects a project, the client's resume command reports 'invalid arguments' and the session cannot be resumed; the real-terminal `command` step therefore runs only in a no-project session.",
+        "task_id": "",
+        "evidence": "Task 5 agent run, Assumptions: 'with a project selected the delivered client fails its own resume command (it forwards the selection to an engine command that accepts no project), a gap in the client's repository'. Summary: 'Product gap found by the run and recorded, not fixed here: once a project is selected in the delivered client, its resume command fails with \"invalid arguments\"'. Recorded probe: `forgel resume --json --project abc --home /tmp/forgel-probe-home` -> exit 2.",
+        "suggestion": "Make the project-selected command path work and give it a covering task and real-terminal verification, so the release's command step exercises the client in the selected-project session the feature targets."
+      }
+    ],
+    "coverage": [
+      {
+        "requirement": "The client opens with an ASCII logo together with the engine version and the Forgel Code version on every interactive start (goal; D-034; FR-8).",
+        "tasks": [
+          8,
+          6
+        ],
+        "acceptance": [
+          "Task 8: the first screen of a real interactive session shows the ASCII logo with both the engine version and the Forgel Code version, written once and never reprinted by typing, scrolling, resizing or refreshes.",
+          "Task 6: the real-terminal run records a passing startup-identity step whose recorded screen shows the text-art logo and both versions."
+        ],
+        "evidence": "Task 8 review passed (identity block in forgel_code/screen.py compat.py, new tests/test_identity_block.py; unittest discover -> 701 tests OK); task 6 review passed; the runtime's tests/e2e/run_client_terminal_e2e.py exited 0 with the startup_identity step."
+      },
+      {
+        "requirement": "The engine version shown is the running engine's own report; an unavailable or unreadable engine version is stated plainly rather than invented (assumption under FR-8).",
+        "tasks": [
+          8,
+          6
+        ],
+        "acceptance": [
+          "Task 8: the engine version comes only from the engine's own version report, and a missing or unreadable version is stated plainly beside the client version.",
+          "Task 6: the startup-identity step compares the on-screen engine-labelled version with the version the stack's own engine reports."
+        ],
+        "evidence": "Task 8 review (compat.confirm report, plain 'unavailable' statement, EngineError carrying the reported version); task 6 review (engine_version_of queries the stack's own engine); e2e exit 0."
+      },
+      {
+        "requirement": "The real-terminal verification runs the client as installed over the real engine, not a source shim or stub (D-019, D-020).",
+        "tasks": [
+          5,
+          6
+        ],
+        "acceptance": [
+          "Tasks 5/6: the run launches the installed client in a real interactive terminal over the whole local stack and records the screens it judges."
+        ],
+        "evidence": "Task 5/6 reviews and their e2e runs (install_client, real interactive terminal, engine_version_of); the runtime's run_client_terminal_e2e.py exited 0."
+      },
+      {
+        "requirement": "Startup no longer prints the whole completed-task history; the working-state section occupies at most two rows and the dialog begins directly after it (FR-1; D-032; AC-1).",
+        "tasks": [
+          9,
+          5
+        ],
+        "acceptance": [
+          "Task 9: an interactive start on a project with many completed tasks shows a work-state area of at most two rows and no block listing finished tasks, with the dialog beginning directly after it.",
+          "Task 5: the recorded screen contains no continuous listing of that project's completed tasks."
+        ],
+        "evidence": "Task 9 review passed (unittest discover -> 685 tests OK) and task 5 review passed; the work_state step was recorded and the runtime's run_client_terminal_e2e.py exited 0."
+      },
+      {
+        "requirement": "The section names the task in progress, the last completed task with a completed count and the next queued task with a still-queued count, all within the two-row limit (FR-2, FR-3, FR-4; AC-1).",
+        "tasks": [
+          9,
+          5
+        ],
+        "acceptance": [
+          "Task 9: on a project with a task in progress, several completed and queued tasks, the section names all three with their counts within two rows.",
+          "Task 5: a passing working-state step whose recorded screen shows the two-row area naming the in-progress task, the last completed task with a completed count and the next queued task with a queued count."
+        ],
+        "evidence": "Task 9 review and its tests/test_work_section.py (685 tests OK); task 5 review and its recorded work_state step; e2e exit 0."
+      },
+      {
+        "requirement": "The section describes only the selected project, states plainly that no project is selected, and omits parts with nothing to report (FR-5, FR-6; D-033; AC-2).",
+        "tasks": [
+          9,
+          5
+        ],
+        "acceptance": [
+          "Task 9: with tasks in two projects only the selected project's tasks and counts appear; with no project selected the section states plainly that none is selected and names no task; empty parts are absent rather than zeros.",
+          "Task 5: the second-project session shows no task name or count of the other project in the working-state area, and the no-project session states plainly that no project is selected."
+        ],
+        "evidence": "Task 9 review; task 5 review with the recorded work_state, other_project and no_project steps; the runtime's e2e shows the no-project session and exited 0."
+      },
+      {
+        "requirement": "The section keeps the correct current, last completed and next queued facts as work moves inside one open session, updating in place with no appended line per change and no reprinted history (FR-7).",
+        "tasks": [
+          9,
+          5
+        ],
+        "acceptance": [
+          "Task 9: in one open session where the current task finishes and the next one starts, the section moves to the new in-progress, last completed and next queued task and the screen grows no new history block.",
+          "Task 5: after the in-progress task completes and the next queued task starts within the same open session, the recorded screen of the movement step shows the area updated in place, and a missing or unexercised movement makes the verification red, never a skip."
+        ],
+        "evidence": "Task 9 review; task 5 review and its recorded work_movement step; the runtime's run_client_terminal_e2e.py exited 0."
+      },
+      {
+        "requirement": "The current project, the task list, the current work and the input window are visually distinguishable by colour, with a visible border around the input window (FR-9, FR-10; D-035; AC-4).",
+        "tasks": [
+          7,
+          6
+        ],
+        "acceptance": [
+          "Task 7: in a real interactive session the four regions are drawn in distinct colours and the input window is enclosed in a visible border; without colour the regions stay tellable apart by labels, separators and the frame.",
+          "Task 6: the real-terminal run records a passing step showing the four regions in distinct colours and the bordered input window."
+        ],
+        "evidence": "Task 7 review passed (tests/test_regions.py, 723 tests OK); task 6 review and its recorded screen_regions step; the runtime's run_client_terminal_e2e.py exited 0."
+      },
+      {
+        "requirement": "Typing, scrolling, selection, copying and status output keep behaving like a normal terminal application with the new screen in place: immediate echo, no vanished selection, no reprinted status on scroll, selection or resize (FR-11, FR-12, FR-13; AC-5, AC-6).",
+        "tasks": [
+          7,
+          9,
+          5,
+          6
+        ],
+        "acceptance": [
+          "Tasks 5/6: the verification still reports passing steps for typing, selecting and copying, scrolling and resizing; every selection step records the copied text, and the repeated-status, vanishing-selection and delayed-keystroke steps stay present and passing with strictness unchanged.",
+          "Task 7: the redraw scope is untouched — finished rows are written once, no repeated status, and the frame adapts without rewriting rows above the input window."
+        ],
+        "evidence": "Task 7/9 reviews and their unit runs; task 5/6 reviews; the runtime's run_client_terminal_e2e.py shows PASS for typing, select_and_copy, scrolling, idle, resize and interrupt and exited 0."
+      },
+      {
+        "requirement": "Answers drawn as a diff or as formatted markdown still render correctly with the new startup screen and sectioning (FR-14).",
+        "tasks": [
+          7,
+          9,
+          5
+        ],
+        "acceptance": [
+          "Task 5/6: the verification still reports passing steps for reading a change as a diff and for answers written as markdown and as code, with no such step dropped or made conditional.",
+          "Task 7: a diff and a marked-up answer are drawn whole with the new regions and frame present."
+        ],
+        "evidence": "Task 5 review (retained diff and markup steps); task 7 tests/test_regions.py::test_a_diff_and_a_marked_up_answer_are_drawn_whole_with_regions (723 tests OK); e2e exit 0."
+      },
+      {
+        "requirement": "'All of it' is proven by the client's real-terminal end-to-end verification, which must still fail on repeated status output, a vanishing selection and a delayed keystroke, and on a missing logo, versions, compact section or borders (FR-15; AC-7, AC-9).",
+        "tasks": [
+          5,
+          6
+        ],
+        "acceptance": [
+          "Tasks 5/6: every judged step is reported by name with its expected outcome and recorded screen; a missing, evidence-less or skipped step is a failure, never a pass; the run keeps every previous failure condition.",
+          "Task 6: a missing logo, version, region colour or input border turns the new steps red."
+        ],
+        "evidence": "Tasks 5/6 reviews; environment.yaml declares the new scenarios; tests/test_client_terminal_work_state.py and tests/test_client_terminal_identity.py; the runtime's tests/e2e/run_client_terminal_e2e.py exited 0."
+      },
+      {
+        "requirement": "The release was replanned before continuing, carrying already-started work into the new plan instead of restarting it (goal; D-036).",
+        "tasks": [],
+        "acceptance": [
+          "The release was replanned and already-started work was carried over into the new plan."
+        ],
+        "evidence": "Tasks 0–4 (earlier plan 20261205175634) are cancelled; the five replacement tasks 5–9 are specified from plan 20261205185120_rework-the-forgel-code-terminal-client-s, including the carried-over work-state and identity/colour work, and all five are done and reviewed."
+      },
+      {
+        "requirement": "The client change lands as a new version on top of the released client; no published tag is rewritten (scope boundary).",
+        "tasks": [
+          7,
+          8,
+          9
+        ],
+        "acceptance": [
+          "The client's screen work is delivered as the next client version, with the final version left to the release finalizer."
+        ],
+        "evidence": "forgel_code/__init__.py is 0.6.0-alpha.3; CHANGELOG.md Unreleased entries for the three features; no final version is present before publication (correct state)."
+      }
     ]
   },
   "control_push": {},
   "finalized_at": "",
-  "detail": "replanned",
+  "detail": "",
   "superseded_tasks": [
     "20261205175634_kompakte-arbeitszustands-sektion-statt-a",
     "20261205175634_kompakte-arbeitszustands-sektion-im-echt",
     "20261205175634_sitzung-mit-logo-und-beiden-versionen-er",
     "20261205175634_jedem-bildschirmbereich-eine-eigene-farb",
     "20261205175634_identit-tsblock-und-bereichsfarben-im-ec"
-  ]
+  ],
+  "next_at": "",
+  "error_retries": 0
 }
