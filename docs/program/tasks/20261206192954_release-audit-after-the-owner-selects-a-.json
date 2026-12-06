@@ -1,15 +1,70 @@
 {
   "id": "20261206192954_release-audit-after-the-owner-selects-a-",
   "title": "Release audit: After the owner selects a project through the client's own interface, asking to",
-  "spec": "",
+  "spec": "docs/program/specs/20261206192954_release-audit-after-the-owner-selects-a-.md",
   "summary": "After the owner selects a project through the client's own interface, asking to resume must continue the session for that project and never be reported as an invalid-request rejection, and the client's real-terminal end-to-end verification against the real engine must prove this and turn red when resume is rejected or the session cannot be resumed.",
   "requirements": [
-    "After the owner selects a project through the client's own interface, asking to resume must continue the session for that project and never be reported as an invalid-request rejection, and the client's real-terminal end-to-end verification against the real engine must prove this and turn red when resume is rejected or the session cannot be resumed."
+    "After the owner picks a project through the client's own interface and then asks to resume, the session of that same project is continued rather than a fresh session or another project's session.",
+    "A resume request that follows picking a project through the client's own interface is never answered as an invalid request; when the session cannot be continued, the answer names the reason for the failure.",
+    "A continued session keeps the earlier conversation of that project available, so work goes on in the same context rather than in an empty session.",
+    "When continuation fails, the project picked through the client's own interface remains the chosen project, so repeating the request targets the same project.",
+    "The product's real-terminal end-to-end verification covers picking a project through the client's own interface followed by asking to resume.",
+    "That verification passes only while the session of the picked project is continued, and turns red when the resume request is answered as an invalid request.",
+    "That verification turns red when the session cannot be continued, including when the earlier conversation of the picked project is absent after resuming.",
+    "That verification draws its evidence from the owner's real interaction with the product in a terminal; a canned answer, a recorded transcript or simulated input never stands in for it."
   ],
   "acceptance": [
-    "The required behavior is present: After the owner selects a project through the client's own interface, asking to resume must continue the session for that project and never be reported as an invalid-request rejection, and the client's real-terminal end-to-end verification against the real engine must prove this and turn red when resume is rejected or the session cannot be resumed."
+    "Picking a project through the client's own interface and then asking to resume continues that project's session, and the earlier conversation of that project is present in the continued session.",
+    "The answer to such a resume request is never an invalid-request rejection, and when continuation fails the answer names the reason.",
+    "After a failed continuation the picked project is unchanged, and a repeated resume request targets the same project.",
+    "The product's real-terminal end-to-end verification covers picking a project through the client's own interface and then asking to resume, and reports success only while that project's session is continued.",
+    "That verification turns red when the resume request is answered as an invalid request, and turns red when the session is not continued with its earlier conversation.",
+    "The real-terminal verification keeps the coverage it already provides with nothing removed, weakened or skipped — no repeated status output, a selection that stays and can be copied, and typed characters echoed without delay — and its evidence comes from the owner's real interaction rather than a stand-in."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "Resuming after picking a project continues that project's session and never answers an invalid request",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "The picked project stays chosen when continuation fails",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "Real-terminal proof of picking a project and then resuming",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "The real-terminal verification keeps its existing coverage and its real evidence",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        5
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "main",
   "test_command": [],
@@ -23,15 +78,20 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-06T19:29:54+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-06T20:05:41+00:00"
     }
   ],
   "created_at": "2026-12-06T19:29:54+00:00",
-  "started_at": "",
+  "started_at": "2026-12-06T20:05:41+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": ""
 }
