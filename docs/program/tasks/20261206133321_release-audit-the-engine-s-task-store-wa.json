@@ -138,7 +138,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "created_at": "2026-12-06T13:33:21+00:00",
   "started_at": "2026-12-06T19:29:54+00:00",
   "finished_at": "2026-12-06T19:59:22+00:00",
@@ -1429,117 +1429,112 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The attributed change is a coherent release-audit contribution: it adds the missing engine behaviours and the documentation that states them. `src/forgel/tasks.py` now records a `state_history` alongside the single current status, initialized at creation and capped defensively; `src/forgel/daemon.py` gains a hold-reason helper so the project state conveys why work is held back and reports a paused task; `docs/engine-behaviour.md` and `docs/engine-behaviour-audit.md` state the paused/blocked/history behaviours as outcome and record the differences closed; `CHANGELOG.md` matches the new wording. New verification was added in `tests/test_tasks.py` (state history, paused-queue) and `tests/test_task_review.py`, no existing verification was removed, skipped or weakened, and no test reads a documentation file. Documentation is text and is consistent with the stated behaviour. The QA verdict passed and the environment gate passed, so the repository test command exercising these behaviours is green.",
+      "summary": "The attributed change closes the audit's differences in favour of the stated behaviour and adds the missing attribution work: the task record now keeps the states a task passed through, a paused task holds its project, the project state names the reason work was held back, model answers served by a driver outside the engine and empty streamed answers are asked for again, the review interruption is recorded as infrastructure rather than a defect of the change, publication refuses a missing, unfinished or foreign audit verdict and an already published version, and the console session's error path and activity line are corrected. Source, tests, CHANGELOG and the behaviour documentation move together: docs/engine-behaviour.md states the behaviours with their acceptance, docs/engine-behaviour-audit.md records each delivered behaviour as confirmed or as a closed difference with the check that exercises it, and the attributed test files cover the new and corrected behaviour. No test was removed or skipped, no documentation-reading test was introduced, and the QA and environment gates pass, so the review-only criteria (behaviour documentation and intact verification) are met by reading the diff.",
       "requirements": [
         {
-          "requirement": "R1 — one current state per task record, accepted/failed/cancelled final, pause non-final, passed states readable afterwards",
+          "requirement": "AC1/R1: one current task state, accepted/failed/cancelled final, pause non-final, passed states readable",
           "verdict": "pass",
-          "note": "create_task initializes state_history and update_task appends entries; documented in engine-behaviour.md."
+          "note": "The record now keeps the ordered state history with entry moments; documented and exercised by the state-history and project-state checks."
         },
         {
-          "requirement": "R2 — interrupting stops the task, leaves the working list, marks and refuses requirements, keeps produced work",
+          "requirement": "AC2/R2: interrupting a task stops it, removes it from the working list, marks and refuses its requirements, keeps produced work for the audit",
           "verdict": "pass",
-          "note": "Existing cancellation/refusal/commit-range behaviour retained; audit doc records it and named checks cover it."
+          "note": "Cancellation, marked-document refusal and kept commit range are documented in the audit and covered by the task/cancellation checks."
         },
         {
-          "requirement": "R3 — retry/restart from requirements in any state, with visible resulting state",
+          "requirement": "AC3/R3: retry/restart from a task's own requirements in any state with a visible resulting state; finished tasks do not delay the queue",
           "verdict": "pass",
-          "note": "retry_task/restart accept any status; documented and exercised by any-status, paused and restart checks."
+          "note": "Any-status retry, restart and interrupted-run recovery checks are named in the audit evidence; the cancelled document refusal is consistent with R2."
         },
         {
-          "requirement": "R4 — one task at a time, finished/interrupted never delays next waiting task",
+          "requirement": "AC4/R4: one task at a time per project; a finished or interrupted task frees the next waiting task",
           "verdict": "pass",
-          "note": "Queue ordering retained; audit doc cites cancellation-leaves-next-free and queue-draining checks."
+          "note": "Ordering, cancellation and queue-draining checks are named and the audit states the next waiting task is offered immediately."
         },
         {
-          "requirement": "R5 — unattended queue advances to empty then waits, project not repicked until new work",
+          "requirement": "AC5/R5: unattended queue drained to empty, then the project is not picked up until new work arrives",
           "verdict": "pass",
-          "note": "Daemon iteration behaviour retained; documented and covered."
+          "note": "Daemon queue-draining and wait behaviour is stated and exercised by the daemon checks."
         },
         {
-          "requirement": "R6 — failed task retried on increasing-wait schedule, next attempt time readable",
+          "requirement": "AC6/R6: failed tasks retried with strictly increasing waits and the next attempt time readable",
           "verdict": "pass",
-          "note": "Backoff ladder and retry moment retained, surfaced via project_state and task record."
+          "note": "Backoff ladder recorded per task and reported by the project state; covered by increasing-wait and delayed-retry checks."
         },
         {
-          "requirement": "R7 — paused task never started, project does not advance past it, release held, only retry/rework/restart lifts",
+          "requirement": "AC7/R7: a paused task is never started, holds its project and its release stays unaudited or is handed to the controller; unplaceable work held with a stated reason",
           "verdict": "pass",
-          "note": "daemon project_state reports 'task paused'; audit doc records the pause-queue difference closed with a paused-queue check."
+          "note": "Pause hold on the queue and the reason in the project state were closed as differences and are exercised by the paused-queue, paused-lifecycle, release-hold and blocked-state checks."
         },
         {
-          "requirement": "R8 — work the engine cannot place is held back with stated reason in project state",
+          "requirement": "AC8/R9: publication refused for a change set whose audit verdict is missing, unfinished or foreign",
           "verdict": "pass",
-          "note": "daemon _hold_reason/_held_back_state produce 'task blocked: <reason>' for both shown task and queue-stopping hold."
+          "note": "Release-train checks and the audit record confirm the refusal."
         },
         {
-          "requirement": "R9 — release advances only after all tasks accepted and change set audited; refuse missing/unfinished/foreign audit verdict",
+          "requirement": "AC9/R10: an already published version is refused without touching its record, and the published version agrees with the reported outcome",
           "verdict": "pass",
-          "note": "Release-train publication guard retained; audit doc records it delivered."
+          "note": "Closed as a difference and covered by the release-train version checks."
         },
         {
-          "requirement": "R10 — already published version refused before record/history touched; published version matches reported outcome",
+          "requirement": "AC10/R11: critical or major finding sends the change set back, a non-blocking failed audit publishes with findings in the report",
           "verdict": "pass",
-          "note": "Audit doc records the immutability refusal and version/outcome agreement."
+          "note": "Release-train behaviour and its checks are recorded in the audit evidence."
         },
         {
-          "requirement": "R11 — critical/major finding returns change set to work; failing audit without blocking finding publishes with findings",
+          "requirement": "AC11/R12: completion follows checks, independent acceptable review and acceptance; automatic vs parked acceptance; failing check/review never completes",
           "verdict": "pass",
-          "note": "AUDIT_PROMPT and release-train handling reflect this; documented as behaviour."
+          "note": "QA, review, acceptance-order, automatic-acceptance and parked-acceptance checks are named."
         },
         {
-          "requirement": "R12 — completion order checks, independent review, acceptance; auto/manual/parked and failing check/review never completes",
+          "requirement": "AC12/R13: an unusable model answer after asking again is an infrastructure interruption handed to the controller, not blamed on the change, with a record of where the run stopped",
           "verdict": "pass",
-          "note": "task_review pipeline retained; audit doc cites QA, review, acceptance-order, auto- and parked-acceptance checks."
+          "note": "The reviewer-interruption record was corrected to infrastructure and the reviewer-interruption check exercises it."
         },
         {
-          "requirement": "R13 — no usable model answer after retry ends as infrastructure interruption handed to controller, record says where stopped",
+          "requirement": "AC13/R14: one answer per request worked from as text without requiring tool calls; unavailable answers asked for again",
           "verdict": "pass",
-          "note": "Documented and covered by interrupted-run recovery checks."
+          "note": "Model checks cover the single-answer text path and the retry of unusable answers, including driver-served answers."
         },
         {
-          "requirement": "R14 — one answer per request, worked as text without tool calls, deployment chooses endpoint/credentials",
+          "requirement": "AC14/R15: an unreadable answer ends the request with cause and next step while the open session answers the next message",
           "verdict": "pass",
-          "note": "Model client behaviour retained; documented in engine-behaviour and CHANGELOG."
+          "note": "Closed for both the engine and its console; console checks compare each failure kind with the message and next step that follow."
         },
         {
-          "requirement": "R15 — unavailable/unusable answer asked again; unreadable answer ends request with cause/next step, session stays open",
+          "requirement": "AC15/R16: cost recorded with the run — model calls and tokens reported, including cached share",
           "verdict": "pass",
-          "note": "Documented; audit doc records the unreadable-answer difference closed with console checks."
+          "note": "Stated in the behaviour documentation and exercised by the model checks."
         },
         {
-          "requirement": "R16 — cost recorded per run: model calls and tokens including cache share",
+          "requirement": "AC16/R17: every stated behaviour is exercised by the project's own verification and that verification passes",
           "verdict": "pass",
-          "note": "Documented in behaviour doc and CHANGELOG."
+          "note": "Each stated behaviour maps to a named check; the QA and environment gates pass."
         },
         {
-          "requirement": "R17 — every stated behaviour exercised by project verification so a regression turns it red, and it passes",
+          "requirement": "AC17/R18: no existing verification removed, skipped or weakened, and no verification reads a documentation file (review-only)",
           "verdict": "pass",
-          "note": "New state-history, paused-queue, hold-reason and retry checks added; QA and environment gate pass."
+          "note": "No test removal was detected, the attributed tests are additive or behaviour-following, and none of the attributed verification reads a documentation file; documentation correctness is judged by reading, as required."
         },
         {
-          "requirement": "R18 / AC17 — no existing verification removed, skipped or weakened, and none reads documentation",
+          "requirement": "AC18/R19: the stated behaviours, each with acceptance, are described as behaviour and outcome in the project's behaviour documentation (review-only)",
           "verdict": "pass",
-          "note": "Test-removal report shows none; added tests (test_tasks.py, test_task_review.py) do not read documentation."
-        },
-        {
-          "requirement": "R19 / AC18 — stated behaviours described with acceptance as behaviour/outcome in behaviour documentation",
-          "verdict": "pass",
-          "note": "engine-behaviour.md lists paused state, history readability, pause hold, hold reason; engine-behaviour-audit.md records closed differences against named checks; read only, no test required."
+          "note": "docs/engine-behaviour.md states the behaviours with the acceptance by which each is judged in behavioural terms, and the audit document records each area as confirmed or as a closed difference with its evidence."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261206133321_release-audit-the-engine-s-task-store-wa.review.md"
     },
     "prerelease": {
-      "version": "0.4.0-alpha.3",
-      "tag": "v0.4.0-alpha.3",
+      "version": "0.4.0-alpha.4",
+      "tag": "v0.4.0-alpha.4",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.4.0-alpha.3"
+        "tag": "v0.4.0-alpha.4"
       },
       "status": "pushed"
     },
@@ -1578,6 +1573,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-06T19:59:23+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-06T19:59:23+00:00"
     }
   ]

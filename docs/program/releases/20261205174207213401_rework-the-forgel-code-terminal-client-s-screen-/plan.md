@@ -28,11 +28,12 @@ Rework the Forgel Code terminal client's screen so that it opens with an ASCII l
 - `20261205190805_give-each-screen-region-its-own-colour-a` — Give each screen region its own colour and border the input window (code, done)
 - `20261205190805_open-the-session-with-an-ascii-logo-and-` — Open the session with an ASCII logo and both product versions (code, done)
 - `20261205190805_show-a-compact-project-scoped-work-state` — Show a compact project-scoped work state instead of the task history (code, done)
-- `20261206133321_release-audit-after-the-owner-selects-a-` — Release audit: After the owner selects a project, the client's resume command reports 'invalid (code, pending)
-- `20261206133321_release-audit-the-engine-s-task-store-wa` — Release audit: The engine's task-store, watchdog, release-train, task-review, controller and mo (main, done)
+- `20261206133321_release-audit-after-the-owner-selects-a-` — Release audit: After the owner selects a project, the client's resume command reports 'invalid (code, done)
+- `20261206133321_release-audit-the-engine-s-task-store-wa` — Release audit: The engine's task-store, watchdog, release-train, task-review, controller and mo (main, pending)
+- `20261206192954_release-audit-after-the-owner-selects-a-` — Release audit: After the owner selects a project through the client's own interface, asking to (main, pending)
 
 ## Audit
 
-- Rounds: 1
+- Rounds: 2
 - Verdict: fail
 - Report: `docs/program/releases/20261205174207213401_rework-the-forgel-code-terminal-client-s-screen-/audit.md`

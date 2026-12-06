@@ -5,7 +5,7 @@
 - Runtime: local + environment.yaml
 - Verdict: **PASS**
 - Exit code: 0
-- Finished: 2026-12-06T17:03:27+00:00
+- Finished: 2026-12-06T20:04:32+00:00
 
 ## Checks
 
@@ -18,21 +18,21 @@ $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 ......................................................................................error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpcb5g4zfm/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpcb5g4zfm/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmps6s0273r/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmps6s0273r/model-script.json does not exist
 .....[spec] task 1/1: writing
-[plan] client-a2304c01: 1 task(s) recorded and queued
+[plan] client-310b9991: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-..............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................[spec] task 1/1: writing
-[plan] proposals-205b1222: 1 task(s) recorded and queued
-..................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+.........................................................................................................................................................................[agent] 20261206200023_inspect-and-finish: context handoff to session 2 (~8924/3072 tokens)
+[agent] 20261206200031_record-the-handoff: context handoff to session 2 (~5168/3072 tokens)
+[agent] 20261206200031_record-the-handoff: context handoff to session 3 (~9443/3072 tokens)
+...........................................................................................................................................................................................................................................................................................................................................................................................................................[spec] task 1/1: writing
+[plan] proposals-b76e6591: 1 task(s) recorded and queued
+.......................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1121 tests in 295.125s
+Ran 1132 tests in 308.264s
 
 OK
-[agent] 20261206165928_inspect-and-finish: context handoff to session 2 (~8927/3072 tokens)
-[agent] 20261206165936_record-the-handoff: context handoff to session 2 (~5171/3072 tokens)
-[agent] 20261206165936_record-the-handoff: context handoff to session 3 (~9446/3072 tokens)
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -460,6 +460,6 @@ OK
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-e32ed1e9: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-ac6ee6ec: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 
 ```
