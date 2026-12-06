@@ -1,15 +1,130 @@
 {
   "id": "20261206133321_release-audit-the-engine-s-task-store-wa",
   "title": "Release audit: The engine's task-store, watchdog, release-train, task-review, controller and mo",
-  "spec": "",
+  "spec": "docs/program/specs/20261206133321_release-audit-the-engine-s-task-store-wa.md",
   "summary": "The engine's task-store, watchdog, release-train, task-review, controller and model behaviour ships changed without an attributed, reviewed task; the reviewed `main` work of this release is limited to the e2e test additions of tasks 5 and 6.",
   "requirements": [
-    "The engine's task-store, watchdog, release-train, task-review, controller and model behaviour ships changed without an attributed, reviewed task; the reviewed `main` work of this release is limited to the e2e test additions of tasks 5 and 6."
+    "R1: the record of a task names exactly one current state at a time — waiting, running, paused, in review, held back, accepted, failed or cancelled — where accepted, failed and cancelled are the only final states and a pause is a non-final hold, and the states a task passed through stay readable afterwards.",
+    "R2: interrupting a running task stops it, takes it out of the project's working task list, marks its own requirements as interrupted at the top, makes those requirements refused on every later work path, and keeps the work it already produced for the audit of the change set.",
+    "R3: a task can be retried or restarted from its own requirements in any state, running, in review and finished included; a retry continues from where the run stopped, a restart rewrites the requirements and starts over, and the resulting state is visible.",
+    "R4: a project works on one task at a time and its other tasks wait in the same queue; a finished or interrupted task never delays the next waiting task of its project.",
+    "R5: with nobody present the engine advances a project's queue one step at a time until it is empty and then waits, and a project with nothing left to do is not picked up again until new work arrives for it.",
+    "R6: a failed task is retried on its own schedule in which every later attempt waits longer than the one before, and the time of the next attempt is readable from the record of that task.",
+    "R7: a paused task is never started by the queue and never lets its project advance past it; only an explicit retry, rework or restart lifts the pause, and a release that still holds a paused task is handed to the agent that controls the run and stays unaudited until the task is resumed or the release is stopped.",
+    "R8: work the engine cannot place is never dropped silently but held back awaiting a decision, and the project's state says so together with the reason.",
+    "R9: a release advances only after every task in it is accepted and its change set has been audited; publication is refused for a change set whose audit verdict is missing, unfinished or made for another change set.",
+    "R10: an already published version is refused for a later change before that version's record and change history are touched, and the published version and the reported release outcome are checked against each other.",
+    "R11: an audit finding that is critical or major sends the change set back to work through the channel that owns it, while a failed audit with no blocking finding publishes with its findings kept in the audit report.",
+    "R12: completion requires, in order, the task's own checks passing, an independent review finding the change acceptable, and then acceptance; automatic acceptance completes a task with nobody present, a task parked for a person stays in review until that decision is recorded, and a failing check or a failing review never completes the task.",
+    "R13: a run that cannot obtain a usable model answer after asking again ends as an infrastructure interruption handed to the agent that controls the run, is never blamed on the change under work, leaves the recorded state saying where the run stopped so that recovery is decided from it, and the control decision and its resulting state are visible.",
+    "R14: one answer is requested per request and the engine works from that answer as text without requiring the model to call tools, while the deployment chooses where the model is reached and with which credentials.",
+    "R15: an unavailable or unusable answer is asked for again before the engine gives up, and an answer that cannot be read ends the request with its cause and the next step instead of continuing without an outcome, leaving an open session able to answer the next message.",
+    "R16: the cost of a run is recorded with that run: the number of model calls and the number of tokens reported for the answers it used, including the share served from a cache.",
+    "R17: every behaviour stated here except the statement of these behaviours itself is exercised by the project's own verification, so that a regression in any of them turns that verification red instead of passing unnoticed, and the verification passes with that coverage in place.",
+    "R18: no existing verification is removed, skipped or weakened by this work.",
+    "R19: the agreed behaviour of these areas is described, with its acceptance, in the project's behaviour documentation as behaviour and outcome rather than implementation."
   ],
   "acceptance": [
-    "The required behavior is present: The engine's task-store, watchdog, release-train, task-review, controller and model behaviour ships changed without an attributed, reviewed task; the reviewed `main` work of this release is limited to the e2e test additions of tasks 5 and 6."
+    "AC1: a task's record carries one current state at a time, accepted, failed and cancelled are its only final states, a pause is a non-final hold, and the states it passed through stay readable; judged by the repository test gate.",
+    "AC2: interrupting a running task leaves it stopped, out of the working task list, its own requirements marked and refused on every later work path, with the work it already produced still available for the audit of the change set; judged by the repository test gate.",
+    "AC3: retry and restart from a task's own requirements succeed in every state, running, in review and finished included, with a visible resulting state, and a finished or interrupted task does not delay the next waiting task of its project; judged by the repository test gate.",
+    "AC4: a project's queue is worked one task at a time and a finished or interrupted task leaves the next waiting task free to proceed immediately; judged by the repository test gate.",
+    "AC5: left alone, the engine works a project's queue to empty and then stops picking that project up until new work arrives for it; judged by the repository test gate.",
+    "AC6: a failed task's later attempts are spaced by strictly increasing waits and the time of the next attempt is readable from its record; judged by the repository test gate.",
+    "AC7: a paused task is never started and keeps its release unaudited until it is resumed or the release is stopped, and work the engine cannot place is held back with a stated reason in the project's state; judged by the repository test gate.",
+    "AC8: publication is refused for a change set whose audit verdict is missing, unfinished or made for another change set; judged by the repository test gate.",
+    "AC9: an already published version is refused for a later change without its record or change history being touched, and the published version agrees with the reported release outcome; judged by the repository test gate.",
+    "AC10: a critical or major finding sends the change set back to work, and a failed audit with no blocking finding publishes with its findings kept in the audit report; judged by the repository test gate.",
+    "AC11: completion follows the task's own checks, then an independent acceptable review, then acceptance; automatic acceptance completes a task with nobody present, a task parked for a person stays in review until the decision is recorded, and a failing check or review never completes the task; judged by the repository test gate.",
+    "AC12: a run without a usable model answer after asking again ends as an infrastructure interruption handed to the agent that controls the run, is not blamed on the change, leaves the record saying where the run stopped, and the control decision and its resulting state are visible; judged by the repository test gate.",
+    "AC13: one answer is requested per request and worked from as text without requiring tool calls, and an unavailable or unusable answer is asked for again before the engine gives up; judged by the repository test gate.",
+    "AC14: an answer that cannot be read ends the request with its cause and the next step, and the open session stays open and answers the next message; judged by the repository test gate.",
+    "AC15: the cost recorded with a run carries the number of model calls and the number of tokens reported for the answers it used, including the share served from a cache; judged by the repository test gate.",
+    "AC16: every behaviour stated here except the statement of these behaviours itself is exercised by the project's own verification and that verification passes, so a regression in any stated behaviour turns it red; judged by the repository test gate.",
+    "AC17: no existing verification was removed, skipped or weakened by this work, and no verification reads a documentation file; judged by review.",
+    "AC18: the stated behaviours of these areas, each with its acceptance, are described as behaviour and outcome in the project's behaviour documentation; judged by review."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "Task state, interruption and requeueing",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Unattended operation of a project's queue",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "How a release advances",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Completion order, acceptance and control handoff",
+      "requirements": [
+        11,
+        12
+      ],
+      "acceptance": [
+        10,
+        11
+      ]
+    },
+    {
+      "title": "How the engine talks to the model",
+      "requirements": [
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "title": "Attribution, coverage and the agreed statement",
+      "requirements": [
+        16,
+        17,
+        18
+      ],
+      "acceptance": [
+        15,
+        16,
+        17
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "main",
   "test_command": [],
@@ -23,9 +138,10 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "created_at": "2026-12-06T13:33:21+00:00",
-  "started_at": "",
+  "started_at": "2026-12-06T16:22:09+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": ""
 }
