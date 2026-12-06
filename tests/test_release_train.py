@@ -1664,6 +1664,66 @@ class ReleaseTrainTest(unittest.TestCase):
         assert updated is not None
         self.assertEqual(updated["status"], "running")
 
+    def test_a_review_verdict_sends_the_task_back_to_work(self) -> None:
+        release, task = self._release()
+        update_task(
+            self.layout,
+            str(task["id"]),
+            status="failed",
+            result={
+                "qa": {"status": "pass"},
+                "review": {
+                    "status": "fail",
+                    "summary": "tests were removed",
+                    "blocking": ["restore the removed test"],
+                },
+                "failure": {
+                    "kind": "review",
+                    "message": "tests were removed",
+                },
+            },
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "operation": "task_review",
+                        "reason": "recover the failed task",
+                    }
+                )
+            ]
+        )
+
+        def operation(*args, **kwargs):  # type: ignore[no-untyped-def]
+            if args[3] == "task_rework":
+                update_task(
+                    self.layout, str(task["id"]), status="pending"
+                )
+            return "queued"
+
+        with patch(
+            "forgel.runtime_ops.run_operation", side_effect=operation
+        ) as run:
+            process_releases(
+                self.settings,
+                self.ledger,
+                self.project,
+                self.layout,
+                client,
+                log=lambda _m: None,
+            )
+        self.assertEqual(run.call_args.args[3], "task_rework")
+        self.assertEqual(
+            run.call_args.args[4]["feedback"],
+            ["restore the removed test"],
+        )
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        updated = load_release(self.layout, str(release["id"]))
+        assert updated is not None
+        self.assertEqual(updated["status"], "running")
+
     def test_a_paused_task_holds_the_release_until_the_controller_resumes_it(
         self,
     ) -> None:

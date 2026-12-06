@@ -382,7 +382,13 @@ def task_stage(task: Mapping[str, Any]) -> str:
         and str(review.get("status") or "") == "pass"
     ):
         return "acceptance"
-    if kind == "review" or str(review.get("status") or "") in {"fail", "error"}:
+    if kind == "review" or str(review.get("status") or "") == "fail":
+        # A review verdict is a concrete defect: the change goes back to
+        # implementation with the reviewer's findings, not through the same
+        # review again.
+        return "developer"
+    if str(review.get("status") or "") == "error":
+        # No verdict was produced: the review itself is what must run again.
         return "review"
     if kind in {"qa", "check", "environment"} or str(
         qa.get("status") or ""

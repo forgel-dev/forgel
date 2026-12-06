@@ -899,8 +899,11 @@ STAGE_NOTES: dict[str, str] = {
         "are uncommitted needs task_finalize before QA. A task in review "
         "whose reviewer produced no verdict (review error) is not waiting "
         "for the owner: task_review runs QA and the review again, and "
-        "task_retry resumes at that stage. Do not accept a task without a "
-        "passing review and QA."
+        "task_retry resumes at that stage. A task that failed review with "
+        "a verdict and blocking findings is a defect in the change: send "
+        "it back to implementation with those findings (rework or "
+        "task_retry), not through the same review again. Do not accept a "
+        "task without a passing review and QA."
     ),
     "task_progress": (
         "This is a progress checkpoint, not a failure. The task is still "

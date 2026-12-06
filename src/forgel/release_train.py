@@ -2694,16 +2694,60 @@ def process_releases(
 
                     task = stopped[0]
                     task_id = str(task.get("id") or "")
+                    result = dict(task.get("result") or {})
+                    review = dict(result.get("review") or {})
+                    before = (
+                        str(task.get("status") or ""),
+                        str(review.get("status") or ""),
+                    )
                     try:
-                        text = runtime_ops.run_operation(
-                            settings,
-                            ledger,
-                            project,
-                            "task_review",
-                            {"task_id": task_id},
-                            client,
-                            log,
+                        if str(review.get("status") or "") == "fail":
+                            # A review verdict is a defect in the change:
+                            # return it to implementation with the reviewer's
+                            # findings instead of asking the same review again.
+                            feedback = [
+                                str(item).strip()
+                                for item in (review.get("blocking") or [])
+                                if str(item).strip()
+                            ] or [
+                                str(review.get("summary") or "task review failed")
+                            ]
+                            text = runtime_ops.run_operation(
+                                settings,
+                                ledger,
+                                project,
+                                "task_rework",
+                                {
+                                    "task_id": task_id,
+                                    "feedback": feedback,
+                                },
+                                client,
+                                log,
+                            )
+                        else:
+                            text = runtime_ops.run_operation(
+                                settings,
+                                ledger,
+                                project,
+                                "task_review",
+                                {"task_id": task_id},
+                                client,
+                                log,
+                            )
+                        current = tasks.get_task(layout, task_id) or task
+                        current_result = dict(current.get("result") or {})
+                        after = (
+                            str(current.get("status") or ""),
+                            str(
+                                (dict(current_result.get("review") or {}))
+                                .get("status")
+                                or ""
+                            ),
                         )
+                        if after == before:
+                            raise ValueError(
+                                "task_review produced no new task state"
+                            )
                     except Exception as exc:  # noqa: BLE001
                         _record_release_error(
                             release, "task_review", exc, task_id

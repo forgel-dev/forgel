@@ -164,9 +164,9 @@ class TasksTest(unittest.TestCase):
             review_task["id"],
             status="failed",
             result={
-                "failure": {"kind": "review", "message": "no"},
+                "failure": {"kind": "external", "message": "no verdict"},
                 "qa": {"status": "pass"},
-                "review": {"status": "fail"},
+                "review": {"status": "error"},
             },
         )
         retried = tasks.retry_task(self.layout, review_task["id"])
@@ -389,6 +389,32 @@ class TasksTest(unittest.TestCase):
         retried = tasks.retry_task(self.layout, task["id"])
         self.assertEqual(retried["status"], "pending")
         self.assertEqual(retried["result"]["resume_stage"], "review")
+
+    def test_a_review_verdict_resumes_at_implementation(self) -> None:
+        task = tasks.create_task(
+            self.layout, "Review verdict", ["A"], ["B"], repo_id="main"
+        )
+        tasks.update_task(
+            self.layout,
+            task["id"],
+            status="failed",
+            result={
+                "qa": {"status": "pass"},
+                "review": {
+                    "status": "fail",
+                    "summary": "tests were removed",
+                    "blocking": ["restore the test"],
+                },
+                "failure": {
+                    "kind": "review",
+                    "message": "tests were removed",
+                },
+                "feedback": ["restore the test"],
+            },
+        )
+        retried = tasks.retry_task(self.layout, task["id"])
+        self.assertEqual(retried["status"], "pending")
+        self.assertNotIn("resume_stage", retried["result"])
 
     def test_a_paused_task_is_not_runnable_and_is_reported(self) -> None:
         task = tasks.create_task(

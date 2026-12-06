@@ -49,6 +49,7 @@ RELEASE_WORK_ACTIONS = (
     "controller:",
     "retry:",
     "respec:",
+    "review:",
     "task_retry:",
     "task_restart:",
 )

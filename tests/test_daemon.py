@@ -179,8 +179,8 @@ class DaemonTest(unittest.TestCase):
                 task["id"],
                 result={
                     "qa": {"status": "pass"},
-                    "review": {"status": "fail"},
-                    "failure": {"kind": "review", "message": "no"},
+                    "review": {"status": "error"},
+                    "failure": {"kind": "external", "message": "no verdict"},
                 },
             )
             tasks.retry_task(layout, task["id"])
