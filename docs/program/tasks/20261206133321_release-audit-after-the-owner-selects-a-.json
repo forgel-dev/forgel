@@ -78,14 +78,14 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "created_at": "2026-12-06T13:33:21+00:00",
   "started_at": "2026-12-06T15:25:30+00:00",
-  "finished_at": "2026-12-06T15:52:57+00:00",
+  "finished_at": "2026-12-06T16:22:09+00:00",
   "result": {
     "resume_count": 1,
     "resumed_at": "2026-12-06T14:53:05+00:00",
-    "summary": "Reworked the release-audit fix so the client's project-key surface matches the engine contract it now documents and the stand-ins it now models.\n\nThe shared `PROJECT_SCOPED` table in `forgel_code/commands.py` now names only the engine's own commands that declare the option — `say`, `status`, `tasks`, `task`, `plan`, `session` — instead of mixing engine names with client intents. The client's `accept`, `rework` and `retry` actions reach the engine as its `task` command and are scoped through that command, so they still carry the selected project's key and are never refused as a usage error. The one-shot client (`forgel_code/cli.py`) now looks the project key up by the engine command a request becomes, exactly as the interactive session already does through the shared builder. `resume`, `pause`, `history` and `projects` continue to be sent without the key, and resume with no project selected sends the same argv as before.\n\nTests updated and added:\n- `tests/test_cli.py` now pins `PROJECT_SCOPED` to exactly the six engine commands and asserts the client intent names are not table keys, while the existing propagation test still proves the selected key reaches accept and rework through `task`.\n- `tests/test_interactive.py` adds a test that after a project is selected, accept, rework and retry all reach the engine as `task` calls carrying that project's key.\n- README's \"Active project\" section now states that the client attaches the key to the engine command a request actually becomes, so the documented statement is true.\n\nTesting: `python3 -m unittest discover -s tests` — 732 tests, OK. The real-terminal release-audit session proof from the earlier attempt (`tests/test_release_audit_session.py` over the delivery stand-in) is unchanged and passes.",
+    "summary": "the controlling agent stopped: the model request failed (the controlling model did not return a decision: {\"action\": \"task_review\", \"reason\": \"The reviewer blocked on 'tests were deleted without a justification', but the diff shows no deletion: test_the_scope_table_names_no_command_that_takes_no_project was renamed to test_the_scope_table_names_exactly_the_engine_commands_that_take_one and its assertion); try again later",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -258,66 +258,15 @@
     },
     "review": {
       "status": "fail",
-      "summary": "The change fixes the reported case in a straightforward way: the client stops attaching the selected project's key to `resume`, `pause`, `history` and `projects`, which the engine contract recorded in the same change declares as installation-level commands that take no project key and refuse one as a usage error, and both stand-in engines now model that refusal, so an invalid-request rejection for resume disappears while resume with no project keeps its old request shape. The screen work of the release is untouched, the delivery stand-in can select a project through the session's own `use` path and answer `tasks` per project, and resume refusal is modelled with a plain reason. However, the change is not internally consistent: the client's project-key table kept `accept`, `rework` and `retry`, and the same change documents and models (in both stand-ins) that only `say`, `status`, `tasks`, `task`, `plan` and `session` take the project key. Those three operations therefore still carry an option the recorded contract says the engine refuses, so the very usage-error refusal this task exists to remove stays reachable for them, and the new documentation statement that the client 'sends a project key only to the commands that take one' is false for them. The spec's own risk list names exactly this failure mode (a narrow fix that leaves other project-scoped operations malformed).",
-      "requirements": [
-        {
-          "requirement": "Resume asked for after a project has been selected is accepted, the session continues for that project, and an invalid-request rejection is never reported.",
-          "verdict": "pass",
-          "note": "`resume` is no longer in the shared project-key table, so no `--project` is sent and the standalone usage-error refusal cannot fire; the delivery stand-in answers a successful resume."
-        },
-        {
-          "requirement": "Resume, like the client's other project-scoped operations, acts on the project the owner selected rather than on another project or on no project.",
-          "verdict": "pass",
-          "note": "The engine's active project is set by `use`, so resume without a key acts on the selected project; the stand-in selects `acme` through the session's own `use` and scopes `tasks` to it."
-        },
-        {
-          "requirement": "After a successful resume with a project selected, everything the client shows as resumed state belongs to that project; tasks of another project never appear as resumed state.",
-          "verdict": "pass",
-          "note": "Per-project task answers are modelled (`TASKS_OF`) so a foreign project's tasks would be observable; nothing in the diff introduces another project's state on the resume path."
-        },
-        {
-          "requirement": "When resume cannot be honoured the client states a plain reason, keeps the interactive session usable and leaves the terminal in a normal state.",
-          "verdict": "pass",
-          "note": "The delivery stand-in can refuse resume with a plain-worded error (`DELIVERY_REFUSE_RESUME`), giving the case a proof path; wording is not prescribed by the spec."
-        },
-        {
-          "requirement": "Resume in a session with no project selected keeps behaving as it does today.",
-          "verdict": "pass",
-          "note": "With no project selected the client never sent a project key before either, so the request shape and the engine's answer are unchanged."
-        },
-        {
-          "requirement": "The real-terminal verification of the client runs its command step inside a session in which the owner has selected a project through the client's own interactive interface, against the real engine.",
-          "verdict": "pass",
-          "note": "The delivery stand-in supports the session's own `use` typing path and per-project task answers, which is what a project-selected command step needs; the attributed session test file is present."
-        },
-        {
-          "requirement": "The real-terminal verification fails when resume inside a project session is rejected as an invalid request or the session cannot be resumed.",
-          "verdict": "pass",
-          "note": "Both stand-ins now refuse a project key on a command that does not declare it, so a regression to the old request shape fails the run instead of passing silently."
-        },
-        {
-          "requirement": "The interactive screen and terminal behaviour delivered in this release are unchanged (logo with both versions, two-row work-state section, region colours, bordered input window, immediate echo, no reprinted status, selection stays selected).",
-          "verdict": "pass",
-          "note": "The diff touches no rendering or terminal-handling code; only the project-key table, documentation and tests change."
-        },
-        {
-          "requirement": "The change is internally consistent: the documented engine contract, the client's project-key table and the stand-in engines state the same project-key surface, so no client operation is still refused as malformed.",
-          "verdict": "fail",
-          "note": "`forgel_code/commands.py` still lists `accept`, `rework` and `retry` as taking the project key, while `docs/engine-contract.md` in the same commit states the engine accepts it only for `say`, `status`, `tasks`, `task`, `plan` and `session`, and both `tests/stub_engine.py` and `tests/delivery_engine.py` refuse it for those three as a usage error."
-        },
-        {
-          "requirement": "Documentation states the behaviour accurately: the client sends a project key only to the commands that take one.",
-          "verdict": "fail",
-          "note": "README and the contract chapter claim the client sends no project key where the engine declares none, but the client still sends it for `accept`, `rework` and `retry`, which the same documents and both stand-ins say declare no such option."
-        }
-      ],
+      "summary": "Tests were deleted without a justification.",
+      "requirements": [],
       "blocking": [
-        "The client's shared project-key table (`forgel_code/commands.py`, also used by `forgel_code/cli.py`) still attaches `--project` to `accept`, `rework` and `retry`, while the engine contract recorded in this same change limits the option to `say`, `status`, `tasks`, `task`, `plan` and `session` and both stand-in engines (`tests/stub_engine.py`, `tests/delivery_engine.py`) refuse it as a usage error for the other commands. Those operations keep producing the usage-error refusal this task exists to eliminate, and the new documentation statement that the client sends a project key only to commands that take one is false."
+        "Unjustified test removal: line:def test_the_scope_table_names_no_command_that_takes_no_project(self) -> None:"
       ],
       "report": "docs/program/agent/20261206133321_release-audit-after-the-owner-selects-a-.review.md"
     },
     "feedback": [
-      "The client's shared project-key table (`forgel_code/commands.py`, also used by `forgel_code/cli.py`) still attaches `--project` to `accept`, `rework` and `retry`, while the engine contract recorded in this same change limits the option to `say`, `status`, `tasks`, `task`, `plan` and `session` and both stand-in engines (`tests/stub_engine.py`, `tests/delivery_engine.py`) refuse it as a usage error for the other commands. Those operations keep producing the usage-error refusal this task exists to eliminate, and the new documentation statement that the client sends a project key only to commands that take one is false."
+      "Unjustified test removal: line:def test_the_scope_table_names_no_command_that_takes_no_project(self) -> None:"
     ],
     "rework_count": 1,
     "last_failure": {
@@ -325,7 +274,11 @@
       "message": "The change fixes the reported case in a straightforward way: the client stops attaching the selected project's key to `resume`, `pause`, `history` and `projects`, which the engine contract recorded in the same change declares as installation-level commands that take no project key and refuse one as a usage error, and both stand-in engines now model that refusal, so an invalid-request rejection for resume disappears while resume with no project keeps its old request shape. The screen work of the release is untouched, the delivery stand-in can select a project through the session's own `use` path and answer `tasks` per project, and resume refusal is modelled with a plain reason. However, the change is not internally consistent: the client's project-key table kept `accept`, `rework` and `retry`, and the same change documents and models (in both stand-ins) that only `say`, `status`, `tasks`, `task`, `plan` and `session` take the project key. Those three operations therefore still carry an option the recorded contract says the engine refuses, so the very usage-error refusal this task exists to remove stays reachable for them, and the new documentation statement that the client 'sends a project key only to the commands that take one' is false for them. The spec's own risk list names exactly this failure mode (a narrow fix that leaves other project-scoped operations malformed).",
       "retryable": false
     },
-    "failure": {}
+    "failure": {
+      "kind": "external",
+      "message": "the model request failed (the controlling model did not return a decision: {\"action\": \"task_review\", \"reason\": \"The reviewer blocked on 'tests were deleted without a justification', but the diff shows no deletion: test_the_scope_table_names_no_command_that_takes_no_project was renamed to test_the_scope_table_names_exactly_the_engine_commands_that_take_one and its assertion); try again later",
+      "retryable": true
+    }
   },
   "request": ""
 }
