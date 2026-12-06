@@ -20,6 +20,7 @@ import select
 import subprocess
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
@@ -498,6 +499,54 @@ class Terminal:
         top = self.row_y(max(0, min(first, last)))
         bottom = self.row_y(min(self.rows - 1, max(first, last)))
         return self.select((2, top), (geometry.width - 3, bottom))
+
+    def colour(self, rows: Sequence[int]) -> tuple[int, int, int] | None:
+        """The colour the terminal draws the text of these rows in.
+
+        The window is read back as the pixels the terminal itself painted, so
+        the judgement is made on what the terminal shows rather than on any
+        setting held by the program running inside it. The background is the
+        colour most of the window holds; for the given rows, the text colour is
+        the most common colour that is not the background.
+        """
+
+        if not rows:
+            return None
+        from Xlib import X
+
+        geometry = self.window.get_geometry()
+        image = self.window.get_image(
+            0, 0, geometry.width, geometry.height, X.ZPixmap, 0xFFFFFFFF
+        )
+        data = image.data
+        stride = max(1, len(data) // max(1, geometry.height))
+        step = max(1, stride // max(1, geometry.width))
+
+        def pixel(offset: int) -> tuple[int, int, int]:
+            value = int.from_bytes(data[offset : offset + step], "little")
+            return (value & 0xFF, (value >> 8) & 0xFF, (value >> 16) & 0xFF)
+
+        whole: Counter[tuple[int, int, int]] = Counter()
+        for y in range(geometry.height):
+            start = y * stride
+            for x in range(geometry.width):
+                whole[pixel(start + x * step)] += 1
+        if not whole:
+            return None
+        background = whole.most_common(1)[0][0]
+
+        cell = geometry.height / float(max(1, self.rows))
+        found: Counter[tuple[int, int, int]] = Counter()
+        for row in rows:
+            top = int(row * cell + cell * 0.2)
+            bottom = int((row + 1) * cell - cell * 0.2)
+            for y in range(max(0, top), min(geometry.height, bottom)):
+                start = y * stride
+                for x in range(geometry.width):
+                    colour = pixel(start + x * step)
+                    if colour != background:
+                        found[colour] += 1
+        return found.most_common(1)[0][0] if found else None
 
     def copy(self) -> str:
         """Copy the selection with the terminal's own key, then read it back."""

@@ -143,6 +143,22 @@ the release.
 
 #### Admitted additional change: what the client's real-terminal verification proves
 
+- The client's real-terminal end-to-end run judges the first screen of the
+  installed client before any keystroke: a text-art logo over at least two rows
+  together with the installed client's own version and the version the running
+  engine reports for itself, each beside its own label. A missing logo, a logo
+  reduced to one plain line, or a missing or different version turns that step
+  red.
+- On the live screen of the same run, the current project, the task list, the
+  current work and the input window are read back from the terminal's own
+  pixels and each must show a colour different from the other three; the run
+  records which colour it observed for each region. The input window must be
+  enclosed by a border visible on the screen. A region that cannot be
+  identified, two regions sharing one colour, or a missing border turns that
+  step red.
+- A selection made over the startup identity block and a selection crossing a
+  section border both stay selected after the release and after the pointer
+  moves, and the terminal copies exactly the selected text.
 - The client's real-terminal end-to-end run starts the installed client on a
   real terminal in a disposable project that holds finished, in-progress and
   queued tasks, and reports a step that judges the working-state area as the

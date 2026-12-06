@@ -14,23 +14,28 @@ judgement is made on what the terminal and its selections actually hold. Only
 the answer of the external model service the engine depends on is supplied from
 outside the stack, through the engine's documented file bridge.
 
-The scenario drives, as separately reported steps: the compact working-state
-area of the selected project on the first screen, the same area following the
-work while that session stays open, the area of a second project the session is
-started on, a session with no project selected, typing a message, entering a
-command, selecting text and copying it, opening the detailed view of the
-agent's own activity and returning from it, reading a change as a diff before
-it is decided, an answer written as markdown and code, a multi-line message, a
-message corrected in place inside one line and inside a message of several
-lines, an answer longer than the window, scrolling through earlier output,
-idling, resizing the window, interrupting a running answer and continuing the
-conversation. Every step states its expected observable outcome and records the
-screen and clipboard evidence it was judged on. A step that cannot be exercised
-is a failure: nothing is skipped here, and one red step makes the gate red.
+The scenario drives, as separately reported steps: the startup identity block
+(the text-art logo and both labelled product versions), the four screen regions
+told apart by the colour the terminal draws for each and the border around the
+input window, the compact working-state area of the selected project on the
+first screen, the same area following the work while that session stays open,
+the area of a second project the session is started on, a session with no
+project selected, typing a message, entering a command, selecting text and
+copying it (over the identity block and across a section border), opening the
+detailed view of the agent's own activity and returning from it, reading a
+change as a diff before it is decided, an answer written as markdown and code,
+a multi-line message, a message corrected in place inside one line and inside a
+message of several lines, an answer longer than the window, scrolling through
+earlier output, idling, resizing the window, interrupting a running answer and
+continuing the conversation. Every step states its expected observable outcome
+and records the screen and clipboard evidence it was judged on. A step that
+cannot be exercised is a failure: nothing is skipped here, and one red step
+makes the gate red.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shlex
@@ -192,6 +197,207 @@ def says_no_project(row: str) -> bool:
             "none selected",
         )
     )
+
+
+# The labels the client draws over the identity block and the screen regions.
+# The run reads them from the screen itself: it knows which value is the
+# client's and which is the engine's by the word the terminal displays beside
+# each one, not by a setting inside the client.
+CLIENT_VERSION_LABEL = re.compile(
+    r"(?i)\bforgel[\s-]*code\s+(v?\d\S*)"
+)
+ENGINE_VERSION_LABEL = re.compile(
+    r"(?im)^\s*engine\s+(v?\d\S*)"
+)
+PROJECT_ROW = re.compile(r"^\s*project\s*:", re.IGNORECASE)
+TASK_ROW = re.compile(
+    r"^\s*(?:in progress\s*:|completed\b|queued\b|no task in progress|"
+    r"no project selected)",
+    re.IGNORECASE,
+)
+WORK_ROW = re.compile(r"^\s*(?:release\s*:|state\s*:)", re.IGNORECASE)
+# The characters a text-art logo is drawn from. A row of ordinary words has
+# fewer of them than letters and is not accepted as the logo.
+ART_CHARS = frozenset("./\\_|()[]{}<>-=+*#~^:,'`\"")
+
+INPUT_TOP_LEFT = "\u250c"
+INPUT_TOP_RIGHT = "\u2510"
+INPUT_BOTTOM_LEFT = "\u2514"
+INPUT_BOTTOM_RIGHT = "\u2518"
+INPUT_SIDE = "\u2502"
+
+
+@dataclass(frozen=True)
+class Identity:
+    """The identity block read from the first screen."""
+
+    logo: tuple[str, ...]
+    client_version: str
+    engine_version: str
+    at_top: bool
+    first_row: int
+    last_row: int
+
+
+def client_version_of(report: str) -> str:
+    """The client version the installed client reports for itself."""
+
+    match = CLIENT_VERSION_LABEL.search(report)
+    return match.group(1) if match else ""
+
+
+def engine_version_of(engine: Path, values: dict[str, str]) -> str:
+    """The version the running engine reports for itself, or an empty string."""
+
+    try:
+        completed = subprocess.run(
+            [str(engine), "version", "--json"],
+            env=values,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        if completed.returncode != 0:
+            return ""
+        payload = json.loads(completed.stdout)
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    version = payload.get("version")
+    return version.strip() if isinstance(version, str) else ""
+
+
+def identity_parts(rows: Sequence[str]) -> Identity | None:
+    """The logo and both labelled versions of the screen's identity block.
+
+    The block is read as it is drawn: the client version is the value beside
+    the client's label, the engine version is the value beside the engine's
+    label, and the logo is the block of drawn rows directly above them.
+    """
+
+    client_at: int | None = None
+    engine_at: int | None = None
+    client_version = ""
+    engine_version = ""
+    for index, row in enumerate(rows):
+        match = CLIENT_VERSION_LABEL.search(row)
+        if match and client_at is None:
+            client_at = index
+            client_version = match.group(1)
+        match = ENGINE_VERSION_LABEL.search(row)
+        if match and engine_at is None:
+            engine_at = index
+            engine_version = match.group(1)
+    if client_at is None or engine_at is None:
+        return None
+    first = min(client_at, engine_at)
+    top = first - 1
+    while top >= 0 and not rows[top].strip():
+        top -= 1
+    end = top
+    while top >= 0 and rows[top].strip():
+        top -= 1
+    logo = tuple(rows[top + 1 : end + 1])
+    filled = next(
+        (index for index, row in enumerate(rows) if row.strip()), None
+    )
+    return Identity(
+        logo=logo,
+        client_version=client_version,
+        engine_version=engine_version,
+        at_top=filled == top + 1,
+        first_row=top + 1,
+        last_row=max(client_at, engine_at),
+    )
+
+
+def is_text_art(rows: Sequence[str]) -> bool:
+    """Whether the given rows are a text-art logo rather than plain prose."""
+
+    if len(rows) < 2:
+        return False
+    art = sum(
+        1
+        for row in rows
+        for character in row
+        if not character.isspace() and character in ART_CHARS
+    )
+    letters = sum(1 for row in rows for character in row if character.isalnum())
+    return art > 0 and art >= letters
+
+
+def input_frame(rows: Sequence[str], prompt_row: int) -> tuple[int, ...]:
+    """The rows of the input window's border, from its top edge to its bottom.
+
+    An empty tuple means the input window is not enclosed by a border visible
+    on the screen.
+    """
+
+    if prompt_row < 0 or prompt_row >= len(rows):
+        return ()
+    top: int | None = None
+    for index in range(prompt_row - 1, max(-1, prompt_row - 8), -1):
+        row = rows[index].strip()
+        if row.startswith(INPUT_TOP_LEFT) and row.endswith(INPUT_TOP_RIGHT):
+            top = index
+            break
+    if top is None:
+        return ()
+    bottom: int | None = None
+    for index in range(prompt_row + 1, min(len(rows), prompt_row + 9)):
+        row = rows[index].strip()
+        if row.startswith(INPUT_BOTTOM_LEFT) and row.endswith(INPUT_BOTTOM_RIGHT):
+            bottom = index
+            break
+    if bottom is None:
+        return ()
+    for index in range(top + 1, bottom):
+        row = rows[index].strip()
+        if not (row.startswith(INPUT_SIDE) and row.endswith(INPUT_SIDE)):
+            return ()
+    return tuple(range(top, bottom + 1))
+
+
+def region_rows(
+    rows: Sequence[str], prompt_row: int
+) -> dict[str, list[int]]:
+    """The rows of the four screen regions, identified by their own labels."""
+
+    groups: dict[str, list[int]] = {
+        "current project": [],
+        "task list": [],
+        "current work": [],
+        "input window": list(input_frame(rows, prompt_row)),
+    }
+    for index, row in enumerate(rows):
+        if PROJECT_ROW.match(row):
+            groups["current project"].append(index)
+        elif TASK_ROW.match(row):
+            groups["task list"].append(index)
+        elif WORK_ROW.match(row):
+            groups["current work"].append(index)
+    return groups
+
+
+def region_colours_ok(
+    colours: dict[str, tuple[int, int, int] | None],
+) -> bool:
+    """Whether each identified region showed its own, different colour."""
+
+    values = list(colours.values())
+    return (
+        len(values) == 4
+        and None not in values
+        and len(set(values)) == len(values)
+    )
+
+
+def colour_name(colour: tuple[int, int, int]) -> str:
+    """One observed colour, stated as the terminal drew it."""
+
+    return "#%02x%02x%02x" % colour
 
 
 # --------------------------------------------------------------------------
@@ -443,6 +649,8 @@ class Steps:
         launcher: Path,
         values: dict[str, str],
         display: str,
+        client_version: str,
+        engine_version: str,
     ) -> None:
         self.checks = checks
         self.terminal = terminal
@@ -452,6 +660,8 @@ class Steps:
         self.launcher = launcher
         self.values = values
         self.display = display
+        self.client_version = client_version
+        self.engine_version = engine_version
         self.work: Terminal | None = None
         self.screen = ""
         self.prompt_row = 0
@@ -720,6 +930,258 @@ class Steps:
             PROMPT in screen,
             "the terminal shows: " + tail(screen, 600),
         )
+
+    # -- the startup identity block on the first screen -------------------
+    def startup_identity(self) -> None:
+        """The first screen shows a text-art logo and both labelled versions.
+
+        The block is read before any keystroke from what the terminal displays.
+        The versions are compared with the ones the installed client and the
+        running engine report for themselves in this same run.
+        """
+
+        screen = self._still(self.terminal)
+        self.screen = screen
+        self._locate_prompt()
+        rows = screen_lines(screen)
+        identity = identity_parts(rows)
+        logo = identity.logo if identity is not None else ()
+        drawn = (
+            identity is not None
+            and identity.at_top
+            and is_text_art(logo)
+        )
+        self._add(
+            "startup identity: the first screen shows a text-art logo of at "
+            "least two rows above both versions",
+            drawn,
+            "expected a text-art logo drawn over at least two consecutive "
+            "non-blank rows at the top of the first screen; the whole first "
+            "screen: %s; the logo rows it shows are %s"
+            % (
+                _text(screen),
+                " | ".join(repr(row) for row in logo) or "no logo row",
+            ),
+        )
+        shown_client = identity.client_version if identity is not None else ""
+        self._add(
+            "startup identity: the version beside the client's label is the "
+            "installed client's version",
+            bool(shown_client) and shown_client == self.client_version,
+            "the screen labels the client version %r; the installed client of "
+            "this run reports %r as its own version"
+            % (shown_client or "no version", self.client_version or "no version"),
+        )
+        shown_engine = identity.engine_version if identity is not None else ""
+        self._add(
+            "startup identity: the version beside the engine's label is the "
+            "running engine's version",
+            bool(shown_engine) and shown_engine == self.engine_version,
+            "the screen labels the engine version %r; the engine running in "
+            "this stack reports %r as its own version"
+            % (shown_engine or "no version", self.engine_version or "no version"),
+        )
+        if identity is None:
+            self._add(
+                "startup identity: a selection over the startup identity block "
+                "stays put and copies it",
+                False,
+                "the screen did not carry a labelled identity block to select: "
+                + _text(screen),
+            )
+            return
+        before = _text(screen)
+        width = self.terminal.window.get_geometry().width - 3
+        selected = self.terminal.select(
+            (2, self.terminal.row_y(identity.first_row)),
+            (width, self.terminal.row_y(identity.last_row)),
+        )
+        held = _text(selected)
+        owned = self.terminal.owns("PRIMARY")
+        self.terminal.point((width // 2, self.terminal.row_y(0)))
+        kept = _text(self.terminal.selection("PRIMARY"))
+        still = self.terminal.owns("PRIMARY")
+        copied = self.terminal.copy()
+        after = _text(self.terminal.screen())
+        labelled = bool(
+            CLIENT_VERSION_LABEL.search(held)
+            and ENGINE_VERSION_LABEL.search(held)
+        )
+        self._add(
+            "startup identity: a selection over the startup identity block "
+            "stays put and copies it",
+            labelled
+            and owned
+            and still
+            and kept == held
+            and _text(copied) == held
+            and after == before,
+            "a real pointer drag from row %d to row %d selected %r; after the "
+            "release the terminal owned the selection: %s; after the pointer "
+            "moved it still held it unchanged: %s; the copy holds %r; the "
+            "screen was unchanged afterwards: %s"
+            % (
+                identity.first_row,
+                identity.last_row,
+                tail(held, 300),
+                owned,
+                still and kept == held,
+                tail(copied, 300),
+                after == before,
+            ),
+        )
+
+    # -- the four screen regions on the live screen -----------------------
+    def screen_regions(self) -> None:
+        """The four regions are told apart by the colour the terminal draws.
+
+        The colours are read from the terminal's own pixels, so the judgement
+        is made on what the terminal displays for each region and not on a
+        setting held inside the client. The border around the input window is
+        read from the rows the terminal draws around the prompt.
+        """
+
+        screen = self._still(self.terminal)
+        self.screen = screen
+        self._locate_prompt()
+        rows = screen_lines(screen)
+        groups = region_rows(rows, self.prompt_row)
+        identified = all(bool(indices) for indices in groups.values())
+        self._add(
+            "screen regions: the current project, the task list, the current "
+            "work and the input window are identified on the live screen",
+            identified,
+            "the whole live screen: %s; the rows the screen itself labels as "
+            "the four regions: %s"
+            % (_text(screen), self._region_evidence(rows, groups)),
+        )
+        colours = {
+            name: self.terminal.colour(indices) if indices else None
+            for name, indices in groups.items()
+        }
+        self._add(
+            "screen regions: the four regions are drawn in colours that differ "
+            "from one another",
+            region_colours_ok(colours),
+            "the whole live screen: %s; the colour observed for each region: %s"
+            % (_text(screen), self._colour_evidence(groups, colours)),
+        )
+        frame = groups["input window"]
+        if frame:
+            top = rows[frame[0]].strip()
+            bottom = rows[frame[-1]].strip()
+            sides = [rows[index].strip() for index in frame[1:-1]]
+            enclosed = (
+                top.startswith(INPUT_TOP_LEFT)
+                and top.endswith(INPUT_TOP_RIGHT)
+                and bottom.startswith(INPUT_BOTTOM_LEFT)
+                and bottom.endswith(INPUT_BOTTOM_RIGHT)
+                and bool(sides)
+                and all(
+                    row.startswith(INPUT_SIDE) and row.endswith(INPUT_SIDE)
+                    for row in sides
+                )
+            )
+        else:
+            top = bottom = ""
+            sides = []
+            enclosed = False
+        self._add(
+            "screen regions: the input window is enclosed by a visible border",
+            enclosed,
+            "the whole live screen: %s; the input window is drawn as the top "
+            "edge %r, the side rows %s and the bottom edge %r around the text "
+            "at row %d"
+            % (
+                _text(screen),
+                top or "no top edge",
+                " | ".join(repr(row) for row in sides) or "no side row",
+                bottom or "no bottom edge",
+                self.prompt_row,
+            ),
+        )
+        task_rows = groups["task list"]
+        if task_rows and frame:
+            width = self.terminal.window.get_geometry().width - 3
+            start = task_rows[-1]
+            selected = self.terminal.select(
+                (2, self.terminal.row_y(start)),
+                (width, self.terminal.row_y(self.prompt_row)),
+            )
+            held = _text(selected)
+            owned = self.terminal.owns("PRIMARY")
+            self.terminal.point((width // 2, self.terminal.row_y(0)))
+            kept = _text(self.terminal.selection("PRIMARY"))
+            still = self.terminal.owns("PRIMARY")
+            copied = self.terminal.copy()
+            crossed = (
+                rows[start].strip() in held
+                and rows[frame[0]].strip() in held
+            )
+            self._add(
+                "screen regions: a selection crossing a section border stays "
+                "put and copies it",
+                crossed
+                and owned
+                and still
+                and kept == held
+                and _text(copied) == held,
+                "a real pointer drag from the task row %d across the input "
+                "window's top border at row %d to the prompt selected %r; after "
+                "the release the terminal owned the selection: %s and still "
+                "held it after the pointer moved: %s; the copy holds %r"
+                % (
+                    start,
+                    frame[0],
+                    tail(held, 300),
+                    owned,
+                    still and kept == held,
+                    tail(copied, 300),
+                ),
+            )
+        else:
+            self._add(
+                "screen regions: a selection crossing a section border stays "
+                "put and copies it",
+                False,
+                "the task row or the bordered input window was not on the "
+                "screen, so a selection crossing that border could not be "
+                "made: " + _text(screen),
+            )
+
+    @staticmethod
+    def _region_evidence(
+        rows: Sequence[str], groups: dict[str, list[int]]
+    ) -> str:
+        """The rows identified as each region, as the screen draws them."""
+
+        parts = []
+        for name, indices in groups.items():
+            shown = " | ".join(
+                "%d: %s" % (index, rows[index].strip()) for index in indices
+            )
+            parts.append("%s -> %s" % (name, shown or "no row"))
+        return "; ".join(parts)
+
+    @staticmethod
+    def _colour_evidence(
+        groups: dict[str, list[int]],
+        colours: dict[str, tuple[int, int, int] | None],
+    ) -> str:
+        """The colour observed for each identified region."""
+
+        parts = []
+        for name, indices in groups.items():
+            colour = colours.get(name)
+            parts.append(
+                "%s at row(s) %s -> %s"
+                % (
+                    name,
+                    ", ".join(str(index) for index in indices) or "no row",
+                    colour_name(colour) if colour is not None else "not observed",
+                )
+            )
+        return "; ".join(parts)
 
     # -- 2. the selected project's work on the first screen --------------
     def work_state(self) -> None:
@@ -1642,6 +2104,7 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
     steps: Steps | None = None
     try:
         launcher, version = install_client(home, root)
+        client_version = client_version_of(version)
         add(
             checks,
             "installed copy: the launched client is an installed, versioned copy",
@@ -1657,6 +2120,19 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         bridge.start()
         engine = engine_wrapper(home)
         values = environment(home, engine, launcher)
+        engine_version = engine_version_of(engine, values)
+        add(
+            checks,
+            "identity source: the installed client and the running engine report "
+            "their own versions",
+            bool(client_version and engine_version),
+            "the installed client reports %r and the engine running in this "
+            "stack reports %r"
+            % (
+                client_version or "no version",
+                engine_version or "no version",
+            ),
+        )
         selected = subprocess.run(
             [str(engine), "use", fixture.selected, "--json"],
             env=values,
@@ -1675,10 +2151,20 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
             [str(launcher)], fixture.repo, values, display, 100, 30
         )
         steps = Steps(
-            checks, terminal, fixture, bridge, launcher, values, display
+            checks,
+            terminal,
+            fixture,
+            bridge,
+            launcher,
+            values,
+            display,
+            client_version,
+            engine_version,
         )
         steps.start()
         sequence = [
+            ("startup_identity", steps.startup_identity),
+            ("screen_regions", steps.screen_regions),
             ("work_state", steps.work_state),
             ("work_movement", steps.work_movement),
             ("other_project", steps.other_project),
