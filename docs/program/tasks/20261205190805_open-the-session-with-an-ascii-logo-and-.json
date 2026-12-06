@@ -73,9 +73,240 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-05T19:08:05+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-06T01:31:59+00:00",
+  "finished_at": "2026-12-06T03:47:04+00:00",
+  "result": {
+    "summary": "Implemented the startup identity block for the interactive Forgel Code terminal client. A terminal session now writes, once at start and before the dialogue/answer/state/input regions: an ASCII logo (5 rows drawn from `.`, `/`, `\\`), the running client version from the package's single version source, and the engine version the running engine reported for itself. When the engine reports no readable version, the block plainly states \"Engine version unavailable\" and the session still opens. The block is ordinary journal output written once by the screen painter, so it is never reprinted by typing, scrolling, selection, resizing, redraws or state refreshes, and it stays in the terminal's scrollback; the non-terminal/scripted path is unchanged. The engine version is taken from the confirmation the session already performs (no extra engine call), and a readable version reported by an outdated engine is still named while an unreadable/missing one is reported unavailable. Added tests for the block content, single write, resize/refresh, unavailable version, markdown and diff answers with the block present, scripted output unchanged, and the confirmation contract against the stub engine as a real child process. Full gate: python3 -m unittest discover -s tests (701 tests) passes.",
+    "files_changed": [
+      "forgel_code/compat.py",
+      "forgel_code/engine.py",
+      "forgel_code/interactive.py",
+      "forgel_code/screen.py",
+      "tests/test_identity_block.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def \\|^class \\|^# --",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "forgel> \\|identity\\|logo\\|engine version\\|__version__",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "state_journal\\|def paint\\|def sync_work\\|def refresh\\|self.section\\|def read_state_beside_input\\|screen_painter\\|def dispatch\\|def accept\\|def start_worker\\|def settle",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "interactive.run(\\|interactive import run\\|from forgel_code.interactive import run\\|run(engine",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\\.frame(\\|live_lines(",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "connect\\|screen_painter",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "ScreenPainter(\\|isatty\\|size=(",
+          "tests/test_screen.py",
+          "tests/test_redraw_scope.py",
+          "tests/test_prompt_echo.py",
+          "tests/test_input.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "from forgel_code.interactive import LOGO; print(chr(10).join(LOGO)); print(max(len(row) for row in LOGO))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "ASCII\\|logo\\|____\\|/\\\\",
+          "README.md",
+          "docs"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "from forgel_code.interactive import LOGO, identity_lines; print(chr(10).join(LOGO)); print('---'); print(chr(10).join(identity_lines(80, '0.6.0-alpha.1', '0.5.0'))); print('---'); print(chr(10).join(identity_lines(20, '0.6.0-alpha.1', None)))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "DIFF\\|diff --git\\|def parse\\|FENCE",
+          "forgel_code/markup.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class Key",
+          "forgel_code/keys.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_identity_block",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_identity_block"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "identity\\|engine_version\\|ENGINE_VERSION_UNAVAILABLE\\|confirmed_engine\\|\\.version",
+          "forgel_code/interactive.py",
+          "forgel_code/screen.py",
+          "forgel_code/compat.py",
+          "forgel_code/engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 701 tests in 843.532s\n\nOK\n",
+    "assumptions": [
+      "The identity block reuses the engine confirmation the client already performs, so it adds no extra engine invocation and no extra startup delay.",
+      "A readable version reported by an engine the client refuses as outdated is still shown; only a missing, empty or unreadable report is stated as unavailable.",
+      "The identity block is terminal-only journal output; scripted and redirected runs keep their previous plain output and gain no block.",
+      "The ASCII logo artwork, the label wording ('Forgel Code <version>', 'Engine <version>', 'Engine version unavailable') and the compact 'FORGEL CODE' fallback for very narrow windows are implementation choices within the specification's allowance.",
+      "The logo deliberately avoids characters used for reply constructs (|, backticks, #, leading '>') so the existing screen proof's mark-up assertions keep their original meaning."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 53,
+      "estimated_input_tokens": 4952109,
+      "provider_input_tokens": 6195669,
+      "provider_output_tokens": 46764,
+      "cache_hit_tokens": 6084864,
+      "cache_miss_tokens": 110805,
+      "estimated_tokens": 116607,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "401af164beed1ab54d1e5078cf0e65de321957ab",
+      "head": "5bfef4d37faa5c04640f0ddfdda1e772c8d56e63",
+      "commit": "5bfef4d37faa5c04640f0ddfdda1e772c8d56e63",
+      "commits": [
+        "5bfef4d37faa5c04640f0ddfdda1e772c8d56e63"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261205190805_open-the-session-with-an-ascii-logo-and-.md"
+  }
 }
