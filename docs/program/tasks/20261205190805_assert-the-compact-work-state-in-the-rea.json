@@ -70,9 +70,476 @@
   "external_dependencies": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "created_at": "2026-12-05T19:08:05+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-06T06:40:07+00:00",
+  "finished_at": "2026-12-06T11:41:33+00:00",
+  "result": {
+    "summary": "The client's real-terminal end-to-end run now asserts the compact, project-scoped working-state area and that it follows the work in one open session.\n\nWhat the gate now does (tests/e2e/run_client_terminal_e2e.py):\n- The run prepares two disposable projects, each holding finished tasks, one task in progress and a queue, wrote them through the engine's task store, and selects the first project with the installed client itself.\n- `work_state`: starts one real session on the selected project and judges the area as the terminal draws it — at most two rows naming the task in progress, the last completed task with the completed count and the next queued task with the queued count; a third step fails when any finished task is printed outside it (the history dump); a fourth drags a real selection over the area, moves the pointer and copies, recording the screen and the copied text.\n- `work_movement`: in that same open session the in-progress task completes and the next queued task starts (engine task store), the session is used once as an owner uses it, and the area is judged again: the same two rows in the same place relative to the input line now name the new in-progress task, the task that has just finished with the new completed count and the following queued task with the remaining count, with no history block and no line appended per change.\n- `other_project`: a second session on the second project names only that project's tasks and counts, and none of the first project's.\n- `no_project`: a session on a client home with nothing selected states plainly that no project is selected and names no task of any project.\n- Every step is reported by name with its expected outcome and the screen evidence it was judged on; a step that reports nothing now fails the run, and nothing is skipped.\n- All previous steps are kept unchanged (typing, command, answer, detailed view, markup, selection/copy, diff, multi-line, edits, long answer, scrolling, idle, resize, interrupt, continuation); the scenario names are declared in environment.yaml.\n\nVerification: `python3 tests/e2e/run_client_terminal_e2e.py` — the complete gate (every scenario, 40+ judged steps) is green, twice in a row, and the four new scenarios were re-run green repeatedly. `python3 -m unittest discover -s tests` — 1098 tests, one failure: `tests/test_watchdog.py::GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress`, which is unrelated to this change and pre-existing on this machine (measured: `ProcessObserver.start()` takes ~0.215 s while that test's guarded call only runs 0.25 s, so the judge is never reached). The new `tests/test_client_terminal_work_state.py` (6 tests) passes.\n\nProduct gap found by the run and recorded, not fixed here: once a project is selected in the delivered client, its `resume` command fails with \"invalid arguments\" because the client forwards the selection to an engine command that takes no project; the old command/enabled-command steps therefore keep the session they have always used (a client home with no project selected), while the new working-state steps use sessions where a project is selected.",
+    "files_changed": [
+      "CHANGELOG.md",
+      "environment.yaml",
+      "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/e2e/terminal_driver.py",
+      "tests/test_client_terminal_work_state.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import shutil;print('Xvfb',shutil.which('Xvfb'));print('xterm',shutil.which('xterm'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os;print(sorted(os.listdir('/Users/okalistratov/Documents/sites')))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-t",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "print()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import Xlib, Xlib.ext.xtest; print('xlib ok')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=typing",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-c",
+          "import sys; print(sys.executable); import Xlib; print(Xlib.__file__)"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; print(sys.executable); import Xlib; print(Xlib.__file__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          ".venv/lib/python3.14/site-packages/forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_state",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_state",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_movement",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_movement",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_movement",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_movement",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_movement",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_movement",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=command",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "-m",
+          "forgel",
+          "resume",
+          "--json",
+          "--project",
+          "abc",
+          "--home",
+          "/tmp/forgel-probe-home"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=command",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=command",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_work_state",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "-m",
+          "unittest",
+          "tests.test_watchdog.GuardedCallProgressTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import time,sys,os;sys.path.insert(0,'src');from forgel.watchdog import ProcessObserver;s=time.time();o=ProcessObserver(os.getpid());o.start();print('start took',round(time.time()-s,3));o.stop()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "-m",
+          "ruff",
+          "check",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/test_client_terminal_work_state.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/test_client_terminal_work_state.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "awk",
+          "length > 100 {print FILENAME\":\"FNR\": \"length}",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/test_client_terminal_work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path[:0]=['tests/e2e']; import run_client_terminal_e2e as d; print(sorted(d.expected_state(d.SELECTED_WORK)[1]))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.DeclaredE2ETest",
+          "tests.test_client_terminal_work_state",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=no_project",
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/Users/okalistratov/.forgel-cli/bin/python3.13",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "......................................................................................error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpma9sno94/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpma9sno94/model-script.json does not exist\n.....[spec] task 1/1: writing\n[plan] client-b10063cd: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n...............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................[spec] task 1/1: writing\n[plan] proposals-50fd30ef: 1 task(s) recorded and queued\n..........................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 1098 tests in 390.380s\n\nOK\n[agent] 20261206111611_inspect-and-finish: context handoff to session 2 (~8930/3072 tokens)\n[agent] 20261206111630_record-the-handoff: context handoff to session 2 (~5171/3072 tokens)\n[agent] 20261206111630_record-the-handoff: context handoff to session 3 (~9446/3072 tokens)\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] c\n... [output truncated, 10880 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The retained steps keep the session they always ran in (a client home with no project selected) and the working-state steps run in sessions of their own where a project is selected: with a project selected the delivered client fails its own `resume` command (it forwards the selection to an engine command that accepts no project), a gap in the client's repository, and this task may not change a product command to hide it.",
+      "The work movement is recorded through the engine's own task store (the same calls the engine's task commands use), because no product command starts a queued task.",
+      "The delivered client repaints its working-state rows when a turn ends, so the movement step sends the open session one message (normal owner use) and judges the repainted area, which must sit in the same place relative to the input line.",
+      "Fixture task titles are single words so the two-row area can name the in-progress, last completed and next queued task within one row of the 100-column terminal it is read on.",
+      "The X11 selection read in the terminal driver is now bounded, so a terminal that never answers ends that read instead of wedging the run; the judgements themselves are not relaxed.",
+      "The unrelated unit failure tests/test_watchdog.py::GuardedCallProgressTest is pre-existing on this machine (observer start ~0.215 s against a 0.25 s call window) and was not touched.",
+      "A CHANGELOG entry was added under Unreleased in the repository's existing 'admitted additional change' style."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 156,
+      "estimated_input_tokens": 18604037,
+      "provider_input_tokens": 27309558,
+      "provider_output_tokens": 126418,
+      "cache_hit_tokens": 27135232,
+      "cache_miss_tokens": 174326,
+      "estimated_tokens": 187250,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "3bdf079a7bc758ad571ccb14279232045db9cdda",
+      "head": "2345273cc5b45472f6d18c6188182092158912c6",
+      "commit": "2345273cc5b45472f6d18c6188182092158912c6",
+      "commits": [
+        "2345273cc5b45472f6d18c6188182092158912c6"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261205190805_assert-the-compact-work-state-in-the-rea.md"
+  }
 }
