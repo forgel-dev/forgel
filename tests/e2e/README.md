@@ -139,8 +139,9 @@ work while that session stays open — the in-progress task finishing and the ne
 queued task starting, in the same two rows and with no history block — a second
 project's work named only for that project, a session with no project selected
 saying so and naming no task, a typed character appearing at once, the whole
-message echoed without rewriting the rows above it, a command carried out, an
-answer shown, a state line that is not repeated while the state is unchanged,
+message echoed without rewriting the rows above it, a project picked through the
+client itself followed by a resume command that continues that project's session
+instead of refusing it as unusable, an answer shown, a state line that is not repeated while the state is unchanged,
 the action a turn took shown as its own entry while the turn runs, the detailed
 view opened with the whole target of that entry on the terminal and then left
 for the ordinary view with the conversation and the prompt still there, markdown
@@ -160,9 +161,10 @@ gate red.
 The working-state steps start sessions of their own: one in which the owner
 selects a project and leaves it open from the first screen through the work
 moving, one on the second project, and one on a client home in which nothing is
-selected. The startup identity step reads the first screen of the run's own
-session before any typed input, and the region step judges that same live
-session. The `e2e_scenarios` entry in `environment.yaml` names each of them, so
+selected. The run's own session starts on the project the owner picks with the
+client itself, so the command step judges a resume that follows that pick. The
+startup identity step reads the first screen of the run's own session before any
+typed input, and the region step judges that same live session. The `e2e_scenarios` entry in `environment.yaml` names each of them, so
 a task can run only the steps its change affects.
 
 The run needs `Xvfb`, `xterm` and the Python X11 client library; the environment

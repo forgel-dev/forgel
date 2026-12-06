@@ -109,7 +109,7 @@ def build_parser() -> argparse.ArgumentParser:
     pause = common("pause", "Pause the daemon", project=False)
     pause.set_defaults(func=client_cli.pause)
 
-    resume = common("resume", "Resume the daemon", project=False)
+    resume = common("resume", "Resume the daemon for a project session")
     resume.set_defaults(func=client_cli.resume)
 
     daemon = common("daemon", "Run the daemon now", project=False)

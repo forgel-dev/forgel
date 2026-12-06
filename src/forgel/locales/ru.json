@@ -369,6 +369,8 @@
   "cli_decision_run": "Запуск: forgel run {project} (или дайте демону продолжить).",
   "cli_daemon_paused": "Демон на паузе.",
   "cli_daemon_resumed": "Демон снова работает.",
+  "cli_daemon_resumed_project": "Демон снова работает для проекта {project}.",
+  "cli_resume_failed": "Не удалось продолжить сессию: {error}",
   "cli_task_retry_requires": "ошибка: для повтора задачи нужен --task",
   "cli_task_action_requires": "ошибка: для действия {action} нужен --task",
   "cli_task_cancel_requires": "ошибка: для отмены задачи нужен --task",

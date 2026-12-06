@@ -259,6 +259,59 @@ class ClientCommandsTest(unittest.TestCase):
         self.assertEqual(data["kind"], "daemon")
         self.assertGreaterEqual(data["cycles"], 1)
 
+    def test_resume_after_picking_a_project_continues_its_session(self) -> None:
+        self._call("use", self.project_id, "--json")
+        append_history(self.layout, "user", "hello", "local", session="0")
+        append_history(self.layout, "assistant", "hi", "local", session="0")
+
+        code, data, _ = self._call(
+            "resume", "--project", self.project_id, "--json"
+        )
+        self.assertEqual(code, 0, data)
+        self._assert_envelope(data)
+        self.assertTrue(data["ok"])
+        self.assertFalse(data["paused"])
+        self.assertEqual(data["project"]["id"], self.project_id)
+        self.assertEqual(self.ledger.get_session(0), self.project_id)
+
+        code, data, _ = self._call("history", "--json")
+        self.assertEqual(code, 0, data)
+        self.assertEqual(
+            [item["text"] for item in data["history"]], ["hello", "hi"]
+        )
+
+    def test_resume_after_picking_a_project_is_not_an_invalid_request(self) -> None:
+        self._call("use", self.project_id, "--json")
+
+        code, data, _ = self._call(
+            "resume", "--json", "--project", self.project_id
+        )
+        self.assertEqual(code, 0, data)
+        self._assert_envelope(data)
+        self.assertTrue(data["ok"], data)
+        self.assertEqual(data["error"], "")
+        self.assertNotIn("invalid", data["text"].lower())
+
+    def test_a_failed_resume_names_the_reason_and_keeps_the_picked_project(
+        self,
+    ) -> None:
+        self._call("use", self.project_id, "--json")
+
+        code, data, _ = self._call(
+            "resume", "--project", "missing-project", "--json"
+        )
+        self.assertNotEqual(code, 0)
+        self.assertFalse(data["ok"])
+        self.assertIn("unknown project", data["error"])
+        self.assertNotIn("invalid arguments", data["error"])
+        self.assertEqual(self.ledger.get_session(0), self.project_id)
+
+        # Repeating the request targets the project that was picked before.
+        code, data, _ = self._call("resume", "--json")
+        self.assertEqual(code, 0, data)
+        self.assertEqual(data["project"]["id"], self.project_id)
+        self.assertEqual(self.ledger.get_session(0), self.project_id)
+
     def test_a_failing_call_returns_one_error_object_and_non_zero(self) -> None:
         code, data, _ = self._call("status", "missing-project", "--json")
         self.assertNotEqual(code, 0)

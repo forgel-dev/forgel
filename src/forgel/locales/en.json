@@ -369,6 +369,8 @@
   "cli_decision_run": "Run: forgel run {project} (or let the daemon continue).",
   "cli_daemon_paused": "Daemon paused.",
   "cli_daemon_resumed": "Daemon resumed.",
+  "cli_daemon_resumed_project": "Daemon resumed for project {project}.",
+  "cli_resume_failed": "The session could not be continued: {error}",
   "cli_task_retry_requires": "error: task retry requires --task",
   "cli_task_action_requires": "error: task {action} requires --task",
   "cli_task_cancel_requires": "error: task cancel requires --task",

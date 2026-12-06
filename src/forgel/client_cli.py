@@ -961,16 +961,58 @@ def pause(settings: Settings, ledger: Ledger, args: Any) -> int:
 
 
 def resume(settings: Settings, ledger: Ledger, args: Any) -> int:
-    set_paused(settings.home, False)
-    emit(
-        args,
-        envelope(
-            True,
-            "control",
-            _say(args, "cli_daemon_resumed"),
-            paused=False,
-        ),
-    )
+    """Continue the picked project's session, or resume the daemon alone.
+
+    A resume that follows a project picked through the client carries that
+    project: the same session is continued for it, with its earlier
+    conversation, instead of a fresh session or another project's session. A
+    project that cannot be resolved is reported with its reason, and the picked
+    project stays selected for the next request.
+    """
+
+    token = str(getattr(args, "project_id", "") or "").strip()
+    if not token:
+        token = (
+            session_store.get_session_project(
+                ledger, getattr(args, "session", None)
+            )
+            or ""
+        )
+    project = None
+    key = session_store.session_key(getattr(args, "session", None))
+    if token:
+        try:
+            project = resolve_project(ledger, token)
+        except ProjectError as exc:
+            return fail(
+                args,
+                "resume",
+                _say(args, "cli_resume_failed", error=exc),
+            )
+    try:
+        set_paused(settings.home, False)
+    except OSError as exc:
+        return fail(
+            args,
+            "resume",
+            _say(args, "cli_resume_failed", error=exc),
+        )
+    payload: dict[str, Any] = {"paused": False, "session": key}
+    text = _say(args, "cli_daemon_resumed")
+    if project is not None:
+        # The picked project's own session row keeps the earlier conversation;
+        # nothing new is created and no other project's session is used.
+        key = session_store.set_session_project(
+            ledger, getattr(args, "session", None), project["id"]
+        )
+        payload["session"] = key
+        payload["project"] = project_ref(project)
+        text = _say(
+            args,
+            "cli_daemon_resumed_project",
+            project=project["name"],
+        )
+    emit(args, envelope(True, "control", text, **payload))
     return 0
 
 

@@ -269,6 +269,59 @@ def engine_version_of(engine: Path, values: dict[str, str]) -> str:
     return version.strip() if isinstance(version, str) else ""
 
 
+def session_project_of(engine: Path, values: dict[str, str]) -> str:
+    """The project the engine's own session holds, or an empty string."""
+
+    try:
+        completed = subprocess.run(
+            [str(engine), "session", "--json"],
+            env=values,
+            capture_output=True,
+            text=True,
+            timeout=180,
+            check=False,
+        )
+        if completed.returncode != 0:
+            return ""
+        payload = json.loads(completed.stdout)
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    project = payload.get("project")
+    if isinstance(project, dict):
+        return str(project.get("id") or "")
+    return ""
+
+
+# What an engine answer that refuses the request as unusable says. The resume
+# path must never be answered this way, so the client gate reads the terminal
+# for these words as well as for the answer a continued session produces.
+INVALID_REQUEST_MARKS = (
+    "invalid arguments",
+    "invalid request",
+    "unrecognized arguments",
+    "unknown command",
+    "usage error",
+)
+
+
+def answered_as_invalid_request(screen: str) -> bool:
+    """Whether the terminal shows the request refused as unusable."""
+
+    value = screen.casefold()
+    return any(mark in value for mark in INVALID_REQUEST_MARKS)
+
+
+def row_with(screen: str, needle: str) -> str:
+    """The rendered row that carries one piece of the screen's text."""
+
+    for row in screen_lines(screen):
+        if needle in row:
+            return row
+    return ""
+
+
 def identity_parts(rows: Sequence[str]) -> Identity | None:
     """The logo and both labelled versions of the screen's identity block.
 
@@ -1519,14 +1572,47 @@ class Steps:
 
     # -- 3. a command ---------------------------------------------------
     def command(self) -> None:
+        """The project was picked through the client; resume continues it.
+
+        The session was started on the project the owner picked with the
+        client's own interface, and an earlier exchange of that session is
+        already on the record. Typing ``resume`` must continue that project's
+        session rather than answer the request as unusable, start a fresh one
+        or use another project's; the answer names the picked project and the
+        engine's session still holds it. What the resumed session then does
+        with the earlier conversation is judged in the continuing step.
+        """
+
         self.terminal.kill_line()
         self._send(COMMAND)
         self.terminal.press("Return")
         screen = self._wait(COMMAND_ANSWER)
+        invalid = answered_as_invalid_request(screen)
         self._add(
             "command: a command typed at the prompt is carried out",
-            COMMAND_ANSWER in screen,
+            COMMAND_ANSWER in screen and not invalid,
             "the terminal shows the engine's answer: " + tail(screen, 500),
+        )
+        answer_row = row_with(screen, COMMAND_ANSWER)
+        self._add(
+            "command: resume after picking a project through the client "
+            "continues that project's session",
+            bool(answer_row)
+            and not invalid
+            and SELECTED_PROJECT in answer_row,
+            "expected the resume answer to name the picked project %r and "
+            "never be refused as unusable; the resume row is %r: %s"
+            % (SELECTED_PROJECT, answer_row.strip(), tail(screen, 500)),
+        )
+        continued = session_project_of(
+            Path(self.values["FORGEL_ENGINE"]), self.values
+        )
+        self._add(
+            "command: the picked project stays the engine's session after "
+            "resuming",
+            continued == self.fixture.selected,
+            "expected the engine's session to continue %r; it holds %r"
+            % (self.fixture.selected, continued or "no project"),
         )
         self._add(
             "command: the session is usable again after a command",
@@ -2085,6 +2171,23 @@ class Steps:
             "the request carried earlier turns: %s; the terminal shows: %s"
             % (earlier, tail(screen, 500)),
         )
+        continued = session_project_of(
+            Path(self.values["FORGEL_ENGINE"]), self.values
+        )
+        self._add(
+            "continued conversation: the resumed session is still the picked "
+            "project's and still carries its earlier conversation",
+            continued == self.fixture.selected and earlier,
+            "expected the session of %r with its earlier conversation; the "
+            "engine's session holds %r and the request carried earlier turns: "
+            "%s; the terminal shows: %s"
+            % (
+                self.fixture.selected,
+                continued or "no project",
+                earlier,
+                tail(screen, 500),
+            ),
+        )
         self._ready()
         reached, older, turns = self._scroll_until("Fixture summary")
         self._add(
@@ -2133,8 +2236,10 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                 engine_version or "no version",
             ),
         )
+        # The owner picks the project through the client's own interface, and
+        # the terminal session that follows starts on that pick.
         selected = subprocess.run(
-            [str(engine), "use", fixture.selected, "--json"],
+            [str(launcher), "use", fixture.selected, "--json"],
             env=values,
             capture_output=True,
             text=True,
@@ -2143,9 +2248,22 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         )
         if selected.returncode != 0:
             raise GateError(
-                "the engine did not select the prepared project: "
+                "the installed client did not select the prepared project: "
                 + tail(selected.stdout + selected.stderr)
             )
+        picked = session_project_of(engine, values)
+        add(
+            checks,
+            "project pick: the project is picked through the client's own "
+            "interface and is the engine's session",
+            picked == fixture.selected,
+            "the client reported %r; the engine's session holds %r, expected %r"
+            % (
+                tail(selected.stdout + selected.stderr, 300),
+                picked or "no project",
+                fixture.selected,
+            ),
+        )
         display = display_number()
         terminal = Terminal(
             [str(launcher)], fixture.repo, values, display, 100, 30
