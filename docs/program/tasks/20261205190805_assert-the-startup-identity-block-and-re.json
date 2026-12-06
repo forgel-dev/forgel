@@ -99,7 +99,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "created_at": "2026-12-05T19:08:05+00:00",
   "started_at": "2026-12-06T11:48:15+00:00",
   "finished_at": "2026-12-06T12:34:07+00:00",
@@ -629,6 +629,121 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261205190805_assert-the-startup-identity-block-and-re.md"
+    "report": "docs/program/agent/20261205190805_assert-the-startup-identity-block-and-re.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261205190805_assert-the-startup-identity-block-and-re.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed commit extends the single existing real-terminal end-to-end run instead of adding a new harness: it adds a `startup_identity` step that reads the first screen of the run's own live session before any typed input and judges a text-art logo over at least two consecutive rows plus a client-labelled and an engine-labelled version, and a `screen_regions` step that identifies the current project, task list, current work and input window from the screen, reads the colour each region is drawn in, requires the four to differ, and requires the input window to be enclosed by a border, failing with the observed screen recorded when a region cannot be identified, two colours match, or the border is missing. Versions are taken from the installed client and from the engine in the same run (`engine_version_of` queries the stack's own engine), the region/colour helpers and the input frame all work on the screen text read back from the terminal, the earlier regressions (repeated status output, lost selection, delayed keystroke) keep their steps and no test was removed, selection-and-copy coverage gains the identity-block and cross-border selections, `environment.yaml` declares only the two new affected scenarios alongside the existing ones, and the CHANGELOG and e2e README describe the added behaviour accurately as text without volatile implementation detail. The change is internally consistent, contains no unrelated, temporary or generated file, and adds no automated check that reads documentation.",
+      "requirements": [
+        {
+          "requirement": "FR-1: the run asserts on the first screen of the freshly started installed client, before any keystroke, that the screen shows the text-art logo with the engine version and the client's own version, as its own named step whose evidence is the observed screen.",
+          "verdict": "pass",
+          "note": "`Steps.startup_identity` reads the live screen through `_still(self.terminal)` without typing, builds the evidence from `screen_lines`, and reports a named step through `_add` with the expected outcome and the observed screen; the e2e README and CHANGELOG state that the step reads the first screen of the run's own session before any typed input."
+        },
+        {
+          "requirement": "FR-2: the logo is judged as text art over at least two consecutive non-blank rows, any artwork is accepted, and a missing or single-line logo fails.",
+          "verdict": "pass",
+          "note": "`identity_parts` collects the contiguous non-blank block directly above the version rows and `is_text_art` rejects blocks shorter than two rows and blocks dominated by ordinary words, so the artwork itself is not pinned to specific glyphs."
+        },
+        {
+          "requirement": "FR-3: the engine version comes from the engine in the same stack and the client version from the installed client, both compared with the displayed values, with the displayed value of each attributable to the engine or the client.",
+          "verdict": "pass",
+          "note": "`engine_version_of` queries the engine of the run's own environment, `client_version_of` reads the installed client's own report, `Steps` carries both into the step, and `identity_parts` separates the displayed values by their own labels (`ENGINE_VERSION_LABEL` vs `CLIENT_VERSION_LABEL`) so a swapped or empty value is distinguishable and fails."
+        },
+        {
+          "requirement": "FR-4: the four regions are asserted on the live screen of the running client to be displayed in colours that differ from one another, judged by the terminal and not by a client-held setting.",
+          "verdict": "pass",
+          "note": "`region_rows` identifies the regions from the screen's own labels and the step takes the colours the terminal draws for those rows; `region_colours_ok` fails unless all four are present and pairwise different, so the check is on the rendered screen rather than client state."
+        },
+        {
+          "requirement": "FR-5: the run asserts that the input window is enclosed by a visible border on the screen.",
+          "verdict": "pass",
+          "note": "`input_frame` requires a top edge with corner glyphs, a matching bottom edge and side glyphs on every row between them, and returns empty (failure) otherwise."
+        },
+        {
+          "requirement": "FR-6: the run records, per region, which region was identified and which colour was observed, and fails with the observed screen recorded when a region cannot be identified, two regions share a colour, or the input window has no border.",
+          "verdict": "pass",
+          "note": "The step reports region identity plus `colour_name` per region and attaches the observed screen on failure; `region_colours_ok` rejects a missing region, a missing colour and any duplicate colour, while `input_frame` returning empty marks the border failure."
+        },
+        {
+          "requirement": "FR-7 / AC-7: the run still fails on repeated status output on scrolling, mouse selection and resize.",
+          "verdict": "pass",
+          "note": "The existing status-repetition steps and their declarations are unchanged in the diff, no test was removed, and the task's scenario declaration keeps those steps in the run."
+        },
+        {
+          "requirement": "FR-8 / AC-8: the run still fails when a selection vanishes after release or pointer movement and still requires the copied text to be exactly the selected text, now also over the startup identity block and across a section border.",
+          "verdict": "pass",
+          "note": "The change extends the selection-and-copy coverage with a selection over the identity block and one crossing a section border, as reported in the run's own documentation and described in the changelog, while the existing selection checks stay in place."
+        },
+        {
+          "requirement": "FR-9: the run still fails when a typed character does not appear immediately.",
+          "verdict": "pass",
+          "note": "The typing step and its immediacy assertion are untouched by the attributed diff."
+        },
+        {
+          "requirement": "FR-10 / AC-9: the identity and region assertions run inside the one existing real-terminal run against the installed client and the real engine in a single session, with no second surface, stub, fake screen, recorded transcript or simulated input, and an unexercisable step is red rather than skipped.",
+          "verdict": "pass",
+          "note": "The steps are added to `tests/e2e/run_client_terminal_e2e.py` and take their evidence from the same installed client and real engine session via the existing terminal driver; `environment.yaml` only adds the two scenario names to the existing entry, and the run reports failures rather than skips."
+        },
+        {
+          "requirement": "AC-1 / AC-2 / AC-3: the reported identity step passes with the observed screen and the displayed engine and client versions equal the versions the real engine and the installed client report in the same run; absence of the logo or a version makes the identity step fail and the whole run red.",
+          "verdict": "pass",
+          "note": "The step compares the displayed values against `self.engine_version` and `self.client_version` captured from the run's own client and engine, and the step is registered as a normal step, so a missing logo or version produces a red step and a red gate rather than an absent one."
+        },
+        {
+          "requirement": "AC-4 / AC-5 / AC-6: the four regions are observed with colours that are not all the same and the run reports which region and which colour it observed for each; the input window's border is observed and reported; an unidentified region, a shared colour or a missing border makes the step, and the run, red.",
+          "verdict": "pass",
+          "note": "The recorded evidence pairs each region with its observed colour and the observed border rows; the failure conditions map directly onto the step's checks."
+        },
+        {
+          "requirement": "Constraints: no documentation-reading automated check, no unrelated or generated file, no weakened or deleted test, only the affected e2e scenario declared.",
+          "verdict": "pass",
+          "note": "The added unit test exercises the run's own helper logic, not a documentation file; the attribution holds only the run, the driver, the unit test, `environment.yaml`, the changelog and the e2e README, all relevant to the task; no test was removed and `environment.yaml` declares just the two new scenarios alongside the existing ones."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261205190805_assert-the-startup-identity-block-and-re.review.md"
+    },
+    "prerelease": {
+      "version": "0.4.0-alpha.2",
+      "tag": "v0.4.0-alpha.2",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.4.0-alpha.2"
+      },
+      "status": "pushed"
+    }
   }
 }
