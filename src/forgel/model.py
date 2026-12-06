@@ -300,6 +300,30 @@ class OpenAICompatibleClient:
         self.budget.start()
         return self._complete(messages, model)
 
+    @staticmethod
+    def _read_chunks(
+        response: Any, progress: Any
+    ) -> bytes:
+        chunks: list[bytes] = []
+        while True:
+            chunk = response.read(65_536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+            if progress is not None:
+                progress.mark_read(len(chunk))
+        return b"".join(chunks)
+
+    @staticmethod
+    def _progress() -> Any:
+        """The guarded call's transfer counter, when one is watching."""
+
+        try:
+            from .watchdog import current_progress
+        except Exception:  # noqa: BLE001 - watching is optional
+            return None
+        return current_progress()
+
     def _request(
         self,
         messages: Sequence[ModelMessage],
@@ -320,19 +344,35 @@ class OpenAICompatibleClient:
         attempts = max(1, min(int(self.config.retries) + 1, 10))
         body: Any = None
         self.last_usage = None
+        progress = self._progress()
+        if progress is not None:
+            progress.track()
+        encoded = json.dumps(payload).encode("utf-8")
         for attempt in range(1, attempts + 1):
             timeout = self._timeout_for_attempt()
             request = urllib.request.Request(
                 request_url,
-                data=json.dumps(payload).encode("utf-8"),
+                data=encoded,
                 headers={
                     "Content-Type": "application/json",
                     "Authorization": f"Bearer {self.config.api_key}",
                 },
             )
+            if progress is not None:
+                progress.mark_written(len(encoded))
             try:
                 with self._opener(request, timeout=timeout) as response:
-                    body = json.loads(response.read().decode("utf-8"))
+                    try:
+                        data = self._read_chunks(response, progress)
+                    except TypeError:
+                        # A response object that only offers read() without
+                        # a size cannot be counted chunk by chunk.
+                        data = response.read()
+                        if isinstance(data, str):
+                            data = data.encode("utf-8")
+                        if progress is not None:
+                            progress.mark_read(len(data))
+                    body = json.loads(data.decode("utf-8"))
             except urllib.error.HTTPError as exc:
                 if exc.code in {429, 500, 502, 503, 504} and (
                     attempt < attempts
@@ -453,9 +493,21 @@ class OpenAICompatibleClient:
                 },
             )
             produced = False
+            progress = self._progress()
+            if progress is not None:
+                progress.track()
+                progress.mark_written(
+                    len(json.dumps(payload).encode("utf-8"))
+                )
             try:
                 with self._opener(request, timeout=timeout) as response:
                     for raw in response:
+                        if progress is not None:
+                            progress.mark_read(
+                                len(raw)
+                                if isinstance(raw, (bytes, bytearray))
+                                else len(str(raw).encode("utf-8"))
+                            )
                         line = (
                             raw.decode("utf-8")
                             if isinstance(raw, bytes)

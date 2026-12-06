@@ -146,7 +146,69 @@ class WatchedCommandTest(unittest.TestCase):
         self.assertIn("progress made", evidence["output_tail"])
 
 
+class GuardedCallProgressTest(unittest.TestCase):
+    def test_the_judge_sees_the_calls_own_transfer_progress(self) -> None:
+        seen: list[dict] = []
+
+        def judge(context, evidence):  # type: ignore[no-untyped-def]
+            seen.append(evidence)
+            return None
+
+        def call():  # type: ignore[no-untyped-def]
+            progress = watchdog.current_progress()
+            self.assertIsNotNone(progress)
+            progress.track()
+            progress.mark_written(12)
+            time.sleep(0.25)
+            progress.mark_read(7)
+            return "answer"
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "FORGEL_WATCHDOG_AFTER": "0.05",
+                "FORGEL_WATCHDOG_INTERVAL": "0.05",
+            },
+        ):
+            answer = watchdog.guard_call(
+                call,
+                CallContext(
+                    kind="model",
+                    caller="test",
+                    detail="a model call",
+                ),
+                judge,
+            )
+        self.assertEqual(answer, "answer")
+        self.assertTrue(seen)
+        tracked = [
+            item["call_progress"]
+            for item in seen
+            if item.get("call_progress", {}).get("tracked")
+        ]
+        self.assertTrue(tracked)
+        self.assertEqual(tracked[0]["bytes_written"], 12)
+        self.assertIn("idle_seconds", tracked[0])
+
+
 class ProcessTreeTest(unittest.TestCase):
+    def test_network_bytes_are_attributed_to_their_process(self) -> None:
+        output = (
+            "Proto Recv-Q Send-Q Local Foreign (state) rxbytes txbytes "
+            "rhiwat shiwat pid epid\n"
+            "tcp4 0 0 10.0.0.1.5000 1.2.3.4.443 ESTABLISHED "
+            "120 3400 131072 180920 123 0 00102\n"
+        )
+        with mock.patch.object(
+            watchdog, "_run_inspection", return_value=output
+        ), mock.patch.object(
+            watchdog.sys, "platform", "darwin"
+        ):
+            usage = watchdog._network_by_pid()
+        self.assertEqual(usage[123]["bytes_received"], 120)
+        self.assertEqual(usage[123]["bytes_sent"], 3400)
+        self.assertEqual(usage[123]["connections"], 1)
+
     def test_cpu_time_is_parsed_from_ps(self) -> None:
         self.assertEqual(_cpu_seconds("00:01"), 1.0)
         self.assertEqual(_cpu_seconds("1:02:03"), 3723.0)
