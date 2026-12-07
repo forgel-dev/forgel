@@ -71,7 +71,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -84,13 +84,21 @@
     {
       "status": "done",
       "at": "2026-12-07T19:04:28+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-07T19:04:28+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-07T19:19:17+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
   "started_at": "2026-12-07T18:36:30+00:00",
-  "finished_at": "2026-12-07T19:04:28+00:00",
+  "finished_at": "2026-12-07T19:19:26+00:00",
   "result": {
-    "summary": "Up and Down now move the caret over the rows the input window draws the composed message in, not only over the typed lines.\n\nProduct change:\n- The composer wraps each typed line with the same row splitting and the same width the input window draws with, and Up/Down walk those rows. The horizontal place is carried between rows in display cells and clamped to the target row's end; a wide character is never split.\n- On the first drawn row, Up goes to the beginning of the text; on the last drawn row, Down goes to the end of the text. While the message occupies more than one drawn row these keys never recall a submitted message; while it occupies a single drawn row they still recall and restore it as before. Every other editing key is untouched.\n- The session reads the drawn width at each keystroke, so a window redrawn at another width is followed at the next key; a surface that draws no window (a captured stream) keeps the typed-line behaviour.\n\nVerification:\n- Unit tests (tests/test_input.py) cover walking every row of a long line to the end and back to the beginning, editing text past the wrap, appending at the end after Down on the last row, keeping and clamping the column, no history recall inside a multi-row message, history still working for a single-row message, following a changed width, wide characters staying whole, and the drawn rows holding exactly the width the window gives them.\n- The real-terminal proof (tests/test_release_audit_session.py) drives the installed client on a pseudo-terminal: it submits a message so history exists, types a long wrapped message, presses Up to reach the wrapped row and edits text there, presses Down to the end and appends, presses Up back to the beginning and inserts there, then narrows the window with a real window-size change and walks the new rows to the end again. The caret is read from the terminal's own cursor inside the framed window, and the drawn rows from the screen.\n- I confirmed the real-terminal run fails when the drawn width is not given to the composer: Up then recalled the submitted message and no drawn row was reachable.\n- Full repository gate `python3 -m unittest discover -s tests`: 804 tests, OK.\n\nDocumentation: the README's description of the arrow keys now states that they move over the rows a long line is drawn in and recall earlier messages while the message fits one row.",
+    "summary": "the controlling agent stopped: the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
     "files_changed": [
       "README.md",
       "forgel_code/editor.py",
@@ -304,7 +312,76 @@
         "41d0e8e111eea636210454e1eff9467e46ade78b"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261207111152_move-the-caret-across-wrapped-long-lines.md"
+    "failure": {
+      "kind": "external",
+      "message": "the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later",
+      "retryable": true
+    },
+    "report": "docs/program/agent/20261207111152_move-the-caret-across-wrapped-long-lines.md",
+    "qa": {
+      "status": "fail",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261207111152_move-the-caret-across-wrapped-long-lines.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=edit_line,edit_multi_line,resize env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 1,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=edit_line,edit_multi_line,resize env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 1,
+          "verdict": "fail",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "$ env FORGEL_E2E_SCENARIOS=edit_line,edit_multi_line,resize env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py\n# cwd: /Users/okalistratov/Documents/sites/metaharness\n=== CLIENT TERMINAL E2E ===\nPASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-95ht5mlp/client/bin/forgel-code, which reports forgel-code 0.7.0-alpha.1 minimum supported engine version: 0.1.0]\nPASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.7.0-alpha.1' and the engine running in this stack reports '0.5.0-alpha.2']\nPASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{\"command\": \"use\", \"project\": \"terminal-e2e-3f7e0650\", \"ok\": true, \"result\": {\"ok\": true, \"kind\": \"use\", \"text\": \"Selected terminal e2e (terminal-e2e-3f7e0650) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"terminal-e2e-3f7e0650\", \"name\": \"terminal e2e\"}}}'; the engine's session holds 'terminal-e2e-3f7e0650', expected 'terminal-e2e-3f7e0650']\nFAIL driver crashed: GateError: the X11 client library is not installed, so no real terminal can be driven: No module named 'Xlib'",
+          "failure": "check"
+        },
+        {
+          "criterion": "repository test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": "check"
+    }
   }
 }
