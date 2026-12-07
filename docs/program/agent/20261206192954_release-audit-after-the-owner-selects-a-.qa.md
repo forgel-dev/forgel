@@ -3,14 +3,13 @@
 - Task: `20261206192954_release-audit-after-the-owner-selects-a-`
 - Project: `forgel-1d2bf685`
 - Runtime: local + environment.yaml
-- Verdict: **FAIL**
-- Failure kind: `check`
-- Exit code: 1
-- Finished: 2026-12-06T23:42:44+00:00
+- Verdict: **PASS**
+- Exit code: 0
+- Finished: 2026-12-07T04:43:32+00:00
 
 ## Checks
 
-- environment test: fail (exit 1) [environment project @ /Users/okalistratov/Documents/sites/metaharness]
+- environment test: pass (exit 0) [environment project @ /Users/okalistratov/Documents/sites/metaharness]
 
 ## Output
 
@@ -20,39 +19,21 @@ $ python3 -m unittest discover -s tests
 ......................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp6y8xtj1i/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp6y8xtj1i/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpmrn9qdk2/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpmrn9qdk2/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-37c297cb: 1 task(s) recorded and queued
+[plan] client-9c0902bb: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-..............................................................................................................................................................................[agent] 20261206233403_inspect-and-finish: context handoff to session 2 (~8924/3072 tokens)
-[agent] 20261206233417_record-the-handoff: context handoff to session 2 (~5171/3072 tokens)
-[agent] 20261206233417_record-the-handoff: context handoff to session 3 (~9446/3072 tokens)
+..............................................................................................................................................................................[agent] 20261207040449_inspect-and-finish: context handoff to session 2 (~8921/3072 tokens)
+[agent] 20261207040507_record-the-handoff: context handoff to session 2 (~5165/3072 tokens)
+[agent] 20261207040507_record-the-handoff: context handoff to session 3 (~9440/3072 tokens)
 ...........................................................................................................................................................................................................................................................................................................................................................................................................................[spec] task 1/1: writing
-[plan] proposals-3ebaf2af: 1 task(s) recorded and queued
-............................................................................................................................................................................................................................................................................................................................................................................................................................................FF.........................
-======================================================================
-FAIL: test_a_tracked_call_whose_bytes_stop_moving_is_stopped (test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped)
+[plan] proposals-1bb4a927: 1 task(s) recorded and queued
+.......................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_watchdog.py", line 220, in test_a_tracked_call_whose_bytes_stop_moving_is_stopped
-    with self.assertRaises(watchdog.WatchdogStopped):
-         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: WatchdogStopped not raised
+Ran 1140 tests in 599.748s
 
-======================================================================
-FAIL: test_the_judge_sees_the_calls_own_transfer_progress (test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_watchdog.py", line 183, in test_the_judge_sees_the_calls_own_transfer_progress
-    self.assertTrue(seen)
-    ~~~~~~~~~~~~~~~^^^^^^
-AssertionError: [] is not true
-
-----------------------------------------------------------------------
-Ran 1140 tests in 591.098s
-
-FAILED (failures=2)
+OK
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -480,6 +461,6 @@ FAILED (failures=2)
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-a87c35ec: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-99f6ac27: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 
 ```
