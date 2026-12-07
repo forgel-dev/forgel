@@ -71,15 +71,240 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-07T11:11:52+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-07T18:36:30+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-07T19:04:28+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-07T18:36:30+00:00",
+  "finished_at": "2026-12-07T19:04:28+00:00",
+  "result": {
+    "summary": "Up and Down now move the caret over the rows the input window draws the composed message in, not only over the typed lines.\n\nProduct change:\n- The composer wraps each typed line with the same row splitting and the same width the input window draws with, and Up/Down walk those rows. The horizontal place is carried between rows in display cells and clamped to the target row's end; a wide character is never split.\n- On the first drawn row, Up goes to the beginning of the text; on the last drawn row, Down goes to the end of the text. While the message occupies more than one drawn row these keys never recall a submitted message; while it occupies a single drawn row they still recall and restore it as before. Every other editing key is untouched.\n- The session reads the drawn width at each keystroke, so a window redrawn at another width is followed at the next key; a surface that draws no window (a captured stream) keeps the typed-line behaviour.\n\nVerification:\n- Unit tests (tests/test_input.py) cover walking every row of a long line to the end and back to the beginning, editing text past the wrap, appending at the end after Down on the last row, keeping and clamping the column, no history recall inside a multi-row message, history still working for a single-row message, following a changed width, wide characters staying whole, and the drawn rows holding exactly the width the window gives them.\n- The real-terminal proof (tests/test_release_audit_session.py) drives the installed client on a pseudo-terminal: it submits a message so history exists, types a long wrapped message, presses Up to reach the wrapped row and edits text there, presses Down to the end and appends, presses Up back to the beginning and inserts there, then narrows the window with a real window-size change and walks the new rows to the end again. The caret is read from the terminal's own cursor inside the framed window, and the drawn rows from the screen.\n- I confirmed the real-terminal run fails when the drawn width is not given to the composer: Up then recalled the submitted message and no drawn row was reachable.\n- Full repository gate `python3 -m unittest discover -s tests`: 804 tests, OK.\n\nDocumentation: the README's description of the arrow keys now states that they move over the rows a long line is drawn in and recall earlier messages while the message fits one row.",
+    "files_changed": [
+      "README.md",
+      "forgel_code/editor.py",
+      "forgel_code/interactive.py",
+      "forgel_code/screen.py",
+      "tests/test_input.py",
+      "tests/test_release_audit_session.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "skipUnless",
+          "tests/test_install.py",
+          "tests/test_install_engine.py",
+          "tests/test_release_audit_installed.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class EngineCase",
+          "-A",
+          "80",
+          "tests/test_install_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input",
+          "tests.test_screen",
+          "tests.test_interactive",
+          "tests.test_regions",
+          "tests.test_live_work",
+          "tests.test_work_section"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "INPUT_MIN_ROWS\\|def size",
+          "forgel_code/screen.py",
+          "forgel_code/terminal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Up\\|history\\|wrapped",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Arrow\\|arrow\\|Ctrl-P\\|recall",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "_cell_pieces",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in",
+          "tests.test_input"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 804 tests in 579.656s\n\nOK\n",
+    "assumptions": [
+      "The width used for caret movement is read from the terminal at each keystroke, so a window redrawn at another size is followed on the next key rather than through a resize event.",
+      "A caret at the end of a typed line sits on that line's last drawn row, exactly as the window draws it, so Down on that row reaches the end and Up leaves it.",
+      "The horizontal place is kept per movement only: landing on a shorter row clamps the caret to that row's end and does not remember a wider desired column, as the acceptance describes.",
+      "A surface that draws no input window (a captured stream) keeps the typed-line meaning of Up and Down, since there are no drawn rows to walk."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 68,
+      "estimated_input_tokens": 6090742,
+      "provider_input_tokens": 6283934,
+      "provider_output_tokens": 51236,
+      "cache_hit_tokens": 6201344,
+      "cache_miss_tokens": 82590,
+      "estimated_tokens": 118720,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "a710b18afd42391110e618d34ffd843e6ab8ef86",
+      "head": "41d0e8e111eea636210454e1eff9467e46ade78b",
+      "commit": "41d0e8e111eea636210454e1eff9467e46ade78b",
+      "commits": [
+        "41d0e8e111eea636210454e1eff9467e46ade78b"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261207111152_move-the-caret-across-wrapped-long-lines.md"
+  }
 }
