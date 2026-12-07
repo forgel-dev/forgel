@@ -39,12 +39,11 @@ from .model import (
     cache_tokens,
     project_model_name,
 )
-from .model_output import json_objects
+from .model_output import json_objects, looks_like_tool_markup
 
 OPERATIONS = CONTROLLER_OPERATIONS
 
 
-MAX_CONTROLLER_MODEL_ERRORS = 3
 
 
 class ControllerError(RuntimeError):
@@ -989,19 +988,17 @@ def decide(
     calls = 0
     data: Any = None
     page_index: int | None = None
-    model_errors = 0
     while True:
         try:
             raw = client.complete(
                 messages, model=project_model_name(layout.control)
             )
         except ModelError as exc:
-            model_errors += 1
-            if model_errors >= MAX_CONTROLLER_MODEL_ERRORS:
-                raise ControllerError(
-                    "the controlling model is unavailable: "
-                    f"{exc}; try again later"
-                ) from exc
+            # The model client owns the availability bound: it raises
+            # ModelUnavailable when its call budget is spent without a
+            # verdict. A malformed or failed call here is asked again; there
+            # is no separate retry count.
+            log(f"[controller] {stage}: model call failed: {exc}; asking again")
             continue
         calls += 1
         usage = getattr(client, "last_usage", None)
@@ -1014,25 +1011,30 @@ def decide(
         objects = json_objects(raw)
         parsed = objects[-1] if objects else None
         if not isinstance(parsed, dict):
-            model_errors += 1
             preview = " ".join(str(raw).split())[:300]
-            if model_errors >= MAX_CONTROLLER_MODEL_ERRORS:
-                raise ControllerError(
-                    "the controlling model did not return a JSON decision"
-                    + (f": {preview}" if preview else "")
-                    + "; try again later"
-                )
+            markup = looks_like_tool_markup(raw)
             log(
-                f"[controller] {stage}: no JSON decision in the response"
+                f"[controller] {stage}: "
+                + (
+                    "tool-call markup instead of a JSON decision"
+                    if markup
+                    else "no JSON decision in the response"
+                )
                 + (f": {preview}" if preview else "")
             )
             messages.append(ModelMessage("assistant", raw.strip()))
             messages.append(
                 ModelMessage(
                     "user",
-                    "Return exactly one JSON object. "
-                    "To read a context page use " + CONTEXT_ACTION
-                    + "; then decide.",
+                    (
+                        "Return exactly one JSON object, not tool-call "
+                        "markup or XML. Use the \"operation\" field."
+                        if markup
+                        else "Return exactly one JSON object. Use the "
+                        "\"operation\" field. To read a context page use "
+                        + CONTEXT_ACTION
+                        + "; then decide."
+                    ),
                 )
             )
             continue
@@ -1040,7 +1042,6 @@ def decide(
             isinstance(parsed, dict)
             and str(parsed.get("action") or "") == "context_page"
         ):
-            model_errors = 0
             key = str(parsed.get("key") or "").strip()
             try:
                 page = int(parsed.get("page") or 1)
@@ -1077,7 +1078,6 @@ def decide(
             "search_files",
             "run",
         }:
-            model_errors = 0
             observation = _tool_observation(
                 layout,
                 parsed,
@@ -1111,13 +1111,11 @@ def decide(
         if operation not in OPERATIONS:
             # An empty or unknown operation is a malformed decision, not a
             # stop: ask the same model again with the allowed vocabulary.
-            model_errors += 1
             preview = " ".join(str(raw).split())[:300]
-            if model_errors >= MAX_CONTROLLER_MODEL_ERRORS:
-                raise ControllerError(
-                    "the controlling model did not return a decision"
-                    + (f": {preview}" if preview else "")
-                )
+            log(
+                f"[controller] {stage}: invalid operation "
+                + (f": {preview}" if preview else "")
+            )
             messages.append(ModelMessage("assistant", raw.strip()))
             messages.append(
                 ModelMessage(
@@ -1131,7 +1129,6 @@ def decide(
                 )
             )
             continue
-        model_errors = 0
         break
     if not isinstance(data, dict):
         preview = " ".join(str(raw).split())[:300]

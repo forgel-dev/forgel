@@ -114,22 +114,23 @@ class ControllerTest(unittest.TestCase):
         self.assertEqual(decision.operation, "continue")
         self.assertEqual(len(client.requests), 2)
 
-    def test_three_invalid_decisions_raise(self) -> None:
+    def test_invalid_decisions_do_not_hit_a_retry_cap(self) -> None:
         client = ScriptedModelClient(
-            [json.dumps({}), json.dumps({}), json.dumps({})]
+            [json.dumps({})] * 5
+            + [json.dumps({"operation": "continue", "reason": "ok"})]
         )
-        with self.assertRaises(ControllerError):
-            decide(
-                self.settings,
-                self.ledger,
-                self.project,
-                self.layout,
-                "task_failure",
-                {"failure": {"kind": "code", "message": "bad"}},
-                client,
-                log=lambda _m: None,
-            )
-        self.assertEqual(len(client.requests), 3)
+        decision = decide(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            "task_failure",
+            {"failure": {"kind": "code", "message": "bad"}},
+            client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(decision.operation, "continue")
+        self.assertEqual(len(client.requests), 6)
 
     def test_an_agent_style_action_is_accepted(self) -> None:
         decision = self._decide(
@@ -137,26 +138,61 @@ class ControllerTest(unittest.TestCase):
         )
         self.assertEqual(decision.operation, "rework")
 
-    def test_a_non_json_answer_is_not_called_unavailable(self) -> None:
-        client = ScriptedModelClient(["not json"] * 3)
-        with self.assertRaises(ControllerError) as raised:
-            decide(
-                self.settings,
-                self.ledger,
-                self.project,
-                self.layout,
-                "task_failure",
-                {"failure": {"kind": "code", "message": "bad"}},
-                client,
-                log=lambda _m: None,
-            )
-        message = str(raised.exception)
-        self.assertIn("JSON decision", message)
-        self.assertNotIn("unavailable", message)
+    def test_a_non_json_answer_is_asked_again(self) -> None:
+        client = ScriptedModelClient(
+            ["not json"] * 5
+            + [json.dumps({"operation": "continue", "reason": "ok"})]
+        )
+        decision = decide(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            "task_failure",
+            {"failure": {"kind": "code", "message": "bad"}},
+            client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(decision.operation, "continue")
+        self.assertEqual(len(client.requests), 6)
 
-    def test_an_unknown_operation_is_rejected_after_retries(self) -> None:
-        with self.assertRaises(ControllerError):
-            self._decide(json.dumps({"operation": "deploy"}))
+    def test_xml_markup_is_asked_again(self) -> None:
+        client = ScriptedModelClient(
+            [
+                "<|tool_call|><function_call>task_retry</function_call>",
+                json.dumps({"operation": "continue", "reason": "ok"}),
+            ]
+        )
+        decision = decide(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            "task_failure",
+            {"failure": {"kind": "code", "message": "bad"}},
+            client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(decision.operation, "continue")
+        self.assertEqual(len(client.requests), 2)
+
+    def test_an_unknown_operation_is_asked_again(self) -> None:
+        client = ScriptedModelClient(
+            [json.dumps({"operation": "deploy"})] * 5
+            + [json.dumps({"operation": "continue", "reason": "ok"})]
+        )
+        decision = decide(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            "task_failure",
+            {"failure": {"kind": "code", "message": "bad"}},
+            client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(decision.operation, "continue")
+        self.assertEqual(len(client.requests), 6)
 
     def test_the_controller_can_page_the_context(self) -> None:
         client = ScriptedModelClient(
@@ -456,9 +492,25 @@ class ControllerTest(unittest.TestCase):
         self.assertIn("RELEASE-MARKER", prompt)
         self.assertIn("PLAN-MARKER", prompt)
 
-    def test_a_non_json_answer_is_rejected(self) -> None:
-        with self.assertRaises(ControllerError):
-            self._decide("I will retry the task.")
+    def test_a_non_json_answer_is_asked_again_with_the_contract(self) -> None:
+        client = ScriptedModelClient(
+            [
+                "I will retry the task.",
+                json.dumps({"operation": "continue", "reason": "ok"}),
+            ]
+        )
+        decision = decide(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            "task_failure",
+            {"failure": {"kind": "code", "message": "bad"}},
+            client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(decision.operation, "continue")
+        self.assertEqual(len(client.requests), 2)
 
 
 if __name__ == "__main__":
