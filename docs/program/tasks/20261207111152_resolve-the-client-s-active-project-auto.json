@@ -114,7 +114,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -147,24 +147,26 @@
     {
       "status": "failed",
       "at": "2026-12-07T13:55:10+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-07T14:05:37+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "2026-12-07T12:52:37+00:00",
-  "finished_at": "2026-12-07T13:55:10+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Resolved the review's two blocking defects in the automatic active-project resolution.\n\nPrecedence is now exactly the specification's: the startup folder decides first (the project that owns the folder or any folder above it, as the engine reports it), then the project the engine is currently working on, otherwise no project. A project selected in an earlier session no longer decides anything: the interactive session no longer reads the client store at startup, and a selection is no longer recorded for a working place.\nThe folder rule no longer depends on an earlier selection: `switch to <key>` no longer writes `use <key> --session <place>`, so a repository attached to a project resolves from its folders whether or not the client was ever used there. A switch still tells the engine the owner's project for the session and replaces the project for the rest of that session only.\nOn screen the four origins are now told apart: \"(from the startup folder)\", \"(inherited from the engine)\", \"(your own selection)\" for a switch, and \"project: none (neither the startup folder nor the engine names a project)\". A startup folder that cannot be read or consulted falls back to the engine's project and is reported as not consulted (never shown as folder-derived); an engine project that cannot be established is stated as not determined.\nDocumentation was corrected to match: README \"Active project\", the Unreleased CHANGELOG entry, and the engine contract section 7, which now records the engine report that names the project owning a working place (provided from engine 0.5.0-alpha.1) as the dependency instead of the stored-session-selection mechanism.\nTests were aligned: the resolution and screen suites now model attached repositories separately from earlier selections and cover the folder rule for a never-used place, an earlier selection not deciding, a switch not being recorded for the place and not deciding a later folder, the four on-screen origins, project-scoped versus installation requests, the folder that cannot be consulted or read, and the project that cannot be established.\n\nTesting: `python3 -m unittest discover -s tests` — 766 tests, OK. A subset re-run after the last docstring change was also green.; final test command exited 1",
+    "summary": "Resolved the review's two blocking defects in the automatic active-project resolution.\n\nPrecedence is now exactly the specification's: the startup folder decides first (the project that owns the folder or any folder above it, as the engine reports it), then the project the engine is currently working on, otherwise no project. A project selected in an earlier session no longer decides anything: the interactive session no longer reads the client store at startup, and a selection is no longer recorded for a working place.\nThe folder rule no longer depends on an earlier selection: `switch to <key>` no longer writes `use <key> --session <place>`, so a repository attached to a project resolves from its folders whether or not the client was ever used there. A switch still tells the engine the owner's project for the session and replaces the project for the rest of that session only.\nOn screen the four origins are now told apart: \"(from the startup folder)\", \"(inherited from the engine)\", \"(your own selection)\" for a switch, and \"project: none (neither the startup folder nor the engine names a project)\". A startup folder that cannot be read or consulted falls back to the engine's project and is reported as not consulted (never shown as folder-derived); an engine project that cannot be established is stated as not determined.\nDocumentation was corrected to match: README \"Active project\", the Unreleased CHANGELOG entry, and the engine contract section 7, which now records the engine report that names the project owning a working place (provided from engine 0.5.0-alpha.1) as the dependency instead of the stored-session-selection mechanism.\nTests were aligned: the resolution and screen suites now model attached repositories separately from earlier selections and cover the folder rule for a never-used place, an earlier selection not deciding, a switch not being recorded for the place and not deciding a later folder, the four on-screen origins, project-scoped versus installation requests, the folder that cannot be consulted or read, and the project that cannot be established.\n\nTesting: `python3 -m unittest discover -s tests` — 766 tests, OK. A subset re-run after the last docstring change was also green.; final test command exited 1; task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: CHANGELOG.md, README.md, docs/engine-contract.md, forgel_code/interactive.py, forgel_code/project.py, forgel_code/session.py, tests/test_interactive.py, tests/test_project.py, tests/test_work_section.py",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
       "docs/engine-contract.md",
-      "forgel_code/__init__.py",
       "forgel_code/interactive.py",
       "forgel_code/project.py",
       "forgel_code/session.py",
       "tests/test_interactive.py",
       "tests/test_project.py",
-      "tests/test_regions.py",
       "tests/test_work_section.py"
     ],
     "commands": [
@@ -803,51 +805,25 @@
     },
     "report": "docs/program/agent/20261207111152_resolve-the-client-s-active-project-auto.md",
     "qa": {
-      "status": "pass",
-      "runtime": "local + environment.yaml",
+      "status": "fail",
+      "runtime": "uncommitted",
       "report": "docs/program/agent/20261207111152_resolve-the-client-s-active-project-auto.qa.md",
-      "commands": [
-        {
-          "command": "python3 -m unittest discover -s tests",
-          "exit_code": 0,
-          "scope": "environment",
-          "repo": "",
-          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
-        },
-        {
-          "command": "python3 -m unittest discover -s tests",
-          "exit_code": 0,
-          "scope": "repo",
-          "repo": "code",
-          "workdir": "/Users/okalistratov/Documents/sites/code"
-        }
-      ],
+      "commands": [],
       "checks": [
         {
-          "criterion": "environment test",
-          "command": "python3 -m unittest discover -s tests",
-          "exit_code": 0,
-          "verdict": "pass",
-          "scope": "environment",
-          "repo": "",
-          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "",
-          "failure": ""
-        },
-        {
-          "criterion": "repository test",
-          "command": "python3 -m unittest discover -s tests",
-          "exit_code": 0,
-          "verdict": "pass",
-          "scope": "repo",
+          "criterion": "the task repository is committed",
+          "command": "",
+          "exit_code": 1,
+          "verdict": "fail",
+          "scope": "task",
           "repo": "code",
           "workdir": "/Users/okalistratov/Documents/sites/code",
-          "output": "",
-          "failure": ""
+          "output": "the task repository still has the task's uncommitted files: CHANGELOG.md, README.md, docs/engine-contract.md, forgel_code/interactive.py, forgel_code/project.py, forgel_code/session.py, tests/test_interactive.py, tests/test_project.py, tests/test_work_section.py",
+          "failure": "code"
         }
       ],
       "review_required": false,
-      "failure_kind": ""
+      "failure_kind": "code"
     },
     "review": {
       "status": "fail",
@@ -956,13 +932,26 @@
     ],
     "spec_rework_count": 1,
     "last_failure": {
-      "kind": "review",
-      "message": "Rewrite the task specification so a coder cannot land the reviewed behaviour again. (1) Precedence: the specification contradicts itself. FR-1, FR-2, AC-1 and AC-3 require the startup folder's project to be shown with no manual step and to win over the engine, and the User Decisions record D-037 as 'when the folder lies inside a repository that is attached to a project, that project is set active at start', yet the User Stories also ask the owner to 'keep a project I selected myself so that the client does not change context behind my back'. Nothing states what happens when a project was selected in an earlier session and the client now starts in a folder of a different attached project. Decide it explicitly in line with D-037 and the acceptance criteria — the startup folder decides at start, and a switch only overrides for the rest of its own session — and remove or restate the user-story sentence that tells the coder the opposite. (2) Folder attachment: the specification requires the folder rule but never says what makes a folder lie inside a repository attached to a project, so the delivered client made the rule true only for working places already used through the client ('selecting a project inside a working place records it for that place'), and a repository attached to a project but never selected through the client does not resolve from the folder. State the observable outcome — starting in a folder inside any repository attached to a project shows that project, whether or not the client was ever used in that place — without prescribing a mechanism, and record the dependency on the engine report that names the project owning a folder so the folder rule is not re-implemented as a side effect of an earlier selection.",
-      "retryable": false
+      "kind": "code",
+      "message": "task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: CHANGELOG.md, README.md, docs/engine-contract.md, forgel_code/interactive.py, forgel_code/project.py, forgel_code/session.py, tests/test_interactive.py, tests/test_project.py, tests/test_work_section.py",
+      "retryable": null
     },
-    "failure": {
-      "kind": "qa",
-      "message": "Resolved the review's two blocking defects in the automatic active-project resolution.\n\nPrecedence is now exactly the specification's: the startup folder decides first (the project that owns the folder or any folder above it, as the engine reports it), then the project the engine is currently working on, otherwise no project. A project selected in an earlier session no longer decides anything: the interactive session no longer reads the client store at startup, and a selection is no longer recorded for a working place.\nThe folder rule no longer depends on an earlier selection: `switch to <key>` no longer writes `use <key> --session <place>`, so a repository attached to a project resolves from its folders whether or not the client was ever used there. A switch still tells the engine the owner's project for the session and replaces the project for the rest of that session only.\nOn screen the four origins are now told apart: \"(from the startup folder)\", \"(inherited from the engine)\", \"(your own selection)\" for a switch, and \"project: none (neither the startup folder nor the engine names a project)\". A startup folder that cannot be read or consulted falls back to the engine's project and is reported as not consulted (never shown as folder-derived); an engine project that cannot be established is stated as not determined.\nDocumentation was corrected to match: README \"Active project\", the Unreleased CHANGELOG entry, and the engine contract section 7, which now records the engine report that names the project owning a working place (provided from engine 0.5.0-alpha.1) as the dependency instead of the stored-session-selection mechanism.\nTests were aligned: the resolution and screen suites now model attached repositories separately from earlier selections and cover the folder rule for a never-used place, an earlier selection not deciding, a switch not being recorded for the place and not deciding a later folder, the four on-screen origins, project-scoped versus installation requests, the folder that cannot be consulted or read, and the project that cannot be established.\n\nTesting: `python3 -m unittest discover -s tests` — 766 tests, OK. A subset re-run after the last docstring change was also green.; final test command exited 1"
-    }
+    "finalized": {
+      "commit": "91908adc571a3920bebbbffdf6d52f1a1bcd715f",
+      "committed": [
+        "CHANGELOG.md",
+        "README.md",
+        "docs/engine-contract.md",
+        "forgel_code/interactive.py",
+        "forgel_code/project.py",
+        "forgel_code/session.py",
+        "tests/test_interactive.py",
+        "tests/test_project.py",
+        "tests/test_work_section.py"
+      ],
+      "reverted": [],
+      "ignored": []
+    },
+    "resume_stage": "qa"
   }
 }
