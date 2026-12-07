@@ -19,18 +19,21 @@ The scenario drives, as separately reported steps: the startup identity block
 told apart by the colour the terminal draws for each and the border around the
 input window, the compact working-state area of the selected project on the
 first screen, the same area following the work while that session stays open,
-the area of a second project the session is started on, a session with no
-project selected, typing a message, entering a command, selecting text and
-copying it (over the identity block and across a section border), opening the
-detailed view of the agent's own activity and returning from it, reading a
-change as a diff before it is decided, an answer written as markdown and code,
-a multi-line message, a message corrected in place inside one line and inside a
-message of several lines, an answer longer than the window, scrolling through
-earlier output, idling, resizing the window, interrupting a running answer and
-continuing the conversation. Every step states its expected observable outcome
-and records the screen and clipboard evidence it was judged on. A step that
-cannot be exercised is a failure: nothing is skipped here, and one red step
-makes the gate red.
+the area of a second project the session is started on, a session started inside
+a project's repository while the engine's session holds another project, a
+session started where no attached repository exists, a session with no project
+selected at all, a sent message whose work and release are followed while the
+engine works, a message longer than one row navigated with Up and Down, typing a
+message, entering a command, selecting text and copying it (over the identity
+block and across a section border), opening the detailed view of the agent's own
+activity and returning from it, reading a change as a diff before it is decided,
+an answer written as markdown and code, a multi-line message, a message
+corrected in place inside one line and inside a message of several lines, an
+answer longer than the window, scrolling through earlier output, idling, resizing
+the window, interrupting a running answer and continuing the conversation. Every
+step states its expected observable outcome and records the screen and clipboard
+evidence it was judged on. A step that cannot be exercised is a failure: nothing
+is skipped here, and one red step makes the gate red.
 """
 
 from __future__ import annotations
@@ -59,11 +62,12 @@ from forgel.ledger import Ledger  # noqa: E402
 from forgel.program_manifest import set_entries  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
+from forgel.release_train import plan_release, save_release  # noqa: E402
 from forgel.session import (  # noqa: E402
     clear_session_project,
     set_session_project,
 )
-from forgel.tasks import create_task, update_task  # noqa: E402
+from forgel.tasks import create_task, list_tasks, update_task  # noqa: E402
 from gate_report import add, tail  # noqa: E402
 from terminal_driver import (  # noqa: E402
     ACTION_TARGET_LABEL,
@@ -89,6 +93,9 @@ from terminal_driver import (  # noqa: E402
     EDIT_MESSAGE,
     GREETING_AFTER,
     GREETING_BEFORE,
+    LIVE_ANSWER,
+    LIVE_MESSAGE,
+    LONG_LINE,
     LONG_MESSAGE,
     MARKED_MESSAGE,
     MESSAGE,
@@ -129,6 +136,19 @@ SCROLL_LIMIT = 400
 # section follows the work while the session stays open, so a longer wait means
 # it does not.
 MOVEMENT_TIMEOUT = 90.0
+# How long the model service holds the answer of the request the running work
+# is judged during, so the work can move while that request runs.
+LIVE_HOLD = 16.0
+# The release the selected project runs, recorded through the release train and
+# moved through its stages while the session shows it.
+LIVE_RELEASE_ID = "20260101000000000000_live-progress"
+LIVE_RELEASE_TITLE = "the live work of the selected project"
+LIVE_RELEASE_REQUEST = (
+    "Show the work of the selected project while it runs."
+)
+# The character the long wrapped message is edited with. It appears nowhere in
+# the message, so where it lands is where the caret was.
+LONG_MARK = "7"
 
 # The two disposable projects the session is started on, and the work each of
 # them holds: the tasks it finished in the order it finished them, the task it
@@ -140,7 +160,7 @@ OTHER_PROJECT = "terminal e2e second"
 SELECTED_WORK: dict[str, Any] = {
     "finished": ("quill", "vireo", "wren"),
     "running": "tern",
-    "queued": ("kite", "lark"),
+    "queued": ("kite", "lark", "moth"),
 }
 OTHER_WORK: dict[str, Any] = {
     "finished": ("plover",),
@@ -199,6 +219,78 @@ def says_no_project(row: str) -> bool:
     )
 
 
+# The words a rendered row uses for each way the active project can be
+# determined. How the client words them is its own choice; the run only reads
+# that the four sources are told apart, never that one particular sentence is
+# drawn.
+ENGINE_ORIGIN_MARKS = ("inherited", "from the engine", "engine's")
+FOLDER_ORIGIN_MARKS = (
+    "startup folder",
+    "this folder",
+    "the folder",
+    "directory",
+    "cwd",
+)
+SELECTION_ORIGIN_MARKS = (
+    "your selection",
+    "your choice",
+    "you selected",
+    "selected by",
+    "explicit",
+)
+
+
+def project_origin(row: str) -> str:
+    """Which source a rendered project row states, or an empty string."""
+
+    if says_no_project(row):
+        # A row that states that no project is active names no source.
+        return ""
+    text = row.casefold()
+    if any(mark in text for mark in ENGINE_ORIGIN_MARKS):
+        return "engine"
+    if any(mark in text for mark in FOLDER_ORIGIN_MARKS):
+        return "folder"
+    if any(mark in text for mark in SELECTION_ORIGIN_MARKS):
+        return "selection"
+    return ""
+
+
+RELEASE_ROW = re.compile(r"^\s*release\s*:\s*(?P<value>.*)$", re.IGNORECASE)
+VERSION_TOKEN = re.compile(r"^v?\d+(?:\.\d+)+(?:-[A-Za-z0-9.]+)?$")
+
+
+def release_stage(row: str) -> str:
+    """The stage a rendered release row names, without a version before it."""
+
+    match = RELEASE_ROW.match(row)
+    if not match:
+        return ""
+    tokens = match.group("value").strip().split()
+    if tokens and VERSION_TOKEN.match(tokens[0]):
+        tokens = tokens[1:]
+    return " ".join(tokens).strip(" .")
+
+
+def composed_text(rows: Sequence[str]) -> str:
+    """The message the input window holds, without the prompt and its spaces.
+
+    The session wraps one long line over several rows and indents the rows
+    after the first, so the message is the drawn rows joined and stripped of
+    every space and border. Nothing the owner typed is added or removed.
+    """
+
+    text = "".join(rows)
+    at = text.find(PROMPT)
+    if at >= 0:
+        text = text[at + len(PROMPT) :]
+    return "".join(
+        character
+        for character in text
+        if not character.isspace() and character != INPUT_SIDE
+    )
+
+
 # The labels the client draws over the identity block and the screen regions.
 # The run reads them from the screen itself: it knows which value is the
 # client's and which is the engine's by the word the terminal displays beside
@@ -225,6 +317,9 @@ INPUT_TOP_RIGHT = "\u2510"
 INPUT_BOTTOM_LEFT = "\u2514"
 INPUT_BOTTOM_RIGHT = "\u2518"
 INPUT_SIDE = "\u2502"
+BORDER_CHARS = frozenset(
+    "\u2500\u2502\u250c\u2510\u2514\u2518"
+)
 
 
 @dataclass(frozen=True)
@@ -520,9 +615,12 @@ class Fixture:
 
     ledger: Ledger
     repo: Path
+    other_repo: Path
+    neutral: Path
     selected: str
     other: str
     selected_layout: ProjectLayout
+    other_layout: ProjectLayout
     selected_tasks: dict[str, str]
 
 
@@ -627,16 +725,21 @@ def prepare(home: Path) -> Fixture:
     selected, selected_layout, repo, selected_tasks = prepare_project(
         settings, ledger, SELECTED_PROJECT, "202601010001", SELECTED_WORK
     )
-    other, _other_layout, _other_repo, _other_tasks = prepare_project(
+    other, other_layout, other_repo, _other_tasks = prepare_project(
         settings, ledger, OTHER_PROJECT, "202601010002", OTHER_WORK
     )
     ledger.set_session(0, selected)
+    neutral = home / "elsewhere"
+    neutral.mkdir(parents=True, exist_ok=True)
     return Fixture(
         ledger=ledger,
         repo=repo,
+        other_repo=other_repo,
+        neutral=neutral,
         selected=selected,
         other=other,
         selected_layout=selected_layout,
+        other_layout=other_layout,
         selected_tasks=selected_tasks,
     )
 
@@ -850,25 +953,59 @@ class Steps:
                 + tail(chosen.stdout + chosen.stderr)
             )
 
-    def _session(self, values: dict[str, str]) -> Terminal:
-        """Start the delivered client on its own real terminal and display."""
+    def _session(
+        self, values: dict[str, str], cwd: Path | None = None
+    ) -> Terminal:
+        """Start the delivered client on its own real terminal and display.
+
+        The session is started in the given folder, exactly as the owner starts
+        it, so the folder the client sees is the one the run means.
+        """
 
         self._sessions += 1
         display = ":%d" % (int(self.display.lstrip(":")) + self._sessions)
         terminal = Terminal(
-            [str(self.launcher)], self.repo, values, display, 100, 30
+            [str(self.launcher)], cwd or self.repo, values, display, 100, 30
         )
         terminal.wait_for(lambda value: PROMPT in value, timeout=120)
         return terminal
 
-    def _second_session(self, values: dict[str, str]) -> str:
+    def _second_session(
+        self, values: dict[str, str], cwd: Path | None = None
+    ) -> str:
         """Another real session, read on its first screen and closed again."""
 
-        terminal = self._session(values)
+        terminal = self._session(values, cwd)
         try:
             return self._still(terminal)
         finally:
             terminal.close()
+
+    def _client_home(self, name: str) -> dict[str, str]:
+        """The run's own values with a client home nothing was selected in.
+
+        A fresh home is how a session starts with no earlier selection of its
+        own, so what the screen shows can only come from the folder or from
+        the engine.
+        """
+
+        home = Path(self.values["FORGEL_CODE_HOME"]).parent / name
+        home.mkdir(parents=True, exist_ok=True)
+        return dict(self.values, FORGEL_CODE_HOME=str(home))
+
+    @staticmethod
+    def _names(row: str, identifiers: Sequence[str]) -> bool:
+        """Whether a rendered row names one of the given project identifiers."""
+
+        text = row.casefold()
+        return any(
+            item.casefold() in text for item in identifiers if item
+        )
+
+    def _project_rows(self, screen: str) -> list[str]:
+        """The rows of a screen that state the active project."""
+
+        return [row for row in screen_lines(screen) if PROJECT_ROW.match(row)]
 
     def _work_session(self) -> Terminal:
         """The one open session the project's work state is judged on.
@@ -1417,11 +1554,18 @@ class Steps:
 
     # -- 4. the work state of the other project ---------------------------
     def other_project(self) -> None:
-        """A session started on the other project names only its own work."""
+        """A session started in the other project's repository names its work.
+
+        The session is started in that project's own repository, the way the
+        owner opens it, so the folder and the engine's session name the same
+        project and the screen can only show that project's work.
+        """
 
         self._select(self.fixture.other, self.work_values)
         try:
-            screen = self._second_session(self.work_values)
+            screen = self._second_session(
+                self.work_values, self.fixture.other_repo
+            )
         finally:
             self._select(self.fixture.selected, self.work_values)
         rows = self._area(screen)
@@ -1468,22 +1612,56 @@ class Steps:
         )
 
     # -- 5. a session with no project selected ----------------------------
+    def _park_work(self) -> list[tuple[ProjectLayout, str, str]]:
+        """Finish the fixtures' live work so no project holds any of it.
+
+        The engine names the project whose work it would advance, so a session
+        can only open with no project while no fixture holds live work. Every
+        parked task is put back with the status it had, through the task store.
+        """
+
+        parked: list[tuple[ProjectLayout, str, str]] = []
+        layouts = (self.fixture.selected_layout, self.fixture.other_layout)
+        for layout in layouts:
+            for task in list_tasks(layout):
+                status = str(task.get("status") or "")
+                if status not in ("running", "review", "pending"):
+                    continue
+                parked.append((layout, str(task["id"]), status))
+                update_task(
+                    layout,
+                    str(task["id"]),
+                    status="cancelled" if status == "pending" else "done",
+                )
+        return parked
+
+    @staticmethod
+    def _restore_work(
+        parked: Sequence[tuple[ProjectLayout, str, str]],
+    ) -> None:
+        """Put the parked tasks back with the status each one held."""
+
+        for layout, task_id, status in parked:
+            update_task(layout, task_id, status=status)
+
     def no_project(self) -> None:
         """With no project selected the session says so and names no task."""
 
         # Neither the engine's own session nor a client home of its own has a
-        # project selected, so no project's work can reach the area.
+        # project selected and the session is started outside every attached
+        # repository, so neither rule can yield a project. The fixtures' live
+        # work is parked, so the engine names no project either.
+        parked = self._park_work()
         clear_session_project(self.fixture.ledger)
-        unselected = Path(self.values["FORGEL_CODE_HOME"]).parent / "unselected"
-        unselected.mkdir(parents=True, exist_ok=True)
         try:
             screen = self._second_session(
-                dict(self.values, FORGEL_CODE_HOME=str(unselected))
+                self._client_home("unselected"), self.fixture.neutral
             )
         finally:
             set_session_project(
                 self.fixture.ledger, None, self.fixture.selected
             )
+            self._restore_work(parked)
         rows = self._area(screen)
         stated = [
             row for row in screen_lines(screen) if says_no_project(row)
@@ -1508,6 +1686,456 @@ class Steps:
             "expected no task on the screen of the session with no project; %d "
             "row(s) name a task of a fixture project: %s"
             % (len(rows), self._shown(rows) or "no such row"),
+        )
+
+    # -- the active project taken from the startup folder ------------------
+    def folder_project(self) -> None:
+        """Started inside the selected project's repository, with no manual step.
+
+        The engine's own session is held on the other project while the client
+        is started in a folder of the selected project, so only the folder can
+        name the selected project. The screen must name it as the active one
+        and say where it came from.
+        """
+
+        wanted = (self.fixture.selected, SELECTED_PROJECT)
+        unwanted = (self.fixture.other, OTHER_PROJECT)
+        self._select(self.fixture.other, self.work_values)
+        try:
+            screen = self._second_session(
+                self._client_home("by-folder"), self.repo
+            )
+        finally:
+            self._select(self.fixture.selected, self.work_values)
+        rows = self._project_rows(screen)
+        named = [row for row in rows if self._names(row, wanted)]
+        leaked = [row for row in rows if self._names(row, unwanted)]
+        origins = [project_origin(row) for row in named]
+        self._add(
+            "active project: a session started inside a repository attached to "
+            "a project shows that project as active with no manual step",
+            bool(named) and not leaked,
+            "expected %r to be the active project in a session started in its "
+            "own repository, while the engine's session held %r; the rows that "
+            "state a project are: %s"
+            % (
+                SELECTED_PROJECT,
+                OTHER_PROJECT,
+                " | ".join(row.strip() for row in rows) or "no such row",
+            ),
+        )
+        self._add(
+            "active project: the screen says the active project was taken from "
+            "the startup folder",
+            "folder" in origins,
+            "expected the row naming %r to state that the startup folder "
+            "determined it; the rows that state a project, with the source "
+            "each states, are: %s"
+            % (
+                SELECTED_PROJECT,
+                " | ".join(
+                    "%s [%s]" % (row.strip(), project_origin(row))
+                    for row in named
+                )
+                or "no such row",
+            ),
+        )
+
+    # -- the active project inherited from the engine ----------------------
+    def engine_project(self) -> None:
+        """Started where no attached repository exists, the engine's project wins.
+
+        The engine's own session is on the selected project and the client is
+        started in a folder that belongs to none, so only the engine can name
+        a project. The screen must name it and say it was inherited.
+        """
+
+        wanted = (self.fixture.selected, SELECTED_PROJECT)
+        unwanted = (self.fixture.other, OTHER_PROJECT)
+        set_session_project(
+            self.fixture.ledger, None, self.fixture.selected
+        )
+        screen = self._second_session(
+            self._client_home("by-engine"), self.fixture.neutral
+        )
+        rows = self._project_rows(screen)
+        named = [row for row in rows if self._names(row, wanted)]
+        leaked = [row for row in rows if self._names(row, unwanted)]
+        origins = [project_origin(row) for row in named]
+        self._add(
+            "active project: a session started where no attached repository "
+            "exists shows the project the engine is working on",
+            bool(named) and not leaked,
+            "expected %r, the project the engine's session holds, in a session "
+            "started in a folder that belongs to none; the rows that state a "
+            "project are: %s"
+            % (
+                SELECTED_PROJECT,
+                " | ".join(row.strip() for row in rows) or "no such row",
+            ),
+        )
+        self._add(
+            "active project: the screen says the active project was inherited "
+            "from the engine",
+            "engine" in origins,
+            "expected the row naming %r to state that the engine's current "
+            "project determined it; the rows that state a project, with the "
+            "source each states, are: %s"
+            % (
+                SELECTED_PROJECT,
+                " | ".join(
+                    "%s [%s]" % (row.strip(), project_origin(row))
+                    for row in named
+                )
+                or "no such row",
+            ),
+        )
+
+    # -- 6. the work and the release moving while the engine works ---------
+    def _plan_release(self) -> dict[str, Any]:
+        """Record the release the project runs, through the release train."""
+
+        project = self.fixture.ledger.get_project(self.fixture.selected)
+        if project is None:
+            raise GateError(
+                "the selected project is missing from the ledger"
+            )
+        return plan_release(
+            self.fixture.selected_layout,
+            project,
+            LIVE_RELEASE_ID,
+            LIVE_RELEASE_TITLE,
+            LIVE_RELEASE_REQUEST,
+            "minor",
+            [],
+        )
+
+    def _stage_release(self, release: dict[str, Any], stage: str) -> None:
+        """Move the recorded release to one of its stages."""
+
+        release["status"] = stage
+        save_release(self.fixture.selected_layout, release)
+
+    @staticmethod
+    def _last_release_stage(screen: str) -> str:
+        """The stage the newest release row of a screen names."""
+
+        stages = [
+            release_stage(row) for row in screen_lines(screen)
+        ]
+        stages = [stage for stage in stages if stage]
+        return stages[-1] if stages else ""
+
+    @staticmethod
+    def _state_row(screen: str) -> str:
+        """The newest state row the session drew."""
+
+        rows = [row for row in screen_lines(screen) if WORK_ROW.match(row)]
+        return rows[-1] if rows else ""
+
+    def _work_now(self) -> tuple[dict[str, Any], dict[str, str]]:
+        """The selected project's work as the engine records it right now."""
+
+        tasks_list = list_tasks(self.fixture.selected_layout)
+        ids = {
+            str(task.get("title") or ""): str(task.get("id") or "")
+            for task in tasks_list
+        }
+        finished = tuple(
+            str(task.get("title") or "")
+            for task in tasks_list
+            if str(task.get("status") or "") in ("done", "accepted")
+        )
+        running = next(
+            (
+                str(task.get("title") or "")
+                for task in tasks_list
+                if str(task.get("status") or "") == "running"
+            ),
+            "",
+        )
+        queued = tuple(
+            str(task.get("title") or "")
+            for task in tasks_list
+            if str(task.get("status") or "") == "pending"
+        )
+        return (
+            {"finished": finished, "running": running, "queued": queued},
+            ids,
+        )
+
+    def _frame_rows(self) -> list[str]:
+        """The text rows the input window currently holds.
+
+        The rows are the one the prompt stands in and the wrapped rows below
+        it, read from the screen down to the window's bottom edge.
+        """
+
+        rows = screen_lines(self.screen)
+        collected: list[str] = []
+        for row in rows[self.prompt_row :]:
+            text = row.strip()
+            if not text or INPUT_SIDE not in text:
+                break
+            if all(character in BORDER_CHARS for character in text):
+                break
+            collected.append(row)
+        return collected
+
+    def live_progress(self) -> None:
+        """A sent message shows the work in progress, moving and settling.
+
+        The answer of the message is held while the project's recorded work
+        moves, so the session is working for as long as the movement takes.
+        The section is read while the request runs, after it ends and again
+        when the release moves on, so the work is judged as it is drawn.
+        """
+
+        terminal = self.terminal
+        self._settled()
+        release = self._plan_release()
+        before = self._area(self.screen)
+        before_place = self._place(before, self.prompt_row)
+        work, ids = self._work_now()
+        if not work["running"] or not work["queued"]:
+            raise GateError(
+                "the selected project holds no work to show while the "
+                "session works: %r" % (work,)
+            )
+        moved = moved_work(work)
+        wanted, wanted_counts = expected_state(moved)
+        moment = "2026-01-01T00:30:00+00:00"
+        self._ask(LIVE_MESSAGE)
+        working = terminal.wait_for(
+            lambda value: WORKING in value, timeout=SEND_TIMEOUT
+        )
+        self.screen = working
+        self._locate_prompt()
+        running = work["running"]
+        self._add(
+            "live progress: sending a task shows the work in progress while "
+            "the engine works",
+            WORKING in working
+            and bool(self._rows_naming(working, (running,))),
+            "expected the session to show that it is working and to name the "
+            "task in progress %r; the screen shows: %s"
+            % (running, tail(working, 700)),
+        )
+        self._stage_release(release, "running")
+        update_task(
+            self.fixture.selected_layout,
+            ids[running],
+            status="done",
+            finished_at=moment,
+        )
+        update_task(
+            self.fixture.selected_layout,
+            ids[moved["running"]],
+            status="running",
+            started_at=moment,
+        )
+        followed = terminal.wait_for(
+            lambda value: wanted
+            <= self._named(self._area(value), self.selected_tokens),
+            timeout=MOVEMENT_TIMEOUT,
+        )
+        self.screen = followed
+        self._locate_prompt()
+        rows = self._area(followed)
+        named = self._named(rows, self.selected_tokens)
+        counts = self._counts(rows)
+        self._add(
+            "live progress: the work shown keeps moving while the engine works",
+            bool(rows)
+            and len(rows) <= 2
+            and named == wanted
+            and wanted_counts <= counts,
+            "the task in progress finished and the next queued task started "
+            "while the request was still running; expected %s with the numbers "
+            "%s; the area names %s and states %s: %s"
+            % (
+                ", ".join(sorted(wanted)),
+                ", ".join(sorted(wanted_counts)),
+                ", ".join(sorted(named)) or "no task",
+                ", ".join(sorted(counts)) or "no number",
+                self._shown(rows) or "no such row",
+            ),
+        )
+        answered = self._wait(LIVE_ANSWER, timeout=SEND_TIMEOUT + LIVE_HOLD)
+        state = self._state_row(answered)
+        self._add(
+            "live progress: the session settles on the answer once the work "
+            "ends",
+            PROMPT in answered
+            and LIVE_ANSWER in answered
+            and "working" not in state.casefold(),
+            "after the work ended the session drew its prompt again, showed "
+            "the answer and its newest state row no longer says it is working; "
+            "that row is %r and the screen shows: %s"
+            % (state.strip(), tail(answered, 500)),
+        )
+        settled = self._settled()
+        stage = self._last_release_stage(settled)
+        rows = self._area(settled)
+        self._add(
+            "live progress: the visible progress names the release the engine "
+            "is running with its current stage",
+            stage == "running",
+            "expected the release row to name the stage the release record "
+            "holds (%r); the newest release row states %r; the screen shows: %s"
+            % ("running", stage or "nothing", tail(settled, 600)),
+        )
+        self._add(
+            "live progress: the running work stays in one compact area that "
+            "moved in place",
+            bool(rows)
+            and len(rows) <= 2
+            and self._contiguous(rows)
+            and self._place(rows, self.prompt_row) == before_place,
+            "expected the work in no more than two rows, drawn as one block, "
+            "in the place it held before the work moved; the rows naming a "
+            "task sit at %s, they sat at %s, and the area holds: %s"
+            % (
+                self._place(rows, self.prompt_row),
+                before_place,
+                self._shown(rows) or "no such row",
+            ),
+        )
+        self._stage_release(release, "finalizing")
+        self._ask(MESSAGE)
+        self._wait(ANSWER, timeout=SEND_TIMEOUT)
+        settled = self._settled()
+        moved_stage = self._last_release_stage(settled)
+        self._add(
+            "live progress: the release stage named follows the release while "
+            "it runs",
+            moved_stage == "finalizing",
+            "the release moved from %r to %r while the session stayed open; "
+            "the newest release row states %r; the screen shows: %s"
+            % (
+                "running",
+                "finalizing",
+                moved_stage or "nothing",
+                tail(settled, 600),
+            ),
+        )
+        self._stage_release(release, "released")
+
+    # -- 7. a long message wrapped over several rows -----------------------
+    def long_line(self) -> None:
+        """A message that wraps over several rows is navigated with Up and Down.
+
+        The caret starts at the end of the typed message. Up then walks it to
+        the beginning of the first row and Down back to the end of the last,
+        and a row between them is reached and edited; every marker is read from
+        what the input window draws, so the judgement is made on the caret the
+        terminal shows rather than on a setting of the session.
+        """
+
+        terminal = self.terminal
+        self._settled()
+        terminal.kill_line()
+        self._send(LONG_LINE)
+        time.sleep(0.4)
+        screen = self._read()
+        drawn = self._frame_rows()
+        wrapped = [row for row in drawn if row.strip()]
+        plain = "".join(LONG_LINE.split())
+        self._add(
+            "long line: a message longer than one row wraps over several rows "
+            "of the input window",
+            len(wrapped) >= 3 and composed_text(drawn) == plain,
+            "expected the %d-character message over at least three rows and "
+            "nothing added or lost; the input window holds: %s; the prompt row "
+            "is %d of %d rows; the screen shows: %s"
+            % (
+                len(LONG_LINE),
+                self._shown(list(enumerate(drawn))) or "no row",
+                self.prompt_row,
+                len(screen_lines(screen)),
+                tail(screen, 500),
+            ),
+        )
+        for _ in range(12):
+            terminal.press("Up")
+        time.sleep(0.2)
+        terminal.press(LONG_MARK)
+        time.sleep(0.4)
+        self._read()
+        text = composed_text(self._frame_rows())
+        at_start = text.startswith(LONG_MARK) and text[1:] == plain
+        self._add(
+            "long line: Up moves the caret to the beginning of the wrapped "
+            "message",
+            at_start,
+            "after Up the first character typed belongs at the beginning of "
+            "the message and the rest is unchanged: %s; the input window "
+            "holds: %s"
+            % (
+                at_start,
+                self._shown(list(enumerate(self._frame_rows()))) or "no row",
+            ),
+        )
+        for _ in range(12):
+            terminal.press("Down")
+        time.sleep(0.2)
+        terminal.press(LONG_MARK)
+        time.sleep(0.4)
+        self._read()
+        text = composed_text(self._frame_rows())
+        at_end = (
+            text.startswith(LONG_MARK)
+            and text.endswith(LONG_MARK)
+            and text[1:-1] == plain
+        )
+        self._add(
+            "long line: Down moves the caret to the end of the wrapped message",
+            at_end,
+            "after Down the next character typed belongs at the end of the "
+            "message and the text before it is unchanged: %s; the input window "
+            "holds: %s"
+            % (at_end, self._shown(list(enumerate(self._frame_rows())))),
+        )
+        for _ in range(12):
+            terminal.press("Up")
+        terminal.press("Down")
+        terminal.press("Down")
+        time.sleep(0.2)
+        terminal.press(LONG_MARK)
+        time.sleep(0.4)
+        self._read()
+        text = composed_text(self._frame_rows())
+        marks = [index for index, char in enumerate(text) if char == LONG_MARK]
+        inside = (
+            len(marks) == 3
+            and marks[0] == 0
+            and marks[-1] == len(text) - 1
+            and 0 < marks[1] < len(text) - 1
+            and text.replace(LONG_MARK, "") == plain
+        )
+        self._add(
+            "long line: a row between the first and the last is reached and "
+            "edited",
+            inside,
+            "expected a third marker inside the message with the text whole and "
+            "the other two markers at its ends; the markers sit at %s and the "
+            "window holds: %s"
+            % (
+                marks,
+                self._shown(list(enumerate(self._frame_rows()))),
+            ),
+        )
+        for _ in range(12):
+            terminal.press("Down")
+        time.sleep(0.2)
+        terminal.kill_line()
+        time.sleep(0.3)
+        self._read()
+        self._add(
+            "long line: the message is cleared again for the next message",
+            not composed_text(self._frame_rows()),
+            "after clearing the line the input window holds: %s"
+            % (self._shown(list(enumerate(self._frame_rows()))) or "no row"),
         )
 
     # -- 2. typing ------------------------------------------------------
@@ -2219,6 +2847,7 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         bridge.delays = {
             SLOW_MESSAGE: SLOW_SECONDS,
             ACTIVITY_MESSAGE: DETAILS_HOLD,
+            LIVE_MESSAGE: LIVE_HOLD,
         }
         bridge.start()
         engine = engine_wrapper(home)
@@ -2286,7 +2915,11 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
             ("work_state", steps.work_state),
             ("work_movement", steps.work_movement),
             ("other_project", steps.other_project),
+            ("folder_project", steps.folder_project),
+            ("engine_project", steps.engine_project),
             ("no_project", steps.no_project),
+            ("live_progress", steps.live_progress),
+            ("long_line", steps.long_line),
             ("typing", steps.typing),
             ("command", steps.command),
             ("answer", steps.answer),

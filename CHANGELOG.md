@@ -186,6 +186,28 @@ the release.
 - A session started on a second project that also holds work names only that
   project's tasks and counts, and a session with no project selected states
   plainly that none is selected and names no task of any project.
+- The run starts the installed client in a folder inside a repository attached
+  to a project while another project is selected for the engine's session, and
+  judges that the folder's project is shown as active and that the screen says
+  the startup folder determined it. It starts the client where no attached
+  repository exists and judges that the project the engine is currently working
+  on is shown, with the engine named as its source. It starts the client where
+  neither names a project and judges that the screen states plainly that no
+  project is active and names no task. A wrong project, a missing or wrong
+  source, or a task of another project turns those steps red.
+- The run sends a message in a real session and judges that the work in progress
+  is named while the engine works, that the same two rows follow that work as it
+  moves on, and that the session settles on the answer and stops saying it is
+  working once the work ends.
+- The run sends a message longer than one row of the input window, judges that
+  it is wrapped over several rows, and judges from what the input window draws
+  that Up moves the caret to the beginning of the message, Down to its end, and
+  that a row between them is reached and edited.
+- The client's status answer names the release the engine is working on for the
+  project — its title and the stage its own record holds — and names none while
+  no release runs. On that answer the run judges that a running release is shown
+  with its current stage and that the shown stage follows the release while the
+  session stays open.
 - The run keeps its earlier failures — a status message printed again, a
   selection that disappears, a keystroke that arrives late — and fails as well
   when the working-state area goes missing, stops following the work or prints

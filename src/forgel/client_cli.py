@@ -24,7 +24,9 @@ import threading
 from typing import Any
 
 from . import language
+from . import progress
 from . import project_resolution
+from . import release_train
 from . import session as session_store
 from . import tasks as task_store
 from .agent import ProjectAgent
@@ -898,12 +900,32 @@ def project_view(ledger: Ledger, project: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def release_view(layout: ProjectLayout) -> dict[str, Any] | None:
+    """The release the engine is working on for the project, or ``None``.
+
+    A running release is what the client names while it works: the release, its
+    title and the stage it has recorded. When no release is running the project
+    has none to show, so nothing is named as the current one.
+    """
+
+    for release in release_train.list_releases(layout):
+        stage = str(release.get("status") or "")
+        if stage in progress.RELEASE_WORKING_STATES:
+            return {
+                "id": str(release.get("id") or ""),
+                "title": str(release.get("title") or ""),
+                "status": stage,
+            }
+    return None
+
+
 def status(settings: Settings, ledger: Ledger, args: Any) -> int:
     try:
         project = target(ledger, args)
     except ProjectError as exc:
         return fail(args, "status", str(exc))
     view = project_view(ledger, project)
+    release = release_view(ProjectLayout.detect(project["workspace"]))
     emit(
         args,
         envelope(
@@ -918,6 +940,7 @@ def status(settings: Settings, ledger: Ledger, args: Any) -> int:
                 checkpoint=view["checkpoint"],
             ),
             project=view,
+            release=release,
         ),
     )
     return 0

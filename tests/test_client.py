@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from forgel import entry
+from forgel import release_train
 from forgel.agent import append_history
 from forgel.client import maybe_dispatch
 from forgel.config import Settings
@@ -100,6 +101,28 @@ class ClientCommandsTest(unittest.TestCase):
         )
         return str(task["id"])
 
+    def _release(
+        self,
+        status: str,
+        release_id: str = "20260101000000000000_client-release",
+    ) -> dict:
+        """Record one release of the project in the given stage."""
+
+        project = self.ledger.get_project(self.project_id)
+        assert project is not None
+        release = release_train.plan_release(
+            self.layout,
+            project,
+            release_id,
+            "the client release",
+            "run the client release",
+            "minor",
+            [],
+        )
+        release["status"] = status
+        release_train.save_release(self.layout, release)
+        return release
+
     def _failed_task(self) -> str:
         task = create_task(
             self.layout,
@@ -149,6 +172,34 @@ class ClientCommandsTest(unittest.TestCase):
         self.assertEqual(data["kind"], "task")
         self.assertEqual(data["task"]["id"], task_id)
         self.assertEqual(data["task"]["status"], "done")
+
+    def test_status_json_names_the_release_the_engine_is_running(self) -> None:
+        release = self._release("running")
+        code, data, _ = self._call("status", self.project_id, "--json")
+        self.assertEqual(code, 0)
+        self._assert_envelope(data)
+        self.assertEqual(data["release"]["id"], release["id"])
+        self.assertEqual(data["release"]["title"], release["title"])
+        self.assertEqual(data["release"]["status"], "running")
+
+    def test_status_json_names_the_stage_the_release_holds(self) -> None:
+        self._release("finalizing")
+        code, data, _ = self._call("status", self.project_id, "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(data["release"]["status"], "finalizing")
+
+    def test_status_json_names_no_release_while_none_runs(self) -> None:
+        self._release("planned")
+        self._release("released", release_id="20260101000000000001_finished")
+        code, data, _ = self._call("status", self.project_id, "--json")
+        self.assertEqual(code, 0)
+        self.assertIsNone(data["release"])
+
+    def test_status_json_still_answers_a_project_without_a_release(self) -> None:
+        code, data, _ = self._call("status", self.project_id, "--json")
+        self.assertEqual(code, 0)
+        self.assertIsNone(data["release"])
+        self.assertEqual(data["project"]["id"], self.project_id)
 
     def test_task_reject_json_sends_the_work_back(self) -> None:
         task_id = self._review_task()

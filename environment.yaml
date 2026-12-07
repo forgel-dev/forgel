@@ -30,6 +30,6 @@ e2e:
   - "env PYTHONPATH=src python tests/e2e/run_control_e2e.py"
   - "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py"
 e2e_scenarios:
-  - "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py :: startup_identity,screen_regions,work_state,work_movement,other_project,no_project,typing,command,answer,details,markup,select_and_copy,diff,multi_line,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,interrupt,continuing"
+  - "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py :: startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,engine_project,no_project,live_progress,long_line,typing,command,answer,details,markup,select_and_copy,diff,multi_line,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,interrupt,continuing"
 env:
   PYTHONPATH: src

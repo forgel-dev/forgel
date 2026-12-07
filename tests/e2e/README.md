@@ -137,8 +137,18 @@ completed task with the completed count and the next queued task with the queued
 count and prints no listing of the finished tasks, the same area following the
 work while that session stays open — the in-progress task finishing and the next
 queued task starting, in the same two rows and with no history block — a second
-project's work named only for that project, a session with no project selected
-saying so and naming no task, a typed character appearing at once, the whole
+project's work named only for that project, a session started inside a repository
+attached to a project showing that project with the startup folder named as its
+source although the engine's session held another project, a session started
+where no attached repository exists showing the engine's current project with the
+engine named as its source, a session with no project selected saying so and
+naming no task while neither the folder nor the engine names one, a sent message
+showing the work in progress while the engine works and that work moving on in
+the same two rows, the session settling on the answer once the work ends, the
+release the engine runs named with its stage and that stage following the release
+while it runs, a message longer than one row wrapped over several rows with Up
+reaching its beginning, Down reaching its end and a row between them reached and
+edited, a typed character appearing at once, the whole
 message echoed without rewriting the rows above it, a project picked through the
 client itself followed by a resume command that continues that project's session
 instead of refusing it as unusable, an answer shown, a state line that is not repeated while the state is unchanged,
@@ -160,11 +170,14 @@ gate red.
 
 The working-state steps start sessions of their own: one in which the owner
 selects a project and leaves it open from the first screen through the work
-moving, one on the second project, and one on a client home in which nothing is
-selected. The run's own session starts on the project the owner picks with the
-client itself, so the command step judges a resume that follows that pick. The
-startup identity step reads the first screen of the run's own session before any
-typed input, and the region step judges that same live session. The `e2e_scenarios` entry in `environment.yaml` names each of them, so
+moving, one on the second project, one started inside a project's repository
+while the engine's session holds the other project, one started where no
+attached repository exists, and one on a client home in which nothing is
+selected while neither the folder nor the engine names a project. The run's own
+session starts on the project the owner picks with the client itself, so the
+command step judges a resume that follows that pick. The startup identity step
+reads the first screen of the run's own session before any typed input, and the
+region step judges that same live session. The `e2e_scenarios` entry in `environment.yaml` names each of them, so
 a task can run only the steps its change affects.
 
 The run needs `Xvfb`, `xterm` and the Python X11 client library; the environment

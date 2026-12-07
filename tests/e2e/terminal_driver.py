@@ -48,6 +48,18 @@ MULTI_COMPOSED = "Summarize\nin two lines\nfor the owner."
 MULTI_EDITED = (
     "Summarize the fixture briefly\nin two lines still\nfor the owner!"
 )
+# A message longer than one row of the input window, so the session wraps it
+# over several rows. Every marker the scenario inserts goes at a caret the
+# wrapped line can only reach with Up and Down.
+LONG_LINE = (
+    "Summarize the fixture for the owner in one long sentence that runs well "
+    "past the width of the input window, so that the session wraps it over "
+    "several rows and its later part can only be reached with the arrow keys "
+    "that move the caret between those rows."
+)
+# A message whose answer the model service holds, so the session is working
+# while the engine's recorded work moves under it.
+LIVE_MESSAGE = "Describe the fixture while the work moves."
 
 # The action the engine takes for the activity message, and what it reads. The
 # path is longer than one row of the ordinary view, so the whole target is only
@@ -112,6 +124,7 @@ ACTIVITY_ANSWER = "I read the fixture notes for you."
 ACTIVITY_AGAIN_ANSWER = "I read the fixture notes once more."
 EDIT_ANSWER = "The whole fixture is described in one line."
 MULTI_EDITED_ANSWER = "Two lines still: the fixture has a readme and a module."
+LIVE_ANSWER = "The fixture kept moving while this answer was written."
 
 GREETING_BEFORE = "def greet() -> str:\n    return 'hello'\n"
 GREETING_AFTER = "def greet() -> str:\n    return 'hello there'\n"
@@ -140,6 +153,7 @@ REPLIES: dict[str, dict[str, Any]] = {
     ACTIVITY_MESSAGE: {"kind": "answer", "reply": ACTIVITY_ANSWER},
     ACTIVITY_AGAIN: {"kind": "answer", "reply": ACTIVITY_AGAIN_ANSWER},
     EDIT_MESSAGE: {"kind": "answer", "reply": EDIT_ANSWER},
+    LIVE_MESSAGE: {"kind": "answer", "reply": LIVE_ANSWER},
 }
 
 # A request the model answers with an action of its own first. The engine takes
