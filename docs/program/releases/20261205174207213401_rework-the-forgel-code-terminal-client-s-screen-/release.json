@@ -6,7 +6,7 @@
   "release_class": "minor",
   "plan_id": "20261205185120_rework-the-forgel-code-terminal-client-s",
   "created_at": "2026-12-05T19:08:06+00:00",
-  "status": "ready",
+  "status": "partial",
   "tasks": [
     "20261206133321_release-audit-after-the-owner-selects-a-",
     "20261206133321_release-audit-the-engine-s-task-store-wa",
@@ -24,12 +24,14 @@
       "base_source": "changelog 0.1.0",
       "preset": "python",
       "planned_version": "0.6.0",
-      "version": "",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": ""
+      "version": "0.6.0",
+      "status": "released",
+      "tag": "v0.6.0",
+      "sha": "25ae33827d3540abb7a75c89996aafb0758eb0de",
+      "release": "https://github.com/forgel-dev/code/releases/tag/v0.6.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
     },
     "main": {
       "base_sha": "ef7e18399b390e5287dd918ea6575dcc9e5e1452",
@@ -37,12 +39,12 @@
       "base_source": "changelog 0.1.0",
       "preset": "python",
       "planned_version": "0.4.0",
-      "version": "",
-      "status": "pending",
+      "version": "0.4.0",
+      "status": "failed",
       "tag": "",
       "sha": "",
       "release": "",
-      "detail": ""
+      "detail": "uncommitted changes: tests/test_watchdog.py"
     }
   },
   "audit": {
@@ -244,7 +246,7 @@
     ]
   },
   "control_push": {},
-  "finalized_at": "",
+  "finalized_at": "2026-12-07T05:10:07+00:00",
   "detail": "",
   "superseded_tasks": [
     "20261205175634_kompakte-arbeitszustands-sektion-statt-a",
@@ -253,7 +255,7 @@
     "20261205175634_jedem-bildschirmbereich-eine-eigene-farb",
     "20261205175634_identit-tsblock-und-bereichsfarben-im-ec"
   ],
-  "next_at": "",
+  "next_at": "2026-12-07T05:11:07+00:00",
   "error_retries": 0,
   "versions_finalized": true
 }
