@@ -593,10 +593,33 @@ def list_releases(layout: ProjectLayout) -> list[dict[str, Any]]:
     return items
 
 
+def _note_state(release: dict[str, Any]) -> None:
+    """Keep the states a release passed through, newest last.
+
+    A release records the stage it is in the way a task does, so the progress
+    of a running release is read from its own record and not from a second
+    source. A state that is saved again without changing adds nothing.
+    """
+
+    status = str(release.get("status") or "")
+    if not status:
+        return
+    history = [
+        dict(item)
+        for item in (release.get("state_history") or [])
+        if isinstance(item, dict) and str(item.get("status") or "")
+    ]
+    if history and str(history[-1].get("status") or "") == status:
+        return
+    history.append({"status": status, "at": _now()})
+    release["state_history"] = history[-tasks.STATE_HISTORY_LIMIT :]
+
+
 def save_release(
     layout: ProjectLayout,
     release: dict[str, Any],
 ) -> None:
+    _note_state(release)
     write_json(
         release_path(layout, str(release["id"]), "release.json"),
         release,

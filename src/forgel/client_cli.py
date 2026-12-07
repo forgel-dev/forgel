@@ -443,6 +443,10 @@ def live(settings: Settings, ledger: Ledger, args: Any) -> int:
     change of it is decided; each ``decision`` event states what one decision
     did, and the request's final outcome names each change. A message sent while
     a change awaits its decision is answered after the decisions are taken.
+
+    With ``--progress`` the stream also follows the work of the session's
+    project: a ``progress`` event names the task or release, the stage it is in
+    and what it is doing there, and an ``idle`` event says that nothing runs.
     """
 
     try:
@@ -455,6 +459,7 @@ def live(settings: Settings, ledger: Ledger, args: Any) -> int:
                 getattr(args, "session", None)
             ),
             actor=str(getattr(args, "actor", "") or "owner"),
+            progress=bool(getattr(args, "progress", False)),
         )
     except (ProjectError, LiveSessionError) as exc:
         return fail(args, "live", str(exc))

@@ -90,6 +90,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     live = common("live", "Stream one session's work as ordered events")
     live.add_argument("--actor", default="owner")
+    live.add_argument(
+        "--progress",
+        action="store_true",
+        help="Follow the work of the session's project while it happens",
+    )
     live.set_defaults(func=client_cli.live)
 
     status = common("status", "Project status")

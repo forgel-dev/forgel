@@ -518,5 +518,19 @@
   "client_daemon_running": "Daemon is already running (pid {pid}).",
   "client_daemon_failed": "The daemon did not start; see {log}.",
   "console_daemon_running": "Another runtime is running; it continues the work.",
-  "console_work_progress": "{task} — {status}, {minutes} min."
+  "console_work_progress": "{task} — {status}, {minutes} min.",
+  "live_idle": "No work is running for this project.",
+  "live_progress_task": "Task {title}: {activity}.",
+  "live_progress_release": "Release {title}: {activity}.",
+  "live_activity_task_running": "implementing the change",
+  "live_activity_task_review": "in quality review and acceptance",
+  "live_activity_release_running": "working on the release",
+  "live_activity_release_planned": "planned",
+  "live_activity_release_ready": "ready to publish",
+  "live_activity_release_finalizing": "publishing",
+  "live_activity_release_released": "published",
+  "live_activity_release_tagged": "tagged, waiting for the provider release",
+  "live_activity_release_partial": "not fully published",
+  "live_activity_release_failed": "not published",
+  "live_activity_release_blocked": "waiting for a decision"
 }

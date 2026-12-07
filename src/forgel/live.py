@@ -25,7 +25,17 @@ A caller sends a message and reads events while that request runs:
   every change of it is decided, naming each change's decision and state, or
   ``failed`` or ``interrupted`` for a request with no change to decide.
   ``incomplete`` marks a failed request whose answer was already readable in
-  part when it stopped.
+  part when it stopped;
+- ``progress`` — the work the engine is doing for this session's project, on
+  the stream of a caller that follows it: ``work`` is ``task`` or ``release``,
+  ``id`` and ``title`` name it, ``stage`` is the state the work itself recorded,
+  ``activity`` says what it is doing there, and ``final`` says the work has
+  stopped in that state. The stage already reached is reported when the caller
+  starts following, every later state follows it in the order the work recorded
+  them, and the state that ends the work is reported once;
+- ``idle`` — nothing is running for this session's project, both when the caller
+  starts following and again when the last work stops. No report ever carries
+  another project's work.
 
 Text pieces and steps share one stream, so their order matches the order in
 which the work happened. A piece of the source's own answer is passed on while
@@ -48,6 +58,13 @@ exactly what that proposal showed. Pending proposals are kept with the session
 record, so a caller that restarts receives them again and can still decide
 them; a proposal that was already decided reports its recorded outcome instead
 of changing anything a second time.
+
+A session opened with ``progress`` also follows the work the engine does for the
+session's project — the task it is working on and, while one runs, its release —
+on the same stream, so the reports share one order with the session's own
+events. Following only reads what that work itself records: the work is not
+advanced, delayed or altered by a reader that stops reading, stalls or never
+reads, and another project's work is never part of this session's reports.
 """
 
 from __future__ import annotations
@@ -82,6 +99,7 @@ from .layout import ProjectLayout
 from .ledger import Ledger
 from .model import ModelClient, build_model_client
 from .outcome import handle_outcome
+from .progress import ProgressWatch
 from .projects import resolve_project
 from .session import ledger_key, set_session_project
 
@@ -136,11 +154,13 @@ class LiveSession:
         actor: str = "owner",
         client: ModelClient | None = None,
         client_factory: Callable[[], ModelClient | None] | None = None,
+        progress: bool = False,
     ) -> None:
         self.settings = settings
         self.project = dict(project)
         self.session = session
         self.actor = actor
+        self.progress = bool(progress)
         self._client = client
         self._client_factory = client_factory
         self._key = ledger_key(session)
@@ -181,6 +201,7 @@ class LiveSession:
         self._notes: dict[str, str] = {}
         self._closed = False
         self._worker: threading.Thread | None = None
+        self._watch: ProgressWatch | None = None
 
     # ------------------------------------------------------------- lifecycle
 
@@ -197,10 +218,26 @@ class LiveSession:
             if self._closed:
                 raise LiveSessionError("the session is closed")
             if self._worker is None:
+                watch = (
+                    ProgressWatch(
+                        self.layout,
+                        self._events.put,
+                        project=str(self.project["id"]),
+                    )
+                    if self.progress
+                    else None
+                )
+                if watch is not None:
+                    # The stream opens with the stage the work already reached,
+                    # or with the statement that nothing runs.
+                    watch.attach()
+                self._watch = watch
                 self._worker = threading.Thread(
                     target=self._work_loop, name="forgel-live", daemon=True
                 )
                 self._worker.start()
+                if watch is not None:
+                    watch.start()
         return self
 
     def close(self) -> None:
@@ -335,7 +372,10 @@ class LiveSession:
             finally:
                 ledger.close()
         finally:
-            # The stream ends with the worker, after every queued request.
+            # Progress stops with the session, so no report follows the
+            # stream's own end; the stream ends after every queued request.
+            if self._watch is not None:
+                self._watch.stop()
             self._events.put(None)
 
     def _awaiting_decision(self) -> bool:
@@ -1003,6 +1043,7 @@ def open_session(
     session: str = "local",
     actor: str = "owner",
     client: ModelClient | None = None,
+    progress: bool = False,
 ) -> LiveSession:
     """Open a session bound to one project for its whole lifetime."""
 
@@ -1014,4 +1055,5 @@ def open_session(
         session=session,
         actor=actor,
         client=client,
+        progress=progress,
     ).start()

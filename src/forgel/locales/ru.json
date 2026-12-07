@@ -518,5 +518,19 @@
   "client_daemon_running": "Демон уже работает (pid {pid}).",
   "client_daemon_failed": "Демон не запустился; смотрите {log}.",
   "console_daemon_running": "Уже работает другой рантайм; он продолжит работу.",
-  "console_work_progress": "{task} — {status}, {minutes} мин."
+  "console_work_progress": "{task} — {status}, {minutes} мин.",
+  "live_idle": "Для этого проекта работа не выполняется.",
+  "live_progress_task": "Задача {title}: {activity}.",
+  "live_progress_release": "Релиз {title}: {activity}.",
+  "live_activity_task_running": "выполняется работа над изменением",
+  "live_activity_task_review": "идёт проверка качества и приёмка",
+  "live_activity_release_running": "выполняется работа над релизом",
+  "live_activity_release_planned": "запланирован",
+  "live_activity_release_ready": "готов к публикации",
+  "live_activity_release_finalizing": "публикуется",
+  "live_activity_release_released": "опубликован",
+  "live_activity_release_tagged": "тег создан, ожидается провайдерский релиз",
+  "live_activity_release_partial": "опубликован не полностью",
+  "live_activity_release_failed": "не опубликован",
+  "live_activity_release_blocked": "ожидает решения"
 }
