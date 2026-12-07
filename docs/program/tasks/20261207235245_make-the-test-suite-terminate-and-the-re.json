@@ -1,0 +1,121 @@
+{
+  "id": "20261207235245_make-the-test-suite-terminate-and-the-re",
+  "title": "Make the test suite terminate and the real-terminal run able to drive a terminal",
+  "spec": "docs/program/specs/20261207235245_make-the-test-suite-terminate-and-the-re.md",
+  "summary": "The repository's own test suite must always finish: when a controller decision cannot get an answer from the model client, the decision ends and the failure is reported instead of the same client being asked again forever, and the daemon and controller tests reflect that ending so the full suite completes and reports pass or fail. The real-terminal verification run must be able to exercise a real terminal in its own isolated environment: the X11 client library that the terminal driver needs is available to the run, so the run drives the installed client in a real terminal session and reports its named outcomes instead of stopping with a missing-library error.",
+  "requirements": [
+    "When a controller decision cannot get a readable answer from the model service, that decision attempt ends and the same request is not sent to the model service again for that decision.",
+    "The ending is reported as a failure stating that no answer could be obtained, so the reason is visible in the recorded result of the affected work.",
+    "The failure reaches the caller that requested the decision, and the daemon stops the affected work with that failure recorded instead of waiting on or repeating the decision.",
+    "A decision whose answer can be read still yields the same operation as before; ending on failure does not change the successful path.",
+    "The repository's own test suite always completes and reports pass or fail; no controller or daemon test waits without end on the model service.",
+    "The daemon and controller tests cover both an answer obtained and an answer not obtained, and the unanswerable case asserts that the decision ended with the reported failure instead of a repeated request.",
+    "The isolated environment of the real-terminal verification supplies the graphics client library its terminal driver needs, alongside the display and the terminal window that run already relies on, so the run can open a display of its own and drive a real terminal.",
+    "The real-terminal verification drives the installed client inside a real terminal session and reports each of its named outcomes instead of stopping with a missing-library error before the client is exercised.",
+    "A capability the run needs but does not have is a failure of that run; no named outcome is skipped, substituted or reduced."
+  ],
+  "acceptance": [
+    "A controller decision whose model service returns no readable answer ends, and that decision is never asked of the model service a second time — judged by the repository test gate.",
+    "The ended decision surfaces a failure stating that no answer could be obtained, visible in the recorded result of the affected work — judged by the repository test gate.",
+    "The daemon stops the affected work with the failure recorded and does not restart the same decision on its own — judged by the repository test gate.",
+    "A decision whose answer can be read still yields the operation it names, with the previously delivered behaviour unchanged — judged by the repository test gate.",
+    "Running the repository's own test suite reaches completion and reports pass or fail, with no test left waiting on the model service — judged by the repository test gate.",
+    "The daemon and controller tests include a case where no answer can be obtained and assert that the decision ended with the reported failure rather than a repeated request — judged by the repository test gate.",
+    "The environment prepared for the real-terminal verification provides the graphics client library, the display and the terminal window the driver needs — judged by the repository test gate.",
+    "The real-terminal verification drives the installed client in a real terminal session and reports its named outcomes, including typing, pointer selection with copying, and scrolling, all proven by that run — judged by the declared end-to-end gate for the terminal surface.",
+    "When a needed capability is absent the run fails and names what is missing; the run never reports success for an outcome it did not exercise — judged by review of the run's reported behaviour."
+  ],
+  "work_packages": [
+    {
+      "title": "A controller decision ends when the model service cannot answer",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "The repository's own suite always finishes and covers both endings",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "The real-terminal verification can drive a real terminal and reports its outcomes",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    }
+  ],
+  "constraints": [
+    "Previously delivered checks are neither removed, skipped nor weakened to make the suite finish.",
+    "No check that reads documentation text is added; the correctness of documentation is judged by reading it.",
+    "The successful controller decision path keeps its current behaviour and its existing coverage.",
+    "The real-terminal gate is the evidence for the terminal behaviour; stand-in input, a recorded transcript or a simulated terminal is never accepted in its place.",
+    "The client's terminal interface and the set of operations the controlling agent may choose stay as they are.",
+    "The change stays inside this product's own behaviour and its own verification capability."
+  ],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [
+    "The graphics client library is not new to the product: the terminal driver already depends on it, and what is missing is only that the isolated environment of the verification makes it available to the run.",
+    "The display and the terminal window available to that run remain sufficient; only the client library was absent.",
+    "An answer that cannot be obtained covers both a refusal raised while asking and an answer that carries no readable decision.",
+    "Ending the decision means the failure is recorded against the affected work and reported; the runtime's own retry policy above the decision stays as it is.",
+    "The real-terminal verification keeps all of its existing named outcomes and their expected observable behaviour; only the availability of the terminal changes."
+  ],
+  "plan_id": "20261207103924_make-the-forgel-code-terminal-client-cho",
+  "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
+  "release_id": "20261207103830172322_make-the-forgel-code-terminal-client-choose-its-",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "typing",
+        "select_and_copy",
+        "scrolling"
+      ]
+    }
+  ],
+  "language": "",
+  "carry_over": {
+    "from_tasks": [
+      "20261207111152_prove-all-four-behaviours-in-a-real-term"
+    ],
+    "files": [],
+    "diff": ""
+  },
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-07T23:52:45+00:00"
+    }
+  ],
+  "created_at": "2026-12-07T23:52:45+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
