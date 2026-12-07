@@ -114,7 +114,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -163,13 +163,21 @@
     {
       "status": "pending",
       "at": "2026-12-07T14:49:39+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-07T14:49:45+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-07T15:22:44+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-07T14:49:45+00:00",
+  "finished_at": "2026-12-07T15:22:44+00:00",
   "result": {
-    "summary": "Resolved the review's two blocking defects in the automatic active-project resolution.\n\nPrecedence is now exactly the specification's: the startup folder decides first (the project that owns the folder or any folder above it, as the engine reports it), then the project the engine is currently working on, otherwise no project. A project selected in an earlier session no longer decides anything: the interactive session no longer reads the client store at startup, and a selection is no longer recorded for a working place.\nThe folder rule no longer depends on an earlier selection: `switch to <key>` no longer writes `use <key> --session <place>`, so a repository attached to a project resolves from its folders whether or not the client was ever used there. A switch still tells the engine the owner's project for the session and replaces the project for the rest of that session only.\nOn screen the four origins are now told apart: \"(from the startup folder)\", \"(inherited from the engine)\", \"(your own selection)\" for a switch, and \"project: none (neither the startup folder nor the engine names a project)\". A startup folder that cannot be read or consulted falls back to the engine's project and is reported as not consulted (never shown as folder-derived); an engine project that cannot be established is stated as not determined.\nDocumentation was corrected to match: README \"Active project\", the Unreleased CHANGELOG entry, and the engine contract section 7, which now records the engine report that names the project owning a working place (provided from engine 0.5.0-alpha.1) as the dependency instead of the stored-session-selection mechanism.\nTests were aligned: the resolution and screen suites now model attached repositories separately from earlier selections and cover the folder rule for a never-used place, an earlier selection not deciding, a switch not being recorded for the place and not deciding a later folder, the four on-screen origins, project-scoped versus installation requests, the folder that cannot be consulted or read, and the project that cannot be established.\n\nTesting: `python3 -m unittest discover -s tests` — 766 tests, OK. A subset re-run after the last docstring change was also green.; final test command exited 1; task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: CHANGELOG.md, README.md, docs/engine-contract.md, forgel_code/interactive.py, forgel_code/project.py, forgel_code/session.py, tests/test_interactive.py, tests/test_project.py, tests/test_work_section.py; task review failed",
+    "summary": "Resolved the review's blocking defects by making the client ask the engine's real project interfaces.\n\n`forgel_code/project.py` now resolves the startup folder with `forgel project-for <absolute folder>` — the project whose attached repository contains that folder, at its root or anywhere below it — instead of `session --session <path>`, and the engine fallback with `forgel active` — the project holding the engine's current work — instead of the default session's selection. The client no longer walks enclosing directories and never treats a session selection as folder ownership.\n\nThe stand-in engine in `tests/test_project.py` now implements `project-for` with repository containment (innermost repository wins, selections ignored) and `active` from its own state; an earlier session selection for the same place no longer decides anything, and the tests assert the exact questions asked. The stand-ins in `tests/test_interactive.py` and `tests/test_work_section.py` were moved from `session` to `project-for`/`active` so their screen tests exercise the same contract.\n\n`docs/engine-contract.md` §7 now records the real engine reports (`project-for`, `active`, and `use` as a session selection that never decides a folder), including their answer envelopes, the failure form for a missing or unreadable folder, and the engine version that provides them. README and CHANGELOG wording was reconciled with that behaviour: a switch is never recorded for the working place and an engine that cannot answer leaves the project undetermined rather than using a remembered project.\n\nVerified with the repository gate: `python3 -m unittest discover -s tests` — 768 tests pass.",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -760,27 +768,196 @@
         ],
         "exit_code": 1,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import forgel,os;print(os.path.dirname(forgel.__file__))"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "which",
+          "-a",
+          "forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess;r=subprocess.run(['forgel','--help'],capture_output=True,text=True);print(r.stdout);print(r.stderr)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import shutil,os;print(os.environ.get('PATH'));print(shutil.which('forgel'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess;r=subprocess.run(['forgel','session','--json'],capture_output=True,text=True);print(r.returncode,r.stdout,r.stderr);r=subprocess.run(['forgel','active','--help'],capture_output=True,text=True);print(r.returncode,r.stdout,r.stderr[-400:]);r=subprocess.run(['forgel','project-for','--help'],capture_output=True,text=True);print(r.returncode,r.stdout,r.stderr[-400:])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess\nfor a in (['--version'],['session','--help'],['active','--json'],['project-for','/tmp','--json']):\n r=subprocess.run(['forgel']+a,capture_output=True,text=True)\n print(a,r.returncode)\n print(r.stdout[-600:])\n print(r.stderr[-400:])\n print('---')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "curl",
+          "-fsSL",
+          "https://raw.githubusercontent.com/forgel-dev/forgel/v0.5.0-alpha.1/src/forgel/project_resolution.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "curl",
+          "-fsSL",
+          "https://raw.githubusercontent.com/forgel-dev/forgel/v0.5.0-alpha.1/src/forgel/client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "curl",
+          "-fsSL",
+          "https://raw.githubusercontent.com/forgel-dev/forgel/v0.5.0-alpha.1/src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "curl",
+          "-fsSL",
+          "-o",
+          "_engine_client_cli.py",
+          "https://raw.githubusercontent.com/forgel-dev/forgel/v0.5.0-alpha.1/src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "tests.test_interactive",
+          "tests.test_work_section",
+          "tests.test_stub_contract",
+          "tests.test_cli",
+          "tests.test_localization",
+          "tests.test_regions"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_section",
+          "tests.test_interactive"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................F.......................................................................................\n======================================================================\nFAIL: test_one_session_shows_every_owner_visible_behaviour (test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_release_audit_session.py\", line 614, in test_one_session_shows_every_owner_visible_behaviour\n    self.leaves_the_terminal_as_it_found_it(elsewhere)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_release_audit_session.py\", line 309, in leaves_the_terminal_as_it_found_it\n    self.assertTrue(\n    ~~~~~~~~~~~~~~~^\n        raw.endswith(\"\\x1b[0m\\x1b[?25h\\r\\n\"),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        \"the session left the cursor hidden or the terminal mid-line: %r\"\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        % raw[-120:],\n        ^^^^^^^^^^^^^\n    )\n    ^\nAssertionError: False is not true : the session left the cursor hidden or the terminal mid-line: '\\n\\x1b[33m└──────────────────────────────────────────────────────────────────────────────────────────────────┘\\x1b[0m\\x1b[1A\\r\\x1b[10C'\n\n----------------------------------------------------------------------\nRan 766 tests in 528.705s\n\nFAILED (failures=1)\n",
+    "test_output": "................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 768 tests in 501.122s\n\nOK\n",
     "assumptions": [
-      "The project owning a working place is obtained from the engine's report for that place (the place-named session answer), which is provided from the engine's current internal version 0.5.0-alpha.1; the client's enforced minimum engine version is unchanged because an engine without that report names no project for a place and the session then inherits the engine's current project instead of refusing the engine.",
-      "\"The project the engine is currently working on\" is the project the engine reports without a place; an explicit switch still tells the engine the owner's project for the session (D-007), so this is the engine's own state and not a client-side startup selection.",
-      "Origin wording is free per the specification: \"(from the startup folder)\", \"(inherited from the engine)\", \"(your own selection)\" and \"project: none (neither the startup folder nor the engine names a project)\".",
-      "A startup folder that cannot be read or consulted is reported and the engine's project is used; the client only checks readability of the folder and still gets folder ownership from the engine, never from repository records."
+      "The engine's own project facts are exposed as `forgel project-for <folder>` (folder ownership, independent of any selection) and `forgel active` (the project holding the engine's current work), each answering with a top-level `project` object or null; this is taken from the engine source at its current internal version 0.5.0-alpha.1 and recorded in docs/engine-contract.md.",
+      "Folder containment is asked once for the startup folder because the engine itself walks the attached repositories of every project; the client no longer enumerates enclosing directories.",
+      "The client's declared minimum engine version is left unchanged in this task; an engine that cannot answer these questions is reported as 'could not be determined' rather than being paired with a remembered project, and the version pairing belongs to the release train.",
+      "`use <key>` remains the engine-side session selection made by an explicit switch, shared with the owner's other channels; it is never written as a working place, which is what keeps a later session's startup project decided by its folder."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 224,
-      "estimated_input_tokens": 28643207,
-      "provider_input_tokens": 31077198,
-      "provider_output_tokens": 162410,
-      "cache_hit_tokens": 30839808,
-      "cache_miss_tokens": 237390,
-      "estimated_tokens": 156175,
+      "model_calls": 313,
+      "estimated_input_tokens": 37226682,
+      "provider_input_tokens": 39006567,
+      "provider_output_tokens": 208477,
+      "cache_hit_tokens": 38679296,
+      "cache_miss_tokens": 327271,
+      "estimated_tokens": 141012,
       "state": ""
     },
     "test_removals": [
@@ -803,16 +980,22 @@
         "test": "tests/test_interactive.py::SessionFlowTest::test_the_selected_project_is_shown",
         "reason": "replaced",
         "replacement": "tests/test_interactive.py::SessionFlowTest::test_the_project_of_the_place_is_shown and test_a_project_selected_by_an_earlier_session_is_not_shown"
+      },
+      {
+        "test": "tests.test_project.ResolutionTest.test_the_startup_place_and_every_folder_above_it_are_asked_about",
+        "reason": "replaced",
+        "replacement": "The client no longer walks enclosing directories because `project-for` answers containment for the folder itself; the rule is covered by tests.test_project.ResolutionTest.test_an_enclosing_folder_attaches_the_project_it_carries, tests.test_project.ResolutionTest.test_the_closest_attached_folder_decides and tests.test_project.ScreenTest.test_a_folder_below_an_attached_place_inherits_that_place."
       }
     ],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "1b6f360b3a529265da095186e3ec565d299056da",
-      "head": "1b6f360b3a529265da095186e3ec565d299056da",
-      "commit": "",
+      "base": "91908adc571a3920bebbbffdf6d52f1a1bcd715f",
+      "head": "c9da24bf95218a37d43c5382bd24388c2061c1bd",
+      "commit": "c9da24bf95218a37d43c5382bd24388c2061c1bd",
       "commits": [
-        "1b6f360b3a529265da095186e3ec565d299056da"
+        "1b6f360b3a529265da095186e3ec565d299056da",
+        "c9da24bf95218a37d43c5382bd24388c2061c1bd"
       ]
     },
     "report": "docs/program/agent/20261207111152_resolve-the-client-s-active-project-auto.md",
@@ -984,6 +1167,7 @@
       "reverted": [],
       "ignored": []
     },
-    "rework_count": 1
+    "rework_count": 1,
+    "failure": {}
   }
 }
