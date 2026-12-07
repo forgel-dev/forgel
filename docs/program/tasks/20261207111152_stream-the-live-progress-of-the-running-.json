@@ -83,7 +83,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -100,6 +100,10 @@
     {
       "status": "running",
       "at": "2026-12-07T16:09:40+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-07T16:15:46+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
@@ -637,6 +641,21 @@
         "tag": "v0.5.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "acceptance": {
+      "status": "accepted",
+      "actor": "auto",
+      "at": "2026-12-07T16:15:46+00:00",
+      "notes": ""
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
