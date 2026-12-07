@@ -676,7 +676,13 @@ def run_operation(
             f"round {round_number}."
         )
     updated = finalize_release(
-        settings, layout, dict(project), release, log
+        settings,
+        layout,
+        dict(project),
+        release,
+        log,
+        client=client,
+        ledger=ledger,
     )
     return (
         f"Release {release_id}: {updated.get('status') or 'unknown'}."

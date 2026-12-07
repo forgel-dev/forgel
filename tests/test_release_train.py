@@ -601,6 +601,40 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertTrue(audit.exists())
         self.assertIn("pass", audit.read_text(encoding="utf-8"))
 
+    def test_finalization_decides_uncommitted_files(self) -> None:
+        release, _task = self._release()
+        repo = self.layout.repo_path("web")
+        write_text(repo / "product.py", "value = 1\n")
+        self._audited(release)
+        decision = json.dumps(
+            {
+                "commit": ["product.py"],
+                "revert": [],
+                "ignore": [],
+                "escalate": [],
+            }
+        )
+        finalize_release(
+            self.settings,
+            self.layout,
+            self.project,
+            release,
+            log=lambda _m: None,
+            client=ScriptedModelClient([decision]),
+            ledger=self.ledger,
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertNotEqual(
+            stored["repos"]["web"]["status"], "failed"
+        )
+        self.assertEqual(
+            _run(
+                repo, "status", "--porcelain", "--", "product.py"
+            ).stdout.strip(),
+            "",
+        )
+
     def test_a_failed_audit_without_blocking_findings_publishes(self) -> None:
         release, _task = self._release()
 

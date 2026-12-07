@@ -1937,6 +1937,74 @@ def _publish_dirty_paths(
     ]
 
 
+def _dispose_dirty_files(
+    settings: Settings,
+    ledger: Ledger | None,
+    layout: ProjectLayout,
+    project: Mapping[str, Any],
+    release: Mapping[str, Any],
+    repo_id: str,
+    repo: Path,
+    dirty: list[str],
+    allowed: set[str],
+    client: ModelClient | None,
+    log: Callable[[str], None],
+) -> str:
+    """Decide the uncommitted files of a repository before publishing it.
+
+    Returns an empty string when the tree is clean after the decision, or the
+    reason the release must stop. The same completion finalizer that decides
+    a task's files is used, with the release as its context.
+    """
+
+    from .coding_agent import CodingAgent
+
+    if client is None:
+        client = build_model_client(settings.home, log=log)
+    if client is None:
+        return (
+            "no model is configured to decide the uncommitted files: "
+            + ", ".join(dirty[:10])
+        )
+    own_ledger = ledger is None
+    ledger = ledger or Ledger(settings.db_path)
+    context_task = {
+        "id": f"release-{release.get('id') or 'finalize'}",
+        "title": f"Release {release.get('id') or ''}".strip(),
+        "summary": str(
+            release.get("title")
+            or release.get("request")
+            or release.get("id")
+            or ""
+        ),
+        "repo_id": repo_id,
+        "result": {"files_changed": list(dirty)},
+    }
+    note = (
+        "This is release finalization after the audit. Decide every "
+        "uncommitted product file: commit a file that belongs to the audited "
+        "release change set or is required for its tests, revert temporary "
+        "work, ignore an artifact, and escalate a separate change that the "
+        "audit did not cover."
+    )
+    try:
+        CodingAgent(settings, ledger, client).finalize(
+            dict(project), context_task, log, note=note
+        )
+    except Exception as exc:  # noqa: BLE001 - the release records the stop
+        return f"the finalizer failed: {exc}"
+    finally:
+        if own_ledger:
+            ledger.close()
+    remaining = _publish_dirty_paths(repo, release, allowed)
+    if remaining:
+        return (
+            "uncommitted files remain after the finalizer: "
+            + ", ".join(remaining[:10])
+        )
+    return ""
+
+
 def _finalize_repo(
     settings: Settings,
     layout: ProjectLayout,
@@ -1945,6 +2013,9 @@ def _finalize_repo(
     repo_id: str,
     entry: Mapping[str, Any],
     items: list[dict[str, Any]],
+    client: ModelClient | None = None,
+    ledger: Ledger | None = None,
+    log: Callable[[str], None] = print,
 ) -> dict[str, Any]:
     repo = layout.repo_path(repo_id)
     result = dict((release.get("repos") or {}).get(repo_id) or {})
@@ -2013,13 +2084,31 @@ def _finalize_repo(
     }
     dirty = _publish_dirty_paths(repo, release, allowed)
     if dirty:
-        result.update(
-            {
-                "status": "failed",
-                "detail": "uncommitted changes: " + ", ".join(dirty[:10]),
-            }
+        problem = _dispose_dirty_files(
+            settings,
+            ledger,
+            layout,
+            project,
+            release,
+            repo_id,
+            repo,
+            dirty,
+            allowed,
+            client,
+            log,
         )
-        return result
+        if problem:
+            result.update(
+                {
+                    "status": "failed",
+                    "detail": problem,
+                }
+            )
+            return result
+        log(
+            f"[release] {release.get('id')}: {repo_id}: uncommitted "
+            "files were decided before publishing"
+        )
     try:
         preset_id, version_files = write_version(
             preset_list, repo, entry, version
@@ -2208,6 +2297,8 @@ def finalize_release(
     project: Mapping[str, Any],
     release: dict[str, Any],
     log: Callable[[str], None] = print,
+    client: ModelClient | None = None,
+    ledger: Ledger | None = None,
 ) -> dict[str, Any]:
     """Publish the release in every repository it touched."""
 
@@ -2240,7 +2331,16 @@ def finalize_release(
             }
             continue
         results[repo_id] = _finalize_repo(
-            settings, layout, project, release, repo_id, entry, repo_items
+            settings,
+            layout,
+            project,
+            release,
+            repo_id,
+            entry,
+            repo_items,
+            client=client,
+            ledger=ledger,
+            log=log,
         )
         save_release(layout, release)
         log(
@@ -2964,7 +3064,15 @@ def process_releases(
             release["status"] = "ready"
             save_release(layout, release)
         try:
-            finalize_release(settings, layout, project, release, log)
+            finalize_release(
+                settings,
+                layout,
+                project,
+                release,
+                log,
+                client=client,
+                ledger=ledger,
+            )
         except Exception as exc:  # noqa: BLE001 - one release must not stop the daemon
             release["status"] = "failed"
             release["detail"] = f"release failed: {exc}"
