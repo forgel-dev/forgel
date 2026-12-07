@@ -1,0 +1,64 @@
+{
+  "id": "20261207111152_show-the-running-work-and-its-progress-l",
+  "title": "Show the running work and its progress live in the client",
+  "spec": "docs/program/specs/20261207111152_show-the-running-work-and-its-progress-l.md",
+  "summary": "The client follows the running work as it happens and updates its work state section in place: the current task or release, its stage and its change of state appear while the engine works, replacing the previous content instead of appending lines, and the section settles on the final outcome when the work ends. The owner sees work progressing rather than an empty screen after sending a task.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "All requirements",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261207103924_make-the-forgel-code-terminal-client-cho",
+  "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
+  "release_id": "20261207103830172322_make-the-forgel-code-terminal-client-choose-its-",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "work_movement"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-07T11:11:52+00:00"
+    }
+  ],
+  "created_at": "2026-12-07T11:11:52+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

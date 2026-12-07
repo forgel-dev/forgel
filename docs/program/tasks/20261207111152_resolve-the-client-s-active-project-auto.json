@@ -1,0 +1,88 @@
+{
+  "id": "20261207111152_resolve-the-client-s-active-project-auto",
+  "title": "Resolve the client's active project automatically at startup",
+  "spec": "docs/program/specs/20261207111152_resolve-the-client-s-active-project-auto.md",
+  "summary": "Forgel Code chooses its active project by itself when it starts: the working folder decides when it lies inside a repository attached to a project, and otherwise the client inherits the project the engine is currently working on. The resolved project is shown in the header and used by every command the session issues, so status, tasks, planning, decisions and free text all speak about the same project without the owner selecting one by hand; the explicit switch still overrides it for the rest of the session.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Project taken from the startup folder, with strict precedence",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Project inherited from the engine",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Plain statement when no project is active, and one project for the session",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Explicit switch for the session and a visible reason for the shown project",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Documented resolution behaviour",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261207103924_make-the-forgel-code-terminal-client-cho",
+  "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
+  "release_id": "20261207103830172322_make-the-forgel-code-terminal-client-choose-its-",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-07T11:11:52+00:00"
+    }
+  ],
+  "created_at": "2026-12-07T11:11:52+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

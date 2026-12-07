@@ -1,0 +1,97 @@
+{
+  "id": "20261207111152_stream-the-live-progress-of-the-running-",
+  "title": "Stream the live progress of the running task and release from the engine",
+  "spec": "docs/program/specs/20261207111152_stream-the-live-progress-of-the-running-.md",
+  "summary": "While a task or a release is being worked on, the engine reports its progress as ordered, updating events on its session stream — which stage the work is in, what it is doing, and when the task or release reaches its next state or finishes — instead of answering only when the whole job is done. Without this the client has nothing to show during the work, which is the reported symptom of a task being handed over and then silence.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Task lifecycle progress",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Release progress and the changeover from task work",
+      "requirements": [
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Faithful reporting with no side effects on the work",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Idle state",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        9
+      ]
+    },
+    {
+      "title": "Reader independence and project scope",
+      "requirements": [
+        12,
+        13,
+        14
+      ],
+      "acceptance": [
+        10,
+        11,
+        12
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261207103924_make-the-forgel-code-terminal-client-cho",
+  "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
+  "release_id": "20261207103830172322_make-the-forgel-code-terminal-client-choose-its-",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-07T11:11:52+00:00"
+    }
+  ],
+  "created_at": "2026-12-07T11:11:52+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

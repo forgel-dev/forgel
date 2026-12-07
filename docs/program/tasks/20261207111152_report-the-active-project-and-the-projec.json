@@ -1,0 +1,103 @@
+{
+  "id": "20261207111152_report-the-active-project-and-the-projec",
+  "title": "Report the active project and the project that owns a folder from the engine",
+  "spec": "docs/program/specs/20261207111152_report-the-active-project-and-the-projec.md",
+  "summary": "The engine answers, in machine-readable form, which project currently has active work and which project a given directory belongs to when that directory lies inside a repository attached to a project. The client cannot decide its active project from a folder or inherit the engine's project before the engine can state both facts itself; today neither is exposed, so the client guesses and stays on its own default key. A folder inside no attached repository is reported as no match rather than as an error, so the caller can fall through to inheritance.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The project that currently holds the engine's active work",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The project that owns a folder",
+      "requirements": [
+        3,
+        4,
+        5,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "A genuine failure apart from an ordinary no-match, with exactly one answer",
+      "requirements": [
+        6,
+        11
+      ],
+      "acceptance": [
+        6,
+        9
+      ]
+    },
+    {
+      "title": "One chosen project per conversation, and an explicit choice that stands",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Nothing existing changed",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        10
+      ]
+    },
+    {
+      "title": "Behaviour documented for reading",
+      "requirements": [
+        14
+      ],
+      "acceptance": [
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261207103924_make-the-forgel-code-terminal-client-cho",
+  "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
+  "release_id": "20261207103830172322_make-the-forgel-code-terminal-client-choose-its-",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-07T11:11:52+00:00"
+    }
+  ],
+  "created_at": "2026-12-07T11:11:52+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

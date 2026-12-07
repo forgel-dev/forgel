@@ -1,0 +1,85 @@
+{
+  "id": "20261207111152_move-the-caret-across-wrapped-long-lines",
+  "title": "Move the caret across wrapped long lines with Up and Down",
+  "spec": "docs/program/specs/20261207111152_move-the-caret-across-wrapped-long-lines.md",
+  "summary": "Up and Down move the caret through the whole composed text as the owner sees it: on a long message that wraps over several rows, Down from the last visible row reaches the end of the line instead of doing nothing, Up reaches the start of the first row, and the caret keeps its horizontal place while passing through the wrapped rows. Navigation uses the same wrap width the screen draws with, so no part of a long line becomes unreachable.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Caret movement across the drawn rows",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Horizontal place and submitted-message recall",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Real-terminal verification",
+      "requirements": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261207103924_make-the-forgel-code-terminal-client-cho",
+  "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
+  "release_id": "20261207103830172322_make-the-forgel-code-terminal-client-choose-its-",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "edit_line",
+        "edit_multi_line",
+        "resize"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-07T11:11:52+00:00"
+    }
+  ],
+  "created_at": "2026-12-07T11:11:52+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

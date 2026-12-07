@@ -42,3 +42,8 @@ must not re-open them. A later decision overrides an earlier one.
 | D-034 | On start the client shows an ASCII logo together with the engine version and the Forgel Code version. | Owner message 'Замечания по Forgel Code', item 2 |
 | D-035 | The screen's regions — current project, task list, input window, and current work — are made visibly distinct with different colors, and the input window has a border. | Owner message 'Замечания по Forgel Code', item 3 |
 | D-036 | Replan the release before continuing execution. | Owner's latest message: 'Перепланируй релиз' |
+| D-037 | The active project is determined automatically from the current folder: when the folder lies inside a repository that is attached to a project, that project is set active at start. | message 1 of the new remarks |
+| D-038 | When the client runs outside a repository attached to a project, the project is inherited from the engine's current project and shown as active in the client as well. | message 2 of the new remarks |
+| D-039 | The client must show current progress on the task or release in real time; today the task goes to the engine and nothing more is printed. | message 3 of the new remarks |
+| D-040 | Up/Down work when moving between lines but on long lines do not reach the start or the end; Down on a long last line must move to the end of the line, which today does nothing and shows only the part of the line before the wrap. | message 4 of the new remarks |
+| D-041 | The four remarks are the next part of the same client work; the previously delivered screen, colour and real-terminal requirements stay in force. | the conversation about the client screen, plus this message |

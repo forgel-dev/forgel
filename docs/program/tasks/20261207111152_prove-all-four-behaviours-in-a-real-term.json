@@ -1,0 +1,95 @@
+{
+  "id": "20261207111152_prove-all-four-behaviours-in-a-real-term",
+  "title": "Prove all four behaviours in a real terminal session",
+  "spec": "docs/program/specs/20261207111152_prove-all-four-behaviours-in-a-real-term.md",
+  "summary": "The client's real-terminal end-to-end run drives the freshly started client in a real interactive terminal session against the real engine and covers the four behaviours together: starting in a repository attached to a project shows that project and starting elsewhere shows the engine's project, a sent task shows its progress updating while the engine works, and a long wrapped message is navigated to its end and back to its start with Up and Down. The run fails when any of the four regresses, so a client that silently loses live progress or traps the caret inside a wrapped line can never be released again.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Active project resolved automatically",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Live progress of running work",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Keyboard navigation over long wrapped lines",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Real-terminal proof of all four behaviours",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261207103924_make-the-forgel-code-terminal-client-cho",
+  "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
+  "release_id": "20261207103830172322_make-the-forgel-code-terminal-client-choose-its-",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "work_state",
+        "work_movement",
+        "other_project",
+        "no_project",
+        "edit_line",
+        "edit_multi_line",
+        "multi_line"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-07T11:11:52+00:00"
+    }
+  ],
+  "created_at": "2026-12-07T11:11:52+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
