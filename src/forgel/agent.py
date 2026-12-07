@@ -2184,26 +2184,7 @@ class ProjectAgent:
         raw = ""
         answer: dict[str, Any] | None = None
         returned = False
-        action_corrections = 0
-        unreadable_replies = 0
         returned_read_only = False
-
-        # A session ends a request it cannot get a readable answer for; the
-        # scripted, non-interactive path keeps its previous behaviour.
-        def no_readable_answer() -> AgentResult:
-            """End the request when no readable answer arrives, and say why."""
-
-            reason = (
-                "The model returned no readable answer after three "
-                "corrections: the reply was empty or could not be shown to "
-                "the user"
-            )
-            if self.on_step is None:
-                append_history(
-                    layout, "assistant", reason, actor, session=session
-                )
-            self._record_call(project, model, "error", error=reason)
-            return AgentResult(text=reason, kind="error")
 
         while True:
             self._stopped()
@@ -2319,15 +2300,15 @@ class ProjectAgent:
                 if not finals:
                     continue
             if looks_like_tool_markup(raw):
-                if self.on_step is not None and unreadable_replies >= 3:
-                    return no_readable_answer()
-                unreadable_replies += 1
+                # Provider tool markup (including DSML/XML) is not the answer
+                # format. Ask again with the contract; the model client and
+                # watchdog own availability, so there is no retry count.
                 messages.append(ModelMessage("assistant", raw.strip()))
                 messages.append(
                     ModelMessage(
                         "user",
                         "Return exactly one JSON object, not tool-call "
-                        "markup. Read files with "
+                        "markup, DSML or XML. Read files with "
                         '{"kind": "action", "action": "read_file", '
                         '"action_args": {"path": "..."}} and answer with '
                         '{"kind": "answer", "reply": "..."}.',
@@ -2343,9 +2324,6 @@ class ProjectAgent:
                 or candidate["reply"] == UNFORMATTED_REPLY
             )
             if unreadable:
-                if self.on_step is not None and unreadable_replies >= 3:
-                    return no_readable_answer()
-                unreadable_replies += 1
                 messages.append(ModelMessage("assistant", raw.strip()))
                 messages.append(
                     ModelMessage(
@@ -2390,19 +2368,6 @@ class ProjectAgent:
                 candidate["kind"] in {"action", "actions"}
                 and not candidate.get("actions")
             ):
-                if action_corrections >= 3:
-                    text = (
-                        "The agent did not return an executable action "
-                        "after three corrections."
-                    )
-                    append_history(
-                        layout, "assistant", text, actor, session=session
-                    )
-                    self._record_call(
-                        project, model, "error", error=text
-                    )
-                    return AgentResult(text=text, kind="error")
-                action_corrections += 1
                 messages.append(ModelMessage("assistant", raw.strip()))
                 messages.append(
                     ModelMessage(

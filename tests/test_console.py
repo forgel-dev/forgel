@@ -1034,7 +1034,6 @@ class ConsoleTest(unittest.TestCase):
                 failures=3,
                 error="the model did not answer in time",
             ),
-            "unreadable": ScriptedModelClient(["", "", "", "", answer]),
         }
         for kind, client in cases.items():
             with self.subTest(kind=kind):

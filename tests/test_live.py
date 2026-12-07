@@ -737,22 +737,28 @@ class LiveSessionTest(_Base):
         session.close()
         self._drain(session)
 
-    def test_an_unreadable_answer_ends_failed_and_the_session_continues(
-        self,
-    ) -> None:
+    def test_an_unreadable_answer_is_asked_again(self) -> None:
         client = ScriptedModelClient(
             ["", "", "", "", _answer("Recovered.")]
         )
         session = self._open(client=client)
-        failed = session.send("do the work")
-        self.assertEqual(self._next(session)["event"], "request")
-        outcome = self._next(session)
-        self.assertEqual(outcome["event"], "outcome")
-        self.assertEqual(outcome["outcome"], "failed")
-        self.assertIn("no readable answer", outcome["reason"])
-        self.assertIn("retry", outcome["reason"])
-        second = session.send("try once more")
-        events = self._run_until_outcome(session, second)
+        request = session.send("do the work")
+        events = self._run_until_outcome(session, request)
+        self.assertEqual(events[-1]["outcome"], "completed")
+        self.assertEqual(self._texts(events), "Recovered.")
+        session.close()
+        self._drain(session)
+
+    def test_dsml_markup_is_asked_again(self) -> None:
+        client = ScriptedModelClient(
+            [
+                "<｜｜DSML｜｜tool_calls><invoke name=\"x\"></invoke>",
+                _answer("Recovered."),
+            ]
+        )
+        session = self._open(client=client)
+        request = session.send("do the work")
+        events = self._run_until_outcome(session, request)
         self.assertEqual(events[-1]["outcome"], "completed")
         self.assertEqual(self._texts(events), "Recovered.")
         session.close()
@@ -785,13 +791,6 @@ class LiveSessionTest(_Base):
                     _answer("Recovered."),
                     failures=3,
                     error="the bridge timed out after 900s",
-                ),
-            ),
-            (
-                "unreadable",
-                "no readable answer",
-                lambda: ScriptedModelClient(
-                    ["", "", "", "", _answer("Recovered.")]
                 ),
             ),
         )
