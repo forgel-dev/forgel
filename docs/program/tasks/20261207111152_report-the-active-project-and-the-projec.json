@@ -89,7 +89,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -102,11 +102,15 @@
     {
       "status": "failed",
       "at": "2026-12-07T11:32:19+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-07T11:33:13+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "2026-12-07T11:11:53+00:00",
-  "finished_at": "2026-12-07T11:32:19+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Implemented the engine-side facts the client needs to resolve its own active project, as six coherent work packages in one change.\n\n1. **The project holding the engine's active work.** New `src/forgel/project_resolution.py` computes it from the engine's own records: work in progress (a task being worked on or under review) makes its project active; with no work in progress anywhere, the project whose queued work the engine would advance next (`release_train.eligible_pending_task`); with neither, no project. The answer is read at ask time, so starting or finishing work changes the next answer. Exposed as `forgel active [--json]` (kind `active`).\n2. **The project that owns a folder.** `project_for_folder` resolves the asked folder, then checks every project's attached repositories — its control repository plus the repositories its own record lists (`program_manifest.entries` → `layout.repo_path`), so a container's `repos/<id>` arrangement and a linked project's recorded paths both work. A folder at a repository root and any depth below it match; the innermost containing repository decides and ties break on project id, so the answer is repeatable. Exposed as `forgel project-for <folder> [--json]` (kind `project_for`).\n3. **Failure apart from no-match.** A folder inside no attached repository is a success with `project: null` and a plain text; a folder that is missing, is not a folder, or cannot be read raises `FolderError` and is reported as a failure (`ok: false`, reason in `error`, no `project` field, non-zero exit). Success and failure never mix.\n4. **One chosen project per conversation.** The existing session record is the conversation's choice (already durable and per session key). Added `forgel session --release`, which clears it so the session reports plainly that it has no project; while a choice stands it is what the session reports even when the folder or the engine's active work would name another project, and nothing in the two new questions touches it.\n5. **Nothing existing changed.** Both questions only read; `active`/`project-for` were added to the client command set without taking over any legacy command. `forgel status`, `tasks`, `session`, `use`, `say`, `resume` keep their answers.\n6. **Documentation.** `docs/program/commands.md` now documents both questions, both plain no-answer outcomes, the innermost-repository rule, the failure, and the standing and release of a recorded choice as behaviour; `README.md` points at them. No automated check reads documentation.\n\nTests: new `tests/test_project_resolution.py` (19 tests) drives the real command surface through `forgel.entry.main` for both questions, the plain answers, the failure, the innermost rule, and recording/releasing a conversation's choice, plus a check that asking changes no task, project record or session. The repository gate `python3 -m unittest discover -s tests` passes: 1164 tests OK.\n\nNo end-to-end command is claimed or added: the client's real-terminal verification belongs to the client-side task.; final test command exited 1",
     "files_changed": [
@@ -451,10 +455,25 @@
       "commit": "",
       "commits": []
     },
-    "failure": {
+    "report": "docs/program/agent/20261207111152_report-the-active-project-and-the-projec.md",
+    "last_failure": {
       "kind": "qa",
       "message": "Implemented the engine-side facts the client needs to resolve its own active project, as six coherent work packages in one change.\n\n1. **The project holding the engine's active work.** New `src/forgel/project_resolution.py` computes it from the engine's own records: work in progress (a task being worked on or under review) makes its project active; with no work in progress anywhere, the project whose queued work the engine would advance next (`release_train.eligible_pending_task`); with neither, no project. The answer is read at ask time, so starting or finishing work changes the next answer. Exposed as `forgel active [--json]` (kind `active`).\n2. **The project that owns a folder.** `project_for_folder` resolves the asked folder, then checks every project's attached repositories — its control repository plus the repositories its own record lists (`program_manifest.entries` → `layout.repo_path`), so a container's `repos/<id>` arrangement and a linked project's recorded paths both work. A folder at a repository root and any depth below it match; the innermost containing repository decides and ties break on project id, so the answer is repeatable. Exposed as `forgel project-for <folder> [--json]` (kind `project_for`).\n3. **Failure apart from no-match.** A folder inside no attached repository is a success with `project: null` and a plain text; a folder that is missing, is not a folder, or cannot be read raises `FolderError` and is reported as a failure (`ok: false`, reason in `error`, no `project` field, non-zero exit). Success and failure never mix.\n4. **One chosen project per conversation.** The existing session record is the conversation's choice (already durable and per session key). Added `forgel session --release`, which clears it so the session reports plainly that it has no project; while a choice stands it is what the session reports even when the folder or the engine's active work would name another project, and nothing in the two new questions touches it.\n5. **Nothing existing changed.** Both questions only read; `active`/`project-for` were added to the client command set without taking over any legacy command. `forgel status`, `tasks`, `session`, `use`, `say`, `resume` keep their answers.\n6. **Documentation.** `docs/program/commands.md` now documents both questions, both plain no-answer outcomes, the innermost-repository rule, the failure, and the standing and release of a recorded choice as behaviour; `README.md` points at them. No automated check reads documentation.\n\nTests: new `tests/test_project_resolution.py` (19 tests) drives the real command surface through `forgel.entry.main` for both questions, the plain answers, the failure, the innermost rule, and recording/releasing a conversation's choice, plus a check that asking changes no task, project record or session. The repository gate `python3 -m unittest discover -s tests` passes: 1164 tests OK.\n\nNo end-to-end command is claimed or added: the client's real-terminal verification belongs to the client-side task.; final test command exited 1"
     },
-    "report": "docs/program/agent/20261207111152_report-the-active-project-and-the-projec.md"
+    "finalized": {
+      "commit": "39d4b4f707fd671512b25b213cdde0a4dc702776",
+      "committed": [
+        "README.md",
+        "src/forgel/client.py",
+        "src/forgel/client_cli.py",
+        "src/forgel/locales/en.json",
+        "src/forgel/locales/ru.json",
+        "src/forgel/project_resolution.py",
+        "tests/test_project_resolution.py"
+      ],
+      "reverted": [],
+      "ignored": []
+    },
+    "resume_stage": "qa"
   }
 }

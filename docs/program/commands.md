@@ -18,10 +18,10 @@ Flat top level:
 | field | meaning |
 |---|---|
 | `ok` | success flag |
-| `kind` | `answer`, `action`, `plan`, `status`, `tasks`, `task`, `projects`, `session`, `use`, `history`, `control`, `daemon`, `version` |
+| `kind` | `answer`, `action`, `plan`, `status`, `tasks`, `task`, `projects`, `session`, `use`, `history`, `control`, `daemon`, `version`, `active`, `project_for` |
 | `text` | the reply text a human would see |
 | `error` | empty on success, a description otherwise |
-| payload | one of `actions` (with `request` for a plan), `task` (+ `task_id`), `tasks`, `plan`, `project`, `projects`, `history`, `paused`, `cycles`, `version` |
+| payload | one of `actions` (with `request` for a plan), `task` (+ `task_id`), `tasks`, `plan`, `project`, `projects`, `history`, `paused`, `cycles`, `version`, `folder` |
 
 A failed call exits non-zero and still writes one JSON object with
 `"ok": false` and the reason in `error`; the same reason goes to stderr. The
@@ -35,7 +35,9 @@ forgel say --project <id> --text "..." [--session <key>] [--json]
 forgel say "add a health endpoint" [--json]
 forgel live [<project>] [--session <key>]
 forgel projects [--json]
-forgel session [<project>] [--session <key>] [--json]
+forgel active [--json]
+forgel project-for <folder> [--json]
+forgel session [<project>] [--release] [--session <key>] [--json]
 forgel use <project> [--session <key>] [--json]
 forgel history [--session <key>] [--limit N] [--json]
 forgel tasks [<project>] [--json]
@@ -120,3 +122,48 @@ recent conversation of the session in order: the person's messages, the
 answers, the actions reported while an answer was produced with their outcome,
 and the outcomes of the decisions taken on proposed changes. An answer that was
 interrupted carries `"interrupted": true`.
+
+The project a session reports is the one recorded for it. While that choice
+stands the session keeps reporting it, even where the startup folder or the
+engine's active work would name another project, and an automatic determination
+never replaces it: only an explicit choice — `forgel session <project>`,
+`forgel use <project>`, or any command given a project — changes it.
+`forgel session --release` releases the choice, after which the session reports
+plainly that it has no project and the asking program's own resolution applies
+again.
+
+## Project questions
+
+Two independent questions report the project facts a program needs in order to
+choose its own active project. The engine applies no precedence between them: a
+program asks both and decides which answer wins. Each question receives exactly
+one answer, which is a success carrying its result or a failure carrying its
+reason, never both.
+
+`forgel active` reports the project that holds the engine's active work: the
+project whose task is being worked on or is under review, and, when no work is
+in progress anywhere, the project whose queued work the engine would advance
+next. The answer is read when it is asked, so work that starts or finishes
+between two questions changes what the next question reports, with nothing else
+required of the asker. When no project holds active work the command succeeds
+and states plainly that no project is active: that is an absence rather than a
+failure, and it names no project.
+
+`forgel project-for <folder>` reports the project whose attached repository
+contains that folder, whether the folder is a repository's root or lies any
+number of levels below it. Where several attached repositories contain the same
+folder, the innermost one decides, exactly one project is named, and asking
+again with nothing changed gives the same answer. A folder inside no attached
+repository is a successful answer that states plainly that there is no match
+and names no project. A folder that does not exist or cannot be read is a
+failure that says so; the success flag and the stated reason keep it apart from
+the successful no-match.
+
+An answer names a project by the identity and name the engine already accepts
+elsewhere, or carries no project at all. Asking either question changes nothing:
+it starts, stops and advances no work, alters no session's project, and writes
+nothing into a project.
+
+The two questions report two different facts — what the engine is working on and
+what owns a folder. Neither replaces a project chosen for a session, and a
+recorded choice is what that session reports until it is changed or released.
