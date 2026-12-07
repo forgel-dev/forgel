@@ -6,7 +6,7 @@
   "release_class": "minor",
   "plan_id": "20261205185120_rework-the-forgel-code-terminal-client-s",
   "created_at": "2026-12-05T19:08:06+00:00",
-  "status": "finalizing",
+  "status": "released",
   "tasks": [
     "20261206133321_release-audit-after-the-owner-selects-a-",
     "20261206133321_release-audit-the-engine-s-task-store-wa",
@@ -40,11 +40,13 @@
       "preset": "python",
       "planned_version": "0.4.0",
       "version": "0.4.0",
-      "status": "failed",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": "uncommitted changes: tests/test_watchdog.py"
+      "status": "released",
+      "tag": "v0.4.0",
+      "sha": "2dde284645a0989cf3574f51ad67bcf75d7d51fc",
+      "release": "https://github.com/forgel-dev/forgel/releases/tag/v0.4.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
     }
   },
   "audit": {
@@ -246,7 +248,7 @@
     ]
   },
   "control_push": {},
-  "finalized_at": "2026-12-07T05:19:07+00:00",
+  "finalized_at": "2026-12-07T10:22:06+00:00",
   "detail": "",
   "superseded_tasks": [
     "20261205175634_kompakte-arbeitszustands-sektion-statt-a",
@@ -255,7 +257,7 @@
     "20261205175634_jedem-bildschirmbereich-eine-eigene-farb",
     "20261205175634_identit-tsblock-und-bereichsfarben-im-ec"
   ],
-  "next_at": "2026-12-07T05:20:07+00:00",
+  "next_at": "",
   "error_retries": 0,
   "versions_finalized": true
 }
