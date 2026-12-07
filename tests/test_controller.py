@@ -131,6 +131,29 @@ class ControllerTest(unittest.TestCase):
             )
         self.assertEqual(len(client.requests), 3)
 
+    def test_an_agent_style_action_is_accepted(self) -> None:
+        decision = self._decide(
+            json.dumps({"action": "rework", "reason": "same work"})
+        )
+        self.assertEqual(decision.operation, "rework")
+
+    def test_a_non_json_answer_is_not_called_unavailable(self) -> None:
+        client = ScriptedModelClient(["not json"] * 3)
+        with self.assertRaises(ControllerError) as raised:
+            decide(
+                self.settings,
+                self.ledger,
+                self.project,
+                self.layout,
+                "task_failure",
+                {"failure": {"kind": "code", "message": "bad"}},
+                client,
+                log=lambda _m: None,
+            )
+        message = str(raised.exception)
+        self.assertIn("JSON decision", message)
+        self.assertNotIn("unavailable", message)
+
     def test_an_unknown_operation_is_rejected_after_retries(self) -> None:
         with self.assertRaises(ControllerError):
             self._decide(json.dumps({"operation": "deploy"}))

@@ -1015,11 +1015,17 @@ def decide(
         parsed = objects[-1] if objects else None
         if not isinstance(parsed, dict):
             model_errors += 1
+            preview = " ".join(str(raw).split())[:300]
             if model_errors >= MAX_CONTROLLER_MODEL_ERRORS:
                 raise ControllerError(
-                    "the controlling model is unavailable: it did not "
-                    "return a decision; try again later"
+                    "the controlling model did not return a JSON decision"
+                    + (f": {preview}" if preview else "")
+                    + "; try again later"
                 )
+            log(
+                f"[controller] {stage}: no JSON decision in the response"
+                + (f": {preview}" if preview else "")
+            )
             messages.append(ModelMessage("assistant", raw.strip()))
             messages.append(
                 ModelMessage(
@@ -1090,7 +1096,18 @@ def decide(
             )
             log(f"[controller] {stage}: {tool}")
             continue
-        operation = str(parsed.get("operation") or "").strip().lower()
+        data = parsed
+        if (
+            not data.get("operation")
+            and not data.get("action")
+            and isinstance(data.get("actions"), list)
+            and len(data["actions"]) == 1
+            and isinstance(data["actions"][0], dict)
+        ):
+            data = data["actions"][0]
+        operation = str(
+            data.get("operation") or data.get("action") or ""
+        ).strip().lower()
         if operation not in OPERATIONS:
             # An empty or unknown operation is a malformed decision, not a
             # stop: ask the same model again with the allowed vocabulary.
@@ -1115,7 +1132,6 @@ def decide(
             )
             continue
         model_errors = 0
-        data = parsed
         break
     if not isinstance(data, dict):
         preview = " ".join(str(raw).split())[:300]
@@ -1123,7 +1139,9 @@ def decide(
             "the controller returned no decision"
             + (f": {preview}" if preview else "")
         )
-    operation = str(data.get("operation") or "").strip().lower()
+    operation = str(
+        data.get("operation") or data.get("action") or ""
+    ).strip().lower()
     if operation not in OPERATIONS:
         raise ControllerError(
             f"the controller chose an unknown operation: {operation!r}"
@@ -1133,7 +1151,7 @@ def decide(
         feedback = [feedback]
     if not isinstance(feedback, list):
         feedback = []
-    args = data.get("args")
+    args = data.get("args") or data.get("action_args")
     if not isinstance(args, dict):
         args = {}
     decision = Decision(
