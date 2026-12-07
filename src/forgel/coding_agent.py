@@ -506,9 +506,6 @@ Rules:
 - A done summary describes only what this attempt actually changed and how it
   was tested. If the repository is already correct, say that and name the
   evidence; never report a change you did not make.
-- A command the runtime's watchdog stops is a real failure, not a transient
-  hiccup. When a test hangs, loops or spins, change the test or the code so
-  it terminates; never rerun the same command unchanged.
 - Tests are normally only added. Deleting a test requires a justification in
   done.test_removals, with one of: "removed" (the scenario is genuinely
   removed), "replaced" (the behavior changed and a new test replaces it; name
