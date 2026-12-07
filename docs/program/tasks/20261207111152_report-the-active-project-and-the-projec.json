@@ -89,7 +89,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -106,10 +106,14 @@
     {
       "status": "pending",
       "at": "2026-12-07T11:33:13+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-07T11:33:18+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "",
+  "started_at": "2026-12-07T11:33:18+00:00",
   "finished_at": "",
   "result": {
     "summary": "Implemented the engine-side facts the client needs to resolve its own active project, as six coherent work packages in one change.\n\n1. **The project holding the engine's active work.** New `src/forgel/project_resolution.py` computes it from the engine's own records: work in progress (a task being worked on or under review) makes its project active; with no work in progress anywhere, the project whose queued work the engine would advance next (`release_train.eligible_pending_task`); with neither, no project. The answer is read at ask time, so starting or finishing work changes the next answer. Exposed as `forgel active [--json]` (kind `active`).\n2. **The project that owns a folder.** `project_for_folder` resolves the asked folder, then checks every project's attached repositories — its control repository plus the repositories its own record lists (`program_manifest.entries` → `layout.repo_path`), so a container's `repos/<id>` arrangement and a linked project's recorded paths both work. A folder at a repository root and any depth below it match; the innermost containing repository decides and ties break on project id, so the answer is repeatable. Exposed as `forgel project-for <folder> [--json]` (kind `project_for`).\n3. **Failure apart from no-match.** A folder inside no attached repository is a success with `project: null` and a plain text; a folder that is missing, is not a folder, or cannot be read raises `FolderError` and is reported as a failure (`ok: false`, reason in `error`, no `project` field, non-zero exit). Success and failure never mix.\n4. **One chosen project per conversation.** The existing session record is the conversation's choice (already durable and per session key). Added `forgel session --release`, which clears it so the session reports plainly that it has no project; while a choice stands it is what the session reports even when the folder or the engine's active work would name another project, and nothing in the two new questions touches it.\n5. **Nothing existing changed.** Both questions only read; `active`/`project-for` were added to the client command set without taking over any legacy command. `forgel status`, `tasks`, `session`, `use`, `say`, `resume` keep their answers.\n6. **Documentation.** `docs/program/commands.md` now documents both questions, both plain no-answer outcomes, the innermost-repository rule, the failure, and the standing and release of a recorded choice as behaviour; `README.md` points at them. No automated check reads documentation.\n\nTests: new `tests/test_project_resolution.py` (19 tests) drives the real command surface through `forgel.entry.main` for both questions, the plain answers, the failure, the innermost rule, and recording/releasing a conversation's choice, plus a check that asking changes no task, project record or session. The repository gate `python3 -m unittest discover -s tests` passes: 1164 tests OK.\n\nNo end-to-end command is claimed or added: the client's real-terminal verification belongs to the client-side task.; final test command exited 1",
@@ -474,6 +478,140 @@
       "reverted": [],
       "ignored": []
     },
-    "resume_stage": "qa"
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261207111152_report-the-active-project-and-the-projec.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The task attributes a coherent engine-side change: a new project_resolution module that answers (a) which project holds the engine's active work (running/review tasks, else the project whose queued work the engine would advance next, else a definite none) and (b) which project owns a folder (innermost attached repository containing it, else a definite no-match, with a missing/unreadable folder raised as a distinct error), wired to two new parameterized client commands ('active', 'project-for') through the existing JSON envelope, small CLI/unwrap changes, locale strings, a README paragraph describing both questions, both plain no-answer outcomes and a session's recorded choice standing until released, and a unit-test module covering the same. No test removals are reported, no unrelated or generated files are in the attributed set, and the deterministic gate/QA reported pass. I found no requirement violation or quality defect: the resolution logic is deterministic and settles innermost ties with a stable secondary key, the empty/absent answers are success-shaped rather than failures, the folder error is separated from no-match, and the session/release behaviour is documented as behaviour rather than implementation. A minor documentation nit is that the README command table does not repeat 'active', 'project-for' and 'session --release' that the prose paragraph introduces, but the required behaviour is present for a reader and the omission is not a requirement violation.",
+      "requirements": [
+        {
+          "requirement": "FR-1/AC-1: ask which project holds the engine's active work; one successful answer naming that project by the existing identity and name.",
+          "verdict": "pass",
+          "note": "active_project returns the ledger project record for a project with a running/review task; the client envelope exposes {id, name} as the test asserts."
+        },
+        {
+          "requirement": "FR-2/AC-2: when nothing is in progress and nothing is waiting, the answer is a successful plain 'none'; a project waiting to be advanced is the answer.",
+          "verdict": "pass",
+          "note": "The implementation returns None rather than failing when no active or eligible pending work exists, and falls back to the first project whose queued work the release train would advance; the test asserts ok=true, project null and the plain text."
+        },
+        {
+          "requirement": "FR-3/AC-3: the answer reflects state at the moment of asking, without extra action by the asker.",
+          "verdict": "pass",
+          "note": "Each call re-reads the ledger and the project task files; nothing is cached between calls."
+        },
+        {
+          "requirement": "FR-4/AC-4: ask which project owns a folder; one successful answer naming the project whose attached repository contains the root or any nested folder.",
+          "verdict": "pass",
+          "note": "project_for_folder resolves the folder and tests containment against layout.control and every manifest-attached repository root for every project."
+        },
+        {
+          "requirement": "FR-5: the folder answer holds for every folder inside an attached repository, whatever arrangement a project keeps its repositories in.",
+          "verdict": "pass",
+          "note": "Roots come from the project's own layout metadata (container and linked arrangements via ProjectLayout and program_manifest entries), and containment uses resolved paths and parents rather than a name convention."
+        },
+        {
+          "requirement": "FR-6/AC-5: a folder inside no attached repository is a successful plain no-match naming no project.",
+          "verdict": "pass",
+          "note": "The candidate list is empty in that case and None is returned, which the client reports as a success with no project rather than an error."
+        },
+        {
+          "requirement": "FR-7/AC-7: a folder that is missing or unreadable is reported as a failure saying so, distinguishable from the successful no-match.",
+          "verdict": "pass",
+          "note": "A dedicated FolderError is raised for missing, non-directory or unreadable paths with the reason, so failure and success-shaped no-match are separate outcomes."
+        },
+        {
+          "requirement": "FR-8/AC-6: where several attached repositories contain the folder, the innermost decides, exactly one project is named, and repeating gives the same answer.",
+          "verdict": "pass",
+          "note": "Candidates are ordered by descending path depth with a stable project-id tiebreak and exactly one is returned, so the answer is deterministic and innermost."
+        },
+        {
+          "requirement": "FR-9/AC-8: each conversation is held against at most one chosen project, and never reports two at once.",
+          "verdict": "pass",
+          "note": "The session store keeps a single project id per session key and the read view exposes a single project field; the new client wiring reuses that store throughout."
+        },
+        {
+          "requirement": "FR-10/AC-9: a recorded choice is never silently replaced and keeps being reported until the owner changes or releases it.",
+          "verdict": "pass",
+          "note": "The choice is only written by the explicit use/session set operations and reported verbatim on read; folder/active answers do not overwrite it, and release clears it to a plain none."
+        },
+        {
+          "requirement": "FR-11: releasing a conversation's choice leaves it plainly with none, after which the asking program's resolution applies again.",
+          "verdict": "pass",
+          "note": "The release path clears the stored project and the resulting view reports no project; the README documents the same outcome."
+        },
+        {
+          "requirement": "FR-12/AC-10: each question receives exactly one answer; a failure carries its reason and no success result, a success carries its result and no failure.",
+          "verdict": "pass",
+          "note": "Results are returned through the existing envelope with mutually exclusive ok/error fields; a FolderError-only path is treated as the failure shape, other cases as success with project or null."
+        },
+        {
+          "requirement": "FR-13: asking either question or recording/changing/releasing a choice changes nothing else (project advanced, other conversations, project data).",
+          "verdict": "pass",
+          "note": "Both questions are read-only over the ledger and project artifacts; session writes touch only the addressed session row."
+        },
+        {
+          "requirement": "FR-14/AC-11: every existing engine question keeps exactly the same answer, outcome and side effects.",
+          "verdict": "pass",
+          "note": "The legacy CLI parser is preserved and the new commands are additive (client.py dispatches 'active' and 'project-for' only, extending CLIENT_COMMANDS without altering existing entries)."
+        },
+        {
+          "requirement": "FR-15/AC-12 (review-only, judged by reading): public documentation describes both questions, both plain no-answer outcomes and the standing of an owner's recorded choice as behaviour, with no volatile implementation detail.",
+          "verdict": "pass",
+          "note": "The README Scripted Client paragraph names 'forgel active' and 'forgel project-for <folder>', states that each names one project or says plainly it names none, states that neither changes work or any session's choice, describes the session selection as durable and switched by use/session, and documents 'session --release' reporting plainly no project. The command table does not repeat the new subcommands, a non-blocking documentation inconsistency only."
+        },
+        {
+          "requirement": "No weakened or deleted tests; the new behaviour is covered by the repository's unit tests.",
+          "verdict": "pass",
+          "note": "No test removals were reported, and the attributed test module tests the running/review active answer, the plain no-active answer, folder root/nested ownership, innermost settling, missing/unreadable folder failure as distinct from no-match, and the recorded/released session choice; the deterministic gate reported pass."
+        },
+        {
+          "requirement": "The change as a whole includes every needed file and excludes unrelated, temporary or generated files.",
+          "verdict": "pass",
+          "note": "The attributed files (README, client, client_cli, en/ru locales, project_resolution, tests) form a self-consistent set; the only uncommitted entries are runtime bookkeeping under docs/program, which are not attributed to this task."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261207111152_report-the-active-project-and-the-projec.review.md"
+    },
+    "prerelease": {
+      "version": "0.5.0-alpha.1",
+      "tag": "v0.5.0-alpha.1",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.5.0-alpha.1"
+      },
+      "status": "pushed"
+    }
   }
 }
