@@ -81,15 +81,516 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-07T11:11:52+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-07T19:19:32+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-07T21:27:24+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-07T21:27:24+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-07T21:35:58+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-07T21:35:58+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-07T23:38:54+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-07T21:35:58+00:00",
+  "finished_at": "2026-12-07T23:38:54+00:00",
+  "result": {
+    "resume_count": 2,
+    "resumed_at": "2026-12-07T21:35:58+00:00",
+    "summary": "The task's implementation is finished and proven by the real-terminal run, but the repository test gate (`python3 -m unittest discover -s tests`) can no longer complete: it hangs at 100% CPU in tests unrelated to this task, because of a change committed to the repository after this task's work and outside its scope.\n\nEvidence (all reproducible in this worktree):\n- Commit `02c2d47` \"Remove the controller retry cap and retry XML answers\" (7 Dec 22:47) rewrote `src/forgel/controller.py` and `tests/test_controller.py`. `controller.decide` now catches `ModelError` and asks the same client again with no bound.\n- `forgel.model.ScriptedModelClient` raises `ModelError` as soon as its scripted responses are used up, and `ModelUnavailable` (the only exception that ends the loop) is a `BaseException` that no scripted client raises. Every test that drives the daemon into a controller decision with an exhausted script therefore spins forever.\n- Reproduced, with a stack dump: `tests/test_free_text_spec.py::FreeTextSpecTest::test_an_unavailable_dependency_blocks_the_task` → `daemon.run_daemon` → `daemon.run_once` → `daemon._run_task` → `daemon.handle_failure` → `controller.decide` line 994 (the unbounded `while True` around `client.complete`), never returning; `tests/test_task_review.py::TaskReviewTest::test_a_stopped_plan_blocks_its_remaining_tasks` hangs in the same call path (the test expects `handle_failure` to report \"controlling agent stopped\", which can no longer happen). Each hanging run burns a core for minutes and is killed by the watchdog.\n- The last green gate run of this task (1200 tests, OK, 324.8s) started at ~22:43, i.e. before that commit landed at 22:47; the module had been imported with the pre-commit code. Every run since imports the new code and hangs.\n- Everything else passes: `tests.test_task_qa`, `tests.test_tasks`, `tests.test_telegram`, `tests.test_template_django_drf_react`, `tests.test_tokens`, `tests.test_versions`, `tests.test_watchdog`, `tests.test_web_tools` (181 tests, OK), and the modules this task touches (`tests.test_client_terminal_behaviours`, `tests.test_client`, `tests.test_e2e`, `tests.test_environment`, `tests.test_client_terminal_identity`, `tests.test_client_terminal_resume`, `tests.test_client_terminal_work_state`) pass.\n\nThis task's own change is complete: the real-terminal run drives a freshly installed real client in a real interactive terminal against the real engine and reports a named outcome per behaviour — `PASS active project: … from the startup folder`, `PASS active project: … inherited from the engine`, `PASS active project: no project is named …`, live progress names the current task and the running release stage while work moves and settles afterwards, and `long line: …` proves Down reaches the end and Up the beginning of a wrapped message with every row reachable and editable; the same run still fails on repeated status output, a vanishing selection and a delayed keystroke, and it finished `PASS client terminal e2e is green`.\n\nDecision needed: the owning task of commit `02c2d47` must bound the controller retry for a client that cannot answer (or update the daemon/controller tests accordingly) so `unittest discover` terminates, and then this task's gate can be re-run. Until then this task's acceptance cannot be judged by the repository test gate, and the change set listed below must be preserved.",
+    "files_changed": [
+      "tests/probe_stack.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_[t-z]*.py"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "test_task_qa"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_task*.py"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "find",
+          ".",
+          "-type",
+          "l",
+          "-not",
+          "-path",
+          "./.git/*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          ".venv/bin/python",
+          "tests/probe_stack.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-c",
+          "    def test_",
+          "tests/test_task_qa.py",
+          "tests/test_task_review.py",
+          "tests/test_tasks.py",
+          "tests/test_telegram.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "    def test_",
+          "tests/test_task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^class ",
+          "tests/test_task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          ".venv/bin/python",
+          "tests/probe_stack.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src:.",
+          ".venv/bin/python",
+          "tests/probe_stack.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "-l",
+          "src/forgel/controller.py",
+          "src/forgel/daemon.py",
+          "src/forgel/client_cli.py",
+          "src/forgel/model.py",
+          "tests/test_task_review.py",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ScriptedModelClient",
+          "tests/test_task_review.py",
+          "src/forgel/model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-c",
+          "controller.py",
+          "docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "controller.py[^\"]\\{0,120\\}",
+          "docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-1",
+          "--format=%h %ci %s",
+          "--",
+          "src/forgel/controller.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--format=%h %s",
+          "02c2d47"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ModelError\\|ModelUnavailable\\|no response left\\|asked again",
+          "tests/test_controller.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src:.",
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "tests.test_task_qa",
+          "tests.test_tasks",
+          "tests.test_telegram",
+          "tests.test_template_django_drf_react",
+          "tests.test_tokens",
+          "tests.test_versions",
+          "tests.test_watchdog",
+          "tests.test_web_tools"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_[a-s]*.py"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          ".venv/bin/python",
+          "tests/probe_stack.py",
+          "300",
+          "test_s*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          ".venv/bin/python",
+          "tests/probe_stack.py",
+          "300",
+          "test_[a-s]*.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "HEAD",
+          "--",
+          "src/forgel/controller.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class Model",
+          "-A",
+          "6",
+          "src/forgel/model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-l",
+          "tests/test_free_text_spec.py",
+          "tests/test_controller.py",
+          "docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-o",
+          "Ran 1200 tests",
+          "docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "221p",
+          "docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-ld",
+          "/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpbfgg8o9u"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "-l",
+          "CHANGELOG.md",
+          "docs/program/commands.md",
+          "tests/e2e/README.md",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src:.",
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "tests.test_adopt",
+          "tests.test_agent",
+          "tests.test_approvals",
+          "tests.test_capabilities",
+          "tests.test_chat_runtime",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_work_state",
+          "tests.test_client",
+          "tests.test_coding_agent",
+          "tests.test_complexity",
+          "tests.test_config_store",
+          "tests.test_config",
+          "tests.test_console",
+          "tests.test_container",
+          "tests.test_context_window",
+          "tests.test_context",
+          "tests.test_contract",
+          "tests.test_control_flow",
+          "tests.test_controller",
+          "tests.test_costs",
+          "tests.test_daemon_lock",
+          "tests.test_daemon",
+          "tests.test_dependencies",
+          "tests.test_deploy",
+          "tests.test_doctor",
+          "tests.test_documents",
+          "tests.test_e2e_policy",
+          "tests.test_e2e",
+          "tests.test_engine_version",
+          "tests.test_environment_env_prefix",
+          "tests.test_environment",
+          "tests.test_git_ops",
+          "tests.test_github_api",
+          "tests.test_github_auth",
+          "tests.test_github_flow",
+          "tests.test_i18n",
+          "tests.test_install",
+          "tests.test_instructions",
+          "tests.test_integration",
+          "tests.test_jurisdiction",
+          "tests.test_language",
+          "tests.test_ledger",
+          "tests.test_live",
+          "tests.test_local_env",
+          "tests.test_model_adapters",
+          "tests.test_model_output",
+          "tests.test_model_profiles",
+          "tests.test_model",
+          "tests.test_planner",
+          "tests.test_prerelease",
+          "tests.test_presets",
+          "tests.test_pricing",
+          "tests.test_proc",
+          "tests.test_progress",
+          "tests.test_project_resolution",
+          "tests.test_proposals",
+          "tests.test_proposed_changes",
+          "tests.test_protocol",
+          "tests.test_providers",
+          "tests.test_qa_env_command",
+          "tests.test_registry",
+          "tests.test_release_train",
+          "tests.test_release",
+          "tests.test_repo_create",
+          "tests.test_repo_init",
+          "tests.test_requirements",
+          "tests.test_runtime_model",
+          "tests.test_runtime_ops",
+          "tests.test_sandbox",
+          "tests.test_secrets",
+          "tests.test_session_context",
+          "tests.test_settings",
+          "tests.test_specs",
+          "tests.test_state",
+          "tests.test_task_qa",
+          "tests.test_tasks",
+          "tests.test_telegram",
+          "tests.test_template_django_drf_react",
+          "tests.test_tokens",
+          "tests.test_versions",
+          "tests.test_watchdog",
+          "tests.test_web_tools"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src:.",
+          ".venv/bin/python",
+          "tests/probe_stack.py",
+          "60",
+          "tests.test_free_text_spec"
+        ],
+        "exit_code": 1
+      }
+    ],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 65,
+      "estimated_input_tokens": 3534816,
+      "provider_input_tokens": 4603217,
+      "provider_output_tokens": 33043,
+      "cache_hit_tokens": 4528000,
+      "cache_miss_tokens": 75217,
+      "estimated_tokens": 84301,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "f7f5a39c1367b6691286ef796c9230c7edcee8cd",
+      "head": "f7f5a39c1367b6691286ef796c9230c7edcee8cd",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {
+      "kind": "agent",
+      "message": "The task's implementation is finished and proven by the real-terminal run, but the repository test gate (`python3 -m unittest discover -s tests`) can no longer complete: it hangs at 100% CPU in tests unrelated to this task, because of a change committed to the repository after this task's work and outside its scope.\n\nEvidence (all reproducible in this worktree):\n- Commit `02c2d47` \"Remove the controller retry cap and retry XML answers\" (7 Dec 22:47) rewrote `src/forgel/controller.py` and `tests/test_controller.py`. `controller.decide` now catches `ModelError` and asks the same client again with no bound.\n- `forgel.model.ScriptedModelClient` raises `ModelError` as soon as its scripted responses are used up, and `ModelUnavailable` (the only exception that ends the loop) is a `BaseException` that no scripted client raises. Every test that drives the daemon into a controller decision with an exhausted script therefore spins forever.\n- Reproduced, with a stack dump: `tests/test_free_text_spec.py::FreeTextSpecTest::test_an_unavailable_dependency_blocks_the_task` → `daemon.run_daemon` → `daemon.run_once` → `daemon._run_task` → `daemon.handle_failure` → `controller.decide` line 994 (the unbounded `while True` around `client.complete`), never returning; `tests/test_task_review.py::TaskReviewTest::test_a_stopped_plan_blocks_its_remaining_tasks` hangs in the same call path (the test expects `handle_failure` to report \"controlling agent stopped\", which can no longer happen). Each hanging run burns a core for minutes and is killed by the watchdog.\n- The last green gate run of this task (1200 tests, OK, 324.8s) started at ~22:43, i.e. before that commit landed at 22:47; the module had been imported with the pre-commit code. Every run since imports the new code and hangs.\n- Everything else passes: `tests.test_task_qa`, `tests.test_tasks`, `tests.test_telegram`, `tests.test_template_django_drf_react`, `tests.test_tokens`, `tests.test_versions`, `tests.test_watchdog`, `tests.test_web_tools` (181 tests, OK), and the modules this task touches (`tests.test_client_terminal_behaviours`, `tests.test_client`, `tests.test_e2e`, `tests.test_environment`, `tests.test_client_terminal_identity`, `tests.test_client_terminal_resume`, `tests.test_client_terminal_work_state`) pass.\n\nThis task's own change is complete: the real-terminal run drives a freshly installed real client in a real interactive terminal against the real engine and reports a named outcome per behaviour — `PASS active project: … from the startup folder`, `PASS active project: … inherited from the engine`, `PASS active project: no project is named …`, live progress names the current task and the running release stage while work moves and settles afterwards, and `long line: …` proves Down reaches the end and Up the beginning of a wrapped message with every row reachable and editable; the same run still fails on repeated status output, a vanishing selection and a delayed keystroke, and it finished `PASS client terminal e2e is green`.\n\nDecision needed: the owning task of commit `02c2d47` must bound the controller retry for a client that cannot answer (or update the daemon/controller tests accordingly) so `unittest discover` terminates, and then this task's gate can be re-run. Until then this task's acceptance cannot be judged by the repository test gate, and the change set listed below must be preserved."
+    },
+    "report": "docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.md"
+  }
 }
