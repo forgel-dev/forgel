@@ -83,15 +83,426 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-07T11:11:52+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-07T15:42:19+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-07T16:09:40+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-07T15:42:19+00:00",
+  "finished_at": "2026-12-07T16:09:40+00:00",
+  "result": {
+    "summary": "The engine now streams the live progress of the running task and release for the session's project.\n\n- A new progress reader reports, from the project's own records only, every state the work passed through: the task the engine is working on and, while one runs, the release. Each report names the work (`task`/`release`), its id, title and project, the recorded `stage`, a short `activity` for that stage, and whether that state ends the work. A caller that attaches mid-work is first told the stage already reached; every later recorded state follows in the order the work recorded it; the state that ends the work is reported once.\n- With nothing running, the caller is told plainly that the work is idle — when it starts following and again when the last work stops. Only the session's own project is ever reported.\n- The session's event stream carries these reports in the same queue as its own events, so task reports, release reports and request events keep one order. Following never waits for its reader and writes nothing to the work, so a caller that stalls, stops reading or never arrives changes neither the work nor its recorded outcome.\n- Following is an explicit mode of the session (`live --progress`); a caller that does not follow keeps exactly its previous events and answer.\n- Release records now keep the states they passed through the way task records already do, so no release stage can be silently missed and no new state vocabulary is invented.\n\nTests: 17 new tests in `tests/test_progress.py` cover each acceptance criterion (reports before the work finishes, stage-and-activity naming, late attach at the reached stage, one final report with no later stage, recorded-state faithfulness, release stages and the task/release changeover, no release report without a running release, idleness at attach and after the last work, identical recorded state and evidence with and without a follower, a follower that stops, a message sent while work runs, and project scope), plus the `live --progress` and plain `live` surfaces. Repository gate: `python3 -m unittest discover -s tests` — 1181 tests OK; `python3 -m compileall` clean.",
+    "files_changed": [
+      "src/forgel/client.py",
+      "src/forgel/client_cli.py",
+      "src/forgel/live.py",
+      "src/forgel/locales/en.json",
+      "src/forgel/locales/ru.json",
+      "src/forgel/progress.py",
+      "src/forgel/release_train.py",
+      "tests/test_progress.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "src/forgel/tasks.py",
+          "src/forgel/state.py",
+          "src/forgel/ledger.py",
+          "src/forgel/daemon.py",
+          "src/forgel/release.py",
+          "src/forgel/release_train.py",
+          "src/forgel/client.py",
+          "src/forgel/client_cli.py",
+          "src/forgel/session.py",
+          "src/forgel/runtime_ops.py",
+          "src/forgel/project_resolution.py",
+          "src/forgel/orchestrator.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "head",
+          "-60",
+          "src/forgel/tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "head",
+          "-80",
+          "src/forgel/protocol.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"running\"",
+          "src/forgel/locales/en.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "state_history",
+          "--include=*.py",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "== release\\|release ==\\|assertEqual(release",
+          "--include=*.py",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "release_path(",
+          "--include=*.py",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"status\"\\] = ",
+          "--include=*.py",
+          "src/forgel/release_train.py",
+          "src/forgel/prerelease.py",
+          "src/forgel/release.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "live",
+          "--include=*.py",
+          "tests/test_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"live\"",
+          "--include=*.py",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "from tests\\.\\|from .test_\\|import test_",
+          "--include=*.py",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^from\\|^import",
+          "src/forgel/chat.py",
+          "src/forgel/release_train.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "RELEASES_DIR",
+          "src/forgel/release_train.py",
+          "src/forgel/console.py",
+          "src/forgel/release.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def artifact\\|def repo_path\\|def detect",
+          "src/forgel/layout.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "tail",
+          "-6",
+          "src/forgel/locales/en.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "tail",
+          "-6",
+          "src/forgel/locales/ru.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_i18n",
+          "tests.test_live",
+          "tests.test_release_train",
+          "tests.test_client",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "json.dumps(release\\|str(release)\\|{release}",
+          "--include=*.py",
+          "src/forgel"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "task_path(",
+          "--include=*.py",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_\\|def _run\\|def _task\\|run_once",
+          "tests/test_daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-a"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "tests.test_live",
+          "tests.test_i18n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "LiveSession(",
+          "--include=*.py",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "......................................................................................error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpjap3w2tk/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpjap3w2tk/model-script.json does not exist\n.......[spec] task 1/1: writing\n[plan] client-1d02bec5: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n...............................................................................................................................................................................[agent] 20261207160449_inspect-and-finish: context handoff to session 2 (~17840/3072 tokens)\n[agent] 20261207160456_record-the-handoff: context handoff to session 2 (~7844/3072 tokens)\n[agent] 20261207160456_record-the-handoff: context handoff to session 3 (~18430/3072 tokens)\n........................................................................................................................................................................................................................................................................................../usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 405: 'Pull Request is not mergeable'>\n  _warnings.warn(self.warn_message, ResourceWarning)\n/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 405: 'bad secret-token value'>\n  _warnings.warn(self.warn_message, ResourceWarning)\n..................../usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 503: 'Unavailable'>\n  _warnings.warn(self.warn_message, ResourceWarning)\n.../usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 401: 'Unauthorized'>\n  _warnings.warn(self.warn_message, ResourceWarning)\n.........................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpe2yh4t2g/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpe2yh4t2g/no-such-folder'\n....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpaizynmn_/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpaizynmn_/private'\n.................................[spec] task 1/1: writing\n[plan] proposals-878252eb: 1 task(s) recorded and queued\n...........................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 1181 tests in 308.315s\n\nOK\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance]\n... [output truncated, 12475 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "Following progress is an explicit mode of the session stream (the live command's progress flag); a caller that does not follow keeps exactly its previous events and closing answer, as the specification's assumption allows.",
+      "Reported stages are the states the engine already records: a task's own recorded state history (running, review, done, failed, cancelled, blocked, ...) and a release's recorded status. The release record now keeps its state history the way a task record does, so no release stage is lost and no new state vocabulary is introduced.",
+      "A release ends in the engine's existing terminal release statuses (released, tagged, cancelled); a stopped release the train can still carry on is reported as a stage, and idleness follows once nothing runs.",
+      "Progress covers work recorded for the session's project whether it was started from this session or in the background, and is limited to that project.",
+      "Progress report text is written in English, the project's artifact language; the machine-readable fields (work, id, stage, activity, final, project) are what a client renders."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 104,
+      "estimated_input_tokens": 16173521,
+      "provider_input_tokens": 15966164,
+      "provider_output_tokens": 86852,
+      "cache_hit_tokens": 15806720,
+      "cache_miss_tokens": 159444,
+      "estimated_tokens": 231497,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "67e299e113f4865c97637427a61f4049f705d7b1",
+      "head": "6dbc72eae58b8474d8e135cab791548823dc4bde",
+      "commit": "6dbc72eae58b8474d8e135cab791548823dc4bde",
+      "commits": [
+        "6dbc72eae58b8474d8e135cab791548823dc4bde"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261207111152_stream-the-live-progress-of-the-running-.md"
+  }
 }
