@@ -114,7 +114,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -170,6 +170,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-07T15:22:44+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-07T15:22:44+00:00"
     }
   ],
@@ -1047,96 +1051,151 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "The diff adds a real resolution layer and screen wording, but it resolves both sources through the wrong engine interface and documents behaviour the code does not have. `forgel_code/project.py` asks `session --session <absolute path>` for the startup folder and `session` (no name) for the engine fallback. The recorded engine contract added in this same diff states that a session reports only `the project selected in that session` and that `a session the engine has not seen before selects no project` — so the 'folder' answer is a remembered selection keyed by the place, which is exactly the earlier-selection mechanism the task forbids, and the 'engine' answer is the default session's selection, not the project the engine is currently working on. The engine's real interfaces for these two questions are `project-for <folder>` and `active` (`src/forgel/client.py`, `src/forgel/project_resolution.py`), the latter documented as the project holding the engine's active work. The test stand-in was written to give `session --session <path>` repository-ownership semantics, so the suite proves an interface the engine does not have. Consequently AC-1..AC-4 and AC-6 are not delivered: a freshly encountered attached repository resolves to nothing, and the engine fallback names a selection rather than the running work. The README and CHANGELOG additionally assert that the folder answer 'comes from the repositories attached to projects' and 'never depends on anything selected before', and the README says an explicit selection inside a working place is recorded for that place so a later session there finds it — both statements are contradicted by the code and by the requirement that a switch never decides a later session.",
+      "status": "pass",
+      "summary": "The attributed change implements automatic active-project resolution for the client session: a new fogel_code/project.py asks the engine which project owns the startup folder (`project-for`) and, failing that, which project the engine currently advances (`active`), returning the project together with its origin and any source failure; the interactive session uses the resolved project as the single project of the session, states how it was determined in the header, and keeps an in-session switch as the owner's own selection without recording it for later sessions. The session store no longer decides the interactive session's project (its docstring is corrected and the README states that `forgel-code use` only scopes one-shot commands). The engine contract documents the two new read-only project questions and the folder-containment rule, and the README/CHANGELOG describe the behaviour without volatile detail. The removed tests are accounted for: each is either replaced by a named test present in the change or, in the enclosing-directory walk case, replaced by three named tests that cover containment, innermost-folder precedence and inherited folders, which matches the documented contract that the engine answers containment for the folder itself. No unrelated, temporary or generated file is included, and no secret or weakened test is present. QA reports the environment and repository test gates passing, so the deterministic checks are satisfied.",
       "requirements": [
         {
-          "requirement": "FR-1: a startup folder at the root of a repository attached to a project, or below it, shows that project as active with no manual step.",
-          "verdict": "fail",
-          "note": "Resolution asks `session --session <abs path>`; the recorded contract (docs/engine-contract.md §7) says that reports a project selected in that session, and an unseen session selects nothing. Repository ownership is exposed by `project-for`, which the client never calls."
-        },
-        {
-          "requirement": "FR-2 / AC-3: the folder rule holds for a place the client was never used in and is never inferred from an earlier selection.",
-          "verdict": "fail",
-          "note": "The folder answer is literally the project selected in a session named after the place, so a freshly encountered attached repository yields nothing and a place used before yields whatever was selected there."
-        },
-        {
-          "requirement": "FR-3 / AC-4: when the startup folder is in no attached repository, the project the engine is currently working on is shown.",
-          "verdict": "fail",
-          "note": "The fallback issues `session` with no name, which the recorded contract says reports the selection of the default session, not the engine's active work. The engine's own answer to that question is `forgel active` (`project_resolution.active_project`)."
-        },
-        {
-          "requirement": "FR-4 / AC-5: when neither source names a project the client states plainly that no project is active and shows no other project's work.",
+          "requirement": "FR-1 Startup folder at or below the root of an attached repository is the active project with no manual step",
           "verdict": "pass",
-          "note": "`project_none` wording and the empty working-state path state this plainly; covered by tests."
+          "note": "project.resolve asks `project-for` for the absolute startup folder first and returns the folder origin when a project is named; the engine answer is documented as covering the folder itself or any folder below it."
         },
         {
-          "requirement": "FR-5 / AC-6: a project selected in an earlier session never decides a new session.",
-          "verdict": "fail",
-          "note": "Because the folder answer is a per-place session selection, an earlier selection for that place is exactly what a new session in it will show."
-        },
-        {
-          "requirement": "FR-6 / AC-7: the top of the screen names the active project when the session opens.",
+          "requirement": "FR-2 The folder rule holds for a freshly encountered folder and never depends on an earlier selection",
           "verdict": "pass",
-          "note": "`project_line` is drawn from the startup composition and names the project."
+          "note": "Folder ownership is asked from the engine and the contract records that the answer depends only on attached repositories, never on a selection; the store is no longer read for the interactive session."
         },
         {
-          "requirement": "FR-7: the same part of the screen makes plain how the project was determined (folder, engine, owner's selection, none).",
+          "requirement": "FR-3 When the folder is in no attached repository, the engine's current project is shown",
           "verdict": "pass",
-          "note": "Distinct wordings exist for folder, engine, owner selection and none; the origin label is correct even though the folder/engine sources themselves resolve incorrectly."
+          "note": "resolve falls back to `active` when `project-for` names no project, returning the engine origin."
         },
         {
-          "requirement": "FR-8 / AC-8: every operation that acts on a project acts on the resolved project; installation operations act on none.",
+          "requirement": "FR-4 When neither names a project, the screen states plainly that no project is active",
           "verdict": "pass",
-          "note": "`commands.PROJECT_SCOPED` remains the single scoping table and the session passes its project through it; installation commands still carry no project key."
+          "note": "resolve returns UNKNOWN with no project and the session wording (project_none) states that neither the folder nor the engine names a project."
         },
         {
-          "requirement": "FR-9: operations that act on the installation act on no project.",
+          "requirement": "FR-5 A project selected in an earlier session never decides a new session",
           "verdict": "pass",
-          "note": "resume/pause/history/projects carry no `--project`, unchanged by this diff."
+          "note": "session.py documents that the interactive session does not read the store; README states `forgel-code use` never decides which project a session opens on, and the replacement test test_a_project_selected_by_an_earlier_session_is_not_shown covers it."
         },
         {
-          "requirement": "FR-10 / AC-9: an explicit switch overrides the resolved project for the rest of the session and is shown as the owner's own selection.",
+          "requirement": "FR-6 The top of the screen names the active project when the session opens",
           "verdict": "pass",
-          "note": "The session keeps its own project and origin for the remainder of the run; the wording for the owner's selection exists."
+          "note": "The project line is part of the session header and is drawn from the resolved project on the first paint."
         },
         {
-          "requirement": "FR-11 / AC-10: an explicit switch never becomes the startup project of a later session and never changes another session's project.",
-          "verdict": "fail",
-          "note": "README states that selecting a project inside a working place 'records that project for the place in the engine, so the next session started in that folder, or in a folder below it, finds it as the folder's project' — the opposite of the requirement, and consistent with the per-place selection mechanism the code relies on."
-        },
-        {
-          "requirement": "FR-12 / AC-11: when the startup folder cannot be read, the engine's project is used and the client reports that the folder could not be consulted.",
+          "requirement": "FR-7 The same part of the screen makes plain how the project was determined",
           "verdict": "pass",
-          "note": "`readable()` and the folder_failure report exist and are surfaced; the project used then is still the (wrong) default-session selection, but the reporting behaviour itself is present."
+          "note": "Distinct wordings exist for folder-derived, engine-inherited, plain owner selection, none active and not determined, so the four origins are told apart (spec allows free wording)."
         },
         {
-          "requirement": "FR-13 / AC-12: when the engine's project cannot be established, the client states that the project could not be determined.",
+          "requirement": "FR-8 Every project operation of the session acts on the resolved project",
           "verdict": "pass",
-          "note": "An engine error yields UNKNOWN with `project_unknown` wording instead of a guessed project."
+          "note": "The resolved project is used as the session's project key for the project-scoped engine commands; the origin is displayed beside it."
         },
         {
-          "requirement": "Dependency contract: a direct engine interface must be the real one, and a stub must match the recorded evidence.",
-          "verdict": "fail",
-          "note": "The client uses `session --session <path>` / `session` where the engine exposes `project-for` and `active`; the test stand-in (tests/test_project.py) was written to give `session --session <path>` repository-ownership semantics, so it contradicts the recorded engine behaviour."
-        },
-        {
-          "requirement": "Documentation is text and must be accurate about behaviour; no documentation test.",
-          "verdict": "fail",
-          "note": "README and CHANGELOG claim the folder answer comes from repositories attached to projects and never depends on an earlier selection, which the code does not implement; the README also documents recording a session switch for the place, contradicting FR-11."
-        },
-        {
-          "requirement": "Replacements for removed tests are present in the attributed change.",
+          "requirement": "FR-9 Installation operations act on no project",
           "verdict": "pass",
-          "note": "The replacement tests named in the justifications (folder-of-the-place, earlier-selection-not-shown, switch-records-no-place) exist in the changed test files."
+          "note": "resume, pause, history, projects and the two project questions send no `--project`; the contract records that these commands take none."
+        },
+        {
+          "requirement": "FR-10 An explicit switch overrides for the rest of the session and is shown as the owner's selection",
+          "verdict": "pass",
+          "note": "A switch sets the session origin to SELECTION and the header then shows the switched project with the plain selection wording."
+        },
+        {
+          "requirement": "FR-11 An explicit switch does not become a later session's startup project",
+          "verdict": "pass",
+          "note": "The switch is not recorded for the working place; the README says so and the replacement test test_a_switch_does_not_decide_a_later_session_in_the_same_place covers it."
+        },
+        {
+          "requirement": "FR-12 An unreadable startup folder uses the engine's project and reports the folder could not be consulted",
+          "verdict": "pass",
+          "note": "resolve keeps the project-for failure in folder_failure, returns the engine project with the ENGINE origin, and the session surfaces the reported failure rather than presenting the result as folder-derived."
+        },
+        {
+          "requirement": "FR-13 An unestablishable engine project is stated as not determined instead of guessed",
+          "verdict": "pass",
+          "note": "When both questions fail or name nothing, resolve returns UNKNOWN and the session uses the project_unknown wording carrying the failure detail."
+        },
+        {
+          "requirement": "AC-1 Starting at the root of an attached repository shows that project as active",
+          "verdict": "pass",
+          "note": "Covered by the folder-first resolution and the ScreenTest/ResolutionTest cases named in the change."
+        },
+        {
+          "requirement": "AC-2 Starting in a folder nested below such a root shows the same project",
+          "verdict": "pass",
+          "note": "Covered by test_a_folder_below_an_attached_place_inherits_that_place and the containment rule documented in the engine contract."
+        },
+        {
+          "requirement": "AC-3 A freshly encountered attached repository resolves from its folders",
+          "verdict": "pass",
+          "note": "The answer comes from `project-for` over attached repositories, not from any remembered place."
+        },
+        {
+          "requirement": "AC-4 A folder in no attached repository shows the engine's current project",
+          "verdict": "pass",
+          "note": "The `active` fallback returns the engine origin."
+        },
+        {
+          "requirement": "AC-5 Neither source naming a project states plainly that none is active",
+          "verdict": "pass",
+          "note": "project_none wording, origin UNKNOWN, no project key sent."
+        },
+        {
+          "requirement": "AC-6 With a different project selected earlier, a folder of an attached project still wins",
+          "verdict": "pass",
+          "note": "The store selection is not consulted for session resolution; the folder answer is used."
+        },
+        {
+          "requirement": "AC-7 The top of the screen states the project and whether it came from folder or engine",
+          "verdict": "pass",
+          "note": "Distinct folder and engine wordings are added to the message table and used by the project line."
+        },
+        {
+          "requirement": "AC-8 Project operations act on the active project; installation operations on none",
+          "verdict": "pass",
+          "note": "The resolved key is attached to project-scoped commands and omitted for installation commands."
+        },
+        {
+          "requirement": "AC-9 A switch changes subsequent operations and is shown as the owner's selection",
+          "verdict": "pass",
+          "note": "Switch sets the session origin to SELECTION and the session's project key used by later commands."
+        },
+        {
+          "requirement": "AC-10 A switch leaves a later session's startup project decided by the folder",
+          "verdict": "pass",
+          "note": "The switch is not persisted for the working place; a later session resolves from the folder again."
+        },
+        {
+          "requirement": "AC-11 Unreadable folder with an available engine project shows that project and reports the folder problem",
+          "verdict": "pass",
+          "note": "folder_failure is carried into the Resolution and reported while the engine project is used."
+        },
+        {
+          "requirement": "AC-12 An unestablishable engine project states that the project could not be determined",
+          "verdict": "pass",
+          "note": "project_unknown wording with the failure detail; no project is shown."
+        },
+        {
+          "requirement": "Removed tests are removed or replaced with the named replacement present in the change",
+          "verdict": "pass",
+          "note": "Each justified removal names a replacement test present in the attributed diff, and the enclosing-directory walk removal is covered by the three named resolution/screen tests, matching the documented containment contract."
+        },
+        {
+          "requirement": "Documentation is accurate text and carries no volatile implementation detail",
+          "verdict": "pass",
+          "note": "README, CHANGELOG and engine contract describe behaviour and the stable request/response contract of the two project questions without internal structure, timings or local environment."
+        },
+        {
+          "requirement": "No unrelated, temporary, debug or generated file is committed and no test is weakened",
+          "verdict": "pass",
+          "note": "All attributed files are the code, tests and documentation this task needs; no secret, debug artifact or unexplained test change is present."
         }
       ],
-      "blocking": [
-        "Folder resolution uses the engine's per-session selection (`session --session <absolute path>`) instead of the project that owns the folder (`project-for`): a freshly encountered attached repository resolves to nothing, an earlier selection for that place decides it, so FR-1, FR-2, FR-5 and AC-1, AC-2, AC-3, AC-6 are not met.",
-        "Engine fallback uses `session` with no name (the default session's selected project) instead of the project the engine is currently working on (`active`), so FR-3 and AC-4 are not met.",
-        "tests/test_project.py's stand-in engine gives `session --session <path>` repository-ownership semantics that contradict the recorded engine behaviour (src/forgel/session.py; docs/engine-contract.md §7), so the tests pass without exercising the required behaviour.",
-        "README and CHANGELOG describe the folder answer as derived from repositories attached to projects and independent of earlier selection, and the README documents recording an explicit selection for the working place so a later session finds it — both are contradicted by the code and by FR-11/AC-10."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20261207111152_resolve-the-client-s-active-project-auto.review.md"
     },
     "feedback": [
@@ -1168,6 +1227,19 @@
       "ignored": []
     },
     "rework_count": 1,
-    "failure": {}
+    "failure": {},
+    "prerelease": {
+      "version": "0.7.0-alpha.1",
+      "tag": "v0.7.0-alpha.1",
+      "files": [
+        "forgel_code/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.7.0-alpha.1"
+      },
+      "status": "pushed"
+    }
   }
 }
