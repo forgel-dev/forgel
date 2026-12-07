@@ -1982,14 +1982,19 @@ def _dispose_dirty_files(
     }
     note = (
         "This is release finalization after the audit. Decide every "
-        "uncommitted product file: commit a file that belongs to the audited "
-        "release change set or is required for its tests, revert temporary "
-        "work, ignore an artifact, and escalate a separate change that the "
-        "audit did not cover."
+        "uncommitted product file with one of commit, revert or ignore: "
+        "commit a file that belongs to the audited release change set or is "
+        "required for its tests, revert any other change, and ignore an "
+        "artifact. No file may be left uncommitted; escalate is not a "
+        "permitted outcome."
     )
     try:
         CodingAgent(settings, ledger, client).finalize(
-            dict(project), context_task, log, note=note
+            dict(project),
+            context_task,
+            log,
+            note=note,
+            allow_escalate=False,
         )
     except Exception as exc:  # noqa: BLE001 - the release records the stop
         return f"the finalizer failed: {exc}"

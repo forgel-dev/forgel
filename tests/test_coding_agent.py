@@ -208,6 +208,61 @@ class CodingAgentTest(unittest.TestCase):
             "",
         )
 
+    def test_the_release_finalizer_has_no_escalate_outcome(self) -> None:
+        task = create_task(
+            self.layout, "Finalize release", ["A"], ["B"], repo_id="main"
+        )
+        update_task(
+            self.layout,
+            task["id"],
+            status="failed",
+            result={"files_changed": ["README.md"]},
+        )
+        (self.repo / "README.md").write_text(
+            "unrelated\n", encoding="utf-8"
+        )
+        escalate = json.dumps(
+            {
+                "commit": [],
+                "revert": [],
+                "ignore": [],
+                "escalate": [
+                    {"path": "README.md", "reason": "separate change"}
+                ],
+            }
+        )
+        revert = json.dumps(
+            {
+                "commit": [],
+                "revert": ["README.md"],
+                "ignore": [],
+            }
+        )
+        agent = CodingAgent(
+            self.settings,
+            self.ledger,
+            ScriptedModelClient([escalate, revert]),
+        )
+        result = agent.finalize(
+            self.project,
+            task,
+            lambda _m: None,
+            allow_escalate=False,
+        )
+        self.assertEqual(result["reverted"], ["README.md"])
+        self.assertEqual(result["escalated"], [])
+        self.assertEqual(
+            subprocess.run(
+                [
+                    "git", "-C", str(self.repo), "status",
+                    "--porcelain", "--", "README.md",
+                ],
+                capture_output=True,
+                text=True,
+            ).stdout.strip(),
+            "",
+        )
+
     def test_the_forced_finalizer_escalates_an_unrelated_file(self) -> None:
         task = create_task(
             self.layout, "Finalize me", ["A"], ["B"], repo_id="main"

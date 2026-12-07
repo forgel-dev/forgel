@@ -1342,6 +1342,7 @@ class CodingAgent:
         task: Mapping[str, Any],
         log: Callable[[str], None] = print,
         note: str = "",
+        allow_escalate: bool = True,
     ) -> dict[str, Any]:
         """Decide and apply what happens to a task's uncommitted files.
 
@@ -1382,9 +1383,21 @@ class CodingAgent:
         ]
         candidates = sorted({*dirty_product, *reported})
         decision = self._completion_files(
-            stored, layout, repo, candidates, dirty_product, log, note
+            stored,
+            layout,
+            repo,
+            candidates,
+            dirty_product,
+            log,
+            note,
+            allow_escalate=allow_escalate,
         )
         if decision is None:
+            if not allow_escalate:
+                raise ValueError(
+                    "the completion finalizer did not decide every "
+                    "uncommitted file; the release stays unpublished"
+                )
             dirty_set = set(dirty_product)
             commit_files = sorted(
                 path for path in candidates if path in dirty_set
@@ -1462,6 +1475,7 @@ class CodingAgent:
         candidates: Sequence[str],
         log: Callable[[str], None],
         note: str = "",
+        allow_escalate: bool = True,
     ) -> dict[str, Any] | None:
         """Decide every uncommitted product file: commit, revert, ignore or escalate.
 
@@ -1517,9 +1531,8 @@ class CodingAgent:
         review_context = _review_prompt(
             layout, task, process_role="completion step"
         )
-        messages = [
-            ModelMessage(
-                "system",
+        if allow_escalate:
+            system = (
                 "You are the completion step, not the coding agent and not "
                 "the reviewer. You receive the task's full context and every "
                 "uncommitted product file. Decide this task's coherent change "
@@ -1534,8 +1547,27 @@ class CodingAgent:
                 '"ignore": ["path"], '
                 '"escalate": [{"path": "path", "reason": "why"}]}. '
                 "Every candidate appears exactly once; an ignored path must be "
-                "untracked; never omit a candidate.",
-            ),
+                "untracked; never omit a candidate."
+            )
+        else:
+            system = (
+                "You are the completion step, not the coding agent and not "
+                "the reviewer. You receive the release's full context and "
+                "every uncommitted product file. Decide the coherent change "
+                "set for this release: commit a file that belongs to the "
+                "audited release and is needed for its tests, revert any "
+                "other change, and ignore artifacts that must not be in the "
+                "repository. You cannot leave a file uncommitted and there "
+                "is no escalate outcome. The runtime applies your decision; "
+                "you do not edit code or rewrite requirements. Return exactly "
+                "one JSON object: "
+                '{"commit": ["path"], "revert": ["path"], '
+                '"ignore": ["path"]}. '
+                "Every candidate appears exactly once; an ignored path must be "
+                "untracked; never omit a candidate."
+            )
+        messages = [
+            ModelMessage("system", system),
             ModelMessage(
                 "user",
                 f"Task: {task.get('title') or task.get('id')}\n"
@@ -1590,13 +1622,15 @@ class CodingAgent:
             commit = _paths(data.get("commit"))
             revert = _paths(data.get("revert"))
             ignore = _paths(data.get("ignore"))
-            escalate = _escalations(data.get("escalate"))
-            if (
-                commit is None
-                or revert is None
-                or ignore is None
-                or escalate is None
-            ):
+            if allow_escalate:
+                escalate = _escalations(data.get("escalate"))
+                if escalate is None:
+                    return None
+            else:
+                if data.get("escalate"):
+                    return None
+                escalate = []
+            if commit is None or revert is None or ignore is None:
                 return None
             assigned = (
                 commit
