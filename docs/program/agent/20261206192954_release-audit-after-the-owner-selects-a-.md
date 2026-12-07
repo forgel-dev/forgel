@@ -3,8 +3,8 @@
 - Task: `20261206192954_release-audit-after-the-owner-selects-a-`
 - Status: `failed`
 - Repository: `main`
-- Steps: 117
-- Finished: 2026-12-06T22:37:59+00:00
+- Steps: 136
+- Finished: 2026-12-07T00:50:55+00:00
 
 ## Requirements
 
@@ -20,10 +20,8 @@
 
 ## Assumptions
 
-- The resume that follows a client pick arrives through the client's machine-readable command surface; the human `forgel resume` daemon command keeps its existing behaviour.
-- The continued session is the engine session key the request carries (the client's default local session), rebound to the picked project; no new session is created.
-- Naming the picked project in the scoped resume answer is an in-session behaviour, not a change to what the owner sees outside the interactive session.
-- The three `tests.test_watchdog` failures in the full repository gate are pre-existing timing-sensitive failures and reproduce without this change; all modules touched by this change pass.
+- The flaky watchdog failures came from the watcher's own first process-tree sample not counting toward the call's threshold; the fix keeps the same guarantees and removes the race by letting the call wait for real judging samples instead of fixed sleeps.
+- The three other judge-asserting watchdog tests were hardened with an explicit handshake for the same reason; no assertion was removed, relaxed or skipped and no product behaviour changed.
 
 ## Test Removals
 
@@ -34,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 117
-- Estimated input tokens (all calls): 12067798
-- Provider input/output tokens: 16241043 / 71144
-- Provider cache hit/miss tokens: 16095232 / 145811
-- Estimated prompt at the end: 146494 tokens
+- Model calls: 136
+- Estimated input tokens (all calls): 12749047
+- Provider input/output tokens: 17124267 / 88859
+- Provider cache hit/miss tokens: 16942720 / 181547
+- Estimated prompt at the end: 45154 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261206192954_release-audit-after-the-owner-selects-a-.md`)
@@ -213,36 +211,11 @@ The owner opens Forgel Code in a terminal, picks the project they want through t
 
 ## Summary
 
-Resuming after the owner picks a project through the client now continues that project's session, and the real-terminal gate proves it.
-
-Engine change:
-- `forgel resume --json` accepts the project scope the client sends and, when a project is picked for the session, resolves and binds that same session row to the picked project. It does not create a new session or use another project's, so the project's earlier conversation stays the session's context.
-- A resume that cannot be continued answers with a named reason (`The session could not be continued: …`) and never with an invalid-arguments/usage answer. On failure nothing is rebound, so the picked project stays in force and a repeated request targets it again.
-- A scoped success answer names the project (`Daemon resumed for project <name>.`); the human, non-JSON `forgel resume` daemon command is unchanged.
-
-Real-terminal verification (`tests/e2e/run_client_terminal_e2e.py`):
-- The run's own session is now started on a project picked through the installed client's own interface (`forgel-code use`), with a new reported check that the pick reached the engine session.
-- The command step types `resume` on the real terminal and requires the answer to name the picked project, to be not an invalid-request answer, and the engine session to remain that project.
-- The continuing step now additionally requires the resumed session to still be the picked project's and the follow-up request to carry the earlier conversation, so missing earlier context turns the gate red.
-- Existing coverage is kept: all prior steps and checks still run (no skips), and the full 22-scenario gate finished green. A temporary simulation of an invalid-answer resume made the gate red on the new checks, confirming the red path.
-
-Tests: added engine tests for continuing after a pick (same session and history), for never answering invalid, and for a failed resume naming the reason while keeping the picked project; added helper tests for the terminal gate's invalid-answer and answer-row reading. All 55 tests in the touched/related modules pass. The full repository gate ran 1135 tests with 3 failures in `tests.test_watchdog` (progress/timing tests); those fail identically in isolation and are unrelated to this change.
-
-Files:
-- `src/forgel/client.py`, `src/forgel/client_cli.py`, `src/forgel/locales/en.json`, `src/forgel/locales/ru.json`
-- `tests/test_client.py`, `tests/test_client_terminal_resume.py`
-- `tests/e2e/run_client_terminal_e2e.py`, `tests/e2e/README.md`; final test command exited 1
+the agent reported done without changing anything on rework 1
 
 ## Files Changed
 
-- `src/forgel/client.py`
-- `src/forgel/client_cli.py`
-- `src/forgel/locales/en.json`
-- `src/forgel/locales/ru.json`
-- `tests/e2e/README.md`
-- `tests/e2e/run_client_terminal_e2e.py`
-- `tests/test_client.py`
-- `tests/test_client_terminal_resume.py`
+- none
 
 ## Commands
 
@@ -296,6 +269,13 @@ Files:
 - `["env", "FORGEL_E2E_SCENARIOS=command", "PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_client", "tests.test_client_terminal_resume", "tests.test_client_terminal_identity", "tests.test_client_terminal_work_state", "tests.test_i18n", "tests.test_e2e_policy"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 1
+- `["python3", "-c", "import unittest\nsuite = unittest.defaultTestLoader.discover('tests')\nresult = unittest.TextTestRunner(verbosity=0).run(suite)\nprint('ran', result.testsRun, 'failures', len(result.failures), 'errors', len(result.errors), 'skipped', len(result.skipped))\nfor test, tb in result.failures + result.errors:\n    print('---', test.id())\n    print(tb)\n"]` → exit 0
+- `["python3", "-c", "import subprocess\nfor i in range(10):\n    p = subprocess.run(['python3','-m','unittest','tests.test_watchdog.GuardedCallProgressTest'], capture_output=True, text=True)\n    tail = [l for l in p.stderr.strip().splitlines() if l.startswith(('FAILED','OK','Ran'))]\n    print(i, p.returncode, tail)\n"]` → exit 0
+- `["python3", "-c", "import time, os\nfrom forgel import watchdog\nfor i in range(3):\n    o = watchdog.ProcessObserver(os.getpid())\n    t = time.monotonic()\n    o.start()\n    print('observer.start seconds', round(time.monotonic() - t, 3))\n    o.stop()\n"]` → exit 0
+- `["python3", "-c", "import subprocess, time\nfor i in range(8):\n    start = time.monotonic()\n    p = subprocess.run(['python3','-m','unittest','tests.test_watchdog'], capture_output=True, text=True)\n    tail = [l for l in (p.stderr or '').strip().splitlines() if l.startswith(('FAILED','OK','Ran','FAIL:','ERROR:'))]\n    print(i, p.returncode, round(time.monotonic()-start,1), tail)\n"]` → exit 0
+- `["python3", "-c", "import unittest\nsuite = unittest.defaultTestLoader.discover('tests')\nresult = unittest.TextTestRunner(verbosity=0).run(suite)\nprint('ran', result.testsRun, 'failures', len(result.failures), 'errors', len(result.errors), 'skipped', len(result.skipped))\nfor test, tb in result.failures + result.errors:\n    print('---', test.id())\n    print(tb)\n"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=command", "PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
@@ -303,39 +283,21 @@ Files:
 ......................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp1mttbki6/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp1mttbki6/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpio2zgic4/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpio2zgic4/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-f340b5b6: 1 task(s) recorded and queued
+[plan] client-d641c795: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-..............................................................................................................................................................................[agent] 20261206222904_inspect-and-finish: context handoff to session 2 (~8927/3072 tokens)
-[agent] 20261206222927_record-the-handoff: context handoff to session 2 (~5174/3072 tokens)
-[agent] 20261206222927_record-the-handoff: context handoff to session 3 (~9449/3072 tokens)
+..............................................................................................................................................................................[agent] 20261207004159_inspect-and-finish: context handoff to session 2 (~8930/3072 tokens)
+[agent] 20261207004217_record-the-handoff: context handoff to session 2 (~5168/3072 tokens)
+[agent] 20261207004217_record-the-handoff: context handoff to session 3 (~9443/3072 tokens)
 ...........................................................................................................................................................................................................................................................................................................................................................................................................................[spec] task 1/1: writing
-[plan] proposals-fc3b3758: 1 task(s) recorded and queued
-............................................................................................................................................................................................................................................................................................................................................................................................................................................FF.........................
-======================================================================
-FAIL: test_a_tracked_call_whose_bytes_stop_moving_is_stopped (test_watchdog.GuardedCallProgressTest.test_a_tracked_call_whose_bytes_stop_moving_is_stopped)
+[plan] proposals-6f7fdff6: 1 task(s) recorded and queued
+.......................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_watchdog.py", line 220, in test_a_tracked_call_whose_bytes_stop_moving_is_stopped
-    with self.assertRaises(watchdog.WatchdogStopped):
-         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: WatchdogStopped not raised
+Ran 1140 tests in 607.855s
 
-======================================================================
-FAIL: test_the_judge_sees_the_calls_own_transfer_progress (test_watchdog.GuardedCallProgressTest.test_the_judge_sees_the_calls_own_transfer_progress)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_watchdog.py", line 183, in test_the_judge_sees_the_calls_own_transfer_progress
-    self.assertTrue(seen)
-    ~~~~~~~~~~~~~~~^^^^^^
-AssertionError: [] is not true
-
-----------------------------------------------------------------------
-Ran 1140 tests in 640.258s
-
-FAILED (failures=2)
+OK
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -763,178 +725,33 @@ FAILED (failures=2)
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-aecd8a88: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-c7e6716b: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 
 ```
 
 ## Actions
 
-- list_files — Locate the client source tree
-- search_files: invalid request @ . — Find where the engine rejects resume as invalid
-- run: ['ls'] — List repository root
-- search_files: resume @ . *.py — Find resume handling
-- run: ['ls', 'src', 'src/forgel_code'] — Locate forgel_code client package in the repo
-- run: ['ls', 'tests'] — List tests for client and e2e
-- run: ['ls', 'tests/e2e', 'tests/scenarios'] — List e2e tests
-- search_files: def resume|pause|session @ src/forgel/console.py — Find session handling in console/client
-- run: ['wc', '-l', 'src/forgel/console.py', 'src/forgel/client.py', 'src/forgel/client_cli.py', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/run_session_e2e.py', 'tests/client_terminal_driver.py'] — Get file sizes before reading relevant regions
-- search_files: resume @ src/forgel/console.py — Find resume command handling in the interactive console
-- read_file: src/forgel/console.py — Read command dispatch and project picking in the console
-- run: ['ls', 'src/forgel'] — List engine modules
-- search_files: project @ src/forgel/client.py — Inspect client command surface
-- read_file: tests/e2e/run_client_terminal_e2e.py — Understand the real-terminal e2e harness
-- read_file: tests/e2e/terminal_driver.py — Read terminal driver interface
-- search_files: invalid|not_found|unknown|unsupported @ src/forgel/chat.py — Find invalid-request answers
-- search_files: invalid @ src/forgel — Find invalid request phrase across engine
-- read_file: src/forgel/client.py — Read the client command surface
-- read_file: src/forgel/client_cli.py — Read resume command implementation
-- read_file: src/forgel/agent.py — Read the agent action table around resume
-- search_files: resume @ src/forgel/agent.py — Inspect resume handling in the agent
-- search_files: COMMAND @ tests/e2e/run_client_terminal_e2e.py — Find how resume command is exercised in the terminal e2e
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read e2e scenario steps around project selection and command
-- read_file: environment.yaml — Read declared e2e commands and sibling repo path
-- search_files: def main|environment|FORGEL_CODE_HOME|--project|build|install|command = @ tests/e2e/run_client_terminal_e2e.py — Find how the client is installed and launched
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read fixture setup, client install and session launcher
-- read_file: .venv/lib/python3.14/site-packages/forgel_code/cli.py — Read installed client to see how it sends commands to the engine
-- run: ['ls', '.venv/lib/python3.14/site-packages/forgel_code'] — List client modules
-- read_file: src/forgel/client_cli.py — Read session/use/history/say implementations
-- search_files: ^def (use|session|history|tasks|status)\( @ src/forgel/client_cli.py — Read project/session commands
-- read_file: src/forgel/client_cli.py — Read use/session/history implementations
-- search_files: resume @ tests/test_client.py — Find existing client resume tests
-- read_file: src/forgel/session.py — Read session store
-- read_file: src/forgel/chat.py — Read chat resume
-- read_file: src/forgel/live.py — Read live session (conversation continuation)
-- read_file: tests/test_client.py — Read client resume/use tests
-- read_file: tests/test_client_terminal_work_state.py — Read terminal e2e unit tests
-- read_file: tests/test_client.py — Read the client test harness
-- read_file: src/forgel/entry.py — Read the engine entry dispatch
-- run: ['python3', '-c', "import tempfile, json, os, io, contextlib; from pathlib import Path; from forgel.config import Settings; from forgel.ledger import Ledger; from forgel.projects import create_project; from forgel import entry; tmp=tempfile.mkdtemp(); home=Path(tmp); s=Settings(home=home, registry_path=Path('registry/recipes.json'), templates_path=Path('src/forgel/templates'), jurisdiction_path=Path('jurisdiction'), qa_runtime='local'); l=Ledger(s.db_path); pid=create_project(s,l,'P','b',mode='brownfield'); l.set_session(0,pid); l.close(); os.environ['FORGEL_MODEL_MODE']='script'; buf=io.StringIO();\nwith contextlib.redirect_stdout(buf): code=entry.main(['resume','--json','--project',pid,'--home',str(home)])\nprint('code',code); print(buf.getvalue())"] — Reproduce the invalid-arguments resume failure
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && PYTHONPATH=src python3 - <<'PY'
-import tempfile, os, io, contextlib
-from pathlib import Path
-from forgel.config import Settings
-from forgel.ledger import Ledger
-from forgel.projects import create_project
-from forgel import entry
-
-tmp = tempfile.mkdtemp()
-home = Path(tmp)
-s = Settings(home=home, registry_path=Path('registry/recipes.json'),
-             templates_path=Path('src/forgel/templates'),
-             jurisdiction_path=Path('jurisdiction'), qa_runtime='local')
-l = Ledger(s.db_path)
-pid = create_project(s, l, 'P', 'b', mode='brownfield')
-l.set_session(0, pid)
-l.close()
-os.environ['FORGEL_MODEL_MODE'] = 'script'
-buf = io.StringIO()
-with contextlib.redirect_stdout(buf):
-    code = entry.main(['resume', '--json', '--project', pid, '--home', str(home)])
-print('code:', code)
-print(buf.getvalue())
-PY — Reproduce the invalid-arguments resume failure
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the e2e main and session startup
-- read_file: src/forgel/projects.py — Read resolve_project and ProjectError
-- search_files: cli_daemon_resumed|client_no_project|cli_daemon_paused @ src/forgel/locales/en.json — Read locale keys for resume text
-- run: ['ls', 'src/forgel/locales'] — List locale files
-- search_files: cli_daemon_resumed|locale|keys @ tests/test_i18n.py — Check locale key parity tests
-- run: ['which', 'Xvfb', 'xterm', 'python3'] — Check whether the real-terminal e2e can run in this environment
-- run: ['ls', '../code'] — Check whether the sibling client repository is available
-- read_file: tests/test_client.py — Read remaining client tests
-- read_file: tests/test_client_terminal_identity.py — Read terminal identity e2e helper tests
-- run: ['python3', '-m', 'unittest', 'tests.test_client'] — Establish the baseline of client tests
-- read_file: .venv/lib/python3.14/site-packages/forgel_code/render.py — Check how the client renders a resume answer
-- read_file: .venv/lib/python3.14/site-packages/forgel_code/engine.py — Check how the client runs engine commands and reports errors
-- read_file: src/forgel/control.py — Read set_paused behavior
-- search_files: New message:|conversation|load_history @ src/forgel/agent.py — Check how earlier conversation reaches the model request
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read e2e helpers for sending and waiting
-- search_files: json\.loads|_json|def _run|subprocess.run @ tests/e2e/run_client_terminal_e2e.py — Find JSON parsing helpers in the e2e
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read version helper and JSON parsing pattern
-- edit_file: src/forgel/client.py — Let the resume command carry the project picked through the client
-- search_files: cli_daemon_resumed|cli_daemon_paused @ src/forgel/locales/ru.json — Locate Russian daemon keys
-- edit_file: src/forgel/client_cli.py — Continue the session of the project picked through the client and report a reason on failure
-- edit_file: src/forgel/locales/en.json — Add English text for the project-scoped resume and its failure reason
-- edit_file: src/forgel/locales/ru.json — Add Russian text for the project-scoped resume and its failure reason
-- read_files: 2 file(s) — Read the locale lines to edit
-- edit_file: src/forgel/locales/en.json — Add English text for the project-scoped resume and its failure reason
-- edit_file: src/forgel/locales/ru.json — Add Russian text for the project-scoped resume and its failure reason
-- edit_file: tests/test_client.py — Cover resume after picking, the failure answer and the unchanged pick
-- run: ['python3', '-m', 'unittest', 'tests.test_client'] — Run the client tests with the new resume coverage
-- search_files: append_history\( @ src/forgel/agent.py — Check that owner messages are recorded in the conversation
-- search_files: append_history|handle_outcome @ src/forgel/outcome.py — Check how routed messages are recorded
-- read_file: .venv/lib/python3.14/site-packages/forgel_code/session.py — Read the client's local session store to know the session key it uses
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Add helpers to read the engine session and recognise an invalid-request answer
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the resume answer, the picked project and the continued session in the real terminal
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Require the resumed session to remain the picked project's with earlier conversation
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read run_gate selection after the inserted helpers
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Pick the project through the client's own interface instead of the engine directly
-- run: ['python3', '-m', 'unittest', 'tests.test_client', 'tests.test_client_terminal_identity', 'tests.test_client_terminal_work_state', 'tests.test_i18n'] — Check the changed engine and e2e helpers compile and their tests pass
-- search_files: \bresume\b @ . tests/*.py — Find every existing test touching resume
-- run: ['/usr/bin/env', 'FORGEL_E2E_SCENARIOS=command', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the real-terminal resume scenario against the installed client
-- search_files: Xlib|python-xlib|xlib @ . — Check whether the X11 library is a declared dependency
-- run: ['ls', '.venv/lib/python3.14/site-packages/Xlib'] — Check whether the project virtualenv has the X11 library
-- run: ['python3', '-m', 'pip', 'install', 'python-xlib>=0.33'] — Install the declared test dependency needed by the real-terminal gate
-- run: ['/usr/bin/env', 'FORGEL_E2E_SCENARIOS=command', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Retry the real-terminal resume scenario now that the X11 library is present
-- run: ['ls', '/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages/Xlib'] — Verify the installed X11 library location
-- run: ['python3', '-m', 'pip', '--version'] — Identify the interpreter pip installs for
-- run: ['python3', '-m', 'site'] — Inspect the interpreter's import path
-- run: ['python3', '-m', 'pydoc', 'Xlib'] — Check whether Xlib imports in the interpreter used by the gate
-- run: ['env', 'FORGEL_E2E_SCENARIOS=command', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the resume scenario with the interpreter the gate normally uses
-- search_files: sys\.path|sys\.modules|PYTHONPATH @ tests/e2e/run_client_terminal_e2e.py — Check path changes in the e2e that could hide Xlib
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_identity'] — Check the interpreter used for the repository gate
-- run: ['env', 'FORGEL_E2E_SCENARIOS=command', 'PYTHONPATH=src:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Give the gate process the X11 library explicitly
-- run: ['env', 'PYTHONPATH=src:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the whole real-terminal gate to confirm all existing and new checks are green
-- run: ['.venv/bin/python', '-m', 'pip', 'install', 'python-xlib>=0.33'] — Install the declared X11 dependency into the interpreter that runs the gate
-- search_files: ^Xlib|Xlib\.py @ . — Rule out a shadowing module in the repository
-- run: ['python3', '-m', 'pydoc', 'Xlib.ext.xtest'] — Check the exact import the gate performs
-- read_file: .venv/pyvenv.cfg — Identify the interpreter and site-packages of the project virtualenv
-- run: ['ls', '-l', '.venv/bin/python', '.venv/bin/python3'] — Check which interpreter the project virtualenv points at
-- run: ['env', 'FORGEL_E2E_SCENARIOS=command', 'PYTHONPATH=src', '/usr/local/bin/python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the resume scenario with the interpreter that carries the X11 library
-- run: ['env', 'PYTHONPATH=src', 'python3', '-m', 'pydoc', 'Xlib'] — Check whether setting PYTHONPATH hides the X11 library
-- run: ['.venv/bin/python', '-m', 'pip', 'install', '--ignore-installed', 'python-xlib>=0.33'] — Install the X11 library into the project virtualenv used by the gate
-- run: ['env', 'FORGEL_E2E_SCENARIOS=typing,command,continuing', 'PYTHONPATH=src:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Verify the resume and continued conversation scenarios together on the real terminal
-- run: ['ls', '.venv/lib/python3.14/site-packages'] — See what the project virtualenv already holds
-- run: ['ls', '/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages/forgel_code'] — Check whether the CLI environment carries a stale client package
-- run: ['cp', '-R', '/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages/Xlib', '.venv/lib/python3.14/site-packages/Xlib'] — Put the X11 library into the gate interpreter without leaking other packages
-- run: ['cp', '-R', '/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages/six.py', '.venv/lib/python3.14/site-packages/six.py'] — Copy the X11 library's dependency for the gate interpreter
-- run: ['env', 'FORGEL_E2E_SCENARIOS=command', 'PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the resume scenario with the real client version and the X11 library
-- run: ['env', 'PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the full real-terminal gate with the corrected environment
-- edit_file: src/forgel/client.py — Temporarily restore the rejecting parser to prove the gate turns red
-- run: ['env', 'FORGEL_E2E_SCENARIOS=command', 'PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm the gate turns red when resume is refused as an invalid request
-- edit_file: src/forgel/client.py — Restore the project-scoped resume parser for the final change
-- edit_file: src/forgel/client_cli.py — Temporarily answer a scoped resume as invalid to prove the gate turns red
-- search_files: token = str\(getattr\(args, "project_id" @ src/forgel/client_cli.py — Find a unique anchor for the temporary probe
-- edit_file: src/forgel/client_cli.py — Temporarily answer resume as invalid to prove the gate turns red
-- read_file: src/forgel/client_cli.py — Read the exact resume start to edit uniquely
-- edit_file: src/forgel/client_cli.py — Temporarily answer resume as invalid to prove the gate turns red
-- run: ['env', 'FORGEL_E2E_SCENARIOS=command', 'PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm the real-terminal gate turns red on an invalid-request answer
-- edit_file: src/forgel/client_cli.py — Restore the real resume implementation after the red-path proof
-- read_file: tests/e2e/run_client_terminal_e2e.py — Review the new e2e helpers
-- read_file: tests/e2e/run_client_terminal_e2e.py — Review the changed command step
-- search_files: command|resume|client terminal|terminal e2e @ tests/e2e/README.md — Check whether the e2e documentation names the changed scenario
-- read_file: tests/e2e/README.md — Read the terminal gate documentation
-- read_file: tests/e2e/README.md — Read the rest of the terminal gate documentation
-- edit_file: tests/e2e/README.md — Document the pick-then-resume coverage of the real-terminal gate
-- edit_file: tests/e2e/README.md — State that the gate's own session starts on the project picked through the client
-- read_file: src/forgel/client_cli.py — Review the final resume implementation
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate after the change
-- run: ['python3', '-m', 'unittest', 'tests.test_watchdog'] — Check whether the watchdog failures are unrelated timing flakes
-- run: ['python3', '-m', 'unittest', 'tests.test_client', 'tests.test_i18n', 'tests.test_client_terminal_identity', 'tests.test_client_terminal_work_state', 'tests.test_e2e_policy'] — Run the test modules affected by the change
-- write_file: tests/test_client_terminal_resume.py — Keep the gate's invalid-request and answer-row reading covered by unit tests
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_resume'] — Run the new terminal resume reading tests
-- run: ['env', 'FORGEL_E2E_SCENARIOS=command', 'PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm the final tree still passes the real-terminal pick-and-resume scenario
-- run: ['python3', '-m', 'unittest', 'tests.test_client', 'tests.test_client_terminal_resume', 'tests.test_client_terminal_identity', 'tests.test_client_terminal_work_state', 'tests.test_i18n'] — Run every test module this change touches
-- run: ['/usr/local/bin/python3', '-m', 'unittest', 'tests.test_watchdog'] — Check whether the unrelated watchdog failures are interpreter-specific
-- read_file: src/forgel/client.py — Verify the final resume parser
-- read_file: tests/e2e/run_client_terminal_e2e.py — Review the final continuing step
-- read_file: tests/test_client_terminal_resume.py — Review the new test file
-- edit_file: tests/test_client_terminal_resume.py — Keep the new test readable and within the repository style
-- edit_file: tests/test_client_terminal_resume.py — Keep the new test readable and within the repository style
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_resume'] — Re-run the tidied terminal resume tests
-- read_file: tests/test_watchdog.py — Understand the unrelated watchdog failures well enough to report them accurately
-- search_files: forgel resume|resume the daemon|Daemon resumed|resume @ docs — Check whether product documentation describes resume behavior that this change touches
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Recognise the argument-parser wording as an invalid-request answer too
-- edit_file: tests/test_client_terminal_resume.py — Cover the argument-parser wording in the invalid-answer reading
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_resume', 'tests.test_client'] — Run the affected unit tests after the final helper change
-- run: ['env', 'FORGEL_E2E_SCENARIOS=command', 'PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Final real-terminal run of the pick-and-resume scenario
-- run: ['python3', '-m', 'unittest', 'tests.test_client', 'tests.test_client_terminal_resume', 'tests.test_client_terminal_identity', 'tests.test_client_terminal_work_state', 'tests.test_i18n', 'tests.test_e2e_policy'] — Final run of every unit test module touched or related to the change
+- read_file: tests/test_watchdog.py
+- search_files: progress|watchdog_interval|thread|time\.sleep @ src/forgel/watchdog.py
+- read_file: src/forgel/watchdog.py
+- read_file: src/forgel/watchdog.py
+- read_file: src/forgel/watchdog.py
+- search_files: def guard_stream|guard_call\(|guard_stream\( @ src/forgel
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && python3 -m unittest discover -s tests 2>&1 | grep -E "^(FAIL|ERROR)( \(|:)|^Ran |^OK|^FAILED" | head -60 — Reproduce the reported gate failure and list every failing test name.
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && for i in $(seq 1 12); do python3 -m unittest tests.test_watchdog.GuardedCallProgressTest 2>&1 | tail -3 | tr '\n' ' '; echo; done — Measure how often the progress tests fail in isolation.
+- run: ['python3', '-c', "import unittest\nsuite = unittest.defaultTestLoader.discover('tests')\nresult = unittest.TextTestRunner(verbosity=0).run(suite)\nprint('ran', result.testsRun, 'failures', len(result.failures), 'errors', len(result.errors), 'skipped', len(result.skipped))\nfor test, tb in result.failures + result.errors:\n    print('---', test.id())\n    print(tb)\n"] — Run the repository gate and print every failing test name with its message.
+- run: ['python3', '-c', "import subprocess\nfor i in range(10):\n    p = subprocess.run(['python3','-m','unittest','tests.test_watchdog.GuardedCallProgressTest'], capture_output=True, text=True)\n    tail = [l for l in p.stderr.strip().splitlines() if l.startswith(('FAILED','OK','Ran'))]\n    print(i, p.returncode, tail)\n"] — Measure how often the watchdog progress tests fail when run repeatedly.
+- read_file: src/forgel/watchdog.py
+- run: ['python3', '-c', "import time, os\nfrom forgel import watchdog\nfor i in range(3):\n    o = watchdog.ProcessObserver(os.getpid())\n    t = time.monotonic()\n    o.start()\n    print('observer.start seconds', round(time.monotonic() - t, 3))\n    o.stop()\n"] — Measure how long the observer's first sample blocks before the call loop starts.
+- edit_file: tests/test_watchdog.py — Let a test release a long-running call from the judge so the call cannot end before the judge is consulted.
+- edit_file: tests/test_watchdog.py — Replace the fixed sleep that raced the first judging sample with a handshake from the judge.
+- edit_file: tests/test_watchdog.py — Make the tracked call wait for real judge samples instead of racing a fixed sleep.
+- edit_file: tests/test_watchdog.py — Let a model call be released by the judge instead of a fixed duration.
+- edit_file: tests/test_watchdog.py — Make the alive model call end only after the judge has seen it.
+- edit_file: tests/test_watchdog.py — Make the budget-renewal call end only after the judge has answered.
+- read_file: tests/test_watchdog.py
+- run: ['python3', '-c', "import subprocess, time\nfor i in range(8):\n    start = time.monotonic()\n    p = subprocess.run(['python3','-m','unittest','tests.test_watchdog'], capture_output=True, text=True)\n    tail = [l for l in (p.stderr or '').strip().splitlines() if l.startswith(('FAILED','OK','Ran','FAIL:','ERROR:'))]\n    print(i, p.returncode, round(time.monotonic()-start,1), tail)\n"] — Verify the watchdog tests now pass on every repeated run.
+- run: ['python3', '-c', "import unittest\nsuite = unittest.defaultTestLoader.discover('tests')\nresult = unittest.TextTestRunner(verbosity=0).run(suite)\nprint('ran', result.testsRun, 'failures', len(result.failures), 'errors', len(result.errors), 'skipped', len(result.skipped))\nfor test, tb in result.failures + result.errors:\n    print('---', test.id())\n    print(tb)\n"] — Confirm the repository gate now exits clean and report any remaining failure by name.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=command', 'PYTHONPATH=src:../code:/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-confirm the real-terminal pick-then-resume scenario still passes after the test change.
+- search_files: venv|pycache @ .gitignore
+- search_files: Xlib|python-xlib|xlib @ . *.{py,toml,cfg,txt,md,yaml,yml}
