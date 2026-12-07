@@ -246,7 +246,7 @@
     ]
   },
   "control_push": {},
-  "finalized_at": "2026-12-07T05:10:07+00:00",
+  "finalized_at": "2026-12-07T05:11:07+00:00",
   "detail": "",
   "superseded_tasks": [
     "20261205175634_kompakte-arbeitszustands-sektion-statt-a",
@@ -255,7 +255,7 @@
     "20261205175634_jedem-bildschirmbereich-eine-eigene-farb",
     "20261205175634_identit-tsblock-und-bereichsfarben-im-ec"
   ],
-  "next_at": "2026-12-07T05:11:07+00:00",
+  "next_at": "2026-12-07T05:12:07+00:00",
   "error_retries": 0,
   "versions_finalized": true
 }
