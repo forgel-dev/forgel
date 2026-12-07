@@ -6,7 +6,7 @@
 - Release train: `20261205174207213401_rework-the-forgel-code-terminal-client-s-screen-`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.4.0
 
 ## Tasks
 
