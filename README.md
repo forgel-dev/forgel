@@ -209,6 +209,11 @@ state between calls. The session key defaults to `local` (the console's chat id
 set it, `forgel session` reads it back, `forgel projects` marks the selected one,
 and `forgel history` returns the recent conversation of the session as JSON,
 including the reported actions and the change decisions, in order.
+`forgel active` reports the project the engine is working on and
+`forgel project-for <folder>` reports the project that owns a folder; each names
+one project, or says plainly that it names none, and neither changes any work or
+any session's choice. `forgel session --release` releases the project chosen for
+a session, which then reports plainly that it has none.
 The full contract is in
 [docs/program/commands.md](docs/program/commands.md).
 

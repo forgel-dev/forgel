@@ -27,6 +27,8 @@ CLIENT_COMMANDS = {
     "history",
     "tasks",
     "live",
+    "active",
+    "project-for",
 }
 # Existing commands that gain a ``--json`` form.
 JSON_COMMANDS = {"status", "task", "plan", "pause", "resume", "daemon"}
@@ -61,7 +63,21 @@ def build_parser() -> argparse.ArgumentParser:
     use.set_defaults(func=client_cli.use)
 
     session = common("session", "Read or set the session project")
+    session.add_argument("--release", action="store_true")
     session.set_defaults(func=client_cli.session)
+
+    active = common(
+        "active",
+        "Show the project holding the engine's active work",
+        project=False,
+    )
+    active.set_defaults(func=client_cli.active)
+
+    project_for = common(
+        "project-for", "Show the project that owns a folder", project=False
+    )
+    project_for.add_argument("folder")
+    project_for.set_defaults(func=client_cli.project_for)
 
     history = common(
         "history", "Recent conversation of a session", project=False

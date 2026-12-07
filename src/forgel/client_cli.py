@@ -24,6 +24,7 @@ import threading
 from typing import Any
 
 from . import language
+from . import project_resolution
 from . import session as session_store
 from . import tasks as task_store
 from .agent import ProjectAgent
@@ -537,10 +538,19 @@ def use(settings: Settings, ledger: Ledger, args: Any) -> int:
 
 
 def session(settings: Settings, ledger: Ledger, args: Any) -> int:
-    """Read the session, or set its active project when one is given."""
+    """Read the session, or set its active project when one is given.
+
+    ``--release`` releases the project chosen for the session: the session then
+    reports plainly that it has none, and its choice stays released until a
+    later command records one.
+    """
 
     token = str(getattr(args, "project_id", "") or "").strip()
-    if token:
+    if getattr(args, "release", False):
+        key = session_store.clear_session_project(
+            ledger, getattr(args, "session", None)
+        )
+    elif token:
         try:
             project = resolve_project(ledger, token)
         except ProjectError as exc:
@@ -569,6 +579,50 @@ def session(settings: Settings, ledger: Ledger, args: Any) -> int:
             args, "client_session_none", session=key
         )
     emit(args, envelope(True, "session", text, session=key, project=record))
+    return 0
+
+
+def active(settings: Settings, ledger: Ledger, args: Any) -> int:
+    """Report the project holding the engine's active work, or none."""
+
+    project = project_resolution.active_project(ledger)
+    record = project_ref(project) if project is not None else None
+    if record is None:
+        text = _say(args, "client_active_none")
+    else:
+        text = _say(
+            args,
+            "client_active_project",
+            name=record["name"],
+            project=record["id"],
+        )
+    emit(args, envelope(True, "active", text, project=record))
+    return 0
+
+
+def project_for(settings: Settings, ledger: Ledger, args: Any) -> int:
+    """Report the project that owns the asked folder, or none."""
+
+    folder = str(getattr(args, "folder", "") or "")
+    try:
+        project = project_resolution.project_for_folder(ledger, folder)
+    except project_resolution.FolderError as exc:
+        return fail(args, "project_for", str(exc))
+    record = project_ref(project) if project is not None else None
+    if record is None:
+        text = _say(args, "client_project_for_none", folder=folder)
+    else:
+        text = _say(
+            args,
+            "client_project_for",
+            folder=folder,
+            name=record["name"],
+            project=record["id"],
+        )
+    emit(
+        args,
+        envelope(True, "project_for", text, folder=folder, project=record),
+    )
     return 0
 
 
