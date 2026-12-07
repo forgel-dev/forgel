@@ -6,7 +6,7 @@
   "release_class": "minor",
   "plan_id": "20261205185120_rework-the-forgel-code-terminal-client-s",
   "created_at": "2026-12-05T19:08:06+00:00",
-  "status": "partial",
+  "status": "finalizing",
   "tasks": [
     "20261206133321_release-audit-after-the-owner-selects-a-",
     "20261206133321_release-audit-the-engine-s-task-store-wa",

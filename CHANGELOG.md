@@ -202,6 +202,18 @@ the release.
   times out or answers nothing readable — ends that request with its cause and
   the next step while the session stays open and answers the next message.
 
+## [0.4.0] - 2026-12-07
+
+### Added
+
+- Identitätsblock und Bereichsfarben im echten Terminal prüfen — Die Ende-zu-Ende-Prüfung des Clients im echten Terminal muss den neuen Startbildschirm am installierten Client in einer echten Terminal-Sitzung ausüben: dass die Sitzung mit dem ASCII-Logo zusammen mit der Engine-Version und der Forgel-Code-Version öffnet und dass aktuelles Projekt, Aufgabenliste, aktuelle Arbeit und Eingabefenster in unterscheidbaren Farben mit einem sichtbaren Rahmen um das Eingabefenster gezeichnet werden. Derselbe Lauf muss weiterhin rot werden bei wiederholter Statusausgabe, verschwindender Auswahl und verzögerter Tasteneingabe, und kein Schritt darf übersprungen oder durch simulierte Eingaben ersetzt werden.
+- Kompakte Arbeitszustands-Sektion im echten Terminal prüfen — Die Ende-zu-Ende-Prüfung des Clients im echten Terminal muss die neue Arbeitszustands-Sektion am installierten Client in einer echten Terminal-Sitzung ausüben: dass sie höchstens zwei Zeilen belegt, die laufende Aufgabe nennt, die zuletzt abgeschlossene Aufgabe mit ihrer Anzahl und die nächste wartende Aufgabe mit ihrer Anzahl für das gewählte Projekt zeigt, dass der Start des Clients nicht mehr die Historie abgeschlossener Aufgaben ausgibt und dass der Fall ohne gewähltes Projekt klar sagt, dass nichts gewählt ist. Der Lauf muss weiterhin rot werden bei wiederholter Statuszeile, verschwindender Auswahl und verzögerter Tasteneingabe und darf weder durch simulierte Eingaben noch durch eine aufgezeichnete Mitschrift erfüllt werden.
+- Assert the compact work state in the real-terminal end-to-end run — The client's real-terminal end-to-end run must exercise a real interactive terminal session of the installed client over the engine and assert the new working-state section: at most two rows scoped to the selected project, showing the in-progress task, the last completed task with its completed count and the next queued task with its queued count, and the plain no-project statement when no project is selected. The run fails when the client prints the completed-task history again, and it keeps failing on repeated status output, a vanishing selection and a delayed keystroke.
+- Assert the startup identity block and region colours in the real-terminal end-to-end run — The same real-terminal end-to-end run must assert that opening the client shows an ASCII logo with the engine version and the Forgel Code version, and that the current project, the task list, the current work and the bordered input window are visually distinct. The run fails when the logo, either version, the region colours or the input border is missing, and it still fails on repeated status output, a vanishing selection and a delayed keystroke.
+- Release audit: The engine's task-store, watchdog, release-train, task-review, controller and mo — The engine's task-store, watchdog, release-train, task-review, controller and model behaviour ships changed without an attributed, reviewed task; the reviewed `main` work of this release is limited to the e2e test additions of tasks 5 and 6.
+- Release audit: After the owner selects a project through the client's own interface, asking to — After the owner selects a project through the client's own interface, asking to resume must continue the session for that project and never be reported as an invalid-request rejection, and the client's real-terminal end-to-end verification against the real engine must prove this and turn red when resume is rejected or the session cannot be resumed.
+
+
 ## [0.3.0] - 2026-12-05
 
 ### Added
