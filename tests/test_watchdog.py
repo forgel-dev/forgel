@@ -31,15 +31,18 @@ def _env(**values: str) -> dict[str, str]:
 class FakeJudge:
     """A judge the test drives, recording what it was given."""
 
-    def __init__(self, verdicts, delay: float = 0.0) -> None:
+    def __init__(self, verdicts, delay: float = 0.0, on_call=None) -> None:
         self.verdicts = deque(verdicts)
         self.delay = delay
+        self.on_call = on_call
         self.calls: list[tuple[CallContext, dict]] = []
 
     def __call__(self, context, evidence):
         if self.delay:
             time.sleep(self.delay)
         self.calls.append((context, dict(evidence)))
+        if self.on_call is not None:
+            self.on_call()
         if not self.verdicts:
             return None
         return self.verdicts.popleft()
@@ -107,15 +110,26 @@ class WatchedCommandTest(unittest.TestCase):
         self.assertIn(int(evidence["pid"]), evidence["pids"])
 
     def test_a_command_judged_alive_keeps_running_until_it_ends(self) -> None:
+        judged = self.cwd / "judged"
         judge = FakeJudge(
             [
                 Verdict(hung=False, reason="still running"),
                 Verdict(hung=False, reason="still running"),
                 Verdict(hung=False, reason="still running"),
-            ]
+            ],
+            on_call=lambda: judged.touch(exist_ok=True),
         )
+        # The command ends only once the judge has seen it, so the test can
+        # never lose the race against the first judging sample.
         code, output = self.run_watched(
-            _python("import time; time.sleep(0.7); print('done')"),
+            _python(
+                "import pathlib, time\n"
+                f"judged = pathlib.Path({str(judged)!r})\n"
+                "deadline = time.monotonic() + 60\n"
+                "while not judged.exists() and time.monotonic() < deadline:\n"
+                "    time.sleep(0.02)\n"
+                "print('done')\n"
+            ),
             judge=judge,
         )
         self.assertEqual(code, 0)
@@ -154,13 +168,21 @@ class GuardedCallProgressTest(unittest.TestCase):
             seen.append(evidence)
             return None
 
+        def wait_for_samples(count: int) -> None:
+            # The call stays alive until the watcher has sampled it, so a slow
+            # first sample cannot make the call end before it is judged.
+            deadline = time.monotonic() + 60
+            while len(seen) < count and time.monotonic() < deadline:
+                time.sleep(0.01)
+
         def call():  # type: ignore[no-untyped-def]
             progress = watchdog.current_progress()
             self.assertIsNotNone(progress)
             progress.track()
             progress.mark_written(12)
-            time.sleep(0.25)
+            wait_for_samples(1)
             progress.mark_read(7)
+            wait_for_samples(2)
             return "answer"
 
         with mock.patch.dict(
@@ -189,6 +211,7 @@ class GuardedCallProgressTest(unittest.TestCase):
         self.assertTrue(tracked)
         self.assertEqual(tracked[0]["bytes_written"], 12)
         self.assertIn("idle_seconds", tracked[0])
+        self.assertIn(7, [item["bytes_read"] for item in tracked])
 
     def test_a_tracked_call_whose_bytes_stop_moving_is_stopped(self) -> None:
         seen: list[dict] = []
@@ -207,7 +230,11 @@ class GuardedCallProgressTest(unittest.TestCase):
             self.assertIsNotNone(progress)
             progress.track()
             progress.mark_written(10)
-            time.sleep(0.3)
+            # The counters stay frozen while the call waits for the judge to
+            # take two samples of them.
+            deadline = time.monotonic() + 60
+            while len(seen) < 2 and time.monotonic() < deadline:
+                time.sleep(0.01)
             return "too late"
 
         with mock.patch.dict(
@@ -335,14 +362,20 @@ class ProcessTreeTest(unittest.TestCase):
 class SlowClient:
     supports_tools = False
 
-    def __init__(self, seconds: float, answer: str = "answer") -> None:
+    def __init__(
+        self, seconds: float, answer: str = "answer", until=None
+    ) -> None:
         self.seconds = seconds
         self.answer = answer
+        self.until = until
         self.calls = 0
 
     def complete(self, messages, model=None):
         self.calls += 1
-        time.sleep(self.seconds)
+        if self.until is not None:
+            self.until.wait(60)
+        else:
+            time.sleep(self.seconds)
         return self.answer
 
 
@@ -364,8 +397,14 @@ class WatchedModelClientTest(unittest.TestCase):
         self.assertIn("messages=", judge.calls[0][0].detail)
 
     def test_a_call_judged_alive_is_judged_again_and_returns(self) -> None:
-        judge = FakeJudge([Verdict(hung=False, reason="working")] * 5)
-        client = WatchedModelClient(SlowClient(0.7), diagnoser=judge)
+        judged = threading.Event()
+        judge = FakeJudge(
+            [Verdict(hung=False, reason="working")] * 5,
+            on_call=judged.set,
+        )
+        client = WatchedModelClient(
+            SlowClient(0.0, until=judged), diagnoser=judge
+        )
         with mock.patch.dict(
             os.environ,
             {
@@ -387,15 +426,19 @@ class WatchedModelClientTest(unittest.TestCase):
 
     def test_a_verdict_renews_the_model_call_budget(self) -> None:
         class BudgetClient(SlowClient):
-            def __init__(self, seconds: float) -> None:
-                super().__init__(seconds)
+            def __init__(self, seconds: float, until=None) -> None:
+                super().__init__(seconds, until=until)
                 self.renewed = 0
 
             def renew_deadline(self) -> None:
                 self.renewed += 1
 
-        inner = BudgetClient(0.7)
-        judge = FakeJudge([Verdict(hung=False, reason="working")] * 5)
+        judged = threading.Event()
+        inner = BudgetClient(0.0, until=judged)
+        judge = FakeJudge(
+            [Verdict(hung=False, reason="working")] * 5,
+            on_call=judged.set,
+        )
         client = WatchedModelClient(inner, diagnoser=judge)
         with mock.patch.dict(
             os.environ,
