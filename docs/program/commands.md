@@ -21,7 +21,12 @@ Flat top level:
 | `kind` | `answer`, `action`, `plan`, `status`, `tasks`, `task`, `projects`, `session`, `use`, `history`, `control`, `daemon`, `version`, `active`, `project_for` |
 | `text` | the reply text a human would see |
 | `error` | empty on success, a description otherwise |
-| payload | one of `actions` (with `request` for a plan), `task` (+ `task_id`), `tasks`, `plan`, `project`, `projects`, `history`, `paused`, `cycles`, `version`, `folder` |
+| payload | one of `actions` (with `request` for a plan), `task` (+ `task_id`), `tasks`, `plan`, `project`, `projects`, `history`, `paused`, `cycles`, `version`, `folder`, `release` |
+
+A `status` answer also carries `release`: the release the engine is working on
+for that project, with its identity, its title and the stage its own record
+holds, or `null` when no release is running. A finished release is never
+reported as the current one.
 
 A failed call exits non-zero and still writes one JSON object with
 `"ok": false` and the reason in `error`; the same reason goes to stderr. The
