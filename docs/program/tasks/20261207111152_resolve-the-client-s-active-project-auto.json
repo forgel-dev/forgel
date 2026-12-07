@@ -74,15 +74,498 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-07T11:11:52+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-07T11:44:49+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-07T12:34:44+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-07T11:44:49+00:00",
+  "finished_at": "2026-12-07T12:34:44+00:00",
+  "result": {
+    "summary": "The interactive session now resolves its active project automatically when it opens, once, before the first screen is drawn. `forgel_code/project.py` asks the engine, in a fixed order, for: a project the owner selected explicitly (wins over everything), the project of the working place — the startup folder and every enclosing folder, closest first, by canonical path — and then the project the engine is currently working on. The session shows a folder project as \"(from the startup folder)\" and an engine project as \"(inherited from the engine)\", states \"project: none (neither the startup folder nor the engine names a project)\" when neither source names one, and states plainly that the project could not be determined when a source cannot be asked. The resolved project scopes the header, the working-state section and every engine read (`tasks`/`status`/`say` carry `--project`), so no other project's work appears. A `switch to <key>` during the session replaces the resolved project for the rest of the session (resolution never runs again) and also records the project for the working place in the engine, so the next session started there — or in a folder below it — finds it as the folder's project. The engine interface this uses was derived from the engine's own published answers and is recorded in `docs/engine-contract.md`; the delivered behaviour is described in the README and the changelog. Tests: `tests/test_project.py` (23 tests) covers the resolution order, precedence, the nested/enclosing place, the no-project and undetermined cases, the screen wording, project-scoped reads and the explicit switch; the repository gate `python3 -m unittest discover -s tests` passes (755 tests). I also smoke-ran the real client against the installed `forgel` engine: no project on this machine produced the plain no-project statement, an engine project read as inherited, and after a switch in a folder the next session read the project from the startup folder.",
+    "files_changed": [
+      "CHANGELOG.md",
+      "README.md",
+      "docs/engine-contract.md",
+      "forgel_code/interactive.py",
+      "forgel_code/project.py",
+      "forgel_code/session.py",
+      "tests/test_project.py",
+      "tests/test_regions.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "which",
+          "forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel_code",
+          "status",
+          "--json"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel_code",
+          "projects",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel_code",
+          "session",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,subprocess;print(os.getcwd());print(subprocess.run(['forgel','session','--json'],capture_output=True,text=True,cwd='/tmp').stdout)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess;print(subprocess.run(['forgel','--help','--json'],capture_output=True,text=True).stdout)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess;print(subprocess.run(['forgel','--version'],capture_output=True,text=True))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess;print(subprocess.run(['forgel','session','--help'],capture_output=True,text=True).stdout)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess;print(subprocess.run(['forgel','list','--json'],capture_output=True,text=True))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess;print(subprocess.run(['forgel','status','--help'],capture_output=True,text=True).stdout);print(subprocess.run(['forgel','repo','--help'],capture_output=True,text=True).stdout)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess;print(subprocess.run(['forgel','repo','list','nonexistent','--json'],capture_output=True,text=True))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess;print(subprocess.run(['forgel','adopt','--help'],capture_output=True,text=True).stdout);print(subprocess.run(['forgel','session','--json','elsewhere'],capture_output=True,text=True))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess;print(subprocess.run(['forgel','init','--help'],capture_output=True,text=True).stdout);print(subprocess.run(['forgel','repo','add','--help'],capture_output=True,text=True).stdout)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess;print(subprocess.run(['forgel','session','--json','--home','/tmp/fg-home-probe'],capture_output=True,text=True))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,os\nh='/tmp/fg-probe/home'\nos.makedirs('/tmp/fg-probe/repo1',exist_ok=True)\nprint(subprocess.run(['forgel','init','probe','--brief','a throwaway probe project','--home',h],capture_output=True,text=True))\nprint(subprocess.run(['forgel','session','--json','--home',h],capture_output=True,text=True).stdout)\nprint(subprocess.run(['forgel','projects','--json','--home',h],capture_output=True,text=True).stdout)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,os\nh='/tmp/fg-probe/home'\np='probe-c8055efe'\nprint(subprocess.run(['forgel','repo','add',p,'https://example.com/probe/code','--id','code','--path','/tmp/fg-probe/repo1','--home',h],capture_output=True,text=True))\nprint(subprocess.run(['forgel','repo','list',p,'--home',h],capture_output=True,text=True))\nfor cwd in ['/tmp/fg-probe/repo1','/tmp/fg-probe/repo1/sub','/tmp']:\n    os.makedirs(cwd,exist_ok=True)\n    print(cwd, subprocess.run(['forgel','session','--json','--home',h],capture_output=True,text=True,cwd=cwd).stdout)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess\nfor args in (['config','--help'],['task','--help'],['status','--help'],['list','--help'],['doctor','--help']):\n    print(args)\n    print(subprocess.run(['forgel']+args,capture_output=True,text=True).stdout)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os\nfor root,dirs,files in os.walk('/tmp/fg-probe/home'):\n    dirs[:]=[d for d in dirs if d not in ('.git','node_modules')]\n    depth=root.count(os.sep)\n    print(root, files[:8])\n    if depth>7: dirs[:]=[]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess\nfor args in (['context','--help'],['run','--help'],['chat','--help']):\n    print(subprocess.run(['forgel']+args,capture_output=True,text=True).stdout)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess;print(subprocess.run(['forgel','context','--json'],capture_output=True,text=True));print(subprocess.run(['forgel','context','--json','--home','/tmp/fg-probe/home'],capture_output=True,text=True))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess;print(subprocess.run(['forgel','config','probe-c8055efe','--home','/tmp/fg-probe/home'],capture_output=True,text=True))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,os\nh='/tmp/fg-probe/home'\nfor cwd in ['/tmp/fg-probe/home/projects/probe-c8055efe','/tmp/fg-probe/home/projects/probe-c8055efe/program']:\n    os.makedirs(cwd,exist_ok=True)\n    print(cwd,subprocess.run(['forgel','session','--json','--home',h],capture_output=True,text=True,cwd=cwd).stdout)\nprint(subprocess.run(['forgel','session','--json','--session','probe-c8055efe','--home',h],capture_output=True,text=True).stdout)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess\nfor c in ('projects','use','say','tasks','session','history'):\n    r=subprocess.run(['forgel',c,'--help'],capture_output=True,text=True)\n    print('==',c,r.returncode); print(r.stdout or r.stderr)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,os\nh='/tmp/fg-probe/home'\nbase='/tmp/fg-probe/home/projects/probe-c8055efe/repos/api'\nos.makedirs(base+'/.git',exist_ok=True)\nfor d in (base, base+'/.git'):\n    print(d, subprocess.run(['forgel','session','--json','--home',h],capture_output=True,text=True,cwd=d).stdout.strip())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess\nh='/tmp/fg-probe/home';p='probe-c8055efe'\nfor args in (['status','--json','--project',p],['projects','--json'],['session','--json',p]):\n    r=subprocess.run(['forgel']+args+['--home',h],capture_output=True,text=True)\n    print(args, r.returncode, r.stdout.strip()[:1500])\nprint(subprocess.run(['forgel','session','--json','--home',h],capture_output=True,text=True).stdout.strip())\nprint(subprocess.run(['forgel','projects','--json','--home',h],capture_output=True,text=True).stdout.strip()[:800])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess\nh='/tmp/fg-probe/home';p='probe-c8055efe';s='/tmp/fg-probe/repo1'\nfor args in (['use',p,'--session',s],['session','--session',s],['session'],['use',p]):\n    r=subprocess.run(['forgel']+args+['--json','--home',h],capture_output=True,text=True)\n    print(args,r.returncode,r.stdout.strip()[:400])\nfor args in (['session','--session',s],['session']):\n    r=subprocess.run(['forgel']+args+['--json','--home',h],capture_output=True,text=True)\n    print('after',args,r.stdout.strip()[:400])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,os\nh='/tmp/fg-probe/home'\ndef snap():\n    out=[]\n    for root,dirs,files in os.walk(h):\n        for f in files: out.append(os.path.join(root,f).replace(h,''))\n    return sorted(out)\nbefore=snap()\nprint(subprocess.run(['forgel','session','--json','--session','/tmp/never-used-place','--home',h],capture_output=True,text=True).stdout.strip())\nafter=snap()\nprint('NEW:',[p for p in after if p not in before])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "_patch_readme.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "_patch_changelog.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "_patch_changelog.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "_patch_tests.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "_patch_tests.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "_patch_none.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "tests.test_localization",
+          "tests.test_interactive",
+          "tests.test_regions",
+          "tests.test_work_section",
+          "tests.test_idle_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "tests.test_cli",
+          "tests.test_stub_contract",
+          "tests.test_no_daemon"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "_patch_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "_smoke.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,os\nenv=dict(os.environ);env['FORGEL_HOME']='/tmp/fg-probe/home'\nprint(subprocess.run(['forgel','session','--json'],capture_output=True,text=True,env=env).stdout.strip())\nprint(subprocess.run(['forgel','projects','--json'],capture_output=True,text=True,env=env).stdout.strip()[:300])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "_smoke.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import shutil,glob;[shutil.rmtree(p,ignore_errors=True) for p in ['/tmp/fg-probe']+glob.glob('/tmp/forgel-code-smoke-*')+glob.glob('/tmp/forgel-code-place-*')+glob.glob('/tmp/fg-home-probe')]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "tests.test_cli",
+          "tests.test_stub_contract"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "_patch_regions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_regions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 755 tests in 520.209s\n\nOK\n",
+    "assumptions": [
+      "A repository attached to a project is read through the engine's own place record: the engine keeps its project selection per session, and a session is named after a working place. The client asks about the startup folder and each enclosing folder with that name and treats a named project as the folder's project; asking about an unseen place selects nothing and creates nothing (verified on the installed engine).",
+      "Because the engine exposes no query that maps an arbitrary path to a project, the client records a working place in the engine when the owner switches project inside it (`use <key> --session <place>`), so the folder rule becomes true for a place the owner has used. This uses the engine's documented per-session selection and changes no engine behaviour.",
+      "The client relates the startup folder to an attached repository without inspecting project content: it canonicalises the path and asks about the folder and its ancestors only.",
+      "The existing persisted explicit selection still wins at startup, as the product already documented for `forgel-code use`; the folder and the engine are consulted only when no explicit selection exists.",
+      "Two existing test premises were updated in place, not removed: `tests/test_regions.py` now uses the delivered no-project statement as its sample string, and the session's own no-project line keeps its `project:` prefix in all four languages so the existing project-area colour and localisation checks stay meaningful."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 134,
+      "estimated_input_tokens": 18681079,
+      "provider_input_tokens": 20926617,
+      "provider_output_tokens": 95605,
+      "cache_hit_tokens": 20791168,
+      "cache_miss_tokens": 135449,
+      "estimated_tokens": 194893,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "564413d679d89fcd533e46909b14e8abb7304850",
+      "head": "1b6f360b3a529265da095186e3ec565d299056da",
+      "commit": "1b6f360b3a529265da095186e3ec565d299056da",
+      "commits": [
+        "1b6f360b3a529265da095186e3ec565d299056da"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261207111152_resolve-the-client-s-active-project-auto.md"
+  }
 }
