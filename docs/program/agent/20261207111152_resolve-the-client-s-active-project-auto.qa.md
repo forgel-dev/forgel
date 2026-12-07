@@ -2,18 +2,483 @@
 
 - Task: `20261207111152_resolve-the-client-s-active-project-auto`
 - Project: `forgel-1d2bf685`
-- Runtime: uncommitted
-- Verdict: **FAIL**
-- Failure kind: `code`
-- Exit code: 1
-- Finished: 2026-12-07T14:05:14+00:00
+- Runtime: local + environment.yaml
+- Verdict: **PASS**
+- Exit code: 0
+- Finished: 2026-12-07T14:18:37+00:00
 
 ## Checks
 
-- the task repository is committed: fail (exit 1) [task code @ /Users/okalistratov/Documents/sites/code]
+- environment test: pass (exit 0) [environment project @ /Users/okalistratov/Documents/sites/metaharness]
+- repository test: pass (exit 0) [repo code @ /Users/okalistratov/Documents/sites/code]
 
 ## Output
 
 ```
-the task repository still has the task's uncommitted files: CHANGELOG.md, README.md, docs/engine-contract.md, forgel_code/interactive.py, forgel_code/project.py, forgel_code/session.py, tests/test_interactive.py, tests/test_project.py, tests/test_work_section.py
+$ python3 -m unittest discover -s tests
+# cwd: /Users/okalistratov/Documents/sites/metaharness
+......................................................................................error: The session could not be continued: unknown project 'missing-project'
+.error: unknown project 'missing-project'
+..error: unknown project 'missing-project'
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpnpe95xay/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpnpe95xay/model-script.json does not exist
+.......[spec] task 1/1: writing
+[plan] client-53ad9193: 1 task(s) recorded and queued
+.error: say needs text: --text "..." or a trailing argument
+...............................................................................................................................................................................[agent] 20261207140636_inspect-and-finish: context handoff to session 2 (~17840/3072 tokens)
+[agent] 20261207140642_record-the-handoff: context handoff to session 2 (~7844/3072 tokens)
+[agent] 20261207140642_record-the-handoff: context handoff to session 3 (~18430/3072 tokens)
+.........................................................................................................................................................................................................................................................../usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 405: 'Pull Request is not mergeable'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 405: 'bad secret-token value'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+.................................................../usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 503: 'Unavailable'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+.../usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 401: 'Unauthorized'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+........................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp2onyehpr/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp2onyehpr/no-such-folder'
+....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpkdhy86ty/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpkdhy86ty/private'
+.................................[spec] task 1/1: writing
+[plan] proposals-17dcfefe: 1 task(s) recorded and queued
+...........................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 1164 tests in 259.769s
+
+OK
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[github] GitHub API is unreachable; the branch is pushed without pull-request checks
+[github] demo-ab6f1a8a: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+$ python3 -m unittest discover -s tests
+# cwd: /Users/okalistratov/Documents/sites/code
+..............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 766 tests in 514.140s
+
+OK
+
 ```
