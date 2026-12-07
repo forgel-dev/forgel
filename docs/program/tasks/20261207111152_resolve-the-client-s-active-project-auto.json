@@ -3,61 +3,101 @@
   "title": "Resolve the client's active project automatically at startup",
   "spec": "docs/program/specs/20261207111152_resolve-the-client-s-active-project-auto.md",
   "summary": "Forgel Code chooses its active project by itself when it starts: the working folder decides when it lies inside a repository attached to a project, and otherwise the client inherits the project the engine is currently working on. The resolved project is shown in the header and used by every command the session issues, so status, tasks, planning, decisions and free text all speak about the same project without the owner selecting one by hand; the explicit switch still overrides it for the rest of the session.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "When the client starts in a folder that is the root of a repository attached to a project, or any folder below such a root, that project is shown as the active project without any manual step.",
+    "The folder rule holds for a repository attached to a project whether or not the client has ever been used in that place: the project of a folder is never inferred from a place the owner selected earlier, so a freshly encountered folder of an attached repository resolves the same way as one used before.",
+    "When the startup folder lies in no repository attached to a project, the project the engine is currently working on is shown as the active project.",
+    "When neither the folder nor the engine names a project, the client states plainly that no project is active rather than showing a project from another context.",
+    "A project selected in an earlier session never decides the project of a new session: a session started in a folder of an attached project shows that folder's project even when a different project was selected before.",
+    "The top of the screen names the active project when the session opens.",
+    "The same part of the screen makes plain how the active project was determined — taken from the startup folder, inherited from the engine, the owner's own selection, or none active — so the owner tells those cases apart.",
+    "Every operation of the session that acts on a project acts on the resolved active project, so asking for the state, listing tasks, opening one task, planning, accepting or sending a task back, and a free phrase all concern that one project without a manual selection step.",
+    "Operations of the session that act on the installation rather than on a project act on no project, so they are never answered about a project the owner did not mean.",
+    "An explicit project switch made during a session overrides the resolved project for the remainder of that session, and the top of the screen then shows the switched project as the owner's own selection.",
+    "An explicit switch made during a session does not become the startup project of a later session and does not change the project another session already shows.",
+    "When the startup folder cannot be read, the project the engine is currently working on is used and the client reports that the folder could not be consulted instead of presenting the result as folder-derived.",
+    "When it cannot be established which project the engine is currently working on, the client states that the project could not be determined instead of presenting a guessed project."
+  ],
+  "acceptance": [
+    "Starting the client in a folder at the root of a repository attached to a project shows that project as active with no manual step.",
+    "Starting the client in a folder nested below such a root shows the same project as active.",
+    "A repository attached to a project resolves from its folders although the client has never been used there and no earlier selection mentions that place.",
+    "Starting the client in a folder that lies in no attached repository shows the project the engine is currently working on as active.",
+    "Starting the client where neither the folder nor the engine names a project makes the client state plainly that no project is active.",
+    "With a different project selected by an earlier session, starting the client in a folder of an attached project shows the folder's project.",
+    "The top of the screen states the active project and whether it was taken from the folder or inherited from the engine.",
+    "Every operation the session issues that acts on a project acts on the active project, and an operation that acts on the installation acts on none.",
+    "An explicit switch during a session changes the project of that session's subsequent operations for the rest of the session, and the screen shows it as the owner's own selection.",
+    "An explicit switch during a session leaves the startup project of a later session decided by the folder, not by the switch.",
+    "When the folder cannot be read but the project the engine is working on is available, that project is active and the client reports that the folder could not be consulted.",
+    "When it cannot be established which project the engine is working on, the client states that the project could not be determined."
+  ],
   "work_packages": [
     {
-      "title": "Project taken from the startup folder, with strict precedence",
+      "title": "The startup folder decides the active project",
       "requirements": [
         0,
         1,
-        2
+        4
       ],
       "acceptance": [
         0,
         1,
-        2
-      ]
-    },
-    {
-      "title": "Project inherited from the engine",
-      "requirements": [
-        3
-      ],
-      "acceptance": [
-        3
-      ]
-    },
-    {
-      "title": "Plain statement when no project is active, and one project for the session",
-      "requirements": [
-        4,
-        5
-      ],
-      "acceptance": [
-        4,
+        2,
         5
       ]
     },
     {
-      "title": "Explicit switch for the session and a visible reason for the shown project",
+      "title": "Inheritance from the engine, and an honest 'no project'",
       "requirements": [
-        6,
+        2,
+        3
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "The active project and its origin on screen",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        6
+      ]
+    },
+    {
+      "title": "One project per session across its operations",
+      "requirements": [
         7,
         8
       ],
       "acceptance": [
-        6,
         7
       ]
     },
     {
-      "title": "Documented resolution behaviour",
+      "title": "An explicit switch overrides for its own session only",
       "requirements": [
-        9
+        9,
+        10
       ],
       "acceptance": [
-        8
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Reporting a source that cannot be consulted",
+      "requirements": [
+        11,
+        12
+      ],
+      "acceptance": [
+        10,
+        11
       ]
     }
   ],
@@ -74,7 +114,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -87,13 +127,21 @@
     {
       "status": "done",
       "at": "2026-12-07T12:34:44+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-07T12:34:44+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-07T12:49:05+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
   "started_at": "2026-12-07T11:44:49+00:00",
   "finished_at": "2026-12-07T12:34:44+00:00",
   "result": {
-    "summary": "The interactive session now resolves its active project automatically when it opens, once, before the first screen is drawn. `forgel_code/project.py` asks the engine, in a fixed order, for: a project the owner selected explicitly (wins over everything), the project of the working place — the startup folder and every enclosing folder, closest first, by canonical path — and then the project the engine is currently working on. The session shows a folder project as \"(from the startup folder)\" and an engine project as \"(inherited from the engine)\", states \"project: none (neither the startup folder nor the engine names a project)\" when neither source names one, and states plainly that the project could not be determined when a source cannot be asked. The resolved project scopes the header, the working-state section and every engine read (`tasks`/`status`/`say` carry `--project`), so no other project's work appears. A `switch to <key>` during the session replaces the resolved project for the rest of the session (resolution never runs again) and also records the project for the working place in the engine, so the next session started there — or in a folder below it — finds it as the folder's project. The engine interface this uses was derived from the engine's own published answers and is recorded in `docs/engine-contract.md`; the delivered behaviour is described in the README and the changelog. Tests: `tests/test_project.py` (23 tests) covers the resolution order, precedence, the nested/enclosing place, the no-project and undetermined cases, the screen wording, project-scoped reads and the explicit switch; the repository gate `python3 -m unittest discover -s tests` passes (755 tests). I also smoke-ran the real client against the installed `forgel` engine: no project on this machine produced the plain no-project statement, an engine project read as inherited, and after a switch in a folder the next session read the project from the startup folder.",
+    "summary": "The interactive session now resolves its active project automatically when it opens, once, before the first screen is drawn. `forgel_code/project.py` asks the engine, in a fixed order, for: a project the owner selected explicitly (wins over everything), the project of the working place — the startup folder and every enclosing folder, closest first, by canonical path — and then the project the engine is currently working on. The session shows a folder project as \"(from the startup folder)\" and an engine project as \"(inherited from the engine)\", states \"project: none (neither the startup folder nor the engine names a project)\" when neither source names one, and states plainly that the project could not be determined when a source cannot be asked. The resolved project scopes the header, the working-state section and every engine read (`tasks`/`status`/`say` carry `--project`), so no other project's work appears. A `switch to <key>` during the session replaces the resolved project for the rest of the session (resolution never runs again) and also records the project for the working place in the engine, so the next session started there — or in a folder below it — finds it as the folder's project. The engine interface this uses was derived from the engine's own published answers and is recorded in `docs/engine-contract.md`; the delivered behaviour is described in the README and the changelog. Tests: `tests/test_project.py` (23 tests) covers the resolution order, precedence, the nested/enclosing place, the no-project and undetermined cases, the screen wording, project-scoped reads and the explicit switch; the repository gate `python3 -m unittest discover -s tests` passes (755 tests). I also smoke-ran the real client against the installed `forgel` engine: no project on this machine produced the plain no-project statement, an engine project read as inherited, and after a switch in a folder the next session read the project from the startup folder.; task review failed",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -565,7 +613,163 @@
         "1b6f360b3a529265da095186e3ec565d299056da"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261207111152_resolve-the-client-s-active-project-auto.md"
+    "failure": {
+      "kind": "review",
+      "message": "The change adds an automatic project resolution with an origin label, a plain no-project statement, updated documentation and new unit tests, and QA reports the repository and environment gates passing. However, the delivered behaviour documented in README and CHANGELOG gives a project selected explicitly in a previous session precedence over the startup folder, so opening the client in a folder of an attached repository does not show that folder's project for a returning owner. That contradicts the specification's precedence (folder rule first; an explicit switch wins only for the rest of its session) and leaves FR-1/AC-1 unmet for a common case. The documentation also presents the folder attachment as something established by a prior explicit selection in that place, which means an attached repository never used through the client does not resolve from the folder, again against the folder rule.",
+      "retryable": false
+    },
+    "report": "docs/program/agent/20261207111152_resolve-the-client-s-active-project-auto.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261207111152_resolve-the-client-s-active-project-auto.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "repository test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "repo",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "fail",
+      "summary": "The change adds an automatic project resolution with an origin label, a plain no-project statement, updated documentation and new unit tests, and QA reports the repository and environment gates passing. However, the delivered behaviour documented in README and CHANGELOG gives a project selected explicitly in a previous session precedence over the startup folder, so opening the client in a folder of an attached repository does not show that folder's project for a returning owner. That contradicts the specification's precedence (folder rule first; an explicit switch wins only for the rest of its session) and leaves FR-1/AC-1 unmet for a common case. The documentation also presents the folder attachment as something established by a prior explicit selection in that place, which means an attached repository never used through the client does not resolve from the folder, again against the folder rule.",
+      "requirements": [
+        {
+          "requirement": "FR-1: A folder inside a repository attached to a project is shown as the active project without any manual selection step.",
+          "verdict": "fail",
+          "note": "README and CHANGELOG state that a project the owner selected explicitly 'is kept and wins over everything else' at session start, and CHANGELOG states the folder project is used only 'otherwise'. A previously stored selection therefore suppresses the folder rule. The documentation also describes the folder attachment as created by a previous explicit selection in that working place, so a repository attached to a project but never selected through the client does not resolve from the folder."
+        },
+        {
+          "requirement": "FR-2: The folder-derived project is the session's project from start-up, and header, work-state section and task list show it immediately.",
+          "verdict": "fail",
+          "note": "For the folder case this depends on FR-1; when a stored explicit selection exists the header and work state speak about that other project instead."
+        },
+        {
+          "requirement": "FR-3: A folder-derived project takes precedence over an engine-inherited project, deterministically.",
+          "verdict": "pass",
+          "note": "Documentation and the resolution flow place the startup folder before the engine."
+        },
+        {
+          "requirement": "FR-4: Outside any attached repository, the engine's current project is shown as active.",
+          "verdict": "pass",
+          "note": "The engine inheritance path and its 'inherited from the engine' wording are documented and implemented."
+        },
+        {
+          "requirement": "FR-5: When neither the folder nor the engine yields a project, the client states plainly that no project is active and shows no other project's tasks or work state.",
+          "verdict": "pass",
+          "note": "The project line carries a plain no-project statement, and the work-state section already handles the no-project case; tests cover the regions."
+        },
+        {
+          "requirement": "FR-6: The resolved project is the single project of the session; header, work-state section, task list and engine requests all concern it.",
+          "verdict": "pass",
+          "note": "The session keeps one project and scopes engine calls to it; the documented scope is consistent."
+        },
+        {
+          "requirement": "FR-7: An explicit switch during the session replaces the resolved project for the rest of the session and is not overwritten by the folder or the engine.",
+          "verdict": "pass",
+          "note": "The switch path is implemented and documented as overriding later folder/engine results. The implementation additionally keeps the selection across sessions, which affects FR-1/AC-1 but does not by itself break the in-session rule."
+        },
+        {
+          "requirement": "FR-8: The screen distinguishes a project taken from the startup folder from one inherited from the engine, and explains why the project is shown.",
+          "verdict": "pass",
+          "note": "Dedicated 'from the startup folder' and 'inherited from the engine' wordings exist in all four message languages."
+        },
+        {
+          "requirement": "FR-9: When the engine's current project or the folder's attachment cannot be determined, the client says so plainly instead of guessing.",
+          "verdict": "pass",
+          "note": "A dedicated 'active project could not be determined' message and failure field exist."
+        },
+        {
+          "requirement": "FR-10 / AC-9: The client's documentation describes the folder rule, the inherited project, the no-project case, the precedence and the explicit switch as delivered behaviour, accepted by reading the text.",
+          "verdict": "fail",
+          "note": "README covers all five topics, but it documents an explicit-selection precedence that contradicts the specified precedence and the folder rule, and it describes the folder attachment as dependent on a prior selection in the place. The documentation is therefore inaccurate against the specification."
+        },
+        {
+          "requirement": "AC-1: Starting inside a folder of an attached repository shows that project as active with no manual action, and header, work-state section and task list speak about it.",
+          "verdict": "fail",
+          "note": "The documented 'explicit selection kept and wins over everything else' rule means a returning owner opening the client in an attached folder sees the previously selected project instead, with no folder resolution."
+        },
+        {
+          "requirement": "AC-2: The folder-derived project is already active when the screen first appears.",
+          "verdict": "pass",
+          "note": "Resolution runs before the first paint and the origin is recorded before drawing; the screen shows the resolved project from the start."
+        },
+        {
+          "requirement": "AC-3: When the startup folder and the engine offer different projects, the folder's project is shown.",
+          "verdict": "pass",
+          "note": "The folder-before-engine precedence is stated and implemented."
+        },
+        {
+          "requirement": "AC-4: Starting outside every attached repository shows the engine's current project as active.",
+          "verdict": "pass",
+          "note": "The inheritance path is documented and implemented."
+        },
+        {
+          "requirement": "AC-5: When neither source yields a project, no other project's tasks or work state appear anywhere on screen.",
+          "verdict": "pass",
+          "note": "A plain no-project statement exists and the work-state section suppresses tasks for the no-project state."
+        },
+        {
+          "requirement": "AC-6: After resolution, everything asked of and displayed by the session concerns the one project.",
+          "verdict": "pass",
+          "note": "Engine calls are scoped to the resolved project and the display uses it consistently."
+        },
+        {
+          "requirement": "AC-7: An explicit switch during the session replaces the automatic project for the rest of the session and is not overwritten.",
+          "verdict": "pass",
+          "note": "The switch overrides later automatic results; persistence beyond the session is additional behaviour, not a failure of this criterion."
+        },
+        {
+          "requirement": "AC-8: The screen states whether the project came from the startup folder or was inherited from the engine, and states plainly when either cannot be determined.",
+          "verdict": "pass",
+          "note": "Distinct origin wordings and an explicit failure wording are present."
+        }
+      ],
+      "blocking": [
+        "A project selected explicitly in a previous session is kept and wins over the startup folder (README 'Active project' and CHANGELOG), so starting the client in a folder of an attached repository shows the stored project instead of that folder's project, contradicting FR-1, FR-2 and AC-1 and the specification's precedence where the folder decides and an explicit switch wins only for the rest of its own session.",
+        "The folder rule is documented as relying on a project selected earlier in that working place ('selecting a project inside a working place records that project for the place ... so the next session started there finds it'), so a repository attached to a project that was never selected through the client does not resolve from the startup folder, which is the common case the specification requires."
+      ],
+      "report": "docs/program/agent/20261207111152_resolve-the-client-s-active-project-auto.review.md"
+    },
+    "feedback": [
+      "A project selected explicitly in a previous session is kept and wins over the startup folder (README 'Active project' and CHANGELOG), so starting the client in a folder of an attached repository shows the stored project instead of that folder's project, contradicting FR-1, FR-2 and AC-1 and the specification's precedence where the folder decides and an explicit switch wins only for the rest of its own session.",
+      "The folder rule is documented as relying on a project selected earlier in that working place ('selecting a project inside a working place records that project for the place ... so the next session started there finds it'), so a repository attached to a project that was never selected through the client does not resolve from the startup folder, which is the common case the specification requires."
+    ]
   }
 }
