@@ -1059,6 +1059,17 @@ def _set_acceptance(
         "at": _now(),
         "notes": notes.strip(),
     }
+    escalated = [
+        item
+        for item in (data.get("escalated") or [])
+        if isinstance(item, dict)
+        and str(item.get("path") or "").strip()
+    ]
+    if status == "accepted" and escalated:
+        raise ValueError(
+            "the task has escalated files that need a separate task: "
+            + ", ".join(str(item.get("path")) for item in escalated[:10])
+        )
     if status == "rejected":
         summary = str(data.get("summary") or "").strip()
         data["summary"] = (
@@ -1404,6 +1415,25 @@ def process_task_result(
     )
     task = get_task(layout, str(task["id"])) or task
     if str(task.get("status") or "") == "paused":
+        return
+    escalated = [
+        item
+        for item in (result.get("escalated") or [])
+        if isinstance(item, dict)
+        and str(item.get("path") or "").strip()
+    ]
+    if escalated:
+        # The task's own work may be acceptable, but files it escalated are
+        # not covered by this task. They need a separate task or an explicit
+        # commit/revert/ignore decision before acceptance.
+        await_acceptance(
+            layout,
+            task,
+            "the task escalated files that need a separate task: "
+            + ", ".join(
+                str(item.get("path")) for item in escalated[:10]
+            ),
+        )
         return
     if settings.task_accept == "auto" and review_status == "pass":
         accept_task(

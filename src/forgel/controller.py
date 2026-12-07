@@ -190,8 +190,12 @@ RELEASE_ACTIONS = {
     "task_retry",
     "task_restart",
     "task_review",
+    "task_handover",
+    "task_finalize",
     "respec",
     "review",
+    "handover",
+    "finalize",
 }
 # Any operation the model may choose is mapped to a stage action. Nothing
 # falls through: a tool that does not exist for the stage is its equivalent,
@@ -223,6 +227,10 @@ def release_action(operation: str) -> str:
         return name
     if name in {"task_review", "review"}:
         return "review"
+    if name == "task_handover":
+        return "handover"
+    if name == "task_finalize":
+        return "finalize"
     if name == "respec":
         return "respec"
     if name in {"release_resume", "release_replan", "release_audit"}:
@@ -902,8 +910,12 @@ STAGE_NOTES: dict[str, str] = {
         "task_retry resumes at that stage. A task that failed review with "
         "a verdict and blocking findings is a defect in the change: send "
         "it back to implementation with those findings (rework or "
-        "task_retry), not through the same review again. Do not accept a "
-        "task without a passing review and QA."
+        "task_retry), not through the same review again. A review task "
+        "whose result lists escalated files is held: task_handover creates "
+        "a separate task (with title, request and paths) and clears those "
+        "paths, or task_finalize decides commit/revert/ignore for them. Do "
+        "not accept it while the escalated list is non-empty. Do not accept "
+        "a task without a passing review and QA."
     ),
     "task_progress": (
         "This is a progress checkpoint, not a failure. The task is still "

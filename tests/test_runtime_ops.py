@@ -308,6 +308,73 @@ class RuntimeOpsTest(unittest.TestCase):
             created[0]["carry_over"]["files"], ["notes.txt"]
         )
 
+    def test_handover_clears_the_source_escalation(self) -> None:
+        set_entries(
+            self.layout,
+            [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        repo = self.layout.repo_path("main")
+        repo.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        (repo / "notes.txt").write_text("notes\n", encoding="utf-8")
+        task = self._task(status="review")
+        update_task(
+            self.layout,
+            task["id"],
+            result={
+                "escalated": [
+                    {"path": "notes.txt", "reason": "separate work"}
+                ]
+            },
+        )
+        spec = json.dumps(
+            {
+                "problem": "The notes are useful.",
+                "outcome": "The notes live in the repository.",
+                "scope": ["the notes"],
+                "non_goals": [],
+                "requirements": ["Keep the notes"],
+                "acceptance": ["The notes are present"],
+                "constraints": [],
+                "assumptions": [],
+                "risks": [],
+                "goals": ["The notes are present"],
+                "user_decisions": [],
+                "user_stories": [],
+                "open_questions": [],
+                "related_documents": [],
+                "revision_history": [],
+                "external_dependencies": [],
+            }
+        )
+        run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "task_handover",
+            {
+                "task_id": task["id"],
+                "title": "Keep the notes",
+                "request": "Keep the notes in the repository.",
+                "paths": ["notes.txt"],
+            },
+            ScriptedModelClient([spec]),
+            log=lambda _m: None,
+        )
+        source = get_task(self.layout, task["id"])
+        assert source is not None
+        self.assertEqual(source["result"]["escalated"], [])
+        self.assertEqual(source["status"], "pending")
+        self.assertEqual(source["result"]["resume_stage"], "review")
+
     def test_release_replan_supersedes_and_carries_over(self) -> None:
         task = self._task(status="running")
         update_task(

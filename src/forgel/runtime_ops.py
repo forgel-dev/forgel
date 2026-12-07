@@ -298,7 +298,9 @@ def run_operation(
             tasks.update_task(layout, str(task["id"]), result=data)
             return str(result.get("summary") or "")
         data["resume_stage"] = (
-            stage if stage in {"qa", "review"} else "qa"
+            stage
+            if stage in {"qa", "review"}
+            else ("review" if stage == "acceptance" else "qa")
         )
         tasks.update_task(
             layout,
@@ -450,6 +452,35 @@ def run_operation(
             },
             task_id=task_id,
         )
+        if source is not None and paths:
+            source_data = dict(source.get("result") or {})
+            handed = set(paths)
+            remaining = [
+                item
+                for item in (source_data.get("escalated") or [])
+                if isinstance(item, dict)
+                and str(item.get("path") or "") not in handed
+            ]
+            source_data["escalated"] = remaining
+            if (
+                not remaining
+                and str(source.get("status") or "") == "review"
+            ):
+                # The escalated files now belong to the new task; the source
+                # can go through review and acceptance again.
+                source_data["resume_stage"] = "review"
+                tasks.update_task(
+                    layout,
+                    str(source["id"]),
+                    status="pending",
+                    started_at="",
+                    finished_at="",
+                    result=source_data,
+                )
+            else:
+                tasks.update_task(
+                    layout, str(source["id"]), result=source_data
+                )
         if source is not None and args.get("pause"):
             tasks.pause_task(
                 layout,

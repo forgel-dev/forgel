@@ -50,6 +50,8 @@ RELEASE_WORK_ACTIONS = (
     "retry:",
     "respec:",
     "review:",
+    "handover:",
+    "finalize:",
     "task_retry:",
     "task_restart:",
 )

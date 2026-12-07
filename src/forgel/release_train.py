@@ -782,6 +782,18 @@ def _review_error(task: Mapping[str, Any]) -> bool:
     return str(review.get("status") or "") == "error"
 
 
+def _escalated_hold(task: Mapping[str, Any]) -> bool:
+    """A review task whose unrelated files still need their own task."""
+
+    if str(task.get("status") or "") != "review":
+        return False
+    result = task.get("result") or {}
+    return any(
+        isinstance(item, dict) and str(item.get("path") or "").strip()
+        for item in (result.get("escalated") or [])
+    )
+
+
 def _accepted(task: Mapping[str, Any]) -> bool:
     result = task.get("result") or {}
     acceptance = result.get("acceptance") or {}
@@ -2613,6 +2625,9 @@ def process_releases(
         review_errors = [
             task for task in active if _review_error(task)
         ]
+        escalated_holds = [
+            task for task in active if _escalated_hold(task)
+        ]
         live = [
             task
             for task in active
@@ -2620,6 +2635,7 @@ def process_releases(
             or (
                 str(task.get("status") or "") == "review"
                 and not _review_error(task)
+                and not _escalated_hold(task)
             )
         ]
         if not live and not all(
@@ -2631,13 +2647,18 @@ def process_releases(
                 for task in active
                 if str(task.get("status") or "")
                 in {"failed", "blocked", "paused"}
-            ] + review_errors
+            ] + review_errors + [
+                task
+                for task in escalated_holds
+                if task not in review_errors
+            ]
             inactive = [
                 task
                 for task in items
                 if str(task.get("status") or "")
                 not in {"pending", "running", "review"}
                 or _review_error(task)
+                or _escalated_hold(task)
             ]
             decision = None
             controller_error = ""
@@ -2867,6 +2888,128 @@ def process_releases(
                     _clear_release_error(release)
                     save_release(layout, release)
                     actions.append(f"review:{task_id}")
+                    log(f"[release] {release_id}: {text}")
+                    continue
+                if action in {"handover", "finalize"}:
+                    from . import runtime_ops
+
+                    task = stopped[0]
+                    task_id = str(task.get("id") or "")
+                    result = dict(task.get("result") or {})
+                    escalated = [
+                        str(item.get("path"))
+                        for item in (result.get("escalated") or [])
+                        if isinstance(item, dict)
+                        and str(item.get("path") or "").strip()
+                    ]
+                    before = (
+                        str(task.get("status") or ""),
+                        tuple(sorted(escalated)),
+                    )
+                    args = dict(
+                        getattr(decision, "args", None) or {}
+                    )
+                    try:
+                        if action == "handover":
+                            title = str(
+                                args.get("title")
+                                or decision.reason
+                                or ""
+                            ).strip()
+                            request = str(
+                                args.get("request")
+                                or decision.summary
+                                or decision.reason
+                                or ""
+                            ).strip()
+                            paths = args.get("paths") or escalated
+                            if isinstance(paths, str):
+                                paths = [paths]
+                            paths = [
+                                str(item).strip()
+                                for item in paths
+                                if str(item).strip()
+                            ]
+                            if not title or not request or not paths:
+                                raise ValueError(
+                                    "task_handover needs a title, a "
+                                    "request and the escalated paths"
+                                )
+                            text = runtime_ops.run_operation(
+                                settings,
+                                ledger,
+                                project,
+                                "task_handover",
+                                {
+                                    "task_id": task_id,
+                                    "title": title,
+                                    "request": request,
+                                    "paths": paths,
+                                    "pause": False,
+                                },
+                                client,
+                                log,
+                            )
+                        else:
+                            note = str(
+                                decision.reason
+                                or decision.summary
+                                or ""
+                            ).strip()
+                            text = runtime_ops.run_operation(
+                                settings,
+                                ledger,
+                                project,
+                                "task_finalize",
+                                {
+                                    "task_id": task_id,
+                                    "note": note,
+                                },
+                                client,
+                                log,
+                            )
+                        current = (
+                            tasks.get_task(layout, task_id) or task
+                        )
+                        current_result = dict(
+                            current.get("result") or {}
+                        )
+                        after = (
+                            str(current.get("status") or ""),
+                            tuple(
+                                sorted(
+                                    str(item.get("path"))
+                                    for item in (
+                                        current_result.get(
+                                            "escalated"
+                                        )
+                                        or []
+                                    )
+                                    if isinstance(item, dict)
+                                    and str(
+                                        item.get("path") or ""
+                                    ).strip()
+                                )
+                            ),
+                        )
+                        if after == before:
+                            raise ValueError(
+                                f"{action} produced no new task state"
+                            )
+                    except Exception as exc:  # noqa: BLE001
+                        _record_release_error(
+                            release, action, exc, task_id
+                        )
+                        _hand_back_release(
+                            release, layout, actions, release_id, log
+                        )
+                        continue
+                    release["status"] = "running"
+                    release["detail"] = ""
+                    release["next_at"] = ""
+                    _clear_release_error(release)
+                    save_release(layout, release)
+                    actions.append(f"{action}:{task_id}")
                     log(f"[release] {release_id}: {text}")
                     continue
                 if decision.operation in {"task_retry", "task_restart"}:

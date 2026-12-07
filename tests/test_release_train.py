@@ -1647,6 +1647,83 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(stored["status"], "running")
         self.assertEqual(len(client.requests), 1)
 
+    def test_an_escalated_review_task_waits_for_a_handover(self) -> None:
+        release, task = self._release()
+        update_task(
+            self.layout,
+            str(task["id"]),
+            status="review",
+            result={
+                "qa": {"status": "pass"},
+                "review": {"status": "pass"},
+                "acceptance": {
+                    "status": "pending",
+                    "reason": "the task escalated files",
+                },
+                "escalated": [
+                    {
+                        "path": "tests/test_watchdog.py",
+                        "reason": "belongs to another task",
+                    }
+                ],
+            },
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "operation": "task_handover",
+                        "reason": "the file needs its own task",
+                        "args": {
+                            "title": "Stabilize the watchdog tests",
+                            "request": "Make the watchdog tests stable.",
+                            "paths": ["tests/test_watchdog.py"],
+                        },
+                    }
+                )
+            ]
+        )
+
+        def operation(*args, **kwargs):  # type: ignore[no-untyped-def]
+            if args[3] == "task_handover":
+                stored = get_task(self.layout, str(task["id"]))
+                assert stored is not None
+                update_task(
+                    self.layout,
+                    str(task["id"]),
+                    status="pending",
+                    result={
+                        **dict(stored.get("result") or {}),
+                        "escalated": [],
+                        "resume_stage": "review",
+                    },
+                )
+            return "handed over"
+
+        with patch(
+            "forgel.runtime_ops.run_operation", side_effect=operation
+        ) as run:
+            process_releases(
+                self.settings,
+                self.ledger,
+                self.project,
+                self.layout,
+                client,
+                log=lambda _m: None,
+            )
+        self.assertEqual(run.call_args.args[3], "task_handover")
+        self.assertEqual(
+            run.call_args.args[4]["paths"],
+            ["tests/test_watchdog.py"],
+        )
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertEqual(stored["result"]["escalated"], [])
+        updated = load_release(self.layout, str(release["id"]))
+        assert updated is not None
+        self.assertEqual(updated["status"], "running")
+
     def test_a_review_error_is_not_an_acceptance_wait(self) -> None:
         release, task = self._release()
         update_task(

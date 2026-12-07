@@ -722,6 +722,47 @@ class TaskReviewTest(unittest.TestCase):
         ]
         self.assertIn("task_accept", stages)
 
+    def test_an_escalated_task_is_not_accepted(self) -> None:
+        task = self._task()
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        update_task(
+            self.layout,
+            task["id"],
+            result={
+                **dict(stored.get("result") or {}),
+                "escalated": [
+                    {
+                        "path": "tests/test_watchdog.py",
+                        "reason": "belongs to another task",
+                    }
+                ],
+            },
+        )
+        process_task_result(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            ScriptedModelClient([PASS]),
+            log=lambda _m: None,
+        )
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "review")
+        acceptance = stored["result"]["acceptance"]
+        self.assertEqual(acceptance["status"], "pending")
+        self.assertIn("escalated", acceptance["reason"])
+        with self.assertRaises(ValueError):
+            accept_task(
+                self.settings,
+                self.ledger,
+                self.project,
+                stored,
+                actor="tester",
+                notes="",
+            )
+
     def test_auto_acceptance_skips_the_review_gate(self) -> None:
         self.settings = Settings(
             home=self.home,
