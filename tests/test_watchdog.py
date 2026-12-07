@@ -145,6 +145,22 @@ class WatchedCommandTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("done", output)
 
+    def test_the_judge_sees_the_busiest_process_stack(self) -> None:
+        judge = FakeJudge([Verdict(hung=True, reason="spinning")])
+        with mock.patch.object(
+            watchdog, "stack_sample", return_value="loop frame"
+        ):
+            code, output = self.run_watched(
+                _python("while True: pass"), judge=judge
+            )
+        self.assertEqual(code, 137)
+        self.assertIn("spinning", output)
+        context, evidence = judge.calls[0]
+        self.assertIn("busy_process", evidence)
+        self.assertEqual(
+            evidence["busy_process"]["stack"], "loop frame"
+        )
+
     def test_the_judge_sees_the_output_the_command_produced(self) -> None:
         judge = FakeJudge([Verdict(hung=True, reason="waited after output")])
         code, _ = self.run_watched(
