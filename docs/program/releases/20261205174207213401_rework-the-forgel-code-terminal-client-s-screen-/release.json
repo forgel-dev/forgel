@@ -6,7 +6,7 @@
   "release_class": "minor",
   "plan_id": "20261205185120_rework-the-forgel-code-terminal-client-s",
   "created_at": "2026-12-05T19:08:06+00:00",
-  "status": "running",
+  "status": "ready",
   "tasks": [
     "20261206133321_release-audit-after-the-owner-selects-a-",
     "20261206133321_release-audit-the-engine-s-task-store-wa",
@@ -46,9 +46,9 @@
     }
   },
   "audit": {
-    "rounds": 2,
-    "verdict": "fail",
-    "summary": "The owner's screen rework is delivered and proven by the real-terminal e2e: the run exits 0 and shows the first screen with a framed, colour-separated input window, the compact project-scoped work state (and its plain no-project form), immediate echo, stable selection and no reprinted status; the logo-plus-both-versions identity block and the region colours/border are covered by the added e2e steps and their unit tests. Two issues remain before a clean pass. (1) The resume fix delivered by task 10 is proven only in a pty test driven against the stand-in engine (`tests/delivery_engine.py`); the release's real-terminal e2e in `main` (`tests/e2e/run_client_terminal_e2e.py`) was not extended, so its command step still runs in a no-project session and resume inside a selected project is never exercised against the real engine. (2) The main release change set contains substantial engine product and test changes (console, watchdog, model, controller, task-review, locales) that no reviewed task's change set names; task 11's title covers watchdog/controller/model behaviour but its attributed files are limited to tasks.py, daemon.py and release_train.py.",
+    "rounds": 3,
+    "verdict": "pass",
+    "summary": "The change set delivers every requirement of the owner statement. Startup now shows an ASCII logo with the engine version (taken from the engine's own report) and the Forgel Code version (task 8); the completed-task history dump is replaced by a project-scoped working-state section of at most two rows naming the in-progress task, the last completed task with its count and the next queued task with its count, or a plain no-project statement (task 9); the current project, task list, current work and input window are drawn in four distinct colours with the input window enclosed in a border that degrades to labels/separators without colour (task 7). The client's real-terminal end-to-end run was extended for the compact work state (task 5) and the startup identity and region colours/border (task 6), and the earlier resume finding is now closed because task 12 extended the same real-terminal end-to-end harness (tests/e2e/run_client_terminal_e2e.py) for pick-then-resume. The runtime ran all declared program end-to-end commands once for this audit — run_self_hosting_e2e.py, run_client_e2e.py, run_session_e2e.py, run_control_e2e.py and run_client_terminal_e2e.py, each exit 0. Repository unit gates passed (code 723/701/685/732 tests OK; main 1098/1112/1132/1140 tests OK) and every task carries an independent review pass. The code package carries internal alpha 0.6.0-alpha.4 with no final version written before publication, which is the correct pre-publication state. No blocking defect, regression, leaked secret, unsafe input, migration or rollback issue was found.",
     "report": "docs/program/releases/20261205174207213401_rework-the-forgel-code-terminal-client-s-screen-/audit.md",
     "task_ids": [
       "20261205175634_identit-tsblock-und-bereichsfarben-im-ec",
@@ -62,7 +62,8 @@
       "20261205190805_open-the-session-with-an-ascii-logo-and-",
       "20261205190805_show-a-compact-project-scoped-work-state",
       "20261206133321_release-audit-after-the-owner-selects-a-",
-      "20261206133321_release-audit-the-engine-s-task-store-wa"
+      "20261206133321_release-audit-the-engine-s-task-store-wa",
+      "20261206192954_release-audit-after-the-owner-selects-a-"
     ],
     "revisions": {
       "20261205175634_identit-tsblock-und-bereichsfarben-im-ec": "cancelled||0",
@@ -76,35 +77,15 @@
       "20261205190805_open-the-session-with-an-ascii-logo-and-": "done|5bfef4d37faa5c04640f0ddfdda1e772c8d56e63|0",
       "20261205190805_show-a-compact-project-scoped-work-state": "done|a1fef312ee12ad993a1d94cd2794c47d3841c26d|0",
       "20261206133321_release-audit-after-the-owner-selects-a-": "done|0c61bea98eae84f519248f2f7cd960f7f80bf934|0",
-      "20261206133321_release-audit-the-engine-s-task-store-wa": "done|2aa8a27aec1b8df126fe302eebe7968779ac7d29|0"
+      "20261206133321_release-audit-the-engine-s-task-store-wa": "done|2c1ae1c7d2fddb0442cbe66e2af48c65a8e844ca|0",
+      "20261206192954_release-audit-after-the-owner-selects-a-": "done|a8f934088715a3aad5f761b46a5385c6ef37c7c0|0"
     },
-    "at": "2026-12-06T19:29:54+00:00",
+    "at": "2026-12-07T05:09:53+00:00",
     "errors": 0,
-    "findings": [
-      {
-        "kind": "requirement_gap",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The real-terminal end-to-end verification never exercises the resume command inside a selected project against the real engine; the only proof runs against the stand-in engine.",
-        "behavior": "After the owner selects a project through the client's own interface, asking to resume must continue the session for that project and never be reported as an invalid-request rejection, and the client's real-terminal end-to-end verification against the real engine must prove this and turn red when resume is rejected or the session cannot be resumed.",
-        "task_id": "20261206133321_release-audit-after-the-owner-selects-a-",
-        "evidence": "Task 10's files_changed do not include tests/e2e/run_client_terminal_e2e.py (the release's real-terminal e2e in main); task 5's agent note states the command step was kept in a no-project session because resume failed; task 10's review describes the proof as tests/test_release_audit_session.py 'driven on a real pty against the documented stand-in engine' (tests/delivery_engine.py), which is a stand-in for an integral sibling-repository component and therefore not a valid real-stack end-to-end proof.",
-        "suggestion": "Have the real-terminal e2e select a project through the client's own interactive interface, ask to resume, and assert that the session continues for that project with no invalid-request rejection and that it turns red when resume is rejected — judged against the real engine, not a stand-in."
-      },
-      {
-        "kind": "process_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "Substantial engine product and test changes in the main release change set are not attributed to any reviewed task.",
-        "behavior": "The engine's console, watchdog, controller, model and task-review behaviour changes and their tests are present in the release change set but are covered and reviewed by no task.",
-        "task_id": "20261206133321_release-audit-the-engine-s-task-store-wa",
-        "evidence": "The main release diff changes src/forgel/console.py (+274), controller.py (+12), model.py (+56), watchdog.py (+161), task_review.py (+6), locales/en.json, locales/ru.json, and tests/test_console.py, tests/test_watchdog.py, tests/test_release_train.py, tests/test_daemon.py; none of these appear in the files_changed of tasks 5, 6 or 11 (task 11 lists only tasks.py, daemon.py, release_train.py, tests/test_task_review.py, tests/test_tasks.py, docs and CHANGELOG).",
-        "suggestion": "Task 11's scope names watchdog, release-train, task-review, controller and model behaviour; extend and re-review it so those implementation and test changes are attributed, or create a task that covers and reviews them."
-      }
-    ],
+    "findings": [],
     "coverage": [
       {
-        "requirement": "On startup the client shows an ASCII logo together with the engine version and the Forgel Code version on every interactive start (goal; D-034; FR-8; AC-3).",
+        "requirement": "On startup the client shows an ASCII logo together with the engine version and the Forgel Code version on every interactive start (FR-8; D-034; AC-3).",
         "tasks": [
           8,
           6
@@ -113,7 +94,7 @@
           "Task 8: the first screen of a real interactive session shows the text-art logo with both versions, written once and never reprinted by typing, scrolling, resizing or refreshes.",
           "Task 6: the real-terminal run records a passing startup-identity step whose recorded screen shows the logo and both versions."
         ],
-        "evidence": "Task 8 review passed (identity block in forgel_code/screen.py and compat.py; tests/test_identity_block.py; unittest 701 OK). Task 6 review passed and its recorded startup_identity step; runtime tests/e2e/run_client_terminal_e2e.py exited 0."
+        "evidence": "Task 8 review passed (identity block in forgel_code/screen.py and compat.py; tests/test_identity_block.py; unittest 701 OK). Task 6 review passed; its recorded startup_identity step. Runtime tests/e2e/run_client_terminal_e2e.py exited 0."
       },
       {
         "requirement": "The engine version shown is the running engine's own report; an unreadable engine version is stated plainly rather than invented (assumption under FR-8).",
@@ -137,7 +118,7 @@
           "Task 9: an interactive start on a project with many completed tasks shows a work-state area of at most two rows and no block listing finished tasks.",
           "Task 5: the recorded screen contains no continuous listing of that project's completed tasks."
         ],
-        "evidence": "Task 9 review passed (tests/test_work_section.py; unittest 685 OK); task 5 review and its recorded work_state step; runtime e2e exited 0."
+        "evidence": "Task 9 review passed (tests/test_work_section.py; unittest 685 OK); task 5 review and its recorded work_state step; runtime tests/e2e/run_client_terminal_e2e.py exited 0."
       },
       {
         "requirement": "The section names the task in progress, the last completed task with a completed count and the next queued task with a queued count, within two rows (FR-2, FR-3, FR-4; AC-1).",
@@ -149,7 +130,7 @@
           "Task 9: on a project with a task in progress, several completed and queued tasks, the section names all three with their counts within two rows.",
           "Task 5: a passing working-state step whose screen shows the two-row area naming all three with counts."
         ],
-        "evidence": "Task 9 review and tests/test_work_section.py (685 OK); task 5 review and recorded work_state step; e2e exit 0."
+        "evidence": "Task 9 review and tests/test_work_section.py (685 OK); task 5 review and recorded work_state step; runtime e2e exit 0 (recorded screen shows 'in progress ... completed 4, last ... queued 1, next ...')."
       },
       {
         "requirement": "The section describes only the selected project, states plainly when no project is selected and omits empty parts (FR-5, FR-6; D-033; AC-2).",
@@ -185,7 +166,7 @@
           "Task 7: in a real interactive session the four regions are drawn in distinct colours and the input window is enclosed in a visible border; without colour the regions stay separable.",
           "Task 6: the real-terminal run records a passing screen_regions step showing distinct colours and the bordered window."
         ],
-        "evidence": "Task 7 review passed (tests/test_regions.py; unittest 723 OK); task 6 review and recorded screen_regions step; runtime e2e exited 0."
+        "evidence": "Task 7 review passed (tests/test_regions.py; unittest 723 OK); task 6 review and recorded screen_regions step; runtime e2e exit 0 (screen shows the framed input window)."
       },
       {
         "requirement": "Typing, scrolling, selection and copying keep behaving as a normal terminal: immediate echo, no vanished selection, no reprinted status (FR-11, FR-12, FR-13; AC-5, AC-6).",
@@ -197,7 +178,7 @@
         ],
         "acceptance": [
           "Tasks 5/6: the verification reports passing typing, select-and-copy, scrolling and resize steps; the repeated-status, vanishing-selection and delayed-keystroke steps stay present and strict.",
-          "Task 7/9: the redraw scope is untouched — finished rows are written once and the frame adapts without rewriting rows above the input window."
+          "Tasks 7/9: the redraw scope is untouched — finished rows are written once and the frame adapts without rewriting rows above the input window."
         ],
         "evidence": "Task 7/9 reviews and unit runs; task 5/6 reviews; runtime e2e shows PASS for typing, select_and_copy, scrolling, idle, resize and interrupt and exited 0."
       },
@@ -212,7 +193,7 @@
           "Tasks 5/6: the verification still reports passing diff and markdown/code steps, none dropped.",
           "Task 7: a diff and a marked-up answer are drawn whole with the new regions and frame."
         ],
-        "evidence": "Task 5 review (retained diff/markup steps); task 7 tests/test_regions.py diff/markup test (723 OK); e2e exit 0."
+        "evidence": "Task 5 review (retained diff/markup steps); task 7 tests/test_regions.py diff/markup test (723 OK); runtime e2e exit 0."
       },
       {
         "requirement": "'All of it' is proven by the client's real-terminal e2e, which must still fail on repeated status output, a vanishing selection, a delayed keystroke, and on a missing logo, versions, compact section or borders (FR-15; AC-7).",
@@ -227,12 +208,12 @@
         "evidence": "Tasks 5/6 reviews; environment.yaml declares the new scenarios; tests/test_client_terminal_work_state.py and tests/test_client_terminal_identity.py; runtime tests/e2e/run_client_terminal_e2e.py exited 0 with the new steps."
       },
       {
-        "requirement": "The release was replanned before continuing, carrying already-started work into the new plan instead of restarting it (goal; D-036).",
+        "requirement": "The release was replanned before continuing, carrying already-started work into the new plan instead of restarting it (D-036).",
         "tasks": [],
         "acceptance": [
           "The release was replanned and already-started work carried over."
         ],
-        "evidence": "Tasks 0–4 (earlier plan 20261205175634) are cancelled; the five replacement tasks 5–9 are specified in plan 20261205185120_rework-the-forgel-code-terminal-client-s, including the carried-over work-state and identity/colour work, and all are done and reviewed."
+        "evidence": "Tasks 0–4 (earlier plan 20261205175634) are cancelled; the replacement tasks 5–9 are specified in plan 20261205185120_rework-the-forgel-code-terminal-client-s, including the carried-over work-state and identity/colour work, and all are done and reviewed."
       },
       {
         "requirement": "The client change lands as a new version on top of the released client; no published tag is rewritten (scope boundary).",
@@ -240,22 +221,25 @@
           7,
           8,
           9,
-          10
+          10,
+          12
         ],
         "acceptance": [
           "The screen work is delivered as the next client version, with the final version left to the release finalizer."
         ],
-        "evidence": "forgel_code/__init__.py is 0.6.0-alpha.4 (internal alpha; the earlier matrix said alpha.3 — stale claim corrected); CHANGELOG Unreleased entries; no final version present before publication."
+        "evidence": "forgel_code/__init__.py is 0.6.0-alpha.4 (internal alpha; earlier matrix said alpha.3 — stale claim corrected); CHANGELOG Unreleased entries; no final version present before publication."
       },
       {
-        "requirement": "After a project is selected, resume is accepted and scoped to that project; a refusal is stated plainly and keeps the session usable; and the real-terminal verification proves resume inside a selected project against the real engine (task 10 R6/AC5).",
+        "requirement": "After a project is selected through the client's own interface, resume continues that project's session, a refusal is stated plainly and keeps the session usable, and the real-terminal verification proves pick-then-resume against the real engine and fails when resume is rejected or the session cannot be continued (task 10 R6/AC5; task 12 requirements).",
         "tasks": [
-          10
+          10,
+          12
         ],
         "acceptance": [
-          "Task 10 AC5: the client's real-terminal verification passes its command step with a project selected and fails when resume is rejected as invalid or the session cannot be resumed, against the real engine."
+          "Task 10: the client's real-terminal verification passes its command step with a project selected and fails when resume is rejected as invalid.",
+          "Task 12: the real-terminal verification covers picking a project through the client's own interface followed by asking to resume, and passes only while that project's session is continued with its earlier conversation."
         ],
-        "evidence": "Task 10 review + tests/test_interactive.py resume tests, unittest 732 OK; but task 10's files_changed omit tests/e2e/run_client_terminal_e2e.py, and its proof selects a project and resumes in tests/test_release_audit_session.py 'against the documented stand-in engine' — the real-terminal e2e against the real engine is not extended (see finding)."
+        "evidence": "Task 10 review + tests/test_interactive.py resume tests (732 OK). Task 12 review extended tests/e2e/run_client_terminal_e2e.py and tests/test_client_terminal_resume.py (1140 OK); runtime tests/e2e/run_client_terminal_e2e.py exited 0 with 'PASS continued conversation: the resumed session is still the picked project's and still carries its earlier conversation'. The round-2 gap (real e2e not extended) is now closed by task 12; earlier 'see finding' note is stale."
       }
     ]
   },
@@ -270,5 +254,6 @@
     "20261205175634_identit-tsblock-und-bereichsfarben-im-ec"
   ],
   "next_at": "",
-  "error_retries": 0
+  "error_retries": 0,
+  "versions_finalized": true
 }

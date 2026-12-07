@@ -1,14 +1,13 @@
 # Release audit 20261205174207213401_rework-the-forgel-code-terminal-client-s-screen-
 
-- Round: 2
-- Verdict: fail
-- At: 2026-12-06T19:29:54+00:00
+- Round: 3
+- Verdict: pass
+- At: 2026-12-07T05:09:53+00:00
 
 ## Summary
 
-The owner's screen rework is delivered and proven by the real-terminal e2e: the run exits 0 and shows the first screen with a framed, colour-separated input window, the compact project-scoped work state (and its plain no-project form), immediate echo, stable selection and no reprinted status; the logo-plus-both-versions identity block and the region colours/border are covered by the added e2e steps and their unit tests. Two issues remain before a clean pass. (1) The resume fix delivered by task 10 is proven only in a pty test driven against the stand-in engine (`tests/delivery_engine.py`); the release's real-terminal e2e in `main` (`tests/e2e/run_client_terminal_e2e.py`) was not extended, so its command step still runs in a no-project session and resume inside a selected project is never exercised against the real engine. (2) The main release change set contains substantial engine product and test changes (console, watchdog, model, controller, task-review, locales) that no reviewed task's change set names; task 11's title covers watchdog/controller/model behaviour but its attributed files are limited to tasks.py, daemon.py and release_train.py.
+The change set delivers every requirement of the owner statement. Startup now shows an ASCII logo with the engine version (taken from the engine's own report) and the Forgel Code version (task 8); the completed-task history dump is replaced by a project-scoped working-state section of at most two rows naming the in-progress task, the last completed task with its count and the next queued task with its count, or a plain no-project statement (task 9); the current project, task list, current work and input window are drawn in four distinct colours with the input window enclosed in a border that degrades to labels/separators without colour (task 7). The client's real-terminal end-to-end run was extended for the compact work state (task 5) and the startup identity and region colours/border (task 6), and the earlier resume finding is now closed because task 12 extended the same real-terminal end-to-end harness (tests/e2e/run_client_terminal_e2e.py) for pick-then-resume. The runtime ran all declared program end-to-end commands once for this audit — run_self_hosting_e2e.py, run_client_e2e.py, run_session_e2e.py, run_control_e2e.py and run_client_terminal_e2e.py, each exit 0. Repository unit gates passed (code 723/701/685/732 tests OK; main 1098/1112/1132/1140 tests OK) and every task carries an independent review pass. The code package carries internal alpha 0.6.0-alpha.4 with no final version written before publication, which is the correct pre-publication state. No blocking defect, regression, leaked secret, unsafe input, migration or rollback issue was found.
 
 ## Findings
 
-- [major] [requirement_gap] main: The real-terminal end-to-end verification never exercises the resume command inside a selected project against the real engine; the only proof runs against the stand-in engine. — Have the real-terminal e2e select a project through the client's own interactive interface, ask to resume, and assert that the session continues for that project with no invalid-request rejection and that it turns red when resume is rejected — judged against the real engine, not a stand-in.
-- [major] [process_defect] main: Substantial engine product and test changes in the main release change set are not attributed to any reviewed task. — Task 11's scope names watchdog, release-train, task-review, controller and model behaviour; extend and re-review it so those implementation and test changes are attributed, or create a task that covers and reviews them.
+- none

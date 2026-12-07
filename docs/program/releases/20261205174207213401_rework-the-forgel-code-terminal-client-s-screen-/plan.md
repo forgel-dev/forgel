@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Rework the Forgel Code terminal client's screen so that it opens with an ASCII logo together with the engine version and the Forgel Code version, shows a compact working-state section of at most two rows for the selected project — the task in progress, the last completed task with a count of completed tasks and the next queued task with a count of tasks still queued, or a plain statement that no project is selected — instead of printing the entire completed-task history, and gives the current project, the task list, the current work and the input window visually distinct colours with a border around the input window; all of it proven by the client's real-terminal end-to-end verification, which must still fail on repeated status output, a vanishing selection or a delayed keystroke.
 - Class: minor
-- Status: running
+- Status: ready
 - Created: 2026-12-05T19:08:06+00:00
 - Plan: `20261205185120_rework-the-forgel-code-terminal-client-s`
 
@@ -30,10 +30,10 @@ Rework the Forgel Code terminal client's screen so that it opens with an ASCII l
 - `20261205190805_show-a-compact-project-scoped-work-state` — Show a compact project-scoped work state instead of the task history (code, done)
 - `20261206133321_release-audit-after-the-owner-selects-a-` — Release audit: After the owner selects a project, the client's resume command reports 'invalid (code, done)
 - `20261206133321_release-audit-the-engine-s-task-store-wa` — Release audit: The engine's task-store, watchdog, release-train, task-review, controller and mo (main, done)
-- `20261206192954_release-audit-after-the-owner-selects-a-` — Release audit: After the owner selects a project through the client's own interface, asking to (main, pending)
+- `20261206192954_release-audit-after-the-owner-selects-a-` — Release audit: After the owner selects a project through the client's own interface, asking to (main, done)
 
 ## Audit
 
-- Rounds: 2
-- Verdict: fail
+- Rounds: 3
+- Verdict: pass
 - Report: `docs/program/releases/20261205174207213401_rework-the-forgel-code-terminal-client-s-screen-/audit.md`
