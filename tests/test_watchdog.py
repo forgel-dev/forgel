@@ -98,6 +98,9 @@ class WatchedCommandTest(unittest.TestCase):
         self.assertEqual(code, 137)
         self.assertIn("the watchdog stopped the command", output)
         self.assertIn("no progress", output)
+        self.assertIn("Diagnostics", output)
+        self.assertIn("busy_process", output)
+        self.assertIn("process_tree", output)
         self.assertLess(time.monotonic() - started, 10)
         self.assertTrue(judge.calls)
         context, evidence = judge.calls[0]

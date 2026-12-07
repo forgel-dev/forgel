@@ -1147,10 +1147,23 @@ def watch_process(
             if verdict is not None and verdict.hung:
                 _stop(proc)
                 reader.join(timeout=5)
+                diagnostic = {
+                    "reason": verdict.reason or "no reason given",
+                    "elapsed_seconds": evidence.get(
+                        "elapsed_seconds"
+                    ),
+                    "pids": evidence.get("pids"),
+                    "busy_process": evidence.get("busy_process"),
+                    "process_tree": evidence.get("process_tree"),
+                }
                 return 137, (
                     "the watchdog stopped the command: "
                     + (verdict.reason or "no reason given")
-                    + "\n"
+                    + "\n\nDiagnostics:\n"
+                    + json.dumps(
+                        diagnostic, ensure_ascii=False, indent=1
+                    )[:24_000]
+                    + "\n\n"
                     + capture.text()
                 )
             next_check = check_started + interval
