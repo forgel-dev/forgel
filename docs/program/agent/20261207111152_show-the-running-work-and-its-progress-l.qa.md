@@ -6,13 +6,13 @@
 - Verdict: **FAIL**
 - Failure kind: `check`
 - Exit code: 1
-- Finished: 2026-12-08T17:45:29+00:00
+- Finished: 2026-12-08T19:09:21+00:00
 
 ## Checks
 
 - environment test: fail (exit 1) [environment project @ /Users/okalistratov/Documents/sites/metaharness]
 - environment e2e: pass (exit 0) [e2e project @ /Users/okalistratov/Documents/sites/metaharness]
-- repository test: fail (exit 1) [repo code @ /Users/okalistratov/Documents/sites/code]
+- repository test: pass (exit 0) [repo code @ /Users/okalistratov/Documents/sites/code]
 
 ## Output
 
@@ -22,18 +22,18 @@ $ python3 -m unittest discover -s tests
 ......................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpifial8dm/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpifial8dm/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp8z2sqb5v/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp8z2sqb5v/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-2e2e1b47: 1 task(s) recorded and queued
+[plan] client-abd8722b: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-...............................................................E......................................................................................................................................[agent] 20261208172959_inspect-and-finish: context handoff to session 2 (~8924/3072 tokens)
-[agent] 20261208173008_record-the-handoff: context handoff to session 2 (~5171/3072 tokens)
-[agent] 20261208173008_record-the-handoff: context handoff to session 3 (~9446/3072 tokens)
-.................................................................................E......................................................................................................E..............................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp8z4kho77/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp8z4kho77/no-such-folder'
-....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp0t6do1wy/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp0t6do1wy/private'
+...............................................................E......................................................................................................................................[agent] 20261208185434_inspect-and-finish: context handoff to session 2 (~8927/3072 tokens)
+[agent] 20261208185443_record-the-handoff: context handoff to session 2 (~5168/3072 tokens)
+[agent] 20261208185443_record-the-handoff: context handoff to session 3 (~9443/3072 tokens)
+.................................................................................E......................................................................................................E..............................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmps1_a61ex/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmps1_a61ex/no-such-folder'
+....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpo4cns_ky/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpo4cns_ky/private'
 .................................[spec] task 1/1: writing
-[plan] proposals-d91812c1: 1 task(s) recorded and queued
+[plan] proposals-8a9cb9e5: 1 task(s) recorded and queued
 ....................................................................................................................................................................................................................................................................................E.............................................................................................................................................................................................
 ======================================================================
 ERROR: test_a_progress_checkpoint_without_an_answer_fails_the_attempt (test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_without_an_answer_fails_the_attempt)
@@ -251,7 +251,7 @@ Traceback (most recent call last):
 forgel.model.ModelUnavailable: the controlling model is unavailable after 3 transport attempts: scripted model client has no response left
 
 ----------------------------------------------------------------------
-Ran 1224 tests in 353.114s
+Ran 1224 tests in 337.815s
 
 FAILED (errors=4)
 [intake] running
@@ -629,5 +629,5 @@ FAILED (errors=4)
 [audit] running
 [audit] completed
 [approval] ru
-... [truncated, 27036 chars]
+... [truncated, 25014 chars]
 ```
