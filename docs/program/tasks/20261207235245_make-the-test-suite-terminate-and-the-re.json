@@ -107,7 +107,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -148,19 +148,29 @@
     {
       "status": "pending",
       "at": "2026-12-08T05:21:38+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-08T05:21:44+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-08T10:12:29+00:00"
     }
   ],
   "created_at": "2026-12-07T23:52:45+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-08T05:21:44+00:00",
+  "finished_at": "2026-12-08T10:12:29+00:00",
   "result": {
-    "summary": "Completed work packages 1-3 of the task on top of the previous attempt, addressing the reviewer feedback.\n\nController decision (src/forgel/controller.py): every decision now ends. A failed or refused model call, a reply that carries no JSON decision (plain text or tool-call markup), and a JSON reply that names no usable operation each end the decision immediately with ControllerError(\"no answer could be obtained from the model service: ...\") and the same request is never sent again. The clarification re-ask loop on the unreadable-answer path is removed, so no decision can spin on the model service; readable answers still produce the same Decision, and the readable-protocol steps (context page, read-only tools) and the successful path are unchanged. The earlier ModelError ending and the daemon's ControllerError handler, which records the failure through _controller_stopped (summary and failure.message plus a controller_stopped ledger event), are kept, so the affected work stops instead of restarting the decision; the release train's own backoff above the decision stays as it is.\n\nTests: the controller failure-path tests that encoded the endless re-ask now assert the decision ended with the reported failure and that only one request was made (unknown operation, empty decision, repeated invalid decisions, non-JSON text, XML/tool markup, and the former \"contract correction\" case). A new daemon-level case scripts an unreadable reply followed by a valid one and asserts the task stops failed with \"no answer could be obtained\" in summary and failure.message and that exactly one request was made; the existing daemon case for a refused call stays. The release-train malformed-answer case now asserts the decision ended and the release records the controller failure instead of re-asking.\n\nReal-terminal gate (carried over and confirmed): environment/Dockerfile installs the X11 client library beside Xvfb, xterm and fonts; tests/test_environment.py asserts all three capabilities; tests/e2e/terminal_driver.py fails the run by name when the library or a program is missing and drives an installed client through a real xterm on the run's own Xvfb display; tests/e2e/README.md and docs/engine-behaviour.md state the behaviour.\n\nEvidence: python3 -m unittest discover -s tests ran 1208 tests to completion, OK (about 296 s); no test waits on the model service.; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: $ env FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py # cwd: /Users/okalistratov/Documents/sites/metaharness === CLIENT TERMINAL E2E === PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-lwxita_j/client/bin/forgel-code, which reports forgel-code 0.7.0-alpha.1 minimum supported engine version: 0.1.0] PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.7.0-alpha.1' and the engine running in this stack reports '0.5.0-alpha.2'] PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{\"command\": \"use\", \"project\": \"terminal-e2e-bedc1d28\", \"ok\": true, \"result\": {\"ok\": true, \"kind\": \"use\", \"text\": \"Selected terminal e2e (terminal-e2e-bedc1d28) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"terminal-e2e-bedc1d28\", \"name\": \"terminal e2e\"}}}'; the engine's session holds 'terminal-e2e-bedc1d28', expected 'terminal-e2e-bedc1d28'] FAIL driver crashed: GateErr",
+    "summary": "Finished work packages 1–3 of the task and cleared the remaining blocker from the review.\n\n**Work package 1 (controller decision ends): kept as delivered by the previous attempt and left intact.** A failed call, a reply without a readable JSON decision and a reply naming no usable operation each end the decision with `ControllerError(\"no answer could be obtained from the model service: ...\")` and the same request is never sent again; a readable answer still yields the same `Decision`. The daemon's `ControllerError` handler records the stop through `_controller_stopped` (summary, `failure.message`, `controller_stopped` ledger event) and does not restart the decision. Its tests (controller failure/success paths, daemon stop case, release-train expectations) are unchanged and pass.\n\n**Work package 2 (suite terminates and covers both endings): kept.** The repository gate now completes: `python3 -m unittest discover -s tests` → Ran 1210 tests, OK (306 s), no test waits on the model service.\n\n**Work package 3 (real-terminal run drives a terminal) — this is what still failed, and what I changed.**\n- `tests/e2e/terminal_driver.py`: the driver no longer imports `Xlib`; it loads the machine's own X11 client library (`libX11` + the `Xtst` input extension) through `ctypes` and drives keys, pointer drags, wheel turns, focus, window geometry, selections and pixel read-back through it. Both libraries are taken from one installation, because loading a second copy of the client library aborts the process. A machine without the library fails the run with a `GateError` naming the missing capability; `Xvfb`/`xterm` are still required and still named. The connection is now closed before the display is torn down so the run exits cleanly.\n- `tests/e2e/run_client_terminal_e2e.py`: a named step that reads output an earlier step would have left on the terminal now produces that output through the session's own interface first (`select_and_copy` asks the message it selects, `scrolling` asks the long answer it scrolls), and the selection step judges the rows once the session has finished drawing them. The full run's behaviour is unchanged because it already has that output.\n- `environment/Dockerfile`: provides `libx11-6` and `libxtst6` (the client library and input extension the driver loads) instead of the Python binding.\n- `tests/test_environment.py`: the image check now asserts the client library and its input extension; new tests cover that the driver fails naming the missing X11 client library and that both libraries come from one installation.\n- `tests/e2e/README.md`: documents the capability the run needs and that a named step produces the output it reads when run alone.\n- `pyproject.toml`: dropped the now unused `python-xlib` dev dependency.\n\n**Evidence (the declared gate, run on an interpreter that has no Python X11 binding):**\n- `env FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling env PYTHONPATH=src <python3.14> tests/e2e/run_client_terminal_e2e.py` → PASS installed copy, identity source, project pick, session, the three typing outcomes, both selection outcomes, copy and \"selecting and copying leave the screen as it was\", both scrolling outcomes, \"PASS client terminal e2e is green\" (exit 0).\n- The full gate without a scenario filter → every named step PASS, \"PASS client terminal e2e is green\" (exit 0), including the four region colours read from the terminal's own pixels, startup identity, work state/movement, diff, markup, resize and interrupt.",
     "files_changed": [
       "docs/engine-behaviour.md",
       "environment/Dockerfile",
+      "pyproject.toml",
       "src/forgel/controller.py",
       "src/forgel/daemon.py",
       "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
       "tests/e2e/terminal_driver.py",
       "tests/test_controller.py",
       "tests/test_daemon.py",
@@ -529,33 +539,276 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pip",
+          "--version"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "setup",
+          "src/forgel/task_qa.py",
+          "src/forgel/environment.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/local/opt/python@3.14/bin/python3.14",
+          "-m",
+          "pip",
+          "install",
+          "--disable-pip-version-check",
+          "--no-input",
+          "--quiet",
+          "--target",
+          "/tmp/forgel-xlib-probe",
+          "python-xlib>=0.33"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "/opt/X11/lib"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import glob,os,subprocess\ncands=[]\nfor name in ('python','python3','python3.11','python3.12','python3.13','python3.14'):\n    for d in os.environ.get('PATH','').split(os.pathsep):\n        p=os.path.join(d,name)\n        if os.path.isfile(p) and os.access(p,os.X_OK):\n            cands.append(p)\nfor p in sorted(set(cands)):\n    r=subprocess.run([p,'-c','import Xlib;print(Xlib.__version__)'],capture_output=True,text=True)\n    print(p, '->', (r.stdout.strip() or r.stderr.strip().splitlines()[-1] if (r.stdout or r.stderr) else ''))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/local/opt/python@3.14/bin/python3.14",
+          "-c",
+          "import ctypes, ctypes.util\nfor n in ('X11','Xtst'):\n    print(n, repr(ctypes.util.find_library(n)))\nfor p in ('/opt/X11/lib/libX11.dylib','/opt/X11/lib/libXtst.dylib','libX11.dylib','libX11.so.6','libXtst.so.6'):\n    try:\n        ctypes.CDLL(p); print('ok', p)\n    except OSError as exc:\n        print('no', p, exc)\n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin",
+          "/usr/local/opt/python@3.14/bin/python3.14",
+          "tests/e2e/_probe_driver.py"
+        ],
+        "exit_code": -6
+      },
+      {
+        "command": [
+          "env",
+          "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin",
+          "/usr/local/opt/python@3.14/bin/python3.14",
+          "tests/e2e/_probe_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin",
+          "/usr/local/opt/python@3.14/bin/python3.14",
+          "tests/e2e/_probe_driver.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin",
+          "/usr/local/opt/python@3.14/bin/python3.14",
+          "tests/e2e/_probe_driver.py"
+        ],
+        "exit_code": -6
+      },
+      {
+        "command": [
+          "ls",
+          "-l",
+          "/usr/local/lib/libX11.dylib",
+          "/usr/local/lib/libXtst.dylib"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin",
+          "/usr/local/opt/python@3.14/bin/python3.14",
+          "tests/e2e/_probe_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin",
+          "/usr/local/opt/python@3.14/bin/python3.14",
+          "tests/e2e/_probe_driver.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin",
+          "/usr/local/opt/python@3.14/bin/python3.14",
+          "tests/e2e/_probe_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+          "FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling",
+          "PYTHONPATH=src",
+          "/usr/local/opt/python@3.14/bin/python3.14",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+          "FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling",
+          "PYTHONPATH=src",
+          "/usr/local/opt/python@3.14/bin/python3.14",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_environment",
+          "tests.test_controller",
+          "tests.test_daemon",
+          "tests.test_release_train"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_environment",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+          "PYTHONPATH=src",
+          "/usr/local/opt/python@3.14/bin/python3.14",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "tests/e2e/terminal_driver.py",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/test_environment.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "/usr/local/bin/ruff"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "which",
+          "Xvfb",
+          "xterm"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "......................................................................................error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpr9gx9z86/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpr9gx9z86/model-script.json does not exist\n.......[spec] task 1/1: writing\n[plan] client-95620513: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n................................................................................................................................................................................................[agent] 20261208051045_inspect-and-finish: context handoff to session 2 (~8927/3072 tokens)\n[agent] 20261208051052_record-the-handoff: context handoff to session 2 (~5168/3072 tokens)\n[agent] 20261208051052_record-the-handoff: context handoff to session 3 (~9443/3072 tokens)\n..................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmphklt6eff/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmphklt6eff/no-such-folder'\n....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp8j8dt6jq/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp8j8dt6jq/private'\n.................................[spec] task 1/1: writing\n[plan] proposals-2a72b3ae: 1 task(s) recorded and queued\n.............................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 1208 tests in 304.593s\n\nOK\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] ru\n... [output truncated, 11530 chars; rerun with a narrower command or read the file with read_file]",
+    "test_output": "......................................................................................error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3dtj6jkw/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3dtj6jkw/model-script.json does not exist\n.......[spec] task 1/1: writing\n[plan] client-4e2c7a97: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n................................................................................................................................................................................................[agent] 20261208100729_inspect-and-finish: context handoff to session 2 (~8921/3072 tokens)\n[agent] 20261208100737_record-the-handoff: context handoff to session 2 (~5168/3072 tokens)\n[agent] 20261208100737_record-the-handoff: context handoff to session 3 (~9443/3072 tokens)\n....................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmppjwm8nma/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmppjwm8nma/no-such-folder'\n....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpl6svu_ep/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpl6svu_ep/private'\n.................................[spec] task 1/1: writing\n[plan] proposals-2e454aa6: 1 task(s) recorded and queued\n.............................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 1210 tests in 315.639s\n\nOK\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] \n... [output truncated, 11532 chars; rerun with a narrower command or read the file with read_file]",
     "assumptions": [
       "The graphics client library is not new to the product: the terminal driver already depends on it, and what is missing is only that the isolated environment of the verification makes it available to the run.",
       "The display and the terminal window available to that run remain sufficient; only the client library was absent.",
       "An answer that cannot be obtained covers both a refusal raised while asking and an answer that carries no readable decision.",
       "Ending the decision means the failure is recorded against the affected work and reported; the runtime's own retry policy above the decision stays as it is.",
       "The real-terminal verification keeps all of its existing named outcomes and their expected observable behaviour; only the availability of the terminal changes.",
-      "An answer that cannot be obtained covers both a refusal raised while asking and a reply that carries no readable decision; both end the decision with the reported failure, without narrowing the scope.",
-      "A reply that requests a context page or a read-only tool is a readable answer and keeps the existing protocol loop; only replies that carry no usable decision end the decision.",
-      "Ending the decision records the failure against the affected work; the runtime's own retry policy above the decision, including the release train's backoff, stays as it is.",
-      "The successful readable-answer path and its coverage are unchanged; only checks that encoded the failure loop were replaced with checks of the ended decision.",
-      "The real-terminal verification keeps its existing named outcomes and only gains the availability of the X11 client library; a missing capability still fails the run by name."
+      "The terminal driver loads the machine's X11 client library (libX11 with its Xtst input extension) through ctypes instead of a Python binding, because the interpreter the gate runs in has no binding installed and no package index is reachable from the run.",
+      "Both X11 libraries are taken from one installation of them, so a single process never holds two copies of the client library.",
+      "A named real-terminal step that reads output an earlier step would have produced obtains that output through the session's own interface, so the named outcomes are exercised even when only those steps run.",
+      "The Python X11 binding is no longer a project dependency because nothing imports it; the image recipe provides the client library the driver loads."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 107,
-      "estimated_input_tokens": 6448708,
-      "provider_input_tokens": 7776093,
-      "provider_output_tokens": 44615,
-      "cache_hit_tokens": 7623808,
-      "cache_miss_tokens": 152285,
-      "estimated_tokens": 69643,
+      "model_calls": 184,
+      "estimated_input_tokens": 13668879,
+      "provider_input_tokens": 18215606,
+      "provider_output_tokens": 123451,
+      "cache_hit_tokens": 17948416,
+      "cache_miss_tokens": 267190,
+      "estimated_tokens": 131205,
       "state": ""
     },
     "test_removals": [
@@ -607,12 +860,13 @@
     ],
     "escalated": [],
     "git": {
-      "base": "aab065ed9b07a37404c2ccadb9c73381083ac14e",
-      "head": "4b7f3558a75145d3d46e4bd3469e5ff8c8ec73f7",
-      "commit": "4b7f3558a75145d3d46e4bd3469e5ff8c8ec73f7",
+      "base": "8ad4f161cf0fc657aa4a2f9c210084228e70b216",
+      "head": "a7b1a1025773b8cf8432b91e36429a21c29453ba",
+      "commit": "a7b1a1025773b8cf8432b91e36429a21c29453ba",
       "commits": [
         "9de75ac2536c7972ce7512aa5c12cc278dc24eb8",
-        "4b7f3558a75145d3d46e4bd3469e5ff8c8ec73f7"
+        "4b7f3558a75145d3d46e4bd3469e5ff8c8ec73f7",
+        "a7b1a1025773b8cf8432b91e36429a21c29453ba"
       ]
     },
     "report": "docs/program/agent/20261207235245_make-the-test-suite-terminate-and-the-re.md",
@@ -679,6 +933,7 @@
       ],
       "review_required": false,
       "failure_kind": "check"
-    }
+    },
+    "failure": {}
   }
 }

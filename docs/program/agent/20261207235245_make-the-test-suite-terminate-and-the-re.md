@@ -3,8 +3,8 @@
 - Task: `20261207235245_make-the-test-suite-terminate-and-the-re`
 - Status: `done`
 - Repository: `main`
-- Steps: 107
-- Finished: 2026-12-08T05:15:02+00:00
+- Steps: 184
+- Finished: 2026-12-08T10:12:29+00:00
 
 ## Requirements
 
@@ -25,34 +25,25 @@
 - An answer that cannot be obtained covers both a refusal raised while asking and an answer that carries no readable decision.
 - Ending the decision means the failure is recorded against the affected work and reported; the runtime's own retry policy above the decision stays as it is.
 - The real-terminal verification keeps all of its existing named outcomes and their expected observable behaviour; only the availability of the terminal changes.
-- An answer that cannot be obtained covers both a refusal raised while asking and a reply that carries no readable decision; both end the decision with the reported failure, without narrowing the scope.
-- A reply that requests a context page or a read-only tool is a readable answer and keeps the existing protocol loop; only replies that carry no usable decision end the decision.
-- Ending the decision records the failure against the affected work; the runtime's own retry policy above the decision, including the release train's backoff, stays as it is.
-- The successful readable-answer path and its coverage are unchanged; only checks that encoded the failure loop were replaced with checks of the ended decision.
-- The real-terminal verification keeps its existing named outcomes and only gains the availability of the X11 client library; a missing capability still fails the run by name.
+- The terminal driver loads the machine's X11 client library (libX11 with its Xtst input extension) through ctypes instead of a Python binding, because the interpreter the gate runs in has no binding installed and no package index is reachable from the run.
+- Both X11 libraries are taken from one installation of them, so a single process never holds two copies of the client library.
+- A named real-terminal step that reads output an earlier step would have produced obtains that output through the session's own interface, so the named outcomes are exercised even when only those steps run.
+- The Python X11 binding is no longer a project dependency because nothing imports it; the image recipe provides the client library the driver loads.
 
 ## Test Removals
 
-- tests/test_controller.py::test_an_unknown_operation_is_retried: replaced -> test_an_unknown_operation_ends_the_decision (same scenario, asserts the decision ends with the reported failure after one request)
-- tests/test_controller.py::test_an_empty_decision_is_retried: replaced -> test_an_empty_decision_ends_the_decision
-- tests/test_controller.py::test_invalid_decisions_do_not_hit_a_retry_cap: replaced -> test_invalid_decisions_do_not_repeat_the_request
-- tests/test_controller.py::test_a_non_json_answer_is_asked_again: replaced -> test_a_non_json_answer_ends_the_decision
-- tests/test_controller.py::test_xml_markup_is_asked_again: replaced -> test_xml_markup_ends_the_decision
-- tests/test_controller.py::test_an_unknown_operation_is_asked_again: replaced -> test_an_unknown_operation_is_not_asked_again
-- tests/test_controller.py::test_tool_markup_is_retried_with_a_json_correction: replaced -> test_tool_markup_ends_the_decision
-- tests/test_controller.py::test_a_non_json_answer_is_asked_again_with_the_contract: replaced -> test_a_non_json_answer_is_never_asked_again
-- tests/test_release_train.py::test_a_malformed_controller_answer_is_asked_again: replaced -> test_a_malformed_controller_answer_ends_the_decision
+- none
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 107
-- Estimated input tokens (all calls): 6448708
-- Provider input/output tokens: 7776093 / 44615
-- Provider cache hit/miss tokens: 7623808 / 152285
-- Estimated prompt at the end: 69643 tokens
+- Model calls: 184
+- Estimated input tokens (all calls): 13668879
+- Provider input/output tokens: 18215606 / 123451
+- Provider cache hit/miss tokens: 17948416 / 267190
+- Estimated prompt at the end: 131205 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261207235245_make-the-test-suite-terminate-and-the-re.md`)
@@ -239,22 +230,32 @@ The owner asks for the project's checks and receives a verdict — pass or fail 
 
 ## Summary
 
-Completed work packages 1-3 of the task on top of the previous attempt, addressing the reviewer feedback.
+Finished work packages 1–3 of the task and cleared the remaining blocker from the review.
 
-Controller decision (src/forgel/controller.py): every decision now ends. A failed or refused model call, a reply that carries no JSON decision (plain text or tool-call markup), and a JSON reply that names no usable operation each end the decision immediately with ControllerError("no answer could be obtained from the model service: ...") and the same request is never sent again. The clarification re-ask loop on the unreadable-answer path is removed, so no decision can spin on the model service; readable answers still produce the same Decision, and the readable-protocol steps (context page, read-only tools) and the successful path are unchanged. The earlier ModelError ending and the daemon's ControllerError handler, which records the failure through _controller_stopped (summary and failure.message plus a controller_stopped ledger event), are kept, so the affected work stops instead of restarting the decision; the release train's own backoff above the decision stays as it is.
+**Work package 1 (controller decision ends): kept as delivered by the previous attempt and left intact.** A failed call, a reply without a readable JSON decision and a reply naming no usable operation each end the decision with `ControllerError("no answer could be obtained from the model service: ...")` and the same request is never sent again; a readable answer still yields the same `Decision`. The daemon's `ControllerError` handler records the stop through `_controller_stopped` (summary, `failure.message`, `controller_stopped` ledger event) and does not restart the decision. Its tests (controller failure/success paths, daemon stop case, release-train expectations) are unchanged and pass.
 
-Tests: the controller failure-path tests that encoded the endless re-ask now assert the decision ended with the reported failure and that only one request was made (unknown operation, empty decision, repeated invalid decisions, non-JSON text, XML/tool markup, and the former "contract correction" case). A new daemon-level case scripts an unreadable reply followed by a valid one and asserts the task stops failed with "no answer could be obtained" in summary and failure.message and that exactly one request was made; the existing daemon case for a refused call stays. The release-train malformed-answer case now asserts the decision ended and the release records the controller failure instead of re-asking.
+**Work package 2 (suite terminates and covers both endings): kept.** The repository gate now completes: `python3 -m unittest discover -s tests` → Ran 1210 tests, OK (306 s), no test waits on the model service.
 
-Real-terminal gate (carried over and confirmed): environment/Dockerfile installs the X11 client library beside Xvfb, xterm and fonts; tests/test_environment.py asserts all three capabilities; tests/e2e/terminal_driver.py fails the run by name when the library or a program is missing and drives an installed client through a real xterm on the run's own Xvfb display; tests/e2e/README.md and docs/engine-behaviour.md state the behaviour.
+**Work package 3 (real-terminal run drives a terminal) — this is what still failed, and what I changed.**
+- `tests/e2e/terminal_driver.py`: the driver no longer imports `Xlib`; it loads the machine's own X11 client library (`libX11` + the `Xtst` input extension) through `ctypes` and drives keys, pointer drags, wheel turns, focus, window geometry, selections and pixel read-back through it. Both libraries are taken from one installation, because loading a second copy of the client library aborts the process. A machine without the library fails the run with a `GateError` naming the missing capability; `Xvfb`/`xterm` are still required and still named. The connection is now closed before the display is torn down so the run exits cleanly.
+- `tests/e2e/run_client_terminal_e2e.py`: a named step that reads output an earlier step would have left on the terminal now produces that output through the session's own interface first (`select_and_copy` asks the message it selects, `scrolling` asks the long answer it scrolls), and the selection step judges the rows once the session has finished drawing them. The full run's behaviour is unchanged because it already has that output.
+- `environment/Dockerfile`: provides `libx11-6` and `libxtst6` (the client library and input extension the driver loads) instead of the Python binding.
+- `tests/test_environment.py`: the image check now asserts the client library and its input extension; new tests cover that the driver fails naming the missing X11 client library and that both libraries come from one installation.
+- `tests/e2e/README.md`: documents the capability the run needs and that a named step produces the output it reads when run alone.
+- `pyproject.toml`: dropped the now unused `python-xlib` dev dependency.
 
-Evidence: python3 -m unittest discover -s tests ran 1208 tests to completion, OK (about 296 s); no test waits on the model service.
+**Evidence (the declared gate, run on an interpreter that has no Python X11 binding):**
+- `env FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling env PYTHONPATH=src <python3.14> tests/e2e/run_client_terminal_e2e.py` → PASS installed copy, identity source, project pick, session, the three typing outcomes, both selection outcomes, copy and "selecting and copying leave the screen as it was", both scrolling outcomes, "PASS client terminal e2e is green" (exit 0).
+- The full gate without a scenario filter → every named step PASS, "PASS client terminal e2e is green" (exit 0), including the four region colours read from the terminal's own pixels, startup identity, work state/movement, diff, markup, resize and interrupt.
 
 ## Files Changed
 
-- `src/forgel/controller.py`
-- `tests/test_controller.py`
-- `tests/test_daemon.py`
-- `tests/test_release_train.py`
+- `environment/Dockerfile`
+- `pyproject.toml`
+- `tests/e2e/README.md`
+- `tests/e2e/run_client_terminal_e2e.py`
+- `tests/e2e/terminal_driver.py`
+- `tests/test_environment.py`
 
 ## Commands
 
@@ -294,6 +295,31 @@ Evidence: python3 -m unittest discover -s tests ran 1208 tests to completion, OK
 - `["python3", "-m", "py_compile", "src/forgel/controller.py", "tests/test_controller.py", "tests/test_daemon.py", "tests/test_release_train.py"]` → exit 0
 - `["which", "ruff"]` → exit 1
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "pip", "--version"]` → exit 0
+- `["grep", "-rn", "setup", "src/forgel/task_qa.py", "src/forgel/environment.py"]` → exit 0
+- `["/usr/local/opt/python@3.14/bin/python3.14", "-m", "pip", "install", "--disable-pip-version-check", "--no-input", "--quiet", "--target", "/tmp/forgel-xlib-probe", "python-xlib>=0.33"]` → exit 1
+- `["ls", "/opt/X11/lib"]` → exit 0
+- `["python3", "-c", "import glob,os,subprocess\ncands=[]\nfor name in ('python','python3','python3.11','python3.12','python3.13','python3.14'):\n    for d in os.environ.get('PATH','').split(os.pathsep):\n        p=os.path.join(d,name)\n        if os.path.isfile(p) and os.access(p,os.X_OK):\n            cands.append(p)\nfor p in sorted(set(cands)):\n    r=subprocess.run([p,'-c','import Xlib;print(Xlib.__version__)'],capture_output=True,text=True)\n    print(p, '->', (r.stdout.strip() or r.stderr.strip().splitlines()[-1] if (r.stdout or r.stderr) else ''))"]` → exit 0
+- `["/usr/local/opt/python@3.14/bin/python3.14", "-c", "import ctypes, ctypes.util\nfor n in ('X11','Xtst'):\n    print(n, repr(ctypes.util.find_library(n)))\nfor p in ('/opt/X11/lib/libX11.dylib','/opt/X11/lib/libXtst.dylib','libX11.dylib','libX11.so.6','libXtst.so.6'):\n    try:\n        ctypes.CDLL(p); print('ok', p)\n    except OSError as exc:\n        print('no', p, exc)\n"]` → exit 0
+- `["env", "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin", "/usr/local/opt/python@3.14/bin/python3.14", "tests/e2e/_probe_driver.py"]` → exit -6
+- `["env", "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin", "/usr/local/opt/python@3.14/bin/python3.14", "tests/e2e/_probe_driver.py"]` → exit 0
+- `["env", "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin", "/usr/local/opt/python@3.14/bin/python3.14", "tests/e2e/_probe_driver.py"]` → exit 1
+- `["env", "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin", "/usr/local/opt/python@3.14/bin/python3.14", "tests/e2e/_probe_driver.py"]` → exit -6
+- `["ls", "-l", "/usr/local/lib/libX11.dylib", "/usr/local/lib/libXtst.dylib"]` → exit 1
+- `["env", "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin", "/usr/local/opt/python@3.14/bin/python3.14", "tests/e2e/_probe_driver.py"]` → exit 0
+- `["env", "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin", "/usr/local/opt/python@3.14/bin/python3.14", "tests/e2e/_probe_driver.py"]` → exit 1
+- `["env", "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin", "/usr/local/opt/python@3.14/bin/python3.14", "tests/e2e/_probe_driver.py"]` → exit 0
+- `["env", "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling", "PYTHONPATH=src", "/usr/local/opt/python@3.14/bin/python3.14", "tests/e2e/run_client_terminal_e2e.py"]` → exit 1
+- `["env", "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling", "PYTHONPATH=src", "/usr/local/opt/python@3.14/bin/python3.14", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_environment", "tests.test_controller", "tests.test_daemon", "tests.test_release_train"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_environment", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["env", "PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "PYTHONPATH=src", "/usr/local/opt/python@3.14/bin/python3.14", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-m", "ruff", "check", "tests/e2e/terminal_driver.py", "tests/e2e/run_client_terminal_e2e.py", "tests/test_environment.py"]` → exit 1
+- `["ls", "/usr/local/bin/ruff"]` → exit 1
+- `["which", "Xvfb", "xterm"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
@@ -301,21 +327,21 @@ Evidence: python3 -m unittest discover -s tests ran 1208 tests to completion, OK
 ......................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpr9gx9z86/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpr9gx9z86/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3dtj6jkw/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3dtj6jkw/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-95620513: 1 task(s) recorded and queued
+[plan] client-4e2c7a97: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-................................................................................................................................................................................................[agent] 20261208051045_inspect-and-finish: context handoff to session 2 (~8927/3072 tokens)
-[agent] 20261208051052_record-the-handoff: context handoff to session 2 (~5168/3072 tokens)
-[agent] 20261208051052_record-the-handoff: context handoff to session 3 (~9443/3072 tokens)
-..................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmphklt6eff/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmphklt6eff/no-such-folder'
-....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp8j8dt6jq/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp8j8dt6jq/private'
+................................................................................................................................................................................................[agent] 20261208100729_inspect-and-finish: context handoff to session 2 (~8921/3072 tokens)
+[agent] 20261208100737_record-the-handoff: context handoff to session 2 (~5168/3072 tokens)
+[agent] 20261208100737_record-the-handoff: context handoff to session 3 (~9443/3072 tokens)
+....................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmppjwm8nma/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmppjwm8nma/no-such-folder'
+....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpl6svu_ep/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpl6svu_ep/private'
 .................................[spec] task 1/1: writing
-[plan] proposals-2a72b3ae: 1 task(s) recorded and queued
+[plan] proposals-2e454aa6: 1 task(s) recorded and queued
 .............................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1208 tests in 304.593s
+Ran 1210 tests in 315.639s
 
 OK
 [intake] running
@@ -745,61 +771,110 @@ OK
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-21eba5ca: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-2433d781: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 
 ```
 
 ## Actions
 
-- read_file: src/forgel/controller.py
-- search_files: def test_|clarif|no_cap|no cap|no_answer|no answer @ tests/test_controller.py
-- read_file: tests/test_controller.py
-- read_file: tests/test_controller.py
-- search_files: ControllerError|no answer|_controller_stopped @ src/forgel/daemon.py
-- read_file: src/forgel/daemon.py
-- read_file: tests/test_controller.py
-- search_files: no answer|ControllerError|clarif|unknown operation|non_json|asked_again @ tests/test_daemon.py
-- read_file: tests/test_daemon.py
-- search_files: asked_again|retry_cap|is_retried|tool_markup|invalid operation|deploy @ tests
-- search_files: class ScriptedModelClient @ src/forgel/model.py
-- read_file: tests/test_release_train.py
-- read_file: src/forgel/model.py
-- run: ['grep', '-rn', 'ControllerError', 'src/forgel', 'tests'] — find every caller that handles the controller failure and its tests
-- search_files: cannot decide|I will retry|not json|no JSON decision|clarification @ tests
-- search_files: controller\.decide|decide\( @ src/forgel *.py
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/planner.py
-- read_file: src/forgel/release_train.py
-- run: ['grep', '-n', '-A', '20', 'except Exception as exc:  # noqa: BLE001 - the release must keep', 'src/forgel/release_train.py'] — see how release train handles a controller decision failure
-- search_files: controller_error @ src/forgel/release_train.py
-- read_file: src/forgel/release_train.py
-- read_file: src/forgel/release_train.py
-- read_file: src/forgel/release_train.py
-- run: ['grep', '-rn', 'ScriptedModelClient', 'tests/test_free_text_spec.py', 'tests/test_daemon.py', 'tests/test_release_train.py', 'tests/test_planner.py'] — find tests that script controller replies outside test_controller
-- read_file: tests/test_free_text_spec.py
-- read_file: tests/test_daemon.py
-- read_file: tests/test_release_train.py
-- search_files: no answer|could not|controlling agent stopped|unavailable @ docs/engine-behaviour.md
-- read_file: docs/engine-behaviour.md
-- run: ['grep', '-rn', 'refused\\|only a failed', 'docs/engine-behaviour.md', 'src/forgel/controller.py', 'src/forgel/daemon.py'] — check whether the narrowing assumption leaked into the tree
-- read_file: tests/test_controller.py
-- edit_file: src/forgel/controller.py
-- edit_file: src/forgel/controller.py
-- read_file: src/forgel/controller.py
-- edit_file: tests/test_controller.py
-- edit_file: tests/test_controller.py
-- edit_file: tests/test_controller.py
-- edit_file: tests/test_controller.py
-- edit_file: tests/test_daemon.py
-- edit_file: tests/test_release_train.py
-- run: ['python3', '-m', 'unittest', 'tests.test_controller', 'tests.test_daemon', 'tests.test_release_train'] — verify the changed controller, daemon and release-train behaviour
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — confirm the repository test gate completes and passes
-- read_file: environment/Dockerfile
-- run: ['grep', '-n', '-i', 'xlib\\|xvfb\\|xterm\\|missing\\|X11', 'tests/test_environment.py', 'tests/e2e/terminal_driver.py', 'tests/e2e/README.md'] — confirm the real-terminal gate capabilities and failure-by-name checks are present
-- run: ['python3', '-m', 'ruff', 'check', 'src/forgel/controller.py', 'src/forgel/daemon.py', 'tests/test_controller.py', 'tests/test_daemon.py', 'tests/test_release_train.py'] — keep the changed files lint-clean
-- run: ['python3', '-m', 'py_compile', 'src/forgel/controller.py', 'tests/test_controller.py', 'tests/test_daemon.py', 'tests/test_release_train.py'] — at least confirm the changed files compile
-- run: ['which', 'ruff'] — locate a ruff binary for the lint check
-- bash: grep -n "line-length\\|LineLength" pyproject.toml; awk 'length > 79 {print FILENAME": "FNR": "length}' src/forgel/controller.py tests/test_controller.py tests/test_daemon.py tests/test_release_train.py | head -20 — check style limits for the edited lines
-- search_files: line-length|ruff @ pyproject.toml
-- read_file: src/forgel/controller.py
-- read_file: tests/test_controller.py
+- recall — Need the earlier e2e run results and how the driver interpreter was resolved, to fix the Xlib failure.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Inspect how the declared e2e entry prepares display, terminal and X11 client.
+- read_file: tests/e2e/terminal_driver.py — Inspect the driver's X11 import and terminal setup.
+- read_file: environment.yaml — See the declared e2e commands and the isolated environment declaration.
+- search_files: FORGEL_E2E_SCENARIOS|def main|scenario|SCENARIOS @ tests/e2e/run_client_terminal_e2e.py — Find how named scenarios are selected and run.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the scenario selection and main entry.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the scenario step registry and how steps depend on each other.
+- search_files:     def (typing|select_and_copy|scrolling|answer|long_answer|command|markup|details)\( @ tests/e2e/run_client_terminal_e2e.py — Locate the steps that must run and their dependencies.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the typing, command, answer, details, markup steps.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the select_and_copy step and its preconditions.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read scrolling, long_answer and their helpers.
+- search_files: def _scroll_until @ tests/e2e/run_client_terminal_e2e.py — Read the scroll helper used by selection and scrolling steps.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the scroll helper and send/wait helpers used by named steps.
+- read_file: tests/test_environment.py — See the environment test added by the previous attempt.
+- read_file: environment/Dockerfile — See the image recipe changes for the X11 client library.
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && python3 -m pip --version && python3 -c "import sys; print(sys.version)" — Check whether the gate interpreter has pip to install the X11 client library.
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && grep -rn "setup" src/forgel/task_qa.py src/forgel/environment.py | head -40 — Check whether the environment contract has a preparation step the runtime runs before e2e.
+- run: ['python3', '-m', 'pip', '--version'] — Check whether the gate interpreter has pip.
+- run: ['grep', '-rn', 'setup', 'src/forgel/task_qa.py', 'src/forgel/environment.py'] — Check whether the environment contract has a preparation step the runtime runs before e2e.
+- run: ['/usr/local/opt/python@3.14/bin/python3.14', '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', '--quiet', '--target', '/tmp/forgel-xlib-probe', 'python-xlib>=0.33'] — Check whether the gate interpreter can install the X11 client library into a private directory.
+- read_file: pyproject.toml — Check declared dependencies and test extras.
+- run: ['ls', '/opt/X11/lib'] — Check whether the X11 C client library is present on this machine.
+- run: ['sh', '-c', 'which -a python python3 python3.13 python3.12 python3.11 2>/dev/null; echo ---; for p in $(which -a python python3 python3.13 python3.12 python3.11 2>/dev/null); do printf \'%s \' "$p"; "$p" -c \'import Xlib,sys; print("Xlib", Xlib.__version__)\' 2>&1 | tail -1; done'] — Find which interpreters on this machine can import the X11 client library.
+- run: ['python3', '-c', "import glob,os,subprocess\ncands=[]\nfor name in ('python','python3','python3.11','python3.12','python3.13','python3.14'):\n    for d in os.environ.get('PATH','').split(os.pathsep):\n        p=os.path.join(d,name)\n        if os.path.isfile(p) and os.access(p,os.X_OK):\n            cands.append(p)\nfor p in sorted(set(cands)):\n    r=subprocess.run([p,'-c','import Xlib;print(Xlib.__version__)'],capture_output=True,text=True)\n    print(p, '->', (r.stdout.strip() or r.stderr.strip().splitlines()[-1] if (r.stdout or r.stderr) else ''))"] — Find which interpreters on this machine can import the X11 client library.
+- search_files: e2e_scenarios|FORGEL_E2E_SCENARIOS|command_argv|command_env @ src/forgel/task_qa.py — See how the QA harness runs the declared e2e commands and scenarios.
+- search_files: setup @ src/forgel *.py — Find where environment setup commands are executed by the runtime.
+- read_file: src/forgel/task_qa.py — Read how QA builds and runs the e2e scenario commands.
+- search_files: def command_argv @ src/forgel/environment.py — Understand how the e2e command's python is resolved.
+- read_file: src/forgel/environment.py — Read command_argv and command_env implementations.
+- search_files: python-xlib|python_xlib|Xlib @ . — Find every place the Python X11 binding is referenced.
+- search_files: Xlib|python-xlib|x11 client|X11 client @ tests/e2e/README.md — Check the e2e documentation that names the X11 client library.
+- search_files: Xlib|python-xlib|terminal_driver @ tests — Find repository tests that reference the driver's X11 binding.
+- read_file: .gitignore — Check whether the local .venv is ignored.
+- run: ['/usr/local/opt/python@3.14/bin/python3.14', '-c', "import ctypes, ctypes.util\nfor n in ('X11','Xtst'):\n    print(n, repr(ctypes.util.find_library(n)))\nfor p in ('/opt/X11/lib/libX11.dylib','/opt/X11/lib/libXtst.dylib','libX11.dylib','libX11.so.6','libXtst.so.6'):\n    try:\n        ctypes.CDLL(p); print('ok', p)\n    except OSError as exc:\n        print('no', p, exc)\n"] — Confirm the X11 client library can be loaded through ctypes on the gate interpreter.
+- search_files: \.window|\.colour\(|_x\. @ tests/e2e/run_client_terminal_e2e.py — List every use of the driver internals that must keep working.
+- read_file: tests/e2e/README.md — Read the documentation of the run's requirements.
+- search_files: terminal_driver|GateError|X11|colour @ tests/test_e2e.py — Check existing unit tests of the driver.
+- read_file: tests/test_e2e.py — See how the e2e test module is organised before adding a driver test.
+- edit_file: tests/e2e/terminal_driver.py — Load the X11 client library directly and drop the unused select import.
+- edit_file: tests/e2e/terminal_driver.py — Replace the Python binding check with the X11 client library check.
+- edit_file: tests/e2e/terminal_driver.py — Read the terminal window through the new client library API.
+- edit_file: tests/e2e/terminal_driver.py — Read the window's pixels through the new client library API.
+- read_file: tests/e2e/terminal_driver.py — Read the exact current tail of the driver before replacing the X11 class.
+- edit_file: tests/e2e/terminal_driver.py — Implement the driver's X11 operations through the machine's own client library.
+- write_file: tests/e2e/_probe_driver.py — Probe the new ctypes X11 path against a real Xvfb and xterm.
+- run: ['env', 'PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin', '/usr/local/opt/python@3.14/bin/python3.14', 'tests/e2e/_probe_driver.py'] — Check the ctypes driver opens a display, reads pixels and drives a real xterm.
+- write_file: tests/e2e/_probe_driver.py — Locate the exact call where the ctypes X11 connection aborts.
+- run: ['env', 'PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin', '/usr/local/opt/python@3.14/bin/python3.14', 'tests/e2e/_probe_driver.py'] — Find which X11 call aborts in the ctypes connection.
+- write_file: tests/e2e/_probe_driver.py — Drive a real xterm call by call to find the aborting operation.
+- run: ['env', 'PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin', '/usr/local/opt/python@3.14/bin/python3.14', 'tests/e2e/_probe_driver.py'] — Find the exact X11 call that aborts the process.
+- edit_file: tests/e2e/_probe_driver.py — Read the window ids before freeing the tree.
+- run: ['env', 'PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin', '/usr/local/opt/python@3.14/bin/python3.14', 'tests/e2e/_probe_driver.py'] — Continue the call-by-call X11 probe against a real xterm.
+- run: ['ls', '-l', '/usr/local/lib/libX11.dylib', '/usr/local/lib/libXtst.dylib'] — Check whether the two library locations are the same XQuartz installation.
+- edit_file: tests/e2e/terminal_driver.py — Load both X11 libraries from one installation so only one copy is in the process.
+- edit_file: tests/e2e/terminal_driver.py — Load the client library and its input extension as one installation.
+- run: ['env', 'PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin', '/usr/local/opt/python@3.14/bin/python3.14', 'tests/e2e/_probe_driver.py'] — Re-run the X11 probe with the paired library loading.
+- write_file: tests/e2e/_probe_driver.py — Exercise the whole Terminal driver through the new client library path.
+- run: ['env', 'PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin', '/usr/local/opt/python@3.14/bin/python3.14', 'tests/e2e/_probe_driver.py'] — Check screen reading, selection, copy, scrolling and resize through the new driver.
+- edit_file: tests/e2e/terminal_driver.py — Close the X11 connection before the display server is torn down.
+- run: ['env', 'PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin', '/usr/local/opt/python@3.14/bin/python3.14', 'tests/e2e/_probe_driver.py'] — Confirm the driver closes cleanly after the connection order change.
+- delete_file: tests/e2e/_probe_driver.py — Remove the temporary probe script now that the driver is verified.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Let the selection step produce the answer it selects when it runs alone.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Let the scrolling step produce the earlier output it scrolls through when it runs alone.
+- run: ['env', 'PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin', 'FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling', 'PYTHONPATH=src', '/usr/local/opt/python@3.14/bin/python3.14', 'tests/e2e/run_client_terminal_e2e.py'] — Run the declared e2e gate on the interpreter that has no Python X11 binding.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the selection on the rows the session has finished drawing.
+- run: ['env', 'PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin', 'FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling', 'PYTHONPATH=src', '/usr/local/opt/python@3.14/bin/python3.14', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run the declared e2e gate to confirm every named outcome passes.
+- write_file: environment/Dockerfile — Provide the X11 client library the driver now loads instead of its Python binding.
+- edit_file: tests/test_environment.py — Check the environment provides the client library and input extension the driver loads.
+- edit_file: tests/test_environment.py — Import what the driver capability tests need.
+- edit_file: tests/test_environment.py — Test that the driver loads one installation of the client library and fails naming a missing one.
+- edit_file: tests/e2e/README.md — Document the capability the run now needs.
+- run: ['python3', '-m', 'unittest', 'tests.test_environment', 'tests.test_controller', 'tests.test_daemon', 'tests.test_release_train'] — Run the affected unit tests.
+- edit_file: tests/test_environment.py — Register the loaded driver module so its dataclasses resolve.
+- run: ['python3', '-m', 'unittest', 'tests.test_environment', '-v'] — Run the environment tests including the new driver capability tests.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate.
+- run: ['env', 'PATH=/opt/X11/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin', 'PYTHONPATH=src', '/usr/local/opt/python@3.14/bin/python3.14', 'tests/e2e/run_client_terminal_e2e.py'] — Run the whole declared terminal e2e gate through the new client library path.
+- run: ['python3', '-m', 'ruff', 'check', 'tests/e2e/terminal_driver.py', 'tests/e2e/run_client_terminal_e2e.py', 'tests/test_environment.py'] — Lint the changed Python files.
+- search_files: X11|xlib|Xvfb|terminal gate @ docs/engine-behaviour.md — Check whether behaviour documentation describes the terminal gate environment.
+- run: ['python3', '-c', "import pathlib\nfor name in ('tests/e2e/terminal_driver.py','tests/e2e/run_client_terminal_e2e.py','tests/test_environment.py','src/forgel/controller.py','src/forgel/daemon.py','tests/test_controller.py','tests/test_daemon.py'):\n    for number, line in enumerate(pathlib.Path(name).read_text(encoding='utf-8').splitlines(), 1):\n        if len(line) > 100:\n            print(name, number, len(line))"] — Check the project's line-length rule on the changed files.
+- run: ['ls', '/usr/local/bin/ruff'] — Look for the linter the project uses.
+- read_file: tests/e2e/terminal_driver.py — Review the new library block for style and correctness.
+- read_file: tests/e2e/terminal_driver.py — Review the new client library loading and declarations.
+- read_file: tests/e2e/terminal_driver.py — Review the rest of the new X11 class.
+- read_file: tests/e2e/terminal_driver.py — Review the terminal setup and window lookup after the rewrite.
+- read_file: tests/e2e/terminal_driver.py — Review the colour read through the new image call.
+- search_files: python-xlib @ tests — Check whether any test asserts the dev dependency.
+- search_files: python-xlib @ docs — Check whether documentation names the Python binding.
+- edit_file: pyproject.toml — The terminal gate loads the machine's X11 client library, so the Python binding is no longer a dependency.
+- search_files: Xlib|X11 client|python-xlib @ docs — Check documentation for a stale mention of the binding.
+- search_files: no answer|controlling agent|controller @ docs/engine-behaviour.md — Check the documented controller failure behaviour matches the delivered code.
+- read_file: docs/engine-behaviour.md — Read the documented decision failure behaviour.
+- search_files: no answer could be obtained @ src/forgel/controller.py — Review the delivered failure path of a controller decision.
+- read_file: src/forgel/controller.py — Read the decision method's failure endings.
+- search_files: _controller_stopped|ControllerError @ src/forgel/daemon.py — Review the daemon's handling of a decision that ends with a failure.
+- read_file: src/forgel/daemon.py — Read the daemon's controller stop path and its record.
+- edit_file: tests/e2e/README.md — Document that a named step produces the earlier output it reads when run alone.
+- search_files: python-xlib|Xlib @ README.md — Check the project README does not require the Python binding.
+- search_files: python-xlib|Xlib @ CONTRIBUTING.md — Check the contribution guide does not require the Python binding.
+- search_files: python-xlib|Xlib @ environment — Confirm the image recipe carries the client library instead of the binding.
+- run: ['which', 'Xvfb', 'xterm'] — Check whether the gate's display server and terminal emulator are on the default path.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Final run of the repository test gate after all edits.
