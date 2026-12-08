@@ -1,0 +1,124 @@
+{
+  "id": "20261208232442_make-the-installer-s-fresh-login-shell-p",
+  "title": "Make the installer's fresh-login-shell PATH check complete and pass",
+  "spec": "docs/program/specs/20261208232442_make-the-installer-s-fresh-login-shell-p.md",
+  "summary": "After the installer installs the client, a fresh login shell must find the client on its PATH and the installer's verification of that must finish and pass instead of being stopped after a second with no record of what the shell resolved. The project's test suite must then finish with no failures.",
+  "requirements": [
+    "The installer's post-install verification of a fresh login shell runs until that shell finishes answering, instead of being abandoned while the shell is still starting up because a short fixed amount of time has passed.",
+    "The verdict of that verification is decided only by what the fresh login shell reports: it passes when that shell resolves the installed client and fails when it does not.",
+    "The verification may be limited by an upper bound, but reaching that bound counts as a failure of the check — never as a pass and never as silence.",
+    "Every run of the verification records what the fresh login shell resolved: the location at which the client was found, or a plain statement that it was not found, present on success and on failure and shown in the installer's own output.",
+    "When the verification fails, the installer's message states the configuration change it made, where the client was placed, what the fresh session resolved and a concrete next step.",
+    "The installer's final result is truthful: a run whose verification failed never reports a successful installation, and a run whose verification passed reports success.",
+    "The installation keeps its existing behaviour: the client is placed in the same location, the configuration change is applied once, and running the installation again changes nothing else in the owner's configuration.",
+    "After a successful installation a newly opened login shell finds the client by name with no configuration editing by the owner, including when the shell that was checked is not the session that performed the installation.",
+    "The project's own checks finish with no failures: the checks covering this verification describe the corrected behaviour, and no existing check is deleted, skipped or weakened to achieve that.",
+    "Correctness of the installation instructions is established by reading them; no automated check has documentation text as its subject."
+  ],
+  "acceptance": [
+    "A login shell that takes considerably longer than a second to start still yields a verdict based on its own answer, and the run does not end with the check abandoned.",
+    "When the installed client is reachable from a fresh login shell, the verification passes and the run reports a successful installation.",
+    "When a fresh login shell does not resolve the client, the verification fails and the run reports a failed installation rather than a success.",
+    "A shell that never answers makes the check fail with a message that the shell did not answer; the installation neither hangs nor passes.",
+    "The installer's output, on both success and failure, states what the fresh login shell resolved for the client — the location found, or that it was not found.",
+    "A failing verification's message shows the configuration change the installer made, where the client was placed and what the fresh session resolved, together with a concrete next step.",
+    "A newly opened login shell finds the client by name after a successful run without the owner changing any configuration; review confirms that the reported success matches that outcome.",
+    "Running the installation again leaves the configuration change applied once and leaves the rest of the owner's configuration unchanged.",
+    "The project's own checks complete with no failures, and review confirms that no existing check was deleted, skipped or weakened.",
+    "Review confirms that the installation instructions agree with what the installer actually does, and that no automated check has documentation text as its subject."
+  ],
+  "work_packages": [
+    {
+      "title": "Verification completes and decides from the shell's own answer",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Recorded evidence and a truthful reported result",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "A working installation that survives being repeated",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Honest project checks and instructions judged by reading",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [
+    "The delivered installation must work without the owner editing configuration or repairing it by hand.",
+    "A pass must come from a real login shell's answer; an assumed, simulated or stand-in answer is not evidence.",
+    "The work stays confined to this project; the released client is not modified.",
+    "The installation must not leave the client reachable only from the session that performed the installation.",
+    "Checks covering this behaviour must match how it really behaves; a green run reached by relaxing a check is invalid.",
+    "Documentation is text judged by reading; no automated check may take documentation text as its subject."
+  ],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [
+    "The installer under change is the one shipped with this project and installs the client alongside the engine.",
+    "Being stopped after about a second describes the currently observed limit; the requirement is that the verdict comes from the shell's own answer whatever that limit is.",
+    "The record of what the shell resolved is shown in the installer's own output; no separate reporting convention is required.",
+    "A bounded wait is acceptable for a shell that has genuinely stopped responding, provided it fails loudly and never passes.",
+    "Delivering a working installation includes the installer updating the configuration a fresh login shell actually applies; that is part of the installation, not a change to the client.",
+    "The installation instructions are corrected by reading when the verification's behaviour changes."
+  ],
+  "plan_id": "20261207103924_make-the-forgel-code-terminal-client-cho",
+  "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
+  "release_id": "20261207103830172322_make-the-forgel-code-terminal-client-choose-its-",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {
+    "from_tasks": [
+      "20261207111152_show-the-running-work-and-its-progress-l"
+    ],
+    "files": [],
+    "diff": ""
+  },
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-08T23:24:42+00:00"
+    }
+  ],
+  "created_at": "2026-12-08T23:24:42+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
