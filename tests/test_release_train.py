@@ -1564,7 +1564,7 @@ class ReleaseTrainTest(unittest.TestCase):
         ]
         self.assertEqual(len(fix_tasks), 1)
 
-    def test_a_malformed_controller_answer_is_asked_again(
+    def test_a_malformed_controller_answer_ends_the_decision(
         self,
     ) -> None:
         release, task = self._release()
@@ -1597,10 +1597,12 @@ class ReleaseTrainTest(unittest.TestCase):
         )
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
-        self.assertEqual(stored["status"], "running")
+        self.assertEqual(stored["status"], "failed")
+        self.assertIn("no answer could be obtained", stored["detail"])
         queued = get_task(self.layout, str(task["id"]))
         assert queued is not None
-        self.assertEqual(queued["status"], "pending")
+        self.assertEqual(queued["status"], "failed")
+        self.assertEqual(len(client.requests), 1)
 
     def test_a_stop_reply_cannot_stop_an_audit_finding(self) -> None:
         release, _task = self._release()

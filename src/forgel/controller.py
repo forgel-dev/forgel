@@ -1014,33 +1014,23 @@ def decide(
         objects = json_objects(raw)
         parsed = objects[-1] if objects else None
         if not isinstance(parsed, dict):
+            # The reply carries no readable decision. Asking the service for
+            # the same decision again would repeat a request it cannot answer,
+            # so the decision ends with the failure instead.
             preview = " ".join(str(raw).split())[:300]
-            markup = looks_like_tool_markup(raw)
+            reason = (
+                "tool-call markup instead of a JSON decision"
+                if looks_like_tool_markup(raw)
+                else "the reply carried no JSON decision"
+            )
             log(
-                f"[controller] {stage}: "
-                + (
-                    "tool-call markup instead of a JSON decision"
-                    if markup
-                    else "no JSON decision in the response"
-                )
+                f"[controller] {stage}: no answer: {reason}"
                 + (f": {preview}" if preview else "")
             )
-            messages.append(ModelMessage("assistant", raw.strip()))
-            messages.append(
-                ModelMessage(
-                    "user",
-                    (
-                        "Return exactly one JSON object, not tool-call "
-                        "markup or XML. Use the \"operation\" field."
-                        if markup
-                        else "Return exactly one JSON object. Use the "
-                        "\"operation\" field. To read a context page use "
-                        + CONTEXT_ACTION
-                        + "; then decide."
-                    ),
-                )
+            raise ControllerError(
+                "no answer could be obtained from the model service: "
+                + reason
             )
-            continue
         if (
             isinstance(parsed, dict)
             and str(parsed.get("action") or "") == "context_page"
@@ -1112,40 +1102,19 @@ def decide(
             data.get("operation") or data.get("action") or ""
         ).strip().lower()
         if operation not in OPERATIONS:
-            # An empty or unknown operation is a malformed decision, not a
-            # stop: ask the same model again with the allowed vocabulary.
+            # A reply that names no usable operation carries no readable
+            # decision either: the decision ends here, without asking again.
             preview = " ".join(str(raw).split())[:300]
             log(
-                f"[controller] {stage}: invalid operation "
+                f"[controller] {stage}: no answer: invalid operation "
                 + (f": {preview}" if preview else "")
             )
-            messages.append(ModelMessage("assistant", raw.strip()))
-            messages.append(
-                ModelMessage(
-                    "user",
-                    "Invalid decision. Return exactly one JSON object whose "
-                    "\"operation\" is one of: "
-                    + ", ".join(OPERATIONS)
-                    + ". To read a context page use "
-                    + CONTEXT_ACTION
-                    + "; then decide.",
-                )
+            raise ControllerError(
+                "no answer could be obtained from the model service: the "
+                "reply named no usable operation"
+                + (f": {preview}" if preview else "")
             )
-            continue
         break
-    if not isinstance(data, dict):
-        preview = " ".join(str(raw).split())[:300]
-        raise ControllerError(
-            "the controller returned no decision"
-            + (f": {preview}" if preview else "")
-        )
-    operation = str(
-        data.get("operation") or data.get("action") or ""
-    ).strip().lower()
-    if operation not in OPERATIONS:
-        raise ControllerError(
-            f"the controller chose an unknown operation: {operation!r}"
-        )
     feedback = data.get("feedback")
     if isinstance(feedback, str):
         feedback = [feedback]
