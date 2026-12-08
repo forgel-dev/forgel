@@ -2,17 +2,25 @@
 """Offline self-hosting end-to-end smoke of Forgel on itself.
 
 This is the gate declared by ``environment.yaml``'s ``e2e`` entry. It runs
-with ``FORGEL_MODEL_MODE=script`` and the scripted model, adopts a local
-fixture repository, plans a milestone, runs one task through the coding agent,
-task QA and task review, and stops at the staging approval gate: the task is
-parked in ``review`` status with a pending acceptance decision, and the project
-never reaches ``done`` on its own.
+with ``FORGEL_MODEL_MODE=script`` and drives two projects.
 
-For a brownfield linked project there is no orchestrator staging descriptor;
-the human sign-off that keeps the pipeline from reaching ``done`` is the task
+The first is the adopted local fixture: it plans a milestone, runs one task
+through the coding agent, task QA and task review, and stops at the staging
+approval gate. The task is parked in ``review`` status with a pending
+acceptance decision, and the project never reaches ``done`` on its own. For a
+brownfield linked project there is no orchestrator staging descriptor; the
+human sign-off that keeps the pipeline from reaching ``done`` is the task
 acceptance gate. The product default is ``FORGEL_TASK_ACCEPT=auto``; the driver
 opts into ``human`` to prove that the gate is a hard stop when a project asks
 for it.
+
+The second is a project driven through the whole pipeline in one cycle: every
+stage starts once, in order; the pass that reaches the staging approval gate
+parks there and waits; no stage starts while the gate has no decision; a
+recorded decision runs the remaining stages and the cycle reaches its terminal
+outcome; and the settled project starts no work of its own afterwards. The
+gate is red when a stage repeats, when the cycle returns to its first stage, or
+when a settled project starts new work by itself.
 
 No network, Docker daemon, cloud resources or provider model are touched. The
 temporary home and fixture repository are removed on exit, and the exit code
@@ -34,16 +42,25 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 
 from forgel.adopt import adopt_repository  # noqa: E402
+from forgel.approvals import awaits_approval, record_approval  # noqa: E402
 from forgel.config import Settings  # noqa: E402
-from forgel.daemon import run_once  # noqa: E402
+from forgel.daemon import project_is_done, project_state, run_once  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
-from forgel.ledger import Ledger  # noqa: E402
+from forgel.ledger import Ledger, new_project_id  # noqa: E402
 from forgel.model import ScriptedModelClient  # noqa: E402
+from forgel.orchestrator import Orchestrator  # noqa: E402
 from forgel.planner import plan_project  # noqa: E402
+from forgel.state import STAGES  # noqa: E402
 from forgel.tasks import get_task  # noqa: E402
 
 BRIEF = "A tiny local fixture used to smoke-test Forgel on itself."
 GOAL = "Add a greeting module to the fixture repository."
+
+# The stages one cycle starts before its gate: the pass that reaches the gate
+# starts its stage and parks there. After a recorded decision the remaining
+# stages run, starting with the gate stage that was parked.
+UNTIL_THE_GATE = list(STAGES[: STAGES.index("done")])
+AFTER_THE_GATE = list(STAGES[STAGES.index("approval") :])
 
 PLAN = {
     "notes": "One small task; the approval gate must still need a human.",
@@ -109,6 +126,45 @@ REVIEW = {
 
 class GateError(RuntimeError):
     """The self-hosting pipeline could not be driven to the gate."""
+
+
+class StageWatch:
+    """Record every stage the engine starts, in the order it starts it.
+
+    Each recorded stage is called through to the engine's own implementation,
+    so the watch observes the work of the real pipeline without replacing it.
+    A stage that runs again after it completed repeats the work while the
+    ledger keeps one row for it, so only the started stage is evidence.
+    """
+
+    def __init__(self) -> None:
+        self.started: list[str] = []
+        self._saved: dict[str, object] = {}
+
+    def __enter__(self) -> "StageWatch":
+        for stage in STAGES:
+            name = f"stage_{stage}"
+            original = getattr(Orchestrator, name)
+            self._saved[name] = original
+
+            def observed(
+                orchestration: Orchestrator,
+                project: dict,
+                _stage: str = stage,
+                _original: object = original,
+            ) -> list[str]:
+                self.started.append(_stage)
+                return _original(orchestration, project)  # type: ignore[operator]
+
+            setattr(Orchestrator, name, observed)
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        for name, original in self._saved.items():
+            setattr(Orchestrator, name, original)
+
+    def since(self, mark: int) -> list[str]:
+        return self.started[mark:]
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -190,10 +246,218 @@ def _responses() -> list[str]:
     ]
 
 
-def run_gate(home: Path, checks: list[tuple[str, bool, str]]) -> None:
-    """Drive the pipeline once; append each gate result to ``checks``."""
+def _drive(settings: Settings, ledger: Ledger, client: ScriptedModelClient) -> None:
+    run_once(settings, ledger, log=lambda _message: None, client=client)
 
-    _make_fixture(home / "fixture")
+
+def completed_stages(ledger: Ledger, project_id: str, generation: int) -> list[str]:
+    """The stages the cycle recorded as completed, in the order it recorded them."""
+
+    return [
+        event["stage"]
+        for event in ledger.events(project_id, generation)
+        if event["stage"] in STAGES and event["status"] == "completed"
+    ]
+
+
+def run_task_gate(
+    settings: Settings,
+    ledger: Ledger,
+    client: ScriptedModelClient,
+    checks: list[tuple[str, bool, str]],
+) -> None:
+    """Drive the fixture task once; append each gate result to ``checks``."""
+
+    _make_fixture(settings.home / "fixture")
+    adopted = adopt_repository(
+        settings,
+        ledger,
+        str(settings.home / "fixture"),
+        brief=BRIEF,
+        name="selfhost",
+    )
+    project = ledger.get_project(adopted.project_id)
+    if project is None:
+        raise GateError("the adopted project is missing from the ledger")
+    layout = ProjectLayout.detect(project["workspace"])
+    _force_always_peak(layout)
+
+    plan = plan_project(
+        settings,
+        ledger,
+        project,
+        GOAL,
+        client=client,
+        log=lambda _m: None,
+    )
+    checks.append(("a milestone was planned", bool(plan.tasks), str(len(plan.tasks))))
+    if not plan.tasks:
+        return
+
+    processed = run_once(settings, ledger, log=lambda _m: None, client=client)
+    checks.append(
+        ("the daemon ran the task", bool(processed), str(processed))
+    )
+
+    task_id = str(plan.tasks[0]["task_id"])
+    stored = get_task(layout, task_id) or {}
+    result = dict(stored.get("result") or {})
+    status = str(stored.get("status") or "")
+    qa = dict(result.get("qa") or {})
+    review = dict(result.get("review") or {})
+    acceptance = dict(result.get("acceptance") or {})
+    checkpoint = ledger.checkpoint(str(project["id"]))
+
+    mode = os.environ.get("FORGEL_MODEL_MODE", "").strip().lower()
+    checks.extend(
+        [
+            ("FORGEL_MODEL_MODE=script", mode == "script", mode),
+            (
+                "the task stopped at the staging approval gate",
+                status == "review",
+                status,
+            ),
+            ("task QA passed", qa.get("status") == "pass", str(qa.get("status"))),
+            (
+                "task review passed",
+                review.get("status") == "pass",
+                str(review.get("status")),
+            ),
+            (
+                "acceptance is pending a human decision",
+                acceptance.get("status") == "pending",
+                str(acceptance.get("status")),
+            ),
+            (
+                "the project never reached done",
+                checkpoint != "done",
+                str(checkpoint),
+            ),
+        ]
+    )
+
+
+def run_pipeline_gate(
+    settings: Settings,
+    ledger: Ledger,
+    client: ScriptedModelClient,
+    checks: list[tuple[str, bool, str]],
+) -> None:
+    """Drive one project through a whole cycle; append each result to ``checks``."""
+
+    project_id = new_project_id("selfhost-pipeline")
+    ledger.create_project(
+        project_id,
+        "selfhost-pipeline",
+        "A project the self-hosting gate drives through one cycle of the pipeline.",
+        str(settings.projects_dir / project_id),
+    )
+
+    with StageWatch() as watch:
+        _drive(settings, ledger, client)
+        parked = ledger.checkpoint(project_id)
+        checks.append(
+            (
+                "one pass reaches the staging approval gate",
+                parked == "approval",
+                str(parked),
+            )
+        )
+        checks.append(
+            (
+                "every stage up to the gate started once, in order",
+                watch.started == UNTIL_THE_GATE,
+                ", ".join(watch.started),
+            )
+        )
+
+        mark = len(watch.started)
+        _drive(settings, ledger, client)
+        _drive(settings, ledger, client)
+        waiting = watch.since(mark)
+        checks.append(
+            (
+                "waiting at the gate starts no stage",
+                waiting == [],
+                ", ".join(waiting),
+            )
+        )
+        checks.append(
+            (
+                "the project stays parked without a decision",
+                awaits_approval(ledger, project_id)
+                and not ledger.has_completed(project_id, "approval", 1),
+                str(ledger.checkpoint(project_id)),
+            )
+        )
+
+        record_approval(
+            ledger,
+            project_id,
+            scope="staging",
+            actor="self-hosting gate",
+        )
+        mark = len(watch.started)
+        _drive(settings, ledger, client)
+        resumed = watch.since(mark)
+        checks.append(
+            (
+                "a recorded decision runs the remaining stages",
+                resumed == AFTER_THE_GATE,
+                ", ".join(resumed),
+            )
+        )
+
+        cycle = completed_stages(ledger, project_id, 1)
+        checks.append(
+            (
+                "each stage of the cycle completed once, in order",
+                cycle == list(STAGES),
+                ", ".join(cycle),
+            )
+        )
+        checks.append(
+            (
+                "the cycle never returned to its first stage",
+                cycle.count("intake") == 1 and len(cycle) == len(set(cycle)),
+                str(cycle.count("intake")),
+            )
+        )
+        checks.append(
+            (
+                "the run ended green at the cycle's outcome",
+                ledger.has_completed(project_id, "done", 1),
+                str(ledger.checkpoint(project_id)),
+            )
+        )
+
+        mark = len(watch.started)
+        _drive(settings, ledger, client)
+        _drive(settings, ledger, client)
+        settled = watch.since(mark)
+        checks.append(
+            (
+                "a settled project starts no stage on its own",
+                settled == [],
+                ", ".join(settled),
+            )
+        )
+        project = ledger.get_project(project_id)
+        outcome = (
+            project_state(ledger, dict(project)) if project is not None else ""
+        )
+        checks.append(
+            (
+                "a settled project reports the outcome it reached",
+                outcome == "done" and project_is_done(ledger, project_id),
+                outcome,
+            )
+        )
+
+
+def run_gate(home: Path, checks: list[tuple[str, bool, str]]) -> None:
+    """Drive the self-hosting gates once; append each result to ``checks``."""
+
     settings = Settings(
         home=home,
         registry_path=ROOT / "registry" / "recipes.json",
@@ -208,75 +472,9 @@ def run_gate(home: Path, checks: list[tuple[str, bool, str]]) -> None:
     )
     ledger = Ledger(settings.db_path)
     try:
-        adopted = adopt_repository(
-            settings,
-            ledger,
-            str(home / "fixture"),
-            brief=BRIEF,
-            name="selfhost",
-        )
-        project = ledger.get_project(adopted.project_id)
-        if project is None:
-            raise GateError("the adopted project is missing from the ledger")
-        layout = ProjectLayout.detect(project["workspace"])
-        _force_always_peak(layout)
-
         client = ScriptedModelClient(_responses())
-        plan = plan_project(
-            settings,
-            ledger,
-            project,
-            GOAL,
-            client=client,
-            log=lambda _m: None,
-        )
-        checks.append(("a milestone was planned", bool(plan.tasks), str(len(plan.tasks))))
-        if not plan.tasks:
-            return
-
-        processed = run_once(
-            settings, ledger, log=lambda _m: None, client=client
-        )
-        checks.append(
-            ("the daemon ran the task", bool(processed), str(processed))
-        )
-
-        task_id = str(plan.tasks[0]["task_id"])
-        stored = get_task(layout, task_id) or {}
-        result = dict(stored.get("result") or {})
-        status = str(stored.get("status") or "")
-        qa = dict(result.get("qa") or {})
-        review = dict(result.get("review") or {})
-        acceptance = dict(result.get("acceptance") or {})
-        checkpoint = ledger.checkpoint(str(project["id"]))
-
-        mode = os.environ.get("FORGEL_MODEL_MODE", "").strip().lower()
-        checks.extend(
-            [
-                ("FORGEL_MODEL_MODE=script", mode == "script", mode),
-                (
-                    "the task stopped at the staging approval gate",
-                    status == "review",
-                    status,
-                ),
-                ("task QA passed", qa.get("status") == "pass", str(qa.get("status"))),
-                (
-                    "task review passed",
-                    review.get("status") == "pass",
-                    str(review.get("status")),
-                ),
-                (
-                    "acceptance is pending a human decision",
-                    acceptance.get("status") == "pending",
-                    str(acceptance.get("status")),
-                ),
-                (
-                    "the project never reached done",
-                    checkpoint != "done",
-                    str(checkpoint),
-                ),
-            ]
-        )
+        run_task_gate(settings, ledger, client, checks)
+        run_pipeline_gate(settings, ledger, ScriptedModelClient([]), checks)
     finally:
         ledger.close()
 
@@ -307,7 +505,7 @@ def main() -> int:
     if failed:
         print("FAIL self-hosting gate is red: " + ", ".join(failed))
         return 1
-    print("PASS self-hosting gate is green and parked for human approval")
+    print("PASS self-hosting gate is green: every stage once, then settled")
     return 0
 
 

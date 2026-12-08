@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .approvals import latest_approval
+from .approvals import awaits_approval, latest_approval
 from .artifacts import copy_template, read_json, write_json, write_text
 from . import watchdog
 from .complexity import evaluate, measure_patch, write_report
@@ -144,6 +144,33 @@ class Orchestrator:
             generation = self.ledger.current_generation(project_id)
         else:
             start, generation = state
+
+        current = self.ledger.current_generation(project_id)
+        if generation == current and self.ledger.has_completed(
+            project_id, "done", generation
+        ):
+            # The cycle reached its terminal outcome: it settles there. Later
+            # engine activity starts no stage for it and creates no new cycle;
+            # only work the owner asks for starts a new one.
+            return dict(project)
+
+        if generation == current and awaits_approval(self.ledger, project_id):
+            # The gate is a hard stop: while it has no recorded decision the
+            # pipeline is parked, and waiting starts no work of its own.
+            approval = latest_approval(
+                self.ledger, project_id, "staging", generation
+            )
+            decision = (
+                str(approval["decision"]) if approval is not None else "pending"
+            )
+            print(f"[approval] awaiting staging approval ({decision})")
+            result = dict(project)
+            result["approval_required"] = {
+                "scope": "staging",
+                "decision": decision,
+                "generation": generation,
+            }
+            return result
 
         for stage in stages_from(start):
             if self.ledger.has_completed(project_id, stage, generation):
