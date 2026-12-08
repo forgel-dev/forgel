@@ -50,7 +50,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -199,17 +199,18 @@
     {
       "status": "failed",
       "at": "2026-12-08T23:05:39+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-08T23:07:03+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "2026-12-08T22:38:26+00:00",
-  "finished_at": "2026-12-08T23:05:39+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Addressed the reviewer's remaining finding in the client's real-terminal proof (`tests/test_release_audit_session.py`): the multi-line input step no longer normalises whitespace, and it now fails on a single missing character or space.\n\nWhat changed:\n- `message_rows` now reads the rows the framed input window actually draws: it removes only the border, the prompt/blank head of each row and the cells that pad a row to the window width, keeping every typed character and every inner space in the row it was drawn in. It no longer strips the row content.\n- The multi-line input step types the message exactly once (`session.send(typed_message)`) and compares the drawn rows exactly with the rows the typed message has to produce (`wrapped`), including the typed spaces between the words (`\"first row marker \"`, `\"last row marker\"`). A lost or altered character or space means the rows never equal the typed message, so the step turns red. There is no retry and no re-typing behind the assertion, and the comment states the requirement rather than tolerance.\n- The step now also submits the message and fails when it never reaches the engine: it waits for the request's end record and asserts the request text the engine received is exactly the text the window drew (every character and space, in order). The caret assertions along the way were adapted only to the head-less row reading.\n- The running-work step types the characters once and now compares the input window exactly (`[\"notes\"]`) instead of a `startswith` prefix, so a lost, duplicated or delayed character while progress redraws turns it red.\n\nTesting:\n- `tests.test_release_audit_session` (whole real-terminal proof, 4 tests): OK.\n- Both tightened steps re-run on their own: OK.\n- Repository gate `python3 -m unittest discover -s tests`: 806 tests, OK.\n\nThe rest of the declared real-terminal run and the already passing outcomes were left untouched.; final test command exited 1",
+    "summary": "Addressed the reviewer's remaining finding in the client's real-terminal proof (`tests/test_release_audit_session.py`): the multi-line input step no longer normalises whitespace, and it now fails on a single missing character or space.\n\nWhat changed:\n- `message_rows` now reads the rows the framed input window actually draws: it removes only the border, the prompt/blank head of each row and the cells that pad a row to the window width, keeping every typed character and every inner space in the row it was drawn in. It no longer strips the row content.\n- The multi-line input step types the message exactly once (`session.send(typed_message)`) and compares the drawn rows exactly with the rows the typed message has to produce (`wrapped`), including the typed spaces between the words (`\"first row marker \"`, `\"last row marker\"`). A lost or altered character or space means the rows never equal the typed message, so the step turns red. There is no retry and no re-typing behind the assertion, and the comment states the requirement rather than tolerance.\n- The step now also submits the message and fails when it never reaches the engine: it waits for the request's end record and asserts the request text the engine received is exactly the text the window drew (every character and space, in order). The caret assertions along the way were adapted only to the head-less row reading.\n- The running-work step types the characters once and now compares the input window exactly (`[\"notes\"]`) instead of a `startswith` prefix, so a lost, duplicated or delayed character while progress redraws turns it red.\n\nTesting:\n- `tests.test_release_audit_session` (whole real-terminal proof, 4 tests): OK.\n- Both tightened steps re-run on their own: OK.\n- Repository gate `python3 -m unittest discover -s tests`: 806 tests, OK.\n\nThe rest of the declared real-terminal run and the already passing outcomes were left untouched.; final test command exited 1; task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: tests/test_release_audit_session.py",
     "files_changed": [
-      "forgel_code/interactive.py",
-      "forgel_code/terminal.py",
-      "tests/test_live_work.py",
       "tests/test_release_audit_session.py"
     ],
     "commands": [
@@ -1570,78 +1571,36 @@
       "Leave the rest of the declared real-terminal run and the repository test gate green, and keep the already passing outcomes untouched."
     ],
     "last_failure": {
-      "kind": "check",
-      "message": "task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] ompleted [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [github] GitHub API is unreachable; the branch is pushed without pull-request checks [github] demo-51d747fe: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake",
+      "kind": "code",
+      "message": "task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: tests/test_release_audit_session.py",
       "retryable": null
     },
     "qa": {
       "status": "fail",
-      "runtime": "local + environment.yaml",
+      "runtime": "uncommitted",
       "report": "docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.qa.md",
-      "commands": [
-        {
-          "command": "python3 -m unittest discover -s tests",
-          "exit_code": 1,
-          "scope": "environment",
-          "repo": "",
-          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
-        },
-        {
-          "command": "env FORGEL_E2E_SCENARIOS=work_movement env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-          "exit_code": 0,
-          "scope": "e2e",
-          "repo": "",
-          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
-        },
-        {
-          "command": "python3 -m unittest discover -s tests",
-          "exit_code": 0,
-          "scope": "repo",
-          "repo": "code",
-          "workdir": "/Users/okalistratov/Documents/sites/code"
-        }
-      ],
+      "commands": [],
       "checks": [
         {
-          "criterion": "environment test",
-          "command": "python3 -m unittest discover -s tests",
+          "criterion": "the task repository is committed",
+          "command": "",
           "exit_code": 1,
           "verdict": "fail",
-          "scope": "environment",
-          "repo": "",
-          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "… [truncated]\nompleted\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[github] GitHub API is unreachable; the branch is pushed without pull-request checks\n[github] demo-51d747fe: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] awaiting staging approval (pending)",
-          "failure": "check"
-        },
-        {
-          "criterion": "environment e2e",
-          "command": "env FORGEL_E2E_SCENARIOS=work_movement env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-          "exit_code": 0,
-          "verdict": "pass",
-          "scope": "e2e",
-          "repo": "",
-          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "",
-          "failure": ""
-        },
-        {
-          "criterion": "repository test",
-          "command": "python3 -m unittest discover -s tests",
-          "exit_code": 0,
-          "verdict": "pass",
-          "scope": "repo",
+          "scope": "task",
           "repo": "code",
           "workdir": "/Users/okalistratov/Documents/sites/code",
-          "output": "",
-          "failure": ""
+          "output": "the task repository still has the task's uncommitted files: tests/test_release_audit_session.py",
+          "failure": "code"
         }
       ],
       "review_required": false,
-      "failure_kind": "check"
+      "failure_kind": "code"
     },
     "finalized": {
-      "commit": "",
-      "committed": [],
+      "commit": "61c4a1ed4e9f444847fdbae61c5378ee1f24fdcd",
+      "committed": [
+        "tests/test_release_audit_session.py"
+      ],
       "reverted": [],
       "ignored": []
     },
@@ -1649,9 +1608,6 @@
     "manual_retries": 5,
     "pause_reason": "",
     "paused_from": "failed",
-    "failure": {
-      "kind": "qa",
-      "message": "Addressed the reviewer's remaining finding in the client's real-terminal proof (`tests/test_release_audit_session.py`): the multi-line input step no longer normalises whitespace, and it now fails on a single missing character or space.\n\nWhat changed:\n- `message_rows` now reads the rows the framed input window actually draws: it removes only the border, the prompt/blank head of each row and the cells that pad a row to the window width, keeping every typed character and every inner space in the row it was drawn in. It no longer strips the row content.\n- The multi-line input step types the message exactly once (`session.send(typed_message)`) and compares the drawn rows exactly with the rows the typed message has to produce (`wrapped`), including the typed spaces between the words (`\"first row marker \"`, `\"last row marker\"`). A lost or altered character or space means the rows never equal the typed message, so the step turns red. There is no retry and no re-typing behind the assertion, and the comment states the requirement rather than tolerance.\n- The step now also submits the message and fails when it never reaches the engine: it waits for the request's end record and asserts the request text the engine received is exactly the text the window drew (every character and space, in order). The caret assertions along the way were adapted only to the head-less row reading.\n- The running-work step types the characters once and now compares the input window exactly (`[\"notes\"]`) instead of a `startswith` prefix, so a lost, duplicated or delayed character while progress redraws turns it red.\n\nTesting:\n- `tests.test_release_audit_session` (whole real-terminal proof, 4 tests): OK.\n- Both tightened steps re-run on their own: OK.\n- Repository gate `python3 -m unittest discover -s tests`: 806 tests, OK.\n\nThe rest of the declared real-terminal run and the already passing outcomes were left untouched.; final test command exited 1"
-    }
+    "resume_stage": "qa"
   }
 }
