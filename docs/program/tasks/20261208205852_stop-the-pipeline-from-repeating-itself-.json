@@ -120,14 +120,13 @@
   ],
   "created_at": "2026-12-08T20:58:52+00:00",
   "started_at": "2026-12-08T20:58:58+00:00",
-  "finished_at": "2026-12-08T21:25:42+00:00",
+  "finished_at": "2026-12-08T21:27:10+00:00",
   "result": {
-    "summary": "The engine now owns the pipeline's cycle position instead of leaving it to the daemon, and the engine's self-hosting verification drives a whole cycle through a recorded staging decision.\n\nChanged engine behaviour (`src/forgel/orchestrator.py`):\n- A cycle that reached its terminal outcome settles: a later `run` starts no stage for the project, creates no new cycle and leaves the recorded outcome unchanged.\n- A project parked at the staging approval gate with no recorded decision starts no stage of its own: the gate stage is no longer re-executed on every drive (previously each pass re-ran `stage_approval`, which re-committed a release candidate and could change the SHA the human was reviewing). The parked drive still reports the gate and its decision, so the CLI keeps showing \"awaiting staging approval\".\n- Both rules are scoped to the project's current generation, so a deliberately started new cycle (reconciliation, replanning) still runs its stages normally.\n- Resuming after a recorded decision, skipping stages already completed in the cycle, and reaching `done` are unchanged.\n\nVerification:\n- New `tests/test_pipeline_settle.py` observes the stages the engine actually starts (wrapping the real stage methods, calling through), not only the ledger rows: one cycle runs each stage once up to and including the gate; with a decision the remaining stages run and the cycle ends at `done`; waiting at the gate starts nothing and the project stays parked; repeated activity over a settled project starts nothing and keeps the outcome; a settled project reports `done`; requested work after settling starts a normal new cycle and runs its remaining stages once; no drive reaches `done` without a recorded decision.\n- `tests/e2e/run_self_hosting_e2e.py` keeps every existing check, including \"the project never reached done\" for the fixture task, and adds a second project driven through one cycle: every stage once in order up to the gate, no stage while waiting, the remaining stages after a recorded decision, each completed stage once, no return to the first stage, the terminal outcome reached, and a settled project that starts no stage and reports its outcome. Run as declared in `environment.yaml` (`env FORGEL_MODEL_MODE=script PYTHONPATH=src python3 tests/e2e/run_self_hosting_e2e.py`): green. A temporary sensitivity probe (has-completed forced false, file removed afterwards) turned the gate red with the settled-project checks, so a repeat or self-started work is caught.\n- `python3 -m unittest tests.test_pipeline_settle tests.test_e2e tests.test_daemon tests.test_container` and `make lint` (compileall) pass apart from three pre-existing failures unrelated to this task (see assumptions).; final test command exited 1",
+    "summary": "the controlling agent stopped: no answer could be obtained from the model service: the reply named no usable operation: {\"action\": \"context_page\", \"key\": \"situation\", \"page\": 2} <system>You are Forgel's controlling agent. The runtime reached a point where it needs your decision: a stage failed, or a long-running attempt reached its progress checkpoint. You see the whole situation and every runtime operation. Decide t; try again later",
     "files_changed": [
       "src/forgel/orchestrator.py",
       "tests/e2e/run_self_hosting_e2e.py",
-      "tests/test_pipeline_settle.py",
-      "tests/zz_tmp_sensitivity.py"
+      "tests/test_pipeline_settle.py"
     ],
     "commands": [
       {
@@ -507,17 +506,53 @@
     },
     "test_removals": [],
     "spec_issues": [],
-    "escalated": [],
+    "escalated": [
+      {
+        "path": "CHANGELOG.md",
+        "reason": "Documents the paused-task hold rework ('Make an engine pause hold only the task it pauses'), not this pipeline-settling task; leave uncommitted for the planner."
+      },
+      {
+        "path": "docs/engine-behaviour-audit.md",
+        "reason": "Describes the paused-task hold rework, unrelated to this task's pipeline settling; leave uncommitted for the planner."
+      },
+      {
+        "path": "docs/engine-behaviour.md",
+        "reason": "Describes the paused-task hold rework, unrelated to this task's pipeline settling; leave uncommitted for the planner."
+      },
+      {
+        "path": "tests/test_daemon.py",
+        "reason": "Carries the rework of the paused task 'Make an engine pause hold only the task it pauses' (renamed pause tests), unrelated to this task; leave uncommitted for the planner."
+      },
+      {
+        "path": "tests/test_tasks.py",
+        "reason": "Carries the rework of the paused task 'Make an engine pause hold only the task it pauses' (renamed pause tests), unrelated to this task; leave uncommitted for the planner."
+      }
+    ],
     "git": {
       "base": "d4560e39c12a053d27de980bb2bb8d4d92c29883",
       "head": "d4560e39c12a053d27de980bb2bb8d4d92c29883",
       "commit": "",
       "commits": []
     },
-    "failure": {
+    "report": "docs/program/agent/20261208205852_stop-the-pipeline-from-repeating-itself-.md",
+    "last_failure": {
       "kind": "qa",
       "message": "The engine now owns the pipeline's cycle position instead of leaving it to the daemon, and the engine's self-hosting verification drives a whole cycle through a recorded staging decision.\n\nChanged engine behaviour (`src/forgel/orchestrator.py`):\n- A cycle that reached its terminal outcome settles: a later `run` starts no stage for the project, creates no new cycle and leaves the recorded outcome unchanged.\n- A project parked at the staging approval gate with no recorded decision starts no stage of its own: the gate stage is no longer re-executed on every drive (previously each pass re-ran `stage_approval`, which re-committed a release candidate and could change the SHA the human was reviewing). The parked drive still reports the gate and its decision, so the CLI keeps showing \"awaiting staging approval\".\n- Both rules are scoped to the project's current generation, so a deliberately started new cycle (reconciliation, replanning) still runs its stages normally.\n- Resuming after a recorded decision, skipping stages already completed in the cycle, and reaching `done` are unchanged.\n\nVerification:\n- New `tests/test_pipeline_settle.py` observes the stages the engine actually starts (wrapping the real stage methods, calling through), not only the ledger rows: one cycle runs each stage once up to and including the gate; with a decision the remaining stages run and the cycle ends at `done`; waiting at the gate starts nothing and the project stays parked; repeated activity over a settled project starts nothing and keeps the outcome; a settled project reports `done`; requested work after settling starts a normal new cycle and runs its remaining stages once; no drive reaches `done` without a recorded decision.\n- `tests/e2e/run_self_hosting_e2e.py` keeps every existing check, including \"the project never reached done\" for the fixture task, and adds a second project driven through one cycle: every stage once in order up to the gate, no stage while waiting, the remaining stages after a recorded decision, each completed stage once, no return to the first stage, the terminal outcome reached, and a settled project that starts no stage and reports its outcome. Run as declared in `environment.yaml` (`env FORGEL_MODEL_MODE=script PYTHONPATH=src python3 tests/e2e/run_self_hosting_e2e.py`): green. A temporary sensitivity probe (has-completed forced false, file removed afterwards) turned the gate red with the settled-project checks, so a repeat or self-started work is caught.\n- `python3 -m unittest tests.test_pipeline_settle tests.test_e2e tests.test_daemon tests.test_container` and `make lint` (compileall) pass apart from three pre-existing failures unrelated to this task (see assumptions).; final test command exited 1"
     },
-    "report": "docs/program/agent/20261208205852_stop-the-pipeline-from-repeating-itself-.md"
+    "finalized": {
+      "commit": "929f1e61c6754e8bd2b55bb9c885a290894278f1",
+      "committed": [
+        "src/forgel/orchestrator.py",
+        "tests/e2e/run_self_hosting_e2e.py",
+        "tests/test_pipeline_settle.py"
+      ],
+      "reverted": [],
+      "ignored": []
+    },
+    "failure": {
+      "kind": "external",
+      "message": "no answer could be obtained from the model service: the reply named no usable operation: {\"action\": \"context_page\", \"key\": \"situation\", \"page\": 2} <system>You are Forgel's controlling agent. The runtime reached a point where it needs your decision: a stage failed, or a long-running attempt reached its progress checkpoint. You see the whole situation and every runtime operation. Decide t; try again later",
+      "retryable": true
+    }
   }
 }
