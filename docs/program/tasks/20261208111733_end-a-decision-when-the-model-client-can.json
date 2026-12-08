@@ -95,7 +95,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -107,6 +107,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-08T11:55:28+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-08T11:55:28+00:00"
     }
   ],
@@ -728,6 +732,121 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261208111733_end-a-decision-when-the-model-client-can.md"
+    "report": "docs/program/agent/20261208111733_end-a-decision-when-the-model-client-can.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261208111733_end-a-decision-when-the-model-client-can.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change is small and targeted: the coding agent's progress-checkpoint path now treats a controller failure to produce a usable decision (ControllerError) as a terminal failure of the attempt instead of returning None and letting the run loop ask the same client again without bound. The handler sets status 'failed', a failure kind, and a summary whose text carries the underlying reason, then breaks the attempt. A focused unit test asserts the attempt ends as failed with a recorded durable failure that names the missing answer, and that the client is asked exactly once. The change preserves the existing broad Exception handler as a fallback (ordered correctly after the specific ControllerError), adds a new exception type consistent with the module's error taxonomy, removes no tests, and does not weaken any check. Unrelated worktree edits (pause semantics in docs/engine-behaviour.md, tests/test_daemon.py, tests/test_tasks.py) were correctly escalated rather than committed, so the committed diff is coherent. QA reports the environment gate and the whole suite passed to completion, which is the authoritative evidence for the suite-termination acceptance criteria; the retry bound lives in the model client's own answer-retry limit, so ending on ControllerError respects the engine's limit rather than abandoning a transient retry path.",
+      "requirements": [
+        {
+          "requirement": "FR-1: A step whose model answer cannot be obtained ends with a recorded failure and the same request is never repeated without bound.",
+          "verdict": "pass",
+          "note": "CheckpointUnavailable is caught, sets status=failed and terminal=True, and breaks; the new test shows the client is asked exactly once."
+        },
+        {
+          "requirement": "FR-2: An error reported by the model client is handled as the failure of the current step and recorded, not escaping unrecorded nor causing an immediate identical repeat.",
+          "verdict": "pass",
+          "note": "ControllerError is converted to CheckpointUnavailable and recorded; test asserts one request and a stored failure."
+        },
+        {
+          "requirement": "FR-3: Repeated attempts are limited by the engine's own limit on repeated attempts; once reached the step ends as failed instead of continuing to ask.",
+          "verdict": "pass",
+          "note": "ControllerError is raised only after the model client's own answer-retry limit (BRIDGE_ATTEMPTS) is exhausted; the agent then ends the step as failed rather than re-asking."
+        },
+        {
+          "requirement": "FR-4: The recorded failure states the real cause in actionable terms (no usable model answer / client error) rather than a generic reason.",
+          "verdict": "pass",
+          "note": "Summary and stored failure message include the checkpoint cause and the underlying reason phrase; test asserts 'no answer could be obtained' in both summary and stored failure."
+        },
+        {
+          "requirement": "FR-5: The whole suite runs to completion once available answers are used up; nothing keeps running afterwards.",
+          "verdict": "pass",
+          "note": "QA environment gate ran the suite to exit 0 to completion; the loop that never terminated on a None decision is now broken."
+        },
+        {
+          "requirement": "FR-6: The result is judged by what is observed now, not by the earlier recorded completion.",
+          "verdict": "pass",
+          "note": "The evidence is the current commit and the current test/environment run, not the prior record."
+        },
+        {
+          "requirement": "FR-7: Existing passing behaviour is preserved; no existing check is removed, skipped or weakened.",
+          "verdict": "pass",
+          "note": "Specific handler is added ahead of the existing broad fallback; no tests deleted or modified to weaken them, only a new test added."
+        },
+        {
+          "requirement": "AC-1 (review-only): The whole suite completes on its own and reports its normal result; the run is not killed before it finishes.",
+          "verdict": "pass",
+          "note": "QA reports the environment test passing with exit 0; the finite termination path now exists."
+        },
+        {
+          "requirement": "AC-2: Nothing keeps running, spinning or waiting after available answers are used up.",
+          "verdict": "pass",
+          "note": "The terminal break on CheckpointUnavailable prevents the unbounded re-ask; suite completes."
+        },
+        {
+          "requirement": "AC-3: A step whose answer cannot be obtained ends as failed with a recorded reason naming the missing model answer or client error.",
+          "verdict": "pass",
+          "note": "Test asserts stored status failed, failure kind set, and the recorded message names the missing answer."
+        },
+        {
+          "requirement": "AC-4: A step whose answer cannot be obtained is attempted no more times than the engine's own limit and then stops.",
+          "verdict": "pass",
+          "note": "Client asked once in the test; the bound is the model client's own retry limit before ControllerError."
+        },
+        {
+          "requirement": "AC-5: Steps that do obtain a usable answer, and steps that already end in their other failure states, behave as before.",
+          "verdict": "pass",
+          "note": "Successful-answer and existing failure paths are untouched; the broad Exception fallback remains for non-controller failures."
+        },
+        {
+          "requirement": "AC-6: No existing check is deleted, skipped or weakened, and documentation is judged by reading rather than by an automated check.",
+          "verdict": "pass",
+          "note": "No test removals; the only documentation-touching file in the worktree is unrelated and escalated, not committed; no automated documentation check added."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261208111733_end-a-decision-when-the-model-client-can.review.md"
+    },
+    "prerelease": {
+      "version": "0.5.0-alpha.4",
+      "tag": "v0.5.0-alpha.4",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.5.0-alpha.4"
+      },
+      "status": "pushed"
+    }
   }
 }
