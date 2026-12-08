@@ -1,0 +1,109 @@
+{
+  "id": "20261208111733_end-a-decision-when-the-model-client-can",
+  "title": "End a decision when the model client cannot answer",
+  "spec": "docs/program/specs/20261208111733_end-a-decision-when-the-model-client-can.md",
+  "summary": "When the model client cannot produce an answer, a decision or failure-handling step must end with a recorded failure instead of asking the same client again without bound, so that the repository's own test command runs the whole suite to completion and no test process keeps spinning after its scripted answers are used up. Today the suite hangs at full CPU for minutes and is killed by the watchdog: a controller decision loops on a client that raises an error once its scripted answers are exhausted, and the only exception that would end the loop is never raised in those tests, so every test that reaches such a decision never returns. An earlier attempt to deliver this outcome is recorded as done, but the suite still spins the same way, so the recorded done state must not be relied on.",
+  "requirements": [
+    "When the model client cannot supply a usable answer for a step, that step ends with a recorded failure; the same request is never repeated without a bound.",
+    "An error reported by the model client while producing an answer is handled as the failure of the current step and recorded; it neither escapes unrecorded nor causes an immediate identical repeat.",
+    "Repeated attempts on a step whose answer cannot be obtained are limited by the engine's own limit on repeated attempts, and once that limit is reached the step ends as failed instead of continuing to ask.",
+    "The failure recorded for such a step states the real cause in terms the owner can act on — that the model produced no usable answer or that the client reported an error — rather than a generic or misleading reason.",
+    "The whole suite runs to completion once the available model answers are used up; nothing keeps running, spinning or waiting afterwards.",
+    "The result is judged by what is observed now; the earlier recorded completion of the same outcome is not evidence and does not substitute for it.",
+    "Existing passing behaviour is preserved: steps that do obtain a usable answer, and steps that already end in their other failure states, behave as they do today, and no existing check is removed, skipped or weakened to make the suite finish."
+  ],
+  "acceptance": [
+    "The whole suite completes on its own and reports its normal result; the run is not killed before it finishes.",
+    "Nothing keeps running, spinning at full CPU or waiting after the available model answers are used up.",
+    "A step whose answer cannot be obtained ends as failed with a recorded reason that names the missing model answer or the reported client error as the cause.",
+    "A step whose answer cannot be obtained is attempted no more times than the engine's own limit allows and then stops.",
+    "Steps that do obtain a usable answer, and steps that already end in their other failure states, behave as before the change.",
+    "No existing check is deleted, skipped or weakened, and documentation is judged by reading it rather than by an automated check."
+  ],
+  "work_packages": [
+    {
+      "title": "A decision that cannot be answered reaches a bounded end",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "The recorded failure names the real cause",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "The whole suite finishes once the available answers run out",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Nothing that already worked is lost",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    }
+  ],
+  "constraints": [
+    "A model that cannot answer always reaches a recorded end state, in every case the engine handles, including when no usable answer is produced at all.",
+    "The failure is recorded as durable, inspectable project state, not only printed while the process runs.",
+    "The suite finishes within its normal run rather than being cut short by the environment's protection against runaway runs.",
+    "The decision and failure-handling path is exercised as it really is, not bypassed by a stand-in that skips it.",
+    "Documentation is text and is judged by reading it; no automated check verifies documentation text.",
+    "Checks that pass today keep passing; none is removed, skipped or weakened to make the suite finish."
+  ],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [
+    "The engine already limits how many times a step may be attempted, and this work makes a model that cannot answer obey that limit instead of repeating without bound.",
+    "A model that cannot answer covers both the case where the client reports an error after it has no answer left and the case where no usable answer is produced at all.",
+    "The recorded failure uses the project's existing durable record of a step or task outcome, so no new record type is introduced.",
+    "The precedence between the engine's limit on repeated attempts and its other termination conditions stays as already defined; this work only guarantees that a model that cannot answer always reaches a definite end.",
+    "A run that supplies the answers its own path needs can only support, never replace, the evidence that the whole suite finishes and that the recorded failure is legible."
+  ],
+  "plan_id": "20261207103924_make-the-forgel-code-terminal-client-cho",
+  "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
+  "release_id": "20261207103830172322_make-the-forgel-code-terminal-client-choose-its-",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {
+    "from_tasks": [
+      "20261207111152_prove-all-four-behaviours-in-a-real-term"
+    ],
+    "files": [],
+    "diff": ""
+  },
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-08T11:17:33+00:00"
+    }
+  ],
+  "created_at": "2026-12-08T11:17:33+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

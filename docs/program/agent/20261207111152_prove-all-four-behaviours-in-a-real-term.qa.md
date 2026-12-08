@@ -5,12 +5,12 @@
 - Runtime: local + environment.yaml
 - Verdict: **FAIL**
 - Failure kind: `check`
-- Exit code: 137
-- Finished: 2026-12-07T23:50:14+00:00
+- Exit code: 1
+- Finished: 2026-12-08T11:15:37+00:00
 
 ## Checks
 
-- environment test: fail (exit 137) [environment project @ /Users/okalistratov/Documents/sites/metaharness]
+- environment test: fail (exit 1) [environment project @ /Users/okalistratov/Documents/sites/metaharness]
 - environment e2e: fail (exit 1) [e2e project @ /Users/okalistratov/Documents/sites/metaharness]
 
 ## Output
@@ -18,41 +18,488 @@
 ```
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/metaharness
-the watchdog stopped the command: A single Python process has burned ~100% CPU for 600+ seconds with zero output growth, no children, no socket or transport activity, and a repeating deep recursive eval/slot_tp_call stack that merely re-issues stat/open syscalls, i.e. it is spinning in a loop rather than advancing any test.
-
-Diagnostics:
-{
- "reason": "A single Python process has burned ~100% CPU for 600+ seconds with zero output growth, no children, no socket or transport activity, and a repeating deep recursive eval/slot_tp_call stack that merely re-issues stat/open syscalls, i.e. it is spinning in a loop rather than advancing any test.",
- "elapsed_seconds": 600.2,
- "pids": [
-  20568
- ],
- "busy_process": {
-  "pid": 20568,
-  "state": "Rs",
-  "cpu_delta": 30.09,
-  "stack": "Analysis of sampling Python (pid 20568) every 1 millisecond\nProcess:         Python [20568]\nPath:            /usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python\nLoad Address:    0x108c4a000\nIdentifier:      Python\nVersion:         ???\nCode Type:       X86-64\nPlatform:        macOS\nParent Process:  Python [63926]\nTarget Type:     live task\n\nDate/Time:       2026-12-08 02:49:55.515 +0300\nLaunch Time:     2026-12-08 02:39:54.938 +0300\nOS Version:      macOS 15.7.3 (24G419)\nReport Version:  7\nAnalysis Tool:   /usr/bin/sample\n\nPhysical footprint:         187.3M\nPhysical footprint (peak):  187.3M\nIdle exit:                  untracked\n----\n\nCall graph:\n    710 Thread_19330136   DispatchQueue_1: com.apple.main-thread  (serial)\n    + 710 start  (in dyld) + 3056  [0x7ff8122fe530]\n    +   710 Py_BytesMain  (in Python) + 42  [0x10936314c]\n    +     710 pymain_main  (in Python) + 371  [0x109363099]\n    +       710 Py_RunMain  (in Python) + 253  [0x1093625e5]\n    +         710 pymain_run_module  (in Python) + 232  [0x10936339c]\n    +           710 _PyEval_EvalFrameDefault  (in Python) + 13185  [0x1092c8061]\n    +             710 PyObject_Vectorcall  (in Python) + 75  [0x109194fcb]\n    +               710 cfunction_vectorcall_FASTCALL_KEYWORDS  (in Python) + 94  [0x1091f0eef]\n    +                 710 builtin_exec  (in Python) + 493  [0x1092bf45b]\n    +                   710 PyEval_EvalCode  (in Python) + 208  [0x1092c4b11]\n    +                     710 _PyEval_EvalFrameDefault  (in Python) + 22308  [0x1092ca404]\n    +                       710 _PyObject_MakeTpCall  (in Python) + 126  [0x109194237]\n    +                         710 type_call  (in Python) + 135  [0x10921c6d1]\n    +                           710 slot_tp_init  (in Python) + 200  [0x109226fb3]\n    +                             710 _PyObject_VectorcallDictTstate  (in Python) + 210  [0x1091940b0]\n    +                               710 _PyEval_EvalFrameDefault  (in Python) + 13185  [0x1092c8061]\n    +                                 710 _PyObject_MakeTpCall  (in Python) + 126  [0x109194237]\n    +                                   710 slot_tp_call  (in Python) + 109  [0x109226051]\n    +                                     710 _PyObject_Call_Prepend  (in Python) + 116  [0x109195709]\n    +                                       710 _PyObject_VectorcallDictTstate  (in Python) + 87  [0x109194035]\n    +                                         710 _PyEval_EvalFrameDefault  (in Python) + 18675  [0x1092c95d3]\n    +                                           710 method_vectorcall  (in Python) + 219  [0x109197c84]\n    +                                             710 _PyEval_EvalFrameDefault  (in Python) + 27713  [0x1092cb921]\n    +                                               710 _PyObject_MakeTpCall  (in Python) + 126  [0x109194237]\n    +                                                 710 slot_tp_call  (in Python) + 109  [0x109226051]\n    +                                                   710 _PyObject_Call_Prepend  (in Python) + 116  [0x109195709]\n    +                                                     710 _PyObject_VectorcallDictTstate  (in Python) + 87  [0x109194035]\n    +                                                       710 _PyEval_EvalFrameDefault  (in Python) + 18675  [0x1092c95d3]\n    +                                                         710 method_vectorcall  (in Python) + 219  [0x109197c84]\n    +                                                           710 _PyEval_EvalFrameDefault  (in Python) + 27713  [0x1092cb921]\n    +                                                             710 _PyObject_MakeTpCall  (in Python) + 126  [0x109194237]\n    +                                                               710 slot_tp_call  (in Python) + 109  [0x109226051]\n    +                                                                 710 _PyObject_Call_Prepend  (in Python) + 116  [0x109195709]\n    +                                                                   710 _PyObject_VectorcallDictTstate  (in Python) + 87  [0x109194035]\n    +                                                                     710 _PyEval_EvalFrameDefault  (in Python) + 18675  [0x1092c95d3]\n    +                                                                       710 method_vectorcall  (in Python) + 219  [0x109197c84]\n    +                                                                         710 _PyEval_EvalFrameDefault  (in Python) + 27713  [0x1092cb921]\n    +                                                                           710 _PyObject_MakeTpCall  (in Python) + 126  [0x109194237]\n    +                                                                             710 slot_tp_call  (in Python) + 109  [0x109226051]\n    +                                                                               710 _PyObject_Call_Prepend  (in Python) + 116  [0x109195709]\n    +                                                                                 710 _PyObject_VectorcallDictTstate  (in Python) + 87  [0x109194035]\n    +                                                                                   710 _PyEval_EvalFrameDefault  (in Python) + 18675  [0x1092c95d3]\n    +                                                                                     710 method_vectorcall  (in Python) + 219  [0x109197c84]\n    +                                                                                       195 _PyEval_EvalFrameDefault  (in Python) + 53611,53609,...  [0x1092d1e4b,0x1092d1e49,...]\n    +                                                                                       113 _PyEval_EvalFrameDefault  (in Python) + 22308  [0x1092ca404]\n    +                                                                                       ! 87 PyObject_Vectorcall  (in Python) + 75  [0x109194fcb]\n    +                                                                                       ! : 86 cfunction_vectorcall_FASTCALL_KEYWORDS  (in Python) + 94  [0x1091f0eef]\n    +                                                                                       ! : | 60 os_stat  (in Python) + 172  [0x10936802c]\n    +                                                                                       ! : | + 59 path_converter  (in Python) + 500  [0x1093700a0]\n    +                                                                                       ! : | + ! 59 _PyObject_CallNoArgs  (in Python) + 63  [0x10936787e]\n    +                                                                                       ! : | + !   59 method_vectorcall  (in Python) + 470  [0x109197d7f]\n    +                                                                                       ! : | + !     59 _PyEval_EvalFrameDefault  (in Python) + 29042  [0x1092cbe52]\n    +                                                                                       ! : | + !       59 PyObject_Str  (in Python) + 187  [0x1091f5dd5]\n    +                                                                                       ! : | + !         59 slot_tp_str  (in Python) + 51  [0x1092261ab]\n    +                                                                                       ! : | + !           59 vectorcall_method  (in Python) + 130  [0x109223385]\n    +                                                                                       ! : | + !             26 _PyEval_EvalFrameDefault  (in Python) + 979,5150,...  [0x1092c50b3,0x1092c60fe,...]\n    +                                                                                       ! : | + !             10 _PyEval_EvalFrameDefault  (in Python) + 49909  [0x1092d0fd5]\n    +                                                                                       ! : | + !             : 10 _PyObject_GenericGetAttrWithDict  (in Python) + 451  [0x1091f799e]\n    +                                                                                       ! : | +"
- },
- "process_tree": "{\"root\":20568,\"samples\":[{\"at\":301.5,\"output\":1286,\"processes\":{\"20568\":{\"ppid\":63926,\"state\":\"Rs\",\"cpu\":219.85,\"elapsed\":\"05:02\",\"command\":\"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":30.07}},\"output_delta\":0,\"exited\":[]},{\"at\":331.7,\"output\":1286,\"processes\":{\"20568\":{\"ppid\":63926,\"state\":\"Rs\",\"cpu\":249.93,\"elapsed\":\"05:32\",\"command\":\"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":30.08}},\"output_delta\":0,\"exited\":[]},{\"at\":361.8,\"output\":1286,\"processes\":{\"20568\":{\"ppid\":63926,\"state\":\"Rs\",\"cpu\":279.99,\"elapsed\":\"06:02\",\"command\":\"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":30.06}},\"output_delta\":0,\"exited\":[]},{\"at\":391.9,\"output\":1286,\"processes\":{\"20568\":{\"ppid\":63926,\"state\":\"Rs\",\"cpu\":310.06,\"elapsed\":\"06:32\",\"command\":\"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":30.07}},\"output_delta\":0,\"exited\":[]},{\"at\":422.1,\"output\":1286,\"processes\":{\"20568\":{\"ppid\":63926,\"state\":\"Rs\",\"cpu\":340.13,\"elapsed\":\"07:03\",\"command\":\"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":30.07}},\"output_delta\":0,\"exited\":[]},{\"at\":452.2,\"output\":1286,\"processes\":{\"20568\":{\"ppid\":63926,\"state\":\"Rs\",\"cpu\":370.18,\"elapsed\":\"07:33\",\"command\":\"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":30.05}},\"output_delta\":0,\"exited\":[]},{\"at\":482.4,\"output\":1286,\"processes\":{\"20568\":{\"ppid\":63926,\"state\":\"Rs\",\"cpu\":400.24,\"elapsed\":\"08:03\",\"command\":\"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":30.06}},\"output_delta\":0,\"exited\":[]},{\"at\":512.5,\"output\":1286,\"processes\":{\"20568\":{\"ppid\":63926,\"state\":\"Rs\",\"cpu\":430.32,\"elapsed\":\"08:33\",\"command\":\"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":30.08}},\"output_delta\":0,\"exited\":[]},{\"at\":542.7,\"output\":1286,\"processes\":{\"20568\":{\"ppid\":63926,\"state\":\"Rs\",\"cpu\":460.39,\"elapsed\":\"09:03\",\"command\":\"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":30.07}},\"output_delta\":0,\"exited\":[]},{\"at\":572.8,\"output\":1286,\"processes\":{\"20568\":{\"ppid\":63926,\"state\":\"Rs\",\"cpu\":490.48,\"elapsed\":\"09:33\",\"command\":\"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python -m unittest discover -s tests\",\"new\":false,\"cpu_delta\":30.09}},\"output_delta\":0,\"exited\":[]}]}"
-}
-
 ......................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpgt16j2hq/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpgt16j2hq/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpm5ceweyh/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpm5ceweyh/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-39726a23: 1 task(s) recorded and queued
+[plan] client-55f2b1ba: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-................................................................................................................................................................................................[agent] 20261207234050_inspect-and-finish: context handoff to session 2 (~8930/3072 tokens)
-[agent] 20261207234057_record-the-handoff: context handoff to session 2 (~5174/3072 tokens)
-[agent] 20261207234057_record-the-handoff: context handoff to session 3 (~9449/3072 tokens)
-...............................................................................................................................................................................$ env FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project,edit_line,edit_multi_line,multi_line env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py
+................................................................................................................................................................................................[agent] 20261208110632_inspect-and-finish: context handoff to session 2 (~8921/3072 tokens)
+[agent] 20261208110639_record-the-handoff: context handoff to session 2 (~5165/3072 tokens)
+[agent] 20261208110639_record-the-handoff: context handoff to session 3 (~9440/3072 tokens)
+..........................................................F.........................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5njcldmi/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5njcldmi/no-such-folder'
+....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpf0lm_68v/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpf0lm_68v/private'
+.................................[spec] task 1/1: writing
+[plan] proposals-f8a03b51: 1 task(s) recorded and queued
+..............................................................................................................................................................................................................................................................................................................F................................................................................................................................................................
+======================================================================
+FAIL: test_a_paused_task_holds_its_project_queue (test_daemon.DaemonTest.test_a_paused_task_holds_its_project_queue)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_daemon.py", line 913, in test_a_paused_task_holds_its_project_queue
+    run_task.assert_not_called()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py", line 940, in assert_not_called
+    raise AssertionError(msg)
+AssertionError: Expected '_run_task' to not have been called. Called 1 times.
+Calls: [call(Settings(home=PosixPath('/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp7wu8wu_r'), registry_path=PosixPath('/Users/okalistratov/Documents/sites/metaharness/registry/recipes.json'), templates_path=PosixPath('/Users/okalistratov/Documents/sites/metaharness/src/forgel/templates'), jurisdiction_path=PosixPath('/Users/okalistratov/Documents/sites/metaharness/jurisdiction'), qa_runtime='local', sandbox='local', sandbox_host='', sandbox_image='', sandbox_projects_root='', sandbox_network='none', sandbox_cpus='2', sandbox_memory='2g', sandbox_pids=512, sandbox_images=(), sandbox_require_digest=False, sandbox_read_only=True, context_window=1000000, model_input_price=0.28, model_cache_input_price=0.0, model_output_price=0.42, peak_policy='always', peak_hours='1-4,6-10', timezone='', task_qa=False, task_review=False, free_text_spec=False, task_accept='auto', retry_backoff=(1, 5, 15, 30, 60), plan_on_failure='continue'), <forgel.ledger.Ledger object at 0x108a52350>, {'id': 'hold-demo-2f8fc05d', 'name': 'Hold demo', 'brief': 'A demo brief.', 'recipe_id': None, 'workspace': '/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp7wu8wu_r/projects/hold-demo-2f8fc05d', 'generation': 1, 'created_at': '2026-12-08T11:07:08+00:00'}, ProjectLayout(root=PosixPath('/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp7wu8wu_r/projects/hold-demo-2f8fc05d'), kind='container'), {'id': '20260101000002_waiting', 'title': 'The next task', 'spec': '', 'summary': '', 'requirements': ['Do it'], 'acceptance': ['It is done'], 'work_packages': [], 'constraints': [], 'repo_id': 'main', 'test_command': [], 'assumptions': [], 'plan_id': '', 'plan_goal': '', 'release_id': '', 'release_class': '', 'order': 0, 'external_dependencies': [], 'e2e': [], 'language': '', 'carry_over': {}, 'status': 'pending', 'state_history': [{'status': 'pending', 'at': '2026-12-08T11:07:08+00:00'}], 'created_at': '2026-12-08T11:07:08+00:00', 'started_at': '', 'finished_at': '', 'result': {}}, None, <built-in method append of list object at 0x10863bd40>),
+ call().__bool__()].
+
+======================================================================
+FAIL: test_a_paused_task_holds_its_project_queue (test_tasks.TasksTest.test_a_paused_task_holds_its_project_queue)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_tasks.py", line 625, in test_a_paused_task_holds_its_project_queue
+    self.assertIsNone(eligible_pending_task(self.layout))
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'id': '20260101000001_waits', 'title': 'Waits behind the pause', 'spec': '', 'summary': '', 'requirements': ['a'], 'acceptance': ['b'], 'work_packages': [], 'constraints': [], 'repo_id': 'main', 'test_command': [], 'assumptions': [], 'plan_id': '', 'plan_goal': '', 'release_id': '', 'release_class': '', 'order': 0, 'external_dependencies': [], 'e2e': [], 'language': '', 'carry_over': {}, 'status': 'pending', 'state_history': [{'status': 'pending', 'at': '2026-12-08T11:10:04+00:00'}], 'created_at': '2026-12-08T11:10:04+00:00', 'started_at': '', 'finished_at': '', 'result': {}} is not None
+
+----------------------------------------------------------------------
+Ran 1212 tests in 300.979s
+
+FAILED (failures=2)
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[github] GitHub API is unreachable; the branch is pushed without pull-request checks
+[github] demo-82867668: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+$ env FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project,edit_line,edit_multi_line,multi_line env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 === CLIENT TERMINAL E2E ===
-PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-w81asjcv/client/bin/forgel-code, which reports forgel-code 0.7.0-alpha.1 minimum supported engine version: 0.1.0]
-PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.7.0-alpha.1' and the engine running in this stack reports '0.5.0-alpha.2']
-PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{"command": "use", "project": "terminal-e2e-c45dcf91", "ok": true, "result": {"ok": true, "kind": "use", "text": "Selected terminal e2e (terminal-e2e-c45dcf91) for session local.", "error": "", "session": "local", "project": {"id": "terminal-e2e-c45dcf91", "name": "terminal e2e"}}}'; the engine's session holds 'terminal-e2e-c45dcf91', expected 'terminal-e2e-c45dcf91']
-FAIL driver crashed: GateError: the X11 client library is not installed, so no real terminal can be driven: No module named 'Xlib'
-
+PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-ybzx5c2k/client/bin/forgel-code, which reports forgel-code 0.7.0-alpha.2 minimum supported engine version: 0.1.0]
+PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.7.0-alpha.2' and the engine running in this stack reports '0.5.0-alpha.3']
+PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{"command": "use", "project": "terminal-e2e-2d976cb4", "ok": true, "result": {"ok": true, "kind": "use", "text": "Selected terminal e2e (terminal-e2e-2d976cb4) for session local.", "error": "", "session": "local", "project": {"id": "terminal-e2e-2d976cb4", "name": "terminal e2e"}}}'; the engine's session holds 'terminal-e2e-2d976cb4', expected 'terminal-e2e-2d976cb4']
+PASS session: the installed client draws its prompt on the terminal [0.7.0-alpha.2 Engine 0.5.0-alpha.3 ── state ─────────────────────────────────────────────────── project: terminal-e2e-2d976cb4 (from the startup folder) state: ready for the next message ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
+PASS work state: the selected project's work is drawn in an area of at most two rows [expected the work of 'terminal e2e' in no more than two rows above the input line; the terminal drew 2 row(s) naming a task of a fixture project, above the input line: True: 14: in progress: 20260101000104_tern-task tern | 15: completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite]
+PASS work state: the area names the task in progress, the last completed task and the next queued task with their counts [expected kite, tern, wren, with 3 completed and 3 still queued; the area names kite, tern, wren and states the numbers 20260101000103, 20260101000104, 20260101000105, 3: 14: in progress: 20260101000104_tern-task tern | 15: completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite]
+PASS work state: the project's completed tasks are not printed as one continuous list [expected no listing of the finished tasks on the first screen; the screen names the tasks kite, tern, wren in 2 row(s) and names no task outside the area: 14: in progress: 20260101000104_tern-task tern | 15: completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite]
+PASS work state: a selection over the area stays put and copies it [l pointer drag over the area selected the tasks kite, tern, wren; after the pointer moved over the screen the terminal still owned the selection: True and it still held it unchanged; the copy holds 'p folder) release: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite']
+PASS work movement: the same area now names the new task in progress, the task that has just finished and the next queued task with their counts [task finished and the next queued task started while the session stayed open; expected kite, lark, tern, with 4 completed and 2 still queued; the area names kite, lark, tern and states the numbers 2, 20260101000104, 20260101000105, 20260101000106, 4: 28: in progress: 20260101000105_kite-task kite | 29: completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark]
+PASS work movement: the area moved in place without a new line per change or a reprinted history block [expected the area in the same place, its 2 row(s) holding the moved work and nothing of the finished history; the rows naming a task sat at [-3, -2] before the work moved and [-3, -2] after it, and the screen names the tasks kite, lark, tern: 28: in progress: 20260101000105_kite-task kite | 29: completed 4, las
+... [truncated, 23315 chars]
 ```
