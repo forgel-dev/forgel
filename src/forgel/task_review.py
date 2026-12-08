@@ -1034,6 +1034,38 @@ def run_task_review(
     )
 
 
+def _unresolved_escalations(
+    layout: ProjectLayout, task: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """Escalated files that are still uncommitted in the task's repository.
+
+    Another task may have decided the same paths already. The historical
+    escalation list then names files that no longer block anything; only the
+    files that are still dirty are unresolved.
+    """
+
+    result = dict(task.get("result") or {})
+    items = [
+        item
+        for item in (result.get("escalated") or [])
+        if isinstance(item, dict)
+        and str(item.get("path") or "").strip()
+    ]
+    if not items:
+        return []
+    repo_id = str(task.get("repo_id") or "")
+    if not repo_id:
+        return items
+    repo = layout.repo_path(repo_id)
+    if not (repo / ".git").exists():
+        return items
+    dirty = set(git_ops.status_paths(repo))
+    return [
+        item for item in items
+        if str(item.get("path") or "").strip() in dirty
+    ]
+
+
 def _set_acceptance(
     settings: Settings,
     ledger: Ledger,
@@ -1059,12 +1091,7 @@ def _set_acceptance(
         "at": _now(),
         "notes": notes.strip(),
     }
-    escalated = [
-        item
-        for item in (data.get("escalated") or [])
-        if isinstance(item, dict)
-        and str(item.get("path") or "").strip()
-    ]
+    escalated = _unresolved_escalations(layout, task)
     if status == "accepted" and escalated:
         # Acceptance cannot proceed while files the task escalated are
         # undecided. Refuse without raising: the controlling agent or the
@@ -1418,12 +1445,7 @@ def process_task_result(
     task = get_task(layout, str(task["id"])) or task
     if str(task.get("status") or "") == "paused":
         return
-    escalated = [
-        item
-        for item in (result.get("escalated") or [])
-        if isinstance(item, dict)
-        and str(item.get("path") or "").strip()
-    ]
+    escalated = _unresolved_escalations(layout, task)
     if escalated:
         # The task's own work may be acceptable, but files it escalated are
         # not covered by this task. They need a separate task or an explicit

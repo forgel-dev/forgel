@@ -722,10 +722,39 @@ class TaskReviewTest(unittest.TestCase):
         ]
         self.assertIn("task_accept", stages)
 
+    def test_a_stale_escalation_does_not_block_acceptance(self) -> None:
+        task = self._task()
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        update_task(
+            self.layout,
+            task["id"],
+            status="review",
+            result={
+                **dict(stored.get("result") or {}),
+                "escalated": [
+                    {
+                        "path": "already-handled.py",
+                        "reason": "decided elsewhere",
+                    }
+                ],
+            },
+        )
+        accepted = accept_task(
+            self.settings,
+            self.ledger,
+            self.project,
+            stored,
+            actor="tester",
+            notes="",
+        )
+        self.assertEqual(accepted["status"], "done")
+
     def test_an_escalated_task_is_not_accepted(self) -> None:
         task = self._task()
         stored = get_task(self.layout, task["id"])
         assert stored is not None
+        write_text(self.repo / "extra.py", "value = 2\n")
         update_task(
             self.layout,
             task["id"],
@@ -733,7 +762,7 @@ class TaskReviewTest(unittest.TestCase):
                 **dict(stored.get("result") or {}),
                 "escalated": [
                     {
-                        "path": "tests/test_watchdog.py",
+                        "path": "extra.py",
                         "reason": "belongs to another task",
                     }
                 ],

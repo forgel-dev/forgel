@@ -805,16 +805,33 @@ def _review_error(task: Mapping[str, Any]) -> bool:
     return str(review.get("status") or "") == "error"
 
 
-def _escalated_hold(task: Mapping[str, Any]) -> bool:
-    """A review task whose unrelated files still need their own task."""
+def _escalated_hold(
+    layout: ProjectLayout, task: Mapping[str, Any]
+) -> bool:
+    """A review task whose unrelated files still need their own task.
+
+    A path another task already committed, reverted or ignored is no longer
+    unresolved; the historical escalation entry alone does not hold it.
+    """
 
     if str(task.get("status") or "") != "review":
         return False
     result = task.get("result") or {}
-    return any(
-        isinstance(item, dict) and str(item.get("path") or "").strip()
+    paths = [
+        str(item.get("path") or "").strip()
         for item in (result.get("escalated") or [])
-    )
+        if isinstance(item, dict) and str(item.get("path") or "").strip()
+    ]
+    if not paths:
+        return False
+    repo_id = str(task.get("repo_id") or "")
+    if not repo_id:
+        return True
+    repo = layout.repo_path(repo_id)
+    if not (repo / ".git").exists():
+        return True
+    dirty = set(git_ops.status_paths(repo))
+    return any(path in dirty for path in paths)
 
 
 def _accepted(task: Mapping[str, Any]) -> bool:
@@ -2645,7 +2662,7 @@ def process_releases(
             task for task in active if _review_error(task)
         ]
         escalated_holds = [
-            task for task in active if _escalated_hold(task)
+            task for task in active if _escalated_hold(layout, task)
         ]
         live = [
             task
@@ -2654,7 +2671,7 @@ def process_releases(
             or (
                 str(task.get("status") or "") == "review"
                 and not _review_error(task)
-                and not _escalated_hold(task)
+                and not _escalated_hold(layout, task)
             )
         ]
         if not live and not all(
@@ -2677,7 +2694,7 @@ def process_releases(
                 if str(task.get("status") or "")
                 not in {"pending", "running", "review"}
                 or _review_error(task)
-                or _escalated_hold(task)
+                or _escalated_hold(layout, task)
             ]
             decision = None
             controller_error = ""

@@ -1659,6 +1659,8 @@ class ReleaseTrainTest(unittest.TestCase):
 
     def test_an_escalated_review_task_waits_for_a_handover(self) -> None:
         release, task = self._release()
+        repo = self.layout.repo_path("web")
+        write_text(repo / "blocked.txt", "left for another task\n")
         update_task(
             self.layout,
             str(task["id"]),
@@ -1672,7 +1674,7 @@ class ReleaseTrainTest(unittest.TestCase):
                 },
                 "escalated": [
                     {
-                        "path": "tests/test_watchdog.py",
+                        "path": "blocked.txt",
                         "reason": "belongs to another task",
                     }
                 ],
@@ -1687,7 +1689,7 @@ class ReleaseTrainTest(unittest.TestCase):
                         "args": {
                             "title": "Stabilize the watchdog tests",
                             "request": "Make the watchdog tests stable.",
-                            "paths": ["tests/test_watchdog.py"],
+                            "paths": ["blocked.txt"],
                         },
                     }
                 )
@@ -1724,7 +1726,7 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(run.call_args.args[3], "task_handover")
         self.assertEqual(
             run.call_args.args[4]["paths"],
-            ["tests/test_watchdog.py"],
+            ["blocked.txt"],
         )
         stored = get_task(self.layout, str(task["id"]))
         assert stored is not None
