@@ -19,11 +19,24 @@ from forgel.controller import (
 )
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
-from forgel.model import ScriptedModelClient
+from forgel.model import ModelError, ModelUnavailable, ScriptedModelClient
 from forgel.projects import create_project
 from forgel.tasks import create_task
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+class _TransportFlakyClient:
+    def __init__(self, failures: int, response: str) -> None:
+        self.failures = failures
+        self.response = response
+        self.last_usage = None
+
+    def complete(self, messages, model=None):  # type: ignore[no-untyped-def]
+        if self.failures:
+            self.failures -= 1
+            raise ModelError("the connection timed out")
+        return self.response
 
 
 class ControllerTest(unittest.TestCase):
@@ -75,7 +88,7 @@ class ControllerTest(unittest.TestCase):
         )
 
     def test_an_unanswered_decision_ends_without_asking_again(self) -> None:
-        client = ScriptedModelClient([])
+        client = ScriptedModelClient(["I cannot decide."])
         with self.assertRaises(ControllerError) as caught:
             decide(
                 self.settings,
@@ -156,6 +169,56 @@ class ControllerTest(unittest.TestCase):
             )
         self.assertEqual(len(client.requests), 1)
 
+    def test_a_transport_error_is_retried(self) -> None:
+        client = _TransportFlakyClient(
+            2, json.dumps({"operation": "continue", "reason": "ok"})
+        )
+        decision = decide(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            "task_failure",
+            {"failure": {"kind": "code", "message": "bad"}},
+            client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(decision.operation, "continue")
+
+    def test_three_transport_errors_stop_as_model_unavailable(self) -> None:
+        client = _TransportFlakyClient(3, "{}")
+        with self.assertRaises(ModelUnavailable):
+            decide(
+                self.settings,
+                self.ledger,
+                self.project,
+                self.layout,
+                "task_failure",
+                {"failure": {"kind": "code", "message": "bad"}},
+                client,
+                log=lambda _m: None,
+            )
+
+    def test_dsml_markup_is_asked_again(self) -> None:
+        client = ScriptedModelClient(
+            [
+                "<｜｜DSML｜｜tool_calls><｜｜DSML｜｜invoke/></｜｜DSML｜｜tool_calls>",
+                json.dumps({"operation": "continue", "reason": "ok"}),
+            ]
+        )
+        decision = decide(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            "task_failure",
+            {"failure": {"kind": "code", "message": "bad"}},
+            client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(decision.operation, "continue")
+        self.assertEqual(len(client.requests), 2)
+
     def test_an_agent_style_action_is_accepted(self) -> None:
         decision = self._decide(
             json.dumps({"action": "rework", "reason": "same work"})
@@ -183,29 +246,25 @@ class ControllerTest(unittest.TestCase):
         )
         self.assertEqual(len(client.requests), 1)
 
-    def test_xml_markup_ends_the_decision(self) -> None:
+    def test_xml_markup_is_asked_again(self) -> None:
         client = ScriptedModelClient(
             [
                 "<|tool_call|><function_call>task_retry</function_call>",
                 json.dumps({"operation": "continue", "reason": "ok"}),
             ]
         )
-        with self.assertRaises(ControllerError) as caught:
-            decide(
-                self.settings,
-                self.ledger,
-                self.project,
-                self.layout,
-                "task_failure",
-                {"failure": {"kind": "code", "message": "bad"}},
-                client,
-                log=lambda _m: None,
-            )
-        self.assertIn(
-            "no answer could be obtained", str(caught.exception)
+        decision = decide(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            "task_failure",
+            {"failure": {"kind": "code", "message": "bad"}},
+            client,
+            log=lambda _m: None,
         )
-        self.assertIn("tool-call markup", str(caught.exception))
-        self.assertEqual(len(client.requests), 1)
+        self.assertEqual(decision.operation, "continue")
+        self.assertEqual(len(client.requests), 2)
 
     def test_an_unknown_operation_is_not_asked_again(self) -> None:
         client = ScriptedModelClient(
@@ -325,7 +384,7 @@ class ControllerTest(unittest.TestCase):
         self.assertIn(f"specification:{second['id']}", prompt)
         self.assertIn("LAST-ERROR-MARKER", prompt)
 
-    def test_tool_markup_ends_the_decision(self) -> None:
+    def test_tool_markup_is_asked_again(self) -> None:
         client = ScriptedModelClient(
             [
                 "<|DSML|> calls> <|DSML|> invoke "
@@ -337,22 +396,19 @@ class ControllerTest(unittest.TestCase):
             ]
         )
 
-        with self.assertRaises(ControllerError) as caught:
-            decide(
-                self.settings,
-                self.ledger,
-                self.project,
-                self.layout,
-                "task_failure",
-                {"failure": {"kind": "code", "message": "BOOM-MARKER"}},
-                client,
-                log=lambda _m: None,
-            )
-
-        self.assertIn(
-            "no answer could be obtained", str(caught.exception)
+        decision = decide(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            "task_failure",
+            {"failure": {"kind": "code", "message": "BOOM-MARKER"}},
+            client,
+            log=lambda _m: None,
         )
-        self.assertEqual(len(client.requests), 1)
+
+        self.assertEqual(decision.operation, "stop")
+        self.assertEqual(len(client.requests), 2)
 
     def test_every_operation_maps_for_both_stages(self) -> None:
         for operation in OPERATIONS:

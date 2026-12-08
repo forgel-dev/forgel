@@ -2408,6 +2408,42 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(queued["status"], "pending")
         self.assertIn(f"task_retry:{task['id']}", actions)
 
+    def test_a_failed_task_waits_for_unfinished_work(self) -> None:
+        release, task = self._release()
+        release["status"] = "failed"
+        release["next_at"] = "2099-01-01T00:00:00+00:00"
+        save_release(self.layout, release)
+        update_task(
+            self.layout,
+            str(task["id"]),
+            status="failed",
+            result={
+                "failure": {"kind": "qa", "message": "red"},
+                "qa": {"status": "fail"},
+            },
+        )
+        create_task(
+            self.layout,
+            "Unfinished work",
+            ["Do it"],
+            ["It is done"],
+            repo_id="web",
+            release_id=str(release["id"]),
+            release_class="minor",
+            order=2,
+        )
+        process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            ScriptedModelClient([]),
+            log=lambda _m: None,
+        )
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "failed")
+
     def test_a_failed_task_is_picked_up_during_controller_backoff(
         self,
     ) -> None:

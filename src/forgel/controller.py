@@ -36,14 +36,14 @@ from .model import (
     ModelClient,
     ModelError,
     ModelMessage,
+    ModelUnavailable,
     cache_tokens,
     project_model_name,
 )
 from .model_output import json_objects, looks_like_tool_markup
 
 OPERATIONS = CONTROLLER_OPERATIONS
-
-
+MAX_CONTROLLER_TRANSPORT_ERRORS = 3
 
 
 class ControllerError(RuntimeError):
@@ -988,21 +988,26 @@ def decide(
     calls = 0
     data: Any = None
     page_index: int | None = None
+    transport_errors = 0
     while True:
         try:
             raw = client.complete(
                 messages, model=project_model_name(layout.control)
             )
         except ModelError as exc:
-            # No answer could be read from the model service. The model client
-            # owns its own availability bound (ModelUnavailable), so a failed
-            # call here is the answer: the decision ends with the failure
-            # instead of asking the same service again without end.
-            log(f"[controller] {stage}: no answer: {exc}")
-            raise ControllerError(
-                "no answer could be obtained from the model service: "
-                + str(exc)
-            ) from exc
+            transport_errors += 1
+            log(
+                f"[controller] {stage}: transport error "
+                f"{transport_errors}/{MAX_CONTROLLER_TRANSPORT_ERRORS}: "
+                f"{exc}"
+            )
+            if transport_errors >= MAX_CONTROLLER_TRANSPORT_ERRORS:
+                raise ModelUnavailable(
+                    "the controlling model is unavailable after "
+                    f"{transport_errors} transport attempts: {exc}"
+                ) from exc
+            continue
+        transport_errors = 0
         calls += 1
         usage = getattr(client, "last_usage", None)
         if isinstance(usage, dict):
@@ -1014,22 +1019,34 @@ def decide(
         objects = json_objects(raw)
         parsed = objects[-1] if objects else None
         if not isinstance(parsed, dict):
-            # The reply carries no readable decision. Asking the service for
-            # the same decision again would repeat a request it cannot answer,
-            # so the decision ends with the failure instead.
             preview = " ".join(str(raw).split())[:300]
-            reason = (
-                "tool-call markup instead of a JSON decision"
-                if looks_like_tool_markup(raw)
-                else "the reply carried no JSON decision"
-            )
+            if looks_like_tool_markup(raw):
+                # Provider tool markup (including DSML/XML) is not a
+                # decision. Ask again with the contract; the model client
+                # owns availability, so there is no retry count here.
+                log(
+                    f"[controller] {stage}: tool-call markup instead of "
+                    "a JSON decision; asking again"
+                    + (f": {preview}" if preview else "")
+                )
+                messages.append(ModelMessage("assistant", raw.strip()))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        "Return exactly one JSON object, not tool-call "
+                        "markup, DSML or XML. Use the \"operation\" field "
+                        "and one of the listed operations.",
+                    )
+                )
+                continue
             log(
-                f"[controller] {stage}: no answer: {reason}"
+                f"[controller] {stage}: no answer: the reply carried "
+                "no JSON decision"
                 + (f": {preview}" if preview else "")
             )
             raise ControllerError(
                 "no answer could be obtained from the model service: "
-                + reason
+                "the reply carried no JSON decision"
             )
         if (
             isinstance(parsed, dict)
