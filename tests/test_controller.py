@@ -74,6 +74,24 @@ class ControllerTest(unittest.TestCase):
             decision.feedback, ["Add the test for the new branch"]
         )
 
+    def test_an_unanswered_decision_ends_without_asking_again(self) -> None:
+        client = ScriptedModelClient([])
+        with self.assertRaises(ControllerError) as caught:
+            decide(
+                self.settings,
+                self.ledger,
+                self.project,
+                self.layout,
+                "task_failure",
+                {"failure": {"kind": "code", "message": "bad"}},
+                client,
+                log=lambda _m: None,
+            )
+        self.assertIn(
+            "no answer could be obtained", str(caught.exception)
+        )
+        self.assertEqual(len(client.requests), 1)
+
     def test_an_unknown_operation_is_retried(self) -> None:
         client = ScriptedModelClient(
             [

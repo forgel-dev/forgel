@@ -180,10 +180,11 @@ reads the first screen of the run's own session before any typed input, and the
 region step judges that same live session. The `e2e_scenarios` entry in `environment.yaml` names each of them, so
 a task can run only the steps its change affects.
 
-The run needs `Xvfb`, `xterm` and the Python X11 client library; the environment
-contract's image installs the terminal, and the library is declared with the
-test extras. Without them the gate fails and says so, because a terminal run that
-cannot be made is not a pass.
+The run needs `Xvfb`, `xterm` and the Python X11 client library, and the
+environment contract's image provides all three, so the run opens its own
+display and drives a real terminal instead of stopping before it drives
+anything. A capability the environment cannot supply is reported as a failure
+of the run and named, because a terminal run that cannot be made is not a pass.
 
 ## Where the e2e lives
 

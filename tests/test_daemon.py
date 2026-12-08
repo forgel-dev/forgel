@@ -453,6 +453,37 @@ class DaemonTest(unittest.TestCase):
                 stored["result"]["feedback"], ["Add the test"]
             )
 
+    def test_the_controller_stops_when_no_answer_can_be_obtained(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings, ledger, project, layout, task = (
+                self._failed_task(tmp)
+            )
+            client = ScriptedModelClient([])
+
+            handle_failure(
+                settings,
+                ledger,
+                project,
+                layout,
+                task["id"],
+                client,
+                lambda _m: None,
+            )
+
+            stored = get_task(layout, task["id"])
+            assert stored is not None
+            self.assertEqual(stored["status"], "failed")
+            self.assertIn(
+                "no answer could be obtained", stored["result"]["summary"]
+            )
+            self.assertIn(
+                "no answer could be obtained",
+                stored["result"]["failure"]["message"],
+            )
+            self.assertEqual(len(client.requests), 1)
+
     def test_the_controller_runs_the_task_after_a_spec_rewrite(
         self,
     ) -> None:

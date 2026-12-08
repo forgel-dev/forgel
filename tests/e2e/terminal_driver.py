@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import os
 import select
+import shutil
 import subprocess
 import threading
 import time
@@ -342,6 +343,12 @@ class Terminal:
                 "the X11 client library is not installed, so no real terminal "
                 f"can be driven: {exc}"
             ) from exc
+        for program in ("Xvfb", "xterm"):
+            if shutil.which(program) is None:
+                raise GateError(
+                    f"{program} is not installed, so no real terminal can be "
+                    "driven"
+                )
         self.display_name = display
         self.columns = columns
         self.rows = rows

@@ -402,6 +402,22 @@ class RepositoryEnvironmentTest(unittest.TestCase):
         self.assertEqual(environment.env_map, {"PYTHONPATH": "src"})
         self.assertTrue((REPO_ROOT / "environment" / "Dockerfile").is_file())
 
+    def test_the_terminal_gate_environment_carries_its_terminal(self) -> None:
+        image = (
+            REPO_ROOT / "environment" / "Dockerfile"
+        ).read_text(encoding="utf-8").lower()
+        for capability in ("xvfb", "xterm"):
+            self.assertIn(
+                capability,
+                image,
+                "the environment does not provide " + capability,
+            )
+        self.assertTrue(
+            "xlib" in image,
+            "the environment does not provide the X11 client library the "
+            "terminal driver needs",
+        )
+
     def test_the_repository_declares_the_e2e_gates(self) -> None:
         environment = load_environment(ProjectLayout.detect(REPO_ROOT))
         self.assertIsNotNone(environment)

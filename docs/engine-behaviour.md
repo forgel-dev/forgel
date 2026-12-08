@@ -170,6 +170,12 @@ state is not changed.
 attempt waits longer than the one before. The time of the next attempt is
 visible in the task's own record.
 
+**A decision without an answer.** A decision asked of the controlling agent
+ends either with the operation the model service returned or, when no readable
+answer can be obtained, with a failure stating that no answer was obtained. The
+affected work stops with that failure recorded instead of the same decision
+being asked again, and the path that does read an answer is unchanged.
+
 **Held work awaiting a decision.** Work the engine cannot place is not dropped
 silently: it is held as blocked and waits for a decision, and the project's
 state says so together with the reason it was held back.
@@ -192,6 +198,9 @@ confirm each of the following from the text above:
   override the policy;
 - a failed task is retried on a schedule of increasing waits, and the time of
   the next attempt is readable in the task's own record;
+- a decision either yields the operation the model service returned or ends
+  with a recorded failure that no answer was obtained, and the affected work
+  stops with it instead of repeating the decision;
 - work the engine cannot place is held as blocked awaiting a decision, and the
   project's state says so together with the reason.
 

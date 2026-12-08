@@ -907,6 +907,20 @@ def handle_failure(
                 client,
                 log,
             )
+        except controller.ControllerError as exc:
+            # The decision ended without an answer: the work stops with that
+            # failure instead of the same decision being asked again.
+            _controller_stopped(
+                settings,
+                ledger,
+                project,
+                layout,
+                task_id,
+                data,
+                f"{exc}; try again later",
+                log,
+            )
+            return
         except Exception as exc:  # noqa: BLE001 - the daemon must stay up
             _controller_stopped(
                 settings,

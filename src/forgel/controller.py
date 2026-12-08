@@ -994,12 +994,15 @@ def decide(
                 messages, model=project_model_name(layout.control)
             )
         except ModelError as exc:
-            # The model client owns the availability bound: it raises
-            # ModelUnavailable when its call budget is spent without a
-            # verdict. A malformed or failed call here is asked again; there
-            # is no separate retry count.
-            log(f"[controller] {stage}: model call failed: {exc}; asking again")
-            continue
+            # No answer could be read from the model service. The model client
+            # owns its own availability bound (ModelUnavailable), so a failed
+            # call here is the answer: the decision ends with the failure
+            # instead of asking the same service again without end.
+            log(f"[controller] {stage}: no answer: {exc}")
+            raise ControllerError(
+                "no answer could be obtained from the model service: "
+                + str(exc)
+            ) from exc
         calls += 1
         usage = getattr(client, "last_usage", None)
         if isinstance(usage, dict):
