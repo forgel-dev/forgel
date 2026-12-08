@@ -557,6 +557,16 @@ class AgentError(RuntimeError):
     """The coding agent cannot run a task."""
 
 
+class CheckpointUnavailable(RuntimeError):
+    """The progress checkpoint got no usable answer from the model.
+
+    The controlling agent could not decide, and the model client that serves
+    it produced no usable answer. Asking for that same decision again would
+    repeat a request the client cannot answer, so the attempt ends with this
+    failure recorded instead.
+    """
+
+
 @dataclass(frozen=True)
 class AgentResult:
     status: str
@@ -1950,21 +1960,35 @@ class CodingAgent:
                 steps += 1
                 attempt_steps += 1
                 if attempt_steps >= STEP_CHECKPOINT:
-                    decision = self._progress_checkpoint(
-                        layout,
-                        project,
-                        task,
-                        repo_id,
-                        repo,
-                        attempt_steps,
-                        model_calls,
-                        recent,
-                        commands,
-                        transcript,
-                        attempt_start_step,
-                        runner,
-                        log,
-                    )
+                    try:
+                        decision = self._progress_checkpoint(
+                            layout,
+                            project,
+                            task,
+                            repo_id,
+                            repo,
+                            attempt_steps,
+                            model_calls,
+                            recent,
+                            commands,
+                            transcript,
+                            attempt_start_step,
+                            runner,
+                            log,
+                        )
+                    except CheckpointUnavailable as exc:
+                        # The decision step could not obtain an answer: it ends
+                        # as a recorded failure of this attempt, with the cause
+                        # the controlling agent reported, instead of asking the
+                        # same client again.
+                        status = "failed"
+                        failure_kind = "infrastructure"
+                        summary = (
+                            "the progress checkpoint could not be decided: "
+                            f"{exc}"
+                        )
+                        terminal = True
+                        break
                     if decision is None:
                         attempt_steps = 0
                     elif decision.operation == "continue":
@@ -2582,6 +2606,15 @@ class CodingAgent:
                 runner=runner,
                 repo_id=repo_id,
             )
+        except controller.ControllerError as exc:
+            # The controlling agent produced no usable answer. The engine's
+            # step does not continue on a decision that cannot be obtained:
+            # that would ask the same client for the same answer again.
+            log(
+                f"[agent] {task['id']}: progress checkpoint got no answer: "
+                f"{exc}"
+            )
+            raise CheckpointUnavailable(str(exc)) from exc
         except Exception as exc:  # noqa: BLE001 - a checkpoint never fails work
             log(
                 f"[agent] {task['id']}: progress checkpoint failed: "

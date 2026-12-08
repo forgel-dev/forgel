@@ -473,6 +473,30 @@ class CodingAgentTest(unittest.TestCase):
         assert stored is not None
         self.assertEqual(stored["status"], "pending")
 
+    def test_a_progress_checkpoint_without_an_answer_fails_the_attempt(
+        self,
+    ) -> None:
+        with patch("forgel.coding_agent.STEP_CHECKPOINT", 1):
+            task = self._task()
+            client = ScriptedModelClient([])
+            result = CodingAgent(
+                self.settings, self.ledger, client
+            ).run(self.project, task, log=lambda _message: None)
+        self.assertEqual(result.status, "failed", result.summary)
+        self.assertIn("progress checkpoint", result.summary)
+        self.assertIn("no answer could be obtained", result.summary)
+        # The decision that could not be answered is asked once: the attempt
+        # ends with its failure instead of repeating the same request.
+        self.assertEqual(len(client.requests), 1)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "failed")
+        failure = (stored.get("result") or {}).get("failure") or {}
+        self.assertEqual(failure.get("kind"), "infrastructure")
+        self.assertIn(
+            "no answer could be obtained", str(failure.get("message"))
+        )
+
     def test_the_coding_agent_receives_the_process_and_handoffs(self) -> None:
         agent = CodingAgent(
             self.settings, self.ledger, ScriptedModelClient([])
