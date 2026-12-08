@@ -3,15 +3,14 @@
 - Task: `20261207111152_prove-all-four-behaviours-in-a-real-term`
 - Project: `forgel-1d2bf685`
 - Runtime: local + environment.yaml
-- Verdict: **FAIL**
-- Failure kind: `check`
-- Exit code: 1
-- Finished: 2026-12-08T12:40:15+00:00
+- Verdict: **PASS**
+- Exit code: 0
+- Finished: 2026-12-08T15:07:56+00:00
 
 ## Checks
 
 - environment test: pass (exit 0) [environment project @ /Users/okalistratov/Documents/sites/metaharness]
-- environment e2e: fail (exit 1) [e2e project @ /Users/okalistratov/Documents/sites/metaharness]
+- environment e2e: pass (exit 0) [e2e project @ /Users/okalistratov/Documents/sites/metaharness]
 
 ## Output
 
@@ -21,21 +20,21 @@ $ python3 -m unittest discover -s tests
 ......................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpotx5jkc_/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpotx5jkc_/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp95xlrqig/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp95xlrqig/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-ce5a0bc0: 1 task(s) recorded and queued
+[plan] client-f0436471: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-.................................................................................................................................................................................................[agent] 20261208123115_inspect-and-finish: context handoff to session 2 (~8924/3072 tokens)
-[agent] 20261208123121_record-the-handoff: context handoff to session 2 (~5171/3072 tokens)
-[agent] 20261208123121_record-the-handoff: context handoff to session 3 (~9446/3072 tokens)
-....................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpir404a8i/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpir404a8i/no-such-folder'
-....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpgtfj5460/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpgtfj5460/private'
+.................................................................................................................................................................................................[agent] 20261208145843_inspect-and-finish: context handoff to session 2 (~8921/3072 tokens)
+[agent] 20261208145850_record-the-handoff: context handoff to session 2 (~5171/3072 tokens)
+[agent] 20261208145850_record-the-handoff: context handoff to session 3 (~9446/3072 tokens)
+....................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpip6lhta6/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpip6lhta6/no-such-folder'
+....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp0axoyoss/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp0axoyoss/private'
 .................................[spec] task 1/1: writing
-[plan] proposals-04354d3f: 1 task(s) recorded and queued
+[plan] proposals-ec1fe09b: 1 task(s) recorded and queued
 ...............................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1213 tests in 296.083s
+Ran 1213 tests in 305.628s
 
 OK
 [intake] running
@@ -465,14 +464,14 @@ OK
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-438bcec3: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-992529bf: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 $ env FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project,edit_line,edit_multi_line,multi_line env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 === CLIENT TERMINAL E2E ===
-PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-s692onyx/client/bin/forgel-code, which reports forgel-code 0.7.0-alpha.2 minimum supported engine version: 0.1.0]
+PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-2m9u4kem/client/bin/forgel-code, which reports forgel-code 0.7.0-alpha.2 minimum supported engine version: 0.1.0]
 PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.7.0-alpha.2' and the engine running in this stack reports '0.5.0-alpha.4']
-PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{"command": "use", "project": "terminal-e2e-4712ffb7", "ok": true, "result": {"ok": true, "kind": "use", "text": "Selected terminal e2e (terminal-e2e-4712ffb7) for session local.", "error": "", "session": "local", "project": {"id": "terminal-e2e-4712ffb7", "name": "terminal e2e"}}}'; the engine's session holds 'terminal-e2e-4712ffb7', expected 'terminal-e2e-4712ffb7']
-PASS session: the installed client draws its prompt on the terminal [0.7.0-alpha.2 Engine 0.5.0-alpha.4 ── state ─────────────────────────────────────────────────── project: terminal-e2e-4712ffb7 (from the startup folder) state: ready for the next message ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
+PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{"command": "use", "project": "terminal-e2e-707cb3d6", "ok": true, "result": {"ok": true, "kind": "use", "text": "Selected terminal e2e (terminal-e2e-707cb3d6) for session local.", "error": "", "session": "local", "project": {"id": "terminal-e2e-707cb3d6", "name": "terminal e2e"}}}'; the engine's session holds 'terminal-e2e-707cb3d6', expected 'terminal-e2e-707cb3d6']
+PASS session: the installed client draws its prompt on the terminal [0.7.0-alpha.2 Engine 0.5.0-alpha.4 ── state ─────────────────────────────────────────────────── project: terminal-e2e-707cb3d6 (from the startup folder) state: ready for the next message ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS work state: the selected project's work is drawn in an area of at most two rows [expected the work of 'terminal e2e' in no more than two rows above the input line; the terminal drew 2 row(s) naming a task of a fixture project, above the input line: True: 14: in progress: 20260101000104_tern-task tern | 15: completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite]
 PASS work state: the area names the task in progress, the last completed task and the next queued task with their counts [expected kite, tern, wren, with 3 completed and 3 still queued; the area names kite, tern, wren and states the numbers 20260101000103, 20260101000104, 20260101000105, 3: 14: in progress: 20260101000104_tern-task tern | 15: completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite]
 PASS work state: the project's completed tasks are not printed as one continuous list [expected no listing of the finished tasks on the first screen; the screen names the tasks kite, tern, wren in 2 row(s) and names no task outside the area: 14: in progress: 20260101000104_tern-task tern | 15: completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite]
@@ -483,9 +482,10 @@ PASS work state: a session on another project names that project's task in progr
 PASS work state: the session of the other project names no task or count of the first project [expected no task and none of the counts 3 of 'terminal e2e'; the screen of 'terminal e2e second' names no task of the other project and states the numbers 1, 20260101000201, 20260101000202, 20260101000203: 14: in progress: 20260101000202_finch-task finch | 15: completed 1, last: 20260101000201_plover-task plover · queued 1, next: 20260101000203_snipe-task sn…]
 PASS work state: a session with no project selected states plainly that none is selected [pha.4 | ── state ─────────────────────────────────────────────────── | project: none (neither the startup folder nor the engine names a project) | state: ready for the next message | ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ | │ forgel> │ | └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS work state: a session with no project selected names no task of any project [expected no task on the screen of the session with no project; 0 row(s) name a task of a fixture project: no such row]
-FAIL multi-line input: a message of several lines reaches the engine whole [rminal shows: state: ready for the next message in progress: 20260101000105_kite-task kite completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────]
+PASS multi-line input: the message is written over the rows of the input window before it is sent [expected the 49-character message over 3 rows of the input window with nothing added or lost; the window held: 0: │ forgel> Summarize the fixture │ | 1: │ in two lines │ | 2: │ for the owner. │]
+PASS multi-line input: a message of several lines reaches the engine whole [ase: unknown state: ready for the next message in progress: 20260101000105_kite-task kite completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS editing: text is corrected in place inside the line and arrives exactly as edited [ase: unknown state: ready for the next message in progress: 20260101000105_kite-task kite completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
 PASS editing: a message written over several lines is edited on more than one line and arrives whole [ase: unknown state: ready for the next message in progress: 20260101000105_kite-task kite completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
-FAIL client terminal e2e is red: multi-line input: a message of several lines reaches the engine whole
+PASS client terminal e2e is green
 
 ```
