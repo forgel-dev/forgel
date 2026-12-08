@@ -753,15 +753,20 @@ class TaskReviewTest(unittest.TestCase):
         acceptance = stored["result"]["acceptance"]
         self.assertEqual(acceptance["status"], "pending")
         self.assertIn("escalated", acceptance["reason"])
-        with self.assertRaises(ValueError):
-            accept_task(
-                self.settings,
-                self.ledger,
-                self.project,
-                stored,
-                actor="tester",
-                notes="",
-            )
+        refused = accept_task(
+            self.settings,
+            self.ledger,
+            self.project,
+            stored,
+            actor="tester",
+            notes="",
+        )
+        # The refusal is a state, not an exception: the runtime keeps
+        # running and the controlling agent decides the escalated files.
+        self.assertEqual(refused["status"], "review")
+        self.assertEqual(
+            refused["result"]["acceptance"]["status"], "pending"
+        )
 
     def test_auto_acceptance_skips_the_review_gate(self) -> None:
         self.settings = Settings(

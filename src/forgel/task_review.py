@@ -1066,10 +1066,10 @@ def _set_acceptance(
         and str(item.get("path") or "").strip()
     ]
     if status == "accepted" and escalated:
-        raise ValueError(
-            "the task has escalated files that need a separate task: "
-            + ", ".join(str(item.get("path")) for item in escalated[:10])
-        )
+        # Acceptance cannot proceed while files the task escalated are
+        # undecided. Refuse without raising: the controlling agent or the
+        # owner decides them, and the runtime must keep running.
+        return task
     if status == "rejected":
         summary = str(data.get("summary") or "").strip()
         data["summary"] = (
@@ -1116,7 +1116,9 @@ def accept_task(
     updated = _set_acceptance(
         settings, ledger, project, task, "accepted", actor, notes
     )
-    _push_accepted(settings, ledger, project, updated)
+    acceptance = (updated.get("result") or {}).get("acceptance") or {}
+    if str(acceptance.get("status") or "") == "accepted":
+        _push_accepted(settings, ledger, project, updated)
     return updated
 
 
