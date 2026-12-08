@@ -2637,6 +2637,28 @@ def process_releases(
         if status in {"partial", "failed"} and not _due(
             str(release.get("next_at") or "")
         ):
+            # A task that failed is recoverable work, not a reason to wait
+            # out a controller backoff. Pick it up now; the accepted tasks
+            # wait for the release and need nothing.
+            failed_now = [
+                task
+                for task in release_tasks(layout, release_id)
+                if str(task.get("status") or "") == "failed"
+            ]
+            if failed_now:
+                task = failed_now[0]
+                tasks.retry_task(layout, str(task["id"]))
+                release["status"] = "running"
+                release["detail"] = ""
+                release["next_at"] = ""
+                _clear_release_error(release)
+                save_release(layout, release)
+                actions.append(f"retry:{task['id']}")
+                log(
+                    f"[release] {release_id}: picked up failed task "
+                    f"{task['id']}"
+                )
+                continue
             waiting.append(repos)
             continue
         items = release_tasks(layout, release_id)
