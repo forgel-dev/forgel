@@ -865,34 +865,16 @@ def eligible_pending_task(
 ) -> dict[str, Any] | None:
     """The first pending task whose repository has no earlier open release.
 
-    A paused task is an explicit hold on its project: the queue starts no
-    task of that project until one of its tasks is retried, reworked or
-    restarted, so the project never advances past the pause.
+    A pause holds only its own task: the queue skips it and keeps running
+    every other pending task.
     """
 
-    paused_ids = {
-        str(task["id"])
-        for task in tasks.list_tasks(layout)
-        if str(task.get("status") or "") == "paused"
-    }
     candidates: list[dict[str, Any]] = []
     for task in tasks.list_tasks(layout):
         if task.get("status") != "pending":
             continue
         if not tasks._retry_ready(task, now):
             continue
-        if paused_ids:
-            # A paused task holds its project. The one exception is the
-            # task that was handed over to resolve that same pause: it must
-            # be able to run, or the hold can never be lifted.
-            sources = {
-                str(item)
-                for item in (
-                    (task.get("carry_over") or {}).get("from_tasks") or []
-                )
-            }
-            if not sources & paused_ids:
-                continue
         release_id = str(task.get("release_id") or "")
         repo_id = str(task.get("repo_id") or "")
         if release_id and repo_id:

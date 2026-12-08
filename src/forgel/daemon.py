@@ -1630,8 +1630,8 @@ def run_once(
             str(item.get("status") or "") == "paused"
             for item in tasks.list_tasks(layout)
         ):
-            # A paused task is an explicit hold: the runtime does not start
-            # it and does not advance the project past it.
+            # A pause holds only its own task; other pending tasks were
+            # already offered above. With nothing runnable left, report it.
             log(f"[daemon] {project['id']}: task paused")
             continue
         if layout.metadata().get("mode") == "brownfield":
