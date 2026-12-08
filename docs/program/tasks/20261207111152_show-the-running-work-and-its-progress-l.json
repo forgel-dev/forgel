@@ -50,7 +50,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "paused",
   "state_history": [
     {
       "status": "pending",
@@ -115,13 +115,29 @@
     {
       "status": "failed",
       "at": "2026-12-08T19:09:21+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-08T19:13:20+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-08T19:13:20+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-08T19:28:44+00:00"
+    },
+    {
+      "status": "paused",
+      "at": "2026-12-08T19:34:11+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "2026-12-08T17:47:55+00:00",
-  "finished_at": "2026-12-08T19:12:57+00:00",
+  "started_at": "2026-12-08T19:13:20+00:00",
+  "finished_at": "",
   "result": {
-    "summary": "the controlling agent stopped: no answer could be obtained from the model service: the reply carried no JSON decision; try again later",
+    "summary": "the controlling agent stopped: no answer could be obtained from the model service: the reply carried no JSON decision; try again later; task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] unning [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running",
     "files_changed": [
       "forgel_code/interactive.py",
       "forgel_code/terminal.py",
@@ -1348,7 +1364,7 @@
       ]
     },
     "report": "docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.md",
-    "rework_count": 2,
+    "rework_count": 0,
     "feedback": [
       "The task's repository gate `python3 -m unittest discover -s tests` in the `code` repository must end green after the change; today it exits 1 with `test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project` and `test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour`.",
       "When a session ends — including right after a command ran inside a selected project — the client must hand the terminal back as it found it: the cursor visible and positioned at the start of a fresh line, never left hidden or parked inside the input frame. The gate currently observes the terminal left mid-line inside the input border (cursor moved up and right with a column offset).",
@@ -1357,9 +1373,9 @@
       "Run the gate repeatedly until it is consistently green: a green run must mean the behaviour is present and a red run must mean it regressed."
     ],
     "last_failure": {
-      "kind": "check",
-      "message": "task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] unning [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running",
-      "retryable": null
+      "kind": "external",
+      "message": "no answer could be obtained from the model service: the reply carried no JSON decision; try again later",
+      "retryable": true
     },
     "qa": {
       "status": "fail",
@@ -1397,7 +1413,7 @@
           "scope": "environment",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "… [truncated]\nunning\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[github] GitHub API is unreachable; the branch is pushed without pull-request checks\n[github] demo-c2420b83: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request",
+          "output": "… [truncated]\nunning\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[github] GitHub API is unreachable; the branch is pushed without pull-request checks\n[github] demo-41144ecc: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request",
           "failure": "check"
         },
         {
@@ -1432,10 +1448,14 @@
       "reverted": [],
       "ignored": []
     },
+    "attempts": 0,
+    "manual_retries": 1,
     "failure": {
-      "kind": "external",
-      "message": "no answer could be obtained from the model service: the reply carried no JSON decision; try again later",
-      "retryable": true
-    }
+      "kind": "check",
+      "message": "task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] unning [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running",
+      "retryable": null
+    },
+    "pause_reason": "handed over its work to task 20261208193411_make-an-engine-pause-hold-only-the-task-",
+    "paused_from": "failed"
   }
 }
