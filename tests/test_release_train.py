@@ -1835,6 +1835,29 @@ class ReleaseTrainTest(unittest.TestCase):
         assert updated is not None
         self.assertEqual(updated["status"], "running")
 
+    def test_a_handover_task_runs_while_its_source_is_paused(self) -> None:
+        release, task = self._release()
+        update_task(
+            self.layout, str(task["id"]), status="paused"
+        )
+        handover = create_task(
+            self.layout,
+            "Fix the blocker",
+            ["Fix it"],
+            ["It is fixed"],
+            repo_id="web",
+            release_id=str(release["id"]),
+            release_class="minor",
+            carry_over={
+                "from_tasks": [str(task["id"])],
+                "files": [],
+                "diff": "",
+            },
+        )
+        eligible = eligible_pending_task(self.layout)
+        assert eligible is not None
+        self.assertEqual(eligible["id"], handover["id"])
+
     def test_a_paused_task_holds_the_release_until_the_controller_resumes_it(
         self,
     ) -> None:
