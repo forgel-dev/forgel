@@ -2643,12 +2643,22 @@ def process_releases(
                 for task in current
                 if str(task.get("status") or "") != "cancelled"
             ]
+            # Done and accepted tasks need nothing more: they wait for the
+            # release. If every task is accepted, do not wait out a
+            # controller backoff; proceed to the audit and finalization.
             all_accepted = bool(active_now) and all(
                 str(task.get("status") or "") == "done"
                 and _accepted(task)
                 for task in active_now
             )
             if not all_accepted:
+                # A failed task is unfinished work of an unreleased release,
+                # not a terminal outcome. Once every ordinary task has
+                # finished, take it again; waiting out a controller backoff
+                # leaves the release stopped on a failed call. Do not make
+                # failed tasks terminal or remove this pickup. This is the
+                # rule that an unreleased release is always driven to
+                # completion.
                 failed_now = [
                     task
                     for task in active_now

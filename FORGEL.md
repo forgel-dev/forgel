@@ -117,6 +117,14 @@ the release policy changes.
   at all — no interface, contract, endpoint, request/response format, schema,
   command, file, identifier or runtime step. The stable-interface permission
   above applies to user documentation, never to a requirements document.
+- **An unreleased release is always driven to completion (D-113):** it is
+  never idle or terminal. A failed task is taken again automatically once no
+  pending, running, review, blocked or paused task remains; accepted tasks
+  wait for the release; an accepted task held by escalated files gets its
+  file decision first; a DSML, XML or tool-markup answer is asked again; a
+  transport error is retried a few times and only then reported as model
+  unavailability. Do not revert these rules to an early decision stop, a
+  controller backoff or a terminal pre-release state.
 - **End-to-end verification is the real user experience (D-112):** the real
   UI on the full product stack — a real browser, emulator/simulator or real
   device, the real desktop application with its full UI, or a real

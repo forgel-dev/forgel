@@ -86,6 +86,15 @@ shim and is not part of the public repository.
   does not lock it. A cancelled task leaves the task list, its requirements
   document is marked at the top and is refused by the runtime on every work
   path; commits it already made stay for the release audit.
+- **An unreleased release is always driven to completion (D-113).** While a
+  release is not published it is never idle or terminal: a failed task is
+  taken again automatically once no pending, running, review, blocked or
+  paused task remains; accepted tasks wait for the release; an accepted task
+  held by escalated files gets its file decision first; a DSML, XML or
+  tool-markup model answer is asked again; a transport error is retried a few
+  times and only then reported as model unavailability. These are
+  architectural invariants; do not revert them to an early decision stop,
+  a controller backoff, or a terminal pre-release state.
 
 ## Prompt Rules (Non-Negotiable)
 

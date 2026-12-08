@@ -1091,6 +1091,11 @@ def _set_acceptance(
         "at": _now(),
         "notes": notes.strip(),
     }
+    # An accepted task with still-uncommitted escalated files is not done
+    # for the release: decide those files first (task_handover or
+    # task_finalize). Do not bypass or remove this gate; committing or
+    # ignoring them after the audit would put unaudited changes into the
+    # published release.
     escalated = _unresolved_escalations(layout, task)
     if status == "accepted" and escalated:
         # Acceptance cannot proceed while files the task escalated are
@@ -1449,7 +1454,8 @@ def process_task_result(
     if escalated:
         # The task's own work may be acceptable, but files it escalated are
         # not covered by this task. They need a separate task or an explicit
-        # commit/revert/ignore decision before acceptance.
+        # commit/revert/ignore decision before acceptance. This is the
+        # release's change-set integrity rule; do not bypass it.
         await_acceptance(
             layout,
             task,

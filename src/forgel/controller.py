@@ -43,6 +43,11 @@ from .model import (
 from .model_output import json_objects, looks_like_tool_markup
 
 OPERATIONS = CONTROLLER_OPERATIONS
+# A release is a train that must reach its publication. A failed model call
+# is not a decision. Retry a transport error a few times and only then report
+# the model as unavailable. Do not replace this with an immediate stop: that
+# parks every unreleased release on one transient call. This rule is
+# architectural; do not revert it.
 MAX_CONTROLLER_TRANSPORT_ERRORS = 3
 
 
@@ -1021,9 +1026,12 @@ def decide(
         if not isinstance(parsed, dict):
             preview = " ".join(str(raw).split())[:300]
             if looks_like_tool_markup(raw):
-                # Provider tool markup (including DSML/XML) is not a
-                # decision. Ask again with the contract; the model client
-                # owns availability, so there is no retry count here.
+                # Provider tool markup (including DSML/XML) is a malformed
+                # answer, not a refusal. Ask again with the contract. There
+                # is no retry count here: the model client and the watchdog
+                # own availability, and an early refusal would stop the
+                # release on one bad answer. This behaviour is deliberate;
+                # do not revert it to "the decision ends".
                 log(
                     f"[controller] {stage}: tool-call markup instead of "
                     "a JSON decision; asking again"
