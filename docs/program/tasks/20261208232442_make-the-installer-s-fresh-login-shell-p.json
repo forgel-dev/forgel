@@ -110,15 +110,582 @@
     "files": [],
     "diff": ""
   },
-  "status": "pending",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-08T23:24:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-08T23:24:47+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-08T23:59:14+00:00"
     }
   ],
   "created_at": "2026-12-08T23:24:42+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-08T23:24:47+00:00",
+  "finished_at": "2026-12-08T23:59:14+00:00",
+  "result": {
+    "summary": "Made the installer's post-install fresh-session check wait for and report the shell's own answer, and made every verdict of that check truthful and accounted for.\n\nWhat changed in `install.sh` (embedded installer helper):\n- The verification no longer relies on `subprocess.run(timeout=...)`, which kills only the direct child and then blocks draining pipes that a grandchild keeps open. It now starts the checked shell in its own session (`start_new_session=True`), waits for it to finish answering with a generous upper bound (`SESSION_LIMIT`), and on reaching that bound kills the whole session group (`stop_session`) and fails with \"…did not answer within N seconds\". Reaching the bound is always a failure — never a pass, never silence, never a hang.\n- The verdict comes only from what the shell printed: an empty `FORGEL-PATH=` answer means \"the name was not found\", a missing answer means \"ended without answering\", a different path or a shell function/alias is reported as a different resolution with its own next step, and only the installed path plus the installed version passes.\n- Every run now states the resolution in the installer's own output: on success \"a newly started terminal session resolves 'forgel' at '<path>'\"; on failure the cause carries what the session resolved (found path / not found / nothing).\n- Every failure message now names the configuration change made (PATH block for `<bin dir>` added to the profile file), where the engine was placed (`<bin>/forgel`), what the session resolved, and a concrete next step (`session_context`).\n- The final result stays truthful: a failed check still rolls the installation back, exits non-zero and prints no version; a passed check reports success.\n\nVerification (driven by the real installer, real shells, no stand-ins):\n- `python3 -m unittest tests.test_install` → 16 passed (60 s), including three new checks: a login shell that takes ~3 s longer than a second still yields a verdict from its own answer and the install succeeds; a login shell that does not resolve the engine fails with the evidence (not found, placement, profile file, next step) and no version; a login shell that never answers fails with \"did not answer\", no version, and no hang. The pre-existing \"new terminal finds the engine by name\" check was strengthened to also assert the recorded resolution (no assertion removed).\n- Manually probed the same paths (success, 3 s slow start, PATH overridden by the profile, `sleep 600` startup) before writing the checks; the stuck-session run failed after ~31 s with the \"did not answer\" message and left no process writing to the pipes.\n- `sh -n install.sh` → clean.\n- Documentation was corrected by reading only (`docs/install.md`, `README.md`): the check waits for the session, states what it resolved on success and failure, and a session that never answers is a failed check. No timing or bound value is documented, and no automated check reads documentation text.\n\nKnown unrelated red checks: the repository gate (`python3 -m unittest discover -s tests`) currently ends with 4 errors — `test_coding_agent…progress_checkpoint_without_an_answer`, `test_daemon…controller_stops_when_no_answer_can_be_obtained`, `test_free_text_spec…unavailable_dependency_blocks_the_task` and `test_task_review…stopped_plan_blocks_its_remaining_tasks`. All four fail in the same way: the controller now retries an exhausted scripted model three times and raises `ModelUnavailable` from `src/forgel/controller.py:1010`, which belongs to the in-review task `20261208111733_end-a-decision-when-the-model-client-can`, not to this change; none of them touches the installer. Before my change the same four failed; after it the failure count stayed 4 and `tests/test_install.py` passes entirely.; final test command exited 1",
+    "files_changed": [
+      "README.md",
+      "docs/install.md",
+      "install.sh",
+      "tests/test_install.py",
+      "tmp/probe_install.py",
+      "tmp/run_gate.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "find",
+          ".",
+          "-maxdepth",
+          "2",
+          "-name",
+          "install*",
+          "-not",
+          "-path",
+          "./.git/*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "session\\|timeout\\|reachab",
+          "tests/test_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/test_install.py",
+          "docs/install.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "--include=*.py",
+          "--include=*.sh",
+          "-E",
+          "timeout=1\\b|timeout 1\\b|TIMEOUT|--timeout",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "session|login|profile|PATH",
+          "docs/install.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "forgel-code",
+          "--include=*.sh",
+          "--include=*.py",
+          "--include=*.md",
+          "--include=*.toml",
+          "--exclude-dir=.venv",
+          "--exclude-dir=.git",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "installer",
+          "docs/program/plans/20261207103924_make-the-forgel-code-terminal-client-cho.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "-la"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent",
+          "-k",
+          "progress_checkpoint"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_free_text_spec.FreeTextSpecTest.test_an_unavailable_dependency_blocks_the_task"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "installer\\|login shell\\|PATH",
+          "docs/program/plans/20261207103924_make-the-forgel-code-terminal-client-cho.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-c",
+          "",
+          "docs/program/plans/20261207103924_make-the-forgel-code-terminal-client-cho.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rl",
+          "20261208232442",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-t",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "15",
+          "-A",
+          "40",
+          "20261208232442",
+          "docs/program/releases/20261207103830172322_make-the-forgel-code-terminal-client-choose-its-/plan.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "--exclude-dir=.venv",
+          "--exclude-dir=.git",
+          "--exclude-dir=docs",
+          "--exclude-dir=releases",
+          "-l",
+          "-i",
+          "login shell",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "--exclude-dir=.venv",
+          "--exclude-dir=.git",
+          "--exclude-dir=docs",
+          "-i",
+          "forgel-code",
+          "install.sh",
+          "Makefile",
+          "pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "-B",
+          "3",
+          "-A",
+          "3",
+          "login shell",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "environment",
+          "-type",
+          "f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-i",
+          "install",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "install\\|login\\|profile\\|PATH",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "bounded",
+          "docs/program/agent/20261123164954_release-audit-install-sh-s-bounded-run-s.md",
+          "docs/program/agent/20261123062514_release-audit-bounded-run-does-not-make-.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "head",
+          "-40",
+          "docs/program/agent/20261123164954_release-audit-install-sh-s-bounded-run-s.review.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          ".."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "CODE_TIMEOUT\\|VERIFY_LIMIT\\|bounded_run\\|verify_profile",
+          "--exclude-dir=.git",
+          "--exclude-dir=.venv",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          ".gitignore"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          ".",
+          "-name",
+          "*.sh",
+          "-not",
+          "-path",
+          "./.venv/*",
+          "-not",
+          "-path",
+          "./.git/*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "--include=*.py",
+          "install.sh",
+          "src",
+          "tests/test_install_timeout_verdict.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "repo\\|main\\|code",
+          "docs/program/requests/20261124152248342779_add-the-combined-engine-and-client-instal.md"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/requests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "--include=*.py",
+          "-l",
+          "pipx",
+          "src"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "head",
+          "-60",
+          "docs/program/releases/20261124145530795459_make-forgel-and-forgel-code-install-and-run-as-o/release.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "newly started\\|fresh login\\|login shell\\|install.sh",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_install.py",
+          "fast"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_install.py",
+          "slow"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "reachable",
+          "docs/install.md",
+          "tests/test_install.py",
+          "tests/test_documents.py",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "did not answer\\|resolves 'forgel'",
+          "--exclude-dir=.git",
+          "--exclude-dir=.venv",
+          "--exclude-dir=docs",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/run_gate.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/run_gate.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_task_review.TaskReviewTest.test_a_stopped_plan_blocks_its_remaining_tasks"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "install.sh",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1,
+        "final_test": true
+      }
+    ],
+    "test_output": "......................................................................................error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp0ja8i69s/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp0ja8i69s/model-script.json does not exist\n.......[spec] task 1/1: writing\n[plan] client-2cd58498: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n...............................................................E......................................................................................................................................[agent] 20261208235417_inspect-and-finish: context handoff to session 2 (~8924/3072 tokens)\n[agent] 20261208235424_record-the-handoff: context handoff to session 2 (~5174/3072 tokens)\n[agent] 20261208235424_record-the-handoff: context handoff to session 3 (~9449/3072 tokens)\n...................................................................................E......................................................................................................E......................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5suxjs4e/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5suxjs4e/no-such-folder'\n....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpy2qt72lz/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpy2qt72lz/private'\n.................................[spec] task 1/1: writing\n[plan] proposals-ad3aa9ba: 1 task(s) recorded and queued\n....................................................................................................................................................................................................................................................................................E..................................................................................................................................................................................................\n======================================================================\nERROR: test_a_progress_checkpoint_without_an_answer_fails_the_attempt (test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_without_an_answer_fails_the_attempt)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/controller.py\", line 999, in decide\n    raw = client.complete(\n        messages, model=project_model_name(layout.control)\n    )\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/model.py\", line 995, in complete\n    raise ModelError(\"scripted model client has no response left\")\nforgel.model.ModelError: scripted model client has no response left\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/tests/test_coding_agent.py\", line 484, in test_a_progress_checkpoint_without_an_answer_fails_the_attempt\n    ).run(self.project, task, log=lambda _message: None)\n      ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/coding_agent.py\", line 1005, in run\n    ) = self._converse(\n        ~~~~~~~~~~~~~~^\n        layout,\n        ^^^^^^^\n    ...<7 lines>...\n        log,\n        ^^^^\n    )\n    ^\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/coding_agent.py\", line 1964, in _converse\n    decision = self._progress_checkpoint(\n        layout,\n    ...<11 lines>...\n        log,\n    )\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/coding_agent.py\", line 2597, in _progress_checkpoint\n    return controller.decide(\n           ~~~~~~~~~~~~~~~~~^\n        self.settings,\n        ^^^^^^^^^^^^^^\n    ...<8 lines>...\n        repo_id=repo_id,\n        ^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/controller.py\", line 1010, in decide\n    raise ModelUnavailable(\n    ...<2 lines>...\n    ) from exc\nforgel.model.ModelUnavailable: the controlling model is unavailable after 3 transport attempts: scripted model client has no response left\n\n======================================================================\nERROR: test_the_controller_stops_when_no_answer_can_be_obtained (test_daemon.DaemonTest.test_the_controller_stops_when_no_answer_can_be_obtained)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/controller.py\", line 999, in decide\n    raw = client.complete(\n        messages, model=project_model_name(layout.control)\n    )\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/model.py\", line 995, in complete\n    raise ModelError(\"scripted model client has no response left\")\nforgel.model.ModelError: scripted model client has no response left\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/tests/test_daemon.py\", line 465, in test_the_controller_stops_when_no_answer_can_be_obtained\n    handle_failure(\n    ~~~~~~~~~~~~~~^\n        settings,\n        ^^^^^^^^^\n    ...<5 lines>...\n        lambda _m: None,\n        ^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/U\n... [output truncated, 24719 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The installer under change is the one shipped with this project and installs the client alongside the engine.",
+      "Being stopped after about a second describes the currently observed limit; the requirement is that the verdict comes from the shell's own answer whatever that limit is.",
+      "The record of what the shell resolved is shown in the installer's own output; no separate reporting convention is required.",
+      "A bounded wait is acceptable for a shell that has genuinely stopped responding, provided it fails loudly and never passes.",
+      "Delivering a working installation includes the installer updating the configuration a fresh login shell actually applies; that is part of the installation, not a change to the client.",
+      "The installation instructions are corrected by reading when the verification's behaviour changes.",
+      "The installer under change is this repository's `install.sh` (the engine installer); the 1 s cut-off described in the overview is not present in the current code, which bounded the check at 120 s, so the delivered fix addresses the stated behaviour: wait for the shell's answer, bound it, and never let the bound pass.",
+      "The upper bound is a generous fixed 30 s constant inside the installer; reaching it always fails the check. No new option, prompt or entry point was added.",
+      "The three evidence requirements (configuration change, placement, resolution) are carried by the existing `error:`/`next:` lines the helper writes to standard error, which is the installer's own output.",
+      "The success line changed from 'reachable' to a sentence naming the resolved path; no check or document depended on the old wording."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 71,
+      "estimated_input_tokens": 4989641,
+      "provider_input_tokens": 6643946,
+      "provider_output_tokens": 49808,
+      "cache_hit_tokens": 6542080,
+      "cache_miss_tokens": 101866,
+      "estimated_tokens": 105752,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "1cacf56fdec9924a54cdb19a11972fe337924531",
+      "head": "1cacf56fdec9924a54cdb19a11972fe337924531",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {
+      "kind": "qa",
+      "message": "Made the installer's post-install fresh-session check wait for and report the shell's own answer, and made every verdict of that check truthful and accounted for.\n\nWhat changed in `install.sh` (embedded installer helper):\n- The verification no longer relies on `subprocess.run(timeout=...)`, which kills only the direct child and then blocks draining pipes that a grandchild keeps open. It now starts the checked shell in its own session (`start_new_session=True`), waits for it to finish answering with a generous upper bound (`SESSION_LIMIT`), and on reaching that bound kills the whole session group (`stop_session`) and fails with \"…did not answer within N seconds\". Reaching the bound is always a failure — never a pass, never silence, never a hang.\n- The verdict comes only from what the shell printed: an empty `FORGEL-PATH=` answer means \"the name was not found\", a missing answer means \"ended without answering\", a different path or a shell function/alias is reported as a different resolution with its own next step, and only the installed path plus the installed version passes.\n- Every run now states the resolution in the installer's own output: on success \"a newly started terminal session resolves 'forgel' at '<path>'\"; on failure the cause carries what the session resolved (found path / not found / nothing).\n- Every failure message now names the configuration change made (PATH block for `<bin dir>` added to the profile file), where the engine was placed (`<bin>/forgel`), what the session resolved, and a concrete next step (`session_context`).\n- The final result stays truthful: a failed check still rolls the installation back, exits non-zero and prints no version; a passed check reports success.\n\nVerification (driven by the real installer, real shells, no stand-ins):\n- `python3 -m unittest tests.test_install` → 16 passed (60 s), including three new checks: a login shell that takes ~3 s longer than a second still yields a verdict from its own answer and the install succeeds; a login shell that does not resolve the engine fails with the evidence (not found, placement, profile file, next step) and no version; a login shell that never answers fails with \"did not answer\", no version, and no hang. The pre-existing \"new terminal finds the engine by name\" check was strengthened to also assert the recorded resolution (no assertion removed).\n- Manually probed the same paths (success, 3 s slow start, PATH overridden by the profile, `sleep 600` startup) before writing the checks; the stuck-session run failed after ~31 s with the \"did not answer\" message and left no process writing to the pipes.\n- `sh -n install.sh` → clean.\n- Documentation was corrected by reading only (`docs/install.md`, `README.md`): the check waits for the session, states what it resolved on success and failure, and a session that never answers is a failed check. No timing or bound value is documented, and no automated check reads documentation text.\n\nKnown unrelated red checks: the repository gate (`python3 -m unittest discover -s tests`) currently ends with 4 errors — `test_coding_agent…progress_checkpoint_without_an_answer`, `test_daemon…controller_stops_when_no_answer_can_be_obtained`, `test_free_text_spec…unavailable_dependency_blocks_the_task` and `test_task_review…stopped_plan_blocks_its_remaining_tasks`. All four fail in the same way: the controller now retries an exhausted scripted model three times and raises `ModelUnavailable` from `src/forgel/controller.py:1010`, which belongs to the in-review task `20261208111733_end-a-decision-when-the-model-client-can`, not to this change; none of them touches the installer. Before my change the same four failed; after it the failure count stayed 4 and `tests/test_install.py` passes entirely.; final test command exited 1"
+    },
+    "report": "docs/program/agent/20261208232442_make-the-installer-s-fresh-login-shell-p.md"
+  }
 }
