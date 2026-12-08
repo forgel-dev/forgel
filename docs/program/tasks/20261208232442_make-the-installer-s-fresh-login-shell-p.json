@@ -110,7 +110,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "failed",
+  "status": "paused",
   "state_history": [
     {
       "status": "pending",
@@ -123,6 +123,10 @@
     {
       "status": "failed",
       "at": "2026-12-08T23:59:14+00:00"
+    },
+    {
+      "status": "paused",
+      "at": "2026-12-08T23:59:53+00:00"
     }
   ],
   "created_at": "2026-12-08T23:24:42+00:00",
@@ -686,6 +690,8 @@
       "kind": "qa",
       "message": "Made the installer's post-install fresh-session check wait for and report the shell's own answer, and made every verdict of that check truthful and accounted for.\n\nWhat changed in `install.sh` (embedded installer helper):\n- The verification no longer relies on `subprocess.run(timeout=...)`, which kills only the direct child and then blocks draining pipes that a grandchild keeps open. It now starts the checked shell in its own session (`start_new_session=True`), waits for it to finish answering with a generous upper bound (`SESSION_LIMIT`), and on reaching that bound kills the whole session group (`stop_session`) and fails with \"…did not answer within N seconds\". Reaching the bound is always a failure — never a pass, never silence, never a hang.\n- The verdict comes only from what the shell printed: an empty `FORGEL-PATH=` answer means \"the name was not found\", a missing answer means \"ended without answering\", a different path or a shell function/alias is reported as a different resolution with its own next step, and only the installed path plus the installed version passes.\n- Every run now states the resolution in the installer's own output: on success \"a newly started terminal session resolves 'forgel' at '<path>'\"; on failure the cause carries what the session resolved (found path / not found / nothing).\n- Every failure message now names the configuration change made (PATH block for `<bin dir>` added to the profile file), where the engine was placed (`<bin>/forgel`), what the session resolved, and a concrete next step (`session_context`).\n- The final result stays truthful: a failed check still rolls the installation back, exits non-zero and prints no version; a passed check reports success.\n\nVerification (driven by the real installer, real shells, no stand-ins):\n- `python3 -m unittest tests.test_install` → 16 passed (60 s), including three new checks: a login shell that takes ~3 s longer than a second still yields a verdict from its own answer and the install succeeds; a login shell that does not resolve the engine fails with the evidence (not found, placement, profile file, next step) and no version; a login shell that never answers fails with \"did not answer\", no version, and no hang. The pre-existing \"new terminal finds the engine by name\" check was strengthened to also assert the recorded resolution (no assertion removed).\n- Manually probed the same paths (success, 3 s slow start, PATH overridden by the profile, `sleep 600` startup) before writing the checks; the stuck-session run failed after ~31 s with the \"did not answer\" message and left no process writing to the pipes.\n- `sh -n install.sh` → clean.\n- Documentation was corrected by reading only (`docs/install.md`, `README.md`): the check waits for the session, states what it resolved on success and failure, and a session that never answers is a failed check. No timing or bound value is documented, and no automated check reads documentation text.\n\nKnown unrelated red checks: the repository gate (`python3 -m unittest discover -s tests`) currently ends with 4 errors — `test_coding_agent…progress_checkpoint_without_an_answer`, `test_daemon…controller_stops_when_no_answer_can_be_obtained`, `test_free_text_spec…unavailable_dependency_blocks_the_task` and `test_task_review…stopped_plan_blocks_its_remaining_tasks`. All four fail in the same way: the controller now retries an exhausted scripted model three times and raises `ModelUnavailable` from `src/forgel/controller.py:1010`, which belongs to the in-review task `20261208111733_end-a-decision-when-the-model-client-can`, not to this change; none of them touches the installer. Before my change the same four failed; after it the failure count stayed 4 and `tests/test_install.py` passes entirely.; final test command exited 1"
     },
-    "report": "docs/program/agent/20261208232442_make-the-installer-s-fresh-login-shell-p.md"
+    "report": "docs/program/agent/20261208232442_make-the-installer-s-fresh-login-shell-p.md",
+    "pause_reason": "",
+    "paused_from": "failed"
   }
 }
