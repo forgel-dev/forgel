@@ -3,8 +3,8 @@
 - Task: `20261207111152_prove-all-four-behaviours-in-a-real-term`
 - Status: `done`
 - Repository: `main`
-- Steps: 180
-- Finished: 2026-12-08T14:57:46+00:00
+- Steps: 250
+- Finished: 2026-12-08T15:51:47+00:00
 
 ## Requirements
 
@@ -20,9 +20,9 @@
 
 ## Assumptions
 
-- The multi-line failure was a late answer, not a lost message: the model service demonstrably received the whole 49-character text, so the step is fixed by reading the composition back from the input window and awaiting the answer with room for a session that has just been handed other work.
-- The wait ceiling was raised for this step only (90 s plus 150 s), and a message that never reaches the terminal still fails the step with the observed screen as evidence.
-- The composition read-back retries the whole message once when the input window does not hold every character; a client that cannot compose the message still turns the step red with the window shown.
+- This attempt changed only two files (the terminal run and its unit test module); the other listed files are the task's earlier, already committed change set and are unchanged here.
+- The longer await for the multi-line answer stays: it was introduced because the step follows a decision and the client sometimes draws the answer after the standard wait, and the reviewer did not object to it; a message that never reaches the screen still fails the step.
+- The strict read-back compares the drawn rows without their trailing padding, since trailing spaces cannot be told apart from the input window's padding; every space and character inside and between the typed lines is compared exactly.
 
 ## Test Removals
 
@@ -33,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 180
-- Estimated input tokens (all calls): 15470542
-- Provider input/output tokens: 21148677 / 124566
-- Provider cache hit/miss tokens: 20916736 / 231941
-- Estimated prompt at the end: 171371 tokens
+- Model calls: 250
+- Estimated input tokens (all calls): 19155051
+- Provider input/output tokens: 25710596 / 150622
+- Provider cache hit/miss tokens: 25397120 / 313476
+- Estimated prompt at the end: 88079 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261207111152_prove-all-four-behaviours-in-a-real-term.md`)
@@ -231,27 +231,22 @@ The owner opens the client in a folder inside a repository that belongs to a pro
 
 ## Summary
 
-Fixed the declared real-terminal run's failing `multi_line` scenario and kept every other declared outcome green.
+Reworked the flagged weakening in the real-terminal run so the multi-line input step is strict again, and kept every declared outcome green.
 
-Root cause found by driving the real client: the composed three-line message did reach the engine whole (the model service received all 49 characters with their line breaks), but the client sometimes drew the answer far later than the step's 90-second wait — a traced run showed the answer only at ~86 s, and two full gate runs exceeded the 90 s wait. The step also never read back what it had typed, so its evidence blamed a lost message for what was in fact a late answer.
+What changed this attempt:
+- `tests/e2e/run_client_terminal_e2e.py`: removed the retry loop from the multi-line composition and the whitespace-erasing comparison that went with it. The message is now written once; the rows the input window draws are read back unchanged and judged exactly, line by line, with the owner's spaces kept. A dropped character or space, a missing row or a message that never reached the window turns the step red instead of being typed again behind the assertion's back. The new helper `window_lines` performs that exact read-back (prompt, continuation indent and padding removed; typed spacing preserved).
+- `tests/test_client_terminal_behaviours.py`: added `WindowLinesTest`, which covers the exact read-back: the rows hold the message with its spaces, a lost space or character is visible, rows without the prompt hold no message, and the padding up to the border is not part of the message.
 
-Change (one coherent change, real terminal, real client, real engine):
-- `multi_line` now writes the message over its lines, reads the rows back from the input window, and judges the composed message as its own named outcome before pressing Return; a composition the window does not hold whole is written again (the helper is shared with `edit_multi_line`, which composes the same way).
-- The step waits for the answer with room for a slow session instead of declaring the message lost at 90 s, and still fails — naming the observed screen — when the answer never reaches the terminal.
-- `tests/e2e/README.md` and `CHANGELOG.md` describe the added outcome.
+Kept from the previous attempt: the answer of the multi-line message is awaited with room for a session that has just answered a decision, and a message that never reaches the screen still fails the step; the wording of that comment was made neutral so it does not read as tolerance for lost keystrokes. The CHANGELOG and e2e README entries from the previous attempt remain accurate and unchanged.
 
-Verification:
-- `FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project,edit_line,edit_multi_line,multi_line` (the QA's failing set): green three consecutive real-terminal runs, each reporting the new composition check and "a message of several lines reaches the engine whole".
-- `FORGEL_E2E_SCENARIOS=live_progress,long_line,typing`: green (14 checks); `FORGEL_E2E_SCENARIOS=select_and_copy,scrolling`: green (guarded selection, copy and no-reprint behaviours).
-- Repository test gate `python3 -m unittest discover -s tests`: 1213 tests, OK.
-
-Observation for the reviewer (not caused by this change): one run of all 26 steps in one process turned red in steps outside this task's declared set (screen regions, live progress, long line, typing) after the driver stalled for 600 s with no output and was stopped by the runtime's watchdog; those same steps pass in the targeted runs above, so that run was a stalled session rather than a regression here.; escalated unrelated changes for the planner: docs/engine-behaviour.md, tests/test_daemon.py, tests/test_tasks.py
+Verified:
+- Full declared real-terminal run against the real installed client, real interactive terminal and real engine: PASS on every declared outcome, including "multi-line input: the message is written over the rows of the input window before it is sent" (window held exactly the three typed lines) and "a message of several lines reaches the engine whole".
+- Repository test gate: `python3 -m unittest discover -s tests` — 1218 tests, OK.; escalated unrelated changes for the planner: docs/engine-behaviour.md, tests/test_daemon.py, tests/test_tasks.py
 
 ## Files Changed
 
-- `CHANGELOG.md`
-- `tests/e2e/README.md`
 - `tests/e2e/run_client_terminal_e2e.py`
+- `tests/test_client_terminal_behaviours.py`
 
 ## Commands
 
@@ -368,6 +363,57 @@ Observation for the reviewer (not caused by this change): one run of all 26 step
 - `["sed", "-n", "155,200p", "CHANGELOG.md"]` → exit 0
 - `["env", "FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project,edit_line,edit_multi_line,multi_line", "PYTHONPATH=src", ".venv/bin/python", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["wc", "-l", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-nE", "multi_line|_compose_lines|multi-line|^def |^_[A-Z_]+ =", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "diff", "--", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["git", "log", "--oneline", "-5"]` → exit 0
+- `["git", "show", "--stat", "--format=%h %s", "HEAD"]` → exit 0
+- `["git", "show", "--stat", "--format=%h %s", "e1a2ccc"]` → exit 0
+- `["git", "show", "e1a2ccc", "--", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-nE", "^MULTI_LINE|^MULTI_COMPOSED|^MULTI_EDITED|^EDIT_MESSAGE|^PROMPT|^INPUT_SIDE|^GREETING", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-nE", "def _frame_rows|def _send|def _input|def _settled|def _read\\(|def _wait\\(|def _ready|def _add|def _shown|def newline|def kill_line", "tests/e2e/run_client_terminal_e2e.py", "tests/e2e/terminal_driver.py"]` → exit 0
+- `["grep", "-n", "MULTI_LINE", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-nE", "^MULTI_LINE|^MULTI_COMPOSED|^MULTI_EDITED|^PROMPT|^LONG_LINE|^LONG_MESSAGE", "tests/e2e/terminal_driver.py"]` → exit 0
+- `["grep", "-rnE", "INPUT_SIDE|forgel> |wrap|prompt_row|input window", "src/forgel/client_cli.py", "src/forgel/console.py"]` → exit 0
+- `["grep", "-rn", "PROMPT", "src/forgel/console.py"]` → exit 0
+- `["grep", "-nE", "def |class ", "src/forgel/console.py"]` → exit 0
+- `["grep", "-nE", "def |class |prompt|TextArea|wrap", "src/forgel/client_cli.py"]` → exit 0
+- `["grep", "-rln", "\\u2502", "src/forgel"]` → exit 1
+- `["grep", "-rlnE", "2502|\u2502|\u2500", "src/forgel"]` → exit 1
+- `["grep", "-rn", "INPUT_SIDE", "tests/e2e/", "src/"]` → exit 0
+- `["grep", "-rnE", "bordered|border|InputArea|textarea|prompt_toolkit", "src/forgel", "--include=*.py", "-l"]` → exit 1
+- `["ls", "src/forgel"]` → exit 0
+- `["grep", "-rnE", "\\\\u2502|\\u2502|2502|border", "src/forgel/client.py"]` → exit 1
+- `["wc", "-l", "src/forgel/client.py"]` → exit 0
+- `["grep", "-rn", "INPUT_SIDE", "src", "tests", "--include=*.py"]` → exit 0
+- `["grep", "-rn", "prompt_toolkit", "src", "--include=*.py"]` → exit 1
+- `["grep", "-rn", "forgel> ", "src/forgel", "--include=*.py"]` → exit 0
+- `["grep", "-rnE", "BOX DRAWINGS|box_drawing|draw_box|wall|frame|bordered", "src/forgel", "--include=*.py"]` → exit 0
+- `["grep", "-nE", "def start|def _session|def _select|def close|def multi_line|def edit_multi_line", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["env", "PYTHONPATH=src:.", ".venv/bin/python", "tests/e2e/probe_rows.py"]` → exit 0
+- `["grep", "-nE", "timeout|90|wait|150|240|late|slow", "docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.review.md"]` → exit 0
+- `["git", "show", "e1a2ccc", "--", "tests/e2e/README.md", "CHANGELOG.md"]` → exit 0
+- `["grep", "-nE", "trace|elapsed|seconds|86", "docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl"]` → exit 0
+- `["grep", "-n", "composed_text", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["env", ".venv/bin/python", "-m", "py_compile", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["awk", "length > 79 {print FILENAME\":\"FNR\": \"length\" \"$0}", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=multi_line,edit_multi_line", "PYTHONPATH=src", ".venv/bin/python", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-oE", ".{120}86 s.{200}", "docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl"]` → exit 1
+- `["grep", "-oE", ".{80}(took|elapsed|seconds|86\\.)[^\"]{0,160}", "docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl"]` → exit 0
+- `["grep", "-nE", "class Bridge|interval|poll|sleep|response", "tests/e2e/terminal_driver.py"]` → exit 0
+- `["grep", "-nE", "sleep|poll|request|response|TIMEOUT|timeout|deadline", "src/forgel/model.py"]` → exit 0
+- `["grep", "-rn", "run_client_terminal_e2e", "tests", "--include=*.py"]` → exit 0
+- `["grep", "-nE", "composed_text|window_lines|multi_line|_compose", "tests/test_client_terminal_behaviours.py", "tests/test_client_terminal_identity.py", "tests/test_client_terminal_resume.py", "tests/test_client_terminal_work_state.py", "tests/test_e2e.py"]` → exit 0
+- `["env", "PYTHONPATH=src", ".venv/bin/python", "-m", "unittest", "tests.test_client_terminal_behaviours", "tests.test_client_terminal_identity", "tests.test_client_terminal_resume", "tests.test_client_terminal_work_state", "tests.test_e2e"]` → exit 0
+- `["env", "PYTHONPATH=src", ".venv/bin/python", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["env", "PYTHONPATH=src", ".venv/bin/python", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "diff", "--", "tests/e2e/run_client_terminal_e2e.py", "tests/test_client_terminal_behaviours.py"]` → exit 0
+- `["env", "PYTHONPATH=src", ".venv/bin/python", "-m", "unittest", "tests.test_client_terminal_behaviours"]` → exit 0
+- `["env", ".venv/bin/python", "-m", "py_compile", "tests/e2e/run_client_terminal_e2e.py", "tests/test_client_terminal_behaviours.py"]` → exit 0
+- `["grep", "-nE", "^[a-zA-Z_-]+:|ruff|black|flake8|mypy", "Makefile"]` → exit 0
+- `["env", ".venv/bin/python", "-m", "compileall", "-q", "tests/e2e/run_client_terminal_e2e.py", "tests/test_client_terminal_behaviours.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
@@ -375,21 +421,21 @@ Observation for the reviewer (not caused by this change): one run of all 26 step
 ......................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpw54vjykw/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpw54vjykw/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpf6fa1hnh/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpf6fa1hnh/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-b60949a3: 1 task(s) recorded and queued
+[plan] client-c7861b90: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-.................................................................................................................................................................................................[agent] 20261208145326_inspect-and-finish: context handoff to session 2 (~8924/3072 tokens)
-[agent] 20261208145332_record-the-handoff: context handoff to session 2 (~5168/3072 tokens)
-[agent] 20261208145332_record-the-handoff: context handoff to session 3 (~9443/3072 tokens)
-....................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpiju7jvis/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpiju7jvis/no-such-folder'
-....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmppg3gxje1/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmppg3gxje1/private'
+......................................................................................................................................................................................................[agent] 20261208154723_inspect-and-finish: context handoff to session 2 (~8927/3072 tokens)
+[agent] 20261208154730_record-the-handoff: context handoff to session 2 (~5168/3072 tokens)
+[agent] 20261208154730_record-the-handoff: context handoff to session 3 (~9443/3072 tokens)
+....................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpsbzit375/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpsbzit375/no-such-folder'
+....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5q5fs6j_/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5q5fs6j_/private'
 .................................[spec] task 1/1: writing
-[plan] proposals-3764e7ff: 1 task(s) recorded and queued
-...............................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+[plan] proposals-f714e34e: 1 task(s) recorded and queued
+................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1213 tests in 294.583s
+Ran 1219 tests in 307.355s
 
 OK
 [intake] running
@@ -819,168 +865,92 @@ OK
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-606d52dd: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-37729da8: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 
 ```
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && grep -n "multi_line\|multi-line" tests/e2e/run_client_terminal_e2e.py — locate the failing multi_line scenario in the e2e runner
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && wc -l tests/e2e/run_client_terminal_e2e.py tests/e2e/terminal_driver.py src/forgel/client_cli.py — know file sizes before reading ranges
-- run: ['grep', '-n', 'multi_line|multi-line', 'tests/e2e/run_client_terminal_e2e.py'] — locate the failing multi_line scenario in the e2e runner
-- run: ['wc', '-l', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py', 'src/forgel/client_cli.py'] — know file sizes before reading ranges
-- run: ['grep', '-nE', 'multi_line|multi-line', 'tests/e2e/run_client_terminal_e2e.py'] — locate the multi_line scenario definitions
-- run: ['grep', '-nE', '^def |^SCENARIOS|^    return |scenario', 'tests/e2e/run_client_terminal_e2e.py'] — map the structure of the e2e runner
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['grep', '-nE', 'def (newline|press|type|send|write)|newline', 'tests/e2e/terminal_driver.py'] — inspect how the driver sends keys and the newline shortcut
-- run: ['grep', '-nE', 'MULTI_LINE|MULTI_COMPOSED|MULTI_EDITED|_send\\(|def _input|def _wait|def _ready|def said|def carried', 'tests/e2e/run_client_terminal_e2e.py'] — find the multi-line constants and helpers
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- read_file: tests/e2e/terminal_driver.py
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['grep', '-rnE', 'MULTI_LINE *=|MULTI_LINE_ANSWER *=|MULTI_COMPOSED *=', 'tests/e2e'] — find where the multi-line constants are defined
-- run: ['grep', '-nE', '\\"j\\"|newline|\\\\n|multiline|Enter|Return', 'src/forgel/client_cli.py'] — inspect the client's input editing and newline handling
-- read_file: src/forgel/client_cli.py
-- run: ['grep', '-nE', 'def |class ', 'src/forgel/client_cli.py'] — map the client cli structure
-- run: ['ls', 'src/forgel'] — list engine modules to find the interactive client
-- run: ['grep', '-rlnE', 'forgel>|Input|TextArea|prompt_row', 'src/forgel'] — locate the interactive client UI source
-- run: ['grep', '-nE', 'def |class |ctrl|newline|\\\\n', 'src/forgel/console.py'] — inspect the console UI's key handling
-- run: ['wc', '-l', 'src/forgel/console.py'] — size of the console module
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['grep', '-rnE', 'forgel-code|forgel_code', 'environment.yaml', 'pyproject.toml', 'Makefile'] — see how the client repository is wired for the e2e
-- recall — see the previous full e2e run result
-- recall — see the second full e2e run result
-- run: ['grep', '-c', 'multi-line input', 'docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl'] — count earlier observations of the multi-line scenario
-- run: ['grep', '-oE', '(PASS|FAIL) multi-line input[^"]{0,120}', 'docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl'] — see whether the multi-line scenario passed or failed before
-- read_file: tests/e2e/terminal_driver.py
-- read_file: tests/e2e/terminal_driver.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line', 'PYTHONPATH=src', '.venv/bin/python', 'tests/e2e/run_client_terminal_e2e.py'] — reproduce the reviewer's failing multi_line scenario against the current client
-- read_file: tests/e2e/terminal_driver.py
-- read_file: tests/e2e/terminal_driver.py
-- read_file: tests/e2e/terminal_driver.py
-- read_file: environment.yaml
-- read_file: tests/e2e/README.md
-- run: ['env', 'FORGEL_E2E_SCENARIOS=markup,select_and_copy,diff,multi_line,edit_line,edit_multi_line', 'PYTHONPATH=src', '.venv/bin/python', 'tests/e2e/run_client_terminal_e2e.py'] — reproduce the sequence that precedes multi_line in the full run
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['grep', '-nE', 'class Steps', '-A', '45', 'tests/e2e/run_client_terminal_e2e.py'] — read the Steps constructor signature and setup
-- write_file: tests/e2e/probe_multi.py — create a temporary probe to measure multi-line keystroke behaviour in the real terminal
-- run: ['env', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_multi.py'] — measure newline-key and multi_line reliability in a real session
-- recall — see which edits followed the last full green e2e run
-- run: ['grep', '-rniE', 'ctrl\\+j|ctrl-j|newline key|line break inside', 'docs', 'tests/e2e', 'src', '--include=*.md', '--include=*.py'] — find the documented key for a line break inside a message
-- run: ['grep', '-rnE', 'InsertNewline|insert newline|line break', 'tests', 'docs', '--include=*.md', '--include=*.py'] — find how the multiline key is described in this repository
-- run: ['grep', '-nE', 'def _settled|def _read|def _shown|def _frame_rows|def _still', '-A', '22', 'tests/e2e/run_client_terminal_e2e.py'] — read the settle/read helpers used by other steps
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['grep', '-nE', 'def wait_for', '-A', '20', 'tests/e2e/terminal_driver.py'] — see the polling granularity used when waiting for the prompt
-- write_file: tests/e2e/probe_lost_keys.py — probe whether keystrokes typed right after the prompt are swallowed
-- run: ['env', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_lost_keys.py'] — measure whether keystrokes typed immediately after the prompt are lost
-- write_file: tests/e2e/probe_compose.py — probe whether the multi-line composition is ever corrupted by lost keystrokes
-- run: ['env', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_compose.py'] — measure composition reliability in the real terminal
-- run: ['ls', '-l', 'docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.md'] — check which task artifacts exist
-- run: ['grep', '-nE', 'multi-line|multi_line|multi line', 'docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.state.md'] — look for the recorded e2e failure detail in the task state
-- run: ['grep', '-nE', 'multi-line|multi_line', 'docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.md'] — read the recorded activity and feedback for this task
-- run: ['grep', '-rln', 'a message of several lines reaches the engine whole', 'docs/program'] — find recorded evidence of the failing scenario
-- run: ['grep', '-nE', 'multi-line|multi_line|FAIL', 'docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.qa.md'] — read the QA record of the failing real-terminal run
-- read_file: docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.qa.md
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project,edit_line,edit_multi_line,multi_line', 'PYTHONPATH=src', '.venv/bin/python', 'tests/e2e/run_client_terminal_e2e.py'] — reproduce the QA's exact scenario set that failed
-- read_file: tests/e2e/gate_report.py
-- write_file: tests/e2e/probe_detail.py — capture the full multi-line failure detail after the no_project step
-- run: ['env', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_detail.py'] — see the input window and model prompts of the failing multi-line step
-- run: ['grep', '-rnE', 'ctrl=True', 'tests/e2e'] — find every control-key press the driver sends
-- run: ['grep', '-rnE', 'def kill_line|def interrupt|def newline|def press"', 'tests/e2e/terminal_driver.py'] — list the driver's control-key helpers
-- run: ['grep', '-nE', 'def (session_key|set_session_project|clear_session_project|current_project|resolve)', '-A', '18', 'src/forgel/session.py'] — understand session keys and how the e2e can isolate a temporary session
-- write_file: tests/e2e/probe_timeline.py — record the main screen timeline around the failing multi-line step
-- run: ['env', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_timeline.py'] — observe what the real terminal shows before, during and after the multi-line send
-- run: ['grep', '-rnE', 'FORGEL_SESSION|session_key\\(|--session', 'src/forgel', '--include=*.py'] — find how a client session key is chosen, to isolate the temporary session
-- write_file: tests/e2e/probe_exact.py — time the exact multi-line step to see the answer being wiped
-- run: ['env', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_exact.py'] — observe the screen timeline of the exact failing step
-- write_file: tests/e2e/probe_trace_wait.py — trace what the real step's wait sees while the answer is expected
-- run: ['env', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_trace_wait.py'] — trace the wait of the real multi-line step after no_project
-- run: ['grep', '-rnE', 'SEND_TIMEOUT|LIVE_HOLD|DETAILS_HOLD|SLOW_SECONDS', 'tests/e2e/run_client_terminal_e2e.py'] — find the wait timeouts and stub delays
-- write_file: tests/e2e/probe_latency.py — measure answer latency before and after the no_project step
-- run: ['env', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_latency.py'] — measure whether the engine is slow after no_project
-- write_file: tests/e2e/probe_latency2.py — compare plain and several-line answer latency in one real session
-- run: ['env', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_latency2.py'] — measure plain versus multi-line answer latency after no_project
-- write_file: tests/e2e/probe_trace_gate.py — trace the real gate run of the failing scenario set
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project,edit_line,edit_multi_line,multi_line', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_trace_gate.py'] — trace the real gate's multi-line wait in the failing configuration
-- run: ["grep", "-rnE", "TIMEOUT|timeout", "src/forgel/model_adapters.py", "src/forgel/live.py", "src/forgel/agent.py"] — find timeouts in the model bridge and live session
-- run: ['grep', '-rnE', 'TIMEOUT|timeout', 'src/forgel/model_adapters.py'] — find timeouts in the model bridge
-- run: ['grep', '-rnE', 'TIMEOUT|timeout', 'src/forgel/live.py', 'src/forgel/agent.py'] — find timeouts in the live session and agent
-- run: ['grep', '-rln', 'model-bridge', 'src/forgel'] — find the file-based model bridge implementation
-- run: ['grep', '-rnE', 'response\\.txt|response\\.json|stable|growing', 'src/forgel/model.py', 'src/forgel/model_adapters.py'] — see how the bridge reads streamed answers
-- read_file: src/forgel/model.py
-- run: ['grep', '-rnE', 'time\\.sleep|RETRY|BACKOFF|attempts|_remaining|BRIDGE_ATTEMPTS|poll_interval', 'src/forgel/model.py'] — find retry and backoff policy of the bridge model
-- read_file: tests/e2e/terminal_driver.py
-- run: ['grep', '-rnE', 'CLASSIFY|classify', 'src/forgel', '--include=*.py'] — find the engine's message classification call
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['grep', '-nE', 'Lock|acquire|wait\\(|join\\(|flock|queue|Queue|Event', 'src/forgel/live.py'] — find blocking points in the engine live session
-- read_file: src/forgel/live.py
-- read_file: src/forgel/model.py
-- run: ['grep', '-rnE', 'lock|Lock', 'src/forgel/agent.py'] — find conversation or session locks that a killed client could leave
-- run: ["grep", "-rnE", "BUSY|busy_timeout|timeout", "src/forgel/ledger.py"] — check the ledger's SQLite busy timeout
-- run: ['grep', '-rnE', 'busy|timeout', 'src/forgel/ledger.py'] — check the ledger's SQLite busy timeout
-- run: ['grep', '-rnE', 'time\\.sleep\\(|TIMEOUT|timeout', 'src/forgel/console.py', 'src/forgel/daemon.py'] — look for long sleeps or timeouts that could cause an 85s wait
-- run: ['grep', '-nE', 'def (set_session|clear_session|get_session|_write|_execute|_commit)|commit\\(\\)|with self\\._conn|isolation_level', 'src/forgel/ledger.py'] — check how session writes are committed and whether a transaction stays open
-- run: ['grep', '-nE', 'def db_path|db_path|state\\.db|ledger\\.db', 'src/forgel/config.py'] — find the ledger database path inside the e2e home
-- run: ['grep', '-nE', 'def __init__|self.path|def close', 'src/forgel/ledger.py'] — see how the ledger holds its connection
-- read_file: src/forgel/config.py
-- write_file: tests/e2e/probe_lock.py — check whether the ledger is locked while the multi-line answer is pending
-- run: ['env', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_lock.py'] — test the ledger-lock theory while the multi-line answer is delayed
-- write_file: tests/e2e/probe_stack_trace.py — sample the running processes while the multi-line answer is delayed
-- run: ['env', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_stack_trace.py'] — catch the slow case and sample the stuck processes
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- write_file: tests/e2e/probe_help.py — inspect the installed client's own options for a session key
-- run: ['env', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_help.py'] — read the client's own command line for a session option
-- write_file: tests/e2e/probe_orphans.py — list engine processes left running after the session steps
-- run: ['env', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_orphans.py'] — see which processes remain after each session step
-- run: ['grep', '-rnE', '--session|session key|FORGEL_SESSION', 'docs/engine-behaviour.md', 'docs/program/commands.md'] — find the documented way to name a client session
-- run: ['grep', '-rnE', '(-e pattern)', 'docs/program/commands.md'] — placeholder
-- run: ['grep', '-rn', '--', '-session', 'docs/engine-behaviour.md'] — find the documented session option
-- read_file: src/forgel/client_cli.py
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py — verify the composition on screen and await the answer with room for a slow session
-- edit_file: tests/e2e/run_client_terminal_e2e.py — compose the edited message the same verified way
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py — compose the edited message the same verified way
-- run: ['env', '.venv/bin/python', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py'] — check the edited driver compiles
-- run: ['awk', 'length > 79 {print FILENAME":"FNR": "length" "$0}', 'tests/e2e/run_client_terminal_e2e.py'] — check the file's line-length convention
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project,edit_line,edit_multi_line,multi_line', 'PYTHONPATH=src', '.venv/bin/python', 'tests/e2e/run_client_terminal_e2e.py'] — run the QA's failing scenario set with the fix
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project,edit_line,edit_multi_line,multi_line', 'PYTHONPATH=src', '.venv/bin/python', 'tests/e2e/run_client_terminal_e2e.py'] — repeat the previously failing set to check stability
-- run: ['env', 'PYTHONPATH=src', '.venv/bin/python', 'tests/e2e/run_client_terminal_e2e.py'] — run the whole declared real-terminal gate end to end
-- run: ['grep', '-c', 'CLIENT TERMINAL E2E', 'docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl'] — count gate runs recorded in the transcript
-- run: ['grep', '-oE', '(PASS|FAIL) [a-z][^"]{0,70}', 'docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl'] — list the recorded gate outcomes to locate the stalled step
-- read_file: tests/test_e2e.py
-- run: ['ls', 'tests/e2e'] — list the temporary probe files to remove
-- delete_file: tests/e2e/probe_compose.py — remove a temporary diagnostic probe
-- delete_file: tests/e2e/probe_detail.py — remove a temporary diagnostic probe
-- delete_file: tests/e2e/probe_exact.py — remove a temporary diagnostic probe
-- delete_file: tests/e2e/probe_help.py — remove a temporary diagnostic probe
-- delete_file: tests/e2e/probe_latency.py — remove a temporary diagnostic probe
-- delete_file: tests/e2e/probe_latency2.py — remove a temporary diagnostic probe
-- delete_file: tests/e2e/probe_lock.py — remove a temporary diagnostic probe
-- delete_file: tests/e2e/probe_lost_keys.py — remove a temporary diagnostic probe
-- delete_file: tests/e2e/probe_multi.py — remove a temporary diagnostic probe
-- delete_file: tests/e2e/probe_orphans.py — remove a temporary diagnostic probe
-- delete_file: tests/e2e/probe_stack_trace.py — remove a temporary diagnostic probe
-- delete_file: tests/e2e/probe_timeline.py — remove a temporary diagnostic probe
-- delete_file: tests/e2e/probe_trace_gate.py — remove a temporary diagnostic probe
-- delete_file: tests/e2e/probe_trace_wait.py — remove a temporary diagnostic probe
-- edit_file: tests/e2e/README.md — keep the recorded scenario description in step with the run's outcomes
-- edit_file: tests/e2e/README.md — keep the recorded scenario description in step with the run's outcomes
-- edit_file: tests/e2e/README.md — keep the recorded scenario description in step with the run's outcomes
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && grep -nE "multi_line|_compose_lines|multi-line" tests/e2e/run_client_terminal_e2e.py — locate the multi-line step and its helper to fix the flagged weakness
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && wc -l tests/e2e/run_client_terminal_e2e.py && grep -nE "^def |^SCENARIOS|^_\w+ =" tests/e2e/run_client_terminal_e2e.py — outline the file structure
+- run: ['wc', '-l', 'tests/e2e/run_client_terminal_e2e.py'] — size of the file to plan reads
+- run: ['grep', '-nE', 'multi_line|_compose_lines|multi-line|^def |^_[A-Z_]+ =', 'tests/e2e/run_client_terminal_e2e.py'] — locate the multi-line step and its helper
+- read_file: tests/e2e/run_client_terminal_e2e.py — read the multi-line step and its helper
+- read_file: tests/e2e/run_client_terminal_e2e.py — read composed_text and input-window helpers
+- run: ['git', 'status', '--porcelain'] — see which files the task changed
+- run: ['git', 'diff', '--', 'tests/e2e/run_client_terminal_e2e.py'] — see exactly what the task changed in the terminal run
+- run: ['git', 'log', '--oneline', '-5'] — find the previous attempt commit
+- run: ['git', 'show', '--stat', '--format=%h %s', 'HEAD'] — see files of last commit
+- run: ['git', 'show', '--stat', '--format=%h %s', 'e1a2ccc'] — see files of the previous implementation commit
+- run: ['git', 'show', 'e1a2ccc', '--', 'tests/e2e/run_client_terminal_e2e.py'] — inspect the diff the reviewer flagged
+- run: ['grep', '-nE', '^MULTI_LINE|^MULTI_COMPOSED|^MULTI_EDITED|^EDIT_MESSAGE|^PROMPT|^INPUT_SIDE|^GREETING', 'tests/e2e/run_client_terminal_e2e.py'] — read the message constants and prompt marker
+- run: ['grep', '-nE', 'def _frame_rows|def _send|def _input|def _settled|def _read\\(|def _wait\\(|def _ready|def _add|def _shown|def newline|def kill_line', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py'] — locate helper definitions used by the step
+- run: ['grep', '-n', 'MULTI_LINE', 'tests/e2e/run_client_terminal_e2e.py'] — find MULTI_LINE definition line numbers
+- read_file: tests/e2e/run_client_terminal_e2e.py — read _input, _wait, _send, _ready helpers
+- read_file: tests/e2e/run_client_terminal_e2e.py — read imports of the message constants
+- run: ['grep', '-nE', '^MULTI_LINE|^MULTI_COMPOSED|^MULTI_EDITED|^PROMPT|^LONG_LINE|^LONG_MESSAGE', 'tests/e2e/terminal_driver.py'] — find message constant values
+- read_file: tests/e2e/terminal_driver.py — read the constants in full
+- run: ['grep', '-rnE', 'INPUT_SIDE|forgel> |wrap|prompt_row|input window', 'src/forgel/client_cli.py', 'src/forgel/console.py'] — understand the input window rendering
+- run: ['grep', '-rn', 'PROMPT', 'src/forgel/console.py'] — find prompt rendering code
+- run: ['grep', '-nE', 'def |class ', 'src/forgel/console.py'] — outline console module
+- run: ['grep', '-nE', 'def |class |prompt|TextArea|wrap', 'src/forgel/client_cli.py'] — find CLI input rendering
+- run: ['grep', '-rln', '\\u2502', 'src/forgel'] — find module drawing the bordered input window
+- run: ['grep', '-rlnE', '2502|│|─', 'src/forgel'] — find the box drawing characters
+- run: ['grep', '-rn', 'INPUT_SIDE', 'tests/e2e/', 'src/'] — where INPUT_SIDE is used
+- run: ['grep', '-rnE', 'bordered|border|InputArea|textarea|prompt_toolkit', 'src/forgel', '--include=*.py', '-l'] — find interactive terminal UI module
+- run: ['ls', 'src/forgel'] — list modules to find the client
+- run: ['grep', '-rnE', '\\\\u2502|\\u2502|2502|border', 'src/forgel/client.py'] — find border drawing in client.py
+- run: ['wc', '-l', 'src/forgel/client.py'] — size of client module
+- run: ['grep', '-rn', 'INPUT_SIDE', 'src', 'tests', '--include=*.py'] — search python sources for the border constant
+- run: ['grep', '-rn', 'prompt_toolkit', 'src', '--include=*.py'] — find the TUI library usage
+- run: ['grep', '-rn', 'forgel> ', 'src/forgel', '--include=*.py'] — find prompt writing
+- run: ['grep', '-rnE', 'BOX DRAWINGS|box_drawing|draw_box|wall|frame|bordered', 'src/forgel', '--include=*.py'] — find box drawing code
+- read_file: tests/e2e/run_client_terminal_e2e.py — see how the client under test is installed
+- read_file: tests/e2e/run_client_terminal_e2e.py — read input_frame and region_rows
+- read_file: tests/e2e/run_client_terminal_e2e.py — read _frame_rows
+- read_file: tests/e2e/run_client_terminal_e2e.py — read run_gate and main to drive one scenario from a probe
+- read_file: tests/e2e/run_client_terminal_e2e.py — read header and path setup
+- read_file: tests/e2e/run_client_terminal_e2e.py — read Steps start and session setup helpers
+- read_file: tests/e2e/run_client_terminal_e2e.py — read Steps.start to know what a session start needs
+- run: ['grep', '-nE', 'def start|def _session|def _select|def close|def multi_line|def edit_multi_line', 'tests/e2e/run_client_terminal_e2e.py'] — locate session and start helpers
+- read_file: tests/e2e/run_client_terminal_e2e.py — read _select and _session
+- read_file: tests/e2e/run_client_terminal_e2e.py — read start
+- write_file: tests/e2e/probe_rows.py — probe what the real input window holds after composing the multi-line message
+- run: ['env', 'PYTHONPATH=src:.', '.venv/bin/python', 'tests/e2e/probe_rows.py'] — observe the real input window rows
+- run: ['grep', '-nE', 'timeout|90|wait|150|240|late|slow', 'docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.review.md'] — see whether the reviewer commented on the extended answer wait
+- run: ['git', 'show', 'e1a2ccc', '--', 'tests/e2e/README.md', 'CHANGELOG.md'] — see the documentation the previous attempt added
+- run: ['grep', '-nE', 'trace|elapsed|seconds|86', 'docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl'] — recover the previous attempt's timing evidence
+- run: ['grep', '-n', 'composed_text', 'tests/e2e/run_client_terminal_e2e.py'] — see all uses of composed_text
+- edit_file: tests/e2e/run_client_terminal_e2e.py — add a strict, spacing-preserving read-back helper
+- edit_file: tests/e2e/run_client_terminal_e2e.py — make composition single-pass and its judgement exact
+- read_file: tests/e2e/run_client_terminal_e2e.py — verify the step after the edit
+- edit_file: tests/e2e/run_client_terminal_e2e.py — the second outcome must name the composed lines it judged
+- edit_file: tests/e2e/run_client_terminal_e2e.py — trim the padding up to the border
+- run: ['env', '.venv/bin/python', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py'] — check the edited file compiles
+- run: ['awk', 'length > 79 {print FILENAME":"FNR": "length" "$0}', 'tests/e2e/run_client_terminal_e2e.py'] — check line length conventions
+- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,edit_multi_line', 'PYTHONPATH=src', '.venv/bin/python', 'tests/e2e/run_client_terminal_e2e.py'] — check the strict single-pass composition against the real client
+- run: ['grep', '-oE', '.{120}86 s.{200}', 'docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl'] — recover the previous timing evidence
+- run: ['grep', '-oE', '.{80}(took|elapsed|seconds|86\\.)[^"]{0,160}', 'docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.transcript.jsonl'] — recover the previous timing evidence
+- run: ['grep', '-nE', 'class Bridge|interval|poll|sleep|response', 'tests/e2e/terminal_driver.py'] — understand the scripted model service timing
+- read_file: tests/e2e/terminal_driver.py — read the bridge implementation
+- run: ['grep', '-nE', 'sleep|poll|request|response|TIMEOUT|timeout|deadline', 'src/forgel/model.py'] — see how the engine polls the file bridge
+- read_file: src/forgel/model.py — read the bridge client call and budget
+- read_file: environment.yaml — see the declared environment e2e commands
+- run: ['grep', '-rn', 'run_client_terminal_e2e', 'tests', '--include=*.py'] — see unit tests that cover the terminal runner
+- run: ['grep', '-nE', 'composed_text|window_lines|multi_line|_compose', 'tests/test_client_terminal_behaviours.py', 'tests/test_client_terminal_identity.py', 'tests/test_client_terminal_resume.py', 'tests/test_client_terminal_work_state.py', 'tests/test_e2e.py'] — see unit tests covering the helpers I changed
+- read_file: tests/test_client_terminal_behaviours.py — read the behaviours unit test module
+- edit_file: tests/test_client_terminal_behaviours.py — import the read-back helper the multi-line step judges with
+- edit_file: tests/test_client_terminal_behaviours.py — cover the exact read-back the multi-line step judges
+- run: ['env', 'PYTHONPATH=src', '.venv/bin/python', '-m', 'unittest', 'tests.test_client_terminal_behaviours', 'tests.test_client_terminal_identity', 'tests.test_client_terminal_resume', 'tests.test_client_terminal_work_state', 'tests.test_e2e'] — run the terminal-gate unit tests
+- recall — recall the previous attempt's traced gate timings
+- edit_file: tests/e2e/run_client_terminal_e2e.py — state the extended wait without implying lost keystrokes are tolerated
+- delete_file: tests/e2e/probe_rows.py — remove the temporary probe
+- run: ['env', 'PYTHONPATH=src', '.venv/bin/python', 'tests/e2e/run_client_terminal_e2e.py'] — run the full declared terminal e2e with the strict composition
 - run: ['env', 'PYTHONPATH=src', '.venv/bin/python', '-m', 'unittest', 'discover', '-s', 'tests'] — run the repository test gate
-- run: ['env', 'FORGEL_E2E_SCENARIOS=live_progress,long_line,typing', 'PYTHONPATH=src', '.venv/bin/python', 'tests/e2e/run_client_terminal_e2e.py'] — check the other affected behaviours in a targeted run
-- run: ['env', 'FORGEL_E2E_SCENARIOS=select_and_copy,scrolling', 'PYTHONPATH=src', '.venv/bin/python', 'tests/e2e/run_client_terminal_e2e.py'] — confirm the guarded selection and scrolling behaviours still pass
-- read_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['sed', '-n', '1,40p', 'CHANGELOG.md'] — check the changelog entry written by the earlier attempt
-- run: ['grep', '-nE', 'multi-line|several lines|real-terminal|wrapped', 'CHANGELOG.md'] — see how the changelog describes the terminal run changes
-- read_file: CHANGELOG.md
-- run: ['sed', '-n', '155,200p', 'CHANGELOG.md'] — read the full terminal-verification bullet list
-- edit_file: CHANGELOG.md — record the added multi-line verification outcome in the release notes
-- edit_file: tests/e2e/run_client_terminal_e2e.py — state the reason without overclaiming
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_state,work_movement,other_project,no_project,edit_line,edit_multi_line,multi_line', 'PYTHONPATH=src', '.venv/bin/python', 'tests/e2e/run_client_terminal_e2e.py'] — confirm the declared scenario set stays green on a third run
-- read_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['git', 'diff', '--', 'tests/e2e/run_client_terminal_e2e.py', 'tests/test_client_terminal_behaviours.py'] — review the change set of this attempt
+- edit_file: tests/e2e/run_client_terminal_e2e.py — state the single-pass composition plainly
+- run: ['env', 'PYTHONPATH=src', '.venv/bin/python', '-m', 'unittest', 'tests.test_client_terminal_behaviours'] — re-check the unit tests after the wording edit
+- run: ['env', '.venv/bin/python', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py', 'tests/test_client_terminal_behaviours.py'] — check both files compile
+- run: ['grep', '-nE', '^[a-zA-Z_-]+:|ruff|black|flake8|mypy', 'Makefile'] — check for lint targets the change should satisfy
+- read_file: Makefile — see the lint command
+- run: ['env', '.venv/bin/python', '-m', 'compileall', '-q', 'tests/e2e/run_client_terminal_e2e.py', 'tests/test_client_terminal_behaviours.py'] — run the lint compile check on the changed files
