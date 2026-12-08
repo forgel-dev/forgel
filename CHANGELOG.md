@@ -203,6 +203,10 @@ the release.
   it is wrapped over several rows, and judges from what the input window draws
   that Up moves the caret to the beginning of the message, Down to its end, and
   that a row between them is reached and edited.
+- The run writes a message over several lines, reads the rows back from the
+  input window before sending it, and reports the composed message as its own
+  outcome; the engine is then judged to have received the whole text with its
+  line breaks, and an answer that never reaches the screen turns the step red.
 - The client's status answer names the release the engine is working on for the
   project — its title and the stage its own record holds — and names none while
   no release runs. On that answer the run judges that a running release is shown

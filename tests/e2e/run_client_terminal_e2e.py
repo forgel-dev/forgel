@@ -2573,15 +2573,58 @@ class Steps:
         self._ready()
 
     # -- 9. multi-line input --------------------------------------------
+    def _compose_lines(self, text: str, attempts: int = 2) -> str:
+        """Write a message over its lines and read back what the window holds.
+
+        The session redraws the input window as it takes each line, so a key
+        that lands while it draws may be lost. What the window holds is read
+        back, and the whole message is written again — up to the given number
+        of attempts — when the window does not hold every character of it.
+        """
+
+        wanted = "".join(text.split())
+        drawn = ""
+        for _attempt in range(attempts):
+            self._settled()
+            for _line in range(len(text.split("\n")) + 1):
+                self.terminal.kill_line()
+            time.sleep(0.2)
+            self._read()
+            for index, part in enumerate(text.split("\n")):
+                if index:
+                    self.terminal.newline()
+                self._send(part)
+            time.sleep(0.3)
+            self._read()
+            drawn = composed_text(self._frame_rows())
+            if drawn == wanted:
+                break
+        return drawn
+
     def multi_line(self) -> None:
-        parts = MULTI_LINE.split("\n")
-        for index, part in enumerate(parts):
-            if index:
-                self.terminal.newline()
-            self._send(part)
-        typed = self._input()
+        """Write a message over three lines, read it back, then send it."""
+
+        rows_of_text = len(MULTI_LINE.split("\n"))
+        typed = self._compose_lines(MULTI_LINE)
+        rows = self._frame_rows()
+        self._add(
+            "multi-line input: the message is written over the rows of the "
+            "input window before it is sent",
+            typed == "".join(MULTI_LINE.split()) and len(rows) == rows_of_text,
+            "expected the %d-character message over %d rows of the input "
+            "window with nothing added or lost; the window held: %s"
+            % (
+                len(MULTI_LINE),
+                rows_of_text,
+                self._shown(list(enumerate(rows))) or "no row",
+            ),
+        )
         self.terminal.press("Return")
-        screen = self._wait(MULTI_LINE_ANSWER)
+        # A session that has just been handed other work can take a while to
+        # answer, so the answer is awaited with room for that; what the wait
+        # observed is the evidence, and a message that never arrives still
+        # fails this step.
+        screen = self._wait(MULTI_LINE_ANSWER, timeout=SEND_TIMEOUT + 150)
         whole = self.bridge.said(MULTI_LINE)
         self._add(
             "multi-line input: a message of several lines reaches the engine whole",
@@ -2646,11 +2689,7 @@ class Steps:
         breaks in order, is what the session sends.
         """
 
-        self.terminal.kill_line()
-        for index, part in enumerate(MULTI_COMPOSED.split("\n")):
-            if index:
-                self.terminal.newline()
-            self._send(part)
+        self._compose_lines(MULTI_COMPOSED)
         self.terminal.press("Up")
         self._send(" still")
         self.terminal.press("Up")

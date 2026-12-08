@@ -159,7 +159,8 @@ and code drawn as their constructs, a selected row still selected after the
 release and after the pointer moves, the clipboard holding exactly the selected
 text, a change drawn as a diff while the file is still untouched, the session
 asking for the decision and writing nothing while it waits, the decision applying
-exactly the shown diff, a multi-line message reaching the engine whole, text
+exactly the shown diff, a message written over several rows of the input window
+and reaching the engine whole, text
 corrected in place inside one line and inside a message of several lines with
 the edited text arriving exactly as edited, an answer longer than the window,
 scrolling through earlier output without a reprint, an idle session that writes
