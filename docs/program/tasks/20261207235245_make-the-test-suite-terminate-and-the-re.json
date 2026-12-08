@@ -107,7 +107,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -136,13 +136,25 @@
     {
       "status": "done",
       "at": "2026-12-08T05:15:02+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-08T05:15:02+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-08T05:20:13+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-08T05:21:38+00:00"
     }
   ],
   "created_at": "2026-12-07T23:52:45+00:00",
-  "started_at": "2026-12-08T05:00:57+00:00",
-  "finished_at": "2026-12-08T05:15:02+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Completed work packages 1-3 of the task on top of the previous attempt, addressing the reviewer feedback.\n\nController decision (src/forgel/controller.py): every decision now ends. A failed or refused model call, a reply that carries no JSON decision (plain text or tool-call markup), and a JSON reply that names no usable operation each end the decision immediately with ControllerError(\"no answer could be obtained from the model service: ...\") and the same request is never sent again. The clarification re-ask loop on the unreadable-answer path is removed, so no decision can spin on the model service; readable answers still produce the same Decision, and the readable-protocol steps (context page, read-only tools) and the successful path are unchanged. The earlier ModelError ending and the daemon's ControllerError handler, which records the failure through _controller_stopped (summary and failure.message plus a controller_stopped ledger event), are kept, so the affected work stops instead of restarting the decision; the release train's own backoff above the decision stays as it is.\n\nTests: the controller failure-path tests that encoded the endless re-ask now assert the decision ended with the reported failure and that only one request was made (unknown operation, empty decision, repeated invalid decisions, non-JSON text, XML/tool markup, and the former \"contract correction\" case). A new daemon-level case scripts an unreadable reply followed by a valid one and asserts the task stops failed with \"no answer could be obtained\" in summary and failure.message and that exactly one request was made; the existing daemon case for a refused call stays. The release-train malformed-answer case now asserts the decision ended and the release records the controller failure instead of re-asking.\n\nReal-terminal gate (carried over and confirmed): environment/Dockerfile installs the X11 client library beside Xvfb, xterm and fonts; tests/test_environment.py asserts all three capabilities; tests/e2e/terminal_driver.py fails the run by name when the library or a program is missing and drives an installed client through a real xterm on the run's own Xvfb display; tests/e2e/README.md and docs/engine-behaviour.md state the behaviour.\n\nEvidence: python3 -m unittest discover -s tests ran 1208 tests to completion, OK (about 296 s); no test waits on the model service.",
+    "summary": "Completed work packages 1-3 of the task on top of the previous attempt, addressing the reviewer feedback.\n\nController decision (src/forgel/controller.py): every decision now ends. A failed or refused model call, a reply that carries no JSON decision (plain text or tool-call markup), and a JSON reply that names no usable operation each end the decision immediately with ControllerError(\"no answer could be obtained from the model service: ...\") and the same request is never sent again. The clarification re-ask loop on the unreadable-answer path is removed, so no decision can spin on the model service; readable answers still produce the same Decision, and the readable-protocol steps (context page, read-only tools) and the successful path are unchanged. The earlier ModelError ending and the daemon's ControllerError handler, which records the failure through _controller_stopped (summary and failure.message plus a controller_stopped ledger event), are kept, so the affected work stops instead of restarting the decision; the release train's own backoff above the decision stays as it is.\n\nTests: the controller failure-path tests that encoded the endless re-ask now assert the decision ended with the reported failure and that only one request was made (unknown operation, empty decision, repeated invalid decisions, non-JSON text, XML/tool markup, and the former \"contract correction\" case). A new daemon-level case scripts an unreadable reply followed by a valid one and asserts the task stops failed with \"no answer could be obtained\" in summary and failure.message and that exactly one request was made; the existing daemon case for a refused call stays. The release-train malformed-answer case now asserts the decision ended and the release records the controller failure instead of re-asking.\n\nReal-terminal gate (carried over and confirmed): environment/Dockerfile installs the X11 client library beside Xvfb, xterm and fonts; tests/test_environment.py asserts all three capabilities; tests/e2e/terminal_driver.py fails the run by name when the library or a program is missing and drives an installed client through a real xterm on the run's own Xvfb display; tests/e2e/README.md and docs/engine-behaviour.md state the behaviour.\n\nEvidence: python3 -m unittest discover -s tests ran 1208 tests to completion, OK (about 296 s); no test waits on the model service.; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: $ env FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py # cwd: /Users/okalistratov/Documents/sites/metaharness === CLIENT TERMINAL E2E === PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-lwxita_j/client/bin/forgel-code, which reports forgel-code 0.7.0-alpha.1 minimum supported engine version: 0.1.0] PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.7.0-alpha.1' and the engine running in this stack reports '0.5.0-alpha.2'] PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{\"command\": \"use\", \"project\": \"terminal-e2e-bedc1d28\", \"ok\": true, \"result\": {\"ok\": true, \"kind\": \"use\", \"text\": \"Selected terminal e2e (terminal-e2e-bedc1d28) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"terminal-e2e-bedc1d28\", \"name\": \"terminal e2e\"}}}'; the engine's session holds 'terminal-e2e-bedc1d28', expected 'terminal-e2e-bedc1d28'] FAIL driver crashed: GateErr",
     "files_changed": [
       "docs/engine-behaviour.md",
       "environment/Dockerfile",
@@ -607,21 +619,66 @@
     "spec_feedback": [
       "the planner rejected the deviation; follow the accepted specification: The specification explicitly and deliberately defines the required behaviour for the unanswerable case: FR-1 and the Overview state that a decision that cannot get a readable answer ends and is not asked again, and the Assumption makes clear this covers both a refusal raised while asking and an answer carrying no readable decision. AC-6 and Work Package 2 expressly require the daemon and controller tests to assert that the decision ended with the reported failure rather than a repeated request, which contemplates changing the very clarification/no-cap assertions the coder cites. The 'successful path unchanged' and 'do not weaken previously delivered checks' constraints protect the readable-answer path and existing genuine coverage, not a check that encodes the failure-loop the task exists to fix; replacing an infinite-retry assertion with a terminating-failure assertion is the required implementation, not weakening coverage to make the suite pass. The coder's proposal to narrow 'no readable answer' to 'no answer at all' would leave the unreadable-answer loop in place, contradicting FR-1, AC-1 and AC-6, and rests on the existing tests/behaviour already existing, which is not a valid basis for deviation. The coder must comply: implement the unreadable-answer ending and update the affected failure-path tests per AC-6, while leaving the readable-answer operation and its coverage intact."
     ],
-    "rework_count": 1,
+    "rework_count": 2,
     "feedback": [
-      "Delete the added assumption that redefines 'cannot get a readable answer' as only a failed or refused model call; the spec already fixes this scope and an assumption may not narrow it.",
-      "Make the unreadable-answer path of a controller decision end as well: when the model service returns a reply that carries no readable decision, the decision ends with the reported failure naming that no answer could be obtained, and that same request is not sent to the model service again for that decision — removing the unbounded clarification/no-cap retry that the current code keeps on that path.",
-      "Route that unreadable-answer ending through the same recorded failure the daemon already stores, so the affected work stops with 'no answer could be obtained' in its result and is not restarted on the daemon's own initiative; cover it with a daemon-level case as well as the controller-level one.",
-      "Update the failure-path tests that today assert the endless re-ask (the clarification/no-cap assertions) so they assert the decision ended with the reported failure instead of a repeated request, per AC-6; this replaces a check that encodes the failure loop and is not a weakening of coverage.",
-      "Keep the readable-answer behaviour and its existing coverage intact: a parsable decision still yields the same operation, and the existing successful-path tests keep passing unchanged.",
-      "Confirm the repository suite itself still terminates end to end after the change — no controller or daemon test may wait without end on the scripted model service — and that the real-terminal gate changes (gate image carrying the X11 client library, display server and terminal, and a missing capability failing the run by name) stay as delivered."
+      "The declared end-to-end command currently ends with 'FAIL driver crashed: GateError: the X11 client library is not installed, so no real terminal can be driven: No module named 'Xlib'' on the runtime QA executes (only 'installed copy', 'identity source' and 'project pick' passed). No terminal was opened, so typing, select_and_copy and scrolling were never exercised — AC-8 and FR-8 are unmet.",
+      "Make the environment the gate actually runs in supply the graphics client library its driver imports, not only the image recipe: the declared e2e entry itself must end up with an importable X11 client library, a display server and a terminal emulator for that run, so the driver reaches the point of opening its own display and driving a real terminal.",
+      "A repository test that only finds the string 'xlib' in the image recipe does not establish the capability; the proof is the declared e2e command reporting its named outcomes. Do not rely on it as the evidence.",
+      "Verify by running the exact declared command (env FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py) and show it judging those named outcomes on a real terminal session, with the other named steps and their expected observable behaviour kept as they are.",
+      "Keep the already-delivered controller and daemon changes and their tests intact: a decision with no readable answer ends with the reported failure, the daemon records the stop, and the readable-answer path is unchanged."
     ],
     "last_failure": {
-      "kind": "spec",
-      "message": "the planner rejected the deviation; follow the accepted specification: The specification explicitly and deliberately defines the required behaviour for the unanswerable case: FR-1 and the Overview state that a decision that cannot get a readable answer ends and is not asked again, and the Assumption makes clear this covers both a refusal raised while asking and an answer carrying no readable decision. AC-6 and Work Package 2 expressly require the daemon and controller tests to assert that the decision ended with the reported failure rather than a repeated request, which contemplates changing the very clarification/no-cap assertions the coder cites. The 'successful path unchanged' and 'do not weaken previously delivered checks' constraints protect the readable-answer path and existing genuine coverage, not a check that encodes the failure-loop the task exists to fix; replacing an infinite-retry assertion with a terminating-failure assertion is the required implementation, not weakening coverage to make the suite pass. The coder's proposal to narrow 'no readable answer' to 'no answer at all' would leave the unreadable-answer loop in place, contradicting FR-1, AC-1 and AC-6, and rests on the existing tests/behaviour already existing, which is not a valid basis for deviation. The coder must comply: implement the unreadable-answer ending and update the affected failure-path tests per AC-6, while leaving the readable-answer operation and its coverage intact.",
-      "retryable": false
+      "kind": "check",
+      "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: $ env FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py # cwd: /Users/okalistratov/Documents/sites/metaharness === CLIENT TERMINAL E2E === PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-lwxita_j/client/bin/forgel-code, which reports forgel-code 0.7.0-alpha.1 minimum supported engine version: 0.1.0] PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.7.0-alpha.1' and the engine running in this stack reports '0.5.0-alpha.2'] PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{\"command\": \"use\", \"project\": \"terminal-e2e-bedc1d28\", \"ok\": true, \"result\": {\"ok\": true, \"kind\": \"use\", \"text\": \"Selected terminal e2e (terminal-e2e-bedc1d28) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"terminal-e2e-bedc1d28\", \"name\": \"terminal e2e\"}}}'; the engine's session holds 'terminal-e2e-bedc1d28', expected 'terminal-e2e-bedc1d28'] FAIL driver crashed: GateErr",
+      "retryable": null
     },
     "spec_issues": [],
-    "failure": {}
+    "qa": {
+      "status": "fail",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261207235245_make-the-test-suite-terminate-and-the-re.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 1,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment test",
+          "command": "python3 -m unittest discover -s tests",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "environment",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 1,
+          "verdict": "fail",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "$ env FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py\n# cwd: /Users/okalistratov/Documents/sites/metaharness\n=== CLIENT TERMINAL E2E ===\nPASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-lwxita_j/client/bin/forgel-code, which reports forgel-code 0.7.0-alpha.1 minimum supported engine version: 0.1.0]\nPASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.7.0-alpha.1' and the engine running in this stack reports '0.5.0-alpha.2']\nPASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{\"command\": \"use\", \"project\": \"terminal-e2e-bedc1d28\", \"ok\": true, \"result\": {\"ok\": true, \"kind\": \"use\", \"text\": \"Selected terminal e2e (terminal-e2e-bedc1d28) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"terminal-e2e-bedc1d28\", \"name\": \"terminal e2e\"}}}'; the engine's session holds 'terminal-e2e-bedc1d28', expected 'terminal-e2e-bedc1d28']\nFAIL driver crashed: GateError: the X11 client library is not installed, so no real terminal can be driven: No module named 'Xlib'",
+          "failure": "check"
+        }
+      ],
+      "review_required": false,
+      "failure_kind": "check"
+    }
   }
 }
