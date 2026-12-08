@@ -81,7 +81,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "review",
   "state_history": [
     {
       "status": "pending",
@@ -202,6 +202,10 @@
     {
       "status": "running",
       "at": "2026-12-08T15:51:48+00:00"
+    },
+    {
+      "status": "review",
+      "at": "2026-12-08T16:03:58+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
@@ -2112,6 +2116,11 @@
         "tag": "v0.5.0-alpha.5"
       },
       "status": "pushed"
+    },
+    "acceptance": {
+      "status": "pending",
+      "reason": "the task escalated files that need a separate task: docs/engine-behaviour.md, tests/test_daemon.py, tests/test_tasks.py",
+      "at": "2026-12-08T16:03:58+00:00"
     }
   }
 }
