@@ -8,6 +8,7 @@
   "created_at": "2026-12-07T11:11:52+00:00",
   "status": "planned",
   "tasks": [
+    "20261207235245_make-the-test-suite-terminate-and-the-re",
     "20261207111152_report-the-active-project-and-the-projec",
     "20261207111152_resolve-the-client-s-active-project-auto",
     "20261207111152_stream-the-live-progress-of-the-running-",
@@ -52,5 +53,11 @@
   },
   "control_push": {},
   "finalized_at": "",
-  "detail": ""
+  "detail": "",
+  "state_history": [
+    {
+      "status": "planned",
+      "at": "2026-12-07T23:52:50+00:00"
+    }
+  ]
 }

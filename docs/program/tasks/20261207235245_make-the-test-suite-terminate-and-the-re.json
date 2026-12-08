@@ -107,7 +107,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -120,11 +120,19 @@
     {
       "status": "done",
       "at": "2026-12-08T04:59:57+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-08T05:00:37+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-08T05:00:52+00:00"
     }
   ],
   "created_at": "2026-12-07T23:52:45+00:00",
-  "started_at": "2026-12-08T04:00:03+00:00",
-  "finished_at": "2026-12-08T04:59:57+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Made a controller decision that cannot get an answer end with a recorded failure, and gave the real-terminal verification the library it needs.\n\nController/daemon (work packages 1-2):\n- `controller.decide` no longer catches `ModelError` and resends the same request forever. When the model service returns no answer it logs `no answer`, raises `ControllerError(\"no answer could be obtained from the model service: ...\")` and does not ask again; a readable answer still produces the same `Decision` as before, and the malformed-answer clarification retries are untouched.\n- The daemon's failure handler now catches that error explicitly and records it through `_controller_stopped`, so the task's result says `the controlling agent stopped: no answer could be obtained from the model service: ...; try again later` in both `summary` and `failure.message`, plus a `controller_stopped` ledger event, and the loop stops instead of repeating the decision. Other exceptions keep the previous wording.\n- New tests: `tests/test_controller.py::test_an_unanswered_decision_ends_without_asking_again` (one request, failure naming no answer) and `tests/test_daemon.py::test_the_controller_stops_when_no_answer_can_be_obtained` (task failed with the failure recorded, one request). Existing successful-path coverage (`test_a_decision_is_parsed`, `test_the_controller_reworks_a_failed_task`) still passes.\n\nReal-terminal verification (work package 3):\n- `environment/Dockerfile` now installs the X11 client library (`python-xlib>=0.33`) beside the display server, terminal emulator and fonts it already installed, so the gate's own environment can open a display and drive a terminal.\n- `tests/e2e/terminal_driver.py` names a missing `Xvfb` or `xterm` as a `GateError` instead of failing with a raw `FileNotFoundError`; the X11 library was already named. Missing capabilities remain a red run.\n- `tests/test_environment.py::test_the_terminal_gate_environment_carries_its_terminal` asserts the gate image declares the display server, the terminal emulator and the client library.\n- `docs/engine-behaviour.md` states the new decision ending and its acceptance line; `tests/e2e/README.md` states that the image provides all three capabilities.\n\nEvidence:\n- Repository gate `python3 -m unittest discover -s tests`: 1207 tests, OK, completes in ~296 s (it previously spun forever inside `tests/test_free_text_spec.py`).\n- Declared terminal gate, run locally against the real installed client with a real X display and xterm: green, reporting the named outcomes including `typing` (first character 0.128 s, bound 0.30 s), selection with release and copy, diff, multi-line, long answer, `scrolling`, idle, resize, interrupt and continued conversation. With the library absent the same run failed naming the missing X11 library before driving anything, which is the honest failure the requirement asks for.",
     "files_changed": [
@@ -405,13 +413,6 @@
       "state": ""
     },
     "test_removals": [],
-    "spec_issues": [
-      {
-        "requirement": "Assumption: 'An answer that cannot be obtained covers both a refusal raised while asking and an answer that carries no readable decision.' (with FR-1 and the Overview's 'never by asking the model service again for that decision')",
-        "problem": "The second half contradicts delivered, explicitly protected behaviour: existing controller tests require a malformed or empty answer to be asked again with the contract and assert that invalid decisions do not hit a retry cap, and the constraints forbid removing or weakening previously delivered checks. A reply that arrives but carries no readable decision therefore cannot also end the decision without breaking that coverage.",
-        "proposal": "Read 'no readable answer' as the model service returning no answer at all: that case now ends with the reported failure and is never asked again. Keep the clarification retry for replies that arrive but are unreadable; if that path must also end, restate the requirement together with the superseded controller clarification tests and their replacement."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "75734cd2b017d7140876a8519abdadf91005f43d",
@@ -421,7 +422,23 @@
         "9de75ac2536c7972ce7512aa5c12cc278dc24eb8"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261207235245_make-the-test-suite-terminate-and-the-re.md"
+    "report": "docs/program/agent/20261207235245_make-the-test-suite-terminate-and-the-re.md",
+    "spec_feedback": [
+      "the planner rejected the deviation; follow the accepted specification: The specification explicitly and deliberately defines the required behaviour for the unanswerable case: FR-1 and the Overview state that a decision that cannot get a readable answer ends and is not asked again, and the Assumption makes clear this covers both a refusal raised while asking and an answer carrying no readable decision. AC-6 and Work Package 2 expressly require the daemon and controller tests to assert that the decision ended with the reported failure rather than a repeated request, which contemplates changing the very clarification/no-cap assertions the coder cites. The 'successful path unchanged' and 'do not weaken previously delivered checks' constraints protect the readable-answer path and existing genuine coverage, not a check that encodes the failure-loop the task exists to fix; replacing an infinite-retry assertion with a terminating-failure assertion is the required implementation, not weakening coverage to make the suite pass. The coder's proposal to narrow 'no readable answer' to 'no answer at all' would leave the unreadable-answer loop in place, contradicting FR-1, AC-1 and AC-6, and rests on the existing tests/behaviour already existing, which is not a valid basis for deviation. The coder must comply: implement the unreadable-answer ending and update the affected failure-path tests per AC-6, while leaving the readable-answer operation and its coverage intact."
+    ],
+    "rework_count": 1,
+    "feedback": [
+      "Delete the added assumption that redefines 'cannot get a readable answer' as only a failed or refused model call; the spec already fixes this scope and an assumption may not narrow it.",
+      "Make the unreadable-answer path of a controller decision end as well: when the model service returns a reply that carries no readable decision, the decision ends with the reported failure naming that no answer could be obtained, and that same request is not sent to the model service again for that decision — removing the unbounded clarification/no-cap retry that the current code keeps on that path.",
+      "Route that unreadable-answer ending through the same recorded failure the daemon already stores, so the affected work stops with 'no answer could be obtained' in its result and is not restarted on the daemon's own initiative; cover it with a daemon-level case as well as the controller-level one.",
+      "Update the failure-path tests that today assert the endless re-ask (the clarification/no-cap assertions) so they assert the decision ended with the reported failure instead of a repeated request, per AC-6; this replaces a check that encodes the failure loop and is not a weakening of coverage.",
+      "Keep the readable-answer behaviour and its existing coverage intact: a parsable decision still yields the same operation, and the existing successful-path tests keep passing unchanged.",
+      "Confirm the repository suite itself still terminates end to end after the change — no controller or daemon test may wait without end on the scripted model service — and that the real-terminal gate changes (gate image carrying the X11 client library, display server and terminal, and a missing capability failing the run by name) stay as delivered."
+    ],
+    "last_failure": {
+      "kind": "spec",
+      "message": "the planner rejected the deviation; follow the accepted specification: The specification explicitly and deliberately defines the required behaviour for the unanswerable case: FR-1 and the Overview state that a decision that cannot get a readable answer ends and is not asked again, and the Assumption makes clear this covers both a refusal raised while asking and an answer carrying no readable decision. AC-6 and Work Package 2 expressly require the daemon and controller tests to assert that the decision ended with the reported failure rather than a repeated request, which contemplates changing the very clarification/no-cap assertions the coder cites. The 'successful path unchanged' and 'do not weaken previously delivered checks' constraints protect the readable-answer path and existing genuine coverage, not a check that encodes the failure-loop the task exists to fix; replacing an infinite-retry assertion with a terminating-failure assertion is the required implementation, not weakening coverage to make the suite pass. The coder's proposal to narrow 'no readable answer' to 'no answer at all' would leave the unreadable-answer loop in place, contradicting FR-1, AC-1 and AC-6, and rests on the existing tests/behaviour already existing, which is not a valid basis for deviation. The coder must comply: implement the unreadable-answer ending and update the affected failure-path tests per AC-6, while leaving the readable-answer operation and its coverage intact.",
+      "retryable": false
+    }
   }
 }
