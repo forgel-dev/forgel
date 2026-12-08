@@ -154,11 +154,23 @@
     {
       "status": "failed",
       "at": "2026-12-08T11:27:44+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-08T12:30:20+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-08T12:30:20+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-08T12:40:15+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "2026-12-08T11:17:39+00:00",
-  "finished_at": "2026-12-08T11:27:50+00:00",
+  "started_at": "2026-12-08T12:30:20+00:00",
+  "finished_at": "2026-12-08T12:40:30+00:00",
   "result": {
     "resume_count": 2,
     "resumed_at": "2026-12-07T21:35:58+00:00",
@@ -640,9 +652,9 @@
     },
     "report": "docs/program/agent/20261207111152_prove-all-four-behaviours-in-a-real-term.md",
     "last_failure": {
-      "kind": "check",
-      "message": "task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] unning [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running",
-      "retryable": null
+      "kind": "external",
+      "message": "no answer could be obtained from the model service: tool-call markup instead of a JSON decision; try again later",
+      "retryable": true
     },
     "finalized": {
       "commit": "5fff0f650d5ec2b61b1db60d0e9f187c5dac312f",
@@ -666,7 +678,7 @@
       "commands": [
         {
           "command": "python3 -m unittest discover -s tests",
-          "exit_code": 1,
+          "exit_code": 0,
           "scope": "environment",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness"
@@ -683,13 +695,13 @@
         {
           "criterion": "environment test",
           "command": "python3 -m unittest discover -s tests",
-          "exit_code": 1,
-          "verdict": "fail",
+          "exit_code": 0,
+          "verdict": "pass",
           "scope": "environment",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "… [truncated]\nunning\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[github] GitHub API is unreachable; the branch is pushed without pull-request checks\n[github] demo-cdb32183: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request",
-          "failure": "check"
+          "output": "",
+          "failure": ""
         },
         {
           "criterion": "environment e2e",
@@ -699,7 +711,7 @@
           "scope": "e2e",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "… [truncated]\nl queued; the area names kite, lark, tern and states the numbers 2, 20260101000104, 20260101000105, 20260101000106, 4: 28: in progress: 20260101000105_kite-task kite | 29: completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark]\nPASS work movement: the area moved in place without a new line per change or a reprinted history block [expected the area in the same place, its 2 row(s) holding the moved work and nothing of the finished history; the rows naming a task sat at [-3, -2] before the work moved and [-3, -2] after it, and the screen names the tasks kite, lark, tern: 28: in progress: 20260101000105_kite-task kite | 29: completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark]\nPASS work state: a session on another project names that project's task in progress, last completed task and next queued task with their counts [expected finch, plover, snipe, with 1 completed and 1 still queued, for 'terminal e2e second'; the area names finch, plover, snipe and states the numbers 1, 20260101000201, 20260101000202, 20260101000203: 14: in progress: 20260101000202_finch-task finch | 15: completed 1, last: 20260101000201_plover-task plover · queued 1, next: 20260101000203_snipe-task sn…]\nPASS work state: the session of the other project names no task or count of the first project [expected no task and none of the counts 3 of 'terminal e2e'; the screen of 'terminal e2e second' names no task of the other project and states the numbers 1, 20260101000201, 20260101000202, 20260101000203: 14: in progress: 20260101000202_finch-task finch | 15: completed 1, last: 20260101000201_plover-task plover · queued 1, next: 20260101000203_snipe-task sn…]\nPASS work state: a session with no project selected states plainly that none is selected [pha.3 | ── state ─────────────────────────────────────────────────── | project: none (neither the startup folder nor the engine names a project) | state: ready for the next message | ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ | │ forgel> │ | └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS work state: a session with no project selected names no task of any project [expected no task on the screen of the session with no project; 0 row(s) name a task of a fixture project: no such row]\nFAIL multi-line input: a message of several lines reaches the engine whole [minal shows: state: ready for the next message in progress: 20260101000105_kite-task kite completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS editing: text is corrected in place inside the line and arrives exactly as edited [ase: unknown state: ready for the next message in progress: 20260101000105_kite-task kite completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS editing: a message written over several lines is edited on more than one line and arrives whole [ase: unknown state: ready for the next message in progress: 20260101000105_kite-task kite completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nFAIL client terminal e2e is red: multi-line input: a message of several lines reaches the engine whole",
+          "output": "… [truncated]\nl queued; the area names kite, lark, tern and states the numbers 2, 20260101000104, 20260101000105, 20260101000106, 4: 28: in progress: 20260101000105_kite-task kite | 29: completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark]\nPASS work movement: the area moved in place without a new line per change or a reprinted history block [expected the area in the same place, its 2 row(s) holding the moved work and nothing of the finished history; the rows naming a task sat at [-3, -2] before the work moved and [-3, -2] after it, and the screen names the tasks kite, lark, tern: 28: in progress: 20260101000105_kite-task kite | 29: completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark]\nPASS work state: a session on another project names that project's task in progress, last completed task and next queued task with their counts [expected finch, plover, snipe, with 1 completed and 1 still queued, for 'terminal e2e second'; the area names finch, plover, snipe and states the numbers 1, 20260101000201, 20260101000202, 20260101000203: 14: in progress: 20260101000202_finch-task finch | 15: completed 1, last: 20260101000201_plover-task plover · queued 1, next: 20260101000203_snipe-task sn…]\nPASS work state: the session of the other project names no task or count of the first project [expected no task and none of the counts 3 of 'terminal e2e'; the screen of 'terminal e2e second' names no task of the other project and states the numbers 1, 20260101000201, 20260101000202, 20260101000203: 14: in progress: 20260101000202_finch-task finch | 15: completed 1, last: 20260101000201_plover-task plover · queued 1, next: 20260101000203_snipe-task sn…]\nPASS work state: a session with no project selected states plainly that none is selected [pha.4 | ── state ─────────────────────────────────────────────────── | project: none (neither the startup folder nor the engine names a project) | state: ready for the next message | ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ | │ forgel> │ | └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS work state: a session with no project selected names no task of any project [expected no task on the screen of the session with no project; 0 row(s) name a task of a fixture project: no such row]\nFAIL multi-line input: a message of several lines reaches the engine whole [rminal shows: state: ready for the next message in progress: 20260101000105_kite-task kite completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────]\nPASS editing: text is corrected in place inside the line and arrives exactly as edited [ase: unknown state: ready for the next message in progress: 20260101000105_kite-task kite completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS editing: a message written over several lines is edited on more than one line and arrives whole [ase: unknown state: ready for the next message in progress: 20260101000105_kite-task kite completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nFAIL client terminal e2e is red: multi-line input: a message of several lines reaches the engine whole",
           "failure": "check"
         }
       ],
@@ -708,7 +720,7 @@
     },
     "attempts": 0,
     "rework_count": 0,
-    "manual_retries": 2,
+    "manual_retries": 3,
     "failure": {
       "kind": "external",
       "message": "no answer could be obtained from the model service: tool-call markup instead of a JSON decision; try again later",

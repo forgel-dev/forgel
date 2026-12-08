@@ -25,7 +25,7 @@ Make the Forgel Code terminal client choose its active project automatically fro
 - `20261207111152_show-the-running-work-and-its-progress-l` — Show the running work and its progress live in the client (code, failed)
 - `20261207111152_stream-the-live-progress-of-the-running-` — Stream the live progress of the running task and release from the engine (main, done)
 - `20261207235245_make-the-test-suite-terminate-and-the-re` — Make the test suite terminate and the real-terminal run able to drive a terminal (main, done)
-- `20261208111733_end-a-decision-when-the-model-client-can` — End a decision when the model client cannot answer (main, pending)
+- `20261208111733_end-a-decision-when-the-model-client-can` — End a decision when the model client cannot answer (main, review)
 
 ## Audit
 
