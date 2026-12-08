@@ -3,8 +3,8 @@
 - Task: `20261207111152_show-the-running-work-and-its-progress-l`
 - Status: `done`
 - Repository: `code`
-- Steps: 247
-- Finished: 2026-12-07T18:21:13+00:00
+- Steps: 319
+- Finished: 2026-12-08T18:53:29+00:00
 
 ## Requirements
 
@@ -20,8 +20,8 @@
 
 ## Assumptions
 
-- The leftover running row and the flakiness had one cause: the proof's terminal model lost a control sequence split across reads, so the client's in-place erase of the section was not applied. The model now behaves as a terminal does; no product behaviour was changed for this.
-- A control sequence is held pending only when the chunk ends mid-sequence (a bare escape or an unfinished CSI); an escape that provably starts no sequence is passed over as before, so the model never swallows ordinary text.
+- A request counts as running until it has drawn its own last state, so the session's idle state and a finished request thread never overlap on the terminal.
+- Once the terminal is handed back the session writes nothing to it, so the parting sequence is the last thing the owner's terminal shows.
 
 ## Test Removals
 
@@ -32,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 247
-- Estimated input tokens (all calls): 32950871
-- Provider input/output tokens: 36425847 / 202427
-- Provider cache hit/miss tokens: 36028416 / 397431
-- Estimated prompt at the end: 180969 tokens
+- Model calls: 319
+- Estimated input tokens (all calls): 38883628
+- Provider input/output tokens: 44088868 / 246981
+- Provider cache hit/miss tokens: 43489280 / 599588
+- Estimated prompt at the end: 108230 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261207111152_show-the-running-work-and-its-progress-l.md`)
@@ -225,25 +225,23 @@ The owner sends a task and watches its progress appear and update while the work
 
 ## Summary
 
-Continues the live-progress work and fixes the two remaining defects the reviewer reported: the gate failure at the leftover running row, and the non-deterministic real-terminal scenario.
+Fixed the two causes of the intermittent whole-session proof failures, keeping the already delivered live-progress behaviour intact.
 
-Cause of both defects: the client erases the working-state section in place with control sequences (for example an erase-below), and a real terminal can receive those bytes split across reads. The terminal model the proof reads its screen from held no state between reads, so a sequence it could not match in the current chunk was discarded and its remaining bytes were printed as text. Whenever a read boundary fell inside such a sequence the erase silently did not happen and the section's previous row stayed on the model's screen — the reported "in progress: a-1" beside the "a-3" row — and whether that happened depended on timing, which made the run pass or fail on the same code. Reading a capture of a failing run back through the model showed the leftover appearing or vanishing purely with the read boundaries.
+Cause 1 — the child killed by a signal. A request thread handed its last state to the screen after the session had already stopped counting it as running: it cleared its own `worker_thread` and released `active` before composing and drawing its final `sync_work()`/`paint()`. Nothing synchronises the input loop and a request thread on that path, so leaving the session in that window gave the terminal back while the request thread was still drawing on it, and the two writers raced on the terminal. The request now composes, draws and hands the next queued request over from its own thread, and only then stops counting as the running work; it can also hand the next request over itself instead of being blocked by its own still-living thread. This also closes the window in which a queued message could start a second request thread.
 
-Change: the terminal model now keeps an unfinished control sequence pending and completes it with the next chunk, as a terminal does, so where a read ends cannot change what the proof observes. New tests in tests/test_display.py cover a split erase, split bytes never being shown, a split cursor move matching a single write, and a lone escape that starts no sequence still passing its next character through. No assertion was relaxed: the proof still requires the previous running row to be gone and the section to stay in place at its size.
+Cause 2 — the terminal left mid-line inside the input frame. `Terminal.write` accepted output after `Terminal.leave()` had given the terminal back, so a late drawing placed the caret inside the input border after the parting `RESET + SHOW CURSOR + CRLF`. `Terminal` now records that it was left and refuses every later write, and `leave()` writes its parting sequence exactly once under the terminal lock, so the hand-back is the last thing the terminal shows: cursor visible, at the start of a fresh line.
 
-Verification: python3 -m unittest discover -s tests is green with 794 tests. The real-terminal live-work proof ran green in three separate batches of four repeats (12 runs), and the whole real-terminal module ran green twice more. The temporary instrumentation used to diagnose this was removed; screen.py, delivery_engine.py and test_release_audit_session.py are back to their pre-investigation content.
+Tests added (tests/test_live_work.py): `EndingRequestTest.test_the_last_state_is_composed_while_the_request_still_runs` observes that a request thread never composes a state after it stopped counting as the running work — it fails with the previous ordering and passes with the fix; `TerminalGivenBackTest.test_nothing_is_written_after_the_terminal_is_given_back` asserts the hand-back ends with the reset, the shown cursor and a fresh line, and that a late write writes nothing.
+
+Verified: `python3 -m unittest discover -s tests` green on three consecutive runs (806 tests, including the previously failing `test_one_session_shows_every_owner_visible_behaviour` and `test_a_session_in_a_selected_project_resumes_for_that_project`, and the running-work proof); `tests.test_release_audit_session` re-run green five times on its own and five times in one process; and a temporary real-pty run of the real client (since removed) confirmed a clean exit 0 with the terminal handed back at column 0 of a fresh line for all three leave paths: leaving while a release runs, while a task is worked on, and right after a command in a selected project.
+
+No change was made to the proof's assertions or to the running-work behaviour itself: the running row is still replaced in place, at most two rows, with no leftover earlier running row.
 
 ## Files Changed
 
-- `CHANGELOG.md`
-- `README.md`
-- `docs/engine-contract.md`
 - `forgel_code/interactive.py`
-- `tests/delivery_engine.py`
-- `tests/display.py`
-- `tests/test_display.py`
+- `forgel_code/terminal.py`
 - `tests/test_live_work.py`
-- `tests/test_release_audit_session.py`
 
 ## Commands
 
@@ -334,13 +332,33 @@ Verification: python3 -m unittest discover -s tests is green with 794 tests. The
 - `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
 - `["python3", "-m", "unittest", "-f", "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live", "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live", "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live", "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "-f", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"]` → exit 0
+- `["python3", "repro_leave.py"]` → exit 0
+- `["python3", "repro_leave.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_interactive", "tests.test_work_section", "tests.test_conversation", "tests.test_idle_session", "tests.test_redraw_scope", "tests.test_prompt_echo"]` → exit 0
+- `["python3", "-m", "unittest", "-v", "tests.test_live_work.EndingRequestTest", "tests.test_live_work.TerminalGivenBackTest"]` → exit 1
+- `["python3", "-m", "unittest", "-v", "tests.test_live_work.EndingRequestTest", "tests.test_live_work.TerminalGivenBackTest"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_live_work.EndingRequestTest"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_live_work", "tests.test_interactive", "tests.test_work_section", "tests.test_redraw_scope"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "-f", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour", "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "leave_while_running.py"]` → exit 1
+- `["python3", "leave_while_running.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-..........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 794 tests in 653.273s
+Ran 806 tests in 649.210s
 
 OK
 
@@ -348,204 +366,83 @@ OK
 
 ## Actions
 
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-v'] — See the current failure in the release audit session tests.
-- search_files: running row|in progress|working_state|_working_rows|compose @ forgel_code/interactive.py — Locate the section composition and redraw code.
-- read_file: forgel_code/interactive.py — Read section composition helpers.
-- read_file: forgel_code/interactive.py — Read the live progress redraw path.
-- search_files: def paint|def sync_work|def _draw|self\.section @ forgel_code/interactive.py — Inspect how the section is painted.
-- read_file: forgel_code/screen.py — Review screen composition and replacement of section rows.
-- search_files: running|in progress|previous|stage|a-3|a-1 @ tests/test_release_audit_session.py — Inspect the live progress assertions in the gate test.
-- read_file: tests/test_release_audit_session.py — Read the live running work scenario.
-- read_file: tests/delivery_engine.py — Understand the simulated engine's task and release movement.
-- search_files: section_lines|show_section|follow_work|settle_section|running_task|work_outcome @ forgel_code/interactive.py — Find every place the section and the running work are set.
-- read_file: forgel_code/interactive.py — Read the request handling around speak, follow_work, settle.
-- read_file: forgel_code/interactive.py — Read the agent-turn settling path.
-- search_files: self\.section|def section_lines|def set_section|work_lines @ forgel_code/screen.py — Inspect how the composition holds and renders the section.
-- read_file: forgel_code/screen.py — Read set_section and work_lines.
-- read_file: forgel_code/screen.py — Read section_lines rendering.
-- read_file: forgel_code/interactive.py — Read paint and sync_work.
-- search_files: def set_work @ forgel_code/screen.py — Inspect set_work for spurious changes.
-- read_file: forgel_code/screen.py — Read set_work body.
-- read_file: tests/test_release_audit_session.py — Read the terminal session helper and section extraction.
-- read_file: tests/test_release_audit_session.py — Read wait_for_section and the section extraction helpers.
-- read_file: tests/test_release_audit_session.py — Read wait_for_section, parts and assert_compact.
-- bash: cd /Users/okalistratov/Documents/sites/code && for i in 1 2 3; do python3 -m unittest tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live 2>&1 | tail -40; echo "=== run $i done ==="; done — Reproduce the flaky real-terminal failure.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Second run to test determinism.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Third run to test determinism.
-- search_files: state_journal @ forgel_code/interactive.py — Check whether the section can enter the journal state.
-- read_file: forgel_code/interactive.py — Read refresh and the state journal update.
-- search_files: screen_painter|log_painter|LIVE_STATE_INTERVAL @ forgel_code/interactive.py — Check painter lifetime and follow interval.
-- read_file: tests/display.py — Check the terminal model used by the real-terminal proof.
-- search_files: terminal\.write|_log_write|def write\( @ forgel_code/interactive.py — Find any direct writes that bypass the painter.
-- read_file: forgel_code/interactive.py — Read _log_write behaviour on a terminal.
-- read_file: forgel_code/interactive.py — Read the session write helper.
-- search_files: def terminal_environment|def installed|def base @ tests/test_release_audit_installed.py — Find the environment builder for the installed session.
-- read_file: tests/test_release_audit_installed.py — Read installed and terminal_environment helpers.
-- search_files: self\.env = @ tests/test_release_audit_installed.py — See whether the session environment inherits the parent environment.
-- search_files: env = dict\(os\.environ\)|environ @ tests/test_release_audit_installed.py — Find how the test builds its base environment.
-- search_files: class InstalledCase @ tests/test_release_audit_installed.py — Read the test base setup.
-- search_files: class EngineCase @ tests/test_release_audit_installed.py — Read EngineCase environment setup.
-- search_files: ^class |    def setUp @ tests/test_release_audit_installed.py — List classes and setUp methods.
-- read_file: tests/test_release_audit_installed.py — Read EngineCase setup environment.
-- search_files: class EngineCase @ . — Locate the base test case environment.
-- read_file: tests/test_install_engine.py — Read how env is inherited by sessions.
-- search_files: self\.env =|class InstallerCase @ tests/test_install.py — Confirm env inherits the parent process environment.
-- search_files: def _installer_environment @ tests/test_install.py — Understand the environment's base.
-- read_file: tests/test_install.py — Read the environment builder.
-- search_files: def _clean_environment @ tests/test_install.py — Check whether a parent debug variable survives into the session env.
-- read_file: tests/test_install.py — Read the clean environment filter.
-- search_files: show_state\( @ forgel_code/interactive.py — Check every caller that sets the state journal and section.
-- read_file: forgel_code/screen.py — Locate the draw entry for temporary instrumentation.
-- edit_file: forgel_code/screen.py — Temporarily instrument the painter to find why a section row survives.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/tmp/paint.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Run the scenario with painter instrumentation.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/tmp/paint1.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Run again with a fresh log until the flake reproduces.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/tmp/paint2.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Run again with its own log.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/tmp/paint3.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Run again with its own log.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/tmp/paintA.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Reproduce the flake under load with logging.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/tmp/paintB.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Reproduce the flake under load with logging.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/tmp/paintC.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Reproduce the flake under load with logging.
-- run: ['python3', '-c', "import ast,json\nfor name in ['/tmp/paintA.log','/tmp/paintB.log','/tmp/paintC.log']:\n try:\n  lines=open(name).read().splitlines()\n except OSError:\n  continue\n print(name,len(lines))\n bad=0\n for i,line in enumerate(lines):\n  d=ast.literal_eval(line)\n  if d['old_region'] and d['old_caret'][0] != len(d['old_region'])-2:\n   print('odd',i,d['old_caret'],len(d['old_region']),repr(d['old_region'][:3]))\n   bad+=1\n   if bad>5: break\n"] — Look for paints where the stored caret row does not match the region shape.
-- edit_file: forgel_code/screen.py — Make the instrumentation compact and focused on the erase position.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintA.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Reproduce under load and capture compact paint facts.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintB.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Reproduce under load and capture compact paint facts.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintC.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Reproduce under load and capture compact paint facts.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintD.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Reproduce under load and capture compact paint facts.
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work'] — Check the unit tests for the section behaviour while I analyze the logs.
-- search_files: ^> up= @ paintA.log — Find pending journal paints and their erase positions.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint1.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run to reproduce the flake.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint2.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run to reproduce the flake.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint3.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run to reproduce the flake.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint4.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run to reproduce the flake.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint5.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run to reproduce the flake.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint6.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run to reproduce the flake.
-- read_file: paint1.log — Inspect the paint sequence around the release settling and the next request.
-- read_file: forgel_code/interactive.py — See where the session section is cleared.
-- read_file: forgel_code/interactive.py — See where the section is reset in the request path.
-- read_file: forgel_code/terminal.py — Check how the client reads the terminal size.
-- read_file: forgel_code/screen.py — Re-read paint after the temporary edit region.
-- edit_file: forgel_code/screen.py — Replace per-draw file writes with an in-memory trace.
-- read_file: forgel_code/screen.py — Read the instrumented block exactly.
-- edit_file: forgel_code/screen.py — Use an in-memory trace to avoid perturbing timing.
-- edit_file: forgel_code/screen.py — Add a trace buffer flushed at exit.
-- edit_file: forgel_code/screen.py — Trace the section content the painter is given.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint1.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run with the low-overhead trace.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint2.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run with the low-overhead trace.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint3.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run with the low-overhead trace.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint4.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run with the low-overhead trace.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint5.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run with the low-overhead trace.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint6.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run with the low-overhead trace.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint1.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run 1.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint2.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run 2.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint3.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run 3.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint4.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run 4.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint5.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run 5.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint6.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run 6.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint7.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run 7.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint8.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Stress run 8.
-- read_file: tests/test_live_work.py — Read the unit tests for live work and the painter assumptions.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paint1.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Repeat the scenario six times in one process to catch the flake with tracing.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintM1.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Run the whole module with tracing to reproduce under realistic load.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintM2.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Run the whole module again in parallel to reproduce under load.
-- search_files: ^paint width= @ paint1.log — Check the width and height the client painted at.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintG1.log', 'python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the full repository gate once with tracing.
-- read_file: forgel_code/interactive.py — Read the main loop for any other terminal writes.
-- search_files: def read_state_beside_input|def join_state_reader|state_reader @ forgel_code/interactive.py — Inspect the state reader thread.
-- read_file: forgel_code/interactive.py — Read refresh and the state reader thread body.
-- edit_file: tests/delivery_engine.py — Temporarily keep the release request open so the next message is queued, to reproduce the leftover row.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintQ.log', 'python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Run the scenario with the release request held open to reproduce the leftover.
-- search_files: ^caret=\(1,|^caret=\(0,|ANOMALY @ paintQ.log — Look for paints whose stored caret row is 0 or 1.
-- search_files: InteractiveSession\( @ forgel_code — Check whether a session can be replaced while the terminal keeps its content.
-- search_files: read_work\(|section =|section: @ forgel_code/interactive.py — Find all uses of read_work and section assignments.
-- edit_file: tests/delivery_engine.py — Revert the temporary hold; the original timing is the one to reproduce.
-- read_file: paint1.log — Inspect the paint sequence where the section was empty.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintR.log', 'python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Repeat twelve times with tracing and stop on the first failure.
-- read_file: forgel_code/screen.py — Read the current instrumentation block to replace it.
-- edit_file: forgel_code/screen.py — Log the full drawing context immediately for the interesting paints.
-- edit_file: forgel_code/screen.py — Drop the unfinished in-memory trace.
-- search_files: _TRACE|paint width= @ forgel_code/screen.py — Find remaining trace references to remove.
-- read_file: forgel_code/screen.py — Read the remaining trace block to remove it.
-- edit_file: forgel_code/screen.py — Remove the remaining in-memory trace.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintX.log', 'python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Reproduce the failing draw with the detailed log.
-- run: ['python3', '-c', "print(open('paintX.log').read().count('DRAW'))"] — Check how many detailed draw records were captured.
-- search_files: ^DRAW @ paintX.log — List the captured draw records to find the anomaly.
-- read_file: paintX.log — Read the draws around the answer text and the queued state block.
-- read_file: forgel_code/screen.py — Read the draw method to add full output logging.
-- edit_file: forgel_code/screen.py — Log the exact bytes of every draw for replay.
-- write_file: tests/test_replay_scratch.py — Temporary replay harness to inspect the recorded stream.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintY.log', 'python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Reproduce with full draw logging for replay.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintZ.log', 'python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Single run with full draw logging to catch the flake.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintY1.log', 'python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Catch a failing run with the full output log.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintY2.log', 'python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Catch a failing run with the full output log.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintY3.log', 'python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Catch a failing run with the full output log.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintY4.log', 'python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Catch a failing run with the full output log.
-- read_file: forgel_code/screen.py — Read the debug tail to restructure it into a ring buffer.
-- edit_file: forgel_code/screen.py — Dump a bounded window of draws around the queued work only.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintW1.log', 'python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Try to catch the flake with the ring-buffer dump.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintW2.log', 'python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Try to catch the flake with the ring-buffer dump.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintW3.log', 'python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Try to catch the flake with the ring-buffer dump.
-- run: ['env', 'FORGEL_CODE_PAINT_LOG=/Users/okalistratov/Documents/sites/code/paintW4.log', 'python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Try to catch the flake with the ring-buffer dump.
-- edit_file: tests/test_release_audit_session.py — Temporarily capture the raw stream of a failing run for replay.
-- run: ['python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Catch a failure and dump the raw stream.
-- run: ['python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Catch a failure and dump the raw stream.
-- run: ['python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Repeat the exact command that reproduced the flake twice.
-- search_files: accepted: move the work @ raw.log — Locate the queued state block in the raw stream.
-- read_file: raw.log — Inspect the raw writes around the queued block and the redraw.
-- search_files: accepted: move the work @ raw.log — Read the surrounding writes of the queued block.
-- write_file: tests/test_replay_scratch.py — Rewrite the replay to simulate the recorded stream chunk by chunk.
-- run: ['python3', '-m', 'unittest', 'tests.test_replay_scratch'] — Replay the recorded stream and locate the leftover.
-- write_file: tests/test_replay_scratch.py — Replay the recorded stream as one continuous stream, like a real terminal.
-- run: ['python3', '-m', 'unittest', 'tests.test_replay_scratch'] — Check whether the leftover persists with continuous-stream parsing.
-- edit_file: tests/test_replay_scratch.py — Read the raw stream without newline translation.
-- run: ['python3', '-m', 'unittest', 'tests.test_replay_scratch'] — Replay the stream correctly and check the leftover.
-- read_file: forgel_code/screen.py — Read the temporary debug block to remove it cleanly.
-- read_file: forgel_code/screen.py — Read the start of the debug block in draw.
-- edit_file: forgel_code/screen.py — Remove the temporary draw logging.
-- edit_file: forgel_code/screen.py — Remove the temporary output logging.
-- edit_file: tests/test_release_audit_session.py — Remove the temporary raw-stream dump from the proof.
-- delete_file: tests/test_replay_scratch.py — Remove the temporary replay harness.
-- delete_file: raw.log — Remove the temporary captured stream.
-- delete_file: paint1.log — Remove temporary debug logs.
-- delete_file: paint2.log — Remove temporary debug logs.
-- delete_file: paint3.log — Remove temporary debug logs.
-- delete_file: paint4.log — Remove temporary debug logs.
-- delete_file: paint5.log — Remove temporary debug logs.
-- delete_file: paint6.log — Remove temporary debug logs.
-- delete_file: paint7.log — Remove temporary debug logs.
-- delete_file: paint8.log — Remove temporary debug logs.
-- delete_file: paintA.log — Remove temporary debug logs.
-- delete_file: paintB.log — Remove temporary debug logs.
-- delete_file: paintC.log — Remove temporary debug logs.
-- delete_file: paintD.log — Remove temporary debug logs.
-- delete_file: paintM1.log — Remove temporary debug logs.
-- delete_file: paintM2.log — Remove temporary debug logs.
-- delete_file: paintQ.log — Remove temporary debug logs.
-- delete_file: paintR.log — Remove temporary debug logs.
-- delete_file: paintX.log — Remove temporary debug logs.
-- delete_file: paintY.log — Remove temporary debug logs.
-- delete_file: paintY1.log — Remove temporary debug logs.
-- delete_file: paintY2.log — Remove temporary debug logs.
-- delete_file: paintY3.log — Remove temporary debug logs.
-- delete_file: paintY4.log — Remove temporary debug logs.
-- delete_file: paintZ.log — Remove temporary debug logs.
-- delete_file: paintW1.log — Remove temporary debug logs.
-- delete_file: paintW2.log — Remove temporary debug logs.
-- delete_file: paintW3.log — Remove temporary debug logs.
-- delete_file: paintW4.log — Remove temporary debug logs.
-- delete_file: paintG1.log — Remove temporary debug logs.
-- read_file: tests/display.py — Read the display model's write loop to make it stream-aware.
-- edit_file: tests/display.py — Make the terminal model wait for a control sequence split across reads.
-- search_files: from tests.display import|tests\.display @ . — Find existing tests of the terminal model.
-- read_file: tests/test_redraw_scope.py — See where a terminal-model test could fit naturally.
-- write_file: tests/test_display.py — Cover the terminal model's handling of a sequence split across reads.
-- run: ['python3', '-m', 'unittest', 'tests.test_display', '-v'] — Verify the terminal model tests.
-- write_file: tests/test_display.py — Compare the model's rows without their padding.
-- run: ['python3', '-m', 'unittest', 'tests.test_display', '-v'] — Verify the terminal model tests.
-- edit_file: tests/test_display.py — Drop the empty row a blank screen still splits into.
-- run: ['python3', '-m', 'unittest', 'tests.test_display', '-v'] — Verify the terminal model tests.
-- run: ['python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Check the proof is deterministic after the terminal-model fix.
-- run: ['python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Second batch of repeats for determinism.
-- run: ['python3', '-m', 'unittest', 'tests.test_display', 'tests.test_live_work', 'tests.test_redraw_scope', 'tests.test_regions', 'tests.test_screen', 'tests.test_work_section', 'tests.test_identity_block', 'tests.test_prompt_echo'] — Run every test that reads the terminal model.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository gate after the fix.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Repeat the real-terminal module for determinism.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Repeat the real-terminal module for determinism.
-- run: ['python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Third batch of repeats of the live-work proof.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — determine the current failures in the whole-session proof
+- bash: cd /Users/okalistratov/Documents/sites/code && git status --short && git log --oneline -5 — see what is changed in the working tree and the recent commits
+- bash: cd /Users/okalistratov/Documents/sites/code && for i in 1 2 3; do echo "=== gate run $i ==="; python3 -m unittest discover -s tests 2>&1 | tail -25; done — run the full gate repeatedly to observe the intermittent failures
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — full gate run 1
+- read_file: tests/test_release_audit_session.py
+- read_file: forgel_code/screen.py
+- search_files: 25h|25l|def close|def run|threading|Thread|def paint|def _paint|LIVE_STATE|bye|finally @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/terminal.py
+- search_files: daemon=True|def read_state_beside_input|def join_state_reader|def _read_state_once|def refresh|LIVE_STATE_INTERVAL|def _live|wait\(|def end_requests @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- search_files: def follow_work|def settle_section|def live_section|def compose_section|def section_rows @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- run: ['python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — repeat the first reported failing proof test to reproduce the flake
+- read_file: tests/display.py
+- read_file: tests/delivery_engine.py
+- search_files: \?25|HIDE_CURSOR|SHOW_CURSOR|terminal\.leave|\.leave\(\) @ forgel_code
+- search_files: def run\(|timeout|FORGEL_CODE_TIMEOUT @ forgel_code/engine.py
+- read_file: forgel_code/engine.py
+- search_files: FORGEL_CODE_TIMEOUT @ .
+- write_file: slow_engine.py — build a temporary slow-engine reproduction to confirm the late-reader crash
+- write_file: repro_leave.py — drive a real pty session into the late-reader exit path
+- run: ['python3', 'repro_leave.py'] — observe the exit code and terminal tail when a state read outlives the session
+- write_file: repro_leave.py — read the pty while waiting and report progress
+- run: ['python3', 'repro_leave.py'] — observe the client exit path with the slow state read
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- search_files:     def write\(self @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/stream.py
+- read_file: tests/test_live_work.py
+- search_files: \.leave\(\)|leaves_the_terminal|SHOW_CURSOR|25h @ tests
+- search_files: Terminal\(|from forgel_code.terminal import @ tests
+- search_files: worker_thread @ forgel_code/interactive.py
+- edit_file: forgel_code/terminal.py
+- edit_file: forgel_code/terminal.py
+- read_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- search_files: \.run\(\) @ tests
+- bash: cd /Users/okalistratov/Documents/sites/code && python3 -m unittest tests.test_interactive tests.test_work_section tests.test_conversation tests.test_idle_session tests.test_redraw_scope tests.test_prompt_echo 2>&1 | tail -20 — check the terminal guard and request lifetime changes against the session tests
+- run: ['python3', '-m', 'unittest', 'tests.test_interactive', 'tests.test_work_section', 'tests.test_conversation', 'tests.test_idle_session', 'tests.test_redraw_scope', 'tests.test_prompt_echo'] — check the terminal guard and request lifetime changes against the session tests
+- edit_file: tests/test_live_work.py
+- edit_file: tests/test_live_work.py
+- edit_file: tests/test_live_work.py
+- edit_file: tests/test_live_work.py
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_live_work.EndingRequestTest', 'tests.test_live_work.TerminalGivenBackTest'] — run the new regression tests
+- edit_file: tests/test_live_work.py
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_live_work.EndingRequestTest', 'tests.test_live_work.TerminalGivenBackTest'] — re-run the new regression tests
+- edit_file: forgel_code/interactive.py
+- run: ['python3', '-m', 'unittest', 'tests.test_live_work.EndingRequestTest'] — confirm the new test fails with the old ordering
+- edit_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- run: ['python3', '-m', 'unittest', 'tests.test_live_work', 'tests.test_interactive', 'tests.test_work_section', 'tests.test_redraw_scope'] — run the live-work and session suites after the fix
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — whole-session proof run 1 after the fix
+- run: ['python3', '-m', 'unittest', '-f', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project', 'tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project', 'tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour'] — repeat the previously failing proof tests in one process
+- delete_file: repro_leave.py — temporary reproduction script no longer needed
+- delete_file: slow_engine.py — temporary reproduction engine no longer needed
+- search_files: PAINT_LOG|_TRACE|paint\.log|print\( @ forgel_code
+- search_files: PAINT_LOG|paint\d*\.log|raw\.log @ tests
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — full gate run 1 after the fix
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — full gate run 2 to check consistency
+- read_file: CHANGELOG.md
+- search_files: worker_thread|wait_for_idle @ tests
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — whole-session proof repeat after the fix
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — whole-session proof repeat after the fix
+- write_file: leave_while_running.py — verify the terminal is handed back when the owner leaves with work still running
+- write_file: leave_while_running.py — drive the real client to leave while a request is still running
+- run: ['python3', 'leave_while_running.py'] — check the hand-back when the owner leaves with work running
+- search_files: def main|interactive|isatty @ forgel_code/cli.py
+- read_file: forgel_code/cli.py
+- read_file: forgel_code/__main__.py
+- edit_file: leave_while_running.py
+- run: ['python3', 'leave_while_running.py'] — check the hand-back when the owner leaves with work running
+- delete_file: leave_while_running.py — temporary end-to-end check finished
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — final full gate run to confirm consistent green

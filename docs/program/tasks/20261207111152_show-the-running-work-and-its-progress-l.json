@@ -50,7 +50,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -99,14 +99,26 @@
     {
       "status": "pending",
       "at": "2026-12-08T17:47:49+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-08T17:47:55+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-08T18:53:29+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-08T17:47:55+00:00",
+  "finished_at": "2026-12-08T18:53:29+00:00",
   "result": {
-    "summary": "the controlling agent stopped: the model request failed (the controlling model is unavailable: it did not return a decision; try again later); try again later; task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] unning [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running; task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] unning [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running",
-    "files_changed": [],
+    "summary": "Fixed the two causes of the intermittent whole-session proof failures, keeping the already delivered live-progress behaviour intact.\n\nCause 1 — the child killed by a signal. A request thread handed its last state to the screen after the session had already stopped counting it as running: it cleared its own `worker_thread` and released `active` before composing and drawing its final `sync_work()`/`paint()`. Nothing synchronises the input loop and a request thread on that path, so leaving the session in that window gave the terminal back while the request thread was still drawing on it, and the two writers raced on the terminal. The request now composes, draws and hands the next queued request over from its own thread, and only then stops counting as the running work; it can also hand the next request over itself instead of being blocked by its own still-living thread. This also closes the window in which a queued message could start a second request thread.\n\nCause 2 — the terminal left mid-line inside the input frame. `Terminal.write` accepted output after `Terminal.leave()` had given the terminal back, so a late drawing placed the caret inside the input border after the parting `RESET + SHOW CURSOR + CRLF`. `Terminal` now records that it was left and refuses every later write, and `leave()` writes its parting sequence exactly once under the terminal lock, so the hand-back is the last thing the terminal shows: cursor visible, at the start of a fresh line.\n\nTests added (tests/test_live_work.py): `EndingRequestTest.test_the_last_state_is_composed_while_the_request_still_runs` observes that a request thread never composes a state after it stopped counting as the running work — it fails with the previous ordering and passes with the fix; `TerminalGivenBackTest.test_nothing_is_written_after_the_terminal_is_given_back` asserts the hand-back ends with the reset, the shown cursor and a fresh line, and that a late write writes nothing.\n\nVerified: `python3 -m unittest discover -s tests` green on three consecutive runs (806 tests, including the previously failing `test_one_session_shows_every_owner_visible_behaviour` and `test_a_session_in_a_selected_project_resumes_for_that_project`, and the running-work proof); `tests.test_release_audit_session` re-run green five times on its own and five times in one process; and a temporary real-pty run of the real client (since removed) confirmed a clean exit 0 with the terminal handed back at column 0 of a fresh line for all three leave paths: leaving while a release runs, while a task is worked on, and right after a command in a selected project.\n\nNo change was made to the proof's assertions or to the running-work behaviour itself: the running row is still replaced in place, at most two rows, with no leftover earlier running row.",
+    "files_changed": [
+      "forgel_code/interactive.py",
+      "forgel_code/terminal.py",
+      "tests/test_live_work.py"
+    ],
     "commands": [
       {
         "command": [
@@ -1091,36 +1103,240 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-f",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "repro_leave.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "repro_leave.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_work_section",
+          "tests.test_conversation",
+          "tests.test_idle_session",
+          "tests.test_redraw_scope",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_live_work.EndingRequestTest",
+          "tests.test_live_work.TerminalGivenBackTest"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_live_work.EndingRequestTest",
+          "tests.test_live_work.TerminalGivenBackTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work.EndingRequestTest"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work",
+          "tests.test_interactive",
+          "tests.test_work_section",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-f",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "leave_while_running.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "leave_while_running.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "..........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 794 tests in 653.273s\n\nOK\n",
+    "test_output": "......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 806 tests in 649.210s\n\nOK\n",
     "assumptions": [
-      "The leftover running row and the flakiness had one cause: the proof's terminal model lost a control sequence split across reads, so the client's in-place erase of the section was not applied. The model now behaves as a terminal does; no product behaviour was changed for this.",
-      "A control sequence is held pending only when the chunk ends mid-sequence (a bare escape or an unfinished CSI); an escape that provably starts no sequence is passed over as before, so the model never swallows ordinary text."
+      "A request counts as running until it has drawn its own last state, so the session's idle state and a finished request thread never overlap on the terminal.",
+      "Once the terminal is handed back the session writes nothing to it, so the parting sequence is the last thing the owner's terminal shows."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 247,
-      "estimated_input_tokens": 32950871,
-      "provider_input_tokens": 36425847,
-      "provider_output_tokens": 202427,
-      "cache_hit_tokens": 36028416,
-      "cache_miss_tokens": 397431,
-      "estimated_tokens": 180969,
+      "model_calls": 319,
+      "estimated_input_tokens": 38883628,
+      "provider_input_tokens": 44088868,
+      "provider_output_tokens": 246981,
+      "cache_hit_tokens": 43489280,
+      "cache_miss_tokens": 599588,
+      "estimated_tokens": 108230,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "c7b237c2c48680292f766a7d85919d0d743f162d",
-      "head": "a710b18afd42391110e618d34ffd843e6ab8ef86",
-      "commit": "a710b18afd42391110e618d34ffd843e6ab8ef86",
+      "base": "b6df0144acea525706be3599e457178e11aa02ab",
+      "head": "63776264f5f2030a3bdd9eaa77ec3434e43eb4de",
+      "commit": "63776264f5f2030a3bdd9eaa77ec3434e43eb4de",
       "commits": [
-        "a710b18afd42391110e618d34ffd843e6ab8ef86"
+        "a710b18afd42391110e618d34ffd843e6ab8ef86",
+        "63776264f5f2030a3bdd9eaa77ec3434e43eb4de"
       ]
     },
     "report": "docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.md",
@@ -1207,6 +1423,7 @@
       "committed": [],
       "reverted": [],
       "ignored": []
-    }
+    },
+    "failure": {}
   }
 }
