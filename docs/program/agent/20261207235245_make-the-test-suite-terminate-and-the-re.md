@@ -3,8 +3,8 @@
 - Task: `20261207235245_make-the-test-suite-terminate-and-the-re`
 - Status: `done`
 - Repository: `main`
-- Steps: 72
-- Finished: 2026-12-08T04:59:57+00:00
+- Steps: 107
+- Finished: 2026-12-08T05:15:02+00:00
 
 ## Requirements
 
@@ -25,24 +25,34 @@
 - An answer that cannot be obtained covers both a refusal raised while asking and an answer that carries no readable decision.
 - Ending the decision means the failure is recorded against the affected work and reported; the runtime's own retry policy above the decision stays as it is.
 - The real-terminal verification keeps all of its existing named outcomes and their expected observable behaviour; only the availability of the terminal changes.
-- A decision that 'cannot get a readable answer' is implemented as the model service returning none at all (a failed or refused call). A reply that arrives but is malformed keeps its delivered clarification retry, because existing controller tests assert that behaviour and forbid a retry cap; the model client's own availability bound and the new ending cover the no-answer case.
-- The graphics client library is installed into the image's own interpreter, because the terminal driver that presses keys and reads selections runs in that environment while the installed client runs in the run's private virtual environment.
-- The Xvfb and xterm presence check reads the driver process's PATH, since that is the environment the terminal is started from.
+- An answer that cannot be obtained covers both a refusal raised while asking and a reply that carries no readable decision; both end the decision with the reported failure, without narrowing the scope.
+- A reply that requests a context page or a read-only tool is a readable answer and keeps the existing protocol loop; only replies that carry no usable decision end the decision.
+- Ending the decision records the failure against the affected work; the runtime's own retry policy above the decision, including the release train's backoff, stays as it is.
+- The successful readable-answer path and its coverage are unchanged; only checks that encoded the failure loop were replaced with checks of the ended decision.
+- The real-terminal verification keeps its existing named outcomes and only gains the availability of the X11 client library; a missing capability still fails the run by name.
 
 ## Test Removals
 
-- none
+- tests/test_controller.py::test_an_unknown_operation_is_retried: replaced -> test_an_unknown_operation_ends_the_decision (same scenario, asserts the decision ends with the reported failure after one request)
+- tests/test_controller.py::test_an_empty_decision_is_retried: replaced -> test_an_empty_decision_ends_the_decision
+- tests/test_controller.py::test_invalid_decisions_do_not_hit_a_retry_cap: replaced -> test_invalid_decisions_do_not_repeat_the_request
+- tests/test_controller.py::test_a_non_json_answer_is_asked_again: replaced -> test_a_non_json_answer_ends_the_decision
+- tests/test_controller.py::test_xml_markup_is_asked_again: replaced -> test_xml_markup_ends_the_decision
+- tests/test_controller.py::test_an_unknown_operation_is_asked_again: replaced -> test_an_unknown_operation_is_not_asked_again
+- tests/test_controller.py::test_tool_markup_is_retried_with_a_json_correction: replaced -> test_tool_markup_ends_the_decision
+- tests/test_controller.py::test_a_non_json_answer_is_asked_again_with_the_contract: replaced -> test_a_non_json_answer_is_never_asked_again
+- tests/test_release_train.py::test_a_malformed_controller_answer_is_asked_again: replaced -> test_a_malformed_controller_answer_ends_the_decision
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 72
-- Estimated input tokens (all calls): 4566012
-- Provider input/output tokens: 5571283 / 27149
-- Provider cache hit/miss tokens: 5478272 / 93011
-- Estimated prompt at the end: 93198 tokens
+- Model calls: 107
+- Estimated input tokens (all calls): 6448708
+- Provider input/output tokens: 7776093 / 44615
+- Provider cache hit/miss tokens: 7623808 / 152285
+- Estimated prompt at the end: 69643 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261207235245_make-the-test-suite-terminate-and-the-re.md`)
@@ -229,34 +239,22 @@ The owner asks for the project's checks and receives a verdict — pass or fail 
 
 ## Summary
 
-Made a controller decision that cannot get an answer end with a recorded failure, and gave the real-terminal verification the library it needs.
+Completed work packages 1-3 of the task on top of the previous attempt, addressing the reviewer feedback.
 
-Controller/daemon (work packages 1-2):
-- `controller.decide` no longer catches `ModelError` and resends the same request forever. When the model service returns no answer it logs `no answer`, raises `ControllerError("no answer could be obtained from the model service: ...")` and does not ask again; a readable answer still produces the same `Decision` as before, and the malformed-answer clarification retries are untouched.
-- The daemon's failure handler now catches that error explicitly and records it through `_controller_stopped`, so the task's result says `the controlling agent stopped: no answer could be obtained from the model service: ...; try again later` in both `summary` and `failure.message`, plus a `controller_stopped` ledger event, and the loop stops instead of repeating the decision. Other exceptions keep the previous wording.
-- New tests: `tests/test_controller.py::test_an_unanswered_decision_ends_without_asking_again` (one request, failure naming no answer) and `tests/test_daemon.py::test_the_controller_stops_when_no_answer_can_be_obtained` (task failed with the failure recorded, one request). Existing successful-path coverage (`test_a_decision_is_parsed`, `test_the_controller_reworks_a_failed_task`) still passes.
+Controller decision (src/forgel/controller.py): every decision now ends. A failed or refused model call, a reply that carries no JSON decision (plain text or tool-call markup), and a JSON reply that names no usable operation each end the decision immediately with ControllerError("no answer could be obtained from the model service: ...") and the same request is never sent again. The clarification re-ask loop on the unreadable-answer path is removed, so no decision can spin on the model service; readable answers still produce the same Decision, and the readable-protocol steps (context page, read-only tools) and the successful path are unchanged. The earlier ModelError ending and the daemon's ControllerError handler, which records the failure through _controller_stopped (summary and failure.message plus a controller_stopped ledger event), are kept, so the affected work stops instead of restarting the decision; the release train's own backoff above the decision stays as it is.
 
-Real-terminal verification (work package 3):
-- `environment/Dockerfile` now installs the X11 client library (`python-xlib>=0.33`) beside the display server, terminal emulator and fonts it already installed, so the gate's own environment can open a display and drive a terminal.
-- `tests/e2e/terminal_driver.py` names a missing `Xvfb` or `xterm` as a `GateError` instead of failing with a raw `FileNotFoundError`; the X11 library was already named. Missing capabilities remain a red run.
-- `tests/test_environment.py::test_the_terminal_gate_environment_carries_its_terminal` asserts the gate image declares the display server, the terminal emulator and the client library.
-- `docs/engine-behaviour.md` states the new decision ending and its acceptance line; `tests/e2e/README.md` states that the image provides all three capabilities.
+Tests: the controller failure-path tests that encoded the endless re-ask now assert the decision ended with the reported failure and that only one request was made (unknown operation, empty decision, repeated invalid decisions, non-JSON text, XML/tool markup, and the former "contract correction" case). A new daemon-level case scripts an unreadable reply followed by a valid one and asserts the task stops failed with "no answer could be obtained" in summary and failure.message and that exactly one request was made; the existing daemon case for a refused call stays. The release-train malformed-answer case now asserts the decision ended and the release records the controller failure instead of re-asking.
 
-Evidence:
-- Repository gate `python3 -m unittest discover -s tests`: 1207 tests, OK, completes in ~296 s (it previously spun forever inside `tests/test_free_text_spec.py`).
-- Declared terminal gate, run locally against the real installed client with a real X display and xterm: green, reporting the named outcomes including `typing` (first character 0.128 s, bound 0.30 s), selection with release and copy, diff, multi-line, long answer, `scrolling`, idle, resize, interrupt and continued conversation. With the library absent the same run failed naming the missing X11 library before driving anything, which is the honest failure the requirement asks for.
+Real-terminal gate (carried over and confirmed): environment/Dockerfile installs the X11 client library beside Xvfb, xterm and fonts; tests/test_environment.py asserts all three capabilities; tests/e2e/terminal_driver.py fails the run by name when the library or a program is missing and drives an installed client through a real xterm on the run's own Xvfb display; tests/e2e/README.md and docs/engine-behaviour.md state the behaviour.
+
+Evidence: python3 -m unittest discover -s tests ran 1208 tests to completion, OK (about 296 s); no test waits on the model service.
 
 ## Files Changed
 
-- `docs/engine-behaviour.md`
-- `environment/Dockerfile`
 - `src/forgel/controller.py`
-- `src/forgel/daemon.py`
-- `tests/e2e/README.md`
-- `tests/e2e/terminal_driver.py`
 - `tests/test_controller.py`
 - `tests/test_daemon.py`
-- `tests/test_environment.py`
+- `tests/test_release_train.py`
 
 ## Commands
 
@@ -285,6 +283,17 @@ Evidence:
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["python3", "-m", "ruff", "check", "src/forgel/controller.py", "src/forgel/daemon.py", "tests/test_controller.py", "tests/test_daemon.py", "tests/test_environment.py", "tests/e2e/terminal_driver.py"]` → exit 1
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-rn", "ControllerError", "src/forgel", "tests"]` → exit 0
+- `["grep", "-n", "-A", "20", "except Exception as exc:  # noqa: BLE001 - the release must keep", "src/forgel/release_train.py"]` → exit 1
+- `["grep", "-rn", "ScriptedModelClient", "tests/test_free_text_spec.py", "tests/test_daemon.py", "tests/test_release_train.py", "tests/test_planner.py"]` → exit 0
+- `["grep", "-rn", "refused\\|only a failed", "docs/engine-behaviour.md", "src/forgel/controller.py", "src/forgel/daemon.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_controller", "tests.test_daemon", "tests.test_release_train"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-n", "-i", "xlib\\|xvfb\\|xterm\\|missing\\|X11", "tests/test_environment.py", "tests/e2e/terminal_driver.py", "tests/e2e/README.md"]` → exit 0
+- `["python3", "-m", "ruff", "check", "src/forgel/controller.py", "src/forgel/daemon.py", "tests/test_controller.py", "tests/test_daemon.py", "tests/test_release_train.py"]` → exit 1
+- `["python3", "-m", "py_compile", "src/forgel/controller.py", "tests/test_controller.py", "tests/test_daemon.py", "tests/test_release_train.py"]` → exit 0
+- `["which", "ruff"]` → exit 1
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
@@ -292,21 +301,21 @@ Evidence:
 ......................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpz37wqflm/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpz37wqflm/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpr9gx9z86/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpr9gx9z86/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-f0a72a11: 1 task(s) recorded and queued
+[plan] client-95620513: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-................................................................................................................................................................................................[agent] 20261208045542_inspect-and-finish: context handoff to session 2 (~8921/3072 tokens)
-[agent] 20261208045548_record-the-handoff: context handoff to session 2 (~5168/3072 tokens)
-[agent] 20261208045548_record-the-handoff: context handoff to session 3 (~9443/3072 tokens)
-.................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpacxuk5og/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpacxuk5og/no-such-folder'
-....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpyegrotuc/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpyegrotuc/private'
+................................................................................................................................................................................................[agent] 20261208051045_inspect-and-finish: context handoff to session 2 (~8927/3072 tokens)
+[agent] 20261208051052_record-the-handoff: context handoff to session 2 (~5168/3072 tokens)
+[agent] 20261208051052_record-the-handoff: context handoff to session 3 (~9443/3072 tokens)
+..................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmphklt6eff/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmphklt6eff/no-such-folder'
+....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp8j8dt6jq/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp8j8dt6jq/private'
 .................................[spec] task 1/1: writing
-[plan] proposals-69c9e261: 1 task(s) recorded and queued
+[plan] proposals-2a72b3ae: 1 task(s) recorded and queued
 .............................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1207 tests in 296.239s
+Ran 1208 tests in 304.593s
 
 OK
 [intake] running
@@ -736,102 +745,61 @@ OK
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-97dd2285: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-21eba5ca: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 
 ```
 
 ## Actions
 
-- bash: ls -la; echo "---"; ls src/forgel 2>/dev/null; echo "---"; ls tests — Survey repository layout
-- bash: cat environment.yaml 2>/dev/null | head -100; echo "---"; ls tests/e2e 2>/dev/null — Inspect e2e environment spec
-- run: ['ls', '-la'] — Survey repository root
-- list_files — List engine source files
-- read_file: environment.yaml — Read the real-terminal verification environment spec
-- search_files: controller @ src/forgel — Locate controller decision code
-- read_file: src/forgel/controller.py — Read the controller decision loop
-- run: ['ls', '-R', 'environment'] — Inspect environment build directory
-- run: ['ls', 'tests/e2e'] — List e2e runners
-- search_files: ModelError|ModelUnavailable @ src/forgel — Understand model client error contract
-- read_file: environment/Dockerfile — Read the verification image
-- read_file: tests/e2e/README.md — Read e2e docs for the terminal gate
-- read_file: pyproject.toml — Check test extras for the X11 library
-- read_file: tests/e2e/terminal_driver.py — Check terminal driver imports
-- search_files: python-xlib|Xlib|xvfb|Xvfb @ . — Find all references to the X11 library and display
-- search_files: Xlib|xvfb|Xvfb|DISPLAY @ tests — Find X11 usage in tests only
-- search_files: Xlib|xvfb|Xvfb @ . *.{md,yaml,toml,yml} — Find environment contract mentions
-- run: ['ls', 'tests'] — List test modules
-- run: ['python3', '-m', 'unittest', 'tests.test_controller', '-v'] — Run controller tests to see current failures
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon', '-v'] — Run daemon tests to find the hang
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository gate to observe the hang or failures
-- read_file: src/forgel/model.py — Read model error and availability contract
-- read_file: src/forgel/model.py — Read scripted client behaviour when no response is left
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-v'] — Identify which test hangs by verbose output
-- search_files: test_an_unavailable_dependency_blocks_the_task @ tests/test_free_text_spec.py — Read the hanging test
-- read_file: tests/test_free_text_spec.py — Read the hanging test and its setup
-- read_file: src/forgel/daemon.py — Read the daemon controller decision call and stop handling
-- search_files: def test_invalid_decisions_do_not_hit_a_retry_cap|def test_an_empty_decision_is_retried|def test_a_non_json_answer_is_asked_again\b @ tests/test_controller.py — Read existing controller retry tests
-- read_file: tests/test_controller.py — Read controller test harness and retry tests
-- read_file: src/forgel/coding_agent.py — Check the other controller.decide call site
-- read_file: src/forgel/planner.py — Check planner dependency decision error handling
-- search_files: controller\.decide|def decide|class ControllerError @ src/forgel — Find all decide call sites and ControllerError
-- read_file: src/forgel/controller.py — Read ControllerError
-- read_file: src/forgel/release_train.py — Check release train's controller call handling
-- read_file: tests/test_daemon.py — Read daemon test harness
-- search_files: def test_the_controller_reworks_a_failed_task @ tests/test_daemon.py — Read a controller-path daemon test
-- read_file: tests/test_daemon.py — Read the controller rework daemon test body
-- edit_file: src/forgel/controller.py — End the decision instead of resending the request forever
-- edit_file: src/forgel/daemon.py — Record the uncovered decision as the stopping failure
-- run: ['python3', '-m', 'unittest', 'tests.test_free_text_spec', '-v'] — Verify the previously hanging test finishes
-- read_file: src/forgel/daemon.py — Inspect the edited exception block
-- edit_file: src/forgel/daemon.py — Restore the generic failure handler body
-- run: ['python3', '-m', 'unittest', 'tests.test_free_text_spec', '-v'] — Verify the previously hanging test finishes
-- read_file: tests/test_controller.py — Read controller test imports and setup
-- edit_file: tests/test_controller.py — Cover the no-answer ending in the controller
-- edit_file: tests/test_daemon.py — Cover the daemon stopping the work on an unanswered decision
-- run: ['python3', '-m', 'unittest', 'tests.test_controller', 'tests.test_daemon', 'tests.test_free_text_spec'] — Verify new tests and existing coverage
-- search_files: Dockerfile @ tests — Find tests that inspect the image
-- read_file: tests/e2e/terminal_driver.py — Read the terminal availability check
-- read_file: tests/test_environment.py — Read repository environment test
-- read_file: tests/test_environment.py — Read environment test helpers
-- search_files: X11|GateError|missing-library|graphics @ tests — Find existing coverage of the driver's missing-capability failure
-- search_files: terminal_driver|run_client_terminal_e2e @ tests — Find tests touching the terminal driver
-- read_file: tests/test_e2e.py — Check whether the unit suite runs the terminal e2e command
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read terminal gate setup
-- search_files: shutil\.which|def main|Xvfb|xterm @ tests/e2e/run_client_terminal_e2e.py — Read the run's capability handling
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the gate main entry
-- read_file: tests/e2e/terminal_driver.py — Read GateError and gate report helpers
-- write_file: environment/Dockerfile — Provide the X11 client library to the verification image
-- read_file: tests/test_environment.py — Read environment test imports
-- edit_file: tests/test_environment.py — Assert the gate environment provides display, terminal and client library
-- edit_file: tests/e2e/terminal_driver.py — Name the missing terminal capability as a failure of the run
-- read_file: tests/e2e/README.md — Read the paragraph about the gate's requirements
-- edit_file: tests/e2e/README.md — Document that the image provides the client library too
-- run: ['which', 'Xvfb', 'xterm'] — Check whether the real-terminal gate can run locally
-- run: ['python3', '-c', 'import Xlib, sys; print(Xlib.__version__)'] — Check the X11 client library presence
-- run: ['ls', '../code'] — Check the sibling client repository for the terminal gate
-- search_files: ::|scenarios|argv @ tests/e2e — Find scenario selection support
-- search_files: e2e_scenarios|scenarios @ src/forgel — Understand scenario selection semantics
-- read_file: src/forgel/task_qa.py — See how named scenarios are passed to the e2e command
-- search_files: FORGEL_E2E_SCENARIOS @ tests/e2e — Check whether the terminal gate honours named scenarios
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read scenario filtering in the terminal gate
-- run: ['env', 'PYTHONPATH=src', 'FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Attempt the declared real-terminal gate for typing, selection/copy and scrolling
-- run: ['env', 'PYTHONPATH=src', 'python3', '-c', 'import sys, Xlib; print(sys.executable, Xlib.__file__)'] — Check whether the library imports with the gate's environment
-- run: ['python3', '-c', 'import sys; print(sys.executable); print(sys.path)'] — Inspect the interpreter and import path
-- run: ['python3', '-c', 'import Xlib; print(Xlib.__file__, Xlib.__version__)'] — Re-check the earlier successful import
-- run: ['env', 'PYTHONPATH=src', 'python3', '-c', 'import sys; print(sys.executable); print(sys.path)'] — Compare interpreter path with PYTHONPATH set
-- run: ['env', 'PYTHONPATH=src', 'FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling', '/Users/okalistratov/.forgel-cli/bin/python3.13', 'tests/e2e/run_client_terminal_e2e.py'] — Drive the real terminal with an interpreter that has the client library
-- edit_file: tests/e2e/terminal_driver.py — Import the module the capability check uses
-- run: ['env', 'PYTHONPATH=src', 'FORGEL_E2E_SCENARIOS=typing,select_and_copy,scrolling', '/Users/okalistratov/.forgel-cli/bin/python3.13', 'tests/e2e/run_client_terminal_e2e.py'] — Drive the real terminal after the import fix
-- run: ['env', 'PYTHONPATH=src', '/Users/okalistratov/.forgel-cli/bin/python3.13', 'tests/e2e/run_client_terminal_e2e.py'] — Run the full declared real-terminal gate in dependency order
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the repository test gate end to end
-- run: ['python3', '-m', 'ruff', 'check', 'src/forgel/controller.py', 'src/forgel/daemon.py', 'tests/test_controller.py', 'tests/test_daemon.py', 'tests/test_environment.py', 'tests/e2e/terminal_driver.py'] — Lint the changed Python files
-- search_files: asking again|no answer|controller.*model request failed @ docs — Find documentation that describes the controller retry
-- search_files: controlling agent @ docs — Find docs describing the controller contract
-- read_file: docs/engine-behaviour.md — Read documented model-failure behaviour
-- search_files: ^#+ |Controlling agent|controller @ docs/engine-behaviour.md — Locate the controller section of the behaviour doc
-- read_file: docs/engine-behaviour.md — Read the unattended controller behaviour section
-- edit_file: docs/engine-behaviour.md — Document that a decision without an answer ends with the recorded failure
-- edit_file: docs/engine-behaviour.md — Add the matching acceptance statement
-- read_file: src/forgel/controller.py — Verify the controller ending
-- read_file: src/forgel/daemon.py — Verify the daemon stop path
-- read_file: tests/test_client_terminal_behaviours.py — See how driver modules are imported in unit tests
+- read_file: src/forgel/controller.py
+- search_files: def test_|clarif|no_cap|no cap|no_answer|no answer @ tests/test_controller.py
+- read_file: tests/test_controller.py
+- read_file: tests/test_controller.py
+- search_files: ControllerError|no answer|_controller_stopped @ src/forgel/daemon.py
+- read_file: src/forgel/daemon.py
+- read_file: tests/test_controller.py
+- search_files: no answer|ControllerError|clarif|unknown operation|non_json|asked_again @ tests/test_daemon.py
+- read_file: tests/test_daemon.py
+- search_files: asked_again|retry_cap|is_retried|tool_markup|invalid operation|deploy @ tests
+- search_files: class ScriptedModelClient @ src/forgel/model.py
+- read_file: tests/test_release_train.py
+- read_file: src/forgel/model.py
+- run: ['grep', '-rn', 'ControllerError', 'src/forgel', 'tests'] — find every caller that handles the controller failure and its tests
+- search_files: cannot decide|I will retry|not json|no JSON decision|clarification @ tests
+- search_files: controller\.decide|decide\( @ src/forgel *.py
+- read_file: src/forgel/coding_agent.py
+- read_file: src/forgel/planner.py
+- read_file: src/forgel/release_train.py
+- run: ['grep', '-n', '-A', '20', 'except Exception as exc:  # noqa: BLE001 - the release must keep', 'src/forgel/release_train.py'] — see how release train handles a controller decision failure
+- search_files: controller_error @ src/forgel/release_train.py
+- read_file: src/forgel/release_train.py
+- read_file: src/forgel/release_train.py
+- read_file: src/forgel/release_train.py
+- run: ['grep', '-rn', 'ScriptedModelClient', 'tests/test_free_text_spec.py', 'tests/test_daemon.py', 'tests/test_release_train.py', 'tests/test_planner.py'] — find tests that script controller replies outside test_controller
+- read_file: tests/test_free_text_spec.py
+- read_file: tests/test_daemon.py
+- read_file: tests/test_release_train.py
+- search_files: no answer|could not|controlling agent stopped|unavailable @ docs/engine-behaviour.md
+- read_file: docs/engine-behaviour.md
+- run: ['grep', '-rn', 'refused\\|only a failed', 'docs/engine-behaviour.md', 'src/forgel/controller.py', 'src/forgel/daemon.py'] — check whether the narrowing assumption leaked into the tree
+- read_file: tests/test_controller.py
+- edit_file: src/forgel/controller.py
+- edit_file: src/forgel/controller.py
+- read_file: src/forgel/controller.py
+- edit_file: tests/test_controller.py
+- edit_file: tests/test_controller.py
+- edit_file: tests/test_controller.py
+- edit_file: tests/test_controller.py
+- edit_file: tests/test_daemon.py
+- edit_file: tests/test_release_train.py
+- run: ['python3', '-m', 'unittest', 'tests.test_controller', 'tests.test_daemon', 'tests.test_release_train'] — verify the changed controller, daemon and release-train behaviour
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — confirm the repository test gate completes and passes
+- read_file: environment/Dockerfile
+- run: ['grep', '-n', '-i', 'xlib\\|xvfb\\|xterm\\|missing\\|X11', 'tests/test_environment.py', 'tests/e2e/terminal_driver.py', 'tests/e2e/README.md'] — confirm the real-terminal gate capabilities and failure-by-name checks are present
+- run: ['python3', '-m', 'ruff', 'check', 'src/forgel/controller.py', 'src/forgel/daemon.py', 'tests/test_controller.py', 'tests/test_daemon.py', 'tests/test_release_train.py'] — keep the changed files lint-clean
+- run: ['python3', '-m', 'py_compile', 'src/forgel/controller.py', 'tests/test_controller.py', 'tests/test_daemon.py', 'tests/test_release_train.py'] — at least confirm the changed files compile
+- run: ['which', 'ruff'] — locate a ruff binary for the lint check
+- bash: grep -n "line-length\\|LineLength" pyproject.toml; awk 'length > 79 {print FILENAME": "FNR": "length}' src/forgel/controller.py tests/test_controller.py tests/test_daemon.py tests/test_release_train.py | head -20 — check style limits for the edited lines
+- search_files: line-length|ruff @ pyproject.toml
+- read_file: src/forgel/controller.py
+- read_file: tests/test_controller.py
