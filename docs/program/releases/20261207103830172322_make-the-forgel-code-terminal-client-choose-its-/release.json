@@ -6,7 +6,7 @@
   "release_class": "minor",
   "plan_id": "20261207103924_make-the-forgel-code-terminal-client-cho",
   "created_at": "2026-12-07T11:11:52+00:00",
-  "status": "planned",
+  "status": "running",
   "tasks": [
     "20261207235245_make-the-test-suite-terminate-and-the-re",
     "20261207111152_report-the-active-project-and-the-projec",
@@ -58,6 +58,12 @@
     {
       "status": "planned",
       "at": "2026-12-07T23:52:50+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-08T10:27:06+00:00"
     }
-  ]
+  ],
+  "next_at": "",
+  "error_retries": 0
 }
