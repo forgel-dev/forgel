@@ -26,8 +26,6 @@ dev = [
   "ruff>=0.6",
   "mypy>=1.11",
   "coverage>=7.6",
-  # The client terminal gate drives a real terminal window on a private display.
-  "python-xlib>=0.33",
 ]
 github = [
   # cryptography 49+ no longer ships macOS x86_64 wheels, so an Intel Mac

@@ -2430,6 +2430,23 @@ class Steps:
     # -- 7. selecting text and copying it -------------------------------
     def select_and_copy(self) -> None:
         found, screen, turns = self._scroll_until(ANSWER)
+        if not found:
+            # The text the pointer selects is an answer the session has
+            # already given, so a run whose steps start here asks the session
+            # for one through its own interface first.
+            self._scroll_home()
+            self._ask(MESSAGE)
+            self._wait(ANSWER)
+            self._ready()
+            found, screen, turns = self._scroll_until(ANSWER)
+        if found and turns == 0:
+            # The answer is on the live view, where the session is still
+            # finishing its own drawing. The rows a selection has to leave
+            # untouched are the rows once it rests.
+            screen = self._still(self.terminal)
+            self.screen = screen
+            self._locate_prompt()
+            found = ANSWER in screen
         first = _text(screen).splitlines()[:1]
         row = self._row_of(ANSWER, first[0] if first else "") if found else None
         if row is None:
@@ -2697,6 +2714,16 @@ class Steps:
     def scrolling(self) -> None:
         before = self._settled()
         reached, up, turns = self._scroll_until("Report start.")
+        if not reached:
+            # The earlier output it scrolls back through is a long answer the
+            # session has already written, so a run whose steps start here
+            # asks the session for one through its own interface first.
+            self._scroll_home()
+            self._ask(LONG_MESSAGE)
+            self._wait("Report end.", timeout=180)
+            self._ready()
+            before = self._settled()
+            reached, up, turns = self._scroll_until("Report start.")
         self.terminal.scrolling(up=True, turns=4)
         further = self._read()
         moved = further != up

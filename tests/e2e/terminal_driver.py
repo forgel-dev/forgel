@@ -14,14 +14,16 @@ terminal's own.
 
 from __future__ import annotations
 
+import ctypes
+import ctypes.util
 import json
 import os
-import select
 import shutil
 import subprocess
 import threading
 import time
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
@@ -335,14 +337,10 @@ class Terminal:
         columns: int = 100,
         rows: int = 30,
     ) -> None:
-        try:
-            from Xlib import display as xdisplay  # noqa: F401
-            from Xlib.ext import xtest  # noqa: F401
-        except ImportError as exc:
-            raise GateError(
-                "the X11 client library is not installed, so no real terminal "
-                f"can be driven: {exc}"
-            ) from exc
+        # The display, the terminal window and its events are driven through
+        # the machine's own X11 client library; a machine without it cannot be
+        # driven, and the run says so before it starts a display of its own.
+        x_libraries()
         for program in ("Xvfb", "xterm"):
             if shutil.which(program) is None:
                 raise GateError(
@@ -406,13 +404,13 @@ class Terminal:
         stream = process.stderr
         return tail(stream.read() if stream is not None else "")
 
-    def _terminal_window(self, timeout: float = 30.0) -> Any:
+    def _terminal_window(self, timeout: float = 30.0) -> _Window:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             windows = [
-                child
-                for child in self._x.display.screen().root.query_tree().children
-                if child.get_geometry().depth > 0
+                self._x.window(child)
+                for child in self._x.children(self._x.root)
+                if self._x.geometry(child).depth > 0
             ]
             if windows:
                 return max(
@@ -430,6 +428,9 @@ class Terminal:
         )
 
     def close(self) -> None:
+        # The connection goes first: a client whose display is torn down
+        # under it has no way to close cleanly.
+        self._x.close()
         for process in (self.terminal, self.xvfb):
             if process.poll() is None:
                 process.terminate()
@@ -439,7 +440,6 @@ class Terminal:
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait(timeout=5)
-        self._x.close()
 
     # -- real terminal events -------------------------------------------
     def focus(self) -> None:
@@ -533,18 +533,13 @@ class Terminal:
 
         if not rows:
             return None
-        from Xlib import X
 
         geometry = self.window.get_geometry()
-        image = self.window.get_image(
-            0, 0, geometry.width, geometry.height, X.ZPixmap, 0xFFFFFFFF
-        )
-        data = image.data
-        stride = max(1, len(data) // max(1, geometry.height))
-        step = max(1, stride // max(1, geometry.width))
+        data, stride, step, order = self._x.image(self.window)
+        byteorder = "little" if order == 0 else "big"
 
         def pixel(offset: int) -> tuple[int, int, int]:
-            value = int.from_bytes(data[offset : offset + step], "little")
+            value = int.from_bytes(data[offset : offset + step], byteorder)
             return (value & 0xFF, (value >> 8) & 0xFF, (value >> 16) & 0xFF)
 
         whole: Counter[tuple[int, int, int]] = Counter()
@@ -631,94 +626,413 @@ _KEY_NAMES = {
 }
 
 
+# The X11 client library the driver speaks to. The driver loads the machine's
+# own library instead of a Python binding of it, so the run needs nothing
+# installed beside the display server and the terminal emulator it drives.
+_X11_LIBRARIES = ("X11", "Xtst")
+_X11_LIBRARY_DIRS = (
+    "/opt/X11/lib",
+    "/usr/lib/x86_64-linux-gnu",
+    "/usr/lib64",
+    "/usr/lib",
+)
+_X11_LIBRARY_NAMES = ("lib{}.dylib", "lib{}.so.6", "lib{}.so")
+
+# The X11 constants and event shapes the driver reads the display with.
+_SELECTION_NOTIFY = 31
+_REVERT_TO_PARENT = 2
+_CURRENT_TIME = 0
+_ZPIXMAP = 2
+_ANY_PROPERTY_TYPE = 0
+_EVENT_SIZE = 32  # the event union, in longs, is smaller than this
+
+
+@dataclass(frozen=True)
+class _Geometry:
+    """A window's place and size on the display."""
+
+    x: int
+    y: int
+    width: int
+    height: int
+    depth: int
+
+
+class _Window:
+    """One X11 window, read through the client library that owns it."""
+
+    def __init__(self, x11: "_X11", value: int) -> None:
+        self._x11 = x11
+        self.id = value
+
+    def get_geometry(self) -> _Geometry:
+        return self._x11.geometry(self.id)
+
+
+class _Image(ctypes.Structure):
+    """The fields of an X11 image the driver reads a window back with."""
+
+    _fields_ = [
+        ("width", ctypes.c_int),
+        ("height", ctypes.c_int),
+        ("xoffset", ctypes.c_int),
+        ("format", ctypes.c_int),
+        ("data", ctypes.c_void_p),
+        ("byte_order", ctypes.c_int),
+        ("bitmap_unit", ctypes.c_int),
+        ("bitmap_bit_order", ctypes.c_int),
+        ("bitmap_pad", ctypes.c_int),
+        ("depth", ctypes.c_int),
+        ("bytes_per_line", ctypes.c_int),
+        ("bits_per_pixel", ctypes.c_int),
+        ("red_mask", ctypes.c_ulong),
+        ("green_mask", ctypes.c_ulong),
+        ("blue_mask", ctypes.c_ulong),
+        ("obdata", ctypes.c_void_p),
+        ("create_image", ctypes.c_void_p),
+        ("destroy_image", ctypes.c_void_p),
+        ("get_pixel", ctypes.c_void_p),
+        ("put_pixel", ctypes.c_void_p),
+        ("sub_image", ctypes.c_void_p),
+        ("add_pixel", ctypes.c_void_p),
+    ]
+
+
+class _SelectionEvent(ctypes.Structure):
+    """The fields an answer for the terminal's selection is delivered with."""
+
+    _fields_ = [
+        ("type", ctypes.c_int),
+        ("serial", ctypes.c_ulong),
+        ("send_event", ctypes.c_int),
+        ("display", ctypes.c_void_p),
+        ("requestor", ctypes.c_ulong),
+        ("selection", ctypes.c_ulong),
+        ("target", ctypes.c_ulong),
+        ("property", ctypes.c_ulong),
+        ("time", ctypes.c_ulong),
+    ]
+
+
+def _declare(lib: Any, xtst: Any) -> None:
+    """Tell ctypes the shape of every call the driver makes on the library."""
+
+    handle = ctypes.c_void_p
+    window = ctypes.c_ulong
+    atom = ctypes.c_ulong
+    lib.XOpenDisplay.restype = handle
+    lib.XOpenDisplay.argtypes = [ctypes.c_char_p]
+    lib.XCloseDisplay.argtypes = [handle]
+    lib.XDefaultScreen.restype = ctypes.c_int
+    lib.XDefaultScreen.argtypes = [handle]
+    lib.XRootWindow.restype = window
+    lib.XRootWindow.argtypes = [handle, ctypes.c_int]
+    lib.XSync.argtypes = [handle, ctypes.c_int]
+    lib.XPending.restype = ctypes.c_int
+    lib.XPending.argtypes = [handle]
+    lib.XNextEvent.argtypes = [handle, handle]
+    lib.XQueryTree.restype = ctypes.c_int
+    lib.XQueryTree.argtypes = [
+        handle,
+        window,
+        ctypes.POINTER(window),
+        ctypes.POINTER(window),
+        ctypes.POINTER(ctypes.POINTER(window)),
+        ctypes.POINTER(ctypes.c_uint),
+    ]
+    lib.XGetGeometry.restype = ctypes.c_int
+    lib.XGetGeometry.argtypes = [
+        handle,
+        window,
+        ctypes.POINTER(window),
+        ctypes.POINTER(ctypes.c_int),
+        ctypes.POINTER(ctypes.c_int),
+        ctypes.POINTER(ctypes.c_uint),
+        ctypes.POINTER(ctypes.c_uint),
+        ctypes.POINTER(ctypes.c_uint),
+        ctypes.POINTER(ctypes.c_uint),
+    ]
+    lib.XSetInputFocus.argtypes = [
+        handle,
+        window,
+        ctypes.c_int,
+        ctypes.c_ulong,
+    ]
+    lib.XKeysymToKeycode.restype = ctypes.c_ubyte
+    lib.XKeysymToKeycode.argtypes = [handle, ctypes.c_ulong]
+    lib.XStringToKeysym.restype = ctypes.c_ulong
+    lib.XStringToKeysym.argtypes = [ctypes.c_char_p]
+    lib.XkbKeycodeToKeysym.restype = ctypes.c_ulong
+    lib.XkbKeycodeToKeysym.argtypes = [
+        handle,
+        ctypes.c_ubyte,
+        ctypes.c_int,
+        ctypes.c_int,
+    ]
+    lib.XInternAtom.restype = atom
+    lib.XInternAtom.argtypes = [handle, ctypes.c_char_p, ctypes.c_int]
+    lib.XGetSelectionOwner.restype = window
+    lib.XGetSelectionOwner.argtypes = [handle, atom]
+    lib.XConvertSelection.argtypes = [handle, atom, atom, atom, window, ctypes.c_ulong]
+    lib.XCreateSimpleWindow.restype = window
+    lib.XCreateSimpleWindow.argtypes = [
+        handle,
+        window,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_uint,
+        ctypes.c_uint,
+        ctypes.c_uint,
+        ctypes.c_ulong,
+        ctypes.c_ulong,
+    ]
+    lib.XDestroyWindow.argtypes = [handle, window]
+    lib.XResizeWindow.argtypes = [handle, window, ctypes.c_uint, ctypes.c_uint]
+    lib.XGetWindowProperty.restype = ctypes.c_int
+    lib.XGetWindowProperty.argtypes = [
+        handle,
+        window,
+        atom,
+        ctypes.c_long,
+        ctypes.c_long,
+        ctypes.c_int,
+        atom,
+        ctypes.POINTER(atom),
+        ctypes.POINTER(ctypes.c_int),
+        ctypes.POINTER(ctypes.c_ulong),
+        ctypes.POINTER(ctypes.c_ulong),
+        ctypes.POINTER(ctypes.POINTER(ctypes.c_ubyte)),
+    ]
+    lib.XFree.argtypes = [handle]
+    lib.XGetImage.restype = ctypes.POINTER(_Image)
+    lib.XGetImage.argtypes = [
+        handle,
+        window,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_uint,
+        ctypes.c_uint,
+        ctypes.c_ulong,
+        ctypes.c_int,
+    ]
+    for name in ("XTestFakeKeyEvent", "XTestFakeButtonEvent"):
+        function = getattr(xtst, name)
+        function.restype = ctypes.c_int
+        function.argtypes = [
+            handle,
+            ctypes.c_uint,
+            ctypes.c_int,
+            ctypes.c_ulong,
+        ]
+    xtst.XTestFakeMotionEvent.restype = ctypes.c_int
+    xtst.XTestFakeMotionEvent.argtypes = [
+        handle,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_ulong,
+    ]
+
+
+def x_libraries(
+    loader: Callable[[str], Any] | None = None,
+) -> tuple[Any, Any]:
+    """Load the X11 client library and its input extension.
+
+    The terminal is driven through the machine's own graphics client library,
+    so a machine that does not have it cannot be driven at all. That is a
+    failure of the run, named with the library it lacks, never a step that is
+    quietly passed over.
+
+    Both libraries are taken from one installation: a process that carried two
+    copies of the client library would drive the display through neither of
+    them reliably.
+    """
+
+    load = loader or ctypes.CDLL
+    for directory in _x_library_directories():
+        paths = [_library_file(directory, label) for label in _X11_LIBRARIES]
+        if not all(paths):
+            continue
+        loaded: list[Any] = []
+        for path in paths:
+            try:
+                loaded.append(load(path))
+            except OSError:
+                break
+        if len(loaded) == len(paths):
+            lib, xtst = loaded
+            _declare(lib, xtst)
+            return lib, xtst
+    raise GateError(
+        "the X11 client library (X11 and Xtst) is not installed, so no real "
+        "terminal can be driven"
+    )
+
+
+def _x_library_directories() -> list[str]:
+    """The places one installation of the client library may keep its files."""
+
+    directories: list[str] = []
+    shared = ctypes.util.find_library("X11")
+    if shared:
+        directories.append(os.path.dirname(shared))
+    directories.extend(_X11_LIBRARY_DIRS)
+    found: list[str] = []
+    for directory in directories:
+        if directory and directory not in found:
+            found.append(directory)
+    return found
+
+
+def _library_file(directory: str, label: str) -> str:
+    """The file of one library of an installation, or an empty string."""
+
+    for pattern in _X11_LIBRARY_NAMES:
+        candidate = os.path.join(directory, pattern.format(label))
+        if os.path.isfile(candidate):
+            return candidate
+    return ""
+
+
 class _X11:
     """The X11 operations the scenario uses, on real windows and events."""
 
     def __init__(self, name: str) -> None:
-        from Xlib import display as xdisplay
-
+        self.lib, self.xtst = x_libraries()
         self.name = name
-        self.display = xdisplay.Display(name)
         self.probe = "FORGEL_PROBE"
+        self.display = self.lib.XOpenDisplay(name.encode())
+        if not self.display:
+            raise GateError(f"the display {name} cannot be opened")
+        self.screen_number = self.lib.XDefaultScreen(self.display)
+        self.root = self.lib.XRootWindow(self.display, self.screen_number)
 
     @staticmethod
     def connectable(name: str) -> bool:
-        from Xlib import display as xdisplay
-
         try:
-            connection = xdisplay.Display(name)
-        except Exception:  # noqa: BLE001 - a display that is not up yet
+            lib, _xtst = x_libraries()
+        except GateError:
             return False
-        connection.close()
+        connection = lib.XOpenDisplay(name.encode())
+        if not connection:
+            return False
+        lib.XCloseDisplay(connection)
         return True
 
     def close(self) -> None:
+        if not self.display:
+            return
         try:
-            self.display.close()
+            self.lib.XCloseDisplay(self.display)
         except Exception:  # noqa: BLE001 - closing twice is harmless
             pass
+        self.display = None
+
+    def window(self, value: int) -> _Window:
+        """One window of the display, driven and read through the library."""
+
+        return _Window(self, value)
+
+    def children(self, window: Any) -> list[int]:
+        root_return = ctypes.c_ulong()
+        parent_return = ctypes.c_ulong()
+        children = ctypes.POINTER(ctypes.c_ulong)()
+        count = ctypes.c_uint()
+        status = self.lib.XQueryTree(
+            self.display,
+            self._ident(window),
+            ctypes.byref(root_return),
+            ctypes.byref(parent_return),
+            ctypes.byref(children),
+            ctypes.byref(count),
+        )
+        if not status:
+            return []
+        try:
+            return [children[index] for index in range(count.value)]
+        finally:
+            self.lib.XFree(ctypes.cast(children, ctypes.c_void_p))
+
+    def geometry(self, window: Any) -> _Geometry:
+        root_return = ctypes.c_ulong()
+        x = ctypes.c_int()
+        y = ctypes.c_int()
+        width = ctypes.c_uint()
+        height = ctypes.c_uint()
+        border = ctypes.c_uint()
+        depth = ctypes.c_uint()
+        status = self.lib.XGetGeometry(
+            self.display,
+            self._ident(window),
+            ctypes.byref(root_return),
+            ctypes.byref(x),
+            ctypes.byref(y),
+            ctypes.byref(width),
+            ctypes.byref(height),
+            ctypes.byref(border),
+            ctypes.byref(depth),
+        )
+        if not status:
+            raise GateError("the terminal window is no longer on the display")
+        return _Geometry(x.value, y.value, width.value, height.value, depth.value)
 
     def focus(self, window: Any) -> None:
-        from Xlib import X
-
-        window.set_input_focus(X.RevertToParent, X.CurrentTime)
-        self.display.sync()
+        self.lib.XSetInputFocus(
+            self.display,
+            self._ident(window),
+            _REVERT_TO_PARENT,
+            _CURRENT_TIME,
+        )
+        self.sync()
 
     def character(self, character: str) -> None:
         """One character, as the key combination a keyboard needs for it."""
 
-        from Xlib import XK
-
         name = _KEY_NAMES.get(character, character)
-        keysym = XK.string_to_keysym(name)
+        keysym = int(self.lib.XStringToKeysym(name.encode()))
         if not keysym:
             raise GateError(f"the terminal cannot type {character!r}")
-        keycode = self.display.keysym_to_keycode(keysym)
+        keycode = int(self.lib.XKeysymToKeycode(self.display, keysym))
         if not keycode:
             raise GateError(f"the terminal has no key for {character!r}")
-        shift = self.display.keycode_to_keysym(keycode, 0) != keysym
+        shift = (
+            int(self.lib.XkbKeycodeToKeysym(self.display, keycode, 0, 0))
+            != keysym
+        )
         self.press_keys(keycode, shift=shift)
 
     def press(self, name: str, ctrl: bool = False, shift: bool = False) -> None:
-        from Xlib import XK
-
-        keycode = self.display.keysym_to_keycode(XK.string_to_keysym(name))
+        keysym = int(self.lib.XStringToKeysym(name.encode()))
+        keycode = int(self.lib.XKeysymToKeycode(self.display, keysym))
         self.press_keys(keycode, ctrl=ctrl, shift=shift)
 
     def press_keys(
         self, keycode: int, ctrl: bool = False, shift: bool = False
     ) -> None:
-        from Xlib import X, XK
-        from Xlib.ext import xtest
-
         modifiers = []
         if ctrl:
-            modifiers.append(
-                self.display.keysym_to_keycode(XK.string_to_keysym("Control_L"))
-            )
+            modifiers.append(self._modifier("Control_L"))
         if shift:
-            modifiers.append(
-                self.display.keysym_to_keycode(XK.string_to_keysym("Shift_L"))
-            )
+            modifiers.append(self._modifier("Shift_L"))
         for modifier in modifiers:
-            xtest.fake_input(self.display, X.KeyPress, modifier)
-        xtest.fake_input(self.display, X.KeyPress, keycode)
-        xtest.fake_input(self.display, X.KeyRelease, keycode)
+            self.xtst.XTestFakeKeyEvent(self.display, modifier, 1, 0)
+        self.xtst.XTestFakeKeyEvent(self.display, keycode, 1, 0)
+        self.xtst.XTestFakeKeyEvent(self.display, keycode, 0, 0)
         for modifier in reversed(modifiers):
-            xtest.fake_input(self.display, X.KeyRelease, modifier)
-        self.display.sync()
+            self.xtst.XTestFakeKeyEvent(self.display, modifier, 0, 0)
+        self.sync()
 
     def wheel(self, button: int) -> None:
-        from Xlib import X
-        from Xlib.ext import xtest
-
-        xtest.fake_input(self.display, X.ButtonPress, button)
-        xtest.fake_input(self.display, X.ButtonRelease, button)
-        self.display.sync()
+        self.xtst.XTestFakeButtonEvent(self.display, button, 1, 0)
+        self.xtst.XTestFakeButtonEvent(self.display, button, 0, 0)
+        self.sync()
 
     def resize(self, window: Any, width: int, height: int) -> None:
-        window.configure(width=width, height=height)
-        self.display.sync()
+        self.lib.XResizeWindow(
+            self.display, self._ident(window), width, height
+        )
+        self.sync()
 
     def drag(
         self,
@@ -735,8 +1049,6 @@ class _X11:
         pointer happened to leave.
         """
 
-        from Xlib import X
-
         first = self._absolute(window, start)
         last = self._absolute(window, end)
         # The terminal reads the cell it presses in from the pointer's own
@@ -745,7 +1057,7 @@ class _X11:
         self._motion(first)
         self._motion((first[0] + 2, first[1]))
         time.sleep(DRAG_SETTLE)
-        self._button(X.ButtonPress)
+        self._button(True)
         time.sleep(DRAG_SETTLE)
         for index in range(1, steps + 1):
             self._motion(
@@ -757,32 +1069,8 @@ class _X11:
             time.sleep(DRAG_STEP)
         self._motion(last)
         time.sleep(DRAG_SETTLE)
-        self._button(X.ButtonRelease)
+        self._button(False)
         time.sleep(0.03)
-
-    def _absolute(self, window: Any, point: tuple[int, int]) -> tuple[int, int]:
-        """One point of the window, in the coordinates the pointer moves in."""
-
-        geometry = window.get_geometry()
-        return geometry.x + point[0], geometry.y + point[1]
-
-    def _motion(self, point: tuple[int, int]) -> None:
-        """Move the pointer to one point of the display."""
-
-        from Xlib import X
-        from Xlib.ext import xtest
-
-        root = self.display.screen().root
-        xtest.fake_input(
-            self.display, X.MotionNotify, root=root.id, x=point[0], y=point[1]
-        )
-        self.display.sync()
-
-    def _button(self, kind: int) -> None:
-        from Xlib.ext import xtest
-
-        xtest.fake_input(self.display, kind, 1)
-        self.display.sync()
 
     def point(self, window: Any, where: tuple[int, int]) -> None:
         """Move the pointer onto the window without pressing a button."""
@@ -790,44 +1078,144 @@ class _X11:
         self._motion(self._absolute(window, where))
 
     def owns(self, name: str) -> bool:
-        return bool(self.display.get_selection_owner(self.display.intern_atom(name)))
+        return bool(
+            self.lib.XGetSelectionOwner(self.display, self._atom(name))
+        )
+
+    def image(self, window: Any) -> tuple[bytes, int, int, int]:
+        """The window's pixels: the rows, the row stride, the pixel and order."""
+
+        geometry = self.geometry(window)
+        pixmap = self.lib.XGetImage(
+            self.display,
+            self._ident(window),
+            0,
+            0,
+            geometry.width,
+            geometry.height,
+            0xFFFFFFFF,
+            _ZPIXMAP,
+        )
+        if not pixmap:
+            raise GateError("the terminal window could not be read back")
+        picture = pixmap.contents
+        try:
+            stride = picture.bytes_per_line
+            data = ctypes.string_at(picture.data, stride * picture.height)
+            return (
+                data,
+                stride,
+                max(1, picture.bits_per_pixel // 8),
+                picture.byte_order,
+            )
+        finally:
+            destroy = ctypes.CFUNCTYPE(
+                ctypes.c_int, ctypes.POINTER(_Image)
+            )(picture.destroy_image)
+            destroy(pixmap)
 
     def selection(self, name: str) -> str:
-        from Xlib import X
-
-        atom = self.display.intern_atom(name)
-        target = self.display.intern_atom("UTF8_STRING")
-        property_atom = self.display.intern_atom(self.probe)
-        probe = self.display.screen().root.create_window(
-            0, 0, 1, 1, 0, self.display.screen().root_depth
+        atom = self._atom(name)
+        target = self._atom("UTF8_STRING")
+        property_atom = self._atom(self.probe)
+        requestor = self.lib.XCreateSimpleWindow(
+            self.display, self.root, 0, 0, 1, 1, 0, 0, 0
         )
         try:
-            probe.convert_selection(atom, target, property_atom, X.CurrentTime)
-            self.display.flush()
+            self.lib.XConvertSelection(
+                self.display,
+                atom,
+                target,
+                property_atom,
+                requestor,
+                _CURRENT_TIME,
+            )
+            self.sync()
             deadline = time.monotonic() + 5.0
             while time.monotonic() < deadline:
-                # The owner's answer is waited for on the connection itself, so
-                # a request that is never answered ends this read instead of
+                # The owner's answer is awaited on this connection only, so a
+                # request that is never answered ends the read instead of
                 # blocking the run on a terminal that will not speak again.
-                if not self.display.pending_events():
-                    ready, _writable, _broken = select.select(
-                        [self.display.fileno()], [], [], 0.05
-                    )
-                    if not ready:
-                        continue
-                event = self.display.next_event()
-                if event.type != X.SelectionNotify:
+                if not self.lib.XPending(self.display):
+                    time.sleep(0.02)
                     continue
-                if not event.property:
+                event = (ctypes.c_long * _EVENT_SIZE)()
+                self.lib.XNextEvent(self.display, ctypes.byref(event))
+                answer = ctypes.cast(
+                    ctypes.byref(event), ctypes.POINTER(_SelectionEvent)
+                ).contents
+                if answer.type != _SELECTION_NOTIFY:
+                    continue
+                if not answer.property:
                     return ""
-                value = event.requestor.get_full_property(property_atom, 0)
-                if value is None:
-                    return ""
-                raw = value.value
-                if isinstance(raw, bytes):
-                    return raw.decode("utf-8", "replace")
-                return str(raw)
+                return self._property(requestor, property_atom)
             return ""
         finally:
-            probe.destroy()
-            self.display.sync()
+            self.lib.XDestroyWindow(self.display, requestor)
+            self.sync()
+
+    def sync(self) -> None:
+        """Wait until the display has carried out everything asked of it."""
+
+        self.lib.XSync(self.display, 0)
+
+    def _modifier(self, name: str) -> int:
+        keysym = int(self.lib.XStringToKeysym(name.encode()))
+        return int(self.lib.XKeysymToKeycode(self.display, keysym))
+
+    def _atom(self, name: str) -> int:
+        return int(self.lib.XInternAtom(self.display, name.encode(), 0))
+
+    @staticmethod
+    def _ident(window: Any) -> int:
+        return window.id if isinstance(window, _Window) else int(window)
+
+    def _property(self, window: int, atom: int) -> str:
+        """The text the window holds under one property, removed as it is read."""
+
+        actual_type = ctypes.c_ulong()
+        actual_format = ctypes.c_int()
+        count = ctypes.c_ulong()
+        after = ctypes.c_ulong()
+        data = ctypes.POINTER(ctypes.c_ubyte)()
+        status = self.lib.XGetWindowProperty(
+            self.display,
+            window,
+            atom,
+            0,
+            1 << 20,
+            1,
+            _ANY_PROPERTY_TYPE,
+            ctypes.byref(actual_type),
+            ctypes.byref(actual_format),
+            ctypes.byref(count),
+            ctypes.byref(after),
+            ctypes.byref(data),
+        )
+        if status != 0 or not data:
+            return ""
+        try:
+            if actual_format.value != 8:
+                return ""
+            raw = ctypes.string_at(data, count.value)
+        finally:
+            self.lib.XFree(ctypes.cast(data, ctypes.c_void_p))
+        return raw.decode("utf-8", "replace")
+
+    def _absolute(self, window: Any, point: tuple[int, int]) -> tuple[int, int]:
+        """One point of the window, in the coordinates the pointer moves in."""
+
+        geometry = self.geometry(window)
+        return geometry.x + point[0], geometry.y + point[1]
+
+    def _motion(self, point: tuple[int, int]) -> None:
+        """Move the pointer to one point of the display."""
+
+        self.xtst.XTestFakeMotionEvent(
+            self.display, self.screen_number, point[0], point[1], 0
+        )
+        self.sync()
+
+    def _button(self, press: bool) -> None:
+        self.xtst.XTestFakeButtonEvent(self.display, 1, 1 if press else 0, 0)
+        self.sync()

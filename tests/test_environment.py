@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
+from unittest import mock
 
 from forgel.environment import (
     Environment,
@@ -406,17 +410,14 @@ class RepositoryEnvironmentTest(unittest.TestCase):
         image = (
             REPO_ROOT / "environment" / "Dockerfile"
         ).read_text(encoding="utf-8").lower()
-        for capability in ("xvfb", "xterm"):
+        # The display, the terminal window and the X11 client library its
+        # driver loads, with the input extension that delivers its events.
+        for capability in ("xvfb", "xterm", "libx11", "libxtst"):
             self.assertIn(
                 capability,
                 image,
                 "the environment does not provide " + capability,
             )
-        self.assertTrue(
-            "xlib" in image,
-            "the environment does not provide the X11 client library the "
-            "terminal driver needs",
-        )
 
     def test_the_repository_declares_the_e2e_gates(self) -> None:
         environment = load_environment(ProjectLayout.detect(REPO_ROOT))
@@ -439,6 +440,74 @@ class RepositoryEnvironmentTest(unittest.TestCase):
         self.assertIn("FORGEL_MODEL_MODE=script", self_hosting[0])
         argv = command_argv(client[0])
         self.assertTrue(argv, "the client e2e command does not parse")
+
+
+class TerminalGateDriverTest(unittest.TestCase):
+    """The real-terminal driver takes the X11 client library from the machine.
+
+    The gate has to drive a terminal on a machine that has the client library
+    and nothing installed for the driver itself; a machine that lacks it is a
+    failure of the run that names the missing capability.
+    """
+
+    def driver(self) -> Any:
+        path = REPO_ROOT / "tests" / "e2e" / "terminal_driver.py"
+        name = "forgel_e2e_terminal_driver"
+        spec = importlib.util.spec_from_file_location(name, path)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        return module
+
+    def test_a_machine_without_the_client_library_fails_and_names_it(
+        self,
+    ) -> None:
+        driver = self.driver()
+
+        def loader(path: str) -> Any:
+            raise OSError(f"cannot load {path}")
+
+        with self.assertRaises(driver.GateError) as caught:
+            driver.x_libraries(loader=loader)
+        message = str(caught.exception)
+        self.assertIn("X11 client library", message)
+        self.assertIn("X11", message)
+        self.assertIn("Xtst", message)
+        self.assertIn("no real terminal can be driven", message)
+
+    def test_the_client_library_and_its_input_extension_are_one_installation(
+        self,
+    ) -> None:
+        driver = self.driver()
+        loaded: list[str] = []
+
+        class Function:
+            restype = None
+            argtypes = None
+
+        class Library:
+            def __getattr__(self, name: str) -> Function:
+                return Function()
+
+        def loader(path: str) -> Library:
+            loaded.append(path)
+            return Library()
+
+        def file_of(directory: str, label: str) -> str:
+            return os.path.join(directory, "lib" + label + ".so")
+
+        with mock.patch.object(driver, "_library_file", side_effect=file_of):
+            lib, xtst = driver.x_libraries(loader=loader)
+        self.assertIsInstance(lib, Library)
+        self.assertIsInstance(xtst, Library)
+        self.assertEqual(
+            [os.path.basename(path) for path in loaded],
+            ["libX11.so", "libXtst.so"],
+        )
+        self.assertEqual(
+            os.path.dirname(loaded[0]), os.path.dirname(loaded[1])
+        )
 
 
 class CommandArgvTest(unittest.TestCase):

@@ -178,13 +178,18 @@ session starts on the project the owner picks with the client itself, so the
 command step judges a resume that follows that pick. The startup identity step
 reads the first screen of the run's own session before any typed input, and the
 region step judges that same live session. The `e2e_scenarios` entry in `environment.yaml` names each of them, so
-a task can run only the steps its change affects.
+a task can run only the steps its change affects. A named step that reads output an
+earlier step would have left on the terminal opens that output through the
+session's own interface first, so the steps it names are exercised on a real
+terminal even when they run alone.
 
-The run needs `Xvfb`, `xterm` and the Python X11 client library, and the
-environment contract's image provides all three, so the run opens its own
-display and drives a real terminal instead of stopping before it drives
-anything. A capability the environment cannot supply is reported as a failure
-of the run and named, because a terminal run that cannot be made is not a pass.
+The run needs `Xvfb`, `xterm` and the machine's X11 client library with its
+input extension, and the environment contract's image provides all of them, so
+the run opens its own display and drives a real terminal instead of stopping
+before it drives anything. The driver loads the library the machine has, so a
+host needs no package for it beyond the one the terminal emulator already uses.
+A capability the environment cannot supply is reported as a failure of the run
+and named, because a terminal run that cannot be made is not a pass.
 
 ## Where the e2e lives
 
