@@ -10,6 +10,7 @@
   "tasks": [
     "20261207235245_make-the-test-suite-terminate-and-the-re",
     "20261208111733_end-a-decision-when-the-model-client-can",
+    "20261208193411_make-an-engine-pause-hold-only-the-task-",
     "20261207111152_report-the-active-project-and-the-projec",
     "20261207111152_resolve-the-client-s-active-project-auto",
     "20261207111152_stream-the-live-progress-of-the-running-",
