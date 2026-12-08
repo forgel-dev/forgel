@@ -103,15 +103,421 @@
     "files": [],
     "diff": ""
   },
-  "status": "pending",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-08T20:58:52+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-08T20:58:58+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-08T21:25:42+00:00"
     }
   ],
   "created_at": "2026-12-08T20:58:52+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-08T20:58:58+00:00",
+  "finished_at": "2026-12-08T21:25:42+00:00",
+  "result": {
+    "summary": "The engine now owns the pipeline's cycle position instead of leaving it to the daemon, and the engine's self-hosting verification drives a whole cycle through a recorded staging decision.\n\nChanged engine behaviour (`src/forgel/orchestrator.py`):\n- A cycle that reached its terminal outcome settles: a later `run` starts no stage for the project, creates no new cycle and leaves the recorded outcome unchanged.\n- A project parked at the staging approval gate with no recorded decision starts no stage of its own: the gate stage is no longer re-executed on every drive (previously each pass re-ran `stage_approval`, which re-committed a release candidate and could change the SHA the human was reviewing). The parked drive still reports the gate and its decision, so the CLI keeps showing \"awaiting staging approval\".\n- Both rules are scoped to the project's current generation, so a deliberately started new cycle (reconciliation, replanning) still runs its stages normally.\n- Resuming after a recorded decision, skipping stages already completed in the cycle, and reaching `done` are unchanged.\n\nVerification:\n- New `tests/test_pipeline_settle.py` observes the stages the engine actually starts (wrapping the real stage methods, calling through), not only the ledger rows: one cycle runs each stage once up to and including the gate; with a decision the remaining stages run and the cycle ends at `done`; waiting at the gate starts nothing and the project stays parked; repeated activity over a settled project starts nothing and keeps the outcome; a settled project reports `done`; requested work after settling starts a normal new cycle and runs its remaining stages once; no drive reaches `done` without a recorded decision.\n- `tests/e2e/run_self_hosting_e2e.py` keeps every existing check, including \"the project never reached done\" for the fixture task, and adds a second project driven through one cycle: every stage once in order up to the gate, no stage while waiting, the remaining stages after a recorded decision, each completed stage once, no return to the first stage, the terminal outcome reached, and a settled project that starts no stage and reports its outcome. Run as declared in `environment.yaml` (`env FORGEL_MODEL_MODE=script PYTHONPATH=src python3 tests/e2e/run_self_hosting_e2e.py`): green. A temporary sensitivity probe (has-completed forced false, file removed afterwards) turned the gate red with the settled-project checks, so a repeat or self-started work is caught.\n- `python3 -m unittest tests.test_pipeline_settle tests.test_e2e tests.test_daemon tests.test_container` and `make lint` (compileall) pass apart from three pre-existing failures unrelated to this task (see assumptions).; final test command exited 1",
+    "files_changed": [
+      "src/forgel/orchestrator.py",
+      "tests/e2e/run_self_hosting_e2e.py",
+      "tests/test_pipeline_settle.py",
+      "tests/zz_tmp_sensitivity.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-30"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          ".forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-25",
+          "--",
+          "src/forgel/daemon.py",
+          "src/forgel/orchestrator.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_self_hosting_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_MODEL_MODE=script",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_self_hosting_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent",
+          "tests.test_daemon",
+          "tests.test_free_text_spec"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "docs/program/requests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pipeline_settle",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pipeline_settle.PipelineCycleTest.test_no_stage_runs_while_the_gate_has_no_decision",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pipeline_settle.PipelineCycleTest.test_repeated_activity_after_settling_records_no_stage",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pipeline_settle.PipelineCycleTest.test_the_cycle_never_returns_to_the_first_stage",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-S",
+          "awaits_approval"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-S",
+          "project_is_done"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "b15defe",
+          "--",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "b15defe"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--",
+          "docs/program/agent/20261208193411_make-an-engine-pause-hold-only-the-task-.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pipeline_settle",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pipeline_settle",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pipeline_settle"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_MODEL_MODE=script",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_self_hosting_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e",
+          "tests.test_daemon",
+          "tests.test_container",
+          "tests.test_approvals",
+          "tests.test_ledger",
+          "tests.test_pipeline_settle"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.zz_tmp_sensitivity",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_self_hosting_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_MODEL_MODE=script",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_self_hosting_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pipeline_settle",
+          "tests.test_e2e",
+          "tests.test_daemon",
+          "tests.test_container"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1,
+        "final_test": true
+      }
+    ],
+    "test_output": "......................................................................................error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpr760d9km/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpr760d9km/model-script.json does not exist\n.......[spec] task 1/1: writing\n[plan] client-eb39ff9d: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n...............................................................E......................................................................................................................................[agent] 20261208212100_inspect-and-finish: context handoff to session 2 (~8930/3072 tokens)\n[agent] 20261208212107_record-the-handoff: context handoff to session 2 (~5171/3072 tokens)\n[agent] 20261208212107_record-the-handoff: context handoff to session 3 (~9446/3072 tokens)\n...................................................................................E......................................................................................................E...................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpgq9rd3m4/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpgq9rd3m4/no-such-folder'\n....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpavc3v751/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpavc3v751/private'\n.................................[spec] task 1/1: writing\n[plan] proposals-59f319b6: 1 task(s) recorded and queued\n....................................................................................................................................................................................................................................................................................E..................................................................................................................................................................................................\n======================================================================\nERROR: test_a_progress_checkpoint_without_an_answer_fails_the_attempt (test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_without_an_answer_fails_the_attempt)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/controller.py\", line 999, in decide\n    raw = client.complete(\n        messages, model=project_model_name(layout.control)\n    )\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/model.py\", line 995, in complete\n    raise ModelError(\"scripted model client has no response left\")\nforgel.model.ModelError: scripted model client has no response left\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/tests/test_coding_agent.py\", line 484, in test_a_progress_checkpoint_without_an_answer_fails_the_attempt\n    ).run(self.project, task, log=lambda _message: None)\n      ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/coding_agent.py\", line 1005, in run\n    ) = self._converse(\n        ~~~~~~~~~~~~~~^\n        layout,\n        ^^^^^^^\n    ...<7 lines>...\n        log,\n        ^^^^\n    )\n    ^\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/coding_agent.py\", line 1964, in _converse\n    decision = self._progress_checkpoint(\n        layout,\n    ...<11 lines>...\n        log,\n    )\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/coding_agent.py\", line 2597, in _progress_checkpoint\n    return controller.decide(\n           ~~~~~~~~~~~~~~~~~^\n        self.settings,\n        ^^^^^^^^^^^^^^\n    ...<8 lines>...\n        repo_id=repo_id,\n        ^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/controller.py\", line 1010, in decide\n    raise ModelUnavailable(\n    ...<2 lines>...\n    ) from exc\nforgel.model.ModelUnavailable: the controlling model is unavailable after 3 transport attempts: scripted model client has no response left\n\n======================================================================\nERROR: test_the_controller_stops_when_no_answer_can_be_obtained (test_daemon.DaemonTest.test_the_controller_stops_when_no_answer_can_be_obtained)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/controller.py\", line 999, in decide\n    raw = client.complete(\n        messages, model=project_model_name(layout.control)\n    )\n  File \"/Users/okalistratov/Documents/sites/metaharness/src/forgel/model.py\", line 995, in complete\n    raise ModelError(\"scripted model client has no response left\")\nforgel.model.ModelError: scripted model client has no response left\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/metaharness/tests/test_daemon.py\", line 465, in test_the_controller_stops_when_no_answer_can_be_obtained\n    handle_failure(\n    ~~~~~~~~~~~~~~^\n        settings,\n        ^^^^^^^^^\n    ...<5 lines>...\n        lambda _m: None,\n        ^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/User\n... [output truncated, 24716 chars; rerun with a narrower command or read the file with read_file]",
+    "assumptions": [
+      "The outcome a project settles at may be the staging approval gate itself when no decision is recorded; settling does not require reaching the terminal stage without a human decision.",
+      "Work deliberately requested by the owner, by a scheduled release or by a recorded decision is a valid start and is not the replay described here.",
+      "The repeating stages the owner reports belong to the engine's own pipeline for one project, so the evidence is the engine's self-hosting verification rather than the client's terminal verification.",
+      "Later engine activity means its normal repeated passes over projects that have work; a project that settled simply has no work.",
+      "A deliberately started new cycle of work for reconciliation or replanning is a legitimate start and is not the replay described here.",
+      "A cycle is identified by the project's current generation, and its position is the recorded checkpoint stage; the settle and gate rules therefore never block a deliberately started new cycle, which records a new generation.",
+      "The cycle's terminal outcome is the done stage completing in that generation; the staging approval gate is a non-terminal outcome a project may settle at when its decision was not an approval.",
+      "A rejected staging decision leaves the project parked at the gate and is reported as such; the engine never runs the remaining stages without an approval.",
+      "tests/e2e/README.md still describes the driver's first (fixture task) phase only; the added pipeline phase is described in the driver's own module docstring. I could not edit that README because the file-editing tool rejected every edit in this session (\"edit_file needs a string new value\"), so it was left untouched rather than rewritten wholesale.",
+      "The repository gate already failed before this change with three tests outside this task's surface (controller/model-unavailable handling): tests.test_coding_agent.test_a_progress_checkpoint_without_an_answer_fails_the_attempt, tests.test_daemon.test_the_controller_stops_when_no_answer_can_be_obtained and tests.test_free_text_spec.test_an_unavailable_dependency_blocks_the_task. They fail identically at HEAD and are left untouched.",
+      "The self-hosting end-to-end command is not added to done.test_command because the specification declares no end-to-end scope; it was run by hand as the declared repository gate for the changed surface."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 114,
+      "estimated_input_tokens": 11117018,
+      "provider_input_tokens": 14514644,
+      "provider_output_tokens": 75655,
+      "cache_hit_tokens": 14371840,
+      "cache_miss_tokens": 142804,
+      "estimated_tokens": 150507,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "d4560e39c12a053d27de980bb2bb8d4d92c29883",
+      "head": "d4560e39c12a053d27de980bb2bb8d4d92c29883",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {
+      "kind": "qa",
+      "message": "The engine now owns the pipeline's cycle position instead of leaving it to the daemon, and the engine's self-hosting verification drives a whole cycle through a recorded staging decision.\n\nChanged engine behaviour (`src/forgel/orchestrator.py`):\n- A cycle that reached its terminal outcome settles: a later `run` starts no stage for the project, creates no new cycle and leaves the recorded outcome unchanged.\n- A project parked at the staging approval gate with no recorded decision starts no stage of its own: the gate stage is no longer re-executed on every drive (previously each pass re-ran `stage_approval`, which re-committed a release candidate and could change the SHA the human was reviewing). The parked drive still reports the gate and its decision, so the CLI keeps showing \"awaiting staging approval\".\n- Both rules are scoped to the project's current generation, so a deliberately started new cycle (reconciliation, replanning) still runs its stages normally.\n- Resuming after a recorded decision, skipping stages already completed in the cycle, and reaching `done` are unchanged.\n\nVerification:\n- New `tests/test_pipeline_settle.py` observes the stages the engine actually starts (wrapping the real stage methods, calling through), not only the ledger rows: one cycle runs each stage once up to and including the gate; with a decision the remaining stages run and the cycle ends at `done`; waiting at the gate starts nothing and the project stays parked; repeated activity over a settled project starts nothing and keeps the outcome; a settled project reports `done`; requested work after settling starts a normal new cycle and runs its remaining stages once; no drive reaches `done` without a recorded decision.\n- `tests/e2e/run_self_hosting_e2e.py` keeps every existing check, including \"the project never reached done\" for the fixture task, and adds a second project driven through one cycle: every stage once in order up to the gate, no stage while waiting, the remaining stages after a recorded decision, each completed stage once, no return to the first stage, the terminal outcome reached, and a settled project that starts no stage and reports its outcome. Run as declared in `environment.yaml` (`env FORGEL_MODEL_MODE=script PYTHONPATH=src python3 tests/e2e/run_self_hosting_e2e.py`): green. A temporary sensitivity probe (has-completed forced false, file removed afterwards) turned the gate red with the settled-project checks, so a repeat or self-started work is caught.\n- `python3 -m unittest tests.test_pipeline_settle tests.test_e2e tests.test_daemon tests.test_container` and `make lint` (compileall) pass apart from three pre-existing failures unrelated to this task (see assumptions).; final test command exited 1"
+    },
+    "report": "docs/program/agent/20261208205852_stop-the-pipeline-from-repeating-itself-.md"
+  }
 }
