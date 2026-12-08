@@ -291,6 +291,33 @@ def composed_text(rows: Sequence[str]) -> str:
     )
 
 
+def window_lines(rows: Sequence[str]) -> list[str]:
+    """The text each row of the input window holds, with its spacing kept.
+
+    The prompt and the indentation the session puts before the rows after the
+    first are dropped, and the padding up to the input window's border is
+    trimmed. Every character the owner typed, its spaces included, stays in
+    the comparison, so a keystroke that never reached the window and a space
+    the window lost are both visible to the step that reads the rows back.
+    """
+
+    drawn: list[str] = []
+    content_at = 0
+    for row in rows:
+        text = row.rstrip()
+        if text.endswith(INPUT_SIDE):
+            text = text[:-1]
+        if not drawn:
+            marker = text.find(PROMPT)
+            if marker < 0:
+                # The prompt is not drawn on the input line, so the rows do
+                # not hold a message the session is composing.
+                return []
+            content_at = marker + len(PROMPT)
+        drawn.append(text[content_at:].rstrip())
+    return drawn
+
+
 # The labels the client draws over the identity block and the screen regions.
 # The run reads them from the screen itself: it knows which value is the
 # client's and which is the engine's by the word the terminal displays beside
@@ -2573,66 +2600,67 @@ class Steps:
         self._ready()
 
     # -- 9. multi-line input --------------------------------------------
-    def _compose_lines(self, text: str, attempts: int = 2) -> str:
-        """Write a message over its lines and read back what the window holds.
+    def _compose_lines(self, text: str) -> list[str]:
+        """Write a message over its lines and return the rows it is drawn in.
 
-        The session redraws the input window as it takes each line, so a key
-        that lands while it draws may be lost. What the window holds is read
-        back, and the whole message is written again — up to the given number
-        of attempts — when the window does not hold every character of it.
+        The message is written once, exactly as it is meant, and the rows the
+        input window draws are returned unchanged for the caller to judge. A
+        keystroke the session loses is never typed again for it, so the caller
+        sees the loss instead of a second attempt hiding it.
         """
 
-        wanted = "".join(text.split())
-        drawn = ""
-        for _attempt in range(attempts):
-            self._settled()
-            for _line in range(len(text.split("\n")) + 1):
-                self.terminal.kill_line()
-            time.sleep(0.2)
-            self._read()
-            for index, part in enumerate(text.split("\n")):
-                if index:
-                    self.terminal.newline()
-                self._send(part)
-            time.sleep(0.3)
-            self._read()
-            drawn = composed_text(self._frame_rows())
-            if drawn == wanted:
-                break
-        return drawn
+        self._settled()
+        for _line in range(len(text.split("\n")) + 1):
+            self.terminal.kill_line()
+        time.sleep(0.2)
+        self._read()
+        for index, part in enumerate(text.split("\n")):
+            if index:
+                self.terminal.newline()
+            self._send(part)
+        time.sleep(0.3)
+        self._read()
+        return self._frame_rows()
 
     def multi_line(self) -> None:
         """Write a message over three lines, read it back, then send it."""
 
-        rows_of_text = len(MULTI_LINE.split("\n"))
-        typed = self._compose_lines(MULTI_LINE)
-        rows = self._frame_rows()
+        expected = MULTI_LINE.split("\n")
+        held = window_lines(self._compose_lines(MULTI_LINE))
         self._add(
             "multi-line input: the message is written over the rows of the "
             "input window before it is sent",
-            typed == "".join(MULTI_LINE.split()) and len(rows) == rows_of_text,
+            held == expected,
             "expected the %d-character message over %d rows of the input "
-            "window with nothing added or lost; the window held: %s"
+            "window exactly as typed, with nothing added or lost: %s; the "
+            "window held: %s"
             % (
                 len(MULTI_LINE),
-                rows_of_text,
-                self._shown(list(enumerate(rows))) or "no row",
+                len(expected),
+                self._shown(list(enumerate(expected))),
+                self._shown(list(enumerate(held))) or "no row",
             ),
         )
         self.terminal.press("Return")
-        # A session that has just been handed other work can take a while to
-        # answer, so the answer is awaited with room for that; what the wait
-        # observed is the evidence, and a message that never arrives still
+        # The step before this one answers a decision, so the session may be
+        # busy for longer than the standard wait before it draws the answer of
+        # the next message. The answer is awaited with room for that; what the
+        # wait observed is the evidence, and a message that never arrives still
         # fails this step.
         screen = self._wait(MULTI_LINE_ANSWER, timeout=SEND_TIMEOUT + 150)
         whole = self.bridge.said(MULTI_LINE)
         self._add(
             "multi-line input: a message of several lines reaches the engine whole",
             bool(whole) and MULTI_LINE_ANSWER in screen,
-            "the prompt held the lines %r; the model service received the "
-            "%d-character message with its line breaks intact (%d time(s)); "
-            "the terminal shows: %s"
-            % (tail(typed, 200), len(MULTI_LINE), len(whole), tail(screen, 400)),
+            "the input window held the lines %r; the model service received "
+            "the %d-character message with its line breaks intact (%d "
+            "time(s)); the terminal shows: %s"
+            % (
+                held,
+                len(MULTI_LINE),
+                len(whole),
+                tail(screen, 400),
+            ),
         )
         self._ready()
 

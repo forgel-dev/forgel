@@ -20,6 +20,7 @@ from run_client_terminal_e2e import (  # noqa: E402
     project_origin,
     release_stage,
     says_no_project,
+    window_lines,
 )
 
 
@@ -123,6 +124,44 @@ class ComposedTextTest(unittest.TestCase):
     def test_the_border_and_the_prompt_are_not_part_of_the_message(self) -> None:
         self.assertEqual(composed_text(["│ forgel> hello there │"]), "hellothere")
         self.assertEqual(composed_text(["│                      │"]), "")
+
+
+class WindowLinesTest(unittest.TestCase):
+    """A message of several lines is read back exactly as the window holds it."""
+
+    def test_the_rows_hold_the_message_with_its_spaces(self) -> None:
+        rows = [
+            "│ forgel> Summarize the fixture                    │",
+            "│         in two lines                             │",
+            "│         for the owner.                           │",
+        ]
+        self.assertEqual(
+            window_lines(rows),
+            ["Summarize the fixture", "in two lines", "for the owner."],
+        )
+
+    def test_a_space_the_window_lost_is_visible(self) -> None:
+        rows = [
+            "│ forgel> Summarize thefixture                     │",
+            "│         in two lines                             │",
+        ]
+        self.assertNotEqual(
+            window_lines(rows), ["Summarize the fixture", "in two lines"]
+        )
+
+    def test_a_character_the_window_lost_is_visible(self) -> None:
+        rows = ["│ forgel> Summarize the fixtur                     │"]
+        self.assertNotEqual(window_lines(rows), ["Summarize the fixture"])
+
+    def test_rows_that_carry_no_prompt_hold_no_message(self) -> None:
+        self.assertEqual(window_lines(["│         in two lines │"]), [])
+        self.assertEqual(window_lines([]), [])
+
+    def test_the_padding_up_to_the_border_is_not_the_message(self) -> None:
+        self.assertEqual(
+            window_lines(["│ forgel> in two lines                             │"]),
+            ["in two lines"],
+        )
 
 
 if __name__ == "__main__":
