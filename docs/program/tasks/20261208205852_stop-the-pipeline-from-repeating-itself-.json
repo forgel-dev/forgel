@@ -1,0 +1,117 @@
+{
+  "id": "20261208205852_stop-the-pipeline-from-repeating-itself-",
+  "title": "Stop the pipeline from repeating itself at the approval gate",
+  "spec": "docs/program/specs/20261208205852_stop-the-pipeline-from-repeating-itself-.md",
+  "summary": "A project that has been advanced through its pipeline and is waiting at the staging approval gate must not run its pipeline again on its own: after an approval is recorded and the pipeline completes, the project settles at the outcome it reached and starts no further work until the owner asks for it. The project's whole gate must run to completion and end green; today the run keeps showing the pipeline stages over and over — intake, jurisdiction, planning, specification, development, review, QA, acceptance, audit, approval awaiting staging approval, approval, done, and then intake again — instead of reaching its end.",
+  "requirements": [
+    "When a staging approval decision is recorded for a project parked at the approval gate, the pipeline continues from the point where it was parked and runs only the stages that remain.",
+    "A stage that has already completed in the same cycle of work is not executed again, neither later in the same run nor in a later run of that cycle.",
+    "The pipeline reaches its terminal outcome for the cycle and the run that drove it ends green instead of returning to the first stage.",
+    "The staging approval gate stays a hard stop: without a recorded decision the remaining stages do not run and the project stays parked, and only a recorded decision lets them run.",
+    "Once a project has reached its terminal outcome for a cycle, later engine activity starts no stage for it, creates no new cycle of work and leaves the recorded outcome unchanged.",
+    "A project waiting at the staging approval gate without a recorded decision also starts no pipeline work of its own while it waits.",
+    "Settling never blocks deliberate work: when the owner asks for further work on a settled project, that work starts normally.",
+    "A project that has settled reports the outcome it reached rather than an in-progress stage.",
+    "The engine's self-hosting verification drives one project through the pipeline across a recorded staging decision and observes every stage once, and it turns red when a stage repeats, when the run returns to the first stage, or when a settled project starts new work on its own."
+  ],
+  "acceptance": [
+    "Driving a project past a recorded staging decision shows each stage once, in the pipeline's order, ending at the terminal outcome: no stage appears a second time and the run does not return to the first stage.",
+    "After a recorded decision the remaining stages run and the run ends green.",
+    "With no recorded decision, the same drive leaves the project parked at the approval gate and runs no further stage.",
+    "Repeated engine activity over a project that reached its terminal outcome records no new stage and leaves its outcome unchanged.",
+    "Repeated engine activity over a project parked at the gate with no decision records no new stage and leaves it parked, while a settled project still runs newly requested work.",
+    "The engine's self-hosting verification observes each stage once and a settled project, and is green; a repeated stage, a return to the first stage or new self-started work turns it red."
+  ],
+  "work_packages": [
+    {
+      "title": "Pipeline continues after the gate decision and finishes",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "The approval gate remains a hard stop",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "A project settles at its outcome and starts nothing on its own",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "The self-hosting verification proves one pass and a settled project",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        5
+      ]
+    }
+  ],
+  "constraints": [
+    "Human gates keep their meaning: the pipeline never reaches its terminal outcome without a recorded staging decision, and a solution that reaches the end by bypassing the gate or satisfying it automatically is rejected.",
+    "Approvals and acceptance decisions already recorded in earlier cycles of work stay valid and readable.",
+    "Existing checks and their assertions are not removed or weakened; a check stating that a project must not reach its terminal outcome on its own stays in force.",
+    "The change stays inside the engine; the client and its installation are untouched.",
+    "The stage sequence and the meaning of each stage stay as they are."
+  ],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [
+    "The outcome a project settles at may be the staging approval gate itself when no decision is recorded; settling does not require reaching the terminal stage without a human decision.",
+    "Work deliberately requested by the owner, by a scheduled release or by a recorded decision is a valid start and is not the replay described here.",
+    "The repeating stages the owner reports belong to the engine's own pipeline for one project, so the evidence is the engine's self-hosting verification rather than the client's terminal verification.",
+    "Later engine activity means its normal repeated passes over projects that have work; a project that settled simply has no work.",
+    "A deliberately started new cycle of work for reconciliation or replanning is a legitimate start and is not the replay described here."
+  ],
+  "plan_id": "20261207103924_make-the-forgel-code-terminal-client-cho",
+  "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
+  "release_id": "20261207103830172322_make-the-forgel-code-terminal-client-choose-its-",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+      "scenarios": []
+    }
+  ],
+  "language": "",
+  "carry_over": {
+    "from_tasks": [
+      "20261207111152_show-the-running-work-and-its-progress-l"
+    ],
+    "files": [],
+    "diff": ""
+  },
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-08T20:58:52+00:00"
+    }
+  ],
+  "created_at": "2026-12-08T20:58:52+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
