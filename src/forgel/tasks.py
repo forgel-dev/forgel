@@ -453,6 +453,42 @@ def retry_task(
     return updated
 
 
+def resume_handed_over(layout: ProjectLayout) -> list[dict[str, Any]]:
+    """Resume paused tasks whose handed-over work has landed.
+
+    A handover task carries the paused source in ``carry_over.from_tasks``.
+    Once that task is accepted, the source's stated reason for waiting is
+    gone; resume it from its recorded stage instead of waiting for a model
+    decision.
+    """
+
+    items = list_tasks(layout)
+    accepted = {
+        str(task["id"])
+        for task in items
+        if str(task.get("status") or "") == "done"
+    }
+    resumed: list[dict[str, Any]] = []
+    for task in items:
+        if str(task.get("status") or "") != "paused":
+            continue
+        sources: set[str] = set()
+        for other in items:
+            if str(other.get("id") or "") not in accepted:
+                continue
+            carry = other.get("carry_over") or {}
+            sources.update(
+                str(item) for item in (carry.get("from_tasks") or [])
+            )
+        if str(task["id"]) not in sources:
+            continue
+        try:
+            resumed.append(retry_task(layout, str(task["id"])))
+        except ValueError:
+            continue
+    return resumed
+
+
 def pause_task(
     layout: ProjectLayout, task_id: str, reason: str = ""
 ) -> dict[str, Any]:

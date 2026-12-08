@@ -416,6 +416,40 @@ class TasksTest(unittest.TestCase):
         self.assertEqual(retried["status"], "pending")
         self.assertNotIn("resume_stage", retried["result"])
 
+    def test_an_accepted_handover_resumes_its_paused_source(self) -> None:
+        source = tasks.create_task(
+            self.layout, "Blocked work", ["A"], ["B"], repo_id="main"
+        )
+        tasks.update_task(
+            self.layout,
+            source["id"],
+            status="paused",
+            result={
+                "paused_from": "failed",
+                "qa": {"status": "fail"},
+                "failure": {"kind": "check", "message": "red"},
+            },
+        )
+        handover = tasks.create_task(
+            self.layout,
+            "Fix the blocker",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            carry_over={"from_tasks": [source["id"]], "files": []},
+        )
+        tasks.update_task(
+            self.layout, handover["id"], status="done"
+        )
+        resumed = tasks.resume_handed_over(self.layout)
+        self.assertEqual(
+            [item["id"] for item in resumed], [source["id"]]
+        )
+        stored = tasks.get_task(self.layout, source["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertEqual(stored["result"]["resume_stage"], "qa")
+
     def test_a_paused_task_is_not_runnable_and_is_reported(self) -> None:
         task = tasks.create_task(
             self.layout, "Hold", ["A"], ["B"], repo_id="main"

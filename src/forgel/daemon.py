@@ -1599,6 +1599,11 @@ def run_once(
                 f"[daemon] {project_id}: recovered interrupted task "
                 f"{task['id']} ({task['status']})"
             )
+        for task in tasks.resume_handed_over(layout):
+            log(
+                f"[daemon] {project_id}: resumed handed-over task "
+                f"{task['id']} ({task['status']})"
+            )
         release_actions = process_releases(
             settings,
             ledger,
