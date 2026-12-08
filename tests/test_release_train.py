@@ -1564,7 +1564,7 @@ class ReleaseTrainTest(unittest.TestCase):
         ]
         self.assertEqual(len(fix_tasks), 1)
 
-    def test_a_controller_unavailable_failure_is_retried_later(
+    def test_a_malformed_controller_answer_is_asked_again(
         self,
     ) -> None:
         release, task = self._release()
@@ -1576,7 +1576,17 @@ class ReleaseTrainTest(unittest.TestCase):
             status="failed",
             result=data,
         )
-        client = ScriptedModelClient(["I cannot decide."])
+        client = ScriptedModelClient(
+            [
+                "I cannot decide.",
+                json.dumps(
+                    {
+                        "operation": "task_retry",
+                        "reason": "run it again",
+                    }
+                ),
+            ]
+        )
         process_releases(
             self.settings,
             self.ledger,
@@ -1587,12 +1597,10 @@ class ReleaseTrainTest(unittest.TestCase):
         )
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
-        self.assertEqual(stored["status"], "failed")
-        self.assertTrue(stored.get("next_at"))
-        self.assertEqual(
-            (stored.get("last_error") or {}).get("stage"),
-            "controller",
-        )
+        self.assertEqual(stored["status"], "running")
+        queued = get_task(self.layout, str(task["id"]))
+        assert queued is not None
+        self.assertEqual(queued["status"], "pending")
 
     def test_a_stop_reply_cannot_stop_an_audit_finding(self) -> None:
         release, _task = self._release()
@@ -2339,7 +2347,7 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(stored["status"], "running")
         self.assertEqual(stored["last_error"]["stage"], "respec")
 
-    def test_a_controller_failure_is_retried_later(self) -> None:
+    def test_a_controller_retry_is_applied(self) -> None:
         release, task = self._release()
         update_task(
             self.layout,
@@ -2355,15 +2363,25 @@ class ReleaseTrainTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([]),
+            ScriptedModelClient(
+                [
+                    json.dumps(
+                        {
+                            "operation": "task_retry",
+                            "reason": "run it again",
+                        }
+                    )
+                ]
+            ),
             log=lambda _m: None,
         )
         stored = load_release(self.layout, str(release["id"]))
         assert stored is not None
-        self.assertEqual(stored["status"], "failed")
-        self.assertTrue(stored.get("next_at"))
-        self.assertEqual(stored["last_error"]["stage"], "controller")
-        self.assertIn(f"failed:{release['id']}", actions)
+        self.assertEqual(stored["status"], "running")
+        queued = get_task(self.layout, str(task["id"]))
+        assert queued is not None
+        self.assertEqual(queued["status"], "pending")
+        self.assertIn(f"task_retry:{task['id']}", actions)
 
     def test_an_unresolved_release_block_is_retried(self) -> None:
         release, task = self._release()
