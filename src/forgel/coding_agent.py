@@ -461,15 +461,17 @@ Rules:
   egress; if it is disabled, say so and let the environment contract's image
   or setup install the dependency instead of faking it.
 - Write tests for the requirements and run them. Call done only after the
-  tests pass and the requirements are implemented. The repository test gate
-  passing is the evidence that the change works: once the acceptance is met
-  and the gate passes, call done with the summary and files instead of
-  re-reading the same files, re-running the same suite, or polishing
-  documentation beyond the specification. A finish decision from the
-  controlling agent ends the attempt the same way.
-- Leave done.test_command empty by default. Set it only when the task's tests
-  are not covered by the repository test gate; the runtime runs the repository
-  test commands first, then this command.
+  tests pass and the requirements are implemented. The tests you added or
+  changed are the evidence for this task; the repository-wide suite runs once
+  in the release audit, not in the task. Once the acceptance is met and your
+  tests pass, call done with the summary and files instead of re-reading the
+  same files, re-running the same suite, or polishing documentation beyond
+  the specification. A finish decision from the controlling agent ends the
+  attempt the same way.
+- Set done.test_command to the exact command that runs the tests you added or
+  changed. When it is absent the runtime derives the changed test modules and
+  runs them. Never run or report the repository-wide suite in the task; the
+  release audit owns it.
 - The accepted specification is the contract. Follow it. A deviation is an
   exception, not a normal choice: report it in done.spec_issues only for a
   concrete, verifiable defect that makes a requirement impossible,
@@ -814,6 +816,24 @@ def parse_actions(raw: str) -> list[dict[str, Any]]:
         for item in json_objects(raw)
         if str(item.get("action", "")) in ALLOWED_ACTIONS
     ]
+
+
+def _test_modules(files: list[str]) -> list[str]:
+    """Importable test modules for the test files a task changed."""
+
+    modules: list[str] = []
+    for item in files:
+        path = Path(str(item))
+        if path.suffix != ".py" or not path.parts:
+            continue
+        if path.parts[0] != "tests":
+            continue
+        module = ".".join(path.with_suffix("").parts)
+        if module.endswith(".__init__"):
+            continue
+        if module not in modules:
+            modules.append(module)
+    return sorted(modules)
 
 
 def _task_path(value: str) -> str:
@@ -2323,27 +2343,27 @@ class CodingAgent:
 
         test_output = ""
         if status == "done":
-            repository_commands: list[list[str]] = []
-            repository_entry = next(
-                (
-                    item
-                    for item in manifest_entries(layout)
-                    if item["id"] == repo_id
-                ),
-                None,
-            )
-            if repository_entry is not None:
-                repository_commands = [
-                    shlex.split(command)
-                    for command in repository_entry.get("test") or []
-                    if str(command).strip()
-                ]
             task_test = [
                 str(item) for item in task.get("test_command", [])
             ]
-            final_commands = list(repository_commands)
+            final_commands: list[list[str]] = []
             if task_test:
                 final_commands.append(task_test)
+            else:
+                modules = _test_modules(
+                    list(reported_files)
+                    + [
+                        str(item)
+                        for item in (
+                            (task.get("result") or {}).get("files_changed")
+                            or []
+                        )
+                    ]
+                )
+                if modules:
+                    final_commands.append(
+                        ["python3", "-m", "unittest", *modules]
+                    )
             for final_command in final_commands:
                 code, output = self._run_command(
                     layout,

@@ -12,7 +12,7 @@ from forgel.environment import (
 )
 from forgel.layout import ProjectLayout
 from forgel.model import ScriptedModelClient
-from forgel.release_train import _run_program_e2e
+from forgel.release_train import _run_program_e2e, _run_program_units
 from forgel.task_qa import _qa_checks
 
 
@@ -81,6 +81,33 @@ class ScenarioScopeTest(unittest.TestCase):
                     if item.get("scope") == "e2e"
                 ]
             )
+
+
+class AuditUnitTest(unittest.TestCase):
+    def test_the_audit_runs_every_declared_unit_suite_whole(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            layout = ProjectLayout(root=root, kind="legacy")
+            write_text(
+                layout.control / "environment.yaml",
+                render_environment(
+                    Environment(
+                        image="python:3.12-slim",
+                        test=(
+                            "python -c \"print('first')\"",
+                            "python -c \"import sys; sys.exit(3)\"",
+                        ),
+                    )
+                ),
+            )
+            text, failures = _run_program_units(
+                layout, ScriptedModelClient([]), lambda _m: None
+            )
+            self.assertIn("exit 0", text)
+            self.assertIn("first", text)
+            self.assertIn("exit 3", text)
+            self.assertEqual(len(failures), 1)
+            self.assertEqual(failures[0][1], 3)
 
 
 class AuditE2ETest(unittest.TestCase):

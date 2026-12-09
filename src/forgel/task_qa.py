@@ -130,6 +130,24 @@ def _task_repo_id(
     return ""
 
 
+def _test_modules(files: list[str]) -> list[str]:
+    """Importable test modules for the test files a task changed."""
+
+    modules: list[str] = []
+    for item in files:
+        path = Path(str(item))
+        if path.suffix != ".py" or not path.parts:
+            continue
+        if path.parts[0] != "tests":
+            continue
+        module = ".".join(path.with_suffix("").parts)
+        if module.endswith(".__init__"):
+            continue
+        if module not in modules:
+            modules.append(module)
+    return sorted(modules)
+
+
 def _qa_checks(
     layout: ProjectLayout,
     environment: Environment | None,
@@ -177,8 +195,6 @@ def _qa_checks(
 
     if environment is not None:
         root = env_root or layout.root
-        for command in environment.test:
-            add("environment test", command, "environment", root, env_repo)
         if include_e2e:
             for entry in task.get("e2e") or []:
                 if not isinstance(entry, dict):
@@ -204,19 +220,6 @@ def _qa_checks(
                         + command
                     )
                 add("environment e2e", command, "e2e", root, env_repo)
-    repository_entry = next(
-        (entry for entry in entries(layout) if entry["id"] == repo_id),
-        None,
-    )
-    if repository_entry is not None:
-        for command in repository_entry.get("test") or []:
-            add(
-                "repository test",
-                command,
-                "repo",
-                task_root,
-                repo_id,
-            )
     test_command = [str(item) for item in task.get("test_command", [])]
     if test_command:
         add(
@@ -226,6 +229,23 @@ def _qa_checks(
             task_root,
             repo_id,
         )
+    else:
+        # Without an explicit task command, run only the tests this task
+        # changed or added. The repository-wide suite belongs to the
+        # release audit, not to one task's QA.
+        changed = [
+            str(item)
+            for item in ((task.get("result") or {}).get("files_changed") or [])
+        ]
+        modules = _test_modules(changed)
+        if modules:
+            add(
+                "task tests",
+                shlex.join(["python3", "-m", "unittest", *modules]),
+                "task",
+                task_root,
+                repo_id,
+            )
     return executable, review
 
 
@@ -835,7 +855,7 @@ def run_task_qa(
             diagnoser=watchdog.diagnoser_for_home(settings.home, log=log),
         )
         runtime = "local"
-        if environment is not None and (environment.test or environment.e2e):
+        if environment is not None and environment.e2e:
             runtime += " + environment.yaml"
     if skipped_e2e:
         runtime += " + e2e skipped"

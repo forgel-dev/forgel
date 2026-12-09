@@ -478,7 +478,7 @@ class CodingAgentTest(unittest.TestCase):
     ) -> None:
         with patch("forgel.coding_agent.STEP_CHECKPOINT", 1):
             task = self._task()
-            client = ScriptedModelClient([])
+            client = ScriptedModelClient(["I cannot decide."])
             result = CodingAgent(
                 self.settings, self.ledger, client
             ).run(self.project, task, log=lambda _message: None)

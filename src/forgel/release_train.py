@@ -110,9 +110,10 @@ Check:
   from sibling repositories ran for real; only genuinely external calls were
   stubbed. A skipped real e2e, a stand-in for user behavior or an acceptance
   that only a stub satisfies is a finding.
-- the program e2e commands the runtime ran once for this audit: a nonzero
-  exit is a release defect. Report it as a finding — code_defect when a task
-  broke the behaviour, requirement_gap when a required behaviour is missing.
+- the unit suites and program e2e commands the runtime ran once for this
+  audit: a nonzero exit is a release defect. Report it as a finding —
+  code_defect for a unit failure, code_defect when a task broke an e2e
+  behaviour, requirement_gap when a required behaviour is missing.
 - documentation is text: judge it by reading. Never propose a test, guard or
   automated check for a documentation file, and never report the absence of
   such a test as a defect.
@@ -1371,6 +1372,67 @@ def _run_program_e2e(
     return "\n\n".join(lines), failures
 
 
+def _run_program_units(
+    layout: ProjectLayout,
+    client: ModelClient,
+    log: Callable[[str], None],
+) -> tuple[str, list[tuple[str, int, str]]]:
+    """Run every declared unit suite once for the release audit.
+
+    A task runs only its own tests; the whole repository and environment
+    suites run here, once, and a failure is a release defect routed to work.
+    """
+
+    from . import task_qa, watchdog
+    from .environment import load_environment
+
+    environment = load_environment(layout)
+    checks: list[dict[str, Any]] = []
+    if environment is not None and environment.test:
+        workdir = environment.workdir(layout)
+        for command in environment.test:
+            checks.append(
+                {
+                    "criterion": "environment test",
+                    "command": command,
+                    "scope": "environment",
+                    "repo": environment.repository(layout),
+                    "workdir": str(workdir),
+                }
+            )
+    for entry in manifest_entries(layout):
+        repo_id = str(entry["id"])
+        workdir = layout.repo_path(repo_id)
+        for command in entry.get("test") or []:
+            checks.append(
+                {
+                    "criterion": "repository test",
+                    "command": str(command),
+                    "scope": "repo",
+                    "repo": repo_id,
+                    "workdir": str(workdir),
+                }
+            )
+    if not checks:
+        return "No unit suite is declared.", []
+    log(f"[release] running {len(checks)} unit command(s) for the audit")
+    results = task_qa._run_local(
+        layout,
+        environment,
+        "",
+        checks,
+        diagnoser=watchdog.diagnoser_from(client),
+    )
+    lines: list[str] = []
+    failures: list[tuple[str, int, str]] = []
+    for check, code, text in results:
+        tail = text.strip()[-4_000:]
+        lines.append(f"$ {check['command']}\nexit {code}\n" + tail)
+        if code != 0:
+            failures.append((str(check["command"]), code, tail))
+    return "\n\n".join(lines), failures
+
+
 def audit_release(
     settings: Settings,
     layout: ProjectLayout,
@@ -1401,12 +1463,16 @@ def audit_release(
         save_release(layout, release)
         log(f"[release] {release['id']}: audit requires a model")
         return False
+    unit_text, unit_failures = _run_program_units(layout, client, log)
     e2e_text, e2e_failures = _run_program_e2e(layout, client, log)
     messages = [
         ModelMessage("system", AUDIT_PROMPT),
         ModelMessage(
             "user",
             _audit_observation(layout, project, release, items)
+            + "\n\nUnit suite results (run once by the runtime for this "
+            "audit):\n"
+            + unit_text
             + "\n\nProgram e2e results (run once by the runtime for this "
             "audit):\n"
             + e2e_text
@@ -1419,12 +1485,25 @@ def audit_release(
             model=project_model_name(layout.control),
         )
         parsed = _parse_audit(raw)
-        if e2e_failures:
+        if unit_failures or e2e_failures:
             parsed["verdict"] = "fail"
+            for command, code, output in unit_failures:
+                parsed["findings"].append(
+                    {
+                        "kind": "code_defect",
+                        "severity": "major",
+                        "task": -1,
+                        "issue": (
+                            "the unit suite command "
+                            f"{command!r} exited {code}: {output[-800:]}"
+                        ),
+                    }
+                )
             for command, code, output in e2e_failures:
                 parsed["findings"].append(
                     {
                         "kind": "requirement_gap",
+                        "severity": "major",
                         "task": -1,
                         "issue": (
                             "the program e2e command "
@@ -1434,10 +1513,12 @@ def audit_release(
                 )
             parsed["summary"] = (
                 str(parsed.get("summary") or "")
-                + " Program e2e failed: "
+                + " Runtime suites failed: "
                 + "; ".join(
                     f"{command} (exit {code})"
-                    for command, code, _output in e2e_failures
+                    for command, code, _output in (
+                        unit_failures + e2e_failures
+                    )
                 )
                 + "."
             )

@@ -140,7 +140,7 @@ class TaskQATest(unittest.TestCase):
             ),
         )
 
-    def test_green_environment_passes(self) -> None:
+    def test_an_environment_command_is_not_a_task_check(self) -> None:
         self._environment("python -c \"print('ok')\"")
         task = self._task([])
         result = run_task_qa(
@@ -150,20 +150,12 @@ class TaskQATest(unittest.TestCase):
             task,
             log=lambda _m: None,
         )
-        self.assertEqual(result.status, "pass", result.output)
-        self.assertTrue(
-            (self.layout.root / result.report).exists()
+        self.assertEqual(result.status, "skipped", result.output)
+        self.assertFalse(
+            (self.layout.root / "env.marker").exists()
         )
-        stored = get_task(self.layout, task["id"])
-        assert stored is not None
-        self.assertEqual(stored["status"], "done")
-        self.assertEqual(stored["result"]["qa"]["status"], "pass")
-        stages = [
-            event["stage"] for event in self.ledger.events(self.project_id)
-        ]
-        self.assertIn("task_qa", stages)
 
-    def test_red_environment_fails_the_task(self) -> None:
+    def test_a_red_environment_is_left_to_the_release_audit(self) -> None:
         self._environment("python -c \"import sys; sys.exit(3)\"")
         task = self._task([])
         result = run_task_qa(
@@ -173,15 +165,7 @@ class TaskQATest(unittest.TestCase):
             task,
             log=lambda _m: None,
         )
-        self.assertEqual(result.status, "fail")
-        self.assertEqual(result.failure_kind, "check")
-        stored = get_task(self.layout, task["id"])
-        assert stored is not None
-        self.assertEqual(stored["status"], "failed")
-        self.assertEqual(
-            stored["result"]["failure"]["kind"], "check"
-        )
-        self.assertIn("task QA failed", stored["result"]["summary"])
+        self.assertEqual(result.status, "skipped", result.output)
 
     def _add_code_repo(
         self, depends_on: list[str] | None = None
@@ -237,15 +221,12 @@ class TaskQATest(unittest.TestCase):
             log=lambda _m: None,
         )
         self.assertEqual(result.status, "pass", result.output)
-        self.assertTrue((self.layout.root / "env.marker").exists())
+        self.assertFalse((self.layout.root / "env.marker").exists())
         self.assertFalse((code / "env.marker").exists())
         self.assertTrue((code / "task.marker").exists())
         self.assertFalse((self.layout.root / "task.marker").exists())
         by_criterion = {item["criterion"]: item for item in result.checks}
-        self.assertEqual(
-            by_criterion["environment test"]["workdir"],
-            str(self.layout.root),
-        )
+        self.assertNotIn("environment test", by_criterion)
         self.assertEqual(
             by_criterion["task test command"]["workdir"], str(code)
         )
@@ -449,8 +430,7 @@ class TaskQATest(unittest.TestCase):
             task,
             log=lambda _m: None,
         )
-        self.assertEqual(result.status, "pass", result.output)
-        self.assertIn("e2e disabled", result.runtime)
+        self.assertEqual(result.status, "skipped", result.output)
         stored = get_task(self.layout, task["id"])
         assert stored is not None
         e2e = [
@@ -609,8 +589,43 @@ class TaskQATest(unittest.TestCase):
             log=lambda _m: None,
         )
         self.assertEqual(result.status, "fail")
-        self.assertEqual(len(result.commands), 2)
-        self.assertIn("environment.yaml", result.runtime)
+        self.assertEqual(len(result.commands), 1)
+        self.assertNotIn("environment.yaml", result.runtime)
+
+    def test_only_the_tasks_changed_test_modules_run(self) -> None:
+        repo = self.layout.repo_path("main")
+        (repo / "tests").mkdir(parents=True, exist_ok=True)
+        write_text(
+            repo / "tests" / "test_alpha.py",
+            "import unittest\n"
+            "class Alpha(unittest.TestCase):\n"
+            "    def test_alpha(self):\n"
+            "        self.assertTrue(True)\n",
+        )
+        write_text(
+            repo / "tests" / "test_other.py",
+            "import unittest\n"
+            "class Other(unittest.TestCase):\n"
+            "    def test_other(self):\n"
+            "        self.fail('must not run')\n",
+        )
+        task = self._task([])
+        update_task(
+            self.layout,
+            task["id"],
+            result={"files_changed": ["tests/test_alpha.py"]},
+        )
+        result = run_task_qa(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            log=lambda _m: None,
+        )
+        self.assertEqual(result.status, "pass", result.output)
+        self.assertEqual(len(result.commands), 1)
+        self.assertIn("tests.test_alpha", result.commands[0]["command"])
+        self.assertNotIn("test_other", result.commands[0]["command"])
 
     def test_task_test_command_is_the_fallback(self) -> None:
         task = self._task(["python", "-c", "print('fallback')"])
