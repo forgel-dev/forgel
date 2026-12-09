@@ -55,16 +55,8 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
-    {
-      "status": "failed",
-      "at": "2026-12-07T17:15:04+00:00"
-    },
-    {
-      "status": "pending",
-      "at": "2026-12-07T17:16:29+00:00"
-    },
     {
       "status": "running",
       "at": "2026-12-07T17:16:35+00:00"
@@ -256,13 +248,21 @@
     {
       "status": "pending",
       "at": "2026-12-09T00:46:04+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-09T00:46:10+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-09T00:52:31+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-09T00:46:10+00:00",
+  "finished_at": "2026-12-09T00:52:31+00:00",
   "result": {
-    "summary": "Addressed the remaining reviewer finding in the client's real-terminal proof (tests/test_release_audit_session.py, the repository has no tests/e2e path).\\n\\nThe multi-line input step now types the message exactly once (a single `session.send(typed_message)`, no retry loop, no re-typing behind the assertion) and compares what the input window draws with the rows the typed message has to produce. The comparison is an exact equality of the whole drawn rows: new helpers `drawn_window()` read the rows the framed window actually draws and `window_rows()` build the rows the message has to produce, frame, head, typed characters, typed inner spaces and the fill cells included. Nothing is normalised or stripped before comparing, so a lost or altered character or space is a row that does not match and the step fails. The step still fails when the message never reaches the window or never reaches the engine: after the redraw step it submits the message, waits for the request's end record and asserts the text the engine received is the message the window drew. The comment now states the requirement instead of tolerance, and the remaining use of the message-content helper for the edited-text assertions is unchanged.\\n\\nSensitivity was checked with a temporary scratch session (since deleted) that typed the same message with one inner space missing and confirmed the drawn rows differ from the rows of the intended message; the real-terminal module and all four whole-session proofs pass, and the repository gate was green earlier in the attempt (806 tests) and is unaffected by this test-only edit. The other already passing outcomes, including the running-work and release-stage proof and the terminal hand-back assertions, are untouched.; task review failed",
+    "summary": "Removed the keyboard-caret scenario and its private helpers from the client's real-terminal proof so the change set stays inside this task's scope, as the review demanded.\n\nWhat this attempt changed in `tests/test_release_audit_session.py`:\n- Deleted `test_the_caret_walks_the_rows_a_long_message_is_drawn_in`, together with the helpers that existed only for it (`caret_place`, `resize`, `wait_for_caret`, `drawn_window`, `window_rows`) and the keys only it pressed (`UP`, `DOWN`, `LEFT`, `KILL_TO_START`, `EOF`). Keyboard caret navigation over long wrapped input lines is an explicit non-goal of this task and belongs to the separate part of the same client work; that work's own coverage in `tests/test_input.py` (`DrawnRowsTest`) is untouched.\n- Corrected the module docstring: it no longer claims coverage of `the caret over a long message`, and it no longer claims that one continuous session covers everything — it now states that the sessions in the file cover the owner-visible behaviours the release audit has to see.\n- Kept the in-scope live-progress scenario (`test_the_running_work_and_its_progress_are_shown_live`): the working-state section names the running task and the running release stage while the request is open, keeps its place and its two rows, writes nothing outside the section when paging during work, keeps characters typed while work runs in the input line, and settles on the completed, interrupted and failed outcomes. Its input-line check uses the tightened `message_rows` helper, which drops the window's frame, prompt head and fill cells but keeps every typed character and space, so a lost character fails the step.\n\nVerification: `python3 -m unittest tests.test_release_audit_session` runs the three remaining real-terminal sessions (installed client, real pseudo-terminal, real engine stand-in) — OK in 34s. The related unit modules (`tests.test_live_work`, `tests.test_interactive`, `tests.test_input`, `tests.test_work_section`, `tests.test_redraw_scope`, `tests.test_idle_session`, 136 tests) pass, and the proof file compiles.",
     "files_changed": [
       "tests/test_release_audit_session.py"
     ],
@@ -1779,39 +1779,366 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def \\|^class \\|^[A-Z_]* =",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "drawn_window\\|window_rows\\|message_rows\\|wait_for_caret\\|caret_place\\|resize\\|input_rows\\|\\bUP\\b\\|\\bDOWN\\b\\|\\bLEFT\\b\\|KILL_TO_START\\|EOF",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "b6df014..HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "41d0e8e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "b6df014..HEAD",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "b6df014..HEAD",
+          "--",
+          "forgel_code",
+          "tests/test_live_work.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "6377626"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "61c4a1e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "1e26e42"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-25"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "def test_the_running_work_and_its_progress_are_shown_live",
+          "b6df014",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "caret over a long message",
+          "b6df014",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "41d0e8e",
+          "--",
+          "tests/test_input.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "attributed",
+          "docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.transcript.jsonl"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-S",
+          "One continuous session covers every owner-visible behaviour",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-S",
+          "caret over a long message",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "caret_walks\\|walk the rows\\|walk every row",
+          "--include=*.py",
+          "--include=*.md",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "input_room\\|cell_width",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A2",
+          "keep writing nothing outside",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "20,34p",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^UP\\|^DOWN\\|^LEFT\\|^KILL_TO_START\\|^EOF\\|def caret_place\\|def resize\\|def drawn_window\\|def window_rows\\|def wait_for_caret\\|def test_the_caret_walks\\|def test_one_session",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def drawn_window\\|def window_rows\\|def message_rows\\|def wait_for_caret\\|def test_the_caret_walks\\|def test_one_session",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "UP\\|DOWN\\|LEFT\\|KILL_TO_START\\|EOF\\|caret\\|input_room\\|INPUT_MARGIN\\|window_rows\\|drawn_window",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "b6df014",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work",
+          "tests.test_interactive",
+          "tests.test_input",
+          "tests.test_work_section",
+          "tests.test_redraw_scope",
+          "tests.test_idle_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "caret\\|session proof\\|real-terminal",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "....\n----------------------------------------------------------------------\nRan 4 tests in 32.758s\n\nOK\n",
+    "test_output": "...\n----------------------------------------------------------------------\nRan 3 tests in 29.512s\n\nOK\n",
     "assumptions": [
-      "The reviewer's reference to tests/e2e/run_client_terminal_e2e.py names no file in this repository (the tree has no tests/e2e directory and no such file in any commit); the client's real-terminal verification here is tests/test_release_audit_session.py, so the finding was applied to the multi-line input step there.",
-      "The cells that fill a drawn row to the window's width are not owner text; the completeness comparison now includes them in the expected rows, so no whitespace is stripped before comparing.",
-      "The previous attempt's stop was a QA environment failure in the project repository, which is outside this repository and not changed here."
+      "The caret scenario existed in this file from the separate caret work; it was removed here so the change set contains nothing outside this task's requirements, and the caret behaviour itself plus its unit coverage in tests/test_input.py stay untouched.",
+      "The tightened message_rows helper (frame, prompt head and fill cells dropped, every typed character and space kept) is kept because the in-scope live-progress step uses it to prove that characters typed while work runs stay in the input line."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 403,
-      "estimated_input_tokens": 42645205,
-      "provider_input_tokens": 49136978,
-      "provider_output_tokens": 300967,
-      "cache_hit_tokens": 48424832,
-      "cache_miss_tokens": 712146,
-      "estimated_tokens": 40098,
+      "model_calls": 445,
+      "estimated_input_tokens": 44278085,
+      "provider_input_tokens": 51299761,
+      "provider_output_tokens": 326126,
+      "cache_hit_tokens": 50543488,
+      "cache_miss_tokens": 756273,
+      "estimated_tokens": 53344,
       "state": ""
     },
-    "test_removals": [],
+    "test_removals": [
+      {
+        "test": "tests/test_release_audit_session.py::WholeSessionProofTest::test_the_caret_walks_the_rows_a_long_message_is_drawn_in (with helpers caret_place, resize, wait_for_caret, drawn_window, window_rows and the keys UP/DOWN/LEFT/KILL_TO_START/EOF)",
+        "reason": "removed",
+        "replacement": "Keyboard caret navigation over long wrapped input lines is an explicit non-goal of this task and is owned by the separate part of the same client work; that work's coverage in tests/test_input.py (DrawnRowsTest) is unchanged and still exercises the behaviour."
+      }
+    ],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "61c4a1ed4e9f444847fdbae61c5378ee1f24fdcd",
-      "head": "1e26e4292f8d081d7b6333f642098d8f5997f867",
-      "commit": "1e26e4292f8d081d7b6333f642098d8f5997f867",
+      "base": "1e26e4292f8d081d7b6333f642098d8f5997f867",
+      "head": "d8554210a10e4dd00a29b32a76e28f8d599432d6",
+      "commit": "d8554210a10e4dd00a29b32a76e28f8d599432d6",
       "commits": [
         "a710b18afd42391110e618d34ffd843e6ab8ef86",
         "63776264f5f2030a3bdd9eaa77ec3434e43eb4de",
-        "1e26e4292f8d081d7b6333f642098d8f5997f867"
+        "1e26e4292f8d081d7b6333f642098d8f5997f867",
+        "d8554210a10e4dd00a29b32a76e28f8d599432d6"
       ]
     },
     "report": "docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.md",
@@ -1926,6 +2253,7 @@
         "The attributed change adds a real-terminal scenario for keyboard caret navigation over long wrapped input lines (`test_the_caret_walks_the_rows_a_long_message_is_drawn_in` plus `caret_place`, `resize`, `drawn_window`, `window_rows`, `message_rows`, `wait_for_caret`, `UP`/`DOWN`/`LEFT`), which the task contract and the specification list as an explicit non-goal owned by a separate part of the same client work; the release docstring is rewritten to claim that out-of-scope coverage."
       ],
       "report": "docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.review.md"
-    }
+    },
+    "failure": {}
   }
 }
