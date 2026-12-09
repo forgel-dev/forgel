@@ -1,15 +1,94 @@
 {
   "id": "20261209140432_release-audit-escalated-files-outside-a-",
   "title": "Release audit: Escalated files outside a task's change set are routed to the task whose recorde",
-  "spec": "",
+  "spec": "docs/program/specs/20261209140432_release-audit-escalated-files-outside-a-.md",
   "summary": "Escalated files outside a task's change set are routed to the task whose recorded change set owns them and resumed from implementation, an unowned file gets its own task, no runtime marker or plan note parks work, and a stopped task no longer stops the rest of its milestone.",
   "requirements": [
-    "Escalated files outside a task's change set are routed to the task whose recorded change set owns them and resumed from implementation, an unowned file gets its own task, no runtime marker or plan note parks work, and a stopped task no longer stops the rest of its milestone."
+    "An owner is identified from recorded evidence only: an unfinished task owns a leftover path when that task's recorded change set, or the work it carried over, names that path or a directory containing it.",
+    "A finished or cancelled task never becomes the owner of a leftover path.",
+    "A leftover path is never given to a task of a different repository of the same project.",
+    "When several unfinished tasks could own a path, an exact match of the recorded path wins over a directory that merely contains it, and among equally strong candidates the most recently created task wins.",
+    "The owner records the routed path as work it carries over together with the task that path came from, so the origin of every routed path stays visible.",
+    "The owner resumes from implementation so that the leftover file goes through its own completion, whatever state it was in before: a task that had failed keeps its previous failure as history, a task under review loses its pending acceptance, and a task already running simply takes the path.",
+    "A hold recorded against the owner from an earlier state is cleared when ownership is decided, because owning a path is a decision and not a blocker; the reason for the earlier hold stays visible as history.",
+    "The escalating task stops listing a routed path as outstanding, records where the path went, and is accepted once nothing it left behind is still outstanding.",
+    "A leftover path no unfinished task owns becomes exactly one new pending task carrying that path, whose stated work is derived from the outstanding change, and the escalating task stops waiting for it.",
+    "A leftover path whose change is no longer present in its repository is released without a new task being created and is recorded as routed nowhere.",
+    "Routing is the decision and happens as part of the escalating task's completion, before acceptance or any controlling decision; it never waits for a recorded hold, a pause, an approval or another task finishing.",
+    "No recorded marker and no plan note can park routed work: a task that has taken ownership of routed files is eligible to run in the same way as any other pending task, and a note saying the work waits is not a state that keeps it from running.",
+    "A task that stops — whether it failed, was held, was cancelled or was paused — no longer holds the rest of its milestone: the remaining tasks of that milestone continue to be taken and finished without the stopped task being resolved first.",
+    "Stopping one task never changes the milestone's recorded scope: the remaining tasks keep the work they were stated with, and the stopped task keeps its own record and reason.",
+    "A routed file ends up inside the completed change set of the task that owns it, so no file a task left outside its change set stays outside a completed change set when the milestone completes."
   ],
   "acceptance": [
-    "The required behavior is present: Escalated files outside a task's change set are routed to the task whose recorded change set owns them and resumed from implementation, an unowned file gets its own task, no runtime marker or plan note parks work, and a stopped task no longer stops the rest of its milestone."
+    "A leftover path named by the recorded change set of an unfinished task is taken by that task and recorded as work it carries over with the originating task; the outcome is observable in the task records.",
+    "A leftover path covered only by a directory the unfinished task changed is also taken by that task; the outcome is observable in the task records.",
+    "A finished task and a task of a different repository are never chosen as owner, an exact path match beats a containing directory, and among equals the most recently created task wins; the outcome is observable in the task records.",
+    "A task that had failed, a task under review and a task already running each take the routed path, and the failed owner resumes from implementation with its previous failure preserved and no pending acceptance left; the outcome is observable in the task records.",
+    "An owner carrying a hold from an earlier state takes the routed path, the hold is gone afterwards, its reason is still visible, and the owner is eligible to run; the outcome is observable in the task records.",
+    "The escalating task no longer lists a routed path as outstanding, records where it went, and is accepted once nothing it left behind is still outstanding; the outcome is observable in the task records.",
+    "A leftover path no task owns produces exactly one new pending task carrying that path, whose stated work is derived from the outstanding change, and the escalating task is released; the outcome is observable in the task records.",
+    "A leftover path whose change is gone from its repository is released without a new task and recorded as routed nowhere; the outcome is observable in the task records.",
+    "Routing completes without waiting for a recorded hold, a pause, an approval or another task finishing, and a task holding routed files is eligible to run like any other pending task while a note saying the work waits does not hold it; the outcome is observable in the task records and confirmed by review of the routing behaviour.",
+    "After one task of a milestone stops, the remaining tasks of that milestone are still taken and finished without the stopped task being resolved first, and the milestone's recorded scope is unchanged; the outcome is observable in the milestone's visible state.",
+    "A routed file ends up inside the completed change set of the task that owns it, so no leftover file stays outside a completed change set when the milestone completes; the outcome is observable in the task records."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "Ownership evidence and precedence",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The owner takes the work and the escalating task is released",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Unowned leftovers and their completed change sets",
+      "requirements": [
+        8,
+        9,
+        14
+      ],
+      "acceptance": [
+        6,
+        7,
+        10
+      ]
+    },
+    {
+      "title": "Immediate decision, no parking, and milestone continuation",
+      "requirements": [
+        10,
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "main",
   "test_command": [],
@@ -23,15 +102,20 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-09T14:04:32+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-09T14:08:41+00:00"
     }
   ],
   "created_at": "2026-12-09T14:04:32+00:00",
-  "started_at": "",
+  "started_at": "2026-12-09T14:08:41+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": ""
 }
