@@ -1,10 +1,10 @@
 # Agent Run: Make an engine pause hold only the task it pauses
 
 - Task: `20261208193411_make-an-engine-pause-hold-only-the-task-`
-- Status: `failed`
+- Status: `done`
 - Repository: `main`
-- Steps: 84
-- Finished: 2026-12-08T20:17:47+00:00
+- Steps: 107
+- Finished: 2026-12-09T10:12:12+00:00
 
 ## Requirements
 
@@ -28,27 +28,25 @@
 - Documentation consistency is judged by a person reading it, and the behaviour itself is proven by the project's verification without any check reading a documentation text.
 - The engine's existing retry, rework and restart operations remain the only manual ways to lift a pause; acceptance of the handed-over task is the only automatic way one is lifted.
 - Only a source recorded as paused pending that specific handover is returned to work by that acceptance.
-- The engine code (src/forgel) already implements the narrow pause and the handover resume at HEAD; this attempt verified that by reading the queue, project-state and resume paths and proved it with new checks, so no engine code was changed.
-- The paused task's pause is tied to the handover through the accepted task's carry-over list; that is the only automatic lift, and a source that is pending, running or cancelled is skipped by the resume path.
-- The changelog's Unreleased entry is the owner-facing announcement of this unreleased change and was corrected so the repository does not state two pause semantics; published changelog history was not touched.
-- Documentation correctness is review-only; no test reads a documentation file, and the new checks exercise engine behaviour only.
-- The project state keeps today's precedence: a project with work actually running reports running work, and the pause stays readable in the task list.
+- The carried-over change set was already committed on the task branch, so this retry verified it instead of rewriting it and made no new edit.
+- A paused source is linked to the handover through the handover's recorded source list plus the source's paused state; only a source still paused when its handover is accepted is resumed, so a hand-resumed or cancelled source is left untouched.
+- A project whose own work is actually running reports that running work first and keeps the pause readable in the task list, as before.
 
 ## Test Removals
 
-- tests/test_daemon.py::DaemonTest::test_a_paused_task_holds_its_project_queue: replaced -> tests/test_daemon.py::DaemonTest::test_a_pause_holds_only_its_own_task (plus test_a_paused_task_is_reported_when_nothing_else_is_runnable and test_an_accepted_handover_returns_its_paused_source)
-- tests/test_tasks.py::TasksTest::test_a_paused_task_holds_its_project_queue: replaced -> tests/test_tasks.py::TasksTest::test_a_pause_holds_only_its_own_task (plus the paused-task-list, automatic-retry, paused-source-handover and resumed-or-cancelled-source checks)
+- tests/test_tasks.py::TasksTest::test_a_paused_task_holds_its_project_queue: replaced -> tests/test_tasks.py::TasksTest::test_a_pause_holds_only_its_own_task
+- tests/test_daemon.py::DaemonTest::test_a_paused_task_holds_its_project_queue: replaced -> tests/test_daemon.py::DaemonTest::test_a_pause_holds_only_its_own_task
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 84
-- Estimated input tokens (all calls): 6232100
-- Provider input/output tokens: 8042739 / 45878
-- Provider cache hit/miss tokens: 7931520 / 111219
-- Estimated prompt at the end: 114691 tokens
+- Model calls: 107
+- Estimated input tokens (all calls): 7136048
+- Provider input/output tokens: 9160641 / 66226
+- Provider cache hit/miss tokens: 8996096 / 164545
+- Estimated prompt at the end: 57522 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261208193411_make-an-engine-pause-hold-only-the-task-.md`)
@@ -244,24 +242,18 @@ The owner pauses one task of a project and keeps watching the project: the other
 
 ## Summary
 
-Completed the partially done "a pause holds only the task it pauses" work and closed the remaining gaps.
+The carried-over change set for this task is already complete in the tree (committed as cc3cf33 "Agent: Make an engine pause hold only the task it pauses"); this retry inspected it, kept it, and needed no further edit. What that change delivers, verified in this attempt:
 
-What this attempt changed:
-- `docs/engine-behaviour.md`: the pause passages now state one semantics — a paused task is never started, the project's other queued tasks keep running and are reported as they are without a pause, the project's state reports the paused task as paused and never describes the project as blocked, idle or waiting because of it, only an explicit retry/rework/restart lifts a pause by hand, accepting the task a handover produced is the one automatic lift and returns its paused source at the recorded stage, a source whose handover is not yet accepted stays paused, the automatic retry schedule never lifts a pause, and the release-level handoff of a still-paused task is unchanged. The area-1 state list, the "No blocking" passage, and both acceptance checklists were aligned with that.
-- `docs/engine-behaviour-audit.md`: the pause row of the audit now presents the same semantics with evidence, the "one difference closed" summary no longer records a pause as advancing/holding the project, the closed-difference paragraph "a pause did not keep its project from advancing past it" was removed, and a stale phrase about "a hold that stops the queue" was corrected.
-- `CHANGELOG.md`: the unreleased "what a task run does" entry no longer announces that a paused task stops its project's other tasks.
-- `tests/test_daemon.py`: the pause check now proves the paused task is never started, the project's other queued task is taken, the other task's record is unchanged, the paused task stays listed as paused, the project state reports the pause, and a stale retry backoff does not lift it; added a check that the pause is reported when nothing else is runnable, and a check that an accepted handover returns its paused source to work at its recorded stage with no manual step while it stays paused before acceptance.
-- `tests/test_tasks.py`: the pause check now proves the queue offers the project's other pending task; added checks for the paused task staying listed while running/in-review/finished work is reported as today (project state reports running, then names the pause), for the automatic retry schedule never lifting a pause while an explicit retry does at the recorded stage, for rework and restart lifting a pause, for a paused source staying paused until its handover is accepted, and for an acceptance leaving a hand-resumed or cancelled source alone.
+- `docs/engine-behaviour.md`: one pause semantics throughout — a paused task is never started, the project's other queued work keeps running and is reported as without a pause, the project's state names the paused task as paused and never the project as blocked/idle/waiting because of it, only an explicit retry/rework/restart lifts a pause by hand at the recorded stage, the automatic retry schedule never lifts it, an accepted handover returns its paused source at the recorded stage while a not-yet-accepted handover leaves it paused, and the release-level handoff of a still-paused task is unchanged. The pause state entry, the "No blocking" passage and both acceptance checklists carry the same story; no passage says a pause holds the project's queue back.
+- `docs/engine-behaviour-audit.md`: the pause row and the Area 1 result state the same semantics with the same evidence and no longer record a paused task as keeping its project from advancing; the old closed-difference wording about a pause was removed.
+- `CHANGELOG.md`: the unreleased entry no longer announces that a paused task stops the project's other tasks.
+- `tests/test_tasks.py` and `tests/test_daemon.py`: checks for a pause holding only its own task (paused task unstarted and recorded paused, the other queued task taken and its record unchanged), the paused task staying listed while running/in-review/finished work is reported as today, rework/restart/retry lifting a pause at the recorded stage while the automatic retry schedule does not, the project state reporting the pause and never a block, an accepted handover resuming its paused source with no manual step, a source staying paused before acceptance, and an acceptance leaving a hand-resumed or cancelled source alone.
 
-Verification: `python3 -m unittest tests.test_tasks` and the daemon pause checks pass (42 tests); `python3 -m unittest discover -s tests` was run three times and shows exactly the same four failures that already exist at HEAD with `src/forgel` untouched — see spec_issues. `make lint` (`compileall`) passes. No existing check was deleted or weakened: the two checks that asserted the old "a paused task holds its project's queue" behaviour were replaced by checks of the requested behaviour, and the log/`pending` assertions they carried were kept in the new checks.; final test command exited 1
+Verification in this attempt: the 12 changed/added checks pass; `python3 -m unittest tests.test_tasks tests.test_daemon` passes except the unrelated pre-existing `test_the_controller_stops_when_no_answer_can_be_obtained`; `python3 -m unittest tests.test_release_train tests.test_runtime_ops tests.test_control_flow tests.test_client tests.test_tasks` (177 tests) passes. The repository-wide gate still shows exactly the four errors that already exist without this change (`test_coding_agent.test_a_progress_checkpoint_without_an_answer_fails_the_attempt`, `test_daemon.test_the_controller_stops_when_no_answer_can_be_obtained`, `test_free_text_spec.test_an_unavailable_dependency_blocks_the_task`, `test_task_review.test_a_stopped_plan_blocks_its_remaining_tasks`); they exercise decision/recovery code this change does not touch and belong to task 20261208111733, so they are recorded as a spec issue rather than fixed here. No check was removed, skipped or weakened: the two checks that asserted the old "a paused task holds its project's queue" behaviour were replaced by checks of the requested behaviour.; escalated unrelated changes for the planner: README.md, docs/install.md, install.sh, tests/test_install.py
 
 ## Files Changed
 
-- `CHANGELOG.md`
-- `docs/engine-behaviour-audit.md`
-- `docs/engine-behaviour.md`
-- `tests/test_daemon.py`
-- `tests/test_tasks.py`
+- none
 
 ## Commands
 
@@ -289,770 +281,72 @@ Verification: `python3 -m unittest tests.test_tasks` and the daemon pause checks
 - `["git", "diff", "--", "docs/engine-behaviour.md", "docs/engine-behaviour-audit.md", "CHANGELOG.md"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_tasks", "tests.test_daemon.DaemonTest.test_a_pause_holds_only_its_own_task", "tests.test_daemon.DaemonTest.test_a_paused_task_is_reported_when_nothing_else_is_runnable", "tests.test_daemon.DaemonTest.test_an_accepted_handover_returns_its_paused_source", "tests.test_daemon.DaemonTest.test_a_paused_engine_starts_no_new_work"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 1
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-12"]` → exit 0
+- `["git", "diff", "--", "tests/test_daemon.py", "tests/test_tasks.py", "docs/engine-behaviour.md", "docs/engine-behaviour-audit.md", "CHANGELOG.md"]` → exit 0
+- `["git", "show", "--stat", "cc3cf33"]` → exit 0
+- `["git", "diff", "--stat", "12bc32e~1", "12bc32e"]` → exit 0
+- `["git", "show", "12bc32e", "--"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_tasks", "tests.test_daemon"]` → exit 1
+- `["git", "show", "cc3cf33", "--", "tests/test_daemon.py"]` → exit 0
+- `["git", "show", "cc3cf33", "--", "CHANGELOG.md"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_tasks.TasksTest.test_a_pause_holds_only_its_own_task", "tests.test_tasks.TasksTest.test_a_paused_task_stays_listed_while_other_work_is_reported", "tests.test_tasks.TasksTest.test_the_automatic_retry_schedule_never_lifts_a_pause", "tests.test_tasks.TasksTest.test_a_paused_source_waits_for_its_handover_acceptance", "tests.test_tasks.TasksTest.test_an_acceptance_leaves_a_resumed_or_cancelled_source_alone", "tests.test_tasks.TasksTest.test_an_accepted_handover_resumes_its_paused_source", "tests.test_tasks.TasksTest.test_rework_and_restart_lift_a_pause", "tests.test_tasks.TasksTest.test_a_paused_task_resumes_explicitly_at_its_stage", "tests.test_tasks.TasksTest.test_a_paused_task_is_not_runnable_and_is_reported", "tests.test_daemon.DaemonTest.test_a_pause_holds_only_its_own_task", "tests.test_daemon.DaemonTest.test_a_paused_task_is_reported_when_nothing_else_is_runnable", "tests.test_daemon.DaemonTest.test_an_accepted_handover_returns_its_paused_source"]` → exit 0
+- `["git", "diff", "--stat", "2eea077", "HEAD", "--", "src", "tests/test_controller.py", "tests/test_free_text_spec.py", "tests/test_task_review.py", "tests/test_coding_agent.py"]` → exit 0
+- `["git", "log", "--oneline", "-1", "2eea077"]` → exit 0
+- `["git", "diff", "--stat", "cc3cf33^", "cc3cf33"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_train", "tests.test_runtime_ops", "tests.test_control_flow", "tests.test_client", "tests.test_tasks"]` → exit 0
+- `["git", "status", "--short", "--", "CHANGELOG.md", "docs/engine-behaviour.md", "docs/engine-behaviour-audit.md", "tests/test_daemon.py", "tests/test_tasks.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_tasks.TasksTest.test_a_pause_holds_only_its_own_task", "tests.test_tasks.TasksTest.test_a_paused_task_stays_listed_while_other_work_is_reported", "tests.test_tasks.TasksTest.test_the_automatic_retry_schedule_never_lifts_a_pause", "tests.test_tasks.TasksTest.test_a_paused_source_waits_for_its_handover_acceptance", "tests.test_tasks.TasksTest.test_an_acceptance_leaves_a_resumed_or_cancelled_source_alone", "tests.test_tasks.TasksTest.test_an_accepted_handover_resumes_its_paused_source", "tests.test_tasks.TasksTest.test_rework_and_restart_lift_a_pause", "tests.test_tasks.TasksTest.test_a_paused_task_resumes_explicitly_at_its_stage", "tests.test_tasks.TasksTest.test_a_paused_task_is_not_runnable_and_is_reported", "tests.test_daemon.DaemonTest.test_a_pause_holds_only_its_own_task", "tests.test_daemon.DaemonTest.test_a_paused_task_is_reported_when_nothing_else_is_runnable", "tests.test_daemon.DaemonTest.test_an_accepted_handover_returns_its_paused_source"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_tasks.TasksTest.test_a_pause_holds_only_its_own_task", "tests.test_tasks.TasksTest.test_a_paused_task_stays_listed_while_other_work_is_reported", "tests.test_tasks.TasksTest.test_the_automatic_retry_schedule_never_lifts_a_pause", "tests.test_tasks.TasksTest.test_a_paused_source_waits_for_its_handover_acceptance", "tests.test_tasks.TasksTest.test_an_acceptance_leaves_a_resumed_or_cancelled_source_alone", "tests.test_tasks.TasksTest.test_an_accepted_handover_resumes_its_paused_source", "tests.test_tasks.TasksTest.test_rework_and_restart_lift_a_pause", "tests.test_tasks.TasksTest.test_a_paused_task_resumes_explicitly_at_its_stage", "tests.test_tasks.TasksTest.test_a_paused_task_is_not_runnable_and_is_reported", "tests.test_daemon.DaemonTest.test_a_pause_holds_only_its_own_task", "tests.test_daemon.DaemonTest.test_a_paused_task_is_reported_when_nothing_else_is_runnable", "tests.test_daemon.DaemonTest.test_an_accepted_handover_returns_its_paused_source"]` → exit 0
 
 ## Final Test Output
 
 ```
-......................................................................................error: The session could not be continued: unknown project 'missing-project'
-.error: unknown project 'missing-project'
-..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpq60n02qz/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpq60n02qz/model-script.json does not exist
-.......[spec] task 1/1: writing
-[plan] client-c689f9c4: 1 task(s) recorded and queued
-.error: say needs text: --text "..." or a trailing argument
-...............................................................E......................................................................................................................................[agent] 20261208201329_inspect-and-finish: context handoff to session 2 (~8927/3072 tokens)
-[agent] 20261208201335_record-the-handoff: context handoff to session 2 (~5165/3072 tokens)
-[agent] 20261208201335_record-the-handoff: context handoff to session 3 (~9440/3072 tokens)
-...................................................................................E......................................................................................................E..............................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpqowjvhrs/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpqowjvhrs/no-such-folder'
-....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpkl8etcxv/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpkl8etcxv/private'
-.................................[spec] task 1/1: writing
-[plan] proposals-7f13b3b1: 1 task(s) recorded and queued
-....................................................................................................................................................................................................................................................................................E..................................................................................................................................................................................................
-======================================================================
-ERROR: test_a_progress_checkpoint_without_an_answer_fails_the_attempt (test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_without_an_answer_fails_the_attempt)
+............
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/controller.py", line 999, in decide
-    raw = client.complete(
-        messages, model=project_model_name(layout.control)
-    )
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/model.py", line 995, in complete
-    raise ModelError("scripted model client has no response left")
-forgel.model.ModelError: scripted model client has no response left
+Ran 12 tests in 0.146s
 
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_coding_agent.py", line 484, in test_a_progress_checkpoint_without_an_answer_fails_the_attempt
-    ).run(self.project, task, log=lambda _message: None)
-      ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/coding_agent.py", line 1005, in run
-    ) = self._converse(
-        ~~~~~~~~~~~~~~^
-        layout,
-        ^^^^^^^
-    ...<7 lines>...
-        log,
-        ^^^^
-    )
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/coding_agent.py", line 1964, in _converse
-    decision = self._progress_checkpoint(
-        layout,
-    ...<11 lines>...
-        log,
-    )
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/coding_agent.py", line 2597, in _progress_checkpoint
-    return controller.decide(
-           ~~~~~~~~~~~~~~~~~^
-        self.settings,
-        ^^^^^^^^^^^^^^
-    ...<8 lines>...
-        repo_id=repo_id,
-        ^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/controller.py", line 1010, in decide
-    raise ModelUnavailable(
-    ...<2 lines>...
-    ) from exc
-forgel.model.ModelUnavailable: the controlling model is unavailable after 3 transport attempts: scripted model client has no response left
-
-======================================================================
-ERROR: test_the_controller_stops_when_no_answer_can_be_obtained (test_daemon.DaemonTest.test_the_controller_stops_when_no_answer_can_be_obtained)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/controller.py", line 999, in decide
-    raw = client.complete(
-        messages, model=project_model_name(layout.control)
-    )
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/model.py", line 995, in complete
-    raise ModelError("scripted model client has no response left")
-forgel.model.ModelError: scripted model client has no response left
-
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_daemon.py", line 465, in test_the_controller_stops_when_no_answer_can_be_obtained
-    handle_failure(
-    ~~~~~~~~~~~~~~^
-        settings,
-        ^^^^^^^^^
-    ...<5 lines>...
-        lambda _m: None,
-        ^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon.py", line 877, in handle_failure
-    decision = controller.decide(
-        settings,
-    ...<29 lines>...
-        log,
-    )
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/controller.py", line 1010, in decide
-    raise ModelUnavailable(
-    ...<2 lines>...
-    ) from exc
-forgel.model.ModelUnavailable: the controlling model is unavailable after 3 transport attempts: scripted model client has no response left
-
-======================================================================
-ERROR: test_an_unavailable_dependency_blocks_the_task (test_free_text_spec.FreeTextSpecTest.test_an_unavailable_dependency_blocks_the_task)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon.py", line 1372, in _run_task
-    task = _ensure_formal_spec(
-        settings,
-    ...<5 lines>...
-        log,
-    )
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon.py", line 1055, in _ensure_formal_spec
-    spec["external_dependencies"] = dependencies.investigate(
-                                    ~~~~~~~~~~~~~~~~~~~~~~~~^
-        layout, intent, spec, client, log
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/dependencies.py", line 260, in investigate
-    result = _parse(raw, dependencies)
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/dependencies.py", line 166, in _parse
-    raise DependencyBlocked(
-    ...<2 lines>...
-    )
-forgel.dependencies.DependencyBlocked: external dependencies have no reliable documentation or source and cannot be stubbed: weather
-
-During handling of the above exception, another exception occurred:
-
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/controller.py", line 999, in decide
-    raw = client.complete(
-        messages, model=project_model_name(layout.control)
-    )
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/model.py", line 995, in complete
-    raise ModelError("scripted model client has no response left")
-forgel.model.ModelError: scripted model client has no response left
-
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_free_text_spec.py", line 186, in test_an_unavailable_dependency_blocks_the_task
-    run_daemon(
-    ~~~~~~~~~~^
-        self.settings,
-        ^^^^^^^^^^^^^^
-    ...<3 lines>...
-        client=client,
-        ^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon.py", line 1854, in run_daemon
-    processed = run_once(settings, ledger, log, client)
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon.py", line 1624, in run_once
-    if _run_task(
-       ~~~~~~~~~^
-        settings, ledger, project, layout, task, client, log
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    ):
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon.py", line 1397, in _run_task
-    handle_failure(
-    ~~~~~~~~~~~~~~^
-        settings, ledger, project, layout, task_id, model, log
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon.py", line 877, in handle_failure
-    decision = controller.decide(
-        settings,
-    ...<29 lines>...
-        log,
-    )
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/controller.py", line 1010, in decide
-    raise ModelUnavailable(
-    ...<2 lines>...
-    ) from exc
-forgel.model.ModelUnavailable: the controlling model is unavailable after 3 transport attempts: scripted model client has no response left
-
-======================================================================
-ERROR: test_a_stopped_plan_blocks_its_remaining_tasks (test_task_review.TaskReviewTest.test_a_stopped_plan_blocks_its_remaining_tasks)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/controller.py", line 999, in decide
-    raw = client.complete(
-        messages, model=project_model_name(layout.control)
-    )
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/model.py", line 995, in complete
-    raise ModelError("scripted model client has no response left")
-forgel.model.ModelError: scripted model client has no response left
-
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_task_review.py", line 992, in test_a_stopped_plan_blocks_its_remaining_tasks
-    run_once(
-    ~~~~~~~~^
-        replace(self.settings, plan_on_failure="stop"),
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    ...<2 lines>...
-        client=ScriptedModelClient(responses),
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon.py", line 1624, in run_once
-    if _run_task(
-       ~~~~~~~~~^
-        settings, ledger, project, layout, task, client, log
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    ):
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon.py", line 1515, in _run_task
-    handle_failure(
-    ~~~~~~~~~~~~~~^
-        settings, ledger, project, layout, task_id, model, log
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon.py", line 877, in handle_failure
-    decision = controller.decide(
-        settings,
-    ...<29 lines>...
-        log,
-    )
-  File "/Users/okalistratov/Documents/sites/metaharness/src/forgel/controller.py", line 1010, in decide
-    raise ModelUnavailable(
-    ...<2 lines>...
-    ) from exc
-forgel.model.ModelUnavailable: the controlling model is unavailable after 3 transport attempts: scripted model client has no response left
-
-----------------------------------------------------------------------
-Ran 1231 tests in 312.791s
-
-FAILED (errors=4)
-[intake] running
-[intake] completed
-[jurisdiction] running
-[jurisdiction] completed
-[recipe] running
-[recipe] completed
-[architecture] running
-[architecture] completed
-[repo_plan] running
-[repo_plan] completed
-[feature_plan] running
-[feature_plan] completed
-[spec] running
-[spec] completed
-[spec_review] running
-[spec_review] completed
-[dev] running
-[dev] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[intake] running
-[intake] completed
-[jurisdiction] running
-[jurisdiction] completed
-[recipe] running
-[recipe] completed
-[architecture] running
-[architecture] completed
-[repo_plan] running
-[repo_plan] completed
-[feature_plan] running
-[feature_plan] completed
-[spec] running
-[spec] completed
-[spec_review] running
-[spec_review] completed
-[dev] running
-[dev] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[intake] running
-[intake] completed
-[jurisdiction] running
-[jurisdiction] completed
-[recipe] running
-[recipe] completed
-[architecture] running
-[architecture] completed
-[repo_plan] running
-[repo_plan] completed
-[feature_plan] running
-[feature_plan] completed
-[spec] running
-[spec] completed
-[spec_review] running
-[spec_review] completed
-[dev] running
-[dev] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[intake] running
-[intake] completed
-[jurisdiction] running
-[jurisdiction] completed
-[recipe] running
-[recipe] completed
-[architecture] running
-[architecture] completed
-[repo_plan] running
-[repo_plan] completed
-[feature_plan] running
-[feature_plan] completed
-[spec] running
-[spec] completed
-[spec_review] running
-[spec_review] completed
-[dev] running
-[dev] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[intake] running
-[intake] completed
-[jurisdiction] running
-[jurisdiction] completed
-[recipe] running
-[recipe] completed
-[architecture] running
-[architecture] completed
-[repo_plan] running
-[repo_plan] completed
-[feature_plan] running
-[feature_plan] completed
-[spec] running
-[spec] completed
-[spec_review] running
-[spec_review] completed
-[dev] running
-[dev] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[intake] running
-[intake] completed
-[jurisdiction] running
-[jurisdiction] completed
-[recipe] running
-[recipe] completed
-[architecture] running
-[architecture] completed
-[repo_plan] running
-[repo_plan] completed
-[feature_plan] running
-[feature_plan] completed
-[spec] running
-[spec] completed
-[spec_review] running
-[spec_review] completed
-[dev] running
-[dev] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[intake] running
-[intake] completed
-[jurisdiction] running
-[jurisdiction] completed
-[recipe] running
-[recipe] completed
-[architecture] running
-[architecture] completed
-[repo_plan] running
-[repo_plan] completed
-[feature_plan] running
-[feature_plan] completed
-[spec] running
-[spec] completed
-[spec_review] running
-[spec_review] completed
-[dev] running
-[dev] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[intake] running
-[intake] completed
-[jurisdiction] running
-[jurisdiction] completed
-[recipe] running
-[recipe] completed
-[architecture] running
-[architecture] completed
-[repo_plan] running
-[repo_plan] completed
-[feature_plan] running
-[feature_plan] completed
-[spec] running
-[spec] completed
-[spec_review] running
-[spec_review] completed
-[dev] running
-[dev] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[intake] running
-[intake] completed
-[jurisdiction] running
-[jurisdiction] completed
-[recipe] running
-[recipe] completed
-[architecture] running
-[architecture] completed
-[repo_plan] running
-[repo_plan] completed
-[feature_plan] running
-[feature_plan] completed
-[spec] running
-[spec] completed
-[spec_review] running
-[spec_review] completed
-[dev] running
-[dev] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[intake] running
-[intake] completed
-[jurisdiction] running
-[jurisdiction] completed
-[recipe] running
-[recipe] completed
-[architecture] running
-[architecture] completed
-[repo_plan] running
-[repo_plan] completed
-[feature_plan] running
-[feature_plan] completed
-[spec] running
-[spec] completed
-[spec_review] running
-[spec_review] completed
-[dev] running
-[dev] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[intake] running
-[intake] completed
-[jurisdiction] running
-[jurisdiction] completed
-[recipe] running
-[recipe] completed
-[architecture] running
-[architecture] completed
-[repo_plan] running
-[repo_plan] completed
-[feature_plan] running
-[feature_plan] completed
-[spec] running
-[spec] completed
-[spec_review] running
-[spec_review] completed
-[dev] running
-[dev] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[intake] running
-[intake] completed
-[jurisdiction] running
-[jurisdiction] completed
-[recipe] running
-[recipe] completed
-[architecture] running
-[architecture] completed
-[repo_plan] running
-[repo_plan] completed
-[feature_plan] running
-[feature_plan] completed
-[spec] running
-[spec] completed
-[spec_review] running
-[spec_review] completed
-[dev] running
-[dev] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[review] running
-[review] completed
-[qa] running
-[qa] completed
-[acceptance] running
-[acceptance] completed
-[audit] running
-[audit] completed
-[approval] running
-[approval] awaiting staging approval (pending)
-[approval] running
-[approval] completed
-[done] running
-[done] completed
-[github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-9f53abf9: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+OK
 
 ```
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && git status --short | head -50 — see what is already changed
-- search_files: paused|pause_task|task paused @ src
-- run: ['git', 'status', '--short'] — check the working tree state for carry-over changes
-- search_files: eligible_pending_task|def project_state|def next_pending_task|def pause_task|handover @ src
-- read_files: 4 file(s) — read the pause/eligibility/state code paths
-- read_files: 2 file(s) — read the run_once selection and paused handling
-- search_files: pause @ tests
-- read_files: 2 file(s) — inspect existing pause handover tests
-- read_files: 1 file(s) — read handover resume test
-- search_files: paus @ docs/engine-behaviour-audit.md
-- read_files: 2 file(s) — read behaviour description pause passages
-- read_files: 1 file(s) — read audit table start
-- search_files: advanc|paused-queue|handover|no other task|queue @ docs/engine-behaviour-audit.md — find all audit passages about pause holding the queue
-- search_files: handover|handed @ docs/engine-behaviour.md — see whether behaviour doc mentions handover resume
-- read_files: 1 file(s) — read area 2 audit rows
-- search_files: advance past|starts no other task|does not advance|holds its project @ docs — find remaining queue-hold wording in docs
-- search_files: listed_tasks @ src — find the project task list implementation
-- read_files: 1 file(s) — read surrounding task-list tests
-- read_files: 1 file(s) — read task list rendering helpers
-- read_files: 2 file(s) — read handover creation and retry_task start
-- read_files: 1 file(s) — read handover task creation tail
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — see the current verification state before editing
-- run: ['python3', '-m', 'unittest', 'tests.test_tasks', 'tests.test_release_train', 'tests.test_runtime_ops', 'tests.test_control_flow'] — run the pause-related test modules
-- run: ['python3', '-m', 'unittest', 'tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_without_an_answer_fails_the_attempt', 'tests.test_daemon.DaemonTest.test_the_controller_stops_when_no_answer_can_be_obtained'] — check whether the errors are pre-existing and order related
-- read_files: 3 file(s) — understand the pre-existing controller error tests
-- run: ['git', 'log', '--oneline', '-15'] — inspect recent commits to understand baseline failures
-- search_files: MAX_CONTROLLER_TRANSPORT_ERRORS|no answer could be obtained @ src/forgel/controller.py — check the transport retry constant and no-answer path
-- read_files: 2 file(s) — check cached failures and the no-answer decision path
-- run: ['git', 'show', '--stat', '23d094e'] — see what the restore commit changed
-- run: ['python3', '-c', "import io,unittest\ns=unittest.defaultTestLoader.discover('tests')\nb=io.StringIO()\nr=unittest.TextTestRunner(stream=b,verbosity=0).run(s)\nprint('FAILED:',[t.id() for t,_ in r.failures])\nprint('ERRORS:',[t.id() for t,_ in r.errors])\nprint('count',r.testsRun)"] — get exact failing test names for the whole gate
-- run: ['git', 'log', '--oneline', '-3', '--', 'tests/test_coding_agent.py', 'tests/test_daemon.py', 'src/forgel/controller.py'] — see which commit last touched the failing tests and controller
-- bash: ls docs/program/tasks | tail -20 — list current task records to find the owning task
-- run: ['git', 'show', '--stat', 'd77d07a'] — see what the invariants commit changed
-- list_files — see the queued task set for the release
-- search_files: test_a_progress_checkpoint_without_an_answer_fails_the_attempt|test_the_controller_stops_when_no_answer_can_be_obtained @ docs/program — see whether the team already recorded these baseline failures
-- search_files: 20261207111152.*(qa|review)\.md @ docs/program/agent — locate the latest task QA/review reports
-- run: ['ls', 'docs/program/agent'] — list agent reports
-- search_files: resume_handed_over @ tests — find tests for the handover resume path
-- read_files: 1 file(s) — read the carried-over pause test fully
-- search_files: def _retry_ready|def retry_times|def retry_moment|def waiting_pending|def blocked_pending|def recover_running @ src/forgel — inspect automatic retry and pending helpers
-- read_files: 2 file(s) — read retry/pending/recovery helpers
-- search_files: retry_after @ src/forgel — find the automatic retry schedule
-- read_files: 1 file(s) — read the automatic retry scheduling in handle_failure
-- read_files: 1 file(s) — read the carried-over daemon pause test
-- read_files: 2 file(s) — check console reporting of paused tasks
-- search_files: paused task|pause stands|holds the|hold the|starts no @ src/forgel — check code and prompts for queue-hold statements about a pause
-- read_files: 1 file(s) — read controller prompt pause guidance
-- read_files: 1 file(s) — read the rest of area 2 acceptance bullets
-- read_files: 1 file(s) — read test_tasks imports and setup
-- read_files: 1 file(s) — read test_daemon imports
-- edit_file: docs/engine-behaviour.md
-- edit_file: docs/engine-behaviour.md
-- edit_file: docs/engine-behaviour-audit.md
-- edit_file: docs/engine-behaviour-audit.md
-- edit_file: docs/engine-behaviour-audit.md
-- edit_file: docs/engine-behaviour-audit.md
-- search_files: paused task|pause|paus @ docs — review all pause passages in docs after editing
-- edit_file: tests/test_tasks.py
-- run: ['python3', '-m', 'unittest', 'tests.test_tasks'] — run the new task store checks
-- edit_file: tests/test_daemon.py
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon.DaemonTest.test_a_pause_holds_only_its_own_task', 'tests.test_daemon.DaemonTest.test_an_accepted_handover_returns_its_paused_source', 'tests.test_daemon.DaemonTest.test_a_paused_engine_starts_no_new_work'] — run the daemon pause checks
-- search_files: def test_restart|restart_task|rework_task @ tests/test_tasks.py — check restart/rework of a paused task is covered
-- search_files: def test_retry_and_restart @ tests/test_tasks.py — read any-status retry/restart test
-- read_files: 1 file(s) — read restart/any-status area of tests
-- read_files: 1 file(s) — read restart_task
-- search_files: pause_reason|paused_from @ src — check readers of the pause record fields
-- edit_file: tests/test_tasks.py
-- run: ['python3', '-m', 'unittest', 'tests.test_tasks'] — run the task store checks including rework/restart
-- search_files: status="paused"|status='paused' @ tests — review every check that sets up a paused task
-- search_files: task paused|holds its project|hold the project|holds the queue|no other task @ tests — find any check asserting a pause blocks the project queue
-- search_files: == "paused"|!= "paused"|in \{"paused" @ src/forgel — review all paused status checks in the engine
-- read_files: 2 file(s) — check planner and review handling of paused status
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon', 'tests.test_client', 'tests.test_console'] — run the daemon, client and console modules
-- read_files: 1 file(s) — see how a suite regression was handled before
-- search_files: ModelUnavailable @ tests/test_controller.py — see the restored contract asserted for transport errors
-- read_files: 1 file(s) — read the restored transport-error check
-- read_files: 3 file(s) — review edited documentation passages
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the full repository test gate
-- search_files: test|green @ CONTRIBUTING.md — check the project's rule on a red test gate
-- run: ['git', 'diff', '--', 'tests/test_daemon.py', 'tests/test_tasks.py'] — review the test changes as a whole
-- run: ['grep', '-n', '-A4', '^lint', 'Makefile'] — check the lint command
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — run the repository lint gate
-- run: ['python3', '-c', "import sys\nfor p in ['tests/test_tasks.py','tests/test_daemon.py','docs/engine-behaviour.md','docs/engine-behaviour-audit.md']:\n    for i,l in enumerate(open(p,encoding='utf-8'),1):\n        if len(l.rstrip('\\n'))>79: print(p,i,len(l.rstrip()))"] — check line lengths in changed files
-- search_files: paused task|pause stands|project starts no other|does not advance past @ . — find any remaining queue-hold wording across the repository
-- read_files: 2 file(s) — confirm the pause wording is in a released changelog entry
-- edit_file: CHANGELOG.md
-- edit_file: tests/test_daemon.py
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon.DaemonTest.test_a_pause_holds_only_its_own_task', 'tests.test_daemon.DaemonTest.test_a_paused_task_is_reported_when_nothing_else_is_runnable', 'tests.test_daemon.DaemonTest.test_an_accepted_handover_returns_its_paused_source'] — run the pause daemon checks
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — final full gate run
-- run: ['git', 'diff', '--stat', '--', 'CHANGELOG.md', 'docs/engine-behaviour.md', 'docs/engine-behaviour-audit.md', 'tests/test_daemon.py', 'tests/test_tasks.py'] — review the change set size
-- search_files: pycache @ .gitignore — confirm compile artifacts are ignored
-- run: ['git', 'diff', '--', 'docs/engine-behaviour.md', 'docs/engine-behaviour-audit.md', 'CHANGELOG.md'] — review documentation diff in full
-- edit_file: docs/engine-behaviour.md
-- edit_file: docs/engine-behaviour.md
-- run: ['python3', '-m', 'unittest', 'tests.test_tasks', 'tests.test_daemon.DaemonTest.test_a_pause_holds_only_its_own_task', 'tests.test_daemon.DaemonTest.test_a_paused_task_is_reported_when_nothing_else_is_runnable', 'tests.test_daemon.DaemonTest.test_an_accepted_handover_returns_its_paused_source', 'tests.test_daemon.DaemonTest.test_a_paused_engine_starts_no_new_work'] — confirm the pause verification with the final tree
+- run: ['git', 'status', '--short'] — See which files the previous attempt changed
+- run: ['git', 'diff', '--stat'] — Get the overall size of the carried-over change
+- run: ['git', 'log', '--oneline', '-12'] — See whether the carried-over changes were committed
+- run: ['git', 'diff', '--', 'tests/test_daemon.py', 'tests/test_tasks.py', 'docs/engine-behaviour.md', 'docs/engine-behaviour-audit.md', 'CHANGELOG.md'] — Confirm none of the task files have uncommitted edits
+- run: ['git', 'show', '--stat', 'cc3cf33'] — Review what the earlier attempt committed
+- run: ['git', 'diff', '--stat', '12bc32e~1', '12bc32e'] — See what the result commit contains
+- bash: git show 12bc32e -- docs/program/agent/20261208193411_make-an-engine-pause-hold-only-the-task-.qa.md — Read the QA report of the previous attempt
+- run: ['git', 'show', '12bc32e', '--'] — Show content of the result commit to see the QA notes
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Check the current state of the project verification
+- search_files: resume_handed_over|paused_from|pause_reason @ src/forgel — Check whether the engine implements handover resume of a paused source
+- run: ['python3', '-m', 'unittest', 'tests.test_tasks', 'tests.test_daemon'] — Run the task's own test modules to see if they pass now
+- read_file: src/forgel/tasks.py — Read the resume_handed_over implementation to check FR-7 to FR-9
+- run: ['git', 'show', 'cc3cf33', '--', 'tests/test_daemon.py'] — Check exactly what the committed change did to tests/test_daemon.py
+- search_files: advance past|starts no other task|holds its project|hold its project|holds the queue|project is paused|does not advance @ . — Verify no passage or check still says a paused task holds the project's queue
+- search_files: paus @ docs/engine-behaviour.md — Read the current pause semantics in the behaviour description
+- read_file: docs/engine-behaviour.md — Review the full pause semantics in the behaviour description
+- search_files: paus @ docs/engine-behaviour-audit.md — Review the delivery audit's pause semantics
+- recall — Recall which four tests fail in the full suite and whether they are pre-existing
+- search_files: def test_.*(paus|handover) @ tests/test_tasks.py — List the pause and handover checks the task added
+- run: ['git', 'show', 'cc3cf33', '--', 'CHANGELOG.md'] — Check the changelog entry consistency
+- read_file: tests/test_tasks.py — Review the pause and handover checks in detail
+- read_file: tests/test_tasks.py — Review the remaining pause checks
+- read_file: docs/engine-behaviour-audit.md — Verify the audit summary states the same pause semantics
+- search_files: ^class  @ tests/test_tasks.py — Get the test class name for the test command
+- search_files: def project_state @ src/forgel — Locate the project state function to confirm paused precedence
+- run: ['python3', '-m', 'unittest', 'tests.test_tasks.TasksTest.test_a_pause_holds_only_its_own_task', 'tests.test_tasks.TasksTest.test_a_paused_task_stays_listed_while_other_work_is_reported', 'tests.test_tasks.TasksTest.test_the_automatic_retry_schedule_never_lifts_a_pause', 'tests.test_tasks.TasksTest.test_a_paused_source_waits_for_its_handover_acceptance', 'tests.test_tasks.TasksTest.test_an_acceptance_leaves_a_resumed_or_cancelled_source_alone', 'tests.test_tasks.TasksTest.test_an_accepted_handover_resumes_its_paused_source', 'tests.test_tasks.TasksTest.test_rework_and_restart_lift_a_pause', 'tests.test_tasks.TasksTest.test_a_paused_task_resumes_explicitly_at_its_stage', 'tests.test_tasks.TasksTest.test_a_paused_task_is_not_runnable_and_is_reported', 'tests.test_daemon.DaemonTest.test_a_pause_holds_only_its_own_task', 'tests.test_daemon.DaemonTest.test_a_paused_task_is_reported_when_nothing_else_is_runnable', 'tests.test_daemon.DaemonTest.test_an_accepted_handover_returns_its_paused_source'] — Run the task's changed and added checks to confirm they pass
+- read_file: src/forgel/daemon.py — Confirm the project state never reports blocked or idle because of a pause
+- run: ['git', 'diff', '--stat', '2eea077', 'HEAD', '--', 'src', 'tests/test_controller.py', 'tests/test_free_text_spec.py', 'tests/test_task_review.py', 'tests/test_coding_agent.py'] — Show the failing areas are unchanged from the task base, proving the errors are pre-existing
+- run: ['git', 'log', '--oneline', '-1', '2eea077'] — Identify the task base commit
+- search_files: engine-behaviour|docs/ @ tests — Confirm no check reads the documentation text
+- run: ['git', 'diff', '--stat', 'cc3cf33^', 'cc3cf33'] — Confirm the committed change set of this task
+- search_files: def test_.*paus.*|def test_.*release.*hold|def test_.*hold.*release @ tests — Confirm the checks named in the audit exist
+- run: ['python3', '-m', 'unittest', 'tests.test_release_train', 'tests.test_runtime_ops', 'tests.test_control_flow', 'tests.test_client', 'tests.test_tasks'] — Confirm the release, runtime ops and client pause checks stay green
+- read_file: docs/engine-behaviour-audit.md — Check the audit rows around the pause entry for stale statements
+- run: ['git', 'status', '--short', '--', 'CHANGELOG.md', 'docs/engine-behaviour.md', 'docs/engine-behaviour-audit.md', 'tests/test_daemon.py', 'tests/test_tasks.py'] — Confirm the task's files carry no uncommitted edits
+- run: ['python3', '-m', 'unittest', 'tests.test_tasks.TasksTest.test_a_pause_holds_only_its_own_task', 'tests.test_tasks.TasksTest.test_a_paused_task_stays_listed_while_other_work_is_reported', 'tests.test_tasks.TasksTest.test_the_automatic_retry_schedule_never_lifts_a_pause', 'tests.test_tasks.TasksTest.test_a_paused_source_waits_for_its_handover_acceptance', 'tests.test_tasks.TasksTest.test_an_acceptance_leaves_a_resumed_or_cancelled_source_alone', 'tests.test_tasks.TasksTest.test_an_accepted_handover_resumes_its_paused_source', 'tests.test_tasks.TasksTest.test_rework_and_restart_lift_a_pause', 'tests.test_tasks.TasksTest.test_a_paused_task_resumes_explicitly_at_its_stage', 'tests.test_tasks.TasksTest.test_a_paused_task_is_not_runnable_and_is_reported', 'tests.test_daemon.DaemonTest.test_a_pause_holds_only_its_own_task', 'tests.test_daemon.DaemonTest.test_a_paused_task_is_reported_when_nothing_else_is_runnable', 'tests.test_daemon.DaemonTest.test_an_accepted_handover_returns_its_paused_source'] — Final confirmation that the task's own checks pass
