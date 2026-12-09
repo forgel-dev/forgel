@@ -41,8 +41,8 @@ the release.
   can follow it through these states: waiting, running, paused, review, held
   back, accepted, failed or cancelled — one at a time, with the states it
   passed through kept in its record. A task that is already finished or
-  cancelled does not hold a later task back; a paused task is the one hold
-  that stays, and its project starts no other task until you lift it.
+  cancelled does not hold a later task back; a pause is held on that one task,
+  so its project's other queued tasks keep running while it waits.
 - You can interrupt a running task: it stops, leaves the working task list and
   is marked cancelled at the top of its own requirements document, and the
   engine refuses to run that document again on any work path. Any commit the

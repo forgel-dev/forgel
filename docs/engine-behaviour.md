@@ -67,9 +67,8 @@ in one state at a time:
 
 - *waiting* — queued for its project and not started;
 - *running* — being worked on;
-- *paused* — on an explicit hold: it is not started, its project does not
-  advance past it, and only a retry, a rework or a restart lifts the hold; a
-  pause is not a final state;
+- *paused* — on an explicit hold: it is not started, and only a retry, a
+  rework or a restart lifts the hold; a pause is not a final state;
 - *review* — its own checks have passed and an independent review is deciding
   whether the change is acceptable;
 - *blocked* — held because the engine cannot place the work, awaiting a
@@ -82,9 +81,9 @@ the order it entered them and with when it entered each.
 
 **No blocking.** A task that has finished — accepted, failed or cancelled —
 does not hold a later task back: the next task in the project's queue proceeds,
-and a cancelled task also leaves the project's working task list. A pause is
-the one hold that does stay: its project starts no other task until the hold is
-lifted.
+and a cancelled task also leaves the project's working task list. A pause holds
+only its own task: the held task is never started, and the project's other
+queued tasks keep running.
 
 **Completion.** A task completes only after three things, in this order: its
 own checks pass, an independent review finds the change acceptable, and
@@ -124,7 +123,7 @@ confirm each of the following from the text above:
 - the states a task passed through stay readable afterwards, in order and with
   when each was entered;
 - a finished or cancelled task does not delay the next task of its project, and
-  a pause does hold its project;
+  a pause holds only its own task;
 - completion requires, in order, the task's own checks, an independent review
   and then acceptance, and acceptance is automatic by default or taken by the
   person;
@@ -151,13 +150,19 @@ new work arrives for it.
 **Pausing.** The engine can be paused and resumed. While it is paused it starts
 no new work; a resume lets new work start again.
 
-**A paused task holds its project.** A paused task is never started, and its
-project does not advance past it: the project starts no other task while the
-pause stands, and its state says the project is paused. Only an explicit retry,
-rework or restart lifts the pause, and the task then continues from the stage
-the pause recorded. A release that still holds a paused task is handed to the
-agent that controls the run for a decision instead of waiting silently, and
-stays unaudited until the task is resumed or the release is stopped.
+**A pause holds its own task.** A paused task is never started. The hold is on
+that task alone: the project's other queued tasks keep running and are reported
+as they are without a pause, and the project's state reports the paused task as
+paused instead of describing the project as blocked, idle or waiting for a
+decision. Only an explicit retry, rework or restart lifts the pause by hand, and
+the task then continues from the stage the pause recorded; the acceptance of the
+handed-over task is the one automatic way a pause is lifted. When the task a
+handover produced is accepted, the source task paused pending that handover
+leaves the pause and continues from the stage the pause recorded, while a source
+whose handed-over task is not yet accepted stays paused. A release that still
+holds a paused task is handed to the agent that controls the run for a decision
+instead of waiting silently, and stays unaudited until the task is resumed or
+the release is stopped.
 
 **Held paid work.** When the peak-hour policy holds paid model work, the hold
 carries a stated reason instead of silent idling: it names the policy, the time
@@ -168,7 +173,9 @@ state is not changed.
 
 **Retries.** A task that failed is retried on its own schedule, and each later
 attempt waits longer than the one before. The time of the next attempt is
-visible in the task's own record.
+visible in the task's own record. The schedule is not a way out of a pause: a
+paused task waits for an explicit retry, a rework or a restart, and the
+acceptance of the task it was handed over to.
 
 **A decision without an answer.** A decision asked of the controlling agent
 ends either with the operation the model service returned or, when no readable
@@ -190,14 +197,19 @@ confirm each of the following from the text above:
 - a project with nothing left is not picked up again until new work arrives;
 - the engine continues through a project's queue until it is empty;
 - pausing stops new work from starting and resuming lets it start again;
-- a paused task is never started, its project starts no other task while the
-  pause stands, only a retry, rework or restart lifts it, and a release that
-  still holds it is handed to the controlling agent and stays unaudited until
-  the task is resumed or the release is stopped;
+- a paused task is never started, the pause holds only that task while it
+  stands, the project's other queued work keeps running and is reported as it is
+  without a pause, the project's state reports the paused task as paused and
+  never the project as blocked, idle or waiting because of it, only an explicit
+  retry, rework or restart lifts it by hand, an accepted handover returns its
+  paused source from the stage the pause recorded, and a release that still
+  holds it is handed to the controlling agent and stays unaudited until the task
+  is resumed or the release is stopped;
 - held paid work states its reason, the time the window closes and how to
   override the policy;
-- a failed task is retried on a schedule of increasing waits, and the time of
-  the next attempt is readable in the task's own record;
+- a failed task is retried on a schedule of increasing waits, the time of the
+  next attempt is readable in the task's own record, and that schedule never
+  lifts a pause;
 - a decision either yields the operation the model service returned or ends
   with a recorded failure that no answer was obtained, and the affected work
   stops with it instead of repeating the decision;

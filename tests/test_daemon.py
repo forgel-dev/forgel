@@ -866,7 +866,7 @@ class DaemonTest(unittest.TestCase):
                 run_daemon(settings, ledger, once=True, log=logs.append)
             run_task.assert_called_once()
 
-    def test_a_paused_task_holds_its_project_queue(self) -> None:
+    def test_a_pause_holds_only_its_own_task(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             settings = self._settings(tmp)
             ledger = Ledger(settings.db_path)
@@ -900,27 +900,165 @@ class DaemonTest(unittest.TestCase):
             tasks.update_task(
                 layout,
                 str(held["id"]),
-                status="paused",
-                result={"pause_reason": "waiting for another task"},
+                status="failed",
+                result={
+                    "pause_reason": "waiting for another task",
+                    "failure": {"kind": "check", "message": "red"},
+                    # The recorded backoff elapsed long ago: the automatic
+                    # retry schedule must not lift the pause either.
+                    "retry_after": "2026-01-01T00:00:00+00:00",
+                },
             )
+            tasks.pause_task(
+                layout, str(held["id"]), "waiting for another task"
+            )
+            before = get_task(layout, str(waiting["id"]))
+            assert before is not None
+            logs: list[str] = []
+
+            with patch(
+                "forgel.daemon._run_task", return_value=False
+            ) as run_task:
+                processed = run_once(settings, ledger, log=logs.append)
+
+            # The paused task is never started, and the project's other
+            # pending work runs instead of waiting behind it.
+            run_task.assert_called_once()
+            self.assertEqual(run_task.call_args.args[4]["id"], waiting["id"])
+            self.assertEqual(processed, [])
+            stored_held = get_task(layout, str(held["id"]))
+            assert stored_held is not None
+            self.assertEqual(stored_held["status"], "paused")
+            # The pause changes nothing about the other task's record.
+            after = get_task(layout, str(waiting["id"]))
+            self.assertEqual(after, before)
+            # The paused task stays in the task list with its paused state.
+            self.assertEqual(
+                {
+                    str(item["id"]): str(item["status"])
+                    for item in tasks.listed_tasks(layout)
+                },
+                {held["id"]: "paused", waiting["id"]: "pending"},
+            )
+            # The project's state says the work is paused, never that the
+            # project is blocked or idle because of it.
+            self.assertEqual(
+                project_state(ledger, ledger.get_project(project_id)),
+                "task paused",
+            )
+
+    def test_a_paused_task_is_reported_when_nothing_else_is_runnable(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = self._settings(tmp)
+            ledger = Ledger(settings.db_path)
+            self.addCleanup(ledger.close)
+            project_id = create_project(
+                settings,
+                ledger,
+                "Quiet hold demo",
+                "A demo brief.",
+                mode="brownfield",
+            )
+            project = ledger.get_project(project_id)
+            assert project is not None
+            layout = ProjectLayout.detect(project["workspace"])
+            held = create_task(
+                layout,
+                "The held task",
+                ["Do it"],
+                ["It is done"],
+                repo_id="main",
+                task_id="20260101000001_held",
+            )
+            tasks.pause_task(layout, str(held["id"]), "waiting")
             logs: list[str] = []
 
             with patch("forgel.daemon._run_task") as run_task:
                 processed = run_once(settings, ledger, log=logs.append)
 
-            # A paused task is never started and never lets its project
-            # advance past it.
             run_task.assert_not_called()
             self.assertEqual(processed, [])
-            stored = get_task(layout, str(waiting["id"]))
-            assert stored is not None
-            self.assertEqual(stored["status"], "pending")
-            # The project's state says the work is paused.
+            self.assertTrue(any("paused" in line for line in logs))
             self.assertEqual(
                 project_state(ledger, ledger.get_project(project_id)),
                 "task paused",
             )
-            self.assertTrue(any("paused" in line for line in logs))
+
+    def test_an_accepted_handover_returns_its_paused_source(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = self._settings(tmp)
+            ledger = Ledger(settings.db_path)
+            self.addCleanup(ledger.close)
+            project_id = create_project(
+                settings,
+                ledger,
+                "Handover demo",
+                "A demo brief.",
+                mode="brownfield",
+            )
+            project = ledger.get_project(project_id)
+            assert project is not None
+            layout = ProjectLayout.detect(project["workspace"])
+            source = create_task(
+                layout,
+                "The held task",
+                ["Do it"],
+                ["It is done"],
+                repo_id="main",
+                task_id="20260101000001_source",
+            )
+            tasks.update_task(
+                layout,
+                str(source["id"]),
+                status="failed",
+                result={
+                    "qa": {"status": "fail"},
+                    "failure": {"kind": "check", "message": "red"},
+                },
+            )
+            tasks.pause_task(layout, str(source["id"]), "handed over")
+            handover = create_task(
+                layout,
+                "Fix the blocker",
+                ["Do it"],
+                ["It is done"],
+                repo_id="main",
+                carry_over={"from_tasks": [str(source["id"])], "files": []},
+                task_id="20260101000002_handover",
+            )
+            logs: list[str] = []
+
+            with patch(
+                "forgel.daemon._run_task", return_value=False
+            ) as run_task:
+                run_once(settings, ledger, log=logs.append)
+
+            # While the handed-over task is not accepted its source stays
+            # paused and is never started.
+            stored_source = get_task(layout, str(source["id"]))
+            assert stored_source is not None
+            self.assertEqual(stored_source["status"], "paused")
+            self.assertEqual(
+                run_task.call_args.args[4]["id"], handover["id"]
+            )
+
+            tasks.update_task(layout, str(handover["id"]), status="done")
+            with patch(
+                "forgel.daemon._run_task", return_value=False
+            ) as run_task:
+                run_once(settings, ledger, log=logs.append)
+
+            # The acceptance alone returns the source to work at its
+            # recorded stage, and the engine takes it.
+            stored_source = get_task(layout, str(source["id"]))
+            assert stored_source is not None
+            self.assertEqual(stored_source["status"], "pending")
+            self.assertEqual(stored_source["result"]["resume_stage"], "qa")
+            self.assertEqual(
+                run_task.call_args.args[4]["id"], source["id"]
+            )
 
     def test_the_engine_takes_the_next_queued_task_until_the_queue_is_empty(
         self,

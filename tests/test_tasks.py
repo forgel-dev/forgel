@@ -607,7 +607,7 @@ class TasksTest(unittest.TestCase):
             [second["id"]],
         )
 
-    def test_a_paused_task_holds_its_project_queue(self) -> None:
+    def test_a_pause_holds_only_its_own_task(self) -> None:
         from forgel.release_train import eligible_pending_task
 
         held = tasks.create_task(
@@ -622,7 +622,11 @@ class TasksTest(unittest.TestCase):
         )
         tasks.update_task(self.layout, held["id"], status="running")
         tasks.pause_task(self.layout, held["id"], "waiting")
-        self.assertIsNone(eligible_pending_task(self.layout))
+        # The paused task is never started, and it no longer holds the
+        # project's other pending work.
+        eligible = eligible_pending_task(self.layout)
+        assert eligible is not None
+        self.assertEqual(eligible["id"], waiting["id"])
         self.assertEqual(
             project_state(self.ledger, self.project), "task paused"
         )
@@ -633,9 +637,207 @@ class TasksTest(unittest.TestCase):
         self.assertEqual(
             tasks.next_pending_task(self.layout)["id"], held["id"]
         )
-        still_waiting = tasks.get_task(self.layout, waiting["id"])
-        assert still_waiting is not None
-        self.assertEqual(still_waiting["status"], "pending")
+
+    def test_rework_and_restart_lift_a_pause(self) -> None:
+        reworked = tasks.create_task(
+            self.layout, "Reworked hold", ["a"], ["b"], repo_id="main",
+            task_id="20260101000000_reworked",
+        )
+        tasks.update_task(
+            self.layout,
+            reworked["id"],
+            status="review",
+            result={"review": {"status": "fail", "summary": "red"}},
+        )
+        tasks.pause_task(self.layout, reworked["id"], "wait")
+        updated = tasks.rework_task(
+            self.layout, reworked["id"], ["restore the test"]
+        )
+        self.assertEqual(updated["status"], "pending")
+        self.assertEqual(updated["result"]["feedback"], ["restore the test"])
+
+        restarted = tasks.create_task(
+            self.layout, "Restarted hold", ["a"], ["b"], repo_id="main",
+            task_id="20260101000001_restarted",
+        )
+        tasks.update_task(
+            self.layout, restarted["id"], status="failed"
+        )
+        tasks.pause_task(self.layout, restarted["id"], "wait")
+        updated = tasks.restart_task(self.layout, restarted["id"])
+        self.assertEqual(updated["status"], "pending")
+        self.assertNotIn("pause_reason", updated["result"])
+
+    def test_a_paused_task_stays_listed_while_other_work_is_reported(
+        self,
+    ) -> None:
+        held = tasks.create_task(
+            self.layout, "Held", ["a"], ["b"], repo_id="main",
+            task_id="20260101000000_held",
+        )
+        running = tasks.create_task(
+            self.layout, "Running", ["a"], ["b"], repo_id="main",
+            task_id="20260101000001_running",
+        )
+        in_review = tasks.create_task(
+            self.layout, "In review", ["a"], ["b"], repo_id="main",
+            task_id="20260101000002_review",
+        )
+        finished = tasks.create_task(
+            self.layout, "Finished", ["a"], ["b"], repo_id="main",
+            task_id="20260101000003_done",
+        )
+        tasks.update_task(self.layout, held["id"], status="running")
+        tasks.pause_task(self.layout, held["id"], "waiting")
+        tasks.update_task(self.layout, running["id"], status="running")
+        tasks.update_task(self.layout, in_review["id"], status="review")
+        tasks.update_task(self.layout, finished["id"], status="done")
+        # The paused task stays in the project's task list, and running,
+        # in-review and finished work is reported in those states.
+        self.assertEqual(
+            {
+                str(task["id"]): str(task["status"])
+                for task in tasks.listed_tasks(self.layout)
+            },
+            {
+                held["id"]: "paused",
+                running["id"]: "running",
+                in_review["id"]: "review",
+                finished["id"]: "done",
+            },
+        )
+        # Work actually running is reported as running, as it is without a
+        # pause, and the pause is read from the task list.
+        self.assertEqual(
+            project_state(self.ledger, self.project), "task running"
+        )
+        tasks.update_task(self.layout, running["id"], status="done")
+        self.assertEqual(
+            project_state(self.ledger, self.project), "task paused"
+        )
+
+    def test_the_automatic_retry_schedule_never_lifts_a_pause(self) -> None:
+        from forgel.release_train import eligible_pending_task
+
+        task = tasks.create_task(
+            self.layout, "Held", ["a"], ["b"], repo_id="main",
+            task_id="20260101000000_held",
+        )
+        tasks.update_task(
+            self.layout,
+            task["id"],
+            status="failed",
+            result={
+                "failure": {"kind": "check", "message": "red"},
+                "qa": {"status": "fail"},
+                # The recorded backoff elapsed long ago; the automatic
+                # schedule still does not lift the pause.
+                "retry_after": "2026-01-01T00:00:00+00:00",
+            },
+        )
+        tasks.pause_task(self.layout, task["id"], "waiting")
+        self.assertIsNone(tasks.next_pending_task(self.layout))
+        self.assertIsNone(eligible_pending_task(self.layout))
+        self.assertEqual(tasks.resume_handed_over(self.layout), [])
+        stored = tasks.get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "paused")
+        # Only an explicit retry lifts it, and it continues at the recorded
+        # stage.
+        retried = tasks.retry_task(self.layout, task["id"])
+        self.assertEqual(retried["status"], "pending")
+        self.assertEqual(retried["result"]["resume_stage"], "qa")
+
+    def test_a_paused_source_waits_for_its_handover_acceptance(self) -> None:
+        source = tasks.create_task(
+            self.layout, "Blocked work", ["a"], ["b"], repo_id="main",
+            task_id="20260101000000_source",
+        )
+        tasks.update_task(
+            self.layout,
+            source["id"],
+            status="failed",
+            result={
+                "qa": {"status": "fail"},
+                "failure": {"kind": "check", "message": "red"},
+            },
+        )
+        tasks.pause_task(self.layout, source["id"], "handed over")
+        handover = tasks.create_task(
+            self.layout,
+            "Fix the blocker",
+            ["a"],
+            ["b"],
+            repo_id="main",
+            carry_over={"from_tasks": [source["id"]], "files": []},
+            task_id="20260101000001_handover",
+        )
+        # While the handed-over task is not accepted, its source stays paused.
+        self.assertEqual(tasks.resume_handed_over(self.layout), [])
+        stored = tasks.get_task(self.layout, source["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "paused")
+
+        tasks.update_task(self.layout, handover["id"], status="done")
+        resumed = tasks.resume_handed_over(self.layout)
+        self.assertEqual(
+            [item["id"] for item in resumed], [source["id"]]
+        )
+        stored = tasks.get_task(self.layout, source["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertEqual(stored["result"]["resume_stage"], "qa")
+
+    def test_an_acceptance_leaves_a_resumed_or_cancelled_source_alone(
+        self,
+    ) -> None:
+        resumed_by_hand = tasks.create_task(
+            self.layout, "Resumed by hand", ["a"], ["b"], repo_id="main",
+            task_id="20260101000000_resumed",
+        )
+        cancelled = tasks.create_task(
+            self.layout, "Cancelled source", ["a"], ["b"], repo_id="main",
+            task_id="20260101000001_cancelled",
+        )
+        for source in (resumed_by_hand, cancelled):
+            tasks.update_task(
+                self.layout,
+                source["id"],
+                status="failed",
+                result={
+                    "qa": {"status": "fail"},
+                    "failure": {"kind": "check", "message": "red"},
+                },
+            )
+            tasks.pause_task(self.layout, source["id"], "handed over")
+        handovers = []
+        for index, source in enumerate((resumed_by_hand, cancelled)):
+            handovers.append(
+                tasks.create_task(
+                    self.layout,
+                    f"Fix {source['id']}",
+                    ["a"],
+                    ["b"],
+                    repo_id="main",
+                    carry_over={"from_tasks": [source["id"]], "files": []},
+                    task_id=f"2026010100001{index}_handover",
+                )
+            )
+        # The owner lifts one pause by hand and cancels the other source
+        # before either handed-over task is accepted.
+        tasks.retry_task(self.layout, resumed_by_hand["id"])
+        tasks.cancel_task(self.layout, cancelled["id"])
+        for handover in handovers:
+            tasks.update_task(self.layout, handover["id"], status="done")
+        self.assertEqual(tasks.resume_handed_over(self.layout), [])
+        resumed = tasks.get_task(self.layout, resumed_by_hand["id"])
+        assert resumed is not None
+        self.assertEqual(resumed["status"], "pending")
+        self.assertEqual(resumed["result"]["resume_stage"], "qa")
+        self.assertEqual(resumed["result"]["manual_retries"], 1)
+        stopped = tasks.get_task(self.layout, cancelled["id"])
+        assert stopped is not None
+        self.assertEqual(stopped["status"], "cancelled")
 
     def test_pending_tasks_follow_the_plan_order(self) -> None:
         later = tasks.create_task(
