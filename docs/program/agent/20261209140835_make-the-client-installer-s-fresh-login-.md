@@ -3,8 +3,8 @@
 - Task: `20261209140835_make-the-client-installer-s-fresh-login-`
 - Status: `done`
 - Repository: `code`
-- Steps: 46
-- Finished: 2026-12-09T15:03:00+00:00
+- Steps: 65
+- Finished: 2026-12-09T15:13:28+00:00
 
 ## Requirements
 
@@ -27,11 +27,11 @@
 - Where the rules of the verdict appear to conflict, the shell's own answer wins: only an explicit report from the shell decides, and the bound can only ever produce a failure.
 - The installer's human-readable messages are judged by reading them; their correctness is not established by an automated check.
 - The interactive terminal client surface is untouched by this task, so the work is proven by the repository's own checks.
-- The installer already waited for the login shell it started and bounded that wait with its watchdog and its own measured time (work carried over from the superseded task); this attempt kept that behaviour and added the reporting of the bound, the resolved location, the next step, the success statement and the checks that prove the waiting with a real slow shell.
-- The success statement is emitted at the end of the client stage, so a passing verification always reports success even if a later engine step fails, and a failing verification never reaches it.
-- The pre-verification placement lines were reworded to 'Client files placed in ...' and 'Launcher placed at ...' so that no run states a successful installation before the check; the failure report still names the placement. No existing check asserted the old wording.
-- The short bound used by the never-answering scenario is a test-only configuration of the existing documented variable; the product default was left as it was.
-- A login shell that resolves the launcher but exits nonzero still fails: the check requires both the shell's own success and its reported location, which is the behaviour the existing checks already asserted.
+- The fresh login shell is the shell the installer already starts to confirm reachability; only how its answer is awaited, judged and reported changed.
+- The checks produce slow, silent and failing shells by making the real login shell `/bin/sh` delay, stay silent, exit with its own status or resolve another location through its own startup file, not through a stand-in that prints the protocol.
+- The installer's bounded wait, its bound-as-failure message and the shell's own-outcome message were already present in the tree and are locked by the pre-existing bound/race checks; this attempt's functional change is the verdict reporting, the recorded resolution on both paths, the complete failure report and the success statement printed only after the verification passed, plus the real-shell evidence.
+- The concrete bound is an implementation decision (default ten seconds) and is not stated in the documentation.
+- The interactive terminal client surface is untouched by this task.
 
 ## Test Removals
 
@@ -42,11 +42,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 46
-- Estimated input tokens (all calls): 3207284
-- Provider input/output tokens: 4312897 / 41439
-- Provider cache hit/miss tokens: 4230656 / 82241
-- Estimated prompt at the end: 86987 tokens
+- Model calls: 65
+- Estimated input tokens (all calls): 4145277
+- Provider input/output tokens: 5511615 / 69240
+- Provider cache hit/miss tokens: 5373824 / 137791
+- Estimated prompt at the end: 67339 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261209140835_make-the-client-installer-s-fresh-login-.md`)
@@ -247,25 +247,18 @@ The owner runs the single installation command and, at the end, reads plainly wh
 
 ## Summary
 
-Made the client installer's fresh-login-shell verification report the answer of the shell it started, bounded, and proved it with a real slow-answering and a never-answering login shell.
+Reworked the task's own checks so they drive the real login shell, which was the remaining review defect, and confirmed the installer's bounded verdict path with them.
 
-What the installer now does (install.sh):
-- Reaching the verification's upper bound is reported as a shell that did not answer ("the fresh login shell did not answer; the check was stopped after Ns and a stopped check is a failure"), never as a pass and never as silence.
-- A shell that ends inside the bound with its own nonzero outcome is still reported as "the fresh login shell exited with status N", which can no longer be confused with the bound being reached.
-- The failure report is complete for the owner: the configuration change it made, the login shell, the profile file, where the client was placed and the launcher, the exact block written, what the fresh login shell resolved (the location, or a plain statement that it found nothing), the PATH that shell saw and a concrete next step.
-- Every run states what the fresh session resolved on both paths: the passing path already reported the resolved location; the failing path now states either the resolved location or that nothing was found.
-- A run reports success only after the check passed: "Forgel Code is installed." is printed at the end of the client stage and no failing run can reach it. The placement lines were reworded neutrally ("Client files placed in ...", "Launcher placed at ...") so no run states a successful installation before the check.
-- The waiting behaviour and the timed, watchdog-bounded check already present in the installer were kept unchanged, together with placement, the single PATH block and repeat-run idempotence; the header and README now describe the behaviour (no bounds or timings).
+What changed in this retry:
+- `tests/test_install_fresh_shell_answer.py` was rewritten. It no longer uses stand-in scripts that print the verification protocol; every scenario runs the real `install.sh` against the local source and lets it start the real login shell `/bin/sh`, whose own startup file (`$HOME/.profile`) decides what it does: `sleep 4` makes it answer only after several seconds, `exec sleep 300` makes it stay silent, `exit 3` makes it end inside the bound with its own nonzero outcome, a PATH whose first entry is another `forgel-code` makes it resolve a different location, and pointing the run at a profile the shell never reads makes it end cleanly having resolved nothing. The file imports only helpers that exist in `tests/test_install.py` (`CHECK_PREFIX`, `INSTALL_SH`, `_Installation`, `_marker_count`, `_process_exists`, `_run`, `_shell_quote`), so it collects and runs.
+- The six checks assert: a slow shell passes on its own reported location with no timeout message and states success; a shell resolving another location or nothing fails and its answer is what decides (so a verdict that ignored the answer fails the check); a shell ending inside the bound with its own nonzero status is reported as that status and is distinguishable from the bound; a shell that never answers ends at the bound with an explicit "did not answer" failure, never a pass and never silence, leaves no process and no temporary check directory; both passing and failing runs state what the fresh session resolved; a failing run names the configuration change, the placement, the resolved state and a next step, and never states a successful installation; a passing run is repeatable with the launcher in the same location, one block, and the rest of the owner's configuration untouched.
+- `install.sh` keeps the bounded wait that times the check itself and takes the verdict from the shell's own answer (bound reached => "the fresh login shell did not answer; the check was stopped after Ns", the shell's own nonzero status reported as such, resolved location recorded on both paths, complete failure report, success statement only after the verification passed).
+- `README.md` and `CHANGELOG.md` entry describe this behaviour only, with no bound value.
 
-Checks added (tests/test_install_fresh_shell_answer.py, real install.sh runs with real shell processes): a shell answering only after four seconds passes on its own answer with no timeout message and states success; a shell ending inside the bound with its own status 3 fails reporting "exited with status 3" and not a timeout; a shell that never answers ends at the bound with a failure saying it did not answer, leaves no process and no private directory; a shell resolving another location and a shell exiting cleanly without a resolution both fail; a failing report names the change, the placement and the next step. To prove these checks bite, the verdict condition was temporarily mutated to accept a non-answering shell and to ignore the location the shell named: three of the new checks failed, and the original condition was restored (the file was verified back to its pre-mutation digest).
-
-Verification run: the new module passes (6 tests), and the existing installer modules tests.test_install, tests.test_install_timeout_verdict and tests.test_check_cleanup pass unchanged (62 tests).
+Testing: `python3 -m unittest tests.test_install_fresh_shell_answer` -> 6 tests OK (22.6 s), twice. The installer-related suites `tests.test_install`, `tests.test_install_timeout_verdict`, `tests.test_install_acquisition`, `tests.test_install_engine`, `tests.test_check_cleanup` plus the new file -> 106 tests OK. The pre-existing bound/race checks (including `tests/test_install_timeout_verdict.py` and `InstallerBoundedTimeoutDecisionTest`) are unchanged and pass; no test was deleted, skipped or relaxed, and no check reads documentation text.
 
 ## Files Changed
 
-- `CHANGELOG.md`
-- `README.md`
-- `install.sh`
 - `tests/test_install_fresh_shell_answer.py`
 
 ## Commands
@@ -277,13 +270,17 @@ Verification run: the new module passes (6 tests), and the existing installer mo
 - `["python3", "-m", "unittest", "tests.test_install_fresh_shell_answer", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_install_fresh_shell_answer"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_install_fresh_shell_answer"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_fresh_shell_answer", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install", "tests.test_install_timeout_verdict", "tests.test_install_acquisition", "tests.test_install_engine", "tests.test_check_cleanup", "tests.test_install_fresh_shell_answer"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_fresh_shell_answer", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_fresh_shell_answer"]` → exit 0
 
 ## Final Test Output
 
 ```
 ......
 ----------------------------------------------------------------------
-Ran 6 tests in 21.018s
+Ran 6 tests in 23.063s
 
 OK
 
@@ -291,60 +288,49 @@ OK
 
 ## Actions
 
-- read_file: install.sh
-- read_file: tests/test_install_timeout_verdict.py
-- read_file: install.sh
-- read_file: tests/test_install.py
-- search_files: FORGEL_CODE_TIMEOUT|stopped after|did not answer|slow|never answer @ tests
-- read_file: tests/test_install.py
-- read_file: tests/test_install.py
-- search_files: Installed into|is installed|Launcher:|resolves to|Fresh login shell check|PATH block written @ .
-- search_files: result.stdout\)|stdout.splitlines|assertEqual\(result.stdout|assertEqual\(\s*result\.stdout @ tests
-- read_files: 2 file(s)
+- list_files — Check which test files currently exist in the repository
+- read_file: install.sh — Inspect current installer verification logic
+- read_file: tests/test_install_fresh_shell_answer.py — Check the test file contents and its imports
+- search_files: ^(def |class |[A-Z_]+ =) @ tests/test_install.py — List helpers available in the installer test module
+- read_file: install.sh — Read the check start/stop and timing helpers
+- read_file: tests/test_install.py — Read the shared test helpers the new test imports
+- read_file: install.sh — Read shell/profile selection and verify limit helpers
+- read_file: install.sh — Read check directory creation and millisecond timing
+- search_files: verify_limit|FORGEL_CODE_TIMEOUT @ install.sh — Confirm how the bound is configured
+- read_file: install.sh — Read the profile block writer
 - bash: set -u
-BASE=$(mktemp -d /tmp/forgel-exp-XXXXXX)
-HOME_DIR=$BASE/home; mkdir -p "$HOME_DIR"
-PREFIX=$BASE/prefix; BIN=$BASE/bin
-mkdir -p "$BASE/stubs"
-printf '#!/bin/sh\nsleep 4\nprintf "forgel-fresh-path=%%s\\n" "/usr/bin:/bin"\nprintf "forgel-fresh-resolved=%%s\\n" "%s"\nexit 0\n' "$BIN/forgel-code" > "$BASE/stubs/bash"
-chmod 755 "$BASE/stubs/bash"
-cd /Users/okalistratov/Documents/sites/code
-START=$(date +%s)
-env -u FORGEL_ENGINE -u FORGEL_ENGINE_SOURCE HOME="$HOME_DIR" SHELL="$BASE/stubs/bash" FORGEL_CODE_SOURCE=/Users/okalistratov/Documents/sites/code FORGEL_CODE_HOME="$PREFIX" FORGEL_CODE_BIN="$BIN" FORGEL_CODE_PROFILE="$HOME_DIR/.profile" TMPDIR="$BASE/tmp" sh install.sh --client-only
-echo "EXIT=$? elapsed=$(( $(date +%s) - START ))s"
-rm -rf "$BASE" — Probe whether the current installer waits for a slow login shell
-- bash: pwd — Check the sandbox working directory
-- run: ['sh', '-c', 'set -u; BASE=$(mktemp -d /tmp/forgel-exp-XXXXXX); HOME_DIR=$BASE/home; mkdir -p "$HOME_DIR"; PREFIX=$BASE/prefix; BIN=$BASE/bin; mkdir -p "$BASE/stubs"; printf \'#!/bin/sh\\nsleep 4\\nprintf "forgel-fresh-path=%%s\\\\n" "/usr/bin:/bin"\\nprintf "forgel-fresh-resolved=%%s\\\\n" "%s"\\nexit 0\\n\' "$BIN/forgel-code" > "$BASE/stubs/bash"; chmod 755 "$BASE/stubs/bash"; START=$(date +%s); env -u FORGEL_ENGINE -u FORGEL_ENGINE_SOURCE HOME="$HOME_DIR" SHELL="$BASE/stubs/bash" FORGEL_CODE_SOURCE="$PWD" FORGEL_CODE_HOME="$PREFIX" FORGEL_CODE_BIN="$BIN" FORGEL_CODE_PROFILE="$HOME_DIR/.profile" TMPDIR="$BASE/tmp" sh install.sh --client-only; echo "EXIT=$? elapsed=$(( $(date +%s) - START ))s"; rm -rf "$BASE"'] — Probe whether the current installer waits for a slow login shell
-- search_files: fresh login shell|login shell|PATH block @ README.md
-- read_file: README.md
-- edit_file: install.sh — State the new verdict and reporting behaviour in the installer header
-- edit_file: install.sh — Report the bound as a shell that did not answer and complete the failure message
-- search_files: timed-out or signalled|check that|did not answer @ .
-- read_file: install.sh
-- edit_file: install.sh — State success only after the fresh-shell check has passed
-- edit_file: install.sh — State success only after the fresh-shell check has passed
-- edit_file: install.sh — Keep placement output neutral so only a passed check reports success
-- edit_file: install.sh — Keep placement output neutral so only a passed check reports success
-- read_file: install.sh
-- write_file: tests/test_install_fresh_shell_answer.py — Add the repository checks for a slow-answering and a never-answering login shell
-- run: ['python3', '-m', 'unittest', 'tests.test_install_fresh_shell_answer', '-v'] — Run the new fresh-login-shell checks
-- edit_file: install.sh — Mutate the verdict to confirm the new checks fail on a misjudged answer
-- run: ['python3', '-m', 'unittest', 'tests.test_install_fresh_shell_answer.FreshShellAnswerTest.test_a_shell_that_never_answers_fails_at_the_bound', 'tests.test_install_fresh_shell_answer.FreshShellAnswerTest.test_an_answer_naming_another_location_is_a_failure', 'tests.test_install_fresh_shell_answer.FreshShellAnswerTest.test_a_clean_exit_without_a_resolution_is_not_a_pass'] — Confirm the new checks fail when the verdict ignores the shell's answer
-- edit_file: install.sh — Restore the true verdict condition after the mutation experiment
-- edit_file: install.sh — Describe the verdict-from-the-answer behaviour at the check itself
-- edit_file: install.sh — Describe the verdict-from-the-answer behaviour at the check itself
-- edit_file: README.md — Keep the user documentation matching the installer's behaviour
-- run: ['python3', '-m', 'unittest', 'tests.test_install', 'tests.test_install_timeout_verdict', 'tests.test_check_cleanup'] — Check the existing installer checks against the new reporting
-- read_file: CHANGELOG.md
-- run: ['grep', '-n', '-m', '40', '^### \\|^## ', 'CHANGELOG.md'] — See the changelog section conventions
-- read_file: CHANGELOG.md
-- edit_file: CHANGELOG.md — Record the installer fix in the unreleased changelog
-- edit_file: CHANGELOG.md — Record the installer fix in the unreleased changelog
-- read_file: install.sh
-- run: ['python3', '-m', 'unittest', 'tests.test_install_fresh_shell_answer', '-v'] — Final run of the task's own checks after all edits
-- read_file: tests/test_install_fresh_shell_answer.py
-- edit_file: tests/test_install_fresh_shell_answer.py — Keep the module constants consistent
-- edit_file: tests/test_install_fresh_shell_answer.py — Replace the module helper with a constant template
-- edit_file: tests/test_install_fresh_shell_answer.py — Use the constant template in place of the removed helper
-- run: ['python3', '-m', 'unittest', 'tests.test_install_fresh_shell_answer'] — Re-run the task checks after the tidy-up
-- read_file: install.sh
+run_case() {
+  NAME=$1; PROFILE_BODY=$2; LIMIT=$3
+  BASE=$(mktemp -d /tmp/forgel-exp-XXXXXX)
+  HOME_DIR=$BASE/home; mkdir -p "$HOME_DIR"
+  printf '%s' "$PROFILE_BODY" | sed "s|@BASE@|$BASE|g" > "$HOME_DIR/.profile"
+  START=$(date +%s)
+  env -u FORGEL_ENGINE -u FORGEL_ENGINE_SOURCE HOME="$HOME_DIR" SHELL=/bin/sh \
+    FORGEL_CODE_SOURCE="$PWD" FORGEL_CODE_HOME="$BASE/prefix" FORGEL_CODE_BIN="$BASE/bin" \
+    FORGEL_CODE_PROFILE="$HOME_DIR/.profile" FORGEL_CODE_TIMEOUT="$LIMIT" TMPDIR="$BASE/tmp" \
+    sh install.sh --client-only > "$BASE/out" 2> "$BASE/err"
+  CODE=$?
+  echo "=== $NAME exit=$CODE elapsed=$(( $(date +%s) - START ))s"
+  echo "--- stdout"; cat "$BASE/out"
+  echo "--- stderr"; cat "$BASE/err"
+  echo "--- pidfile: $(cat "$BASE/quiet.pid" 2>/dev/null || echo none)"
+  rm -rf "$BASE"
+}
+run_case slow 'sleep 4
+' 10
+ — Check a real login shell that answers slowly passes
+- run: ['sh', '-c', 'set -u\nBASE=$(mktemp -d /tmp/forgel-exp-XXXXXX)\nHOME_DIR=$BASE/home; mkdir -p "$HOME_DIR"\nprintf \'sleep 4\\n\' > "$HOME_DIR/.profile"\nSTART=$(date +%s)\nenv -u FORGEL_ENGINE -u FORGEL_ENGINE_SOURCE HOME="$HOME_DIR" SHELL=/bin/sh FORGEL_CODE_SOURCE="$PWD" FORGEL_CODE_HOME="$BASE/prefix" FORGEL_CODE_BIN="$BASE/bin" FORGEL_CODE_PROFILE="$HOME_DIR/.profile" FORGEL_CODE_TIMEOUT=10 TMPDIR="$BASE/tmp" sh install.sh --client-only > "$BASE/out" 2> "$BASE/err"\necho "exit=$? elapsed=$(( $(date +%s) - START ))s"\necho \'--- stdout\'; cat "$BASE/out"\necho \'--- stderr\'; cat "$BASE/err"\nrm -rf "$BASE"'] — Check that a real login shell answering after several seconds passes
+- bash: pwd — Check whether the shell tool works in the project sandbox
+- run: ['python3', '-c', 'import os,subprocess,tempfile,pathlib\nfor body in [\'sleep 1\\n\', \'exit 3\\n\', \'forgel-code() { :; }\\n\']:\n    home=pathlib.Path(tempfile.mkdtemp())\n    (home/\'.profile\').write_text(body)\n    env={\'HOME\':str(home),\'SHELL\':\'/bin/sh\',\'TERM\':\'dumb\',\'PATH\':\'/usr/bin:/bin\'}\n    r=subprocess.run([\'/bin/sh\',\'-l\',\'-i\',\'-c\',\'printf \\\'forgel-fresh-path=%s\\\\n\\\' "$PATH"; fresh=$(command -v forgel-code || true); printf \\\'forgel-fresh-resolved=%s\\\\n\\\' "$fresh"\'],env=env,cwd=str(home),capture_output=True,text=True,timeout=30)\n    print(repr(body), \'status=\', r.returncode, \'out=\', repr(r.stdout), \'err=\', repr(r.stderr))'] — Probe real /bin/sh login session answers for the planned scenarios
+- search_files: fresh login shell|did not answer|bound|seconds @ README.md — Check documentation wording for volatile details
+- search_files: fresh|shell did not answer @ CHANGELOG.md — Check changelog entry wording
+- read_file: README.md — Confirm README behaviour wording
+- read_file: tests/test_install.py — Read the clean environment used by installer runs
+- write_file: tests/test_install_fresh_shell_answer.py — Rewrite the checks to drive a real login shell instead of a stub answer
+- run: ['python3', '-m', 'unittest', 'tests.test_install_fresh_shell_answer', '-v'] — Run the rewritten checks against the real login shell
+- read_file: tests/test_install_timeout_verdict.py — Read the pre-existing timeout verdict checks
+- read_file: tests/test_install.py — Read the watchdog and withheld-decision scenarios
+- run: ['python3', '-m', 'unittest', 'tests.test_install', 'tests.test_install_timeout_verdict', 'tests.test_install_acquisition', 'tests.test_install_engine', 'tests.test_check_cleanup', 'tests.test_install_fresh_shell_answer'] — Check the installer-related suites still pass with the new checks
+- read_file: CHANGELOG.md — Confirm the entry is in the current unreleased section
+- search_files: 10 second|ten second|seconds|timeout @ README.md — Ensure the documentation states no volatile bound
+- run: ['python3', '-m', 'unittest', 'tests.test_install_fresh_shell_answer', '-v'] — Re-confirm the task's own checks pass as the reported test command
