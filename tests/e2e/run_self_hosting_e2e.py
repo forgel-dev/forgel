@@ -109,6 +109,7 @@ AGENT_WRITE = {
 AGENT_DONE = {
     "action": "done",
     "summary": "added the greeting module and confirmed the fixture test",
+    "test_command": ["python", "--version"],
 }
 REVIEW = {
     "verdict": "pass",

@@ -27,7 +27,9 @@ The driver is an offline smoke of Forgel on itself:
    temporary directory);
 2. plan a milestone with the scripted model (`FORGEL_MODEL_MODE=script`);
 3. run one task through the coding agent, task QA and task review;
-4. stop at the approval gate.
+4. stop at the approval gate;
+5. drive one project through a whole cycle of the pipeline, across a recorded
+   staging decision, and observe it settle at the outcome it reached.
 
 The run never touches the network, Docker or cloud resources. The product
 default is automatic acceptance (`FORGEL_TASK_ACCEPT=auto`); the driver opts
@@ -37,9 +39,11 @@ asserts the project never reaches `done` on its own. The temporary home and
 fixture repository are removed on exit.
 
 The driver exits non-zero when any gate is red (missing scripted model, a task
-that did not stop at the gate, QA or review failure, or a pipeline that ran
-through to `done`). `tests/test_e2e.py` invokes every declared `e2e` command
-and asserts exit code 0, so the suite covers both gates.
+that did not stop at the gate, QA or review failure, a stage that ran a second
+time, a cycle that returned to its first stage, a project that left the staging
+approval gate without a recorded decision, or a settled project that started
+work on its own). `tests/test_e2e.py` invokes every declared `e2e` command and
+asserts exit code 0, so the suite covers both gates.
 
 ## Client gate
 
