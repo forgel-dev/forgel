@@ -1,15 +1,70 @@
 {
   "id": "20261209140432_release-audit-the-unit-suite-command-pyt",
   "title": "Release audit: the unit suite command 'python3 -m unittest discover -s tests' exited 1: l-code\\",
-  "spec": "",
+  "spec": "docs/program/specs/20261209140432_release-audit-the-unit-suite-command-pyt.md",
   "summary": "the unit suite command 'python3 -m unittest discover -s tests' exited 1: l-code\\ninstall.sh: PATH block written:\\n# >>> forgel-code >>>\\ncase \":$PATH:\" in\\n    *\":/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/bin:\"*) ;;\\n    *) PATH=\"/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/bin:$PATH\" ;;\\nesac\\nexport PATH\\n# <<< forgel-code <<<\\ninstall.sh: PATH in the fresh shell: <empty>\\ninstall.sh: forgel-code resolves to: <not found>\\ninstall.sh: check that /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/stubs/bash reads /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/home/.bash_profile when it starts a login session\\n'\n\n----------------------------------------------------------------------\nRan 806 tests in 1259.874s\n\nFAILED (failures=2)",
   "requirements": [
-    "the unit suite command 'python3 -m unittest discover -s tests' exited 1: l-code\\ninstall.sh: PATH block written:\\n# >>> forgel-code >>>\\ncase \":$PATH:\" in\\n    *\":/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/bin:\"*) ;;\\n    *) PATH=\"/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/bin:$PATH\" ;;\\nesac\\nexport PATH\\n# <<< forgel-code <<<\\ninstall.sh: PATH in the fresh shell: <empty>\\ninstall.sh: forgel-code resolves to: <not found>\\ninstall.sh: check that /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/stubs/bash reads /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/home/.bash_profile when it starts a login session\\n'\n\n----------------------------------------------------------------------\nRan 806 tests in 1259.874s\n\nFAILED (failures=2)"
+    "When a check judges whether a freshly installed command can be reached by its name from a newly started terminal session, the session it uses starts the way the user's own new session starts and reads the same start-up settings such a session reads.",
+    "A session that does not read the start-up settings the installation wrote never decides a reachability verdict, for or against an installation.",
+    "When the installation makes the installed command reachable by its name in a newly started session, the check passes and the installed version is reported.",
+    "When the installation leaves the installed command unreachable by its name in a newly started session, the installation ends unsuccessfully, reports no version, and names the start-up setting it changed, the block it added there and what the new session resolved.",
+    "The project's own automated checks complete with no failures and no errors, including every check that judges the reachability of a freshly installed command.",
+    "No check that existed before this change is removed, skipped, weakened or made unconditional.",
+    "The real-terminal verification of the installed client keeps covering every behaviour it covers today, with none removed, weakened or replaced by a stand-in session."
   ],
   "acceptance": [
-    "The required behavior is present: the unit suite command 'python3 -m unittest discover -s tests' exited 1: l-code\\ninstall.sh: PATH block written:\\n# >>> forgel-code >>>\\ncase \":$PATH:\" in\\n    *\":/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/bin:\"*) ;;\\n    *) PATH=\"/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/bin:$PATH\" ;;\\nesac\\nexport PATH\\n# <<< forgel-code <<<\\ninstall.sh: PATH in the fresh shell: <empty>\\ninstall.sh: forgel-code resolves to: <not found>\\ninstall.sh: check that /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/stubs/bash reads /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/home/.bash_profile when it starts a login session\\n'\n\n----------------------------------------------------------------------\nRan 806 tests in 1259.874s\n\nFAILED (failures=2)"
+    "A freshly installed command is found by its name in a newly started session of the kind the user actually starts, and the verdict comes from a session that reads the settings such a session reads.",
+    "No reachability verdict — passing or failing — is produced by a session that ignores the start-up settings the installation wrote.",
+    "For an installation that makes the command reachable by its name, the check passes and the installed version is reported.",
+    "For an installation that leaves the command unreachable by its name, the check fails and its evidence names the start-up setting changed, the block added and what the new session resolved.",
+    "The project's own automated checks complete with no failures and no errors.",
+    "The change set removes, skips or weakens no pre-existing check.",
+    "The real-terminal verification of the installed client still declares and exercises its full set of named behaviours."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "Faithful judging of reachability from a newly started session",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Evidence behind every reachability verdict",
+      "requirements": [
+        2,
+        3
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Clean result with all existing coverage preserved",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Installed client's real-terminal surface unchanged",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        6
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "main",
   "test_command": [],
@@ -19,19 +74,41 @@
   "release_id": "20261207103830172322_make-the-forgel-code-terminal-client-choose-its-",
   "release_class": "minor",
   "order": 0,
-  "external_dependencies": [],
+  "external_dependencies": [
+    {
+      "name": "bash login shell start-up behaviour",
+      "interface": "The installer tests create a temporary executable at /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/stubs/bash and invoke it as a login shell, e.g. `bash -l -c 'command -v forgel-code'`. The fixture must source `$HOME/.bash_profile` before running the command so the PATH block written by install.sh is visible.",
+      "docs": "https://www.gnu.org/software/bash/manual/html_node/Bash-Startup-Files.html",
+      "mode": "stub",
+      "evidence": "GNU Bash manual, Bash Startup Files: a login shell reads ~/.bash_profile, then ~/.bash_login, then ~/.profile. The unit-suite failure output names the generated fixture /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/stubs/bash and /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/home/.bash_profile, and states the stub must read that file when it starts a login session.",
+      "stub": "#!/bin/sh\n# Deterministic stand-in for a bash login shell in installer tests.\nlogin=0\ncmd=\nwhile [ \"$#\" -gt 0 ]; do\n  case \"$1\" in\n    --login|-l) login=1; shift ;;\n    -lc) login=1; shift; cmd=${1-}; shift; break ;;\n    -c) shift; cmd=${1-}; shift; break ;;\n    --) shift; break ;;\n    -*) shift ;;\n    *) break ;;\n  esac\ndone\nif [ \"$login\" -eq 1 ] && [ -n \"${HOME-}\" ]; then\n  for f in \"$HOME/.bash_profile\" \"$HOME/.bash_login\" \"$HOME/.profile\"; do\n    if [ -r \"$f\" ]; then\n      . \"$f\"\n      break\n    fi\n  done\nfi\nif [ -n \"${cmd-}\" ]; then\n  exec /bin/sh -c \"$cmd\" \"$0\" \"$@\"\nfi\nif [ \"$#\" -gt 0 ]; then\n  exec \"$@\"\nfi"
+    },
+    {
+      "name": "zsh login shell start-up behaviour",
+      "interface": "The installer tests use the same generated shell-stub pattern with a temporary `stubs/zsh` executable. The stub must source the zsh startup file set under `$ZDOTDIR` (falling back to `$HOME`) so a PATH block written for zsh is visible in the launched shell.",
+      "docs": "https://zsh.sourceforge.io/Doc/Release/Files.html",
+      "mode": "stub",
+      "evidence": "Zsh manual, Files: zsh reads startup files including $ZDOTDIR/.zshenv, .zprofile, .zshrc, and .zlogin. The unit-suite failure output for the parallel bash fixture shows the installer tests generate a shell stub under the temporary `stubs/` directory and require it to read the corresponding profile file on login.",
+      "stub": "#!/bin/sh\n# Deterministic stand-in for a zsh login shell in installer tests.\nlogin=0\ninteractive=0\ncmd=\nwhile [ \"$#\" -gt 0 ]; do\n  case \"$1\" in\n    --login|-l) login=1; shift ;;\n    -i) interactive=1; shift ;;\n    -lc) login=1; shift; cmd=${1-}; shift; break ;;\n    -c) shift; cmd=${1-}; shift; break ;;\n    --) shift; break ;;\n    -*) shift ;;\n    *) break ;;\n  esac\ndone\nzdot=${ZDOTDIR:-${HOME-}}\nif [ -n \"$zdot\" ] && { [ \"$login\" -eq 1 ] || [ \"$interactive\" -eq 1 ]; }; then\n  for f in \"$zdot/.zshenv\" \"$zdot/.zprofile\" \"$zdot/.zshrc\" \"$zdot/.zlogin\"; do\n    if [ -r \"$f\" ]; then\n      . \"$f\"\n    fi\n  done\nfi\nif [ -n \"${cmd-}\" ]; then\n  exec /bin/sh -c \"$cmd\" \"$0\" \"$@\"\nfi\nif [ \"$#\" -gt 0 ]; then\n  exec \"$@\"\nfi"
+    }
+  ],
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-09T14:04:32+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-09T14:21:05+00:00"
     }
   ],
   "created_at": "2026-12-09T14:04:32+00:00",
-  "started_at": "",
+  "started_at": "2026-12-09T14:21:05+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": ""
 }
