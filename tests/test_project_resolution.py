@@ -87,15 +87,29 @@ class ProjectResolutionTest(unittest.TestCase):
         return code, data, text
 
     def _task(self, title: str, status: str) -> str:
+        return self._task_in(self.layout, title, status)
+
+    def _task_in(
+        self, layout: ProjectLayout, title: str, status: str
+    ) -> str:
         task = create_task(
-            self.layout,
+            layout,
             title,
             ["Do it"],
             ["It is done"],
             repo_id="main",
         )
-        update_task(self.layout, str(task["id"]), status=status)
+        update_task(layout, str(task["id"]), status=status)
         return str(task["id"])
+
+    def _second_project(self) -> tuple[str, ProjectLayout]:
+        other_id = self._linked_project(
+            "other-project", "Other", {"main": self.home / "other-repo"}
+        )
+        (self.home / "other-repo").mkdir(parents=True, exist_ok=True)
+        other = self.ledger.get_project(other_id)
+        assert other is not None
+        return other_id, ProjectLayout.detect(other["workspace"])
 
     def _release(self, status: str) -> dict:
         project = self.ledger.get_project(self.project_id)
@@ -245,6 +259,56 @@ class ProjectResolutionTest(unittest.TestCase):
                 self.assertEqual(code, 0, data)
                 self.assertIsNone(data["project"])
                 self.assertEqual(data["text"], "No project is active.")
+
+    def test_the_active_answer_states_the_engine_own_work_as_its_source(
+        self,
+    ) -> None:
+        self._task("Running change", "running")
+        other_id, _ = self._second_project()
+        # The owner explicitly chose the other project for the conversation.
+        code, chosen, _ = self._call("session", other_id, "--json")
+        self.assertEqual(code, 0, chosen)
+        self.assertEqual(chosen["kind"], "session")
+        self.assertEqual(chosen["project"]["id"], other_id)
+
+        code, active, _ = self._call("active", "--json")
+        self.assertEqual(code, 0, active)
+        self.assertEqual(active["kind"], "active")
+        self.assertNotEqual(active["kind"], chosen["kind"])
+        self.assertEqual(
+            active["project"], {"id": self.project_id, "name": "Client"}
+        )
+
+    def test_work_moving_to_another_project_moves_the_answer(self) -> None:
+        finished = self._task("Running change", "running")
+        code, before, _ = self._call("active", "--json")
+        self.assertEqual(code, 0, before)
+        self.assertEqual(before["project"]["id"], self.project_id)
+
+        other_id, other_layout = self._second_project()
+        update_task(self.layout, finished, status="done")
+        self._task_in(other_layout, "Next change", "running")
+
+        code, after, _ = self._call("active", "--json")
+        self.assertEqual(code, 0, after)
+        self.assertEqual(after["project"]["id"], other_id)
+        self.assertNotIn(self.project_id, after["text"])
+
+    def test_a_request_naming_another_project_does_not_move_the_active_one(
+        self,
+    ) -> None:
+        self._task("Running change", "running")
+        other_id, other_layout = self._second_project()
+        self._task_in(other_layout, "Other change", "pending")
+
+        code, served, _ = self._call("status", other_id, "--json")
+        self.assertEqual(code, 0, served)
+        self.assertTrue(served["ok"])
+        self.assertEqual(served["project"]["id"], other_id)
+
+        code, active, _ = self._call("active", "--json")
+        self.assertEqual(code, 0, active)
+        self.assertEqual(active["project"]["id"], self.project_id)
 
     # the project that owns a folder
 
