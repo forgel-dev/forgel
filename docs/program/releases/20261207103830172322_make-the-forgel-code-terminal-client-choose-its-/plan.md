@@ -27,8 +27,8 @@ Make the Forgel Code terminal client choose its active project automatically fro
 - `20261207235245_make-the-test-suite-terminate-and-the-re` — Make the test suite terminate and the real-terminal run able to drive a terminal (main, done)
 - `20261208111733_end-a-decision-when-the-model-client-can` — End a decision when the model client cannot answer (main, done)
 - `20261208193411_make-an-engine-pause-hold-only-the-task-` — Make an engine pause hold only the task it pauses (main, review)
-- `20261208205852_stop-the-pipeline-from-repeating-itself-` — Stop the pipeline from repeating itself at the approval gate (main, pending)
-- `20261208232442_make-the-installer-s-fresh-login-shell-p` — Make the installer's fresh-login-shell PATH check complete and pass (main, paused)
+- `20261208205852_stop-the-pipeline-from-repeating-itself-` — Stop the pipeline from repeating itself at the approval gate (main, review)
+- `20261208232442_make-the-installer-s-fresh-login-shell-p` — Make the installer's fresh-login-shell PATH check complete and pass (main, pending)
 
 ## Audit
 
