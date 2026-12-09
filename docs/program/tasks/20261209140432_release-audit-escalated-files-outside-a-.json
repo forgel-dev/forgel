@@ -91,7 +91,13 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_escalation_routing",
+    "tests.test_planner"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
@@ -102,7 +108,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -111,11 +117,262 @@
     {
       "status": "running",
       "at": "2026-12-09T14:08:41+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-09T14:18:35+00:00"
     }
   ],
   "created_at": "2026-12-09T14:04:32+00:00",
   "started_at": "2026-12-09T14:08:41+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-09T14:18:35+00:00",
+  "result": {
+    "summary": "Completed the escalated-file routing behaviour against the specification. The routing pass already existed; this change closes the gaps between it and the requirements and adds the tests that make each acceptance criterion observable in the task records.\n\nEngine changes in the routing pass:\n- Ownership now treats a recorded change-set entry as a directory whether or not it carries a trailing slash, so a leftover path covered only by a directory an unfinished task recorded is taken by that task.\n- A finished or cancelled task can no longer take ownership even of paths its own recorded change set names; such a path goes to another unfinished owner or becomes a task of its own.\n- Owner precedence is explicit: an exact recorded path beats a directory containing it, and among equal evidence the most recently created task wins, with the recorded task order as a deterministic tie-break.\n- A hold recorded against the owner is cleared when ownership is decided, including for an owner that is already running, and its reason is kept as visible history in the task record instead of disappearing with the marker; an owner that had a plan note still stays an ordinary pending task.\n- The remaining acceptance criteria (routed path recorded as carried work with the originating task, failed/review/running owners resumed from implementation, source accepted once nothing is outstanding, an unowned path becoming exactly one pending task, a gone path released as routed nowhere, and a milestone continuing past a stopped task) are covered by tests over the task and milestone records.",
+    "files_changed": [
+      "src/forgel/escalation_routing.py",
+      "tests/test_escalation_routing.py",
+      "tests/test_planner.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "98794c6"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "98794c6",
+          "--",
+          "src/forgel/tasks.py",
+          "src/forgel/runtime_ops.py",
+          "tests/test_tasks.py",
+          "tests/test_runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs/program",
+          "-name",
+          "*20261209140432*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs/program",
+          "-name",
+          "*audit*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "98794c6",
+          "--",
+          "tests/test_daemon.py",
+          "tests/test_planner.py",
+          "tests/test_release_train.py",
+          "src/forgel/planner.py",
+          "src/forgel/release_train.py",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_escalation_routing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train",
+          "tests.test_daemon",
+          "tests.test_tasks",
+          "tests.test_task_review",
+          "tests.test_runtime_ops"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "src/forgel/escalation_routing.py",
+          "tests/test_escalation_routing.py",
+          "tests/test_planner.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_escalation_routing",
+          "tests.test_planner"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_escalation_routing"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_escalation_routing",
+          "tests.test_planner"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/escalation_routing.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_escalation_routing",
+          "tests.test_planner"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train",
+          "tests.test_daemon",
+          "tests.test_tasks",
+          "tests.test_task_review",
+          "tests.test_runtime_ops"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_escalation_routing",
+          "tests.test_planner"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "..................................................\n----------------------------------------------------------------------\nRan 50 tests in 2.695s\n\nOK\n",
+    "assumptions": [
+      "A recorded directory covers every path beneath it with or without a trailing slash; an exact path is stronger evidence.",
+      "Recency is decided by the task's recorded creation time, with the recorded task order as the tie-break when creation times are equal.",
+      "A hold is identified by its recorded blocked marker; when it is cleared, the recorded reason (or the recorded summary that states it) is kept in the task's hold history.",
+      "A task that is already running keeps running when it takes routed paths; only its carried work is extended.",
+      "A task without a recorded repository is not treated as belonging to a different repository."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 68,
+      "estimated_input_tokens": 4418682,
+      "provider_input_tokens": 5830844,
+      "provider_output_tokens": 39267,
+      "cache_hit_tokens": 5747328,
+      "cache_miss_tokens": 83516,
+      "estimated_tokens": 87010,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "0e43ad0fc02f2163392f80491e5bf731d838ac16",
+      "head": "d40008fd73b3895d6286e459fd1188358725a1f1",
+      "commit": "d40008fd73b3895d6286e459fd1188358725a1f1",
+      "commits": [
+        "d40008fd73b3895d6286e459fd1188358725a1f1"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261209140432_release-audit-escalated-files-outside-a-.md"
+  },
   "request": ""
 }
