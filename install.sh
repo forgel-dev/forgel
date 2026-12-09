@@ -43,8 +43,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tomllib
@@ -72,6 +74,12 @@ LATEST = {"", "latest", "latest-stable", "stable"}
 START = "# >>> forgel installer >>>"
 END = "# <<< forgel installer <<<"
 LAUNCHER_MARK = "# Installed by the Forgel installer"
+
+# How long a newly started terminal session may take to answer the check, and
+# how long its remaining output is drained after it is stopped. A session that
+# does not answer within the limit fails the check; the limit never passes it.
+SESSION_LIMIT = 30
+SESSION_DRAIN = 5
 
 PYTHON_LAUNCHER = '''"""Start the installed engine from its own tree."""
 
@@ -541,6 +549,31 @@ def write_profile(target: Path, text: str) -> None:
         )
 
 
+def session_context(expected: str, profile_path: str) -> str:
+    """What the installer changed, so a failed check can account for itself."""
+
+    return (
+        f"the installer placed the engine at '{expected}' and added its PATH "
+        f"block for '{Path(expected).parent}' to '{profile_path}'"
+    )
+
+
+def stop_session(process: subprocess.Popen[str]) -> None:
+    """Stop a checked session and everything it started, then close its pipes."""
+
+    try:
+        os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+    except OSError:
+        try:
+            process.kill()
+        except OSError:
+            pass
+    try:
+        process.communicate(timeout=SESSION_DRAIN)
+    except (subprocess.SubprocessError, ValueError):
+        pass
+
+
 def session(
     shell: str, expected: str, version: str, home: str, profile_path: str, login: str
 ) -> None:
@@ -558,55 +591,85 @@ def session(
         "TERM": "dumb",
         "LC_ALL": "C",
     }
+    context = session_context(expected, profile_path)
     try:
-        completed = subprocess.run(
+        process = subprocess.Popen(
             command,
             env=environment,
             stdin=subprocess.DEVNULL,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            timeout=120,
+            start_new_session=True,
         )
-    except (OSError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError) as exc:
         fail(
-            f"a newly started terminal session cannot be checked: {exc}",
-            "run 'forgel version' in a new terminal session; if the name is "
-            "missing, run the installer again",
+            f"a newly started terminal session cannot be started: {exc}; it "
+            "resolved nothing for 'forgel'",
+            f"{context}; start a new terminal session and run 'forgel version', "
+            "then run the installer again",
         )
+    try:
+        # The session gets a generous bound and is otherwise waited for; the
+        # answer it gives, not the passage of time, decides the check.
+        output, _ = process.communicate(timeout=SESSION_LIMIT)
+    except subprocess.TimeoutExpired:
+        stop_session(process)
+        fail(
+            f"a newly started terminal session did not answer within "
+            f"{SESSION_LIMIT} seconds: it resolved nothing for 'forgel'",
+            f"{context}; start a new terminal session and run 'command -v "
+            "forgel' to see what it resolves, then run the installer again",
+        )
+    answered = False
     found = ""
-    for line in completed.stdout.splitlines():
+    for line in output.splitlines():
         if line.startswith("FORGEL-PATH="):
+            answered = True
             found = line[len("FORGEL-PATH=") :].strip()
+    if not answered:
+        fail(
+            "a newly started terminal session ended without answering what it "
+            "resolves for 'forgel', so it resolved nothing",
+            f"{context}; start a new terminal session and run 'command -v "
+            "forgel' to see what it resolves, then run the installer again",
+        )
     if not found:
         fail(
-            "the engine is not reachable by name in a newly started terminal session",
-            f"start a new terminal session and run 'forgel version'; if the name "
-            f"is still missing, check that '{profile_path}' is read by '{shell}' "
-            "and run the installer again",
+            "a newly started terminal session does not resolve 'forgel': it "
+            "reported that the name was not found",
+            f"{context}; check that '{shell}' reads '{profile_path}' in a new "
+            "terminal session and run the installer again",
         )
     if Path(found) != Path(expected):
         if found.startswith("/"):
-            fail(
-                f"a different engine at '{found}' is chosen before '{expected}' "
-                "in a newly started terminal session",
-                f"remove '{found}' or put '{Path(expected).parent}' ahead of it in "
-                "PATH, then run the installer again",
+            next_step = (
+                f"{context}; remove '{found}' or put '{Path(expected).parent}' "
+                "ahead of it in PATH, then run the installer again"
+            )
+        else:
+            next_step = (
+                f"{context}; remove that shell function or alias from your "
+                "start-up settings, then run the installer again"
             )
         fail(
-            f"in a newly started terminal session 'forgel' is '{found}', not the "
-            "installed engine",
-            "remove that shell function or alias from your start-up settings, "
-            "then run the installer again",
+            f"a newly started terminal session resolves 'forgel' to '{found}', "
+            f"not to the installed '{expected}'",
+            next_step,
         )
-    reported = reported_version(completed.stdout)
+    reported = reported_version(output)
     if reported != version:
         fail(
             f"the engine a newly started terminal session runs reports "
-            f"{reported or 'no version'} instead of {version}",
-            "run the installer again; if it repeats, report the output of "
-            "'forgel version'",
+            f"{reported or 'no version'} instead of {version}, although it "
+            f"resolves 'forgel' to '{found}'",
+            f"{context}; run the installer again; if it repeats, report the "
+            "output of 'forgel version'",
         )
-    print("reachable", file=sys.stderr)
+    print(
+        f"a newly started terminal session resolves 'forgel' at '{found}'",
+        file=sys.stderr,
+    )
 
 
 def main(argv: list[str]) -> int:

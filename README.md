@@ -31,9 +31,10 @@ That single step puts the engine under `~/.local/share/forgel` and its entry
 point at `~/.local/bin/forgel`, and adds one delimited block to your shell
 start-up file that puts `~/.local/bin` ahead of the rest of `PATH`. Start a new
 terminal session — the one you are in has already read its start-up settings —
-and run `forgel`. The installer also checks a newly started session and stops
-with the cause and the next action when the name does not reach the installed
-engine. When `forgel` is still not found in your own session, run
+and run `forgel`. The installer also checks a newly started session, states what
+that session resolved for `forgel`, and stops with the cause and the next action
+when the name does not reach the installed engine. When `forgel` is still not
+found in your own session, run
 `~/.local/bin/forgel` directly and check that your shell reads the start-up
 file the installer named.
 `FORGEL_BIN_DIR` places the entry point in another directory, and the start-up

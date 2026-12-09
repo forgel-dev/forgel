@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 import unittest
 from pathlib import Path
@@ -136,9 +137,64 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(len(self._installed_versions()), 1)
 
     def test_new_terminal_session_runs_the_engine_by_name(self) -> None:
-        self.assertEqual(self._run().returncode, 0)
+        completed = self._run()
 
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(completed.stdout, f"{DECLARED}\n")
         self.assertEqual(self._terminal(), str(self.bin / "forgel"))
+        self.assertIn(
+            f"resolves 'forgel' at '{self.bin / 'forgel'}'", completed.stderr
+        )
+
+    def test_a_slow_login_shell_still_decides_the_check_by_its_answer(
+        self,
+    ) -> None:
+        profile = self.home / ".profile"
+        profile.write_text("sleep 3\n", encoding="utf-8")
+
+        completed = self._run()
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(completed.stdout, f"{DECLARED}\n")
+        self.assertNotIn("did not answer", completed.stderr)
+        self.assertIn(
+            f"resolves 'forgel' at '{self.bin / 'forgel'}'", completed.stderr
+        )
+        self.assertEqual(self._terminal(), str(self.bin / "forgel"))
+
+    def test_a_session_that_does_not_resolve_the_engine_fails_with_the_evidence(
+        self,
+    ) -> None:
+        profile = self.home / ".profile"
+        profile.write_text("PATH=/usr/bin:/bin\nexport PATH\n", encoding="utf-8")
+
+        completed = self._run()
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(completed.stdout, "")
+        self.assertIn("not found", completed.stderr)
+        self.assertIn(str(self.bin / "forgel"), completed.stderr)
+        self.assertIn(str(profile), completed.stderr)
+        self.assertIn("next:", completed.stderr)
+        self.assertEqual(self._terminal(), "")
+        self.assertFalse((self.bin / "forgel").exists())
+
+    def test_a_session_that_never_answers_fails_the_check(self) -> None:
+        profile = self.home / ".profile"
+        profile.write_text("sleep 600\n", encoding="utf-8")
+
+        started = time.monotonic()
+        completed = self._run()
+        elapsed = time.monotonic() - started
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(completed.stdout, "")
+        self.assertIn("did not answer", completed.stderr)
+        self.assertIn(str(self.bin / "forgel"), completed.stderr)
+        self.assertIn(str(profile), completed.stderr)
+        self.assertIn("next:", completed.stderr)
+        self.assertLess(elapsed, 300)
+        self.assertFalse((self.bin / "forgel").exists())
 
     def test_install_preserves_other_settings_and_does_not_duplicate(
         self,

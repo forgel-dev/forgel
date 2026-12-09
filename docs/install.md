@@ -22,10 +22,12 @@ edited by hand.
 The installer puts the engine under `FORGEL_INSTALL_ROOT` and its entry point
 at `FORGEL_BIN_DIR` as the `forgel` command. It then makes that directory
 reachable in newly started terminal sessions, and checks a newly started
-session the way your start-up settings would: when the name does not reach the
-installed engine there — including when an older engine would be chosen first
-— the install ends unsuccessfully, names the cause and the next action, and
-reports no version.
+session the way your start-up settings would: it waits for that session to
+answer and states what the session resolved — the location of the engine, or
+that the name was not found. When the name does not reach the installed engine
+there — including when an older engine would be chosen first — the install ends
+unsuccessfully, names the cause and the next action, and reports no version. A
+session that never answers is a failed check, never a passing one.
 
 A session that was already running keeps the start-up settings it read before
 the install. Start a new one. When the name is still missing there, run the
@@ -129,10 +131,13 @@ guesswork. Every other line of that file is preserved, and repeated installs
 replace the block instead of adding another one.
 
 After installing, the installer starts a terminal session the way the user's
-start-up settings would and checks what it reaches by name. When the engine is
-not reachable that way — including when an older engine would be chosen first —
-the install ends unsuccessfully, names the cause and the next action, and does
-not report a version.
+start-up settings would and waits for it to answer what it reaches by name.
+Every run states that answer: the location the session resolved for the engine,
+or that the name was not found. When the engine is not reachable that way —
+including when an older engine would be chosen first — the install ends
+unsuccessfully, names what the installer changed, where the engine was placed,
+what the session resolved and the next action, and does not report a version. A
+session that never answers fails the check instead of passing it.
 
 ## Repeating and upgrading
 
