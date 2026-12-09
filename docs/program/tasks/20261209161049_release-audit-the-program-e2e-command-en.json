@@ -62,7 +62,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_project_resolution"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
@@ -73,7 +78,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -82,11 +87,337 @@
     {
       "status": "running",
       "at": "2026-12-09T16:46:26+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-09T17:15:46+00:00"
     }
   ],
   "created_at": "2026-12-09T16:10:49+00:00",
   "started_at": "2026-12-09T16:46:26+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-09T17:15:46+00:00",
+  "result": {
+    "summary": "The engine's active-project behaviour required by this audit finding is already present in the repository, and the declared real-terminal program check is green; I verified both and added the missing unit checks the acceptance criteria name.\n\nWhat I found:\n- The engine's `active` answer already treats a project whose task is running/under review, and a project whose release is running, ready or finalizing, as the project the engine is working on; with none it answers plainly that no project is active and names none. A release-only project is therefore enough on its own.\n- The three ways a project is determined are already separate statements of the command surface, so one statement never stands for two sources: the active-work answer (`kind` \"active\") names a project taken from the engine's own current work, the recorded session answer (`kind` \"session\") names the owner's explicit choice, and an answer with no project states that nothing is current. A folder-derived project is a distinct folder answer.\n- The real-terminal check already exercises the inherited-project and absent-project situations deliberately (every fixture task parked, a release of the selected project running, the session started in a folder that belongs to no attached repository) and reads the terminal's own screen.\n\nWhat I changed (tests only, no product or documentation edit):\n- tests/test_project_resolution.py: added a shared task-creation helper reusable for a second project, a helper that records a second attached project, and three unit checks that close the acceptance gaps: the active answer states the engine's own current work as its source and is a different statement from the owner's explicit choice; work moving to another project moves the answer so the previous project is no longer presented as the one being worked on; a request naming another project is served for that project and leaves the engine's own current project unchanged. The existing `_task` helper now delegates to the shared one; no test was removed or weakened.\n\nVerification:\n- `python3 -m unittest tests.test_project_resolution` — 26 tests pass, including the three added checks and the pre-existing release-work checks.\n- The declared real-terminal program check `env PYTHONPATH=src python3 tests/e2e/run_client_terminal_e2e.py` exited 0 with \"PASS client terminal e2e is green\"; its inherited-project rows show the project presented as \"(inherited from the engine)\" and its absent-project row shows \"project: none (neither the startup folder nor the engine names a project)\". A focused run of the folder, engine and absent project steps was also green.\n\nRecorded assumptions:\n- \"How the project was determined\" is read as what the answers already express: the active-work answer is the engine's own current work, the session answer is the owner's explicit choice, an answer with no project is nothing, and a folder answer is the folder. No new field, command or entry point was added, because the requirements name no interface and the installed client already shows each source from these answers.\n- `forgel active` keeps its documented meaning of active work, including a project whose queued work the engine would advance next; \"working on nothing\" therefore means no in-progress work and no queued work, which is the state the terminal check establishes.",
+    "files_changed": [
+      "tests/test_project_resolution.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "active_project",
+          "src/forgel",
+          "tests",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          ".."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "client_active",
+          "src/forgel/locales/en.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "source",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def \\|add_parser",
+          "src/forgel/client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "add_parser",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "inherited\\|inherit",
+          "docs",
+          "PLAN.md",
+          "CHANGELOG.md",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "project-for\\|active",
+          "docs/program/state.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project_resolution",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def list_releases",
+          "-A",
+          "30",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "from the startup folder",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "origin",
+          "src",
+          "docs",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=folder_project,engine_project,no_project",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "source\\|origin\\|FR-",
+          "docs/program/specs/20261207111152_resolve-the-client-s-active-project-auto.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "active\\|project-for\\|session",
+          "docs/program/commands.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "active\\|project_for\\|session",
+          "docs/program/specs/20261207111152_resolve-the-client-s-active-project-auto.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-c",
+          "",
+          "docs/program/agent/20261209161049_release-audit-the-program-e2e-command-en.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def target",
+          "-A",
+          "40",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def status",
+          "-A",
+          "45",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def project_view",
+          "-A",
+          "25",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def envelope",
+          "-A",
+          "30",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project_resolution",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project_resolution"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project_resolution"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project_resolution"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpq91spdaj/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpq91spdaj/no-such-folder'\n........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5m96wnet/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5m96wnet/private'\n...............\n----------------------------------------------------------------------\nRan 26 tests in 0.715s\n\nOK\n",
+    "assumptions": [
+      "The source of an active project is already expressed by which engine answer reports it (active-work answer, recorded session answer, or no project), so no new field or command was added.",
+      "The real-terminal gate was already green from the earlier fix of this audit cycle; this task adds the unit checks the acceptance criteria require and reports the terminal evidence.",
+      "'The engine is working on nothing' keeps the documented meaning: no in-progress work and no queued work waiting to be advanced."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 38,
+      "estimated_input_tokens": 2997585,
+      "provider_input_tokens": 3511073,
+      "provider_output_tokens": 25497,
+      "cache_hit_tokens": 3389184,
+      "cache_miss_tokens": 121889,
+      "estimated_tokens": 122155,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "585aa942e159655ee6a81913f937f7a769bae201",
+      "head": "430a81e1e57390a1f23db486d4f11e33558c828a",
+      "commit": "430a81e1e57390a1f23db486d4f11e33558c828a",
+      "commits": [
+        "430a81e1e57390a1f23db486d4f11e33558c828a"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261209161049_release-audit-the-program-e2e-command-en.md"
+  },
   "request": ""
 }
