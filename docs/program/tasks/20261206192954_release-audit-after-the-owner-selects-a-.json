@@ -697,12 +697,7 @@
     },
     "test_removals": [],
     "spec_issues": [],
-    "escalated": [
-      {
-        "path": "tests/test_watchdog.py",
-        "reason": "Unrelated to the client resume and real-terminal verification work; it changes watchdog test synchronization and belongs to a separate task for the planner to decide."
-      }
-    ],
+    "escalated": [],
     "git": {
       "base": "a8f934088715a3aad5f761b46a5385c6ef37c7c0",
       "head": "a8f934088715a3aad5f761b46a5385c6ef37c7c0",
@@ -859,7 +854,14 @@
       "control": null,
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "escalation_routes": [
+      {
+        "path": "tests/test_watchdog.py",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      }
+    ]
   },
   "request": ""
 }

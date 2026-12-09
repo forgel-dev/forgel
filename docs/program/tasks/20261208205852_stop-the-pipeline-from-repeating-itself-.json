@@ -825,24 +825,7 @@
     },
     "test_removals": [],
     "spec_issues": [],
-    "escalated": [
-      {
-        "path": "README.md",
-        "reason": "Describes installer terminal-session verification, unrelated to the pipeline-settling task; leave uncommitted for the planner."
-      },
-      {
-        "path": "docs/install.md",
-        "reason": "Documents installer terminal-session verification, unrelated to the pipeline-settling task; leave uncommitted for the planner."
-      },
-      {
-        "path": "install.sh",
-        "reason": "Changes installer session checking and process handling, unrelated to the pipeline-settling task; leave uncommitted for the planner."
-      },
-      {
-        "path": "tests/test_install.py",
-        "reason": "Tests installer session-check behavior, unrelated to the pipeline-settling task; leave uncommitted for the planner."
-      }
-    ],
+    "escalated": [],
     "git": {
       "base": "3d6f25e3176cafc4667afae720cc5b5260cbd8d4",
       "head": "a9c3b4f985eaa09230e1f30fd1add2a29560fe13",
@@ -1028,6 +1011,28 @@
       "control": null,
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "escalation_routes": [
+      {
+        "path": "README.md",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      },
+      {
+        "path": "docs/install.md",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      },
+      {
+        "path": "install.sh",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      },
+      {
+        "path": "tests/test_install.py",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      }
+    ]
   }
 }

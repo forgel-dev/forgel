@@ -717,20 +717,7 @@
       }
     ],
     "spec_issues": [],
-    "escalated": [
-      {
-        "path": "docs/engine-behaviour.md",
-        "reason": "Documents a change in pause semantics (a pause holds only its own task instead of its project queue), which is unrelated to ending a decision when the model client cannot answer; the planner should decide its own task."
-      },
-      {
-        "path": "tests/test_daemon.py",
-        "reason": "Rewrites the paused-task queue test to a different pause semantics unrelated to this task's model-client termination work; it changes existing behaviour and checks outside this task's scope, so the planner must decide it."
-      },
-      {
-        "path": "tests/test_tasks.py",
-        "reason": "Rewrites the paused-task eligibility test to a different pause semantics unrelated to this task; the change alters existing behaviour and assertions outside the scope of ending an unanswerable decision."
-      }
-    ],
+    "escalated": [],
     "git": {
       "base": "1fa3b62859db8cdf0af29d0de67887c649eb9e88",
       "head": "0b27ed97102a500af2137d1eba069f424ef7cfd1",
@@ -870,6 +857,23 @@
       "control": null,
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "escalation_routes": [
+      {
+        "path": "docs/engine-behaviour.md",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      },
+      {
+        "path": "tests/test_daemon.py",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      },
+      {
+        "path": "tests/test_tasks.py",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      }
+    ]
   }
 }

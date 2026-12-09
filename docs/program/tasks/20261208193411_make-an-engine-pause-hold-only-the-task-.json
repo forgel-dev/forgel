@@ -1087,24 +1087,7 @@
         "replacement": "tests/test_tasks.py::TasksTest::test_a_pause_holds_only_its_own_task"
       }
     ],
-    "escalated": [
-      {
-        "path": "README.md",
-        "reason": "Installer fresh-login-shell documentation belonging to the paused installer task; it states nothing about pause semantics and is unrelated to this change."
-      },
-      {
-        "path": "docs/install.md",
-        "reason": "Installer session wait/drain documentation belonging to the paused installer task; unrelated to making a pause hold only its own task."
-      },
-      {
-        "path": "install.sh",
-        "reason": "Installer session wait/drain implementation belonging to the paused installer task; it changes no pause behaviour and must not be attributed to this task."
-      },
-      {
-        "path": "tests/test_install.py",
-        "reason": "Installer session tests belonging to the paused installer task; they exercise installer sessions, not engine pause semantics."
-      }
-    ],
+    "escalated": [],
     "git": {
       "base": "5d8079b685e4f0883daed2b64bdce0fa5123ef4a",
       "head": "5132c025612ae4e37d98441520d269d2c5c9af56",
@@ -1252,6 +1235,28 @@
       "control": null,
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "escalation_routes": [
+      {
+        "path": "README.md",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      },
+      {
+        "path": "docs/install.md",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      },
+      {
+        "path": "install.sh",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      },
+      {
+        "path": "tests/test_install.py",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      }
+    ]
   }
 }

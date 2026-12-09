@@ -1942,20 +1942,7 @@
     },
     "test_removals": [],
     "spec_issues": [],
-    "escalated": [
-      {
-        "path": "docs/engine-behaviour.md",
-        "reason": "Rewrites engine pause semantics (a pause holds only its own task) — unrelated to proving the client's four terminal behaviours in a real session; the planner decides the task that owns it."
-      },
-      {
-        "path": "tests/test_daemon.py",
-        "reason": "Updates a unit test to the unrelated pause-holds-only-its-own-task engine semantics; not part of this task's real-terminal proof."
-      },
-      {
-        "path": "tests/test_tasks.py",
-        "reason": "Updates a unit test to the unrelated pause-holds-only-its-own-task engine semantics; not part of this task's real-terminal proof."
-      }
-    ],
+    "escalated": [],
     "git": {
       "base": "9ad6bbfca6ba046cd503554ef6a95d03abcf6155",
       "head": "3d310a337d135019a6ff974ed7af90901c1d2fb3",
@@ -2135,6 +2122,23 @@
       "control": null,
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "escalation_routes": [
+      {
+        "path": "docs/engine-behaviour.md",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      },
+      {
+        "path": "tests/test_daemon.py",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      },
+      {
+        "path": "tests/test_tasks.py",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      }
+    ]
   }
 }

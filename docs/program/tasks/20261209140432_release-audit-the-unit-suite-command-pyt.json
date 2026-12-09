@@ -1,0 +1,37 @@
+{
+  "id": "20261209140432_release-audit-the-unit-suite-command-pyt",
+  "title": "Release audit: the unit suite command 'python3 -m unittest discover -s tests' exited 1: l-code\\",
+  "spec": "",
+  "summary": "the unit suite command 'python3 -m unittest discover -s tests' exited 1: l-code\\ninstall.sh: PATH block written:\\n# >>> forgel-code >>>\\ncase \":$PATH:\" in\\n    *\":/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/bin:\"*) ;;\\n    *) PATH=\"/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/bin:$PATH\" ;;\\nesac\\nexport PATH\\n# <<< forgel-code <<<\\ninstall.sh: PATH in the fresh shell: <empty>\\ninstall.sh: forgel-code resolves to: <not found>\\ninstall.sh: check that /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/stubs/bash reads /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/home/.bash_profile when it starts a login session\\n'\n\n----------------------------------------------------------------------\nRan 806 tests in 1259.874s\n\nFAILED (failures=2)",
+  "requirements": [
+    "the unit suite command 'python3 -m unittest discover -s tests' exited 1: l-code\\ninstall.sh: PATH block written:\\n# >>> forgel-code >>>\\ncase \":$PATH:\" in\\n    *\":/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/bin:\"*) ;;\\n    *) PATH=\"/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/bin:$PATH\" ;;\\nesac\\nexport PATH\\n# <<< forgel-code <<<\\ninstall.sh: PATH in the fresh shell: <empty>\\ninstall.sh: forgel-code resolves to: <not found>\\ninstall.sh: check that /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/stubs/bash reads /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/home/.bash_profile when it starts a login session\\n'\n\n----------------------------------------------------------------------\nRan 806 tests in 1259.874s\n\nFAILED (failures=2)"
+  ],
+  "acceptance": [
+    "The required behavior is present: the unit suite command 'python3 -m unittest discover -s tests' exited 1: l-code\\ninstall.sh: PATH block written:\\n# >>> forgel-code >>>\\ncase \":$PATH:\" in\\n    *\":/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/bin:\"*) ;;\\n    *) PATH=\"/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/bin:$PATH\" ;;\\nesac\\nexport PATH\\n# <<< forgel-code <<<\\ninstall.sh: PATH in the fresh shell: <empty>\\ninstall.sh: forgel-code resolves to: <not found>\\ninstall.sh: check that /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/stubs/bash reads /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/home/.bash_profile when it starts a login session\\n'\n\n----------------------------------------------------------------------\nRan 806 tests in 1259.874s\n\nFAILED (failures=2)"
+  ],
+  "work_packages": [],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
+  "release_id": "20261207103830172322_make-the-forgel-code-terminal-client-choose-its-",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-09T14:04:32+00:00"
+    }
+  ],
+  "created_at": "2026-12-09T14:04:32+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

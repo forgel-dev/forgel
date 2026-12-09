@@ -481,20 +481,7 @@
       "review_required": true,
       "failure_kind": ""
     },
-    "escalated": [
-      {
-        "path": "install.sh",
-        "reason": "The bounded fresh-shell check rework (watchdog, dedicated process group, cleanup on every exit path) belongs to a separate change set and is unrelated to the README install-URL fix."
-      },
-      {
-        "path": "tests/test_install.py",
-        "reason": "The late/login-shell and withheld-watchdog tests exercise the separate install.sh rework; unrelated to this task."
-      },
-      {
-        "path": "tests/test_check_cleanup.py",
-        "reason": "Untracked new module asserting the reworked check's process-group cleanup; part of the separate install.sh task, not this README task."
-      }
-    ],
+    "escalated": [],
     "attempts": 0,
     "manual_retries": 2,
     "spec_issues": [],
@@ -585,7 +572,24 @@
       },
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "escalation_routes": [
+      {
+        "path": "install.sh",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      },
+      {
+        "path": "tests/test_install.py",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      },
+      {
+        "path": "tests/test_check_cleanup.py",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      }
+    ]
   },
   "request": ""
 }

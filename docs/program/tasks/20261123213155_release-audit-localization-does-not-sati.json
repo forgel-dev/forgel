@@ -263,16 +263,7 @@
     },
     "test_removals": [],
     "spec_issues": [],
-    "escalated": [
-      {
-        "path": "README.md",
-        "reason": "Documents the new four-language session behavior, but the task spec's revision 3 explicitly dropped the user-documentation item and removed the documentation acceptance criterion, judging the task on observable behavior only; it is outside the required behavioral change set and is left for the planner."
-      },
-      {
-        "path": "CHANGELOG.md",
-        "reason": "Changelog entry for the four-language feature; user documentation was removed from this task's scope (spec revision 3) and it is not needed to implement the behavioral requirements, so the planner should decide whether to include it."
-      }
-    ],
+    "escalated": [],
     "git": {
       "base": "5219c7bb4faffe73c4df4a0172b0787db467ee83",
       "head": "b060a351aba2d66d58a81c42f6756a44f2b2173a",
@@ -497,7 +488,19 @@
       },
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "escalation_routes": [
+      {
+        "path": "README.md",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      },
+      {
+        "path": "CHANGELOG.md",
+        "to": "",
+        "at": "2026-12-09T11:08:58+00:00"
+      }
+    ]
   },
   "request": ""
 }

@@ -26,12 +26,14 @@ Make the Forgel Code terminal client choose its active project automatically fro
 - `20261207111152_stream-the-live-progress-of-the-running-` — Stream the live progress of the running task and release from the engine (main, done)
 - `20261207235245_make-the-test-suite-terminate-and-the-re` — Make the test suite terminate and the real-terminal run able to drive a terminal (main, done)
 - `20261208111733_end-a-decision-when-the-model-client-can` — End a decision when the model client cannot answer (main, done)
-- `20261208193411_make-an-engine-pause-hold-only-the-task-` — Make an engine pause hold only the task it pauses (main, review)
-- `20261208205852_stop-the-pipeline-from-repeating-itself-` — Stop the pipeline from repeating itself at the approval gate (main, review)
+- `20261208193411_make-an-engine-pause-hold-only-the-task-` — Make an engine pause hold only the task it pauses (main, done)
+- `20261208205852_stop-the-pipeline-from-repeating-itself-` — Stop the pipeline from repeating itself at the approval gate (main, done)
 - `20261208232442_make-the-installer-s-fresh-login-shell-p` — Make the installer's fresh-login-shell PATH check complete and pass (main, pending)
+- `20261209140432_release-audit-escalated-files-outside-a-` — Release audit: Escalated files outside a task's change set are routed to the task whose recorde (main, pending)
+- `20261209140432_release-audit-the-unit-suite-command-pyt` — Release audit: the unit suite command 'python3 -m unittest discover -s tests' exited 1: l-code\ (main, pending)
 
 ## Audit
 
-- Rounds: 0
-- Verdict: not run
-- Report: `—`
+- Rounds: 1
+- Verdict: fail
+- Report: `docs/program/releases/20261207103830172322_make-the-forgel-code-terminal-client-choose-its-/audit.md`
