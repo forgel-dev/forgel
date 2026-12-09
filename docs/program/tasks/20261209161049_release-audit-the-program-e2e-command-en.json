@@ -1,15 +1,65 @@
 {
   "id": "20261209161049_release-audit-the-program-e2e-command-en",
   "title": "Release audit: the program e2e command 'env PYTHONPATH=src python tests/e2e/run_client_terminal",
-  "spec": "",
+  "spec": "docs/program/specs/20261209161049_release-audit-the-program-e2e-command-en.md",
   "summary": "the program e2e command 'env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py' exited 1: ───────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS continued conversation: earlier output stays in the scrollback [ease: unknown state: ready for the next message project: terminal-e2e-b496d703 (from the startup folder) release: unknown state: 1 more message(s) accepted, waiting for the engine accepted: Show the greeting module as code. you Show the greeting module as code. project: terminal-e2e-b496d703 (from the startup folder) release: unknown state: the agent is working, the answer arrives as it is written]\nFAIL client terminal e2e is red: active project: a session started where no attached repository exists shows the project the engine is working on, active project: the screen says the active project was inherited from the engine",
   "requirements": [
-    "the program e2e command 'env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py' exited 1: ───────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS continued conversation: earlier output stays in the scrollback [ease: unknown state: ready for the next message project: terminal-e2e-b496d703 (from the startup folder) release: unknown state: 1 more message(s) accepted, waiting for the engine accepted: Show the greeting module as code. you Show the greeting module as code. project: terminal-e2e-b496d703 (from the startup folder) release: unknown state: the agent is working, the answer arrives as it is written]\nFAIL client terminal e2e is red: active project: a session started where no attached repository exists shows the project the engine is working on, active project: the screen says the active project was inherited from the engine"
+    "While the engine is working on a project — because it is working on a task of that project, or because it is running a release of that project — a client that asks the engine which project it is working on is given that project.",
+    "That answer also says how the project was determined: chosen explicitly by the owner, taken from the engine's own current work, or nothing at all; one statement never stands for two different sources, so an inherited project is always distinguishable from one the owner chose.",
+    "A running release is enough on its own: with a project's release running and no task of any project running, that project is the one the engine is working on.",
+    "When the engine is working on nothing, the answer is plainly that there is no current project; it names no project, and not the last project the engine worked on.",
+    "When the engine's work moves to another project, from that moment the answer names the new project and no longer presents the previous one as the one being worked on.",
+    "A request that names a project is still served for that project, and it neither changes nor is confused with the project the engine reports as its own current one.",
+    "A client that shows the active project needs nothing beyond that answer to show the inherited project and to state on screen that it was inherited from the engine."
   ],
   "acceptance": [
-    "The required behavior is present: the program e2e command 'env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py' exited 1: ───────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS continued conversation: earlier output stays in the scrollback [ease: unknown state: ready for the next message project: terminal-e2e-b496d703 (from the startup folder) release: unknown state: 1 more message(s) accepted, waiting for the engine accepted: Show the greeting module as code. you Show the greeting module as code. project: terminal-e2e-b496d703 (from the startup folder) release: unknown state: the agent is working, the answer arrives as it is written]\nFAIL client terminal e2e is red: active project: a session started where no attached repository exists shows the project the engine is working on, active project: the screen says the active project was inherited from the engine"
+    "With the engine working on a task of a project, the project reported as the one being worked on is that project, and its source is stated as the engine's own current work rather than a folder or the owner's choice — judged by the repository's own unit checks.",
+    "With a project's release running and no task of any project running, the project reported as the one being worked on is that project — judged by the repository's own unit checks.",
+    "A project the owner chose explicitly is reported as that explicit choice and never as inherited from the engine — judged by the repository's own unit checks.",
+    "With the engine working on nothing, the answer states that no project is current and names no project — judged by the repository's own unit checks.",
+    "After the engine's work moves to another project, the answer names the new project and no longer presents the previous one as the one being worked on — judged by the repository's own unit checks.",
+    "A request naming another project is still served for that project, and the project reported as the engine's own current one is unchanged by it — judged by the repository's own unit checks.",
+    "In a real interactive terminal with the installed working client, a session started in a folder that lies in no repository attached to a project shows the project the engine is working on as the active project, and the screen states that the active project was inherited from the engine — judged on what the terminal displays while the inherited-project step of the real-terminal program check runs.",
+    "In the same real interactive terminal session set, a session in which neither the folder nor the engine yields a project states plainly that no project is active — judged on what the terminal displays while the absent-project step of the real-terminal program check runs."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "The engine's own current project and how it was determined",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Truthful answer when nothing is worked on, when work moves, and when another project is requested",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Inherited and absent project shown in a real interactive terminal",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "main",
   "test_command": [],
@@ -23,15 +73,20 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-09T16:10:49+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-09T16:46:26+00:00"
     }
   ],
   "created_at": "2026-12-09T16:10:49+00:00",
-  "started_at": "",
+  "started_at": "2026-12-09T16:46:26+00:00",
   "finished_at": "",
-  "result": {}
+  "result": {},
+  "request": ""
 }

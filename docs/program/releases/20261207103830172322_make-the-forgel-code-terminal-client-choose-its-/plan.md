@@ -32,7 +32,7 @@ Make the Forgel Code terminal client choose its active project automatically fro
 - `20261209140432_release-audit-escalated-files-outside-a-` — Release audit: Escalated files outside a task's change set are routed to the task whose recorde (main, done)
 - `20261209140432_release-audit-the-unit-suite-command-pyt` — Release audit: the unit suite command 'python3 -m unittest discover -s tests' exited 1: l-code\ (main, done)
 - `20261209140835_make-the-client-installer-s-fresh-login-` — Make the client installer's fresh-login-shell check wait for and report the shell's own answer (code, done)
-- `20261209161049_release-audit-starting-the-client-in-a-f` — Release audit: Starting the client in a folder that lies in no repository attached to a project (main, pending)
+- `20261209161049_release-audit-starting-the-client-in-a-f` — Release audit: Starting the client in a folder that lies in no repository attached to a project (main, done)
 - `20261209161049_release-audit-the-program-e2e-command-en` — Release audit: the program e2e command 'env PYTHONPATH=src python tests/e2e/run_client_terminal (main, pending)
 
 ## Audit

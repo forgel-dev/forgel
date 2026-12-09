@@ -16,14 +16,14 @@
     "20261209140432_release-audit-escalated-files-outside-a-",
     "20261209140432_release-audit-the-unit-suite-command-pyt",
     "20261209140835_make-the-client-installer-s-fresh-login-",
+    "20261209161049_release-audit-starting-the-client-in-a-f",
+    "20261209161049_release-audit-the-program-e2e-command-en",
     "20261207111152_report-the-active-project-and-the-projec",
     "20261207111152_resolve-the-client-s-active-project-auto",
     "20261207111152_stream-the-live-progress-of-the-running-",
     "20261207111152_show-the-running-work-and-its-progress-l",
     "20261207111152_move-the-caret-across-wrapped-long-lines",
-    "20261207111152_prove-all-four-behaviours-in-a-real-term",
-    "20261209161049_release-audit-starting-the-client-in-a-f",
-    "20261209161049_release-audit-the-program-e2e-command-en"
+    "20261207111152_prove-all-four-behaviours-in-a-real-term"
   ],
   "repos": {
     "main": {
