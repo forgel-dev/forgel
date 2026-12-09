@@ -68,7 +68,8 @@ in one state at a time:
 - *waiting* — queued for its project and not started;
 - *running* — being worked on;
 - *paused* — on an explicit hold: it is not started, and only a retry, a
-  rework or a restart lifts the hold; a pause is not a final state;
+  rework or a restart lifts the hold, or the acceptance of the task a handover
+  produced from it; a pause is not a final state;
 - *review* — its own checks have passed and an independent review is deciding
   whether the change is acceptable;
 - *blocked* — held because the engine cannot place the work, awaiting a
