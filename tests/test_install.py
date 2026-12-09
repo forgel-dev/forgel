@@ -58,14 +58,26 @@ class InstallerTest(unittest.TestCase):
             timeout=600,
         )
 
-    def _terminal(self) -> str:
-        """What a newly started terminal session reaches by name."""
+    def _session(self, shell: str, login: bool) -> tuple[str, str]:
+        """What a newly started session of this shell and kind reports.
 
+        The answer carries the location it reaches for the engine by name and
+        the start-up setting it read on the way.
+        """
+
+        probe = (
+            'printf "FORGEL-PATH=%s\\n" "$(command -v forgel 2>/dev/null)"\n'
+            'printf "FORGEL-STARTUP=%s\\n" "${forgel_installer_startup-}"\n'
+        )
+        command = [shell, "-i"]
+        if login:
+            command.append("-l")
+        command += ["-c", probe]
         completed = subprocess.run(
-            ["sh", "-i", "-l", "-c", "command -v forgel 2>/dev/null || true"],
+            command,
             env={
                 "HOME": str(self.home),
-                "SHELL": "/bin/sh",
+                "SHELL": shell,
                 "PATH": "/usr/bin:/bin",
                 "TERM": "dumb",
                 "LC_ALL": "C",
@@ -75,7 +87,19 @@ class InstallerTest(unittest.TestCase):
             text=True,
             timeout=120,
         )
-        return completed.stdout.strip()
+        found = ""
+        started = ""
+        for line in completed.stdout.splitlines():
+            if line.startswith("FORGEL-PATH="):
+                found = line[len("FORGEL-PATH=") :].strip()
+            elif line.startswith("FORGEL-STARTUP="):
+                started = line[len("FORGEL-STARTUP=") :].strip()
+        return found, started
+
+    def _terminal(self) -> str:
+        """What a newly started terminal session reaches by name."""
+
+        return self._session("/bin/sh", True)[0]
 
     def _engine_version(self) -> str:
         completed = subprocess.run(
@@ -145,6 +169,89 @@ class InstallerTest(unittest.TestCase):
         self.assertIn(
             f"resolves 'forgel' at '{self.bin / 'forgel'}'", completed.stderr
         )
+
+    def test_the_judged_session_reads_the_setting_the_install_wrote(
+        self,
+    ) -> None:
+        completed = self._run()
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        profile = self.home / ".profile"
+        found, started = self._session("/bin/sh", True)
+        self.assertEqual(started, str(profile))
+        self.assertEqual(found, str(self.bin / "forgel"))
+        # The same shell without the login start-up never read that setting, so
+        # it is exactly the kind of session that must not decide a verdict.
+        plain_found, plain_started = self._session("/bin/sh", False)
+        self.assertEqual(plain_started, "")
+        self.assertEqual(plain_found, "")
+
+    def test_a_bash_session_reads_the_setting_a_bash_terminal_reads(
+        self,
+    ) -> None:
+        shell = "/bin/bash"
+        if not Path(shell).exists():
+            self.skipTest("no bash on this machine")
+
+        completed = self._run(SHELL=shell)
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        if sys.platform.startswith("darwin"):
+            profile = self.home / ".bash_profile"
+            login = True
+        else:
+            profile = self.home / ".bashrc"
+            login = False
+        self.assertIn(
+            "# >>> forgel installer >>>", profile.read_text(encoding="utf-8")
+        )
+        found, started = self._session(shell, login)
+        self.assertEqual(started, str(profile))
+        self.assertEqual(found, str(self.bin / "forgel"))
+
+    def test_a_session_that_never_read_the_setting_decides_no_verdict(
+        self,
+    ) -> None:
+        profile = self.home / ".profile"
+        profile.write_text("unset forgel_installer_startup\n", encoding="utf-8")
+
+        completed = self._run()
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(completed.stdout, "")
+        self.assertIn("cannot judge", completed.stderr)
+        self.assertIn(str(profile), completed.stderr)
+        self.assertIn("# >>> forgel installer >>>", completed.stderr)
+        self.assertIn(str(self.bin / "forgel"), completed.stderr)
+        self.assertNotIn("resolves 'forgel' at", completed.stderr)
+        self.assertFalse((self.bin / "forgel").exists())
+
+    def test_a_failure_names_the_setting_the_block_and_the_resolution(
+        self,
+    ) -> None:
+        profile = self.home / ".profile"
+        profile.write_text("PATH=/usr/bin:/bin\nexport PATH\n", encoding="utf-8")
+
+        completed = self._run()
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(completed.stdout, "")
+        self.assertIn("not found", completed.stderr)
+        self.assertIn(str(profile), completed.stderr)
+        self.assertIn("# >>> forgel installer >>>", completed.stderr)
+        self.assertIn(f'PATH="{self.bin}:$PATH"', completed.stderr)
+        self.assertIn("next:", completed.stderr)
+        self.assertFalse((self.bin / "forgel").exists())
+
+    def test_an_unknown_shell_is_never_judged(self) -> None:
+        completed = self._run(SHELL="/bin/fish")
+
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(completed.stdout, "")
+        self.assertIn("/bin/fish", completed.stderr)
+        self.assertIn("will not judge", completed.stderr)
+        self.assertIn("next:", completed.stderr)
+        self.assertEqual(list(self.home.iterdir()), [])
 
     def test_a_slow_login_shell_still_decides_the_check_by_its_answer(
         self,

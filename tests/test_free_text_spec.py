@@ -12,7 +12,7 @@ from forgel.config import Settings
 from forgel.daemon import run_daemon
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
-from forgel.model import ScriptedModelClient
+from forgel.model import ModelUnavailable, ScriptedModelClient
 from forgel.tasks import create_task, get_task
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -183,19 +183,25 @@ class FreeTextSpecTest(unittest.TestCase):
         with patch(
             "forgel.model_adapters.project_policy", return_value="always"
         ):
-            run_daemon(
-                self.settings,
-                self.ledger,
-                once=True,
-                log=lambda _m: None,
-                client=client,
-            )
+            # The blocked task is handed to the controlling agent, and this
+            # client has no answer left for it: the run stops with the engine's
+            # own model-unavailable reason instead of asking again.
+            with self.assertRaises(ModelUnavailable):
+                run_daemon(
+                    self.settings,
+                    self.ledger,
+                    once=True,
+                    log=lambda _m: None,
+                    client=client,
+                )
         stored = get_task(self.layout, "task-1")
         assert stored is not None
         self.assertEqual(stored["status"], "failed")
         self.assertIn(
-            "controlling agent stopped", stored["result"]["summary"]
+            "specification blocked", stored["result"]["summary"]
         )
+        self.assertIn("weather", stored["result"]["summary"])
+        self.assertEqual(stored["result"]["failure"]["kind"], "external")
         self.assertFalse((self.repo / "feature.py").exists())
 
 

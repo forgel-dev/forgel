@@ -25,6 +25,8 @@ STAGE=''
 BACKUP=''
 PUBLISHED=''
 PROFILE=''
+SESSION_SHELL=''
+SESSION_KIND=''
 BLOCK_STATE='absent'
 ROOT_CREATED=0
 BIN_CREATED=0
@@ -44,7 +46,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import pwd
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -74,6 +78,11 @@ LATEST = {"", "latest", "latest-stable", "stable"}
 START = "# >>> forgel installer >>>"
 END = "# <<< forgel installer <<<"
 LAUNCHER_MARK = "# Installed by the Forgel installer"
+
+# The shells whose start-up settings this installer knows how to write, and its
+# own runner, which is never the shell a user's terminal starts.
+SESSION_SHELLS = {"bash", "zsh", "sh", "dash", "ksh", "ash", "mksh"}
+SESSION_RUNNERS = {"sh", "dash"}
 
 # How long a newly started terminal session may take to answer the check, and
 # how long its remaining output is drained after it is stopped. A session that
@@ -455,7 +464,7 @@ def check(tree: str, python: str, version: str) -> None:
         )
 
 
-def block_for(bin_dir: str) -> str:
+def block_for(bin_dir: str, profile_path: str) -> str:
     return (
         f"{START}\n"
         "# Added by the Forgel installer; removed by: sh install.sh --uninstall\n"
@@ -464,6 +473,7 @@ def block_for(bin_dir: str) -> str:
         f'  *) PATH="{bin_dir}:$PATH" ;;\n'
         "esac\n"
         "export PATH\n"
+        f"forgel_installer_startup={shlex.quote(profile_path)}\n"
         f"{END}\n"
     )
 
@@ -526,7 +536,7 @@ def profile(path: str, bin_dir: str, mode: str) -> None:
         write_profile(target, cleaned)
         print("removed")
         return
-    updated = block_for(bin_dir) + cleaned
+    updated = block_for(bin_dir, str(target)) + cleaned
     if updated == text:
         print("unchanged")
         return
@@ -549,12 +559,132 @@ def write_profile(target: Path, text: str) -> None:
         )
 
 
+def shell_name(value: str) -> str:
+    return Path(value.strip()).name.lstrip("-")
+
+
+def process_field(pid: str, field: str) -> str:
+    """One ``ps`` field of a process, and nothing when it cannot be read."""
+
+    try:
+        completed = subprocess.run(
+            ["ps", "-o", f"{field}=", "-p", pid],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    lines = completed.stdout.strip().splitlines()
+    return lines[0].strip() if lines else ""
+
+
+def invoking_shell() -> str:
+    """The shell that started this install, read from the process tree."""
+
+    pid = str(os.getppid())
+    for _ in range(16):
+        command = process_field(pid, "comm")
+        name = shell_name(command)
+        if name in SESSION_SHELLS and name not in SESSION_RUNNERS:
+            resolved = command if "/" in command else shutil.which(command)
+            if resolved:
+                return resolved
+        parent = process_field(pid, "ppid")
+        if not parent or parent == pid or parent == "0":
+            return ""
+        pid = parent
+    return ""
+
+
+def session_shell() -> str:
+    """The shell a new terminal session of this user runs.
+
+    A setting that may be unset cannot decide it: when the environment names no
+    shell this installer knows, the invoking process tree and then the account's
+    own login shell are asked. A shell whose start-up settings are unknown is
+    never guessed at, because a session of it would decide nothing.
+    """
+
+    configured = os.environ.get("SHELL", "").strip()
+    if configured:
+        if shell_name(configured) in SESSION_SHELLS:
+            return configured
+        fail(
+            "the installer cannot tell which start-up setting a new terminal "
+            f"session reads: SHELL names '{configured}', a shell whose settings "
+            "it does not know, so it will not judge whether the engine is "
+            "reachable",
+            "start the installer from the terminal whose sessions should run "
+            "'forgel', or set SHELL to that shell, then run the installer again",
+        )
+    found = invoking_shell()
+    if shell_name(found) in SESSION_SHELLS:
+        return found
+    try:
+        account = pwd.getpwuid(os.getuid()).pw_shell
+    except (KeyError, OSError):
+        account = ""
+    if shell_name(account) in SESSION_SHELLS:
+        return account
+    fail(
+        "the installer cannot tell which terminal shell a new session starts, "
+        "so it will not judge whether the engine is reachable",
+        "start the installer from the terminal whose sessions should run "
+        "'forgel', or set SHELL to that shell, then run the installer again",
+    )
+
+
+def session_layout(shell: str, home: Path) -> tuple[str, Path]:
+    """The kind of session the shell starts and the setting that kind reads.
+
+    The pair is chosen together, so the session the check starts always reads
+    the start-up setting the installation wrote.
+    """
+
+    name = shell_name(shell)
+    login = "login" if sys.platform.startswith("darwin") else "plain"
+    if name == "zsh":
+        return login, home / ".zshrc"
+    if name == "bash":
+        if login == "login":
+            for candidate in (".bash_profile", ".bash_login", ".profile"):
+                path = home / candidate
+                if path.is_file():
+                    return login, path
+            return login, home / ".bash_profile"
+        return login, home / ".bashrc"
+    return "login", home / ".profile"
+
+
+def startup(home: str) -> None:
+    """Report the shell, the session kind and the start-up setting they use."""
+
+    shell = session_shell()
+    if not shell.strip().startswith("/"):
+        resolved = shutil.which(shell)
+        if not resolved:
+            fail(
+                f"the terminal shell '{shell}' cannot be found on PATH, so the "
+                "installer cannot start a session of it and will not judge "
+                "whether the engine is reachable",
+                "start the installer from the terminal whose sessions should run "
+                "'forgel', then run the installer again",
+            )
+        shell = resolved
+    login, profile_path = session_layout(shell, Path(home))
+    print(shell)
+    print(login)
+    print(profile_path)
+
+
 def session_context(expected: str, profile_path: str) -> str:
     """What the installer changed, so a failed check can account for itself."""
 
+    block = block_for(str(Path(expected).parent), profile_path)
     return (
-        f"the installer placed the engine at '{expected}' and added its PATH "
-        f"block for '{Path(expected).parent}' to '{profile_path}'"
+        f"the installer placed the engine at '{expected}' and added this block "
+        f"to the start-up setting '{profile_path}':\n{block}"
     )
 
 
@@ -579,7 +709,11 @@ def session(
 ) -> None:
     """Run a newly started terminal session and check what it reaches by name."""
 
-    probe = 'printf "FORGEL-PATH=%s\\n" "$(command -v forgel 2>/dev/null)"\nforgel version --json 2>/dev/null || true\n'
+    probe = (
+        'printf "FORGEL-PATH=%s\\n" "$(command -v forgel 2>/dev/null)"\n'
+        'printf "FORGEL-STARTUP=%s\\n" "${forgel_installer_startup-}"\n'
+        "forgel version --json 2>/dev/null || true\n"
+    )
     command = [shell, "-i"]
     if login == "login":
         command.append("-l")
@@ -623,16 +757,30 @@ def session(
         )
     answered = False
     found = ""
+    read_startup = ""
     for line in output.splitlines():
         if line.startswith("FORGEL-PATH="):
             answered = True
             found = line[len("FORGEL-PATH=") :].strip()
+        elif line.startswith("FORGEL-STARTUP="):
+            read_startup = line[len("FORGEL-STARTUP=") :].strip()
     if not answered:
         fail(
             "a newly started terminal session ended without answering what it "
             "resolves for 'forgel', so it resolved nothing",
             f"{context}; start a new terminal session and run 'command -v "
             "forgel' to see what it resolves, then run the installer again",
+        )
+    if read_startup != profile_path:
+        # The session never read what the installation wrote, so it cannot say
+        # whether the installation works: it decides no verdict either way.
+        fail(
+            f"a newly started terminal session did not report the installer's "
+            f"block from '{profile_path}', so it cannot judge whether 'forgel' "
+            f"is reachable; the session resolved {found or 'nothing'}",
+            f"{context}; start a new terminal session and run 'command -v "
+            "forgel' to see whether it reads that start-up setting, then run "
+            "the installer again",
         )
     if not found:
         fail(
@@ -687,6 +835,8 @@ def main(argv: list[str]) -> int:
             sh_launcher(arguments[0], arguments[1], arguments[2])
         elif step == "profile":
             profile(arguments[0], arguments[1], arguments[2])
+        elif step == "startup":
+            startup(arguments[0])
         elif step == "session":
             session(
                 arguments[0],
@@ -796,31 +946,11 @@ interpreter() {
         "obtain Python $MIN_MAJOR.$MIN_MINOR or newer from python.org or your operating system, then run the installer again"
 }
 
-profile_path() {
-    case ${SHELL:-} in
-        */zsh | zsh) printf '%s' "$HOME/.zshrc" ;;
-        */bash | bash)
-            if [ "$(uname -s 2>/dev/null)" = Darwin ]; then
-                printf '%s' "$HOME/.bash_profile"
-            else
-                printf '%s' "$HOME/.bashrc"
-            fi
-            ;;
-        *) printf '%s' "$HOME/.profile" ;;
-    esac
-}
-
-session_mode() {
-    case ${SHELL:-} in
-        */zsh | zsh | */bash | bash)
-            if [ "$(uname -s 2>/dev/null)" = Darwin ]; then
-                printf '%s' login
-            else
-                printf '%s' plain
-            fi
-            ;;
-        *) printf '%s' login ;;
-    esac
+startup_session() {
+    # The shell a new terminal session runs, the kind of that session and the
+    # start-up setting such a session reads, chosen together so the check can
+    # never judge from a session that ignores what the installer wrote.
+    "$PY" -c "$HELPER" startup "$HOME"
 }
 
 rollback() {
@@ -869,6 +999,13 @@ do_install() {
     version=$("$PY" -c "$HELPER" resolve "$SOURCE" "$REF")
     info "Resolved the target: Forgel $version"
 
+    STEP='start-up settings'
+    descriptor=$(startup_session)
+    SESSION_SHELL=$(printf '%s\n' "$descriptor" | sed -n '1p')
+    SESSION_KIND=$(printf '%s\n' "$descriptor" | sed -n '2p')
+    PROFILE=$(printf '%s\n' "$descriptor" | sed -n '3p')
+    info "A new terminal session runs '$SESSION_SHELL' and reads '$PROFILE'"
+
     STEP='location'
     if [ ! -d "$ROOT" ]; then
         ROOT_CREATED=1
@@ -899,7 +1036,6 @@ do_install() {
     STAGE=''
 
     STEP='start-up settings'
-    PROFILE=$(profile_path)
     info "Making the engine reachable through $PROFILE"
     BLOCK_STATE=$("$PY" -c "$HELPER" profile "$PROFILE" "$BIN" install)
 
@@ -923,9 +1059,8 @@ do_install() {
     fi
 
     STEP='reachability'
-    info "Checking a newly started terminal session"
-    mode=$(session_mode)
-    if ! "$PY" -c "$HELPER" session "${SHELL:-/bin/sh}" "$BIN/forgel" "$version" "$HOME" "$PROFILE" "$mode"; then
+    info "Checking a newly started terminal session of the kind this user starts"
+    if ! "$PY" -c "$HELPER" session "$SESSION_SHELL" "$BIN/forgel" "$version" "$HOME" "$PROFILE" "$SESSION_KIND"; then
         rollback
         exit 1
     fi

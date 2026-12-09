@@ -29,6 +29,16 @@ there — including when an older engine would be chosen first — the install e
 unsuccessfully, names the cause and the next action, and reports no version. A
 session that never answers is a failed check, never a passing one.
 
+The check only ever judges a session that reads the start-up setting the install
+wrote: the installer starts the kind of session your terminal starts, and the
+block it adds records which start-up file it belongs to. When the session does
+not report that block, the install ends unsuccessfully without deciding whether
+the engine is reachable, because that session cannot tell. The shell is the one
+your session names, and when it names none, the shell that started the
+installation and then your account's login shell. When the shell your terminal
+runs has start-up settings the installer does not know, it says so and judges
+nothing rather than writing a setting the shell never reads.
+
 A session that was already running keeps the start-up settings it read before
 the install. Start a new one. When the name is still missing there, run the
 entry point by its full path — `~/.local/bin/forgel` by default, or the
@@ -125,19 +135,25 @@ partially supported.
 ## The start-up contribution
 
 The installer makes the engine reachable in newly started terminal sessions by
-adding one delimited block to one start-up file of the invoking user. The block
-names itself and the command that removes it, so it is identifiable without
-guesswork. Every other line of that file is preserved, and repeated installs
-replace the block instead of adding another one.
+adding one delimited block to one start-up file of the invoking user. The file
+is the one the shell your terminal runs reads first for the kind of session it
+starts: for example a login shell reads the login start-up file, a plain
+interactive one reads the shell's interactive start-up file. The block names
+itself, the command that removes it and the start-up file it belongs to, so it
+is identifiable without guesswork. Every other line of that file is preserved,
+and repeated installs replace the block instead of adding another one.
 
 After installing, the installer starts a terminal session the way the user's
-start-up settings would and waits for it to answer what it reaches by name.
-Every run states that answer: the location the session resolved for the engine,
-or that the name was not found. When the engine is not reachable that way —
-including when an older engine would be chosen first — the install ends
-unsuccessfully, names what the installer changed, where the engine was placed,
-what the session resolved and the next action, and does not report a version. A
-session that never answers fails the check instead of passing it.
+start-up settings would and waits for it to answer what it reaches by name and
+which of its start-up settings it read. Every run states that answer: the
+location the session resolved for the engine, or that the name was not found.
+When the engine is not reachable that way — including when an older engine
+would be chosen first — the install ends unsuccessfully, names what the
+installer changed, the block it added, where the engine was placed, what the
+session resolved and the next action, and does not report a version. A session
+that never answers fails the check instead of passing it. A session that did not
+read the added block is never judged either way: the install ends unsuccessfully
+and says that it cannot tell.
 
 ## Repeating and upgrading
 
