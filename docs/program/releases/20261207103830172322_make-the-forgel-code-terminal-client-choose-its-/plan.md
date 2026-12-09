@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines
 - Class: minor
-- Status: finalizing
+- Status: released
 - Created: 2026-12-07T11:11:52+00:00
 - Plan: `20261207103924_make-the-forgel-code-terminal-client-cho`
 
@@ -13,8 +13,8 @@ Make the Forgel Code terminal client choose its active project automatically fro
 
 ## Repositories
 
-- `code` — pending, preset python, base 0.6.0, planned 0.7.0
-- `main` — pending, preset python, base 0.4.0, planned 0.5.0
+- `code` — released, preset python, base 0.6.0, releases 0.7.0
+- `main` — released, preset python, base 0.4.0, releases 0.5.0
 
 ## Tasks
 
