@@ -123,7 +123,7 @@
     ],
     "diff": "diff --git a/docs/engine-behaviour.md b/docs/engine-behaviour.md\nindex e1e0daf..d39d69d 100644\n--- a/docs/engine-behaviour.md\n+++ b/docs/engine-behaviour.md\n@@ -67,9 +67,8 @@ in one state at a time:\n \n - *waiting* — queued for its project and not started;\n - *running* — being worked on;\n-- *paused* — on an explicit hold: it is not started, its project does not\n-  advance past it, and only a retry, a rework or a restart lifts the hold; a\n-  pause is not a final state;\n+- *paused* — on an explicit hold: it is not started, and only a retry, a\n+  rework or a restart lifts the hold; a pause is not a final state;\n - *review* — its own checks have passed and an independent review is deciding\n   whether the change is acceptable;\n - *blocked* — held because the engine cannot place the work, awaiting a\n@@ -82,9 +81,9 @@ the order it entered them and with when it entered each.\n \n **No blocking.** A task that has finished — accepted, failed or cancelled —\n does not hold a later task back: the next task in the project's queue proceeds,\n-and a cancelled task also leaves the project's working task list. A pause is\n-the one hold that does stay: its project starts no other task until the hold is\n-lifted.\n+and a cancelled task also leaves the project's working task list. A pause holds\n+only its own task: the held task is never started, and the project's other\n+queued tasks keep running.\n \n **Completion.** A task completes only after three things, in this order: its\n own checks pass, an independent review finds the change acceptable, and\n@@ -124,7 +123,7 @@ confirm each of the following from the text above:\n - the states a task passed through stay readable afterwards, in order and with\n   when each was entered;\n - a finished or cancelled task does not delay the next task of its project, and\n-  a pause does hold its project;\n+  a pause holds only its own task;\n - completion requires, in order, the task's own checks, an independent review\n   and then acceptance, and acceptance is automatic by default or taken by the\n   person;\n@@ -151,13 +150,13 @@ new work arrives for it.\n **Pausing.** The engine can be paused and resumed. While it is paused it starts\n no new work; a resume lets new work start again.\n \n-**A paused task holds its project.** A paused task is never started, and its\n-project does not advance past it: the project starts no other task while the\n-pause stands, and its state says the project is paused. Only an explicit retry,\n-rework or restart lifts the pause, and the task then continues from the stage\n-the pause recorded. A release that still holds a paused task is handed to the\n-agent that controls the run for a decision instead of waiting silently, and\n-stays unaudited until the task is resumed or the release is stopped.\n+**A pause holds its own task.** A paused task is never started. The hold is on\n+that task alone: the project's other queued tasks keep running, and the task's\n+own state says it is paused. Only an explicit retry, rework or restart lifts the\n+pause, and the task then continues from the stage the pause recorded. A release\n+that still holds a paused task is handed to the agent that controls the run for a\n+decision instead of waiting silently, and stays unaudited until the task is\n+resumed or the release is stopped.\n \n **Held paid work.** When the peak-hour policy holds paid model work, the hold\n carries a stated reason instead of silent idling: it names the policy, the time\n@@ -190,10 +189,10 @@ confirm each of the following from the text above:\n - a project with nothing left is not picked up again until new work arrives;\n - the engine continues through a project's queue until it is empty;\n - pausing stops new work from starting and resuming lets it start again;\n-- a paused task is never started, its project starts no other task while the\n-  pause stands, only a retry, rework or restart lifts it, and a release that\n-  still holds it is handed to the controlling agent and stays unaudited until\n-  the task is resumed or the release is stopped;\n+- a paused task is never started, it holds only its own task while the pause\n+  stands, only a retry, rework or restart lifts it, and a release that still\n+  holds it is handed to the controlling agent and stays unaudited until the task\n+  is resumed or the release is stopped;\n - held paid work states its reason, the time the window closes and how to\n   override the policy;\n - a failed task is retried on a schedule of increasing waits, and the time of\n\n\ndiff --git a/tests/test_daemon.py b/tests/test_daemon.py\nindex ed8fcf4..f07bd37 100644\n--- a/tests/test_daemon.py\n+++ b/tests/test_daemon.py\n@@ -866,7 +866,7 @@ class DaemonTest(unittest.TestCase):\n                 run_daemon(settings, ledger, once=True, log=logs.append)\n             run_task.assert_called_once()\n \n-    def test_a_paused_task_holds_its_project_queue(self) -> None:\n+    def test_a_pause_holds_only_its_own_task(self) -> None:\n         with tempfile.TemporaryDirectory() as tmp:\n             settings = self._settings(tmp)\n             ledger = Ledger(settings.db_path)\n@@ -905,22 +905,24 @@ class DaemonTest(unittest.TestCase):\n             )\n             logs: list[str] = []\n \n-            with patch(\"forgel.daemon._run_task\") as run_task:\n+            with patch(\n+                \"forgel.daemon._run_task\", return_value=False\n+            ) as run_task:\n                 processed = run_once(settings, ledger, log=logs.append)\n \n-            # A paused task is never started and never lets its project\n-            # advance past it.\n-            run_task.assert_not_called()\n+            # The paused task is never started, and the project's other\n+            # pending work runs instead of waiting behind it.\n+            run_task.assert_called_once()\n+            self.assertEqual(run_task.call_args.args[4][\"id\"], waiting[\"id\"])\n             self.assertEqual(processed, [])\n-            stored = get_task(layout, str(waiting[\"id\"]))\n-            assert stored is not None\n-            self.assertEqual(stored[\"status\"], \"pending\")\n+            stored_held = get_task(layout, str(held[\"id\"]))\n+            assert stored_held is not None\n+            self.assertEqual(stored_held[\"status\"], \"paused\")\n             # The project's state says the work is paused.\n             self.assertEqual(\n                 project_state(ledger, ledger.get_project(project_id)),\n                 \"task paused\",\n             )\n-            self.assertTrue(any(\"paused\" in line for line in logs))\n \n     def test_the_engine_takes_the_next_queued_task_until_the_queue_is_empty(\n         self,\n\n\ndiff --git a/tests/test_tasks.py b/tests/test_tasks.py\nindex 247bf66..023a864 100644\n--- a/tests/test_tasks.py\n+++ b/tests/test_tasks.py\n@@ -607,7 +607,7 @@ class TasksTest(unittest.TestCase):\n             [second[\"id\"]],\n         )\n \n-    def test_a_paused_task_holds_its_project_queue(self) -> None:\n+    def test_a_pause_holds_only_its_own_task(self) -> None:\n         from forgel.release_train import eligible_pending_task\n \n         held = tasks.create_task(\n@@ -622,7 +622,11 @@ class TasksTest(unittest.TestCase):\n         )\n         tasks.update_task(self.layout, held[\"id\"], status=\"running\")\n         tasks.pause_task(self.layout, held[\"id\"], \"waiting\")\n-        self.assertIsNone(eligible_pending_task(self.layout))\n+        # The paused task is never started, and it no longer holds the\n+        # project's other pending work.\n+        eligible = eligible_pending_task(self.layout)\n+        assert eligible is not None\n+        self.assertEqual(eligible[\"id\"], waiting[\"id\"])\n         self.assertEqual(\n             project_state(self.ledger, self.project), \"task paused\"\n         )\n@@ -633,9 +637,6 @@ class TasksTest(unittest.TestCase):\n         self.assertEqual(\n             tasks.next_pending_task(self.layout)[\"id\"], held[\"id\"]\n         )\n-        still_waiting = tasks.get_task(self.layout, waiting[\"id\"])\n-        assert still_waiting is not None\n-        self.assertEqual(still_waiting[\"status\"], \"pending\")\n \n     def test_pending_tasks_follow_the_plan_order(self) -> None:\n         later = tasks.create_task(\n"
   },
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -172,14 +172,24 @@
     {
       "status": "pending",
       "at": "2026-12-09T10:14:31+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-09T10:14:37+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-09T10:29:35+00:00"
     }
   ],
   "created_at": "2026-12-08T19:34:11+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-09T10:14:37+00:00",
+  "finished_at": "2026-12-09T10:29:35+00:00",
   "result": {
-    "summary": "The carried-over change set for this task is already complete in the tree (committed as cc3cf33 \"Agent: Make an engine pause hold only the task it pauses\"); this retry inspected it, kept it, and needed no further edit. What that change delivers, verified in this attempt:\n\n- `docs/engine-behaviour.md`: one pause semantics throughout — a paused task is never started, the project's other queued work keeps running and is reported as without a pause, the project's state names the paused task as paused and never the project as blocked/idle/waiting because of it, only an explicit retry/rework/restart lifts a pause by hand at the recorded stage, the automatic retry schedule never lifts it, an accepted handover returns its paused source at the recorded stage while a not-yet-accepted handover leaves it paused, and the release-level handoff of a still-paused task is unchanged. The pause state entry, the \"No blocking\" passage and both acceptance checklists carry the same story; no passage says a pause holds the project's queue back.\n- `docs/engine-behaviour-audit.md`: the pause row and the Area 1 result state the same semantics with the same evidence and no longer record a paused task as keeping its project from advancing; the old closed-difference wording about a pause was removed.\n- `CHANGELOG.md`: the unreleased entry no longer announces that a paused task stops the project's other tasks.\n- `tests/test_tasks.py` and `tests/test_daemon.py`: checks for a pause holding only its own task (paused task unstarted and recorded paused, the other queued task taken and its record unchanged), the paused task staying listed while running/in-review/finished work is reported as today, rework/restart/retry lifting a pause at the recorded stage while the automatic retry schedule does not, the project state reporting the pause and never a block, an accepted handover resuming its paused source with no manual step, a source staying paused before acceptance, and an acceptance leaving a hand-resumed or cancelled source alone.\n\nVerification in this attempt: the 12 changed/added checks pass; `python3 -m unittest tests.test_tasks tests.test_daemon` passes except the unrelated pre-existing `test_the_controller_stops_when_no_answer_can_be_obtained`; `python3 -m unittest tests.test_release_train tests.test_runtime_ops tests.test_control_flow tests.test_client tests.test_tasks` (177 tests) passes. The repository-wide gate still shows exactly the four errors that already exist without this change (`test_coding_agent.test_a_progress_checkpoint_without_an_answer_fails_the_attempt`, `test_daemon.test_the_controller_stops_when_no_answer_can_be_obtained`, `test_free_text_spec.test_an_unavailable_dependency_blocks_the_task`, `test_task_review.test_a_stopped_plan_blocks_its_remaining_tasks`); they exercise decision/recovery code this change does not touch and belong to task 20261208111733, so they are recorded as a spec issue rather than fixed here. No check was removed, skipped or weakened: the two checks that asserted the old \"a paused task holds its project's queue\" behaviour were replaced by checks of the requested behaviour.; escalated unrelated changes for the planner: README.md, docs/install.md, install.sh, tests/test_install.py",
-    "files_changed": [],
+    "summary": "The pause semantics required by the rewritten specification are delivered in the tree; this retry verified them, made one consistency edit to the engine's behaviour description, and confirmed the project's pause checks.\n\nDelivered and verified:\n- Task-level pause: the queue offers only the project's next runnable task and skips a paused one, so a paused task is never started while the project's other queued tasks keep going through their own states. Covered by the pause-holds-only-its-own-task checks in the task and daemon suites.\n- Reporting: the project's state names the paused task as paused (work actually running is still reported as running, as before) and never reports the project as blocked, idle or waiting because of a pause while other queued work remains; the paused task stays in the project's task list with running, in-review and finished work reported in their states.\n- Lifting: only retry, rework, restart or the acceptance of the handed-over task lifts a pause; the automatic retry schedule never does; a resumed task continues from the recorded stage and keeps its produced work. An accepted handover resumes its paused source with no manual step, a not-yet-accepted handover leaves it paused, and a source already resumed by hand or cancelled is left alone.\n- docs/engine-behaviour.md: one pause semantics throughout (state entry, \"No blocking\", the \"A pause holds its own task\" passage, the retry passage and both acceptance checklists); no passage says a pause holds the project's queue back. This attempt aligned the *paused* state entry with the rest of the text by naming the acceptance of the handed-over task alongside retry, rework and restart as the ways a pause is lifted.\n- docs/engine-behaviour-audit.md: the pause row and the Area 1 result state the same semantics with the same evidence and no longer record a paused task as keeping its project from advancing; the old closed-difference wording is gone.\n- CHANGELOG.md: no longer announces that a paused task stops the project's other tasks.\n\nVerification performed in this attempt: the 12 pause checks named in the task test command pass (12 tests, OK), the whole tasks module is green (38 tests, OK), and the product code under src is unchanged since the change's base, so no engine behaviour outside the pause area moved. The repository-wide discovery still shows the failures recorded before this change and owned elsewhere — the controlling decision that cannot obtain an answer, the free-text request whose declared dependency is unavailable, and the stopped plan that blocks its remaining tasks; the fourth recorded item (a checkpoint reported without an answer) passed in this run and in its module and belongs to the already-landed decision-ending work. None is caused by this change and none was removed, skipped or weakened: the two checks that asserted the old \"a paused task holds its project's queue\" behaviour were replaced by checks of the requested behaviour. Unrelated working-tree changes (README.md, docs/install.md, install.sh, tests/test_install.py) belong to other work and were not touched or listed.; escalated unrelated changes for the planner: README.md, docs/install.md, install.sh, tests/test_install.py",
+    "files_changed": [
+      "docs/engine-behaviour.md"
+    ],
     "commands": [
       {
         "command": [
@@ -663,6 +673,366 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "5d8079b"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "99ef026"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "cc3cf33"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "12bc32e",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "12bc32e",
+          "--",
+          "docs/program/agent/20261208193411_make-an-engine-pause-hold-only-the-task-.qa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "cc3cf33",
+          "--",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "cc3cf33",
+          "--",
+          "docs/engine-behaviour-audit.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess;r=subprocess.run(['python3','-m','unittest','discover','-s','tests'],capture_output=True,text=True);lines=[l for l in r.stderr.splitlines() if l.startswith(('FAIL:','ERROR:'))];print('exit',r.returncode);print(chr(10).join(lines))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "cc3cf33",
+          "--",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_without_an_answer_fails_the_attempt"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8",
+          "cc3cf33"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "merge-base",
+          "--is-ancestor",
+          "0b27ed9",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "0b27ed9"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "99ef026",
+          "--",
+          "docs/program/specs/20261208193411_make-an-engine-pause-hold-only-the-task-.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tasks.TasksTest.test_a_pause_holds_only_its_own_task",
+          "tests.test_tasks.TasksTest.test_a_paused_task_stays_listed_while_other_work_is_reported",
+          "tests.test_tasks.TasksTest.test_the_automatic_retry_schedule_never_lifts_a_pause",
+          "tests.test_tasks.TasksTest.test_a_paused_source_waits_for_its_handover_acceptance",
+          "tests.test_tasks.TasksTest.test_an_acceptance_leaves_a_resumed_or_cancelled_source_alone",
+          "tests.test_tasks.TasksTest.test_an_accepted_handover_resumes_its_paused_source",
+          "tests.test_tasks.TasksTest.test_rework_and_restart_lift_a_pause",
+          "tests.test_tasks.TasksTest.test_a_paused_task_resumes_explicitly_at_its_stage",
+          "tests.test_tasks.TasksTest.test_a_paused_task_is_not_runnable_and_is_reported",
+          "tests.test_daemon.DaemonTest.test_a_pause_holds_only_its_own_task",
+          "tests.test_daemon.DaemonTest.test_a_paused_task_is_reported_when_nothing_else_is_runnable",
+          "tests.test_daemon.DaemonTest.test_an_accepted_handover_returns_its_paused_source"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "ec23a05",
+          "HEAD",
+          "--",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--",
+          "tests/test_coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "merge-base",
+          "--is-ancestor",
+          "95f8e80",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "95f8e80",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "merge-base",
+          "--is-ancestor",
+          "95f8e80",
+          "ec23a05"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "95f8e80",
+          "--",
+          "tests/test_coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "ec23a05..HEAD",
+          "--",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tasks.TasksTest.test_a_pause_holds_only_its_own_task",
+          "tests.test_tasks.TasksTest.test_a_paused_task_stays_listed_while_other_work_is_reported",
+          "tests.test_tasks.TasksTest.test_the_automatic_retry_schedule_never_lifts_a_pause",
+          "tests.test_tasks.TasksTest.test_a_paused_source_waits_for_its_handover_acceptance",
+          "tests.test_tasks.TasksTest.test_an_acceptance_leaves_a_resumed_or_cancelled_source_alone",
+          "tests.test_tasks.TasksTest.test_an_accepted_handover_resumes_its_paused_source",
+          "tests.test_tasks.TasksTest.test_rework_and_restart_lift_a_pause",
+          "tests.test_tasks.TasksTest.test_a_paused_task_resumes_explicitly_at_its_stage",
+          "tests.test_tasks.TasksTest.test_a_paused_task_is_not_runnable_and_is_reported",
+          "tests.test_daemon.DaemonTest.test_a_pause_holds_only_its_own_task",
+          "tests.test_daemon.DaemonTest.test_a_paused_task_is_reported_when_nothing_else_is_runnable",
+          "tests.test_daemon.DaemonTest.test_an_accepted_handover_returns_its_paused_source"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tasks.TasksTest.test_a_pause_holds_only_its_own_task",
+          "tests.test_tasks.TasksTest.test_a_paused_task_stays_listed_while_other_work_is_reported",
+          "tests.test_tasks.TasksTest.test_the_automatic_retry_schedule_never_lifts_a_pause",
+          "tests.test_tasks.TasksTest.test_a_paused_source_waits_for_its_handover_acceptance",
+          "tests.test_tasks.TasksTest.test_an_acceptance_leaves_a_resumed_or_cancelled_source_alone",
+          "tests.test_tasks.TasksTest.test_an_accepted_handover_resumes_its_paused_source",
+          "tests.test_tasks.TasksTest.test_rework_and_restart_lift_a_pause",
+          "tests.test_tasks.TasksTest.test_a_paused_task_resumes_explicitly_at_its_stage",
+          "tests.test_tasks.TasksTest.test_a_paused_task_is_not_runnable_and_is_reported",
+          "tests.test_daemon.DaemonTest.test_a_pause_holds_only_its_own_task",
+          "tests.test_daemon.DaemonTest.test_a_paused_task_is_reported_when_nothing_else_is_runnable",
+          "tests.test_daemon.DaemonTest.test_an_accepted_handover_returns_its_paused_source"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tasks.TasksTest.test_a_pause_holds_only_its_own_task",
+          "tests.test_tasks.TasksTest.test_a_paused_task_stays_listed_while_other_work_is_reported",
+          "tests.test_tasks.TasksTest.test_the_automatic_retry_schedule_never_lifts_a_pause",
+          "tests.test_tasks.TasksTest.test_a_paused_source_waits_for_its_handover_acceptance",
+          "tests.test_tasks.TasksTest.test_an_acceptance_leaves_a_resumed_or_cancelled_source_alone",
+          "tests.test_tasks.TasksTest.test_an_accepted_handover_resumes_its_paused_source",
+          "tests.test_tasks.TasksTest.test_rework_and_restart_lift_a_pause",
+          "tests.test_tasks.TasksTest.test_a_paused_task_resumes_explicitly_at_its_stage",
+          "tests.test_tasks.TasksTest.test_a_paused_task_is_not_runnable_and_is_reported",
+          "tests.test_daemon.DaemonTest.test_a_pause_holds_only_its_own_task",
+          "tests.test_daemon.DaemonTest.test_a_paused_task_is_reported_when_nothing_else_is_runnable",
+          "tests.test_daemon.DaemonTest.test_an_accepted_handover_returns_its_paused_source"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
     "test_output": "............\n----------------------------------------------------------------------\nRan 12 tests in 0.146s\n\nOK\n",
@@ -675,22 +1045,22 @@
       "Documentation consistency is judged by a person reading it, and the behaviour itself is proven by the project's verification without any check reading a documentation text.",
       "The engine's existing retry, rework and restart operations remain the only manual ways to lift a pause; acceptance of the handed-over task is the only automatic way one is lifted.",
       "Only a source recorded as paused pending that specific handover is returned to work by that acceptance.",
-      "The carried-over change set was already committed on the task branch, so this retry verified it instead of rewriting it and made no new edit.",
-      "A paused source is linked to the handover through the handover's recorded source list plus the source's paused state; only a source still paused when its handover is accepted is resumed, so a hand-resumed or cancelled source is left untouched.",
-      "A project whose own work is actually running reports that running work first and keeps the pause readable in the task list, as before."
+      "The accepted specification is version 1.5.0, which allows the four already-recorded failures outside this change's ownership to stay as found; they are noted here and handed to the work that owns the decision, dependency and plan handling.",
+      "The one documentation edit made in this attempt only makes the paused state entry agree with the pause passage already delivered; it changes no behaviour and adds no check.",
+      "The carried-over change set (docs/engine-behaviour.md, docs/engine-behaviour-audit.md, CHANGELOG.md, tests/test_tasks.py, tests/test_daemon.py) was already committed before this attempt, so this attempt re-verified it instead of rewriting it."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 107,
-      "estimated_input_tokens": 7136048,
-      "provider_input_tokens": 9160641,
-      "provider_output_tokens": 66226,
-      "cache_hit_tokens": 8996096,
-      "cache_miss_tokens": 164545,
-      "estimated_tokens": 57522,
+      "model_calls": 144,
+      "estimated_input_tokens": 9000476,
+      "provider_input_tokens": 11488199,
+      "provider_output_tokens": 87976,
+      "cache_hit_tokens": 11253760,
+      "cache_miss_tokens": 234439,
+      "estimated_tokens": 73708,
       "state": ""
     },
     "test_removals": [
@@ -708,7 +1078,7 @@
     "escalated": [
       {
         "path": "README.md",
-        "reason": "Installer fresh-login-shell documentation belonging to the paused installer task; it states nothing about pause semantics and is not part of this change."
+        "reason": "Installer fresh-login-shell documentation belonging to the paused installer task; it states nothing about pause semantics and is unrelated to this change."
       },
       {
         "path": "docs/install.md",
@@ -724,10 +1094,12 @@
       }
     ],
     "git": {
-      "base": "12bc32e0c7c2c400e0c700b7199b68846c3bf47d",
-      "head": "12bc32e0c7c2c400e0c700b7199b68846c3bf47d",
-      "commit": "",
-      "commits": []
+      "base": "5d8079b685e4f0883daed2b64bdce0fa5123ef4a",
+      "head": "5132c025612ae4e37d98441520d269d2c5c9af56",
+      "commit": "5132c025612ae4e37d98441520d269d2c5c9af56",
+      "commits": [
+        "5132c025612ae4e37d98441520d269d2c5c9af56"
+      ]
     },
     "report": "docs/program/agent/20261208193411_make-an-engine-pause-hold-only-the-task-.md",
     "last_failure": {
@@ -755,6 +1127,8 @@
     },
     "spec_feedback": [
       "the planner accepted the specification issue and rewrote the specification; implement the new version"
-    ]
+    ],
+    "spec_issues": [],
+    "failure": {}
   }
 }
