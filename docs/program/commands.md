@@ -146,8 +146,9 @@ one answer, which is a success carrying its result or a failure carrying its
 reason, never both.
 
 `forgel active` reports the project that holds the engine's active work: the
-project whose task is being worked on or is under review, and, when no work is
-in progress anywhere, the project whose queued work the engine would advance
+project whose task is being worked on or is under review, or whose release the
+engine is advancing, preparing for publication or finalizing, and, when no work
+is in progress anywhere, the project whose queued work the engine would advance
 next. The answer is read when it is asked, so work that starts or finishes
 between two questions changes what the next question reports, with nothing else
 required of the asker. When no project holds active work the command succeeds
