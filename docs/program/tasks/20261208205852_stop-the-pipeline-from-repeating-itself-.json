@@ -108,7 +108,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "running",
+  "status": "review",
   "state_history": [
     {
       "status": "pending",
@@ -137,6 +137,10 @@
     {
       "status": "running",
       "at": "2026-12-09T10:37:13+00:00"
+    },
+    {
+      "status": "review",
+      "at": "2026-12-09T10:38:41+00:00"
     }
   ],
   "created_at": "2026-12-08T20:58:52+00:00",
@@ -1005,6 +1009,11 @@
         "tag": "v0.5.0-alpha.7"
       },
       "status": "pushed"
+    },
+    "acceptance": {
+      "status": "pending",
+      "reason": "the task escalated files that need a separate task: README.md, docs/install.md, install.sh, tests/test_install.py",
+      "at": "2026-12-09T10:38:41+00:00"
     }
   }
 }
