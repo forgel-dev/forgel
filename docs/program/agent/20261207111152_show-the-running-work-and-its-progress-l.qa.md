@@ -6,7 +6,7 @@
 - Verdict: **FAIL**
 - Failure kind: `check`
 - Exit code: 1
-- Finished: 2026-12-08T23:22:10+00:00
+- Finished: 2026-12-09T00:22:56+00:00
 
 ## Checks
 
@@ -22,18 +22,18 @@ $ python3 -m unittest discover -s tests
 ......................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpdejycjuo/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpdejycjuo/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpaxezo1d5/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpaxezo1d5/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-1908b671: 1 task(s) recorded and queued
+[plan] client-cf22dbe4: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-...............................................................E......................................................................................................................................[agent] 20261208230807_inspect-and-finish: context handoff to session 2 (~8930/3072 tokens)
-[agent] 20261208230814_record-the-handoff: context handoff to session 2 (~5174/3072 tokens)
-[agent] 20261208230814_record-the-handoff: context handoff to session 3 (~9449/3072 tokens)
-...................................................................................E......................................................................................................E...................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5jaoudza/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5jaoudza/no-such-folder'
-....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpbxwd8rhd/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpbxwd8rhd/private'
+...............................................................E......................................................................................................................................[agent] 20261209000807_inspect-and-finish: context handoff to session 2 (~8924/3072 tokens)
+[agent] 20261209000814_record-the-handoff: context handoff to session 2 (~5171/3072 tokens)
+[agent] 20261209000814_record-the-handoff: context handoff to session 3 (~9446/3072 tokens)
+...................................................................................E......................................................................................................E......................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp2xfukwcq/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp2xfukwcq/no-such-folder'
+....error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpgpypkg2g/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpgpypkg2g/private'
 .................................[spec] task 1/1: writing
-[plan] proposals-adb226cb: 1 task(s) recorded and queued
+[plan] proposals-03569559: 1 task(s) recorded and queued
 ....................................................................................................................................................................................................................................................................................E..................................................................................................................................................................................................
 ======================================================================
 ERROR: test_a_progress_checkpoint_without_an_answer_fails_the_attempt (test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_without_an_answer_fails_the_attempt)
@@ -251,7 +251,7 @@ Traceback (most recent call last):
 forgel.model.ModelUnavailable: the controlling model is unavailable after 3 transport attempts: scripted model client has no response left
 
 ----------------------------------------------------------------------
-Ran 1236 tests in 327.490s
+Ran 1239 tests in 354.545s
 
 FAILED (errors=4)
 [intake] running
@@ -627,7 +627,6 @@ FAILED (errors=4)
 [acceptance] running
 [acceptance] completed
 [audit] running
-[audit] completed
-[
-... [truncated, 28511 chars]
+[audit] complete
+... [truncated, 28514 chars]
 ```
