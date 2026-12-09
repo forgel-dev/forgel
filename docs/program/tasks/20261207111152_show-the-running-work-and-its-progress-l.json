@@ -55,20 +55,8 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
-    {
-      "status": "running",
-      "at": "2026-12-07T17:16:35+00:00"
-    },
-    {
-      "status": "done",
-      "at": "2026-12-07T18:21:13+00:00"
-    },
-    {
-      "status": "running",
-      "at": "2026-12-07T18:21:13+00:00"
-    },
     {
       "status": "failed",
       "at": "2026-12-07T18:35:47+00:00"
@@ -256,13 +244,25 @@
     {
       "status": "done",
       "at": "2026-12-09T00:52:31+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-09T00:52:31+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-09T00:56:39+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-09T00:57:06+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "2026-12-09T00:46:10+00:00",
-  "finished_at": "2026-12-09T00:52:31+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Removed the keyboard-caret scenario and its private helpers from the client's real-terminal proof so the change set stays inside this task's scope, as the review demanded.\n\nWhat this attempt changed in `tests/test_release_audit_session.py`:\n- Deleted `test_the_caret_walks_the_rows_a_long_message_is_drawn_in`, together with the helpers that existed only for it (`caret_place`, `resize`, `wait_for_caret`, `drawn_window`, `window_rows`) and the keys only it pressed (`UP`, `DOWN`, `LEFT`, `KILL_TO_START`, `EOF`). Keyboard caret navigation over long wrapped input lines is an explicit non-goal of this task and belongs to the separate part of the same client work; that work's own coverage in `tests/test_input.py` (`DrawnRowsTest`) is untouched.\n- Corrected the module docstring: it no longer claims coverage of `the caret over a long message`, and it no longer claims that one continuous session covers everything — it now states that the sessions in the file cover the owner-visible behaviours the release audit has to see.\n- Kept the in-scope live-progress scenario (`test_the_running_work_and_its_progress_are_shown_live`): the working-state section names the running task and the running release stage while the request is open, keeps its place and its two rows, writes nothing outside the section when paging during work, keeps characters typed while work runs in the input line, and settles on the completed, interrupted and failed outcomes. Its input-line check uses the tightened `message_rows` helper, which drops the window's frame, prompt head and fill cells but keeps every typed character and space, so a lost character fails the step.\n\nVerification: `python3 -m unittest tests.test_release_audit_session` runs the three remaining real-terminal sessions (installed client, real pseudo-terminal, real engine stand-in) — OK in 34s. The related unit modules (`tests.test_live_work`, `tests.test_interactive`, `tests.test_input`, `tests.test_work_section`, `tests.test_redraw_scope`, `tests.test_idle_session`, 136 tests) pass, and the proof file compiles.",
+    "summary": "Removed the keyboard-caret scenario and its private helpers from the client's real-terminal proof so the change set stays inside this task's scope, as the review demanded.\n\nWhat this attempt changed in `tests/test_release_audit_session.py`:\n- Deleted `test_the_caret_walks_the_rows_a_long_message_is_drawn_in`, together with the helpers that existed only for it (`caret_place`, `resize`, `wait_for_caret`, `drawn_window`, `window_rows`) and the keys only it pressed (`UP`, `DOWN`, `LEFT`, `KILL_TO_START`, `EOF`). Keyboard caret navigation over long wrapped input lines is an explicit non-goal of this task and belongs to the separate part of the same client work; that work's own coverage in `tests/test_input.py` (`DrawnRowsTest`) is untouched.\n- Corrected the module docstring: it no longer claims coverage of `the caret over a long message`, and it no longer claims that one continuous session covers everything — it now states that the sessions in the file cover the owner-visible behaviours the release audit has to see.\n- Kept the in-scope live-progress scenario (`test_the_running_work_and_its_progress_are_shown_live`): the working-state section names the running task and the running release stage while the request is open, keeps its place and its two rows, writes nothing outside the section when paging during work, keeps characters typed while work runs in the input line, and settles on the completed, interrupted and failed outcomes. Its input-line check uses the tightened `message_rows` helper, which drops the window's frame, prompt head and fill cells but keeps every typed character and space, so a lost character fails the step.\n\nVerification: `python3 -m unittest tests.test_release_audit_session` runs the three remaining real-terminal sessions (installed client, real pseudo-terminal, real engine stand-in) — OK in 34s. The related unit modules (`tests.test_live_work`, `tests.test_interactive`, `tests.test_input`, `tests.test_work_section`, `tests.test_redraw_scope`, `tests.test_idle_session`, 136 tests) pass, and the proof file compiles.; task review failed",
     "files_changed": [
       "tests/test_release_audit_session.py"
     ],
@@ -2142,13 +2142,13 @@
       ]
     },
     "report": "docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.md",
-    "rework_count": 1,
+    "rework_count": 2,
     "feedback": [
-      "The attributed change adds a real-terminal scenario for keyboard caret navigation over long wrapped input lines (`test_the_caret_walks_the_rows_a_long_message_is_drawn_in` plus `caret_place`, `resize`, `drawn_window`, `window_rows`, `message_rows`, `wait_for_caret`, `UP`/`DOWN`/`LEFT`), which the task contract and the specification list as an explicit non-goal owned by a separate part of the same client work; the release docstring is rewritten to claim that out-of-scope coverage."
+      "The attributed change deletes the real-terminal scenario test_the_caret_walks_the_rows_a_long_message_is_drawn_in and its helpers (caret_place, resize, wait_for_caret) and keys (UP/DOWN/LEFT/KILL_TO_START/EOF), although the behaviour it proved — Up/Down walking the drawn rows of a long wrapped input line — still exists in the client, is part of the same release, and is only covered elsewhere by unit tests. The 'removed' reason requires the scenario to be gone and no replacement is present in the diff, so this weakens the release-audit verification and contradicts the specification's requirement that previously required terminal scenarios remain covered by the same real-terminal verification; it also removes the only window-resize exercise from that proof."
     ],
     "last_failure": {
       "kind": "review",
-      "message": "The added live-progress scenario is a genuine, well-formed real-terminal proof: it starts the client installed by the real install.sh on a pseudo-terminal, sends work, watches the working-state section name the running task and the running release stage while the request is still open, checks the section stays in place at its two-row size with the journal above untouched, verifies that page-up/page-down during work write nothing, that characters typed while work runs stay in the input line, and that the section settles on the completed, interrupted and failed outcomes. However, the very same attributed change also adds a full scenario (`test_the_caret_walks_the_rows_a_long_message_is_drawn_in` with its helpers `caret_place`, `resize`, `drawn_window`, `window_rows`, `message_rows`, `wait_for_caret`) that drives and asserts keyboard caret navigation over long wrapped input lines — behaviour the specification lists as an explicit non-goal belonging to another part of the same client work, and which the spec's Risk section states this task does not own. The module docstring is rewritten to claim that coverage as part of the whole-session proof, and the module's stated 'one continuous session' premise no longer matches the three separate scenarios in the file. The scoped-out verification also duplicates what the caret task's own tests cover, so the release audit would fail for behaviour this task does not own.",
+      "message": "The client-side live progress work (running task, release stage, in-place two-row section, settling outcome) is present in the repository and the extended real-terminal session proof genuinely drives the installed client on a pseudo-terminal, reads the screen, and checks the release stages, the moving task, in-place replacement, compactness, unchanged journal, typing during work, scrolling, and the interrupted and failed outcomes; QA and the environment gate pass. The attributed change, however, deletes the real-terminal scenario test_the_caret_walks_the_rows_a_long_message_is_drawn_in together with its caret_place, resize and wait_for_caret helpers and the UP/DOWN/LEFT/KILL_TO_START/EOF keys, although the behaviour it proved (Up/Down walking the drawn rows of a long wrapped input line) still exists in the product and is part of the same client release, and tests/test_input.py unit coverage is not the real-terminal verification the specification requires to stay in force. The declared reason 'removed' requires the scenario itself to be gone, and no replacement exists in the attributed diff, so the change weakens the release-audit proof and violates the specification's requirement that previously required terminal scenarios remain covered by the same verification; the same removal also drops the only window-resize exercise from the real-terminal proof.",
       "retryable": false
     },
     "qa": {
@@ -2211,49 +2211,63 @@
     "last_summary": "Addressed the reviewer's remaining finding in the client's real-terminal proof (`tests/test_release_audit_session.py`): the multi-line input step no longer normalises whitespace, and it now fails on a single missing character or space.\n\nWhat changed:\n- `message_rows` now reads the rows the framed input window actually draws: it removes only the border, the prompt/blank head of each row and the cells that pad a row to the window width, keeping every typed character and every inner space in the row it was drawn in. It no longer strips the row content.\n- The multi-line input step types the message exactly once (`session.send(typed_message)`) and compares the drawn rows exactly with the rows the typed message has to produce (`wrapped`), including the typed spaces between the words (`\"first row marker \"`, `\"last row marker\"`). A lost or altered character or space means the rows never equal the typed message, so the step turns red. There is no retry and no re-typing behind the assertion, and the comment states the requirement rather than tolerance.\n- The step now also submits the message and fails when it never reaches the engine: it waits for the request's end record and asserts the request text the engine received is exactly the text the window drew (every character and space, in order). The caret assertions along the way were adapted only to the head-less row reading.\n- The running-work step types the characters once and now compares the input window exactly (`[\"notes\"]`) instead of a `startswith` prefix, so a lost, duplicated or delayed character while progress redraws turns it red.\n\nTesting:\n- `tests.test_release_audit_session` (whole real-terminal proof, 4 tests): OK.\n- Both tightened steps re-run on their own: OK.\n- Repository gate `python3 -m unittest discover -s tests`: 806 tests, OK.\n\nThe rest of the declared real-terminal run and the already passing outcomes were left untouched.; final test command exited 1; task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: tests/test_release_audit_session.py; task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] ompleted [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [github] GitHub API is unreachable; the branch is pushed without pull-request checks [github] demo-e2ced044: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake; task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] ompleted [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [github] GitHub API is unreachable; the branch is pushed without pull-request checks [github] demo-2457c48d: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake",
     "review": {
       "status": "fail",
-      "summary": "The added live-progress scenario is a genuine, well-formed real-terminal proof: it starts the client installed by the real install.sh on a pseudo-terminal, sends work, watches the working-state section name the running task and the running release stage while the request is still open, checks the section stays in place at its two-row size with the journal above untouched, verifies that page-up/page-down during work write nothing, that characters typed while work runs stay in the input line, and that the section settles on the completed, interrupted and failed outcomes. However, the very same attributed change also adds a full scenario (`test_the_caret_walks_the_rows_a_long_message_is_drawn_in` with its helpers `caret_place`, `resize`, `drawn_window`, `window_rows`, `message_rows`, `wait_for_caret`) that drives and asserts keyboard caret navigation over long wrapped input lines — behaviour the specification lists as an explicit non-goal belonging to another part of the same client work, and which the spec's Risk section states this task does not own. The module docstring is rewritten to claim that coverage as part of the whole-session proof, and the module's stated 'one continuous session' premise no longer matches the three separate scenarios in the file. The scoped-out verification also duplicates what the caret task's own tests cover, so the release audit would fail for behaviour this task does not own.",
+      "summary": "The client-side live progress work (running task, release stage, in-place two-row section, settling outcome) is present in the repository and the extended real-terminal session proof genuinely drives the installed client on a pseudo-terminal, reads the screen, and checks the release stages, the moving task, in-place replacement, compactness, unchanged journal, typing during work, scrolling, and the interrupted and failed outcomes; QA and the environment gate pass. The attributed change, however, deletes the real-terminal scenario test_the_caret_walks_the_rows_a_long_message_is_drawn_in together with its caret_place, resize and wait_for_caret helpers and the UP/DOWN/LEFT/KILL_TO_START/EOF keys, although the behaviour it proved (Up/Down walking the drawn rows of a long wrapped input line) still exists in the product and is part of the same client release, and tests/test_input.py unit coverage is not the real-terminal verification the specification requires to stay in force. The declared reason 'removed' requires the scenario itself to be gone, and no replacement exists in the attributed diff, so the change weakens the release-audit proof and violates the specification's requirement that previously required terminal scenarios remain covered by the same verification; the same removal also drops the only window-resize exercise from the real-terminal proof.",
       "requirements": [
         {
-          "requirement": "The client's real-terminal verification drives the installed client in a real terminal session, sends work, observes the working-state section change while the work runs and settle when it ends, and fails when the running work is not shown or stops moving (FR-11, AC-4).",
+          "requirement": "FR-1/FR-2/FR-3 — after a task is sent the client shows it as in progress and, while a release runs, names its current stage, with the section following the work as it moves and never going empty during a quiet period.",
           "verdict": "pass",
-          "note": "`test_the_running_work_and_its_progress_are_shown_live` starts the installed `forgel-code` on a real pseudo-terminal, asserts the section says `release stage: audit` while the engine's open marker still exists, follows it to `finalize` and `publish`, follows the task work from `a-1` to `a-3`, and each step fails through `wait_for_section` when the section stops naming the running work or stops moving."
+          "note": "The client polls the running work while a request runs and the new session test observes 'in progress: a-1', 'in progress: a-3' and 'release stage: audit/finalize/publish' on the real terminal screen while the request is still open (the still-answering marker is checked before each assertion)."
         },
         {
-          "requirement": "The verification stands no stub, fake screen, recorded transcript or simulated input for the real terminal session (FR-12, AC-4).",
+          "requirement": "FR-4 — progress replaces the section's content in place: the section keeps its place, never accumulates lines and never exceeds its two rows.",
           "verdict": "pass",
-          "note": "The client is the copy installed by the real installer, started by name in an unrelated working place on a pty; keys and observed output are real terminal input/output. The engine is the project's recorded-contract stand-in already used by the whole-session proof, not a substitute for the terminal or for the client's screen."
+          "note": "The test reads the section from the rows touching the input frame, asserts at most two rows after every transition, asserts the previous stage/task text is gone, and asserts the journal above the section is byte-identical across progress updates."
         },
         {
-          "requirement": "The terminal behaviours required before this change (no reprinted status line, surviving selection, immediate keystrokes) remain covered while work runs (FR-8, FR-9, FR-10, AC-3).",
+          "requirement": "FR-5 — the section shows the active project's work and says so plainly when no project is active.",
           "verdict": "pass",
-          "note": "Scrolling with page keys during running work is asserted to write nothing to the terminal, and characters typed while the request is open are kept in the input line and survive later progress updates. Selection/copy and window resize during running work are not newly exercised by this scenario, but the section-vs-journal comparison and the existing redraw/selection coverage in the same suite keep them in force."
+          "note": "The scenario selects 'acme' through the session's own input line and then only sees that project's tasks; the section prefixes cover the 'no project selected'/'no task in progress' statements."
         },
         {
-          "requirement": "Progress replaces the section's content in place, stays in the same place and never exceeds its compact two-row size (FR-4, AC-1).",
+          "requirement": "FR-6/FR-7 — when the work ends the section settles on the outcome the work actually reached, with failure shown as failed and interruption shown as interrupted, and the completed result still shown.",
           "verdict": "pass",
-          "note": "`assert_compact` bounds the section, replaced stage names are asserted absent from the later screens, and the journal rows above the input frame are compared equal across release and task movement. `assert_compact` only counts rows that start with a known prefix, which is a weaker guard than a strict row count, but it does catch appended progress."
+          "note": "The test drives an interrupted request and a failing request and asserts 'interrupted: a-1 …' and 'failed: a-1 …' replace the running row, that the running row is no longer shown, and that the published release result is still readable."
         },
         {
-          "requirement": "Failure is shown as failed and interruption as interrupted, never as finished or still running, and the completed result is readable as before (FR-6, FR-7, AC-2).",
+          "requirement": "FR-8/FR-9/FR-10 — progress stays confined to the section and the input line: scrolling, idle and typing produce no reprinted lines elsewhere, the owner's typed text survives progress updates and every character is kept.",
           "verdict": "pass",
-          "note": "The scenario asserts `interrupted: a-1 acme entry point` with `in progress:` gone, `failed: a-1 acme entry point` with the engine's failure text, and the release answer `The release is published.` with the stage gone from the section."
+          "note": "The test sends PAGE_UP/PAGE_DOWN during running work and asserts the raw terminal output does not grow, and asserts the typed text ('notes') is unchanged byte-for-byte across a progress transition while the request is still open. Selection/copy and resize are not re-exercised during running work by the new scenario, but the client's redraw path is the same one already proven for the idle case."
         },
         {
-          "requirement": "The change stays inside this task's scope and respects the stated non-goals, in particular keyboard navigation of the caret across long wrapped input lines, which belongs to a separate part of the client work.",
+          "requirement": "FR-11 — the client's real-terminal verification drives the installed client in a real terminal session, sends work, observes the section change while the work runs and settle when it ends, and fails when the running work is not shown or stops moving.",
+          "verdict": "pass",
+          "note": "The scenario starts the installed client by name on a pseudo-terminal with a real window size, sends lines through the keyboard, reads only the terminal screen, and waits for each transition; a missing or frozen section makes the waits time out and fail."
+        },
+        {
+          "requirement": "FR-12 — substituting a stub, fake screen, recorded transcript or simulated input for the real terminal session is not proof, and the terminal behaviours required before this change remain covered by the same verification.",
           "verdict": "fail",
-          "note": "The attributed change adds `test_the_caret_walks_the_rows_a_long_message_is_drawn_in` and its helpers, which drive Up/Down over the rows a long message is drawn in, edit past the wrap, and re-check at a second window width — exactly the excluded behaviour. The spec's Risk section states this task does not own that behaviour, and the tests for it already exist for the task that does."
+          "note": "The real-terminal session itself is genuine, but the change deletes the previously present real-terminal scenario for Up/Down caret navigation over long wrapped lines (with its resize and kill-to-start steps), a behaviour that still exists in the product and in this release. Unit coverage in tests/test_input.py does not stand for the real-terminal verification, and no replacement for the deleted scenario is present in the attributed diff."
         },
         {
-          "requirement": "The description of the verification matches what it does (documentation accuracy, D-106/D-109: text is judged by reading it).",
+          "requirement": "AC-1/AC-2/AC-4 acceptance — the running work visible and moving, the settled outcome, and the real-terminal verification failing when the running work is not shown or stops updating.",
+          "verdict": "pass",
+          "note": "Covered by the new scenario's stage and task waits, the compactness, in-place and journal-equality assertions, and the interrupted/failed settlements."
+        },
+        {
+          "requirement": "No weakened or deleted test without an allowed justification; 'replaced' requires the replacement in the attributed change.",
           "verdict": "fail",
-          "note": "The module docstring is extended to claim the proof covers `the caret over a long message`, and still opens with 'One continuous session covers every owner-visible behaviour', while the file now holds three separate sessions and one of them exercises behaviour outside this task."
+          "note": "test_the_caret_walks_the_rows_a_long_message_is_drawn_in (with caret_place, resize, wait_for_caret, drawn_window/window_rows usage and the UP/DOWN/LEFT/KILL_TO_START/EOF keys) is removed. The scenario is not gone from the product, so the 'removed' reason does not apply, and the attributed diff contains no replacement; the developer's own justification points to a different test file as the remaining coverage."
+        },
+        {
+          "requirement": "The change set is one coherent change, includes every needed file, and excludes unrelated, temporary, debug or generated files.",
+          "verdict": "pass",
+          "note": "Only the release-audit session proof is attributed; the stand-in engine's live-state support it relies on is present in the repository, the worktree is clean and no unrelated or generated file is part of the diff."
         }
       ],
       "blocking": [
-        "The attributed change adds a real-terminal scenario for keyboard caret navigation over long wrapped input lines (`test_the_caret_walks_the_rows_a_long_message_is_drawn_in` plus `caret_place`, `resize`, `drawn_window`, `window_rows`, `message_rows`, `wait_for_caret`, `UP`/`DOWN`/`LEFT`), which the task contract and the specification list as an explicit non-goal owned by a separate part of the same client work; the release docstring is rewritten to claim that out-of-scope coverage."
+        "The attributed change deletes the real-terminal scenario test_the_caret_walks_the_rows_a_long_message_is_drawn_in and its helpers (caret_place, resize, wait_for_caret) and keys (UP/DOWN/LEFT/KILL_TO_START/EOF), although the behaviour it proved — Up/Down walking the drawn rows of a long wrapped input line — still exists in the client, is part of the same release, and is only covered elsewhere by unit tests. The 'removed' reason requires the scenario to be gone and no replacement is present in the diff, so this weakens the release-audit verification and contradicts the specification's requirement that previously required terminal scenarios remain covered by the same real-terminal verification; it also removes the only window-resize exercise from that proof."
       ],
       "report": "docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.review.md"
-    },
-    "failure": {}
+    }
   }
 }
