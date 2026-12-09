@@ -67,7 +67,13 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_install",
+    "tests.test_free_text_spec"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
@@ -95,7 +101,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -104,11 +110,598 @@
     {
       "status": "running",
       "at": "2026-12-09T14:21:05+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-09T14:51:35+00:00"
     }
   ],
   "created_at": "2026-12-09T14:04:32+00:00",
   "started_at": "2026-12-09T14:21:05+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-09T14:51:35+00:00",
+  "result": {
+    "summary": "The engine's install check no longer judges reachability from a session that ignores the start-up setting the installation wrote, and the repository's own unit suite is green again.\n\nWhat changed:\n- `install.sh`: the start-up setting and the judged session now come from one detection step. The shell is the one the session names; when it names none or an unknown shell, the invoking process tree and then the account's login shell decide, and a shell whose start-up settings the installer does not know is refused instead of guessed at (no setting written, no verdict, nothing installed). The file and the kind of session are chosen together (bash login reads the first of `.bash_profile`/`.bash_login`/`.profile`, bash plain reads `.bashrc`, zsh reads `.zshrc`, other POSIX shells read `.profile` in a login session), so the session the check starts always reads the file the install wrote. The added block records the start-up file it belongs to, and the checked session reports back which setting it read: a session that does not report the block ends the install unsuccessfully with an explicit \"cannot judge\" message and no version, instead of deciding reachability either way. Every failure now names the start-up setting changed, the full block added there, where the engine was placed and what the new session resolved.\n- `tests/test_install.py`: the test terminal now reports the start-up setting it read as well as the location it reaches. New checks cover that the judged login session reads the written setting while a non-login session of the same shell reads nothing, that a bash installation writes and is judged by the file a bash terminal reads, that a session which does not read the block decides no verdict (and does not report success), that a failing install names the setting, the block and the resolution, and that an unknown shell is never judged and changes nothing. All pre-existing installer checks are kept unchanged in intent and still pass.\n- `tests/test_free_text_spec.py`: the blocked-dependency check now expects the engine's deliberate stop when the controlling model cannot answer, and keeps asserting the same outcome for the task (failed, external failure naming the dependency, no feature file). This was the single error that made `python3 -m unittest discover -s tests` exit 1.\n- `docs/install.md`: states the file/session pairing, that the block records its start-up file, that a session which does not read it is never judged, and that an unknown shell is reported and not judged (review-only, no test reads documentation).\n\nEvidence: `python3 -m unittest discover -s tests` now finishes with 1261 tests, OK (it previously exited 1 with an error). Targeted runs after the final edits: `tests.test_install`, `tests.test_documents`, `tests.test_free_text_spec`, `tests.test_e2e`, `tests.test_controller` — 53 tests, OK. No end-to-end command was added or run, and `tests/e2e/run_client_terminal_e2e.py` and its declared named behaviours are untouched.",
+    "files_changed": [
+      "docs/install.md",
+      "install.sh",
+      "tests/test_free_text_spec.py",
+      "tests/test_install.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "new session",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "forgel-code",
+          "tests/test_install.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "PATH",
+          "tests/test_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "command -v",
+          "tests",
+          "sandbox_tests",
+          "tools",
+          "internal"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "forgel-code",
+          "tests",
+          "sandbox_tests",
+          "tools",
+          "internal"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "forgel-code",
+          "install.sh"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "PATH",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "l-code",
+          "docs/program/specs/20261209140432_release-audit-the-unit-suite-command-pyt.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "client\\|code\\|pipx\\|pip",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "forgel-code",
+          "--include=*.py",
+          "--include=*.sh",
+          "--include=*.toml",
+          "--include=*.yaml",
+          "--include=*.yml",
+          "--include=Makefile",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "l-code",
+          "docs/program/releases",
+          "--include=*.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-t",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "forgel-code-installer",
+          "--exclude-dir=.git",
+          "--exclude-dir=docs",
+          "--exclude-dir=.venv",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "stubs/bash",
+          "--exclude-dir=.git",
+          "--exclude-dir=docs",
+          "."
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^[a-zA-Z_]*()\\|^main\\|^# ",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "install.sh",
+          "tests",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "login\\|fresh\\|profile\\|\\.bash_profile\\|new session\\|newly",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "login\\|fresh\\|profile\\|stub",
+          "tests/test_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "command -v\\|which(",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_free_text_spec",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "3",
+          "-A",
+          "8",
+          "Runtime suites\\|exited 1",
+          "docs/program/releases/20261207103830172322_make-the-forgel-code-terminal-client-choose-its-/audit.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"-i\"\\|\"-l\"\\|'login'\\|bash_profile\\|zshrc",
+          "tests",
+          "src/forgel",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class .*Error\\|class ModelUnavailable\\|class ControllerError",
+          "src/forgel/controller.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "class ModelUnavailable",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "session\\|start-up\\|profile\\|PATH",
+          "docs/install.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ps \\|ppid\\|PPID\\|parent\\|login_shell\\|login shell\\|os.getppid\\|stty\\|tty",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "-A",
+          "4",
+          "installer\\|install.sh\\|login shell\\|start-up",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "ModelUnavailable",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "_controller_stopped\\|controlling agent stopped",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "CONTROLLER_OPERATIONS",
+          "-A",
+          "40",
+          "src/forgel/controller.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "block_for\\|profile_path(\\|session_mode\\|SESSION_",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_free_text_spec",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "-A",
+          "6",
+          "new terminal\\|login shell\\|start-up",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install",
+          "tests.test_documents"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "tmp",
+          ".gitignore"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/probe_reach.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "forgel installer >>>\\|forgel_installer_startup\\|export PATH",
+          "tests",
+          "src",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "client_terminal\\|run_client_terminal_e2e\\|BEHAVIOURS\\|behaviours",
+          "tests/test_e2e.py",
+          "environment.yaml",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install",
+          "tests.test_free_text_spec",
+          "tests.test_e2e",
+          "tests.test_controller"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "SHELL",
+          "docs/install.md",
+          "README.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install",
+          "tests.test_free_text_spec"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".......................\n----------------------------------------------------------------------\nRan 23 tests in 72.040s\n\nOK\n",
+    "assumptions": [
+      "The reachability checks this repository owns are the engine installer's own fresh-session verification and its checks in tests/test_install.py; the client-side installer named by the audit lives in the sibling repository and is covered by its own task.",
+      "The kind of session a user's terminal starts follows the platform convention already documented and used before this change: a login shell on macOS, a plain interactive shell on Linux.",
+      "A shell whose start-up settings the installer does not know (for example fish) is reported and judged nothing rather than written a file it never reads; this keeps the no-verdict rule instead of producing a false failure.",
+      "The block's record of its start-up file is a plain shell assignment, so it stays visible to the checked session without being exported to the user's child processes.",
+      "The blocked-dependency check was updated rather than the product, because the model-unavailable stop is the engine's deliberate, documented behaviour and the check's expectation predated it; the same scenario, its failure record and the absence of the feature file are still asserted."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 88,
+      "estimated_input_tokens": 7438866,
+      "provider_input_tokens": 9957576,
+      "provider_output_tokens": 64377,
+      "cache_hit_tokens": 9831296,
+      "cache_miss_tokens": 126280,
+      "estimated_tokens": 130421,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "7f7b44432b465e7345f12b856772d16b9a0e5366",
+      "head": "a457d5fa3163ab891e269dd10e01850eb02b081b",
+      "commit": "a457d5fa3163ab891e269dd10e01850eb02b081b",
+      "commits": [
+        "a457d5fa3163ab891e269dd10e01850eb02b081b"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261209140432_release-audit-the-unit-suite-command-pyt.md"
+  },
   "request": ""
 }
