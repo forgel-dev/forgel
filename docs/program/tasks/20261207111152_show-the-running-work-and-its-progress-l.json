@@ -32,7 +32,12 @@
   ],
   "constraints": [],
   "repo_id": "code",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_release_audit_session"
+  ],
   "assumptions": [],
   "plan_id": "20261207103924_make-the-forgel-code-terminal-client-cho",
   "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
@@ -50,7 +55,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -231,14 +236,32 @@
     {
       "status": "pending",
       "at": "2026-12-09T00:23:44+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-09T00:23:50+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-09T00:26:40+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-09T00:26:40+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-09T00:41:44+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-09T00:26:40+00:00",
+  "finished_at": "2026-12-09T00:41:44+00:00",
   "result": {
-    "summary": "Addressed the reviewer's remaining finding in the client's real-terminal proof (`tests/test_release_audit_session.py`): the multi-line input step no longer normalises whitespace, and it now fails on a single missing character or space.\n\nWhat changed:\n- `message_rows` now reads the rows the framed input window actually draws: it removes only the border, the prompt/blank head of each row and the cells that pad a row to the window width, keeping every typed character and every inner space in the row it was drawn in. It no longer strips the row content.\n- The multi-line input step types the message exactly once (`session.send(typed_message)`) and compares the drawn rows exactly with the rows the typed message has to produce (`wrapped`), including the typed spaces between the words (`\"first row marker \"`, `\"last row marker\"`). A lost or altered character or space means the rows never equal the typed message, so the step turns red. There is no retry and no re-typing behind the assertion, and the comment states the requirement rather than tolerance.\n- The step now also submits the message and fails when it never reaches the engine: it waits for the request's end record and asserts the request text the engine received is exactly the text the window drew (every character and space, in order). The caret assertions along the way were adapted only to the head-less row reading.\n- The running-work step types the characters once and now compares the input window exactly (`[\"notes\"]`) instead of a `startswith` prefix, so a lost, duplicated or delayed character while progress redraws turns it red.\n\nTesting:\n- `tests.test_release_audit_session` (whole real-terminal proof, 4 tests): OK.\n- Both tightened steps re-run on their own: OK.\n- Repository gate `python3 -m unittest discover -s tests`: 806 tests, OK.\n\nThe rest of the declared real-terminal run and the already passing outcomes were left untouched.; final test command exited 1; task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: tests/test_release_audit_session.py; task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] ompleted [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [github] GitHub API is unreachable; the branch is pushed without pull-request checks [github] demo-e2ced044: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake; task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] ompleted [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [github] GitHub API is unreachable; the branch is pushed without pull-request checks [github] demo-2457c48d: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake",
-    "files_changed": [],
+    "summary": "Addressed the remaining reviewer finding in the client's real-terminal proof (tests/test_release_audit_session.py, the repository has no tests/e2e path).\\n\\nThe multi-line input step now types the message exactly once (a single `session.send(typed_message)`, no retry loop, no re-typing behind the assertion) and compares what the input window draws with the rows the typed message has to produce. The comparison is an exact equality of the whole drawn rows: new helpers `drawn_window()` read the rows the framed window actually draws and `window_rows()` build the rows the message has to produce, frame, head, typed characters, typed inner spaces and the fill cells included. Nothing is normalised or stripped before comparing, so a lost or altered character or space is a row that does not match and the step fails. The step still fails when the message never reaches the window or never reaches the engine: after the redraw step it submits the message, waits for the request's end record and asserts the text the engine received is the message the window drew. The comment now states the requirement instead of tolerance, and the remaining use of the message-content helper for the edited-text assertions is unchanged.\\n\\nSensitivity was checked with a temporary scratch session (since deleted) that typed the same message with one inner space missing and confirmed the drawn rows differ from the rows of the intended message; the real-terminal module and all four whole-session proofs pass, and the repository gate was green earlier in the attempt (806 tests) and is unaffected by this test-only edit. The other already passing outcomes, including the running-work and release-stage proof and the terminal hand-back assertions, are untouched.",
+    "files_changed": [
+      "tests/test_release_audit_session.py"
+    ],
     "commands": [
       {
         "command": [
@@ -1554,37 +1577,237 @@
         ],
         "exit_code": 1,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "HEAD",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "61c4a1e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "61c4a1e",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--all",
+          "--oneline",
+          "-S",
+          "attempt",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--all",
+          "--oneline",
+          "--name-only",
+          "-1",
+          "a710b18"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "v0.7.0-alpha.2..HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "v0.7.0-alpha.2..HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "v0.7.0-alpha.2..HEAD",
+          "--",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_scratch_rows_sensitivity.SensitivityTest.test_one_space_missing_is_a_row_that_does_not_match"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-f",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "........................F.............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................\n======================================================================\nFAIL: test_timed_out_check_stops_its_background_process (test_check_cleanup.CheckCleanupTest.test_timed_out_check_stops_its_background_process)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_check_cleanup.py\", line 180, in test_timed_out_check_stops_its_background_process\n    background, shell_pid, group = self.recorded(result)\n                                   ~~~~~~~~~~~~~^^^^^^^^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_check_cleanup.py\", line 122, in recorded\n    raise AssertionError(\n    ...<8 lines>...\n    )\nAssertionError: the checked shell recorded nothing at /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-f3qqsops/checked.pid; base holds ['bin', 'home', 'prefix', 'stubs', 'tmp']; install.sh said:\nInstalling Forgel Code from /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-source-y_10eemh/source\nProcessing /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-source-y_10eemh/source\n  Preparing metadata (pyproject.toml): started\n  Preparing metadata (pyproject.toml): finished with status 'done'\nBuilding wheels for collected packages: forgel-code\n  Building wheel for forgel-code (pyproject.toml): started\n  Building wheel for forgel-code (pyproject.toml): finished with status 'done'\n  Created wheel for forgel-code: filename=forgel_code-0.7.0a2-py3-none-any.whl size=115226 sha256=e946c346c4c8caaf6db8df22c040b2dd7991a475e5f1940eaa70493ba3272c03\n  Stored in directory: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-f3qqsops/tmp/pip-ephem-wheel-cache-5tz8scto/wheels/0e/72/3c/22904f954e1f0d868045d22e1fc3416110ffc2ea1b58314030\nSuccessfully built forgel-code\nInstalling collected packages: forgel-code\nSuccessfully installed forgel-code-0.7.0a2\nforgel-code 0.7.0-alpha.2\nminimum supported engine version: 0.1.0\nInstalled into /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-f3qqsops/prefix\nLauncher: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-f3qqsops/bin/forgel-code\n\ninstall.sh: the fresh login shell did not put forgel-code on PATH\ninstall.sh: the check was stopped after 1s; a timed-out or signalled check is a failure\ninstall.sh: login shell: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-f3qqsops/stubs/bash\ninstall.sh: profile file: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-f3qqsops/home/.bash_profile\ninstall.sh: launcher: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-f3qqsops/bin/forgel-code\ninstall.sh: PATH block written:\n# >>> forgel-code >>>\ncase \":$PATH:\" in\n    *\":/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-f3qqsops/bin:\"*) ;;\n    *) PATH=\"/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-f3qqsops/bin:$PATH\" ;;\nesac\nexport PATH\n# <<< forgel-code <<<\ninstall.sh: PATH in the fresh shell: <empty>\ninstall.sh: forgel-code resolves to: <not found>\ninstall.sh: check that /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-f3qqsops/stubs/bash reads /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-f3qqsops/home/.bash_profile when it starts a login session\n\n\n----------------------------------------------------------------------\nRan 806 tests in 723.716s\n\nFAILED (failures=1)\n",
+    "test_output": "....\n----------------------------------------------------------------------\nRan 4 tests in 32.758s\n\nOK\n",
     "assumptions": [
-      "The reviewer named `tests/e2e/run_client_terminal_e2e.py`, which does not exist in this repository (it has never existed in its history). The client's real-terminal verification in this repository is the installed-client pseudo-terminal proof in `tests/test_release_audit_session.py`, so the feedback was applied to the multi-line input step and the running-work typing step there.",
-      "The drawn input row is padded with spaces to the window width, which the test cannot tell apart from typed trailing spaces; the comparison therefore drops only that padding. The typed message carries its spaces between words, which are compared exactly."
+      "The reviewer's reference to tests/e2e/run_client_terminal_e2e.py names no file in this repository (the tree has no tests/e2e directory and no such file in any commit); the client's real-terminal verification here is tests/test_release_audit_session.py, so the finding was applied to the multi-line input step there.",
+      "The cells that fill a drawn row to the window's width are not owner text; the completeness comparison now includes them in the expected rows, so no whitespace is stripped before comparing.",
+      "The previous attempt's stop was a QA environment failure in the project repository, which is outside this repository and not changed here."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 371,
-      "estimated_input_tokens": 41603832,
-      "provider_input_tokens": 47654398,
-      "provider_output_tokens": 277347,
-      "cache_hit_tokens": 46983936,
-      "cache_miss_tokens": 670462,
-      "estimated_tokens": 74245,
+      "model_calls": 403,
+      "estimated_input_tokens": 42645205,
+      "provider_input_tokens": 49136978,
+      "provider_output_tokens": 300967,
+      "cache_hit_tokens": 48424832,
+      "cache_miss_tokens": 712146,
+      "estimated_tokens": 40098,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "63776264f5f2030a3bdd9eaa77ec3434e43eb4de",
-      "head": "63776264f5f2030a3bdd9eaa77ec3434e43eb4de",
-      "commit": "",
+      "base": "61c4a1ed4e9f444847fdbae61c5378ee1f24fdcd",
+      "head": "1e26e4292f8d081d7b6333f642098d8f5997f867",
+      "commit": "1e26e4292f8d081d7b6333f642098d8f5997f867",
       "commits": [
         "a710b18afd42391110e618d34ffd843e6ab8ef86",
-        "63776264f5f2030a3bdd9eaa77ec3434e43eb4de"
+        "63776264f5f2030a3bdd9eaa77ec3434e43eb4de",
+        "1e26e4292f8d081d7b6333f642098d8f5997f867"
       ]
     },
     "report": "docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.md",
@@ -1674,6 +1897,9 @@
     },
     "attempts": 0,
     "manual_retries": 6,
-    "resume_stage": "qa"
+    "resume_count": 1,
+    "resumed_at": "2026-12-09T00:26:40+00:00",
+    "last_summary": "Addressed the reviewer's remaining finding in the client's real-terminal proof (`tests/test_release_audit_session.py`): the multi-line input step no longer normalises whitespace, and it now fails on a single missing character or space.\n\nWhat changed:\n- `message_rows` now reads the rows the framed input window actually draws: it removes only the border, the prompt/blank head of each row and the cells that pad a row to the window width, keeping every typed character and every inner space in the row it was drawn in. It no longer strips the row content.\n- The multi-line input step types the message exactly once (`session.send(typed_message)`) and compares the drawn rows exactly with the rows the typed message has to produce (`wrapped`), including the typed spaces between the words (`\"first row marker \"`, `\"last row marker\"`). A lost or altered character or space means the rows never equal the typed message, so the step turns red. There is no retry and no re-typing behind the assertion, and the comment states the requirement rather than tolerance.\n- The step now also submits the message and fails when it never reaches the engine: it waits for the request's end record and asserts the request text the engine received is exactly the text the window drew (every character and space, in order). The caret assertions along the way were adapted only to the head-less row reading.\n- The running-work step types the characters once and now compares the input window exactly (`[\"notes\"]`) instead of a `startswith` prefix, so a lost, duplicated or delayed character while progress redraws turns it red.\n\nTesting:\n- `tests.test_release_audit_session` (whole real-terminal proof, 4 tests): OK.\n- Both tightened steps re-run on their own: OK.\n- Repository gate `python3 -m unittest discover -s tests`: 806 tests, OK.\n\nThe rest of the declared real-terminal run and the already passing outcomes were left untouched.; final test command exited 1; task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: tests/test_release_audit_session.py; task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] ompleted [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [github] GitHub API is unreachable; the branch is pushed without pull-request checks [github] demo-e2ced044: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake; task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] ompleted [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [github] GitHub API is unreachable; the branch is pushed without pull-request checks [github] demo-2457c48d: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake",
+    "failure": {}
   }
 }
