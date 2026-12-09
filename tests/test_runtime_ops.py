@@ -497,7 +497,7 @@ class RuntimeOpsTest(unittest.TestCase):
         self.assertIn("| Status | Planned |", text)
         self.assertIn("`plan-2`", text)
 
-    def test_a_blocked_replan_keeps_the_planned_release_record(
+    def test_a_blocked_replan_runs_the_planned_tasks(
         self,
     ) -> None:
         release_id = self._release(status="running")
@@ -542,10 +542,11 @@ class RuntimeOpsTest(unittest.TestCase):
                 ScriptedModelClient([]),
                 log=lambda _m: None,
             )
-        self.assertIn("Which behaviour should this copy?", text)
+        self.assertIn("replanned", text)
         refreshed = load_release(self.layout, release_id)
         assert refreshed is not None
-        self.assertEqual(refreshed["status"], "blocked")
+        self.assertNotEqual(refreshed["status"], "blocked")
+        self.assertEqual(refreshed["plan_notes"], "needs the owner")
         self.assertEqual(refreshed["plan_id"], "plan-9")
         self.assertEqual(
             refreshed["created_at"], "2026-12-01T10:00:00+00:00"

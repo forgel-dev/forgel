@@ -2658,7 +2658,27 @@ def process_releases(
     client = client or build_model_client(settings.home, log=log)
     auditor = client
     waiting: list[set[str]] = []
-    for release in list_releases(layout):
+    releases = list_releases(layout)
+    if any(
+        str(release.get("status") or "")
+        not in {"released", "tagged", "cancelled"}
+        for release in releases
+    ):
+        # Escalated files are routed before any controller decision:
+        # ownership is evidence, not a question, and resolving it later
+        # passes the same paths from task to task.
+        from . import escalation_routing
+
+        for action in escalation_routing.route_escalated_files(
+            settings,
+            ledger,
+            project,
+            layout,
+            client,
+            log,
+        ):
+            actions.append(f"escalation:{action}")
+    for release in releases:
         release_id = str(release["id"])
         status = str(release.get("status") or "")
         if status not in {"released", "tagged"}:
@@ -2749,7 +2769,7 @@ def process_releases(
                     task
                     for task in active_now
                     if str(task.get("status") or "")
-                    in {"pending", "running", "review", "blocked", "paused"}
+                    in {"pending", "running", "review"}
                 ]
                 if failed_now and not blockers:
                     # All the ordinary work is finished; a failed task is

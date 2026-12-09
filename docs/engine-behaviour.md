@@ -184,9 +184,20 @@ answer can be obtained, with a failure stating that no answer was obtained. The
 affected work stops with that failure recorded instead of the same decision
 being asked again, and the path that does read an answer is unchanged.
 
+**Escalated files.** A file outside a task's change set is not left in place
+and is not passed to another task as a question. The runtime names the task
+whose recorded change set owns the file; that task takes the file and continues
+from implementation, regardless of a pause, a block marker or another task's
+state. A file no task owns gets its own task, specified from the uncommitted
+change. The task that escalated the file is accepted as soon as nothing it
+escalated is unresolved, and the files are audited with their owner's work.
+No runtime state holds a file between tasks.
+
 **Held work awaiting a decision.** Work the engine cannot place is not dropped
-silently: it is held as blocked and waits for a decision, and the project's
-state says so together with the reason it was held back.
+silently: the controlling agent receives it together with the reason and
+decides the next step. The runtime does not park work behind a dependency
+marker, and a plan note never stops another task. The project's state reports
+what is waiting and why.
 
 ### Acceptance
 
@@ -212,10 +223,14 @@ confirm each of the following from the text above:
   next attempt is readable in the task's own record, and that schedule never
   lifts a pause;
 - a decision either yields the operation the model service returned or ends
-  with a recorded failure that no answer was obtained, and the affected work
-  stops with it instead of repeating the decision;
-- work the engine cannot place is held as blocked awaiting a decision, and the
-  project's state says so together with the reason.
+  with a recorded failure that no answer was obtained; a model that does not
+  answer at all is reported as unavailable, and the affected work stops with
+  that reason instead of repeating the decision;
+- an escalated file goes immediately to the task whose recorded change set
+  owns it, or to a task of its own when no task owns it, and never waits on a
+  pause, a block marker or another task;
+- work the engine cannot place reaches the controlling agent with the reason
+  and is never parked behind a dependency marker or a plan note.
 
 ## 3. Model communication
 

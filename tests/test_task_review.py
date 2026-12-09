@@ -4,7 +4,6 @@ import json
 import subprocess
 import tempfile
 import unittest
-from dataclasses import replace
 from pathlib import Path
 
 from forgel.artifacts import write_text
@@ -949,7 +948,9 @@ class TaskReviewTest(unittest.TestCase):
         )
         self.assertEqual(accepted["status"], "done")
 
-    def test_a_stopped_plan_blocks_its_remaining_tasks(self) -> None:
+    def test_a_stopped_task_does_not_block_the_remaining_tasks(
+        self,
+    ) -> None:
         write_text(
             self.layout.control / "environment.yaml",
             render_environment(
@@ -988,25 +989,37 @@ class TaskReviewTest(unittest.TestCase):
                 }
             ),
             json.dumps({"action": "done", "summary": "added the note"}),
+            json.dumps(
+                {
+                    "commit": ["note.md", ".gitignore"],
+                    "revert": [],
+                    "ignore": [],
+                    "escalate": [],
+                }
+            ),
+            FAIL,
+            json.dumps(
+                {"operation": "stop", "reason": "the run failed"}
+            ),
         ]
         run_once(
-            replace(self.settings, plan_on_failure="stop"),
+            self.settings,
             self.ledger,
             log=lambda _m: None,
             client=ScriptedModelClient(responses),
         )
         stored = get_task(self.layout, first["id"])
         assert stored is not None
-        self.assertEqual(stored["status"], "failed")
+        self.assertEqual(stored["status"], "blocked")
         self.assertIn(
-            "controlling agent stopped", stored["result"]["summary"]
+            "stopped by the controller", stored["result"]["summary"]
         )
         dependent = get_task(self.layout, second["id"])
         assert dependent is not None
-        self.assertEqual(dependent["status"], "blocked")
-        self.assertEqual(
-            dependent["result"]["blocked_by"], first["id"]
-        )
+        # No deterministic cascade: the next task is left for its own run
+        # and the controlling agent's decision, not marked as blocked.
+        self.assertEqual(dependent["status"], "pending")
+        self.assertNotIn("blocked_by", dependent["result"])
 
     def _deleted_test_diff(self) -> tuple[str, str]:
         test_dir = self.repo / "tests"

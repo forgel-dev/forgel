@@ -18,7 +18,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from . import dependencies, model_adapters, specs, tasks
+from . import dependencies, escalation_routing, model_adapters, specs, tasks
 from .artifacts import write_text
 from .approvals import awaits_approval, latest_approval
 from .coding_agent import CodingAgent
@@ -54,6 +54,7 @@ RELEASE_WORK_ACTIONS = (
     "finalize:",
     "task_retry:",
     "task_restart:",
+    "escalation:",
 )
 
 
@@ -449,8 +450,6 @@ def _record_failure(
     attempts: int,
     log: Callable[[str], None],
 ) -> None:
-    if settings.plan_on_failure == "stop":
-        tasks.stop_plan(layout, task_id)
     stored = tasks.get_task(layout, task_id) or {}
     attempt = tasks.attempt_number(stored)
     ledger.append_event(
@@ -467,13 +466,12 @@ def _record_failure(
             "kind": failure.get("kind"),
             "attempts": attempts,
             "rework": attempt,
-            "policy": settings.plan_on_failure,
         },
         generation=ledger.current_generation(str(project["id"])),
     )
     log(
         f"[task] {project['id']}: {task_id} failed "
-        f"({failure.get('kind')}); policy {settings.plan_on_failure}"
+        f"({failure.get('kind')})"
     )
 
 
@@ -985,8 +983,6 @@ def _controller_stopped(
 ) -> None:
     """Stop the task with a description the owner can act on."""
 
-    if settings.plan_on_failure == "stop":
-        tasks.stop_plan(layout, task_id)
     result = dict(data)
     result.pop("blocked_by", None)
     result["summary"] = "the controlling agent stopped: " + str(reason)
@@ -1313,6 +1309,11 @@ def _run_task(
         )
         return True
     resume_stage = str(stored.pop("resume_stage", "") or "").strip()
+    if resume_stage == "developer":
+        # Files routed back to the task's own change set need the
+        # implementation and completion steps, not a later pipeline stage.
+        tasks.update_task(layout, task_id, result=stored)
+        resume_stage = ""
     if resume_stage:
         tasks.update_task(layout, task_id, result=stored)
         if resume_stage == "acceptance":
@@ -1569,8 +1570,29 @@ def run_once(
                 f"[daemon] {project_id}: pushed {task_id} "
                 "after an earlier failure"
             )
+        layout = ProjectLayout.detect(project["workspace"])
+        try:
+            routed = escalation_routing.route_escalated_files(
+                settings,
+                ledger,
+                project,
+                layout,
+                client,
+                log,
+                client_factory=lambda: _project_client(
+                    settings, layout, client, log
+                ),
+            )
+        except Exception as exc:  # noqa: BLE001 - keep the daemon up
+            log(
+                f"[escalations] {project_id}: routing failed: {exc}"
+            )
+            routed = []
+        if routed:
+            for action in routed:
+                log(f"[escalations] {project_id}: {action}")
+            processed.append(project_id)
         if project_is_done(ledger, project_id):
-            layout = ProjectLayout.detect(project["workspace"])
             actions = process_releases(
                 settings,
                 ledger,

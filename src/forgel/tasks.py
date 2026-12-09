@@ -276,40 +276,6 @@ def blocked_pending(layout: ProjectLayout) -> list[dict[str, Any]]:
     ]
 
 
-def stop_plan(
-    layout: ProjectLayout, failed_id: str
-) -> list[dict[str, Any]]:
-    """Halt the failed task's plan: its pending and blocked tasks stop."""
-
-    tasks = list_tasks(layout)
-    failed = next(
-        (task for task in tasks if task["id"] == failed_id), None
-    )
-    if failed is None:
-        return []
-    plan_id = str(failed.get("plan_id") or "")
-    if not plan_id:
-        return []
-    changed: list[dict[str, Any]] = []
-    for task in tasks:
-        task_id = str(task["id"])
-        if task_id == failed_id or task.get("plan_id") != plan_id:
-            continue
-        if task.get("status") not in {"pending", "blocked"}:
-            continue
-        data = dict(task.get("result") or {})
-        data["blocked_by"] = failed_id
-        changed.append(
-            update_task(
-                layout,
-                task_id,
-                status="blocked",
-                result=data,
-            )
-        )
-    return changed
-
-
 def unblock_for_retry(
     layout: ProjectLayout, task_id: str
 ) -> list[dict[str, Any]]:

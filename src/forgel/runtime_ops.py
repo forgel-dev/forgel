@@ -828,62 +828,20 @@ def _release_replan(
         log=log,
     )
     if getattr(planned, "blocked", False):
-        # Planning rewrote the release record; reload it so the blocked
-        # branch keeps the fields the plan stage produced.
+        # A plan note is not a hold on the release. The planner wrote the
+        # tasks; they run, and the controlling agent decides from the real
+        # attempt instead of waiting behind a marker.
         release = load_release(layout, str(release["id"])) or release
-        blocked_ids = [
-            str(item.get("id") or item.get("task_id") or "")
-            for item in (planned.tasks or [])
-            if item.get("id") or item.get("task_id")
-        ]
-        release["plan_id"] = planned.plan_id
-        if blocked_ids:
-            release["tasks"] = blocked_ids
-        release.setdefault("superseded_tasks", []).extend(old_ids)
-        release["status"] = "blocked"
-        questions = list(
-            getattr(planned, "questions", None) or []
+        notes = "; ".join(
+            str(item) for item in (getattr(planned, "blockers", None) or [])
+            if str(item).strip()
         )
-        if questions:
-            lines = [
-                f"Release {release['id']} is waiting for one decision "
-                "from you:",
-                "",
-            ]
-            for number, item in enumerate(questions, 1):
-                if isinstance(item, dict):
-                    lines.append(
-                        f"{number}. {item.get('question') or ''}"
-                    )
-                    for index, option in enumerate(
-                        item.get("options") or []
-                    ):
-                        lines.append(f"   {chr(97 + index)}) {option}")
-                    justification = str(
-                        item.get("justification") or ""
-                    ).strip()
-                    if justification:
-                        lines.append(f"   Research: {justification}")
-                    lines.append("   or write your own answer")
-                else:
-                    lines.append(f"{number}. {item}")
-                    lines.append("   or write your own answer")
-            lines.append("")
-            lines.append("Answer in one message.")
-            reply = "\n".join(lines)
-            release["detail"] = (
-                f"waiting for the owner: {len(questions)} open question(s)"
-            )
-        else:
-            reply = (
-                f"Release {release['id']} replan blocked: "
-                + "; ".join(
-                    planned.blockers or ["the plan needs rework"]
-                )
-            )
-            release["detail"] = reply
+        release["plan_notes"] = notes or "the plan needs rework"
         save_release(layout, release)
-        return reply
+        log(
+            f"[release] {release['id']}: plan notes (not a hold): "
+            f"{release['plan_notes']}"
+        )
     if request_path:
         # The refreshed request is the input to this plan: link the two so
         # the owner can refer to the request later and find its plan.

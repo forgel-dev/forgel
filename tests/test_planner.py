@@ -341,8 +341,10 @@ class PlannerTest(unittest.TestCase):
         self.assertIn("the result is still missing", result.notes)
         tasks = list_tasks(self.layout)
         self.assertTrue(tasks)
+        # A plan note is not a hold: the tasks run and the controlling
+        # agent decides from the real attempt.
         self.assertTrue(
-            all(task["status"] == "blocked" for task in tasks)
+            all(task["status"] == "pending" for task in tasks)
         )
 
     def test_release_review_can_revise_the_plan(self) -> None:

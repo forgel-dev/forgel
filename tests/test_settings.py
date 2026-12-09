@@ -117,24 +117,6 @@ class SettingsTest(unittest.TestCase):
         self.assertFalse(direct.task_review)
         self.assertEqual(direct.task_accept, "auto")
 
-    def test_failure_policy_defaults_and_values(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            with patch.dict(
-                os.environ,
-                {"FORGEL_PLAN_ON_FAILURE": ""},
-                clear=False,
-            ):
-                settings = Settings.from_env(tmp)
-        self.assertEqual(settings.plan_on_failure, "continue")
-        with tempfile.TemporaryDirectory() as tmp:
-            with patch.dict(
-                os.environ,
-                {"FORGEL_PLAN_ON_FAILURE": "stop"},
-                clear=False,
-            ):
-                settings = Settings.from_env(tmp)
-        self.assertEqual(settings.plan_on_failure, "stop")
-
     def test_free_text_spec_defaults(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(
@@ -175,16 +157,6 @@ class SettingsTest(unittest.TestCase):
                         {"FORGEL_TASK_RETRY_BACKOFF": value},
                         clear=False,
                     ):
-                        with self.assertRaises(ValueError):
-                            Settings.from_env(tmp)
-
-    def test_invalid_failure_policy_is_rejected(self) -> None:
-        for case in (
-            {"FORGEL_PLAN_ON_FAILURE": "sometimes"},
-        ):
-            with self.subTest(case=case):
-                with tempfile.TemporaryDirectory() as tmp:
-                    with patch.dict(os.environ, case, clear=False):
                         with self.assertRaises(ValueError):
                             Settings.from_env(tmp)
 

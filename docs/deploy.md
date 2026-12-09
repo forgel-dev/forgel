@@ -265,9 +265,8 @@ and point the project at them, or wait for a dedicated services sandbox.
   command, its exit code and output and decides whether to retry, rework,
   raise a limit or stop. There is no fixed count of reworks or reviews; the
   controller decides each step from the evidence. An external arbiter
-  (`FORGEL_TASK_ARBITER`) resolves a repeated conflict.
-  `FORGEL_PLAN_ON_FAILURE=stop` stops the rest of its milestone instead.
-  `/task retry` releases the stopped tasks.
+  (`FORGEL_TASK_ARBITER`) resolves a repeated conflict. A stopped task never
+  blocks the rest of its milestone; `/task retry` requeues it.
 - The bot uses outbound long polling; no inbound port is needed. Restrict SSH
   and keep the host patched.
 - Budget enforcement is not implemented yet (M1). Use a scoped, prepaid model

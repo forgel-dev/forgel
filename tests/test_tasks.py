@@ -100,7 +100,7 @@ class TasksTest(unittest.TestCase):
         self.assertNotIn("depends_on", first)
         self.assertNotIn("depends_on", second)
 
-    def test_stopping_a_plan_blocks_it_and_retry_releases_it(
+    def test_a_retry_releases_a_legacy_blocked_task(
         self,
     ) -> None:
         first = tasks.create_task(
@@ -111,33 +111,25 @@ class TasksTest(unittest.TestCase):
             self.layout, "Second", ["A"], ["B"], repo_id="main",
             plan_id="p1", order=2,
         )
-        other = tasks.create_task(
-            self.layout, "Other", ["A"], ["B"], repo_id="main",
-            plan_id="p2", order=1,
-        )
         tasks.update_task(
             self.layout,
             first["id"],
             status="failed",
             result={"failure": {"kind": "qa", "message": "red"}},
         )
-        blocked = tasks.stop_plan(self.layout, first["id"])
-        self.assertEqual(
-            [item["id"] for item in blocked], [second["id"]]
+        tasks.update_task(
+            self.layout,
+            second["id"],
+            status="blocked",
+            result={"blocked_by": first["id"]},
         )
-        stored = tasks.get_task(self.layout, second["id"])
-        assert stored is not None
-        self.assertEqual(stored["status"], "blocked")
-        self.assertEqual(stored["result"]["blocked_by"], first["id"])
-        untouched = tasks.get_task(self.layout, other["id"])
-        assert untouched is not None
-        self.assertEqual(untouched["status"], "pending")
         retried = tasks.retry_task(self.layout, first["id"])
         self.assertEqual(retried["status"], "pending")
         self.assertEqual(retried["result"]["manual_retries"], 1)
         released = tasks.get_task(self.layout, second["id"])
         assert released is not None
         self.assertEqual(released["status"], "pending")
+        self.assertNotIn("blocked_by", released["result"])
 
     def test_retry_resumes_at_the_stage_that_stopped(self) -> None:
         qa_task = tasks.create_task(

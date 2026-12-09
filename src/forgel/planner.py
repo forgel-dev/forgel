@@ -1483,13 +1483,15 @@ def plan_project(
                 "; ".join(blockers) or "the plan needs a decision"
             )
         if blocked_reason:
+            # A note about the plan is not a hold on the task. Work is not
+            # parked behind an unresolved marker: the task runs and the
+            # controlling agent decides from the real attempt.
             task = tasks.update_task(
                 layout,
                 ids[index],
-                status="blocked",
                 result={
-                    "summary": "blocked: " + blocked_reason,
-                    "blocked_by": "decision",
+                    "summary": "plan note: " + blocked_reason,
+                    "plan_note": blocked_reason,
                 },
             )
         write_text(

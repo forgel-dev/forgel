@@ -88,13 +88,21 @@ shim and is not part of the public repository.
   path; commits it already made stay for the release audit.
 - **An unreleased release is always driven to completion (D-113).** While a
   release is not published it is never idle or terminal: a failed task is
-  taken again automatically once no pending, running, review, blocked or
-  paused task remains; accepted tasks wait for the release; an accepted task
-  held by escalated files gets its file decision first; a DSML, XML or
-  tool-markup model answer is asked again; a transport error is retried a few
-  times and only then reported as model unavailability. These are
-  architectural invariants; do not revert them to an early decision stop,
-  a controller backoff, or a terminal pre-release state.
+  taken again automatically once no pending, running or review task remains;
+  a paused or blocked task never holds that pickup; accepted tasks wait for
+  the release; a DSML, XML or tool-markup model answer is asked again; a
+  transport error is retried a few times and only then reported as model
+  unavailability. These are architectural invariants; do not revert them to
+  an early decision stop, a controller backoff, or a terminal pre-release
+  state.
+- **Escalated files are routed, never parked (D-114).** A file outside a
+  task's change set goes immediately to the task whose recorded change set
+  owns it; that task takes the file and resumes from implementation,
+  regardless of a pause, a block marker or another task's state. A file no
+  task owns gets its own task, specified from the uncommitted change. No
+  runtime marker, dependency edge or acceptance hold parks work between
+  tasks: every stop reaches the controlling agent, which decides from the
+  information it has.
 
 ## Prompt Rules (Non-Negotiable)
 

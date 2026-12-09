@@ -717,12 +717,11 @@ Every failure goes to the controlling agent: it sees the failing command, its
 exit code and its output, and decides whether to retry, send the work back
 with feedback, fix a broken check or limit, or stop and ask a human. There is
 no fixed count of reworks or reviews; the controller decides each step from
-the evidence. With
-`FORGEL_PLAN_ON_FAILURE=stop` the rest of its milestone stops too. When a review
-rejection repeats, an external arbiter decides whether the change or the
-acceptance criteria are wrong; `criteria` fails the task with a proposed
-revision. `forgel task retry` requeues a failed task and releases the tasks its
-milestone stopped; `forgel plan --status` shows the milestone state.
+the evidence. A stopped task never blocks the rest of its milestone. When a
+review rejection repeats, an external arbiter decides whether the change or
+the acceptance criteria are wrong; `criteria` fails the task with a proposed
+revision. `forgel task retry` requeues a failed task; `forgel plan --status`
+shows the milestone state.
 
 Tasks carry executable acceptance checks, run by QA and stored outside the
 agent's write scope. A criterion that cannot be automated is marked

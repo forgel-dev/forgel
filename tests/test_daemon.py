@@ -31,7 +31,7 @@ from forgel.daemon import (
 )
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger, new_project_id
-from forgel.model import ScriptedModelClient
+from forgel.model import ModelUnavailable, ScriptedModelClient
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
 from forgel.tasks import create_task, get_task
@@ -453,7 +453,7 @@ class DaemonTest(unittest.TestCase):
                 stored["result"]["feedback"], ["Add the test"]
             )
 
-    def test_the_controller_stops_when_no_answer_can_be_obtained(
+    def test_a_model_that_never_answers_is_unavailable(
         self,
     ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -462,27 +462,24 @@ class DaemonTest(unittest.TestCase):
             )
             client = ScriptedModelClient([])
 
-            handle_failure(
-                settings,
-                ledger,
-                project,
-                layout,
-                task["id"],
-                client,
-                lambda _m: None,
-            )
+            # A model that never answers is unavailable, not a decision
+            # outcome: the daemon stops with that reason instead of asking
+            # the same decision again.
+            with self.assertRaises(ModelUnavailable):
+                handle_failure(
+                    settings,
+                    ledger,
+                    project,
+                    layout,
+                    task["id"],
+                    client,
+                    lambda _m: None,
+                )
 
             stored = get_task(layout, task["id"])
             assert stored is not None
             self.assertEqual(stored["status"], "failed")
-            self.assertIn(
-                "no answer could be obtained", stored["result"]["summary"]
-            )
-            self.assertIn(
-                "no answer could be obtained",
-                stored["result"]["failure"]["message"],
-            )
-            self.assertEqual(len(client.requests), 1)
+            self.assertEqual(len(client.requests), 3)
 
     def test_the_controller_stops_when_the_answer_is_unreadable(
         self,

@@ -85,9 +85,6 @@ class Settings:
     free_text_spec: bool = False
     task_accept: str = "auto"  # auto | human
     retry_backoff: tuple[int, ...] = (1, 5, 15, 30, 60)
-    # "stop" halts the rest of the milestone on a failure; other values let
-    # the remaining tasks run in plan order.
-    plan_on_failure: str = "continue"
 
     @classmethod
     def from_env(cls, home: str | Path | None = None) -> Settings:
@@ -199,16 +196,6 @@ class Settings:
             backoff.append(int(part))
         if not backoff:
             raise ValueError("FORGEL_TASK_RETRY_BACKOFF must not be empty")
-        plan_on_failure = (
-            os.environ.get("FORGEL_PLAN_ON_FAILURE", "continue")
-            .strip()
-            .lower()
-            or "continue"
-        )
-        if plan_on_failure not in {"stop", "continue"}:
-            raise ValueError(
-                "FORGEL_PLAN_ON_FAILURE must be one of: stop, continue"
-            )
         return cls(
             home=home_path.expanduser().resolve(),
             registry_path=registry_path.expanduser().resolve(),
@@ -250,7 +237,6 @@ class Settings:
             free_text_spec=_env_bool("FORGEL_FREE_TEXT_SPEC", True),
             task_accept=task_accept,
             retry_backoff=tuple(backoff),
-            plan_on_failure=plan_on_failure,
         )
 
     @property
