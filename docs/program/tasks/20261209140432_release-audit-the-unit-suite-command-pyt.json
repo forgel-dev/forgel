@@ -101,7 +101,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -113,6 +113,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-09T14:51:35+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-09T14:51:35+00:00"
     }
   ],
@@ -701,7 +705,92 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261209140432_release-audit-the-unit-suite-command-pyt.md"
+    "report": "docs/program/agent/20261209140432_release-audit-the-unit-suite-command-pyt.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261209140432_release-audit-the-unit-suite-command-pyt.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_install tests.test_free_text_spec",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_install tests.test_free_text_spec",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change reworks the installer's reachability check so the judging session is the kind of session the user's terminal actually starts (shell chosen from SHELL, then the invoking process tree, then the account login shell), and the start-up file is chosen together with that session kind. The installer now records the start-up file it wrote inside the block it adds, the probe reports that marker back, and the check fails with 'cannot tell' evidence when the session never read the block, so no verdict is produced by a session that ignores the installation. Reachable installs still pass and report the installed version on stdout (helper output is captured, not emitted), and unreachable installs fail, report no version, and name the setting changed, the block added and what the new session resolved. The real-terminal client verification files are untouched, and the QA gate plus the task test command pass with no test removals. The visible test changes align the isolation helper and the free-text spec import with the suite being green; nothing weakened is observable and no unrelated files are committed.",
+      "requirements": [
+        {
+          "requirement": "When a check judges whether a freshly installed command can be reached by its name from a newly started terminal session, the session it uses starts the way the user's own new session starts and reads the same start-up settings such a session reads (AC-1).",
+          "verdict": "pass",
+          "note": "session_shell/session_layout pick shell, session kind and start-up file together; the session is started with the matching -i/-l flags and the profile that the kind reads."
+        },
+        {
+          "requirement": "A session that does not read the start-up settings the installation wrote never decides a reachability verdict, for or against an installation (AC-2).",
+          "verdict": "pass",
+          "note": "The block writes forgel_installer_startup=<profile>; the probe reports it and session() fails with a 'cannot judge ... resolves nothing' message when it is missing, so no false pass or false fail is produced."
+        },
+        {
+          "requirement": "When the installation makes the installed command reachable by its name in a newly started session, the check passes and the installed version is reported (AC-3).",
+          "verdict": "pass",
+          "note": "The reachable path is unchanged; the descriptor is captured into a variable so only the version line reaches stdout."
+        },
+        {
+          "requirement": "When the installation leaves the installed command unreachable by its name in a newly started session, the installation ends unsuccessfully, reports no version, and names the start-up setting it changed, the block it added there and what the new session resolved (AC-4).",
+          "verdict": "pass",
+          "note": "session_context embeds the exact block and the start-up file path, and the failure message includes what the session resolved; rollback then exit 1 leaves no version reported."
+        },
+        {
+          "requirement": "The project's own automated checks complete with no failures and no errors (AC-5).",
+          "verdict": "pass",
+          "note": "The environment gate and the task test command both pass."
+        },
+        {
+          "requirement": "No check that existed before this change is removed, skipped, weakened or made unconditional (AC-6).",
+          "verdict": "pass",
+          "note": "No test removals were detected; the test changes adapt the private session helper to the new probe and keep the assertions."
+        },
+        {
+          "requirement": "The real-terminal verification of the installed client keeps covering every behaviour it covers today, with none removed, weakened or replaced by a stand-in session (AC-7).",
+          "verdict": "pass",
+          "note": "No real-terminal client verification file or its named-behaviour declarations are touched by the attributed change."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261209140432_release-audit-the-unit-suite-command-pyt.review.md"
+    },
+    "prerelease": {
+      "version": "0.5.0-alpha.10",
+      "tag": "v0.5.0-alpha.10",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.5.0-alpha.10"
+      },
+      "status": "pushed"
+    }
   },
   "request": ""
 }
