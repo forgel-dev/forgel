@@ -70,7 +70,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_project_resolution"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
@@ -81,7 +86,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -90,11 +95,302 @@
     {
       "status": "running",
       "at": "2026-12-09T16:10:50+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-09T16:43:57+00:00"
     }
   ],
   "created_at": "2026-12-09T16:10:49+00:00",
   "started_at": "2026-12-09T16:10:50+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-09T16:43:57+00:00",
+  "result": {
+    "summary": "Implemented the engine side of inheriting the project the engine is working on when a session starts outside every attached repository, and extended the real-terminal verification to prove it deliberately.\n\nWhat changed:\n- The engine's active-project answer now treats a release the release train is advancing, preparing for publication or finalizing as work in progress. Previously `forgel active` reported no project while a release was running and no task was in flight, so a client started in a folder belonging to no project had nothing to inherit and showed no active project. Tasks running or under review still win first; terminal, planned and blocked releases are not reported as active. This does not change which project the daemon advances.\n- The real-terminal gate now establishes the inherited-project situation on purpose: every fixture task is parked and the selected project's release is recorded as in progress, then the installed client is started in a folder belonging to no project. The run checks that the engine names that project, that the terminal shows it as active, and that the origin is stated as inherited from the engine. The no-project step now also parks unfinished releases and checks that the engine itself names no project before judging the screen.\n- Updated the command contract, changelog and e2e documentation to describe release work as part of the engine's active work and the release-only setup of the inherited-project step.\n\nVerification:\n- Unit tests: `python3 -m unittest tests.test_project_resolution` (23 tests) pass, including running/ready/finalizing releases naming their project, release work taking precedence over another project's queued work, and planned/blocked/published releases not being active.\n- Real terminal: the full declared client-terminal run passed green in a real X display with xterm, covering startup identity, screen regions, work state and movement, folder-derived and engine-inherited projects, no project, live progress, long wrapped lines, typing, commands, answers, details, markup, selection/copy, diffs, multi-line editing, scrolling, idle, resize, interrupt and continuing. The `engine_project` scenario also passed when run on its own.\n- No tests were removed or weakened.\n\nAssumptions:\n- \"The project the engine is currently working on\" includes a release it is advancing, preparing for publication or finalizing; this changes only what the engine reports as active work, not the project the daemon advances.\n- The real-terminal verification creates the inherited situation with a running release and every task parked, so it does not depend on leftover task state.\n- The client's on-screen origin labels are delivered by the sibling client repository; this task supplies the engine side and the real-terminal proof.",
+    "files_changed": [
+      "CHANGELOG.md",
+      "src/forgel/project_resolution.py",
+      "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/test_project_resolution.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "find",
+          "src",
+          "-maxdepth",
+          "2",
+          "-type",
+          "d"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "tests",
+          "-maxdepth",
+          "2",
+          "-type",
+          "d"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "src/forgel/project_resolution.py",
+          "src/forgel/session_context.py",
+          "src/forgel/client.py",
+          "src/forgel/client_cli.py",
+          "src/forgel/chat.py",
+          "src/forgel/projects.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          ".."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/agent/20261209161049_release-audit-starting-the-client-in-a-f.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent/20261207111152_report-the-active-project-and-the-projec*"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "tests/scenarios"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          ".",
+          "-maxdepth",
+          "3",
+          "-name",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "Xvfb"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "xterm"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "docker"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=engine_project,no_project",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/commands.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "D-03",
+          "docs/program/decisions.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project_resolution",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=folder_project,engine_project,no_project",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project_resolution",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_work_state",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_identity",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=engine_project",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project_resolution"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project_resolution"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project_resolution"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpe4elj72e/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpe4elj72e/no-such-folder'\n.......error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpmzx4xm3f/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpmzx4xm3f/private'\n.............\n----------------------------------------------------------------------\nRan 23 tests in 0.602s\n\nOK\n",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 75,
+      "estimated_input_tokens": 9078759,
+      "provider_input_tokens": 10929974,
+      "provider_output_tokens": 48956,
+      "cache_hit_tokens": 10764544,
+      "cache_miss_tokens": 165430,
+      "estimated_tokens": 167924,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "5c2dd926bebf596458589cde6f5f3a3cc5f871da",
+      "head": "4607bbca3b8f83d72ab083c822584e9ff5afe09d",
+      "commit": "4607bbca3b8f83d72ab083c822584e9ff5afe09d",
+      "commits": [
+        "4607bbca3b8f83d72ab083c822584e9ff5afe09d"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261209161049_release-audit-starting-the-client-in-a-f.md"
+  },
   "request": ""
 }
