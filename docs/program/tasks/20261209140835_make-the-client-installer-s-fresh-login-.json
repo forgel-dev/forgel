@@ -86,7 +86,12 @@
     "The installer keeps working against a local copy of the client release without network access, as it does today."
   ],
   "repo_id": "code",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_install_fresh_shell_answer"
+  ],
   "assumptions": [
     "The fresh login shell is the newly started login shell the installer already uses to confirm that the installed client is reachable from a new terminal; the task changes how that shell's answer is awaited and reported, not what is installed.",
     "The installation location, the configuration change that makes the client reachable from a new terminal, and the acquisition of the client release remain as they are; only the verification and its reporting change.",
@@ -111,15 +116,147 @@
     "files": [],
     "diff": ""
   },
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-09T14:08:35+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-09T14:54:51+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-09T15:03:00+00:00"
     }
   ],
   "created_at": "2026-12-09T14:08:35+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-09T14:54:51+00:00",
+  "finished_at": "2026-12-09T15:03:00+00:00",
+  "result": {
+    "summary": "Made the client installer's fresh-login-shell verification report the answer of the shell it started, bounded, and proved it with a real slow-answering and a never-answering login shell.\n\nWhat the installer now does (install.sh):\n- Reaching the verification's upper bound is reported as a shell that did not answer (\"the fresh login shell did not answer; the check was stopped after Ns and a stopped check is a failure\"), never as a pass and never as silence.\n- A shell that ends inside the bound with its own nonzero outcome is still reported as \"the fresh login shell exited with status N\", which can no longer be confused with the bound being reached.\n- The failure report is complete for the owner: the configuration change it made, the login shell, the profile file, where the client was placed and the launcher, the exact block written, what the fresh login shell resolved (the location, or a plain statement that it found nothing), the PATH that shell saw and a concrete next step.\n- Every run states what the fresh session resolved on both paths: the passing path already reported the resolved location; the failing path now states either the resolved location or that nothing was found.\n- A run reports success only after the check passed: \"Forgel Code is installed.\" is printed at the end of the client stage and no failing run can reach it. The placement lines were reworded neutrally (\"Client files placed in ...\", \"Launcher placed at ...\") so no run states a successful installation before the check.\n- The waiting behaviour and the timed, watchdog-bounded check already present in the installer were kept unchanged, together with placement, the single PATH block and repeat-run idempotence; the header and README now describe the behaviour (no bounds or timings).\n\nChecks added (tests/test_install_fresh_shell_answer.py, real install.sh runs with real shell processes): a shell answering only after four seconds passes on its own answer with no timeout message and states success; a shell ending inside the bound with its own status 3 fails reporting \"exited with status 3\" and not a timeout; a shell that never answers ends at the bound with a failure saying it did not answer, leaves no process and no private directory; a shell resolving another location and a shell exiting cleanly without a resolution both fail; a failing report names the change, the placement and the next step. To prove these checks bite, the verdict condition was temporarily mutated to accept a non-answering shell and to ignore the location the shell named: three of the new checks failed, and the original condition was restored (the file was verified back to its pre-mutation digest).\n\nVerification run: the new module passes (6 tests), and the existing installer modules tests.test_install, tests.test_install_timeout_verdict and tests.test_check_cleanup pass unchanged (62 tests).",
+    "files_changed": [
+      "CHANGELOG.md",
+      "README.md",
+      "install.sh",
+      "tests/test_install_fresh_shell_answer.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_fresh_shell_answer",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_fresh_shell_answer.FreshShellAnswerTest.test_a_shell_that_never_answers_fails_at_the_bound",
+          "tests.test_install_fresh_shell_answer.FreshShellAnswerTest.test_an_answer_naming_another_location_is_a_failure",
+          "tests.test_install_fresh_shell_answer.FreshShellAnswerTest.test_a_clean_exit_without_a_resolution_is_not_a_pass"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install",
+          "tests.test_install_timeout_verdict",
+          "tests.test_check_cleanup"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-m",
+          "40",
+          "^### \\|^## ",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_fresh_shell_answer",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_fresh_shell_answer"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_fresh_shell_answer"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "......\n----------------------------------------------------------------------\nRan 6 tests in 21.018s\n\nOK\n",
+    "assumptions": [
+      "The fresh login shell is the newly started login shell the installer already uses to confirm that the installed client is reachable from a new terminal; the task changes how that shell's answer is awaited and reported, not what is installed.",
+      "The installation location, the configuration change that makes the client reachable from a new terminal, and the acquisition of the client release remain as they are; only the verification and its reporting change.",
+      "The upper bound is generous enough that a shell answering after several seconds still yields a verdict from its own answer; the concrete value is an implementation decision and is not stated in documentation.",
+      "A slow-answering and a never-answering shell are produced within the repository's own checks by making a real login shell delay or stay silent, so the checks exercise a real process and not a stand-in for the verification.",
+      "Where the rules of the verdict appear to conflict, the shell's own answer wins: only an explicit report from the shell decides, and the bound can only ever produce a failure.",
+      "The installer's human-readable messages are judged by reading them; their correctness is not established by an automated check.",
+      "The interactive terminal client surface is untouched by this task, so the work is proven by the repository's own checks.",
+      "The installer already waited for the login shell it started and bounded that wait with its watchdog and its own measured time (work carried over from the superseded task); this attempt kept that behaviour and added the reporting of the bound, the resolved location, the next step, the success statement and the checks that prove the waiting with a real slow shell.",
+      "The success statement is emitted at the end of the client stage, so a passing verification always reports success even if a later engine step fails, and a failing verification never reaches it.",
+      "The pre-verification placement lines were reworded to 'Client files placed in ...' and 'Launcher placed at ...' so that no run states a successful installation before the check; the failure report still names the placement. No existing check asserted the old wording.",
+      "The short bound used by the never-answering scenario is a test-only configuration of the existing documented variable; the product default was left as it was.",
+      "A login shell that resolves the launcher but exits nonzero still fails: the check requires both the shell's own success and its reported location, which is the behaviour the existing checks already asserted."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 46,
+      "estimated_input_tokens": 3207284,
+      "provider_input_tokens": 4312897,
+      "provider_output_tokens": 41439,
+      "cache_hit_tokens": 4230656,
+      "cache_miss_tokens": 82241,
+      "estimated_tokens": 86987,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "8d4b7284dce4736f28d6c0dff550034b27a6a1c6",
+      "head": "bcfdc5e8cc8ae7068a9fed925b98af1ab7089fdf",
+      "commit": "bcfdc5e8cc8ae7068a9fed925b98af1ab7089fdf",
+      "commits": [
+        "bcfdc5e8cc8ae7068a9fed925b98af1ab7089fdf"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261209140835_make-the-client-installer-s-fresh-login-.md"
+  }
 }
