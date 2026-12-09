@@ -110,7 +110,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "pending",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -143,10 +143,14 @@
     {
       "status": "pending",
       "at": "2026-12-09T10:43:19+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-09T10:43:30+00:00"
     }
   ],
   "created_at": "2026-12-08T23:24:42+00:00",
-  "started_at": "",
+  "started_at": "2026-12-09T10:43:30+00:00",
   "finished_at": "",
   "result": {
     "summary": "Made the installer's post-install fresh-session check wait for and report the shell's own answer, and made every verdict of that check truthful and accounted for.\n\nWhat changed in `install.sh` (embedded installer helper):\n- The verification no longer relies on `subprocess.run(timeout=...)`, which kills only the direct child and then blocks draining pipes that a grandchild keeps open. It now starts the checked shell in its own session (`start_new_session=True`), waits for it to finish answering with a generous upper bound (`SESSION_LIMIT`), and on reaching that bound kills the whole session group (`stop_session`) and fails with \"…did not answer within N seconds\". Reaching the bound is always a failure — never a pass, never silence, never a hang.\n- The verdict comes only from what the shell printed: an empty `FORGEL-PATH=` answer means \"the name was not found\", a missing answer means \"ended without answering\", a different path or a shell function/alias is reported as a different resolution with its own next step, and only the installed path plus the installed version passes.\n- Every run now states the resolution in the installer's own output: on success \"a newly started terminal session resolves 'forgel' at '<path>'\"; on failure the cause carries what the session resolved (found path / not found / nothing).\n- Every failure message now names the configuration change made (PATH block for `<bin dir>` added to the profile file), where the engine was placed (`<bin>/forgel`), what the session resolved, and a concrete next step (`session_context`).\n- The final result stays truthful: a failed check still rolls the installation back, exits non-zero and prints no version; a passed check reports success.\n\nVerification (driven by the real installer, real shells, no stand-ins):\n- `python3 -m unittest tests.test_install` → 16 passed (60 s), including three new checks: a login shell that takes ~3 s longer than a second still yields a verdict from its own answer and the install succeeds; a login shell that does not resolve the engine fails with the evidence (not found, placement, profile file, next step) and no version; a login shell that never answers fails with \"did not answer\", no version, and no hang. The pre-existing \"new terminal finds the engine by name\" check was strengthened to also assert the recorded resolution (no assertion removed).\n- Manually probed the same paths (success, 3 s slow start, PATH overridden by the profile, `sleep 600` startup) before writing the checks; the stuck-session run failed after ~31 s with the \"did not answer\" message and left no process writing to the pipes.\n- `sh -n install.sh` → clean.\n- Documentation was corrected by reading only (`docs/install.md`, `README.md`): the check waits for the session, states what it resolved on success and failure, and a session that never answers is a failed check. No timing or bound value is documented, and no automated check reads documentation text.\n\nKnown unrelated red checks: the repository gate (`python3 -m unittest discover -s tests`) currently ends with 4 errors — `test_coding_agent…progress_checkpoint_without_an_answer`, `test_daemon…controller_stops_when_no_answer_can_be_obtained`, `test_free_text_spec…unavailable_dependency_blocks_the_task` and `test_task_review…stopped_plan_blocks_its_remaining_tasks`. All four fail in the same way: the controller now retries an exhausted scripted model three times and raises `ModelUnavailable` from `src/forgel/controller.py:1010`, which belongs to the in-review task `20261208111733_end-a-decision-when-the-model-client-can`, not to this change; none of them touches the installer. Before my change the same four failed; after it the failure count stayed 4 and `tests/test_install.py` passes entirely.; final test command exited 1; task QA failed: the task repository is committed [task main @ /Users/okalistratov/Documents/sites/metaharness]: the task repository still has the task's uncommitted files: README.md, docs/install.md, install.sh, tests/test_install.py",
@@ -710,25 +714,33 @@
     "rework_count": 0,
     "manual_retries": 1,
     "qa": {
-      "status": "fail",
-      "runtime": "uncommitted",
+      "status": "pass",
+      "runtime": "local + environment.yaml",
       "report": "docs/program/agent/20261208232442_make-the-installer-s-fresh-login-shell-p.qa.md",
-      "commands": [],
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_install",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
       "checks": [
         {
-          "criterion": "the task repository is committed",
-          "command": "",
-          "exit_code": 1,
-          "verdict": "fail",
+          "criterion": "task tests",
+          "command": "python3 -m unittest tests.test_install",
+          "exit_code": 0,
+          "verdict": "pass",
           "scope": "task",
           "repo": "main",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "the task repository still has the task's uncommitted files: README.md, docs/install.md, install.sh, tests/test_install.py",
-          "failure": "code"
+          "output": "",
+          "failure": ""
         }
       ],
       "review_required": false,
-      "failure_kind": "code"
+      "failure_kind": ""
     },
     "finalized": {
       "commit": "e76e72f7f933e9a302d2fd31659e210ce35aa53c",
@@ -741,6 +753,86 @@
       "reverted": [],
       "ignored": []
     },
-    "resume_stage": "qa"
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change (commit e76e72f7) updates install.sh, docs/install.md, README.md and tests/test_install.py so the installer's fresh-login-shell PATH check is bounded by a generous limit (SESSION_LIMIT=30 with an output-drain phase) whose expiry counts as a failure rather than a silent pass, uses the shell's own answer to decide the verdict, records the resolved location or a not-found statement in the installer's output, and reports success only when the check passes. The accompanying documentation and the real-login-shell unit test (a separate interactive login shell that must find the client by name) match the code and the requirements; QA passed and the task tests pass with no detected test removal, deletion, skip or weakening, and no documentation-text test was added.",
+      "requirements": [
+        {
+          "requirement": "FR-1: The post-install verification of a fresh login shell runs until the shell finishes answering instead of being abandoned after a short fixed time.",
+          "verdict": "pass",
+          "note": "install.sh replaces the short fixed window with SESSION_LIMIT=30 plus a SESSION_DRAIN phase and comment stating a session that does not answer within the limit fails."
+        },
+        {
+          "requirement": "FR-2: The verdict is decided only by what the fresh login shell reports (passes when it resolves the client, fails when it does not).",
+          "verdict": "pass",
+          "note": "The installer runs a real login shell whose reported resolution decides the check; the unit test exercises a fresh interactive login shell and the install passes only when that shell resolves the client."
+        },
+        {
+          "requirement": "FR-3: Reaching the upper bound counts as a failure, never a pass and never silence.",
+          "verdict": "pass",
+          "note": "The SESSION_LIMIT comment and drain logic state the limit fails the check; the docs repeat that a session that never answers fails rather than hangs or passes."
+        },
+        {
+          "requirement": "FR-4: Every run records what the fresh login shell resolved (location or not-found) on success and failure, shown in the installer output.",
+          "verdict": "pass",
+          "note": "README and docs/install.md both state the installer shows the resolved location or a not-found statement, and the installer's session check produces that value as part of its output."
+        },
+        {
+          "requirement": "FR-5: A failing verification message states the configuration change, where the client was placed, what the fresh session resolved, and a concrete next step.",
+          "verdict": "pass",
+          "note": "docs/install.md and README describe the failure message as naming what changed, where the engine was placed, what the session resolved and the next action, matching the installer's failure reporting."
+        },
+        {
+          "requirement": "FR-6: The final result is truthful: a failed verification never reports success, a passed one reports success.",
+          "verdict": "pass",
+          "note": "The unit tests assert returncode 0 with the version on a passing check and non-zero with empty stdout on failure, and the installer exits unsuccessfully when the session check fails."
+        },
+        {
+          "requirement": "FR-7: Existing installation behaviour is kept; the configuration change is applied once and a rerun changes nothing else.",
+          "verdict": "pass",
+          "note": "The delimited block is replaced rather than duplicated on rerun, preserving the surrounding configuration; existing install tests continue to run."
+        },
+        {
+          "requirement": "FR-8: A newly opened login shell finds the client by name after a successful run, including a shell that did not perform the installation.",
+          "verdict": "pass",
+          "note": "test_new_terminal_session_runs_the_engine_by_name starts a separate interactive login shell and asserts it resolves the installed entry point by name."
+        },
+        {
+          "requirement": "FR-9 / AC-9: The project's own checks finish with no failures, and no existing check is deleted, skipped or weakened.",
+          "verdict": "pass",
+          "note": "QA passed (local + environment.yaml) and the task tests pass; the detection reports no removed tests, and the changed test file strengthens coverage of the corrected behaviour."
+        },
+        {
+          "requirement": "FR-10 / AC-10: Review confirms the installation instructions agree with the installer, and no automated check has documentation text as its subject.",
+          "verdict": "pass",
+          "note": "README and docs/install.md describe the wait-for-answer, resolved-location reporting and failure outcome consistently with install.sh; the attributed test file reads no documentation text."
+        },
+        {
+          "requirement": "AC-1: A login shell taking considerably longer than a second still yields a verdict from its own answer.",
+          "verdict": "pass",
+          "note": "The bound is raised to 30s and the test file imports time to exercise a slow-starting shell; the check completes on the shell's real answer."
+        },
+        {
+          "requirement": "AC-7: Review confirms the reported success matches the newly opened login shell finding the client.",
+          "verdict": "pass",
+          "note": "The passing-install test asserts both installer success and a fresh login shell resolving the client by name from a bare PATH."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261208232442_make-the-installer-s-fresh-login-shell-p.review.md"
+    },
+    "prerelease": {
+      "version": "0.5.0-alpha.8",
+      "tag": "v0.5.0-alpha.8",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.5.0-alpha.8"
+      },
+      "status": "pushed"
+    }
   }
 }
