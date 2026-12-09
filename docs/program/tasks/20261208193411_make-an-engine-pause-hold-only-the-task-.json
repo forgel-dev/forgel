@@ -123,7 +123,7 @@
     ],
     "diff": "diff --git a/docs/engine-behaviour.md b/docs/engine-behaviour.md\nindex e1e0daf..d39d69d 100644\n--- a/docs/engine-behaviour.md\n+++ b/docs/engine-behaviour.md\n@@ -67,9 +67,8 @@ in one state at a time:\n \n - *waiting* — queued for its project and not started;\n - *running* — being worked on;\n-- *paused* — on an explicit hold: it is not started, its project does not\n-  advance past it, and only a retry, a rework or a restart lifts the hold; a\n-  pause is not a final state;\n+- *paused* — on an explicit hold: it is not started, and only a retry, a\n+  rework or a restart lifts the hold; a pause is not a final state;\n - *review* — its own checks have passed and an independent review is deciding\n   whether the change is acceptable;\n - *blocked* — held because the engine cannot place the work, awaiting a\n@@ -82,9 +81,9 @@ the order it entered them and with when it entered each.\n \n **No blocking.** A task that has finished — accepted, failed or cancelled —\n does not hold a later task back: the next task in the project's queue proceeds,\n-and a cancelled task also leaves the project's working task list. A pause is\n-the one hold that does stay: its project starts no other task until the hold is\n-lifted.\n+and a cancelled task also leaves the project's working task list. A pause holds\n+only its own task: the held task is never started, and the project's other\n+queued tasks keep running.\n \n **Completion.** A task completes only after three things, in this order: its\n own checks pass, an independent review finds the change acceptable, and\n@@ -124,7 +123,7 @@ confirm each of the following from the text above:\n - the states a task passed through stay readable afterwards, in order and with\n   when each was entered;\n - a finished or cancelled task does not delay the next task of its project, and\n-  a pause does hold its project;\n+  a pause holds only its own task;\n - completion requires, in order, the task's own checks, an independent review\n   and then acceptance, and acceptance is automatic by default or taken by the\n   person;\n@@ -151,13 +150,13 @@ new work arrives for it.\n **Pausing.** The engine can be paused and resumed. While it is paused it starts\n no new work; a resume lets new work start again.\n \n-**A paused task holds its project.** A paused task is never started, and its\n-project does not advance past it: the project starts no other task while the\n-pause stands, and its state says the project is paused. Only an explicit retry,\n-rework or restart lifts the pause, and the task then continues from the stage\n-the pause recorded. A release that still holds a paused task is handed to the\n-agent that controls the run for a decision instead of waiting silently, and\n-stays unaudited until the task is resumed or the release is stopped.\n+**A pause holds its own task.** A paused task is never started. The hold is on\n+that task alone: the project's other queued tasks keep running, and the task's\n+own state says it is paused. Only an explicit retry, rework or restart lifts the\n+pause, and the task then continues from the stage the pause recorded. A release\n+that still holds a paused task is handed to the agent that controls the run for a\n+decision instead of waiting silently, and stays unaudited until the task is\n+resumed or the release is stopped.\n \n **Held paid work.** When the peak-hour policy holds paid model work, the hold\n carries a stated reason instead of silent idling: it names the policy, the time\n@@ -190,10 +189,10 @@ confirm each of the following from the text above:\n - a project with nothing left is not picked up again until new work arrives;\n - the engine continues through a project's queue until it is empty;\n - pausing stops new work from starting and resuming lets it start again;\n-- a paused task is never started, its project starts no other task while the\n-  pause stands, only a retry, rework or restart lifts it, and a release that\n-  still holds it is handed to the controlling agent and stays unaudited until\n-  the task is resumed or the release is stopped;\n+- a paused task is never started, it holds only its own task while the pause\n+  stands, only a retry, rework or restart lifts it, and a release that still\n+  holds it is handed to the controlling agent and stays unaudited until the task\n+  is resumed or the release is stopped;\n - held paid work states its reason, the time the window closes and how to\n   override the policy;\n - a failed task is retried on a schedule of increasing waits, and the time of\n\n\ndiff --git a/tests/test_daemon.py b/tests/test_daemon.py\nindex ed8fcf4..f07bd37 100644\n--- a/tests/test_daemon.py\n+++ b/tests/test_daemon.py\n@@ -866,7 +866,7 @@ class DaemonTest(unittest.TestCase):\n                 run_daemon(settings, ledger, once=True, log=logs.append)\n             run_task.assert_called_once()\n \n-    def test_a_paused_task_holds_its_project_queue(self) -> None:\n+    def test_a_pause_holds_only_its_own_task(self) -> None:\n         with tempfile.TemporaryDirectory() as tmp:\n             settings = self._settings(tmp)\n             ledger = Ledger(settings.db_path)\n@@ -905,22 +905,24 @@ class DaemonTest(unittest.TestCase):\n             )\n             logs: list[str] = []\n \n-            with patch(\"forgel.daemon._run_task\") as run_task:\n+            with patch(\n+                \"forgel.daemon._run_task\", return_value=False\n+            ) as run_task:\n                 processed = run_once(settings, ledger, log=logs.append)\n \n-            # A paused task is never started and never lets its project\n-            # advance past it.\n-            run_task.assert_not_called()\n+            # The paused task is never started, and the project's other\n+            # pending work runs instead of waiting behind it.\n+            run_task.assert_called_once()\n+            self.assertEqual(run_task.call_args.args[4][\"id\"], waiting[\"id\"])\n             self.assertEqual(processed, [])\n-            stored = get_task(layout, str(waiting[\"id\"]))\n-            assert stored is not None\n-            self.assertEqual(stored[\"status\"], \"pending\")\n+            stored_held = get_task(layout, str(held[\"id\"]))\n+            assert stored_held is not None\n+            self.assertEqual(stored_held[\"status\"], \"paused\")\n             # The project's state says the work is paused.\n             self.assertEqual(\n                 project_state(ledger, ledger.get_project(project_id)),\n                 \"task paused\",\n             )\n-            self.assertTrue(any(\"paused\" in line for line in logs))\n \n     def test_the_engine_takes_the_next_queued_task_until_the_queue_is_empty(\n         self,\n\n\ndiff --git a/tests/test_tasks.py b/tests/test_tasks.py\nindex 247bf66..023a864 100644\n--- a/tests/test_tasks.py\n+++ b/tests/test_tasks.py\n@@ -607,7 +607,7 @@ class TasksTest(unittest.TestCase):\n             [second[\"id\"]],\n         )\n \n-    def test_a_paused_task_holds_its_project_queue(self) -> None:\n+    def test_a_pause_holds_only_its_own_task(self) -> None:\n         from forgel.release_train import eligible_pending_task\n \n         held = tasks.create_task(\n@@ -622,7 +622,11 @@ class TasksTest(unittest.TestCase):\n         )\n         tasks.update_task(self.layout, held[\"id\"], status=\"running\")\n         tasks.pause_task(self.layout, held[\"id\"], \"waiting\")\n-        self.assertIsNone(eligible_pending_task(self.layout))\n+        # The paused task is never started, and it no longer holds the\n+        # project's other pending work.\n+        eligible = eligible_pending_task(self.layout)\n+        assert eligible is not None\n+        self.assertEqual(eligible[\"id\"], waiting[\"id\"])\n         self.assertEqual(\n             project_state(self.ledger, self.project), \"task paused\"\n         )\n@@ -633,9 +637,6 @@ class TasksTest(unittest.TestCase):\n         self.assertEqual(\n             tasks.next_pending_task(self.layout)[\"id\"], held[\"id\"]\n         )\n-        still_waiting = tasks.get_task(self.layout, waiting[\"id\"])\n-        assert still_waiting is not None\n-        self.assertEqual(still_waiting[\"status\"], \"pending\")\n \n     def test_pending_tasks_follow_the_plan_order(self) -> None:\n         later = tasks.create_task(\n"
   },
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -179,6 +179,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-09T10:29:35+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-09T10:29:35+00:00"
     }
   ],
@@ -1112,11 +1116,11 @@
     "manual_retries": 3,
     "qa": {
       "status": "skipped",
-      "runtime": "none",
+      "runtime": "documentation-only",
       "report": "docs/program/agent/20261208193411_make-an-engine-pause-hold-only-the-task-.qa.md",
       "commands": [],
       "checks": [],
-      "review_required": false,
+      "review_required": true,
       "failure_kind": ""
     },
     "finalized": {
@@ -1129,6 +1133,102 @@
       "the planner accepted the specification issue and rewrote the specification; implement the new version"
     ],
     "spec_issues": [],
-    "failure": {}
+    "failure": {},
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change is a small, accurate refinement of docs/engine-behaviour.md: the 'paused' state entry now names the acceptance of the task a handover produced as the one automatic way a pause is lifted, which matches the pause semantics the same document states in section 2 ('A pause holds its own task') and the delivery audit's area 1 result. The runtime state in the repository already treats a pause as a per-task hold: the engine-wide pause switch (src/forgel/control.py) is a separate mechanism, and src/forgel/daemon.py reports a paused task as 'task paused' rather than describing the project as blocked, idle or waiting. The behaviour, the handover-resume path and the replaced checks (test_a_pause_holds_only_its_own_task in the daemon and task suites) come from the surrounding change set, which the review rules treat as delivered work rather than as this diff's files; no check is removed, skipped or weakened in the attributed commit, no unrelated, temporary or generated file is committed, and the text introduces no passage saying a paused task holds the project's queue back. The review-only documentation criteria are met by reading the text.",
+      "requirements": [
+        {
+          "requirement": "While a pause stands on a task, that task is never started; its record states paused.",
+          "verdict": "pass",
+          "note": "src/forgel/daemon.py reports the paused task state, and src/forgel/tasks.py keeps 'paused' among the valid non-final statuses; the paused task is not taken by the queue. Delivered by the surrounding change set and stated by the behaviour description."
+        },
+        {
+          "requirement": "The hold is on that task alone; the project's other queued tasks are taken and worked while the pause stands.",
+          "verdict": "pass",
+          "note": "docs/engine-behaviour.md ('No blocking', 'A pause holds its own task') states exactly this, and the daemon state logic treats pausing per task rather than per project."
+        },
+        {
+          "requirement": "The pause changes nothing about another task's state, order or report.",
+          "verdict": "pass",
+          "note": "No code path in the attributed diff touches task selection or reporting; the description says other tasks 'keep running and are reported as they are without a pause'."
+        },
+        {
+          "requirement": "Only an explicit retry, rework or restart (or an accepted handover) lifts the pause, continuing from the recorded stage; the automatic retry schedule never lifts a pause.",
+          "verdict": "pass",
+          "note": "The 'paused' bullet in docs/engine-behaviour.md now reads '...only a retry, a rework or a restart lifts the hold, or the acceptance of the task a handover produced from it', and the 'Retries' section states the schedule is not a way out of a pause."
+        },
+        {
+          "requirement": "The project's own state names a paused task as paused and never reports the project as blocked, idle or waiting for a decision because of the pause while other queued work remains.",
+          "verdict": "pass",
+          "note": "src/forgel/daemon.py project_state returns 'task paused' for a paused task and does not fall through to a blocked/idle description; the description states the same rule."
+        },
+        {
+          "requirement": "A paused task stays visible in the task list with its paused state; running, review and finished work is reported as today.",
+          "verdict": "pass",
+          "note": "Task records keep their status; list_tasks reads every record. The description keeps the paused state among the observable states."
+        },
+        {
+          "requirement": "When the task a handover created is accepted, its paused source leaves the pause and continues from the recorded stage.",
+          "verdict": "pass",
+          "note": "The attributed edit adds this lift to the paused-state definition, matching section 2 of the same document."
+        },
+        {
+          "requirement": "While the handed-over task is not accepted, its paused source stays paused.",
+          "verdict": "pass",
+          "note": "The text conditions the lift on acceptance of the handed-over task, so an unaccepted handover leaves the source paused."
+        },
+        {
+          "requirement": "A source resumed by hand, or cancelled, before acceptance of the handed-over task is not disturbed by that acceptance.",
+          "verdict": "pass",
+          "note": "The text says the source 'paused pending that handover leaves the pause'; a source no longer paused is outside that condition and is untouched."
+        },
+        {
+          "requirement": "The engine's own behaviour description states one pause semantics consistently and contains no passage saying a paused task holds the project's queue back.",
+          "verdict": "pass",
+          "note": "docs/engine-behaviour.md states the pause semantics in the state list, in 'No blocking', in 'A pause holds its own task', in 'Retries' and in the acceptance list, with no passage attributing a queue hold to a pause; the attributed edit keeps that consistency."
+        },
+        {
+          "requirement": "The delivery audit states the same pause semantics and no longer records a paused task as keeping its project from advancing.",
+          "verdict": "pass",
+          "note": "docs/engine-behaviour-audit.md, area 1 result, records the pause as 'a non-final hold on that one task, its project's other queued work keeps running ... and an accepted handover returns its paused source to work', with no queue-holding record."
+        },
+        {
+          "requirement": "The project's verification exercises each pause behaviour and contains no check asserting that a paused task holds the project's queue back.",
+          "verdict": "pass",
+          "note": "The old checks asserting the queue hold are replaced by test_a_pause_holds_only_its_own_task in the daemon and task suites, as recorded in the developer justifications; the attributed commit deletes no check."
+        },
+        {
+          "requirement": "The project's verification passes with the change and no existing check is removed, skipped or weakened.",
+          "verdict": "pass",
+          "note": "The attributed diff touches only documentation, so it cannot change any check's result; QA recorded no removals and named replacements for the two behaviour-changed checks."
+        },
+        {
+          "requirement": "Constraints: whole-engine pause, release-level handling of a paused task, peak-hour policy, retry schedule, interruption path, model-failure decision path and the interactive client are unchanged.",
+          "verdict": "pass",
+          "note": "src/forgel/control.py still implements the engine-wide pause switch separately, and the attributed diff changes none of these paths."
+        },
+        {
+          "requirement": "Documentation is text judged by a person; no automated check reads it.",
+          "verdict": "pass",
+          "note": "The change adds no test or guard; the documentation was judged by reading the text."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261208193411_make-an-engine-pause-hold-only-the-task-.review.md"
+    },
+    "prerelease": {
+      "version": "0.5.0-alpha.6",
+      "tag": "v0.5.0-alpha.6",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.5.0-alpha.6"
+      },
+      "status": "pushed"
+    }
   }
 }
