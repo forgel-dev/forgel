@@ -33,48 +33,39 @@
   ],
   "work_packages": [
     {
-      "title": "A pause stops only the task it is placed on",
+      "title": "A pause holds its own task",
       "requirements": [
         0,
         1,
-        2,
-        3
+        2
       ],
       "acceptance": [
         0,
         1,
-        2,
-        3
+        2
       ]
     },
     {
-      "title": "A paused task is reported as paused and an accepted handover resumes its source",
+      "title": "Lifting a pause, resuming from the recorded stage and the accepted handover",
       "requirements": [
+        3,
         4,
-        5,
-        6,
-        7,
-        8
+        5
       ],
       "acceptance": [
+        3,
         4,
-        5,
+        5
+      ]
+    },
+    {
+      "title": "The behaviour description states the same pause semantics, and the change leaves verification no worse",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
         6,
         7
-      ]
-    },
-    {
-      "title": "Description, audit and verification state the same pause semantics and stay green",
-      "requirements": [
-        9,
-        10,
-        11,
-        12
-      ],
-      "acceptance": [
-        8,
-        9,
-        10
       ]
     }
   ],

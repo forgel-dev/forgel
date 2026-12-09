@@ -10,4 +10,4 @@ These files stayed uncommitted because they are unrelated to the task. The plann
 | `README.md` | Installer fresh-login-shell documentation belonging to the paused installer task; it states nothing about pause semantics and is not part of this change. |
 | `docs/install.md` | Installer session wait/drain documentation belonging to the paused installer task; unrelated to making a pause hold only its own task. |
 | `install.sh` | Installer session wait/drain implementation belonging to the paused installer task; it changes no pause behaviour and must not be attributed to this task. |
-| `tests/test_install.py` | Installer tests for the paused installer task; they exercise installer sessions, not engine pause semantics. |
+| `tests/test_install.py` | Installer session tests belonging to the paused installer task; they exercise installer sessions, not engine pause semantics. |
