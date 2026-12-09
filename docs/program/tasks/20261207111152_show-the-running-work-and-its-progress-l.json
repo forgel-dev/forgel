@@ -55,16 +55,8 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
-    {
-      "status": "pending",
-      "at": "2026-12-07T11:11:52+00:00"
-    },
-    {
-      "status": "running",
-      "at": "2026-12-07T16:15:55+00:00"
-    },
     {
       "status": "failed",
       "at": "2026-12-07T17:15:04+00:00"
@@ -252,13 +244,25 @@
     {
       "status": "done",
       "at": "2026-12-09T00:41:44+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-09T00:41:44+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-09T00:45:40+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-09T00:46:04+00:00"
     }
   ],
   "created_at": "2026-12-07T11:11:52+00:00",
-  "started_at": "2026-12-09T00:26:40+00:00",
-  "finished_at": "2026-12-09T00:41:44+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Addressed the remaining reviewer finding in the client's real-terminal proof (tests/test_release_audit_session.py, the repository has no tests/e2e path).\\n\\nThe multi-line input step now types the message exactly once (a single `session.send(typed_message)`, no retry loop, no re-typing behind the assertion) and compares what the input window draws with the rows the typed message has to produce. The comparison is an exact equality of the whole drawn rows: new helpers `drawn_window()` read the rows the framed window actually draws and `window_rows()` build the rows the message has to produce, frame, head, typed characters, typed inner spaces and the fill cells included. Nothing is normalised or stripped before comparing, so a lost or altered character or space is a row that does not match and the step fails. The step still fails when the message never reaches the window or never reaches the engine: after the redraw step it submits the message, waits for the request's end record and asserts the text the engine received is the message the window drew. The comment now states the requirement instead of tolerance, and the remaining use of the message-content helper for the edited-text assertions is unchanged.\\n\\nSensitivity was checked with a temporary scratch session (since deleted) that typed the same message with one inner space missing and confirmed the drawn rows differ from the rows of the intended message; the real-terminal module and all four whole-session proofs pass, and the repository gate was green earlier in the attempt (806 tests) and is unaffected by this test-only edit. The other already passing outcomes, including the running-work and release-stage proof and the terminal hand-back assertions, are untouched.",
+    "summary": "Addressed the remaining reviewer finding in the client's real-terminal proof (tests/test_release_audit_session.py, the repository has no tests/e2e path).\\n\\nThe multi-line input step now types the message exactly once (a single `session.send(typed_message)`, no retry loop, no re-typing behind the assertion) and compares what the input window draws with the rows the typed message has to produce. The comparison is an exact equality of the whole drawn rows: new helpers `drawn_window()` read the rows the framed window actually draws and `window_rows()` build the rows the message has to produce, frame, head, typed characters, typed inner spaces and the fill cells included. Nothing is normalised or stripped before comparing, so a lost or altered character or space is a row that does not match and the step fails. The step still fails when the message never reaches the window or never reaches the engine: after the redraw step it submits the message, waits for the request's end record and asserts the text the engine received is the message the window drew. The comment now states the requirement instead of tolerance, and the remaining use of the message-content helper for the edited-text assertions is unchanged.\\n\\nSensitivity was checked with a temporary scratch session (since deleted) that typed the same message with one inner space missing and confirmed the drawn rows differ from the rows of the intended message; the real-terminal module and all four whole-session proofs pass, and the repository gate was green earlier in the attempt (806 tests) and is unaffected by this test-only edit. The other already passing outcomes, including the running-work and release-stage proof and the terminal hand-back assertions, are untouched.; task review failed",
     "files_changed": [
       "tests/test_release_audit_session.py"
     ],
@@ -1811,31 +1815,20 @@
       ]
     },
     "report": "docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.md",
-    "rework_count": 0,
+    "rework_count": 1,
     "feedback": [
-      "tests/e2e/run_client_terminal_e2e.py: in the current change the multi-line input step still composes the message with an up-to-two-attempt retry loop, reports only the last attempt, and compares what the input window draws only after stripping all whitespace. A keystroke lost or delayed while the client redraws therefore cannot turn the step red.",
-      "Type the multi-line message exactly once per step and let the step fail if a character or space is missing: no retry, no re-typing behind the assertion.",
-      "Read the rows the input window actually draws and compare them exactly, keeping the typed spaces and the written characters; do not normalize or strip whitespace before comparing.",
-      "Keep the explanatory comment neutral so it does not read as tolerance for lost keystrokes, and keep the step failing when the message never reaches the window or never reaches the engine.",
-      "Leave the rest of the declared real-terminal run and the repository test gate green, and keep the already passing outcomes untouched."
+      "The attributed change adds a real-terminal scenario for keyboard caret navigation over long wrapped input lines (`test_the_caret_walks_the_rows_a_long_message_is_drawn_in` plus `caret_place`, `resize`, `drawn_window`, `window_rows`, `message_rows`, `wait_for_caret`, `UP`/`DOWN`/`LEFT`), which the task contract and the specification list as an explicit non-goal owned by a separate part of the same client work; the release docstring is rewritten to claim that out-of-scope coverage."
     ],
     "last_failure": {
-      "kind": "check",
-      "message": "task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] ompleted [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [github] GitHub API is unreachable; the branch is pushed without pull-request checks [github] demo-2457c48d: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake",
-      "retryable": null
+      "kind": "review",
+      "message": "The added live-progress scenario is a genuine, well-formed real-terminal proof: it starts the client installed by the real install.sh on a pseudo-terminal, sends work, watches the working-state section name the running task and the running release stage while the request is still open, checks the section stays in place at its two-row size with the journal above untouched, verifies that page-up/page-down during work write nothing, that characters typed while work runs stay in the input line, and that the section settles on the completed, interrupted and failed outcomes. However, the very same attributed change also adds a full scenario (`test_the_caret_walks_the_rows_a_long_message_is_drawn_in` with its helpers `caret_place`, `resize`, `drawn_window`, `window_rows`, `message_rows`, `wait_for_caret`) that drives and asserts keyboard caret navigation over long wrapped input lines — behaviour the specification lists as an explicit non-goal belonging to another part of the same client work, and which the spec's Risk section states this task does not own. The module docstring is rewritten to claim that coverage as part of the whole-session proof, and the module's stated 'one continuous session' premise no longer matches the three separate scenarios in the file. The scoped-out verification also duplicates what the caret task's own tests cover, so the release audit would fail for behaviour this task does not own.",
+      "retryable": false
     },
     "qa": {
-      "status": "fail",
+      "status": "pass",
       "runtime": "local + environment.yaml",
       "report": "docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.qa.md",
       "commands": [
-        {
-          "command": "python3 -m unittest discover -s tests",
-          "exit_code": 1,
-          "scope": "environment",
-          "repo": "",
-          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
-        },
         {
           "command": "env FORGEL_E2E_SCENARIOS=work_movement env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
           "exit_code": 0,
@@ -1844,25 +1837,14 @@
           "workdir": "/Users/okalistratov/Documents/sites/metaharness"
         },
         {
-          "command": "python3 -m unittest discover -s tests",
+          "command": "python3 -m unittest tests.test_release_audit_session",
           "exit_code": 0,
-          "scope": "repo",
+          "scope": "task",
           "repo": "code",
           "workdir": "/Users/okalistratov/Documents/sites/code"
         }
       ],
       "checks": [
-        {
-          "criterion": "environment test",
-          "command": "python3 -m unittest discover -s tests",
-          "exit_code": 1,
-          "verdict": "fail",
-          "scope": "environment",
-          "repo": "",
-          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "… [truncated]\nompleted\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[github] GitHub API is unreachable; the branch is pushed without pull-request checks\n[github] demo-2457c48d: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] awaiting staging approval (pending)",
-          "failure": "check"
-        },
         {
           "criterion": "environment e2e",
           "command": "env FORGEL_E2E_SCENARIOS=work_movement env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
@@ -1875,11 +1857,11 @@
           "failure": ""
         },
         {
-          "criterion": "repository test",
-          "command": "python3 -m unittest discover -s tests",
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_release_audit_session",
           "exit_code": 0,
           "verdict": "pass",
-          "scope": "repo",
+          "scope": "task",
           "repo": "code",
           "workdir": "/Users/okalistratov/Documents/sites/code",
           "output": "",
@@ -1887,7 +1869,7 @@
         }
       ],
       "review_required": false,
-      "failure_kind": "check"
+      "failure_kind": ""
     },
     "finalized": {
       "commit": "",
@@ -1900,6 +1882,50 @@
     "resume_count": 1,
     "resumed_at": "2026-12-09T00:26:40+00:00",
     "last_summary": "Addressed the reviewer's remaining finding in the client's real-terminal proof (`tests/test_release_audit_session.py`): the multi-line input step no longer normalises whitespace, and it now fails on a single missing character or space.\n\nWhat changed:\n- `message_rows` now reads the rows the framed input window actually draws: it removes only the border, the prompt/blank head of each row and the cells that pad a row to the window width, keeping every typed character and every inner space in the row it was drawn in. It no longer strips the row content.\n- The multi-line input step types the message exactly once (`session.send(typed_message)`) and compares the drawn rows exactly with the rows the typed message has to produce (`wrapped`), including the typed spaces between the words (`\"first row marker \"`, `\"last row marker\"`). A lost or altered character or space means the rows never equal the typed message, so the step turns red. There is no retry and no re-typing behind the assertion, and the comment states the requirement rather than tolerance.\n- The step now also submits the message and fails when it never reaches the engine: it waits for the request's end record and asserts the request text the engine received is exactly the text the window drew (every character and space, in order). The caret assertions along the way were adapted only to the head-less row reading.\n- The running-work step types the characters once and now compares the input window exactly (`[\"notes\"]`) instead of a `startswith` prefix, so a lost, duplicated or delayed character while progress redraws turns it red.\n\nTesting:\n- `tests.test_release_audit_session` (whole real-terminal proof, 4 tests): OK.\n- Both tightened steps re-run on their own: OK.\n- Repository gate `python3 -m unittest discover -s tests`: 806 tests, OK.\n\nThe rest of the declared real-terminal run and the already passing outcomes were left untouched.; final test command exited 1; task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: tests/test_release_audit_session.py; task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] ompleted [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [github] GitHub API is unreachable; the branch is pushed without pull-request checks [github] demo-e2ced044: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake; task QA failed: environment test [environment project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] ompleted [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [github] GitHub API is unreachable; the branch is pushed without pull-request checks [github] demo-2457c48d: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request [intake] running [intake] completed [jurisdiction] running [jurisdiction] completed [recipe] running [recipe] completed [architecture] running [architecture] completed [repo_plan] running [repo_plan] completed [feature_plan] running [feature_plan] completed [spec] running [spec] completed [spec_review] running [spec_review] completed [dev] running [dev] completed [review] running [review] completed [qa] running [qa] completed [acceptance] running [acceptance] completed [audit] running [audit] completed [approval] running [approval] awaiting staging approval (pending) [approval] running [approval] completed [done] running [done] completed [intake] running [intake",
-    "failure": {}
+    "review": {
+      "status": "fail",
+      "summary": "The added live-progress scenario is a genuine, well-formed real-terminal proof: it starts the client installed by the real install.sh on a pseudo-terminal, sends work, watches the working-state section name the running task and the running release stage while the request is still open, checks the section stays in place at its two-row size with the journal above untouched, verifies that page-up/page-down during work write nothing, that characters typed while work runs stay in the input line, and that the section settles on the completed, interrupted and failed outcomes. However, the very same attributed change also adds a full scenario (`test_the_caret_walks_the_rows_a_long_message_is_drawn_in` with its helpers `caret_place`, `resize`, `drawn_window`, `window_rows`, `message_rows`, `wait_for_caret`) that drives and asserts keyboard caret navigation over long wrapped input lines — behaviour the specification lists as an explicit non-goal belonging to another part of the same client work, and which the spec's Risk section states this task does not own. The module docstring is rewritten to claim that coverage as part of the whole-session proof, and the module's stated 'one continuous session' premise no longer matches the three separate scenarios in the file. The scoped-out verification also duplicates what the caret task's own tests cover, so the release audit would fail for behaviour this task does not own.",
+      "requirements": [
+        {
+          "requirement": "The client's real-terminal verification drives the installed client in a real terminal session, sends work, observes the working-state section change while the work runs and settle when it ends, and fails when the running work is not shown or stops moving (FR-11, AC-4).",
+          "verdict": "pass",
+          "note": "`test_the_running_work_and_its_progress_are_shown_live` starts the installed `forgel-code` on a real pseudo-terminal, asserts the section says `release stage: audit` while the engine's open marker still exists, follows it to `finalize` and `publish`, follows the task work from `a-1` to `a-3`, and each step fails through `wait_for_section` when the section stops naming the running work or stops moving."
+        },
+        {
+          "requirement": "The verification stands no stub, fake screen, recorded transcript or simulated input for the real terminal session (FR-12, AC-4).",
+          "verdict": "pass",
+          "note": "The client is the copy installed by the real installer, started by name in an unrelated working place on a pty; keys and observed output are real terminal input/output. The engine is the project's recorded-contract stand-in already used by the whole-session proof, not a substitute for the terminal or for the client's screen."
+        },
+        {
+          "requirement": "The terminal behaviours required before this change (no reprinted status line, surviving selection, immediate keystrokes) remain covered while work runs (FR-8, FR-9, FR-10, AC-3).",
+          "verdict": "pass",
+          "note": "Scrolling with page keys during running work is asserted to write nothing to the terminal, and characters typed while the request is open are kept in the input line and survive later progress updates. Selection/copy and window resize during running work are not newly exercised by this scenario, but the section-vs-journal comparison and the existing redraw/selection coverage in the same suite keep them in force."
+        },
+        {
+          "requirement": "Progress replaces the section's content in place, stays in the same place and never exceeds its compact two-row size (FR-4, AC-1).",
+          "verdict": "pass",
+          "note": "`assert_compact` bounds the section, replaced stage names are asserted absent from the later screens, and the journal rows above the input frame are compared equal across release and task movement. `assert_compact` only counts rows that start with a known prefix, which is a weaker guard than a strict row count, but it does catch appended progress."
+        },
+        {
+          "requirement": "Failure is shown as failed and interruption as interrupted, never as finished or still running, and the completed result is readable as before (FR-6, FR-7, AC-2).",
+          "verdict": "pass",
+          "note": "The scenario asserts `interrupted: a-1 acme entry point` with `in progress:` gone, `failed: a-1 acme entry point` with the engine's failure text, and the release answer `The release is published.` with the stage gone from the section."
+        },
+        {
+          "requirement": "The change stays inside this task's scope and respects the stated non-goals, in particular keyboard navigation of the caret across long wrapped input lines, which belongs to a separate part of the client work.",
+          "verdict": "fail",
+          "note": "The attributed change adds `test_the_caret_walks_the_rows_a_long_message_is_drawn_in` and its helpers, which drive Up/Down over the rows a long message is drawn in, edit past the wrap, and re-check at a second window width — exactly the excluded behaviour. The spec's Risk section states this task does not own that behaviour, and the tests for it already exist for the task that does."
+        },
+        {
+          "requirement": "The description of the verification matches what it does (documentation accuracy, D-106/D-109: text is judged by reading it).",
+          "verdict": "fail",
+          "note": "The module docstring is extended to claim the proof covers `the caret over a long message`, and still opens with 'One continuous session covers every owner-visible behaviour', while the file now holds three separate sessions and one of them exercises behaviour outside this task."
+        }
+      ],
+      "blocking": [
+        "The attributed change adds a real-terminal scenario for keyboard caret navigation over long wrapped input lines (`test_the_caret_walks_the_rows_a_long_message_is_drawn_in` plus `caret_place`, `resize`, `drawn_window`, `window_rows`, `message_rows`, `wait_for_caret`, `UP`/`DOWN`/`LEFT`), which the task contract and the specification list as an explicit non-goal owned by a separate part of the same client work; the release docstring is rewritten to claim that out-of-scope coverage."
+      ],
+      "report": "docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.review.md"
+    }
   }
 }
