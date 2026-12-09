@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines
 - Class: minor
-- Status: running
+- Status: ready
 - Created: 2026-12-07T11:11:52+00:00
 - Plan: `20261207103924_make-the-forgel-code-terminal-client-cho`
 
@@ -33,10 +33,10 @@ Make the Forgel Code terminal client choose its active project automatically fro
 - `20261209140432_release-audit-the-unit-suite-command-pyt` — Release audit: the unit suite command 'python3 -m unittest discover -s tests' exited 1: l-code\ (main, done)
 - `20261209140835_make-the-client-installer-s-fresh-login-` — Make the client installer's fresh-login-shell check wait for and report the shell's own answer (code, done)
 - `20261209161049_release-audit-starting-the-client-in-a-f` — Release audit: Starting the client in a folder that lies in no repository attached to a project (main, done)
-- `20261209161049_release-audit-the-program-e2e-command-en` — Release audit: the program e2e command 'env PYTHONPATH=src python tests/e2e/run_client_terminal (main, pending)
+- `20261209161049_release-audit-the-program-e2e-command-en` — Release audit: the program e2e command 'env PYTHONPATH=src python tests/e2e/run_client_terminal (main, done)
 
 ## Audit
 
-- Rounds: 2
-- Verdict: fail
+- Rounds: 3
+- Verdict: pass
 - Report: `docs/program/releases/20261207103830172322_make-the-forgel-code-terminal-client-choose-its-/audit.md`
