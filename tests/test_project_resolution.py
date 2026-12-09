@@ -12,6 +12,7 @@ from unittest.mock import patch
 from forgel import client
 from forgel import client_cli
 from forgel import entry
+from forgel import release_train
 from forgel.artifacts import write_json
 from forgel.config import Settings
 from forgel.layout import ProjectLayout
@@ -96,6 +97,22 @@ class ProjectResolutionTest(unittest.TestCase):
         update_task(self.layout, str(task["id"]), status=status)
         return str(task["id"])
 
+    def _release(self, status: str) -> dict:
+        project = self.ledger.get_project(self.project_id)
+        assert project is not None
+        release = release_train.plan_release(
+            self.layout,
+            project,
+            "20260101000000000000_release-work",
+            "Release work",
+            "Advance the release.",
+            "minor",
+            [],
+        )
+        release["status"] = status
+        release_train.save_release(self.layout, release)
+        return release
+
     def _linked_project(
         self, project_id: str, name: str, repos: dict[str, Path]
     ) -> str:
@@ -173,6 +190,61 @@ class ProjectResolutionTest(unittest.TestCase):
         code, text = self._raw("active")
         self.assertEqual(code, 0, text)
         self.assertEqual(text.strip(), "No project is active.")
+
+    def test_a_running_release_names_its_project_without_a_running_task(
+        self,
+    ) -> None:
+        self._release("running")
+        code, data, _ = self._call("active", "--json")
+        self.assertEqual(code, 0, data)
+        self.assertEqual(data["project"], {"id": self.project_id, "name": "Client"})
+        self.assertIn("Client", data["text"])
+
+    def test_a_release_the_engine_still_has_to_publish_names_its_project(
+        self,
+    ) -> None:
+        for status in ("ready", "finalizing"):
+            with self.subTest(status=status):
+                self._release(status)
+                code, data, _ = self._call("active", "--json")
+                self.assertEqual(code, 0, data)
+                self.assertEqual(data["project"]["id"], self.project_id)
+
+    def test_release_work_is_reported_before_queued_work_of_another_project(
+        self,
+    ) -> None:
+        self._release("running")
+        other_id = self._linked_project(
+            "other-project", "Other", {"main": self.home / "other-repo"}
+        )
+        (self.home / "other-repo").mkdir(parents=True, exist_ok=True)
+        other = self.ledger.get_project(other_id)
+        assert other is not None
+        other_layout = ProjectLayout.detect(other["workspace"])
+        create_task(
+            other_layout,
+            "Queued change",
+            ["Do it"],
+            ["It is done"],
+            repo_id="main",
+        )
+        code, data, _ = self._call("active", "--json")
+        self.assertEqual(code, 0, data)
+        self.assertEqual(data["project"]["id"], self.project_id)
+
+    def test_a_release_the_engine_is_not_working_on_is_not_active(self) -> None:
+        release = self._release("running")
+        code, data, _ = self._call("active", "--json")
+        self.assertEqual(data["project"]["id"], self.project_id)
+
+        for status in ("planned", "blocked", "released", "tagged", "cancelled"):
+            with self.subTest(status=status):
+                release["status"] = status
+                release_train.save_release(self.layout, release)
+                code, data, _ = self._call("active", "--json")
+                self.assertEqual(code, 0, data)
+                self.assertIsNone(data["project"])
+                self.assertEqual(data["text"], "No project is active.")
 
     # the project that owns a folder
 

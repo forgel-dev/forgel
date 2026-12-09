@@ -62,7 +62,12 @@ from forgel.ledger import Ledger  # noqa: E402
 from forgel.program_manifest import set_entries  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
-from forgel.release_train import plan_release, save_release  # noqa: E402
+from forgel.release_train import (  # noqa: E402
+    TERMINAL_RELEASE_STATUSES,
+    list_releases,
+    plan_release,
+    save_release,
+)
 from forgel.session import (  # noqa: E402
     clear_session_project,
     set_session_project,
@@ -146,6 +151,12 @@ LIVE_RELEASE_TITLE = "the live work of the selected project"
 LIVE_RELEASE_REQUEST = (
     "Show the work of the selected project while it runs."
 )
+# The release whose work the engine is doing while a session started outside
+# every attached repository inherits the project. No task of a fixture project
+# runs then, so only the release names what the engine is working on.
+ENGINE_RELEASE_ID = "20260101000000000000_engine-work"
+ENGINE_RELEASE_TITLE = "the work the engine is doing"
+ENGINE_RELEASE_REQUEST = "Advance the work the engine is doing."
 # The character the long wrapped message is edited with. It appears nowhere in
 # the message, so where it lands is where the caret was.
 LONG_MARK = "7"
@@ -394,9 +405,21 @@ def engine_version_of(engine: Path, values: dict[str, str]) -> str:
 def session_project_of(engine: Path, values: dict[str, str]) -> str:
     """The project the engine's own session holds, or an empty string."""
 
+    return _project_of(engine, values, "session")
+
+
+def active_project_of(engine: Path, values: dict[str, str]) -> str:
+    """The project the engine reports itself working on, or an empty string."""
+
+    return _project_of(engine, values, "active")
+
+
+def _project_of(engine: Path, values: dict[str, str], command: str) -> str:
+    """The project one engine question names, or an empty string."""
+
     try:
         completed = subprocess.run(
-            [str(engine), "session", "--json"],
+            [str(engine), command, "--json"],
             env=values,
             capture_output=True,
             text=True,
@@ -1671,16 +1694,77 @@ class Steps:
         for layout, task_id, status in parked:
             update_task(layout, task_id, status=status)
 
+    def _park_releases(
+        self,
+    ) -> list[tuple[ProjectLayout, dict[str, Any], str]]:
+        """Stop the fixtures' unfinished releases so none is being worked on."""
+
+        parked: list[tuple[ProjectLayout, dict[str, Any], str]] = []
+        for layout in (
+            self.fixture.selected_layout,
+            self.fixture.other_layout,
+        ):
+            for release in list_releases(layout):
+                status = str(release.get("status") or "")
+                if status in TERMINAL_RELEASE_STATUSES:
+                    continue
+                parked.append((layout, release, status))
+                release["status"] = "cancelled"
+                save_release(layout, release)
+        return parked
+
+    @staticmethod
+    def _restore_releases(
+        parked: Sequence[tuple[ProjectLayout, dict[str, Any], str]],
+    ) -> None:
+        """Put the parked releases back with the status each one held."""
+
+        for layout, release, status in parked:
+            release["status"] = status
+            save_release(layout, release)
+
+    def _start_engine_release(self) -> dict[str, Any]:
+        """Record the release whose work the engine does in the next step."""
+
+        project = self.fixture.ledger.get_project(self.fixture.selected)
+        if project is None:
+            raise GateError(
+                "the selected project is missing from the ledger"
+            )
+        release = plan_release(
+            self.fixture.selected_layout,
+            project,
+            ENGINE_RELEASE_ID,
+            ENGINE_RELEASE_TITLE,
+            ENGINE_RELEASE_REQUEST,
+            "minor",
+            [],
+        )
+        release["status"] = "running"
+        save_release(self.fixture.selected_layout, release)
+        return release
+
+    def _end_release(self, release: dict[str, Any]) -> None:
+        """Stop the release the inherited-project step established."""
+
+        release["status"] = "released"
+        save_release(self.fixture.selected_layout, release)
+
     def no_project(self) -> None:
         """With no project selected the session says so and names no task."""
 
         # Neither the engine's own session nor a client home of its own has a
         # project selected and the session is started outside every attached
         # repository, so neither rule can yield a project. The fixtures' live
-        # work is parked, so the engine names no project either.
+        # work and their unfinished releases are parked, so the engine names
+        # no project either.
         parked = self._park_work()
+        releases = self._park_releases()
         clear_session_project(self.fixture.ledger)
         try:
+            engine_active = active_project_of(
+                Path(self.values["FORGEL_ENGINE"]), self.values
+            )
             screen = self._second_session(
                 self._client_home("unselected"), self.fixture.neutral
             )
@@ -1688,7 +1772,16 @@ class Steps:
             set_session_project(
                 self.fixture.ledger, None, self.fixture.selected
             )
+            self._restore_releases(releases)
             self._restore_work(parked)
+        self._add(
+            "active project: while no fixture holds work the engine reports "
+            "no project of its own",
+            engine_active == "",
+            "expected the engine to name no project while every fixture task "
+            "and release was parked; it named %r"
+            % (engine_active or "no project"),
+        )
         rows = self._area(screen)
         stated = [
             row for row in screen_lines(screen) if says_no_project(row)
@@ -1770,20 +1863,47 @@ class Steps:
 
     # -- the active project inherited from the engine ----------------------
     def engine_project(self) -> None:
-        """Started where no attached repository exists, the engine's project wins.
+        """Started where no attached repository exists while release work runs.
 
-        The engine's own session is on the selected project and the client is
-        started in a folder that belongs to none, so only the engine can name
-        a project. The screen must name it and say it was inherited.
+        The engine's own session is on the selected project, every fixture task
+        is parked and the selected project's release is in progress, so the
+        engine is working on that project without a running task. The client is
+        started in a folder that belongs to none, so only the engine can name a
+        project. The screen must name it and say it was inherited.
         """
 
         wanted = (self.fixture.selected, SELECTED_PROJECT)
         unwanted = (self.fixture.other, OTHER_PROJECT)
-        set_session_project(
-            self.fixture.ledger, None, self.fixture.selected
-        )
-        screen = self._second_session(
-            self._client_home("by-engine"), self.fixture.neutral
+        parked = self._park_work()
+        releases = self._park_releases()
+        release: dict[str, Any] | None = None
+        try:
+            release = self._start_engine_release()
+            set_session_project(
+                self.fixture.ledger, None, self.fixture.selected
+            )
+            engine_active = active_project_of(
+                Path(self.values["FORGEL_ENGINE"]), self.values
+            )
+            screen = self._second_session(
+                self._client_home("by-engine"), self.fixture.neutral
+            )
+        finally:
+            if release is not None:
+                self._end_release(release)
+            self._restore_releases(releases)
+            self._restore_work(parked)
+        self._add(
+            "active project: the engine reports the project whose release it "
+            "is working on while no task runs",
+            engine_active == self.fixture.selected,
+            "every fixture task was parked and %r's release was in progress; "
+            "expected the engine to name %r, it named %r"
+            % (
+                SELECTED_PROJECT,
+                self.fixture.selected,
+                engine_active or "no project",
+            ),
         )
         rows = self._project_rows(screen)
         named = [row for row in rows if self._names(row, wanted)]
@@ -1793,9 +1913,9 @@ class Steps:
             "active project: a session started where no attached repository "
             "exists shows the project the engine is working on",
             bool(named) and not leaked,
-            "expected %r, the project the engine's session holds, in a session "
-            "started in a folder that belongs to none; the rows that state a "
-            "project are: %s"
+            "expected %r, the project whose release the engine was working on "
+            "with every task parked, in a session started in a folder that "
+            "belongs to none; the rows that state a project are: %s"
             % (
                 SELECTED_PROJECT,
                 " | ".join(row.strip() for row in rows) or "no such row",

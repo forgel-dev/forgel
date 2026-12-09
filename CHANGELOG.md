@@ -190,11 +190,16 @@ the release.
   to a project while another project is selected for the engine's session, and
   judges that the folder's project is shown as active and that the screen says
   the startup folder determined it. It starts the client where no attached
-  repository exists and judges that the project the engine is currently working
-  on is shown, with the engine named as its source. It starts the client where
-  neither names a project and judges that the screen states plainly that no
-  project is active and names no task. A wrong project, a missing or wrong
-  source, or a task of another project turns those steps red.
+  repository exists while the engine is working on a release with every task
+  stopped, and judges that this project is shown with the engine named as its
+  source. It starts the client where neither names a project and judges that the
+  screen states plainly that no project is active and names no task. A wrong
+  project, a missing or wrong source, or a task of another project turns those
+  steps red.
+- The engine's answer about the project it is working on names the project whose
+  release it is advancing, preparing for publication or finalizing, so a session
+  started outside every attached repository inherits that project even while no
+  task runs.
 - The run sends a message in a real session and judges that the work in progress
   is named while the engine works, that the same two rows follow that work as it
   moves on, and that the session settles on the answer and stops saying it is

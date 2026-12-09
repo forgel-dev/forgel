@@ -144,9 +144,10 @@ queued task starting, in the same two rows and with no history block — a secon
 project's work named only for that project, a session started inside a repository
 attached to a project showing that project with the startup folder named as its
 source although the engine's session held another project, a session started
-where no attached repository exists showing the engine's current project with the
-engine named as its source, a session with no project selected saying so and
-naming no task while neither the folder nor the engine names one, a sent message
+where no attached repository exists showing the project whose release the engine
+is working on with every task stopped and with the engine named as its source, a
+session with no project selected saying so and naming no task while neither the
+folder nor the engine names one, a sent message
 showing the work in progress while the engine works and that work moving on in
 the same two rows, the session settling on the answer once the work ends, the
 release the engine runs named with its stage and that stage following the release
@@ -177,8 +178,9 @@ The working-state steps start sessions of their own: one in which the owner
 selects a project and leaves it open from the first screen through the work
 moving, one on the second project, one started inside a project's repository
 while the engine's session holds the other project, one started where no
-attached repository exists, and one on a client home in which nothing is
-selected while neither the folder nor the engine names a project. The run's own
+attached repository exists while the engine works on a release with every task
+stopped, and one on a client home in which nothing is selected while neither the
+folder nor the engine names a project. The run's own
 session starts on the project the owner picks with the client itself, so the
 command step judges a resume that follows that pick. The startup identity step
 reads the first screen of the run's own session before any typed input, and the

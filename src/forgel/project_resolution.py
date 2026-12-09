@@ -31,6 +31,11 @@ from .program_manifest import entries as manifest_entries
 # worked on, or the review that decides it is running.
 ACTIVE_TASK_STATES = ("running", "review")
 
+# A release in one of these states is also the engine's work in progress: the
+# release train is advancing it, preparing it, or finalizing it. A release that
+# waits for a decision or has stopped is not being worked on.
+ACTIVE_RELEASE_STATES = ("running", "ready", "finalizing")
+
 
 class FolderError(RuntimeError):
     """The folder asked about does not exist or cannot be read."""
@@ -39,24 +44,36 @@ class FolderError(RuntimeError):
 def active_project(ledger: Ledger) -> dict[str, Any] | None:
     """The project holding the engine's active work, or ``None``.
 
-    Work in progress for a project makes that project the active one. With no
-    work in progress anywhere, the project whose queued work the engine would
-    advance next is the active one. With neither, no project is active.
+    Work in progress for a project makes that project the active one: a task it
+    is running or reviewing, or a release the engine is advancing. With no work
+    in progress anywhere, the project whose queued work the engine would advance
+    next is the active one. With neither, no project is active.
     """
 
     projects = ledger.list_projects()
     for project in projects:
         layout = ProjectLayout.detect(project["workspace"])
-        if any(
-            str(task.get("status") or "") in ACTIVE_TASK_STATES
-            for task in tasks.list_tasks(layout)
-        ):
+        if _project_is_working(layout):
             return project
     for project in projects:
         layout = ProjectLayout.detect(project["workspace"])
         if release_train.eligible_pending_task(layout) is not None:
             return project
     return None
+
+
+def _project_is_working(layout: ProjectLayout) -> bool:
+    """Whether the engine is working on the project right now."""
+
+    if any(
+        str(task.get("status") or "") in ACTIVE_TASK_STATES
+        for task in tasks.list_tasks(layout)
+    ):
+        return True
+    return any(
+        str(release.get("status") or "") in ACTIVE_RELEASE_STATES
+        for release in release_train.list_releases(layout)
+    )
 
 
 def project_for_folder(
