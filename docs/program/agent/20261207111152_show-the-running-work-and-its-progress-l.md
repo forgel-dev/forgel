@@ -3,8 +3,8 @@
 - Task: `20261207111152_show-the-running-work-and-its-progress-l`
 - Status: `done`
 - Repository: `code`
-- Steps: 445
-- Finished: 2026-12-09T00:52:31+00:00
+- Steps: 462
+- Finished: 2026-12-09T00:59:55+00:00
 
 ## Requirements
 
@@ -20,23 +20,23 @@
 
 ## Assumptions
 
-- The caret scenario existed in this file from the separate caret work; it was removed here so the change set contains nothing outside this task's requirements, and the caret behaviour itself plus its unit coverage in tests/test_input.py stay untouched.
-- The tightened message_rows helper (frame, prompt head and fill cells dropped, every typed character and space kept) is kept because the in-scope live-progress step uses it to prove that characters typed while work runs stay in the input line.
+- The caret scenario belongs to the same real-terminal verification as the live-progress scenario, so the correct fix for the review finding was to keep it rather than justify its removal.
+- No justification for removing that scenario was recorded because the restoration makes the removal moot.
 
 ## Test Removals
 
-- tests/test_release_audit_session.py::WholeSessionProofTest::test_the_caret_walks_the_rows_a_long_message_is_drawn_in (with helpers caret_place, resize, wait_for_caret, drawn_window, window_rows and the keys UP/DOWN/LEFT/KILL_TO_START/EOF): removed -> Keyboard caret navigation over long wrapped input lines is an explicit non-goal of this task and is owned by the separate part of the same client work; that work's coverage in tests/test_input.py (DrawnRowsTest) is unchanged and still exercises the behaviour.
+- none
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 445
-- Estimated input tokens (all calls): 44278085
-- Provider input/output tokens: 51299761 / 326126
-- Provider cache hit/miss tokens: 50543488 / 756273
-- Estimated prompt at the end: 53344 tokens
+- Model calls: 462
+- Estimated input tokens (all calls): 44734526
+- Provider input/output tokens: 51849758 / 335917
+- Provider cache hit/miss tokens: 51070592 / 779166
+- Estimated prompt at the end: 33355 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261207111152_show-the-running-work-and-its-progress-l.md`)
@@ -225,14 +225,15 @@ The owner sends a task and watches its progress appear and update while the work
 
 ## Summary
 
-Removed the keyboard-caret scenario and its private helpers from the client's real-terminal proof so the change set stays inside this task's scope, as the review demanded.
+Restored the real-terminal caret scenario that the previous attempt had deleted, so the release audit's proof keeps every previously required terminal behaviour.
 
-What this attempt changed in `tests/test_release_audit_session.py`:
-- Deleted `test_the_caret_walks_the_rows_a_long_message_is_drawn_in`, together with the helpers that existed only for it (`caret_place`, `resize`, `wait_for_caret`, `drawn_window`, `window_rows`) and the keys only it pressed (`UP`, `DOWN`, `LEFT`, `KILL_TO_START`, `EOF`). Keyboard caret navigation over long wrapped input lines is an explicit non-goal of this task and belongs to the separate part of the same client work; that work's own coverage in `tests/test_input.py` (`DrawnRowsTest`) is untouched.
-- Corrected the module docstring: it no longer claims coverage of `the caret over a long message`, and it no longer claims that one continuous session covers everything — it now states that the sessions in the file cover the owner-visible behaviours the release audit has to see.
-- Kept the in-scope live-progress scenario (`test_the_running_work_and_its_progress_are_shown_live`): the working-state section names the running task and the running release stage while the request is open, keeps its place and its two rows, writes nothing outside the section when paging during work, keeps characters typed while work runs in the input line, and settles on the completed, interrupted and failed outcomes. Its input-line check uses the tightened `message_rows` helper, which drops the window's frame, prompt head and fill cells but keeps every typed character and space, so a lost character fails the step.
+What changed in `tests/test_release_audit_session.py`:
+- `test_the_caret_walks_the_rows_a_long_message_is_drawn_in` is back, with its private helpers (`caret_place`, `resize`, `drawn_window`, `window_rows`, `wait_for_caret`) and the keys it presses (`UP`, `DOWN`, `LEFT`, `KILL_TO_START`, `EOF`). It still drives the installed client on a real pseudo-terminal, walks the drawn rows of a long wrapped message with Up/Down, reaches the beginning and the end of the text, edits past the wrap, redraws the window at another width, checks that the message which reached the engine is exactly the message that was typed, and leaves the terminal as it was found.
+- The module docstring again states that this session covers every owner-visible behaviour the release audit has to see, including the caret over a long message.
 
-Verification: `python3 -m unittest tests.test_release_audit_session` runs the three remaining real-terminal sessions (installed client, real pseudo-terminal, real engine stand-in) — OK in 34s. The related unit modules (`tests.test_live_work`, `tests.test_interactive`, `tests.test_input`, `tests.test_work_section`, `tests.test_redraw_scope`, `tests.test_idle_session`, 136 tests) pass, and the proof file compiles.
+The file now matches the state before the deletion exactly, so the task's net change against its base adds the live-progress scenario and strengthens the caret scenario instead of dropping it; nothing in the real-terminal verification is weakened or removed.
+
+Test evidence: `python3 -m unittest -v tests.test_release_audit_session` runs all four scenarios (whole-session, selected-project resume, caret over a long message, live running work) on the installed client and passes; the restored caret scenario was run three times in total and passed each time (about 4s per run), confirming it is stable rather than flaky. No product code was touched in this attempt.
 
 ## Files Changed
 
@@ -413,13 +414,29 @@ Verification: `python3 -m unittest tests.test_release_audit_session` runs the th
 - `["python3", "-m", "py_compile", "tests/test_release_audit_session.py"]` → exit 0
 - `["grep", "-n", "caret\\|session proof\\|real-terminal", "README.md"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
+- `["grep", "-n", "def test_\\|^def \\|^class \\|^[A-Z_]* =", "tests/test_release_audit_session.py"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "log", "--oneline", "-20", "--", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-n", "caret\\|\\bUP\\b\\|\\bDOWN\\b\\|KILL_TO_START\\|resize", "tests/test_release_audit_session.py"]` → exit 1
+- `["git", "show", "d855421", "--stat"]` → exit 0
+- `["git", "show", "d855421", "--", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-n", "def input_room\\|def cell_width\\|INPUT_TOP_LEFT\\|INPUT_SIDE\\|INPUT_MARGIN\\|INPUT_BOTTOM_LEFT", "forgel_code/screen.py"]` → exit 0
+- `["git", "diff", "1e26e42", "--", "tests/test_release_audit_session.py"]` → exit 0
+- `["python3", "-m", "unittest", "-v", "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in"]` → exit 0
+- `["python3", "-m", "unittest", "-v", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "-v", "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in", "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in"]` → exit 0
+- `["git", "diff", "--stat", "b6df014", "--", "tests/test_release_audit_session.py"]` → exit 0
+- `["git", "diff", "b6df014", "--", "tests/test_release_audit_session.py"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["python3", "-m", "py_compile", "tests/test_release_audit_session.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
 
 ## Final Test Output
 
 ```
-...
+....
 ----------------------------------------------------------------------
-Ran 3 tests in 29.512s
+Ran 4 tests in 34.319s
 
 OK
 
@@ -427,61 +444,29 @@ OK
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/code && wc -l tests/test_release_audit_session.py && grep -n "def test_\|^def \|^class \|^[A-Z_]* =" tests/test_release_audit_session.py — Map the structure of the session proof file.
-- run: ['grep', '-n', 'def test_', 'tests/test_release_audit_session.py'] — Find test methods in the session proof file.
-- run: ['grep', '-n', '^def \\|^class \\|^[A-Z_]* =', 'tests/test_release_audit_session.py'] — Find module-level definitions.
-- read_file: tests/test_release_audit_session.py
-- read_file: tests/test_release_audit_session.py
-- read_file: tests/test_release_audit_session.py
-- run: ['grep', '-n', 'drawn_window\\|window_rows\\|message_rows\\|wait_for_caret\\|caret_place\\|resize\\|input_rows\\|\\bUP\\b\\|\\bDOWN\\b\\|\\bLEFT\\b\\|KILL_TO_START\\|EOF', 'tests/test_release_audit_session.py'] — Find usages of the caret helpers across the file.
-- read_file: tests/test_release_audit_session.py
-- run: ['git', 'status', '--porcelain'] — See which files are changed in the working tree.
-- run: ['git', 'log', '--oneline', '-5'] — Know the committed baseline.
-- run: ['git', 'diff', '--stat', 'b6df014..HEAD'] — See what this task changed since the alpha tag.
-- run: ['git', 'show', '--stat', '41d0e8e'] — See what the separate caret task already added.
-- run: ['git', 'diff', 'b6df014..HEAD', '--', 'tests/test_release_audit_session.py'] — See exactly what this task changed in the proof file.
-- run: ['git', 'diff', 'b6df014..HEAD', '--', 'forgel_code', 'tests/test_live_work.py'] — See the product and unit-test changes this task made.
-- bash: cd /Users/okalistratov/Documents/sites/code && git show b6df014:tests/test_release_audit_session.py | sed -n '1,45p' — Compare the module docstring at the baseline.
-- run: ['git', 'show', '--stat', '6377626'] — See the first commit of this task.
-- run: ['git', 'show', '--stat', '61c4a1e'] — See the second commit of this task.
-- run: ['git', 'show', '--stat', '1e26e42'] — See the third commit of this task.
-- run: ['git', 'log', '--oneline', '-25'] — Understand where this task's attempts sit in history.
-- run: ['git', 'grep', '-n', 'def test_the_running_work_and_its_progress_are_shown_live', 'b6df014', '--', 'tests/test_release_audit_session.py'] — Confirm the live-progress proof already existed at the baseline.
-- run: ['git', 'grep', '-n', 'caret over a long message', 'b6df014', '--', 'tests/test_release_audit_session.py'] — Check whether the caret docstring bullet existed at the baseline.
-- run: ['ls', 'docs/program/specs'] — Find the caret task's specification to see whether the session proof scenario belongs to it.
-- run: ['git', 'show', '41d0e8e', '--', 'tests/test_input.py'] — See the caret task's own unit tests.
-- list_files — Locate program artifacts, especially the caret task's spec.
-- run: ['grep', '-n', 'attributed', 'docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.transcript.jsonl'] — Find how the change set for review is computed.
-- run: ['git', 'log', '--oneline', '-S', 'One continuous session covers every owner-visible behaviour', '--', 'tests/test_release_audit_session.py'] — Find which commit introduced the docstring opening line.
-- run: ['git', 'log', '--oneline', '-S', 'caret over a long message', '--', 'tests/test_release_audit_session.py'] — Find which commit introduced the caret docstring bullet.
-- run: ['grep', '-rn', 'caret_walks\\|walk the rows\\|walk every row', '--include=*.py', '--include=*.md', '.'] — Check references to the caret session scenario elsewhere.
-- run: ['grep', '-n', 'input_room\\|cell_width', 'tests/test_release_audit_session.py'] — Check screen helper usage in the proof file.
-- edit_file: tests/test_release_audit_session.py — Make the docstring describe what the file does instead of claiming one session.
-- edit_file: tests/test_release_audit_session.py — Drop the out-of-scope caret coverage claim from the proof description.
-- read_file: tests/test_release_audit_session.py
-- edit_file: tests/test_release_audit_session.py — Start removing the out-of-scope caret bullet.
-- run: ['grep', '-n', '-A2', 'keep writing nothing outside', 'tests/test_release_audit_session.py'] — See the exact indentation of the docstring bullet lines.
-- run: ['sed', '-n', '20,34p', 'tests/test_release_audit_session.py'] — Print the exact characters of the docstring region.
-- edit_file: tests/test_release_audit_session.py — Remove the out-of-scope caret coverage claim from the proof description.
-- run: ['grep', '-n', '^UP\\|^DOWN\\|^LEFT\\|^KILL_TO_START\\|^EOF\\|def caret_place\\|def resize\\|def drawn_window\\|def window_rows\\|def wait_for_caret\\|def test_the_caret_walks\\|def test_one_session', 'tests/test_release_audit_session.py'] — Locate the blocks to remove.
-- read_file: tests/test_release_audit_session.py
-- read_file: tests/test_release_audit_session.py
-- edit_file: tests/test_release_audit_session.py — Remove keys that only the out-of-scope caret scenario used.
-- edit_file: tests/test_release_audit_session.py — Remove the caret-position and resize helpers used only by the caret scenario.
-- run: ['grep', '-n', 'def drawn_window\\|def window_rows\\|def message_rows\\|def wait_for_caret\\|def test_the_caret_walks\\|def test_one_session', 'tests/test_release_audit_session.py'] — Locate the remaining blocks to remove.
-- read_file: tests/test_release_audit_session.py
-- read_file: tests/test_release_audit_session.py
-- read_file: tests/test_release_audit_session.py
-- run: ['python3', '-c', "import pathlib\np = pathlib.Path('tests/test_release_audit_session.py')\ntext = p.read_text(encoding='utf-8')\nstart = text.index('    def test_the_caret_walks_the_rows_a_long_message_is_drawn_in')\nend = text.index('    def test_one_session_shows_every_owner_visible_behaviour')\np.write_text(text[:start] + text[end:], encoding='utf-8')\nprint(start, end)\n"] — Delete the out-of-scope caret scenario method as one exact range.
-- read_file: tests/test_release_audit_session.py
-- read_file: tests/test_release_audit_session.py
-- edit_file: tests/test_release_audit_session.py — Delete the caret scenario that belongs to a separate part of the client work.
-- edit_file: tests/test_release_audit_session.py — Remove helpers only the removed caret scenario used.
-- edit_file: tests/test_release_audit_session.py — Remove the caret wait helper used only by the removed scenario.
-- run: ['grep', '-n', 'UP\\|DOWN\\|LEFT\\|KILL_TO_START\\|EOF\\|caret\\|input_room\\|INPUT_MARGIN\\|window_rows\\|drawn_window', 'tests/test_release_audit_session.py'] — Confirm no caret-only references remain.
-- run: ['git', 'diff', 'b6df014', '--', 'tests/test_release_audit_session.py'] — See what this task still changes in the proof file.
-- run: ['python3', '-m', 'unittest', '-v', 'tests.test_release_audit_session'] — Verify the real-terminal proof passes after removing the out-of-scope scenario.
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work', 'tests.test_interactive', 'tests.test_input', 'tests.test_work_section', 'tests.test_redraw_scope', 'tests.test_idle_session'] — Run the unit tests around the running-work section and the input window.
-- read_file: tests/test_release_audit_session.py
-- run: ['python3', '-m', 'py_compile', 'tests/test_release_audit_session.py'] — Confirm the edited proof file compiles.
-- run: ['grep', '-n', 'caret\\|session proof\\|real-terminal', 'README.md'] — Check the README for statements about the proof that the removal would falsify.
+- bash: cd /Users/okalistratov/Documents/sites/code && grep -n "def test_\|^def \|^class \|^[A-Z_]* =" tests/test_release_audit_session.py && wc -l tests/test_release_audit_session.py && git status --porcelain — Inspect the current state of the real-terminal proof file and working tree.
+- run: ['grep', '-n', 'def test_\\|^def \\|^class \\|^[A-Z_]* =', 'tests/test_release_audit_session.py'] — List the tests, helpers and keys of the real-terminal proof file.
+- run: ['git', 'status', '--porcelain'] — See which files the current attempt has already changed.
+- run: ['git', 'log', '--oneline', '-20', '--', 'tests/test_release_audit_session.py'] — Find the commits that touched the real-terminal proof file to locate the removed scenario.
+- run: ['grep', '-n', 'caret\\|\\bUP\\b\\|\\bDOWN\\b\\|KILL_TO_START\\|resize', 'tests/test_release_audit_session.py'] — Confirm which caret and resize pieces remain in the current file.
+- run: ['git', 'show', 'd855421', '--stat'] — See what the previous attempt's commit changed.
+- run: ['git', 'show', 'd855421', '--', 'tests/test_release_audit_session.py'] — See the exact caret scenario and helpers that were deleted.
+- read_file: tests/test_release_audit_session.py — Read the file header and keys to restore the deleted scenario's imports and keys.
+- run: ['grep', '-n', 'def input_room\\|def cell_width\\|INPUT_TOP_LEFT\\|INPUT_SIDE\\|INPUT_MARGIN\\|INPUT_BOTTOM_LEFT', 'forgel_code/screen.py'] — Confirm the screen helpers the restored scenario relies on still exist.
+- read_file: tests/test_release_audit_session.py — Read TerminalSession to place the restored caret_place and resize helpers.
+- read_file: tests/test_release_audit_session.py — Read the class helpers around message_rows to restore window_rows and wait_for_caret.
+- edit_file: tests/test_release_audit_session.py — Restore the docstring statement the previous attempt deleted along with the scenario.
+- edit_file: tests/test_release_audit_session.py — Restore the coverage description of the caret scenario.
+- edit_file: tests/test_release_audit_session.py — Restore the keys the caret scenario presses.
+- edit_file: tests/test_release_audit_session.py — Restore the terminal helpers the caret scenario uses.
+- edit_file: tests/test_release_audit_session.py — Restore the drawn-row helpers the caret scenario compares against.
+- edit_file: tests/test_release_audit_session.py — Restore the caret-waiting helper the scenario uses.
+- edit_file: tests/test_release_audit_session.py — Restore the real-terminal caret scenario the review requires to stay.
+- run: ['git', 'diff', '1e26e42', '--', 'tests/test_release_audit_session.py'] — Check the restored file matches the version before the scenario was deleted.
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in'] — Run the restored real-terminal caret scenario to see whether it passes.
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_release_audit_session'] — Run the whole real-terminal proof file, including the restored scenario.
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in'] — Repeat the restored scenario to confirm it is stable, not flaky.
+- run: ['git', 'diff', '--stat', 'b6df014', '--', 'tests/test_release_audit_session.py'] — Confirm the net change set no longer removes the caret scenario relative to the task base.
+- run: ['git', 'diff', 'b6df014', '--', 'tests/test_release_audit_session.py'] — Review the net diff of the proof file against the task base.
+- run: ['git', 'status', '--porcelain'] — Confirm only the proof file changed in this attempt.
+- run: ['python3', '-m', 'py_compile', 'tests/test_release_audit_session.py'] — Check the restored file compiles.
