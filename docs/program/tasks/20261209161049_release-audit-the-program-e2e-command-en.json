@@ -1,0 +1,37 @@
+{
+  "id": "20261209161049_release-audit-the-program-e2e-command-en",
+  "title": "Release audit: the program e2e command 'env PYTHONPATH=src python tests/e2e/run_client_terminal",
+  "spec": "",
+  "summary": "the program e2e command 'env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py' exited 1: ───────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS continued conversation: earlier output stays in the scrollback [ease: unknown state: ready for the next message project: terminal-e2e-b496d703 (from the startup folder) release: unknown state: 1 more message(s) accepted, waiting for the engine accepted: Show the greeting module as code. you Show the greeting module as code. project: terminal-e2e-b496d703 (from the startup folder) release: unknown state: the agent is working, the answer arrives as it is written]\nFAIL client terminal e2e is red: active project: a session started where no attached repository exists shows the project the engine is working on, active project: the screen says the active project was inherited from the engine",
+  "requirements": [
+    "the program e2e command 'env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py' exited 1: ───────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS continued conversation: earlier output stays in the scrollback [ease: unknown state: ready for the next message project: terminal-e2e-b496d703 (from the startup folder) release: unknown state: 1 more message(s) accepted, waiting for the engine accepted: Show the greeting module as code. you Show the greeting module as code. project: terminal-e2e-b496d703 (from the startup folder) release: unknown state: the agent is working, the answer arrives as it is written]\nFAIL client terminal e2e is red: active project: a session started where no attached repository exists shows the project the engine is working on, active project: the screen says the active project was inherited from the engine"
+  ],
+  "acceptance": [
+    "The required behavior is present: the program e2e command 'env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py' exited 1: ───────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS continued conversation: earlier output stays in the scrollback [ease: unknown state: ready for the next message project: terminal-e2e-b496d703 (from the startup folder) release: unknown state: 1 more message(s) accepted, waiting for the engine accepted: Show the greeting module as code. you Show the greeting module as code. project: terminal-e2e-b496d703 (from the startup folder) release: unknown state: the agent is working, the answer arrives as it is written]\nFAIL client terminal e2e is red: active project: a session started where no attached repository exists shows the project the engine is working on, active project: the screen says the active project was inherited from the engine"
+  ],
+  "work_packages": [],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
+  "release_id": "20261207103830172322_make-the-forgel-code-terminal-client-choose-its-",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-09T16:10:49+00:00"
+    }
+  ],
+  "created_at": "2026-12-09T16:10:49+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}

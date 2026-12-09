@@ -28,13 +28,15 @@ Make the Forgel Code terminal client choose its active project automatically fro
 - `20261208111733_end-a-decision-when-the-model-client-can` — End a decision when the model client cannot answer (main, done)
 - `20261208193411_make-an-engine-pause-hold-only-the-task-` — Make an engine pause hold only the task it pauses (main, done)
 - `20261208205852_stop-the-pipeline-from-repeating-itself-` — Stop the pipeline from repeating itself at the approval gate (main, done)
-- `20261208232442_make-the-installer-s-fresh-login-shell-p` — Make the installer's fresh-login-shell PATH check complete and pass (main, paused)
-- `20261209140432_release-audit-escalated-files-outside-a-` — Release audit: Escalated files outside a task's change set are routed to the task whose recorde (main, pending)
-- `20261209140432_release-audit-the-unit-suite-command-pyt` — Release audit: the unit suite command 'python3 -m unittest discover -s tests' exited 1: l-code\ (main, pending)
-- `20261209140835_make-the-client-installer-s-fresh-login-` — Make the client installer's fresh-login-shell check wait for and report the shell's own answer (code, pending)
+- `20261208232442_make-the-installer-s-fresh-login-shell-p` — Make the installer's fresh-login-shell PATH check complete and pass (main, done)
+- `20261209140432_release-audit-escalated-files-outside-a-` — Release audit: Escalated files outside a task's change set are routed to the task whose recorde (main, done)
+- `20261209140432_release-audit-the-unit-suite-command-pyt` — Release audit: the unit suite command 'python3 -m unittest discover -s tests' exited 1: l-code\ (main, done)
+- `20261209140835_make-the-client-installer-s-fresh-login-` — Make the client installer's fresh-login-shell check wait for and report the shell's own answer (code, done)
+- `20261209161049_release-audit-starting-the-client-in-a-f` — Release audit: Starting the client in a folder that lies in no repository attached to a project (main, pending)
+- `20261209161049_release-audit-the-program-e2e-command-en` — Release audit: the program e2e command 'env PYTHONPATH=src python tests/e2e/run_client_terminal (main, pending)
 
 ## Audit
 
-- Rounds: 1
+- Rounds: 2
 - Verdict: fail
 - Report: `docs/program/releases/20261207103830172322_make-the-forgel-code-terminal-client-choose-its-/audit.md`

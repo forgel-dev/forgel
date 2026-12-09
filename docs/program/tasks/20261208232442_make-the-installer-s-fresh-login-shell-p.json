@@ -110,7 +110,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "paused",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -167,11 +167,19 @@
     {
       "status": "paused",
       "at": "2026-12-09T14:08:35+00:00"
+    },
+    {
+      "status": "review",
+      "at": "2026-12-09T15:21:45+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-09T15:23:38+00:00"
     }
   ],
   "created_at": "2026-12-08T23:24:42+00:00",
   "started_at": "2026-12-09T14:04:32+00:00",
-  "finished_at": "2026-12-09T14:06:47+00:00",
+  "finished_at": "2026-12-09T15:23:38+00:00",
   "result": {
     "summary": "The only remaining failing check cannot be fixed from this task's repository.\n\nWhat is left, exactly: the reviewer's two failures come from the client repository (`code`), not from `main`. `tests/test_install_timeout_verdict.py:206` (`test_step_inside_the_bound_keeps_its_own_nonzero_outcome`) and the \"did not put forgel-code on PATH\" test drive `code`'s own `install.sh`, which still stops its fresh-login-shell step after one second and prints \"the check was stopped after 1s\". The spec's subject — \"the installed client\", \"forgel-code on PATH\" — and those tests live in `code`; this task's record says `repo_id: main`, and my role lets me edit only this one repository.\n\nEvidence that nothing in `main` can change that outcome:\n- `grep -rn --exclude-dir=docs --exclude-dir=.venv --exclude-dir=.forgel \"install_timeout_verdict|bounded_run|did not put\" .` in `main` → no match; neither the client's check helper nor the tests that encode the expected behaviour exist here.\n- `main`'s `install.sh` contains no reference to `forgel-code`; it installs and verifies the engine (`forgel`) only, and `src/`, `tests/` and `Makefile` never invoke the client's installer or its suite (`Makefile:test` runs `main`'s tests only).\n- `main`'s part of the task is complete and green: `sh -n install.sh` is clean, and `python3 -m unittest tests.test_install -v` → 16 tests, OK (59.9 s), including the slow-login-shell, never-answers, unresolved-name, truthful-result, recorded-resolution and repeat-run checks that the previous attempt added to `install.sh` and `tests/test_install.py`, with `docs/install.md` and `README.md` corrected as text only.\n\nDecision needed (one of these, both outside my role boundary):\n1. Re-home this task to the client repository (`code`), whose `install.sh` is the installer the specification describes; its tests already expect the corrected behaviour, so the same fix — wait for the shell's own answer, bound it so that reaching the bound is a failure, report the shell's own step outcome when it ends inside the bound, and record the resolved location or the not-found statement on success and failure — applies there.\n2. Keep this task as the `main` half and queue a companion task in `code` that gives `code`'s `install.sh` that behaviour; the release's unit gate for `code` stays red until it lands.\n\nFiles carrying `main`'s half of the change, already in the tree and to be kept: `install.sh`, `tests/test_install.py`, `docs/install.md`, `README.md`.",
     "files_changed": [
@@ -860,9 +868,8 @@
     },
     "report": "docs/program/agent/20261208232442_make-the-installer-s-fresh-login-shell-p.md",
     "last_failure": {
-      "kind": "code",
-      "message": "task QA failed: the task repository is committed [task main @ /Users/okalistratov/Documents/sites/metaharness]: the task repository still has the task's uncommitted files: README.md, docs/install.md, install.sh, tests/test_install.py",
-      "retryable": null
+      "kind": "agent",
+      "message": "The only remaining failing check cannot be fixed from this task's repository.\n\nWhat is left, exactly: the reviewer's two failures come from the client repository (`code`), not from `main`. `tests/test_install_timeout_verdict.py:206` (`test_step_inside_the_bound_keeps_its_own_nonzero_outcome`) and the \"did not put forgel-code on PATH\" test drive `code`'s own `install.sh`, which still stops its fresh-login-shell step after one second and prints \"the check was stopped after 1s\". The spec's subject — \"the installed client\", \"forgel-code on PATH\" — and those tests live in `code`; this task's record says `repo_id: main`, and my role lets me edit only this one repository.\n\nEvidence that nothing in `main` can change that outcome:\n- `grep -rn --exclude-dir=docs --exclude-dir=.venv --exclude-dir=.forgel \"install_timeout_verdict|bounded_run|did not put\" .` in `main` → no match; neither the client's check helper nor the tests that encode the expected behaviour exist here.\n- `main`'s `install.sh` contains no reference to `forgel-code`; it installs and verifies the engine (`forgel`) only, and `src/`, `tests/` and `Makefile` never invoke the client's installer or its suite (`Makefile:test` runs `main`'s tests only).\n- `main`'s part of the task is complete and green: `sh -n install.sh` is clean, and `python3 -m unittest tests.test_install -v` → 16 tests, OK (59.9 s), including the slow-login-shell, never-answers, unresolved-name, truthful-result, recorded-resolution and repeat-run checks that the previous attempt added to `install.sh` and `tests/test_install.py`, with `docs/install.md` and `README.md` corrected as text only.\n\nDecision needed (one of these, both outside my role boundary):\n1. Re-home this task to the client repository (`code`), whose `install.sh` is the installer the specification describes; its tests already expect the corrected behaviour, so the same fix — wait for the shell's own answer, bound it so that reaching the bound is a failure, report the shell's own step outcome when it ends inside the bound, and record the resolved location or the not-found statement on success and failure — applies there.\n2. Keep this task as the `main` half and queue a companion task in `code` that gives `code`'s `install.sh` that behaviour; the release's unit gate for `code` stays red until it lands.\n\nFiles carrying `main`'s half of the change, already in the tree and to be kept: `install.sh`, `tests/test_install.py`, `docs/install.md`, `README.md`."
     },
     "attempts": 0,
     "rework_count": 1,
@@ -1010,8 +1017,6 @@
     "failure": {
       "kind": "agent",
       "message": "The only remaining failing check cannot be fixed from this task's repository.\n\nWhat is left, exactly: the reviewer's two failures come from the client repository (`code`), not from `main`. `tests/test_install_timeout_verdict.py:206` (`test_step_inside_the_bound_keeps_its_own_nonzero_outcome`) and the \"did not put forgel-code on PATH\" test drive `code`'s own `install.sh`, which still stops its fresh-login-shell step after one second and prints \"the check was stopped after 1s\". The spec's subject — \"the installed client\", \"forgel-code on PATH\" — and those tests live in `code`; this task's record says `repo_id: main`, and my role lets me edit only this one repository.\n\nEvidence that nothing in `main` can change that outcome:\n- `grep -rn --exclude-dir=docs --exclude-dir=.venv --exclude-dir=.forgel \"install_timeout_verdict|bounded_run|did not put\" .` in `main` → no match; neither the client's check helper nor the tests that encode the expected behaviour exist here.\n- `main`'s `install.sh` contains no reference to `forgel-code`; it installs and verifies the engine (`forgel`) only, and `src/`, `tests/` and `Makefile` never invoke the client's installer or its suite (`Makefile:test` runs `main`'s tests only).\n- `main`'s part of the task is complete and green: `sh -n install.sh` is clean, and `python3 -m unittest tests.test_install -v` → 16 tests, OK (59.9 s), including the slow-login-shell, never-answers, unresolved-name, truthful-result, recorded-resolution and repeat-run checks that the previous attempt added to `install.sh` and `tests/test_install.py`, with `docs/install.md` and `README.md` corrected as text only.\n\nDecision needed (one of these, both outside my role boundary):\n1. Re-home this task to the client repository (`code`), whose `install.sh` is the installer the specification describes; its tests already expect the corrected behaviour, so the same fix — wait for the shell's own answer, bound it so that reaching the bound is a failure, report the shell's own step outcome when it ends inside the bound, and record the resolved location or the not-found statement on success and failure — applies there.\n2. Keep this task as the `main` half and queue a companion task in `code` that gives `code`'s `install.sh` that behaviour; the release's unit gate for `code` stays red until it lands.\n\nFiles carrying `main`'s half of the change, already in the tree and to be kept: `install.sh`, `tests/test_install.py`, `docs/install.md`, `README.md`."
-    },
-    "pause_reason": "handed over its work to task 20261209140835_make-the-client-installer-s-fresh-login-",
-    "paused_from": "failed"
+    }
   }
 }

@@ -21,7 +21,9 @@
     "20261207111152_stream-the-live-progress-of-the-running-",
     "20261207111152_show-the-running-work-and-its-progress-l",
     "20261207111152_move-the-caret-across-wrapped-long-lines",
-    "20261207111152_prove-all-four-behaviours-in-a-real-term"
+    "20261207111152_prove-all-four-behaviours-in-a-real-term",
+    "20261209161049_release-audit-starting-the-client-in-a-f",
+    "20261209161049_release-audit-the-program-e2e-command-en"
   ],
   "repos": {
     "main": {
@@ -52,9 +54,9 @@
     }
   },
   "audit": {
-    "rounds": 1,
+    "rounds": 2,
     "verdict": "fail",
-    "summary": "The three owner capabilities are present and exercised: the installed client resolves its project from the startup folder or inherits the engine's project, shows the running work and release stage in its two-row work-state section, and walks the caret over the drawn rows of a long wrapped message; the full declared real-terminal client e2e and the engine, session, control and self-hosting e2e all ran green. The release cannot pass as delivered: the client repository's unit suite exits nonzero (806 tests, 2 failures) on the installer's fresh-login-shell check, because the client's install.sh still abandons that check after one second and reports the timeout instead of the step's own outcome. Several product changes in the change set are also attributed to no reviewed task: escalated-file routing with the removal of the milestone stop and its configuration option (D-113/D-114), the pause-hold/handover-resume runtime behaviour specified by task 8 whose change set is documentation only, and the client terminal left-guard and request-handover code. The supplied coverage matrix was stale (it named tasks 0/1/5 for the project-resolution work); the matrix below is corrected against the actual task list and the audit-run evidence. Runtime suites failed: python3 -m unittest discover -s tests (exit 1); python3 -m unittest discover -s tests (exit 1); python3 -m unittest discover -s tests (exit 1).",
+    "summary": "The release delivers the folder-derived active project, the live work-progress section, the compact/no-reprint work state and the wrapped-row caret navigation, and every unit suite the runtime ran is green (code: 813 tests OK; main: exit 0 three times). The release's own real-terminal gate, however, is red: `env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py` exited 1, failing exactly the inherited-engine-project behaviour and the header statement of that origin — a named owner requirement (FR-2, AC-2, FR-12, AC-5) therefore has no green real-terminal evidence, which blocks publication. The coverage matrix is corrected accordingly: several rows still claimed that run exited 0 and ended green. One further non-blocking finding: the removal of the documented FORGEL_PLAN_ON_FAILURE option, its configuration code and its tests appears in the range but in no task's recorded change set. Runtime suites failed: env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py (exit 1).",
     "report": "docs/program/releases/20261207103830172322_make-the-forgel-code-terminal-client-choose-its-/audit.md",
     "task_ids": [
       "20261207111152_move-the-caret-across-wrapped-long-lines",
@@ -67,7 +69,10 @@
       "20261208111733_end-a-decision-when-the-model-client-can",
       "20261208193411_make-an-engine-pause-hold-only-the-task-",
       "20261208205852_stop-the-pipeline-from-repeating-itself-",
-      "20261208232442_make-the-installer-s-fresh-login-shell-p"
+      "20261208232442_make-the-installer-s-fresh-login-shell-p",
+      "20261209140432_release-audit-escalated-files-outside-a-",
+      "20261209140432_release-audit-the-unit-suite-command-pyt",
+      "20261209140835_make-the-client-installer-s-fresh-login-"
     ],
     "revisions": {
       "20261207111152_move-the-caret-across-wrapped-long-lines": "done|41d0e8e111eea636210454e1eff9467e46ade78b|0",
@@ -80,68 +85,39 @@
       "20261208111733_end-a-decision-when-the-model-client-can": "done|0b27ed97102a500af2137d1eba069f424ef7cfd1|0",
       "20261208193411_make-an-engine-pause-hold-only-the-task-": "done|5132c025612ae4e37d98441520d269d2c5c9af56|0",
       "20261208205852_stop-the-pipeline-from-repeating-itself-": "done|a9c3b4f985eaa09230e1f30fd1add2a29560fe13|0",
-      "20261208232442_make-the-installer-s-fresh-login-shell-p": "done|1cacf56fdec9924a54cdb19a11972fe337924531|0"
+      "20261208232442_make-the-installer-s-fresh-login-shell-p": "done|98794c698e953b062c1048a131cbed2c755569f8|0",
+      "20261209140432_release-audit-escalated-files-outside-a-": "done|d40008fd73b3895d6286e459fd1188358725a1f1|0",
+      "20261209140432_release-audit-the-unit-suite-command-pyt": "done|a457d5fa3163ab891e269dd10e01850eb02b081b|0",
+      "20261209140835_make-the-client-installer-s-fresh-login-": "done|85f51f7216b98741bc249e668971c20e36e3d0dc|0"
     },
-    "at": "2026-12-09T14:04:31+00:00",
+    "at": "2026-12-09T16:10:49+00:00",
     "errors": 0,
     "findings": [
       {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "code",
-        "issue": "The client repository's unit suite exits nonzero with two failures in the installer's fresh-login-shell check, because the client's install.sh still abandons that check after one second and reports a timeout instead of the step's own outcome.",
-        "behavior": "A login shell that takes longer than a second is reported as not putting forgel-code on PATH, and a check step that finishes with its own nonzero status is reported as 'stopped after 1s' rather than with that status; the installer's reported verdict is therefore not truthful.",
-        "task_id": "20261208232442_make-the-installer-s-fresh-login-shell-p",
-        "evidence": "python3 -m unittest discover -s tests exited 1: 'Ran 806 tests in 1259.874s' / 'FAILED (failures=2)'. FAIL test_step_inside_the_bound_keeps_its_own_nonzero_outcome (tests/test_install_timeout_verdict.py:206) expects 'the fresh login shell exited with status 3' but install.sh prints 'the check was stopped after 1s; a timed-out or signalled check is a failure'; the other failure prints 'install.sh: the fresh login shell did not put forgel-code on PATH' with 'PATH in the fresh shell: <empty>'. The release changes install.sh only in the main repository; the client repository's install.sh is not in its change set.",
-        "suggestion": "Make the client's fresh-login-shell verification wait for the shell's own answer and decide only by it, with a reached bound counted as a failure and the step's own exit status preserved; keep the client repository's test suite green."
-      },
-      {
-        "kind": "process_defect",
+        "kind": "requirement_gap",
         "severity": "major",
         "repo_id": "main",
-        "issue": "A large runtime product change — escalated-file routing and the removal of the milestone stop and its configuration option — is committed without any reviewed task covering it.",
-        "behavior": "Escalated files outside a task's change set are routed to the task whose recorded change set owns them and resumed from implementation, an unowned file gets its own task, no runtime marker or plan note parks work, and a stopped task no longer stops the rest of its milestone.",
-        "task_id": "",
-        "evidence": "Main diff adds src/forgel/escalation_routing.py (+534) and tests/test_escalation_routing.py (+319), removes FORGEL_PLAN_ON_FAILURE from .env.example and .env.deploy.example, and changes src/forgel/config.py, planner.py, runtime_ops.py, task_qa.py, task_review.py, tasks.py, tests/test_settings.py and tests/test_tasks.py; AGENTS.md, FORGEL.md and PLAN.md record D-113/D-114 as new. None of tasks 0-10 lists these files in files_changed or reviews this behaviour.",
-        "suggestion": "Create a task that specifies and reviews the delivered runtime behaviour (routed escalated files, no blocked plan notes, stopped tasks no longer halting their milestone) so the change is attributed to a reviewed task."
+        "issue": "The release's real-terminal gate is red on the inherited-engine-project behaviour and its stated origin, so a named owner requirement is unverified before publication.",
+        "behavior": "Starting the client in a folder that lies in no repository attached to a project does not show the project the engine is currently working on as the active project, and the screen does not say that the project was inherited from the engine, in the real terminal run the release requires.",
+        "task_id": "20261207111152_resolve-the-client-s-active-project-auto (task 3), with the real-terminal checks of 20261207111152_prove-all-four-behaviours-in-a-real-term (task 1)",
+        "evidence": "Runtime e2e `env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py` in main exited 1: 'FAIL client terminal e2e is red: active project: a session started where no attached repository exists shows the project the engine is working on, active project: the screen says the active project was inherited from the engine'. The unit suites are green (code: Ran 813 tests, OK; main: exit 0), and the coverage matrix still claimed this run exited 0 and ended 'PASS client terminal e2e is green'.",
+        "suggestion": "The inherited-project behaviour must be demonstrated by a green real-terminal run: the installed client started in a place outside any attached repository shows the engine's current project, states that it was inherited, and the declared gate ends green before the release is published."
       },
       {
         "kind": "process_defect",
         "severity": "minor",
         "repo_id": "main",
-        "issue": "The pause-hold and handover-resume runtime behaviour is delivered outside the task that specifies it, which changed only documentation and had QA skipped.",
-        "behavior": "A pause holds only its own task: the queue skips the paused task, the project's other queued tasks keep running and are reported, the project state reports the paused task as paused, and accepting a handover resumes the paused source from the stage the pause recorded.",
-        "task_id": "20261208193411_make-an-engine-pause-hold-only-the-task-",
-        "evidence": "Task 8 lists only docs/engine-behaviour.md and reports qa.status 'skipped'; its review states the behaviour and the replaced checks 'come from the surrounding change set'. The main diff changes src/forgel/daemon.py, tests/test_daemon.py and tests/test_tasks.py (234 lines) with the pause tests, and no task's recorded change set names tests/test_tasks.py or attributes the pause implementation. docs/engine-behaviour-audit.md is also changed although task 8 lists only docs/engine-behaviour.md.",
-        "suggestion": "Attribute the pause and handover-resume implementation and its tests to the task that specifies them, or give that behaviour its own reviewed task, so the delivered runtime behaviour is covered by a review."
+        "issue": "The removal of the documented FORGEL_PLAN_ON_FAILURE option, its configuration code and its tests is present in the range but in no task's recorded change set.",
+        "behavior": "The engine no longer offers the documented option that stops the rest of a milestone when a task finally fails; milestones always continue, and the option and its description are gone.",
+        "task_id": "20261209140432_release-audit-escalated-files-outside-a- (task 11) carries the related D-114 removal but does not list these files",
+        "evidence": "main base..head diff: `.env.example` and `.env.deploy.example` drop the FORGEL_PLAN_ON_FAILURE block, `src/forgel/config.py` loses 14 lines, `tests/test_settings.py` loses 28 lines of its tests, and README.md / docs/deploy.md are reworded; none of the 14 tasks lists src/forgel/config.py or tests/test_settings.py in its files_changed.",
+        "suggestion": "Give the removed milestone-stop option and its tests a task that states and reviews the new behaviour, so the change is attributable to a reviewed task rather than sitting inside the release range."
       },
       {
-        "kind": "process_defect",
-        "severity": "minor",
-        "repo_id": "code",
-        "issue": "Client product changes keeping the terminal clean after it is given back and handing a request's next work over from its own thread are in the change set but attributed to no reviewed task.",
-        "behavior": "After the session leaves, nothing further is drawn on the terminal, and an ending request hands the next one over itself so its last state is never composed after the session counts it idle — no late drawing or reprint disturbs the screen.",
-        "task_id": "20261207111152_show-the-running-work-and-its-progress-l",
-        "evidence": "The code diff changes forgel_code/terminal.py (a 'left' guard that drops writes after leave), forgel_code/interactive.py (start_worker/worker-thread handover) and tests/test_live_work.py (EndingRequestTest, TerminalGivenBackTest). Task 4's files_changed lists only tests/test_release_audit_session.py and its review says no product code is missing from the change; task 0's review covers only the caret width change in interactive.py.",
-        "suggestion": "Attach the terminal left-guard and request-handover behaviour to a reviewed task, or give it its own task so the change and its added tests are covered by an independent review."
-      },
-      {
-        "kind": "code_defect",
+        "kind": "requirement_gap",
         "severity": "major",
         "task": -1,
-        "issue": "the unit suite command 'python3 -m unittest discover -s tests' exited 1: mpleted\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] awaiting staging approval (pending)"
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "task": -1,
-        "issue": "the unit suite command 'python3 -m unittest discover -s tests' exited 1: mpleted\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] awaiting staging approval (pending)"
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "task": -1,
-        "issue": "the unit suite command 'python3 -m unittest discover -s tests' exited 1: l-code\\ninstall.sh: PATH block written:\\n# >>> forgel-code >>>\\ncase \":$PATH:\" in\\n    *\":/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/bin:\"*) ;;\\n    *) PATH=\"/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/bin:$PATH\" ;;\\nesac\\nexport PATH\\n# <<< forgel-code <<<\\ninstall.sh: PATH in the fresh shell: <empty>\\ninstall.sh: forgel-code resolves to: <not found>\\ninstall.sh: check that /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/stubs/bash reads /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-hx3u2usu/home/.bash_profile when it starts a login session\\n'\n\n----------------------------------------------------------------------\nRan 806 tests in 1259.874s\n\nFAILED (failures=2)"
+        "issue": "the program e2e command 'env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py' exited 1: ───────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS continued conversation: earlier output stays in the scrollback [ease: unknown state: ready for the next message project: terminal-e2e-b496d703 (from the startup folder) release: unknown state: 1 more message(s) accepted, waiting for the engine accepted: Show the greeting module as code. you Show the greeting module as code. project: terminal-e2e-b496d703 (from the startup folder) release: unknown state: the agent is working, the answer arrives as it is written]\nFAIL client terminal e2e is red: active project: a session started where no attached repository exists shows the project the engine is working on, active project: the screen says the active project was inherited from the engine"
       }
     ],
     "coverage": [
@@ -153,10 +129,10 @@
           1
         ],
         "acceptance": [
-          "AC-1: Starting the client inside an attached repository shows that project as active with no manual action",
-          "Task 3 acceptance criteria 1-3: root and nested folders of an attached repository resolve to that project, including a folder never used by the client before"
+          "AC-1: starting the client inside an attached repository shows that project as active with no manual action",
+          "Task 3 acceptance 1-3: root, nested and never-used folders of an attached repository resolve to that project"
         ],
-        "evidence": "Task 2 engine answer `project-for` covered by tests/test_project_resolution.py; task 3 client resolution covered by tests/test_project.py and tests/test_interactive.py; task 1 real-terminal proof; audit-run tests/e2e/run_client_terminal_e2e.py exit 0 with 'project: terminal-e2e-2ab5be99 (from the startup folder)'"
+        "evidence": "Task 2 tests/test_project_resolution.py and task 3 tests/test_project.py, tests/test_interactive.py pass (code suite: Ran 813 tests, OK). The audit-run `env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py` exited 1 overall, but its screens do show 'project: terminal-e2e-b496d703 (from the startup folder)', so the folder-derived case is demonstrated there."
       },
       {
         "requirement": "Active project inherited from the project the engine is currently working on when the startup folder lies in no attached repository",
@@ -166,10 +142,10 @@
           1
         ],
         "acceptance": [
-          "AC-2: Starting the client outside any attached repository shows the engine's current project as active",
-          "Task 3 acceptance criterion 4: the engine's current project is shown as active in that case"
+          "AC-2: starting the client outside any attached repository shows the engine's current project as active",
+          "Task 3 acceptance 4: the engine's current project is shown as active in that case"
         ],
-        "evidence": "Task 2 `active` answer covered by tests/test_project_resolution.py; task 3 covered by tests/test_project.py and tests/test_interactive.py; task 1 real-terminal inherited-project scenario; audit-run client terminal e2e green"
+        "evidence": "Task 2 tests/test_project_resolution.py and task 3 tests/test_project.py, tests/test_interactive.py pass. The audit-run real-terminal gate is RED on this requirement: exit 1 with 'FAIL client terminal e2e is red: active project: a session started where no attached repository exists shows the project the engine is working on, active project: the screen says the active project was inherited from the engine'. The matrix's earlier claim of a green run is stale."
       },
       {
         "requirement": "Plain statement that no project is active when neither the folder nor the engine names a project",
@@ -179,9 +155,9 @@
         ],
         "acceptance": [
           "AC-2 second clause: the client says plainly when there is none",
-          "Task 3 acceptance criterion 5: where neither rule names a project the client states plainly that none is active"
+          "Task 3 acceptance 5: where neither rule names a project the client states plainly that none is active"
         ],
-        "evidence": "Task 3 unit tests for the no-project case; task 1 real-terminal no-project scenario; audit-run client terminal e2e green"
+        "evidence": "Task 3 unit tests for the no-project case in tests/test_project.py and tests/test_interactive.py pass. The audit-run terminal e2e exited 1 before a green end, so this round has no terminal evidence for it beyond the unit tests."
       },
       {
         "requirement": "The automatically determined project is the one used for the work-state section and the task list; other projects are never mixed in",
@@ -190,10 +166,10 @@
           4
         ],
         "acceptance": [
-          "Task 3 acceptance criterion 8: every session operation that acts on a project acts on the active project",
+          "Task 3 acceptance 8: every session operation that acts on a project acts on the active project",
           "Task 4: the work-state section shows the running work of that one project"
         ],
-        "evidence": "Task 3 session tests (tests/test_interactive.py, tests/test_work_section.py); task 4 whole-session proof in tests/test_release_audit_session.py; audit-run client terminal e2e shows the resolved project's work state"
+        "evidence": "Task 3 session tests (tests/test_interactive.py, tests/test_work_section.py) pass; task 4 whole-session proof tests/test_release_audit_session.py ran 4 tests, OK; code suite 813 tests OK."
       },
       {
         "requirement": "How the project was determined (folder, engine inheritance, owner's own selection, or none) is understandable from the client's own screen",
@@ -202,10 +178,10 @@
           1
         ],
         "acceptance": [
-          "Task 3 acceptance criterion 7: the top of the screen states the active project and whether it was taken from the folder or inherited from the engine",
-          "Task 3 requirements 6-7 on the visible origin of the project"
+          "Task 3 acceptance 7: the top of the screen states the active project and whether it was taken from the folder or inherited from the engine",
+          "FR-12"
         ],
-        "evidence": "Task 3 unit tests for the header origin; audit-run client terminal e2e shows 'project: terminal-e2e-2ab5be99 (from the startup folder)'"
+        "evidence": "Task 3 unit tests for the header origin pass. The audit-run terminal e2e shows the folder origin ('project: terminal-e2e-b496d703 (from the startup folder)') but its inherited-origin check is among the red items ('the screen says the active project was inherited from the engine')."
       },
       {
         "requirement": "An explicit in-session selection overrides the resolved project for the rest of that session and never becomes the startup project of a later session",
@@ -213,10 +189,10 @@
           3
         ],
         "acceptance": [
-          "Task 3 acceptance criterion 9: an explicit switch changes the session's subsequent operations and is shown as the owner's own selection",
-          "Task 3 acceptance criterion 10: a switch leaves a later session's startup project decided by the folder"
+          "Task 3 acceptance 9: an explicit switch changes the session's subsequent operations and is shown as the owner's own selection",
+          "Task 3 acceptance 10: a switch leaves a later session's startup project decided by the folder"
         ],
-        "evidence": "Task 3 unit tests in tests/test_interactive.py and tests/test_project.py; review of task 3 confirms the session switch is not recorded for later sessions"
+        "evidence": "Task 3 unit tests in tests/test_interactive.py and tests/test_project.py pass; task 3 review confirms the switch is not recorded for later sessions."
       },
       {
         "requirement": "After a task is sent, live updating progress of the current task and, during a release, the current release stage is shown while the engine works",
@@ -226,10 +202,10 @@
           1
         ],
         "acceptance": [
-          "AC-3: Sending a task makes progress visible in the client while the engine works and keeps it updating until the work ends",
-          "Task 5: ordered progress events for task and release stage; task 4: the client's work section follows them"
+          "AC-3: sending a task makes progress visible in the client while the engine works and keeps it updating until the work ends",
+          "FR-6: the progress covers the current task and the current release stage"
         ],
-        "evidence": "Task 5 unit tests in tests/test_progress.py for the engine progress stream; task 4 whole-session real-terminal proof; task 1 real-terminal live-progress scenario including the release stage; audit-run client terminal e2e exit 0"
+        "evidence": "Task 5 engine progress stream covered by tests/test_progress.py; task 4 whole-session real-terminal proof in tests/test_release_audit_session.py ran 4 tests, OK; code suite 813 tests OK. The audit-run client terminal e2e exited 1, so the release gate provides no green run for this scenario."
       },
       {
         "requirement": "When the work finishes the client settles into its normal state and the completed result is shown as it is today",
@@ -238,10 +214,10 @@
           1
         ],
         "acceptance": [
-          "Task 4: the work-state section settles on the completed, interrupted and failed outcomes with the completed result still readable",
-          "AC-3: progress keeps updating until the work ends"
+          "Task 4: the work-state section settles on completed, interrupted and failed outcomes with the result still readable",
+          "FR-7"
         ],
-        "evidence": "Task 4's real-terminal proof in tests/test_release_audit_session.py; task 1's client terminal e2e includes the settled outcome after work; audit-run client terminal e2e exit 0"
+        "evidence": "Task 4 real-terminal proof in tests/test_release_audit_session.py (4 tests, OK); the audit-run terminal e2e exited 1 before a green end, so it does not corroborate a green gate."
       },
       {
         "requirement": "Live progress stays compact and does not break the terminal's own scrollback, selection or idle behaviour (no reprint on scroll, selection or idle)",
@@ -250,10 +226,10 @@
           1
         ],
         "acceptance": [
-          "Task 4: the section never exceeds its two rows, the journal rows above it are not rewritten, and paging keys cause no output",
+          "Task 4: the section never exceeds its two rows, the journal rows above it are not rewritten, paging keys cause no output",
           "AC-5: the verification still fails on repeated status output and a vanishing selection"
         ],
-        "evidence": "Task 4 whole-session proof; audit-run client terminal e2e PASS for scrolling, idle, resize and continued-conversation steps"
+        "evidence": "Task 4 whole-session proof exercises the two-row section and the untouched journal (tests/test_release_audit_session.py, 4 tests OK). The audit-run terminal e2e shows PASS for the idle, resize, interrupt and continued-conversation steps but ended exit 1 overall, so the gate itself is not green."
       },
       {
         "requirement": "Up and Down move the caret between the visual rows of a long wrapped input line",
@@ -265,10 +241,10 @@
           "AC-4 first part: every row of a long wrapped line can be reached with Up and Down",
           "Task 0: the caret walks the wrapped rows as the window draws them, keeping its horizontal place"
         ],
-        "evidence": "Task 0 DrawnRowsTest in tests/test_input.py (walking rows, column keeping and clamping, width change, wide characters); task 1 real-terminal long-line scenario; audit-run client terminal e2e exit 0"
+        "evidence": "Task 0 DrawnRowsTest in tests/test_input.py (walking rows, column keeping and clamping, width change, wide characters) passes in the audit-run code suite (Ran 813 tests, OK)."
       },
       {
-        "requirement": "Down on the last row moves the caret to the end of the text and Up on the first row moves it to the beginning, so the whole long line can be edited",
+        "requirement": "Down on the last row moves the caret to the end of the text and Up on the first row to the beginning, so the whole long line can be edited",
         "tasks": [
           0,
           1
@@ -277,7 +253,7 @@
           "AC-4: Down reaches the end of the text and Up reaches the beginning, and every row can be reached",
           "Task 0 acceptance: editing past the wrap and appending at the end after Down on the last row"
         ],
-        "evidence": "Task 0 unit tests test_down_walks_every_drawn_row_and_reaches_the_end, test_the_text_past_the_wrap_can_be_reached_and_edited and test_down_on_the_last_row_reaches_the_end_and_typing_appends_there; task 1 real-terminal long-line step; audit-run client terminal e2e green"
+        "evidence": "Task 0 tests test_down_walks_every_drawn_row_and_reaches_the_end, test_the_text_past_the_wrap_can_be_reached_and_edited and test_down_on_the_last_row_reaches_the_end_and_typing_appends_there pass (code suite 813 tests, OK)."
       },
       {
         "requirement": "Real-terminal verification covers automatic project selection, live progress and long-line navigation and fails when one regresses, while still failing on repeated status output, a vanishing selection and a delayed keystroke",
@@ -289,7 +265,7 @@
           "AC-5: the real-terminal verification covers the four behaviours and keeps the earlier failure cases",
           "Task 1: the freshly started installed client is driven in a real terminal against the real engine and the run fails on any regression"
         ],
-        "evidence": "Task 1 review of the real-terminal run against the installed client and real engine; task 6 provides the display and graphics library the driver needs; audit-run tests/e2e/run_client_terminal_e2e.py exit 0 ending 'PASS client terminal e2e is green' with the scrolling, idle, resize and interrupt outcomes"
+        "evidence": "The audit-run `env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py` exited 1 ('FAIL client terminal e2e is red: active project: a session started where no attached repository exists shows the project the engine is working on, active project: the screen says the active project was inherited from the engine'). Task 6's X11 capability lets the driver run a real terminal (idle, resize, interrupt and continued-conversation steps report PASS), but the gate ends red and the matrix's 'exit 0 ... PASS client terminal e2e is green' claim is stale."
       },
       {
         "requirement": "The previously delivered screen, colour and real-terminal requirements stay in force (D-041)",
@@ -301,7 +277,19 @@
           "D-041: the earlier client screen, colour and real-terminal requirements remain in force",
           "AC-5: the verification still fails on repeated status output, a vanishing selection and a delayed keystroke"
         ],
-        "evidence": "Task 1 real-terminal scenario set retains the earlier outcomes; task 6 supplies the X11 capability for the terminal driver; audit-run client terminal e2e green including the selection, copy and scrolling behaviours"
+        "evidence": "The audit-run terminal e2e reports PASS for idle, resize, interrupt and continued-conversation behaviour with the earlier screen and header intact, but the run exited 1 overall, so the earlier requirements are not evidenced by a green gate in this round."
+      },
+      {
+        "requirement": "The client remains a normal terminal application: it keeps the terminal's scrollback, selection and clipboard and never reprints status on scroll, selection or idle",
+        "tasks": [
+          4,
+          1
+        ],
+        "acceptance": [
+          "Scope boundary: the client keeps the terminal's own scrollback, selection and clipboard",
+          "AC-5: the verification still fails on repeated status output and a vanishing selection"
+        ],
+        "evidence": "Task 4 proof and the audit-run PASS lines for idle and resize; the overall audit-run gate is red (exit 1), so this boundary is not confirmed by a green real-terminal run."
       }
     ]
   },

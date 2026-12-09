@@ -1,0 +1,100 @@
+{
+  "id": "20261209161049_release-audit-starting-the-client-in-a-f",
+  "title": "Release audit: Starting the client in a folder that lies in no repository attached to a project",
+  "spec": "docs/program/specs/20261209161049_release-audit-starting-the-client-in-a-f.md",
+  "summary": "Starting the client in a folder that lies in no repository attached to a project does not show the project the engine is currently working on as the active project, and the screen does not say that the project was inherited from the engine, in the real terminal run the release requires.",
+  "requirements": [
+    "Whenever a session runs, the engine makes the project it is currently working on available for that session, or states explicitly that it has none.",
+    "The engine distinguishes how the active project came to be active — resolved from the folder the session was started in, inherited from the engine's current project, or chosen explicitly by the owner — and makes that distinction available together with the project.",
+    "When the folder yields no attached project and the engine has no current project, the engine states that no project is active instead of a placeholder, a default name or another project's identity.",
+    "For the rest of a session the active project stays as first reported unless the owner chooses otherwise, and it is the project whose tasks and work state belong to that session; tasks of other projects are never reported.",
+    "An explicit selection made during a session replaces the folder-derived or inherited project for the rest of that session, is reported as an explicit choice, and from then on only that project's tasks and work state belong to the session.",
+    "The real terminal verification covers a session started in a folder that lies in no project-attached place while the engine is working on a project, and requires that project to appear as the active project with the session stating that it came from the engine.",
+    "That verification passes only when the project is shown as active and labelled as coming from the engine; it fails when no project is shown, another project is shown, or the origin is not stated.",
+    "The same verification covers a session where neither the folder nor the engine yields a project and requires the session to state plainly that no project is active while showing no tasks of other projects.",
+    "That verification drives the real interactive terminal program in an actual terminal session; a stand-in for the owner's input or for the screen is never accepted in its place.",
+    "Every terminal behaviour already required — identity at startup, visibly distinct regions, a compact project-scoped work state, a project derived from the folder, live progress, navigation of long wrapped input, typing, scrolling, selection and copying, answer formats, multi-line editing, interruption, resizing and continuing a session — still works, and none of it is removed, skipped or weakened."
+  ],
+  "acceptance": [
+    "Starting in a folder inside an attached project reports that project as active with the origin 'from the folder', judged by the repository test gate.",
+    "Starting in a folder in no attached project while the engine is working on a project reports that project as active with the origin 'from the engine', judged by the repository test gate.",
+    "Starting where neither the folder nor the engine yields a project reports no active project, never a placeholder, a default name or another project, judged by the repository test gate.",
+    "An explicit choice during a session replaces the earlier project for the rest of that session, is reported as explicit, and leaves only that project's tasks and work state, judged by the repository test gate.",
+    "In the real terminal verification started outside every attached project, the project the engine is working on appears as active and is stated to come from the engine, judged by the repository test gate.",
+    "In the same verification run, a session with no project available from folder or engine states plainly that no project is active and shows no tasks of other projects, judged by the repository test gate.",
+    "The verification run reports the inherited-project situation as exercised and passing, and a run that leaves that situation unexercised does not satisfy this criterion, judged by the repository test gate.",
+    "Review confirms that the verification drove the real interactive terminal program in an actual terminal session, with no stand-in for the owner's input or for the screen, judged by review.",
+    "Every terminal behaviour already required still passes in the same verification run, judged by the repository test gate."
+  ],
+  "work_packages": [
+    {
+      "title": "Active project and its origin reported for a session",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Inherited project and no-project shown in a real terminal session",
+      "requirements": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Previously required terminal behaviour keeps passing",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Make the Forgel Code terminal client choose its active project automatically from the working folder or inherit the engine's current project, show live progress of the running task or release while work happens, and make Up/Down navigation reach the ends of long wrapped input lines",
+  "release_id": "20261207103830172322_make-the-forgel-code-terminal-client-choose-its-",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-09T16:10:49+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-09T16:10:50+00:00"
+    }
+  ],
+  "created_at": "2026-12-09T16:10:49+00:00",
+  "started_at": "2026-12-09T16:10:50+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
