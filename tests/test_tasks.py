@@ -100,6 +100,32 @@ class TasksTest(unittest.TestCase):
         self.assertNotIn("depends_on", first)
         self.assertNotIn("depends_on", second)
 
+    def test_an_accepted_task_left_in_review_settles_to_done(self) -> None:
+        task = tasks.create_task(
+            self.layout, "Accepted", ["A"], ["B"], repo_id="main"
+        )
+        tasks.update_task(
+            self.layout,
+            task["id"],
+            status="review",
+            result={
+                "acceptance": {
+                    "status": "accepted",
+                    "actor": "auto",
+                    "at": "2026-12-09T00:00:00+00:00",
+                    "notes": "",
+                },
+                "review": {"status": "pass"},
+            },
+        )
+        settled = tasks.reconcile_accepted(self.layout)
+        self.assertEqual(
+            [item["id"] for item in settled], [task["id"]]
+        )
+        stored = tasks.get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "done")
+
     def test_a_retry_releases_a_legacy_blocked_task(
         self,
     ) -> None:
