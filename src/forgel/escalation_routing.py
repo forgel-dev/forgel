@@ -7,12 +7,15 @@ immediately, before review acceptance or a controlling-agent decision, so the
 same paths are not passed from task to task.
 
 Ownership is evidence, not a guess: a task owns a path when its recorded
-change set (``files_changed``) or the work it carried over names the path. The
-owner takes the paths immediately and is resumed from implementation, because
-the files it owns are uncommitted and must go through its completion step.
-There is no hold between tasks: routing is the decision, so it does not wait
-for a marker, a pause or another task to finish. A path no task owns gets its
-own task, whose specification is written from the uncommitted change.
+change set (``files_changed``) or the work it carried over names the path or a
+directory containing it, an exact path is stronger evidence than a directory,
+and a finished or cancelled task never owns a path. The owner takes the paths
+immediately and is resumed from implementation, because the files it owns are
+uncommitted and must go through its completion step. There is no hold between
+tasks: routing is the decision, so it does not wait for a marker, a pause or
+another task to finish, and a hold recorded against the owner earlier is
+cleared with its reason kept as history. A path no task owns gets its own
+task, whose specification is written from the uncommitted change.
 """
 
 from __future__ import annotations
@@ -69,7 +72,11 @@ def _dirty_paths(
 
 
 def _owns(task: Mapping[str, Any], path: str) -> bool:
-    """Whether the task's recorded work covers this path."""
+    """Whether the task's recorded work covers this path.
+
+    A recorded change set names either a file or a directory; a directory
+    covers every path beneath it, with or without a trailing slash.
+    """
 
     carry = task.get("carry_over") or {}
     result = task.get("result") or {}
@@ -82,7 +89,7 @@ def _owns(task: Mapping[str, Any], path: str) -> bool:
             continue
         if path == item:
             return True
-        if item.endswith("/") and path.startswith(item):
+        if path.startswith(item.rstrip("/") + "/"):
             return True
     return False
 
@@ -106,8 +113,8 @@ def _owner(
 ) -> dict[str, Any] | None:
     """The unfinished task whose recorded work covers the path."""
 
-    candidates: list[dict[str, Any]] = []
-    for task in items:
+    candidates: list[tuple[int, dict[str, Any]]] = []
+    for index, task in enumerate(items):
         if str(task.get("id") or "") == str(source.get("id") or ""):
             continue
         if str(task.get("status") or "") in _TERMINAL_STATUSES:
@@ -117,17 +124,19 @@ def _owner(
             continue
         if not _owns(task, path):
             continue
-        candidates.append(task)
+        candidates.append((index, task))
     if not candidates:
         return None
+    # An exact path is stronger evidence than a directory that contains it;
+    # among equal evidence the most recently created task owns the path.
     return max(
         candidates,
-        key=lambda task: (
-            1 if _exact_ownership(task, path) else 0,
-            str(task.get("created_at") or ""),
-            str(task.get("id") or ""),
+        key=lambda pair: (
+            1 if _exact_ownership(pair[1], path) else 0,
+            str(pair[1].get("created_at") or ""),
+            pair[0],
         ),
-    )
+    )[1]
 
 
 def _add_owned_paths(
@@ -153,6 +162,42 @@ def _add_owned_paths(
     )
 
 
+def _release_hold(data: dict[str, Any]) -> None:
+    """Clear a recorded hold, keeping its reason as history.
+
+    Owning a path is a decision, not a blocker, so the hold no longer stops
+    the task. What was recorded as the reason stays readable in the task
+    record instead of disappearing with the marker.
+    """
+
+    summary = str(data.get("summary") or "").strip()
+    reason = (
+        summary[len("blocked:") :].strip()
+        if summary.lower().startswith("blocked:")
+        else ""
+    )
+    held_by = str(data.get("blocked_by") or "").strip()
+    if not reason and not held_by:
+        return
+    if not reason and summary:
+        # The hold is recorded by its marker; the recorded summary is what
+        # says why the task waited.
+        reason = summary
+    history = [
+        dict(item)
+        for item in (data.get("hold_history") or [])
+        if isinstance(item, dict)
+    ]
+    entry: dict[str, str] = {"at": _now(), "cleared": "ownership of routed files"}
+    if reason:
+        entry["reason"] = reason
+    if held_by:
+        entry["held_by"] = held_by
+    history.append(entry)
+    data["hold_history"] = history[-20:]
+    data.pop("blocked_by", None)
+
+
 def _resume_owner(
     layout: ProjectLayout,
     owner: Mapping[str, Any],
@@ -167,10 +212,11 @@ def _resume_owner(
     status = str(owner.get("status") or "")
     data = dict(owner.get("result") or {})
     # Ownership is not a question and not a blocker: the files belong to this
-    # task, so it takes them now. A legacy blocked marker is cleared; there
-    # is no hard hold between tasks.
-    data.pop("blocked_by", None)
+    # task, so it takes them now. A legacy blocked marker is cleared and its
+    # reason stays as history; there is no hard hold between tasks.
+    _release_hold(data)
     if status == "running":
+        tasks.update_task(layout, owner_id, result=data)
         log(
             f"[escalations] task {source_id}: {', '.join(paths)} "
             f"belong to task {owner_id}, which is already running"
@@ -467,9 +513,14 @@ def route_escalated_files(
         transferred: dict[str, str] = {}
         self_owned: list[str] = []
         unowned: list[dict[str, str]] = []
+        # A finished or cancelled task never owns a leftover path, not even
+        # the paths its own recorded change set names.
+        source_open = (
+            str(current.get("status") or "") not in _TERMINAL_STATUSES
+        )
         for entry in unresolved:
             path = entry["path"]
-            if _owns(source, path):
+            if source_open and _owns(current, path):
                 self_owned.append(path)
                 continue
             owner = _owner(items, source, path, repo_id)

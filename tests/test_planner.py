@@ -24,7 +24,7 @@ from forgel.planner import (
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
 from forgel.release_train import list_releases, load_release
-from forgel.tasks import list_tasks, update_task
+from forgel.tasks import create_task, list_tasks, update_task
 from tests import pin_peak_always
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -832,6 +832,70 @@ class PlannerTest(unittest.TestCase):
         update_task(self.layout, second["id"], status="done")
         summary = plan_status(self.layout, result.plan_id)
         self.assertEqual(summary["status"], "done")
+
+    def test_a_stopped_task_does_not_hold_the_rest_of_its_milestone(
+        self,
+    ) -> None:
+        from forgel.release_train import eligible_pending_task
+
+        stopped_reasons = {
+            "failed": "blocked: the format is unclear",
+            "blocked": "stopped by the controller: the format is unclear",
+            "paused": "the owner paused it",
+            "cancelled": "cancelled by the controller",
+        }
+        remaining: list[str] = []
+        stopped: list[str] = []
+        for index, status in enumerate(stopped_reasons):
+            plan_id = f"milestone-{status}"
+            first = create_task(
+                self.layout,
+                f"{status} task",
+                ["A"],
+                ["B"],
+                repo_id="main",
+                plan_id=plan_id,
+                order=index * 2 + 1,
+            )
+            second = create_task(
+                self.layout,
+                f"{status} remainder",
+                ["C"],
+                ["D"],
+                repo_id="main",
+                plan_id=plan_id,
+                order=index * 2 + 2,
+            )
+            update_task(
+                self.layout,
+                first["id"],
+                status=status,
+                result={"summary": stopped_reasons[status]},
+            )
+            stopped.append(first["id"])
+            remaining.append(second["id"])
+
+        taken: list[str] = []
+        while True:
+            task = eligible_pending_task(self.layout)
+            if task is None:
+                break
+            taken.append(task["id"])
+            update_task(self.layout, task["id"], status="done")
+        self.assertEqual(taken, remaining)
+
+        stored = {task["id"]: task for task in list_tasks(self.layout)}
+        for task_id in remaining:
+            self.assertEqual(stored[task_id]["status"], "done")
+            self.assertEqual(stored[task_id]["requirements"], ["C"])
+            self.assertEqual(stored[task_id]["acceptance"], ["D"])
+        for task_id in stopped:
+            self.assertIn(stored[task_id]["status"], stopped_reasons)
+            self.assertEqual(
+                stored[task_id]["result"]["summary"],
+                stopped_reasons[stored[task_id]["status"]],
+            )
+        self.assertEqual(len(stored), len(remaining) + len(stopped))
 
     def test_dry_run_creates_nothing(self) -> None:
         result = self._plan(dry_run=True)

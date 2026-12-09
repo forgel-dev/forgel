@@ -211,6 +211,324 @@ class EscalationRoutingTest(unittest.TestCase):
             created[0]["carry_over"]["files"], ["extra.py"]
         )
 
+    def _route(self, client=None) -> list[str]:
+        return escalation_routing.route_escalated_files(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            client or ScriptedModelClient([]),
+            log=lambda _m: None,
+        )
+
+    def test_a_directory_in_the_change_set_owns_the_path_beneath_it(self) -> None:
+        write_text(self.repo / "src" / "notes.py", "value = 2\n")
+        source = self._review_source(
+            [{"path": "src/notes.py", "reason": "left behind"}]
+        )
+        owner = self._task(
+            "Directory work", "pending", {"files_changed": ["src"]}
+        )
+
+        self._route()
+
+        stored_source = get_task(self.layout, str(source["id"]))
+        stored_owner = get_task(self.layout, str(owner["id"]))
+        assert stored_source is not None and stored_owner is not None
+        self.assertEqual(stored_source["result"]["escalated"], [])
+        self.assertEqual(
+            stored_source["result"]["escalation_routes"][0]["to"],
+            owner["id"],
+        )
+        self.assertIn("src/notes.py", stored_owner["carry_over"]["files"])
+        self.assertEqual(
+            stored_owner["result"]["resume_stage"], "developer"
+        )
+
+    def test_a_recorded_exact_path_beats_a_containing_directory(self) -> None:
+        write_text(self.repo / "src" / "notes.py", "value = 2\n")
+        source = self._review_source(
+            [{"path": "src/notes.py", "reason": "left behind"}]
+        )
+        exact = self._task(
+            "Exact work", "pending", {"files_changed": ["src/notes.py"]}
+        )
+        update_task(
+            self.layout,
+            str(exact["id"]),
+            created_at="2026-12-01T10:00:00+00:00",
+        )
+        directory = self._task(
+            "Directory work", "pending", {"files_changed": ["src"]}
+        )
+        update_task(
+            self.layout,
+            str(directory["id"]),
+            created_at="2026-12-02T10:00:00+00:00",
+        )
+
+        self._route()
+
+        stored = get_task(self.layout, str(exact["id"]))
+        assert stored is not None
+        self.assertIn("src/notes.py", stored["carry_over"]["files"])
+        stored_directory = get_task(self.layout, str(directory["id"]))
+        assert stored_directory is not None
+        self.assertEqual(stored_directory["carry_over"], {})
+        stored_source = get_task(self.layout, str(source["id"]))
+        assert stored_source is not None
+        self.assertEqual(
+            stored_source["result"]["escalation_routes"][0]["to"],
+            exact["id"],
+        )
+
+    def test_the_most_recently_created_owner_wins_an_equal_claim(self) -> None:
+        write_text(self.repo / "extra.py", "value = 2\n")
+        source = self._review_source(
+            [{"path": "extra.py", "reason": "left behind"}]
+        )
+        older = self._task(
+            "Older work", "pending", {"files_changed": ["extra.py"]}
+        )
+        update_task(
+            self.layout,
+            str(older["id"]),
+            created_at="2026-12-01T10:00:00+00:00",
+        )
+        newer = self._task(
+            "Newer work", "pending", {"files_changed": ["extra.py"]}
+        )
+        update_task(
+            self.layout,
+            str(newer["id"]),
+            created_at="2026-12-02T10:00:00+00:00",
+        )
+
+        self._route()
+
+        stored = get_task(self.layout, str(newer["id"]))
+        assert stored is not None
+        self.assertIn("extra.py", stored["carry_over"]["files"])
+        stored_older = get_task(self.layout, str(older["id"]))
+        assert stored_older is not None
+        self.assertEqual(stored_older["carry_over"], {})
+        stored_source = get_task(self.layout, str(source["id"]))
+        assert stored_source is not None
+        self.assertEqual(
+            stored_source["result"]["escalation_routes"][0]["to"],
+            newer["id"],
+        )
+
+    def test_a_finished_or_foreign_task_never_owns_the_path(self) -> None:
+        write_text(self.repo / "extra.py", "value = 2\n")
+        source = self._review_source(
+            [{"path": "extra.py", "reason": "nobody owns it"}]
+        )
+        done = self._task(
+            "Finished work", "done", {"files_changed": ["extra.py"]}
+        )
+        foreign = create_task(
+            self.layout, "Foreign work", ["A"], ["B"], repo_id="web"
+        )
+        update_task(
+            self.layout,
+            str(foreign["id"]),
+            result={"files_changed": ["extra.py"]},
+        )
+
+        self._route(ScriptedModelClient([SPEC, SPEC]))
+
+        stored_done = get_task(self.layout, str(done["id"]))
+        stored_foreign = get_task(self.layout, str(foreign["id"]))
+        assert stored_done is not None and stored_foreign is not None
+        self.assertEqual(stored_done["carry_over"], {})
+        self.assertEqual(stored_foreign["carry_over"], {})
+        self.assertEqual(stored_foreign["result"]["files_changed"], ["extra.py"])
+        created = [
+            task
+            for task in list_tasks(self.layout)
+            if str(task["id"]) not in {
+                str(source["id"]),
+                str(done["id"]),
+                str(foreign["id"]),
+            }
+        ]
+        self.assertEqual(len(created), 1)
+        self.assertEqual(created[0]["status"], "pending")
+        self.assertEqual(created[0]["carry_over"]["files"], ["extra.py"])
+        self.assertEqual(created[0]["requirements"], ["The notes are present."])
+        self.assertTrue(self.layout.artifact(created[0]["spec"]).exists())
+
+    def test_a_failed_owner_keeps_its_failure_as_history(self) -> None:
+        write_text(self.repo / "extra.py", "value = 2\n")
+        self._review_source(
+            [{"path": "extra.py", "reason": "belongs to the installer"}]
+        )
+        owner = self._task(
+            "Installer work",
+            "failed",
+            {
+                "files_changed": ["extra.py"],
+                "failure": {"kind": "code", "message": "the test failed"},
+            },
+        )
+
+        self._route()
+
+        stored = get_task(self.layout, str(owner["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertEqual(
+            stored["result"]["last_failure"]["message"], "the test failed"
+        )
+        self.assertNotIn("failure", stored["result"])
+
+    def test_a_review_owner_loses_its_pending_acceptance(self) -> None:
+        write_text(self.repo / "extra.py", "value = 2\n")
+        self._review_source(
+            [{"path": "extra.py", "reason": "belongs to the reviewer"}]
+        )
+        owner = self._task(
+            "Review work",
+            "review",
+            {
+                "files_changed": ["extra.py"],
+                "review": {"status": "pass"},
+                "acceptance": {"status": "pending", "reason": "waiting"},
+            },
+        )
+
+        self._route()
+
+        stored = get_task(self.layout, str(owner["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertNotIn("acceptance", stored["result"])
+        self.assertEqual(stored["result"]["resume_stage"], "developer")
+
+    def test_a_running_owner_takes_the_path_without_restarting(self) -> None:
+        write_text(self.repo / "extra.py", "value = 2\n")
+        self._review_source(
+            [{"path": "extra.py", "reason": "belongs to the running task"}]
+        )
+        owner = self._task(
+            "Running work", "running", {"files_changed": ["extra.py"]}
+        )
+
+        self._route()
+
+        stored = get_task(self.layout, str(owner["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "running")
+        self.assertIn("extra.py", stored["carry_over"]["files"])
+        self.assertNotIn("resume_stage", stored["result"])
+
+    def test_a_held_owner_keeps_the_hold_reason_as_history(self) -> None:
+        from forgel.release_train import eligible_pending_task
+
+        write_text(self.repo / "extra.py", "value = 2\n")
+        self._review_source(
+            [{"path": "extra.py", "reason": "belongs to the held task"}]
+        )
+        owner = self._task(
+            "Held work",
+            "blocked",
+            {
+                "files_changed": ["extra.py"],
+                "summary": "blocked: pick the output format",
+                "blocked_by": "decision",
+            },
+        )
+
+        self._route()
+
+        stored = get_task(self.layout, str(owner["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertNotIn("blocked_by", stored["result"])
+        self.assertEqual(
+            stored["result"]["hold_history"][0]["reason"],
+            "pick the output format",
+        )
+        eligible = eligible_pending_task(self.layout)
+        assert eligible is not None
+        self.assertEqual(eligible["id"], owner["id"])
+
+    def test_a_controller_hold_keeps_its_recorded_reason(self) -> None:
+        write_text(self.repo / "extra.py", "value = 2\n")
+        self._review_source(
+            [{"path": "extra.py", "reason": "belongs to the held task"}]
+        )
+        owner = self._task(
+            "Owner question",
+            "blocked",
+            {
+                "files_changed": ["extra.py"],
+                "summary": "needs the owner: choose the badge colour",
+                "blocked_by": "owner",
+            },
+        )
+
+        self._route()
+
+        stored = get_task(self.layout, str(owner["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertNotIn("blocked_by", stored["result"])
+        history = stored["result"]["hold_history"]
+        self.assertEqual(
+            history[0]["reason"],
+            "needs the owner: choose the badge colour",
+        )
+        self.assertEqual(history[0]["held_by"], "owner")
+
+    def test_a_plan_note_does_not_park_a_task_that_took_routed_files(
+        self,
+    ) -> None:
+        from forgel.release_train import eligible_pending_task
+
+        write_text(self.repo / "extra.py", "value = 2\n")
+        self._review_source(
+            [{"path": "extra.py", "reason": "belongs to the noted task"}]
+        )
+        owner = self._task(
+            "Noted work",
+            "pending",
+            {
+                "files_changed": ["extra.py"],
+                "plan_note": "the work waits for a decision",
+            },
+        )
+
+        self._route()
+
+        stored = get_task(self.layout, str(owner["id"]))
+        assert stored is not None
+        self.assertIn("extra.py", stored["carry_over"]["files"])
+        self.assertEqual(
+            stored["result"]["plan_note"], "the work waits for a decision"
+        )
+        eligible = eligible_pending_task(self.layout)
+        assert eligible is not None
+        self.assertEqual(eligible["id"], owner["id"])
+
+    def test_a_routed_path_is_not_handed_on_again(self) -> None:
+        write_text(self.repo / "extra.py", "value = 2\n")
+        self._review_source(
+            [{"path": "extra.py", "reason": "belongs to the installer"}]
+        )
+        owner = self._task(
+            "Installer work", "pending", {"files_changed": ["extra.py"]}
+        )
+
+        self.assertTrue(self._route())
+        self.assertEqual(self._route(), [])
+
+        stored = get_task(self.layout, str(owner["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertIn("extra.py", stored["carry_over"]["files"])
+
     def test_an_already_decided_path_is_cleared_and_released(self) -> None:
         source = self._review_source(
             [{"path": "decided.py", "reason": "already handled"}]
