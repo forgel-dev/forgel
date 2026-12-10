@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import dependencies, model_adapters, product, specs, tasks
+from . import dependencies, model_adapters, product, questions, specs, tasks
 from .adopt import AdoptError, add_repository, create_repository
 from .agent import build_context
 from .artifacts import write_text
@@ -80,7 +80,7 @@ class PlanResult:
     coverage_artifact: str = ""
     blocked: bool = False
     blockers: list[str] = field(default_factory=list)
-    questions: list[str] = field(default_factory=list)
+    questions: list[Any] = field(default_factory=list)
 
 
 def _now() -> str:
@@ -769,6 +769,28 @@ def plan_project(
     release_id = release_id.strip() or new_release_id(goal)
     max_tasks = max(1, min(int(max_tasks), MAX_TASKS))
     layout = ProjectLayout.detect(str(project["workspace"]))
+    waiting = questions.pending(layout, questions.PLANNER)
+    if waiting:
+        # The planner's turn stays suspended until the owner decides; it
+        # neither continues nor assumes a decision meanwhile.
+        raise PlanningError(
+            "the plan waits for the owner's decision: " + waiting[0].prompt
+        )
+    delivered = questions.deliveries(layout, questions.PLANNER)
+    declined = [
+        item for item in delivered if item.status == questions.DECLINED
+    ]
+    if declined:
+        questions.deliver(layout, delivered)
+        raise PlanningError(
+            "no decision was given: " + declined[0].prompt
+        )
+    if delivered:
+        intent_note += (
+            "Owner decisions on your questions (binding):\n"
+            + "\n\n".join(questions.decision_json(item) for item in delivered)
+            + "\n\n"
+        )
     try:
         environment = load_environment(layout)
     except Exception as exc:  # noqa: BLE001 - the contract is project data
@@ -826,6 +848,10 @@ def plan_project(
             )
         except ValueError as exc:
             raise PlanningError(str(exc)) from exc
+        if update.get("declined"):
+            raise PlanningError(
+                "no decision was given: " + str(update["declined"])
+            )
         if update.get("question"):
             options = " / ".join(update.get("options") or [])
             raise PlanningError(
@@ -933,6 +959,7 @@ def plan_project(
             continue
     if parsed is None:
         raise PlanningError("the planner did not return a plan")
+    questions.deliver(layout, delivered)
     notes, items, repositories = parsed
     if not e2e_enabled(layout.control):
         notes += (
@@ -1059,7 +1086,7 @@ def plan_project(
         str(entry["id"]) for entry in manifest_entries(layout)
     }
     task_specs: list[dict[str, Any]] = []
-    open_questions: list[str] = []
+    open_questions: list[Any] = []
     blocked_tasks: set[int] = set()
     review = None
     product_question = ""
@@ -1275,11 +1302,13 @@ def plan_project(
                 "- \"ask\": only when a product decision the owner must "
                 "make is required and research gave no answer; put one "
                 "short plain question in \"product_question\", 2-4 concrete "
-                "answer options in \"product_options\", and in "
-                "\"product_justification\" what was researched, what it "
-                "returned and why that is not enough to answer. Never turn "
-                "a specification defect that can be reworked into a "
-                "question.\n"
+                "answer options in \"product_options\" as objects with "
+                "\"label\" and \"description\", set \"product_multi_select\" "
+                "to true only when more than one option may be chosen at "
+                "once, and in \"product_justification\" what was "
+                "researched, what it returned and why that is not enough "
+                "to answer. Never turn a specification defect that can be "
+                "reworked into a question.\n"
                 "Never ignore a finding. Never choose respec or revise for "
                 "a preference, a wording change, a simpler alternative or "
                 "an improvement to an already valid plan. Never choose a "
@@ -1307,11 +1336,13 @@ def plan_project(
         product_question = str(
             data.get("product_question") or ""
         ).strip()
-        product_options = [
-            str(item).strip()
-            for item in (data.get("product_options") or [])
-            if str(item).strip()
-        ]
+        try:
+            product_options = questions.option_items(
+                data.get("product_options") or []
+            )
+        except questions.QuestionError:
+            product_options = []
+        product_multi_select = bool(data.get("product_multi_select"))
         product_justification = str(
             data.get("product_justification") or ""
         ).strip()
@@ -1423,13 +1454,27 @@ def plan_project(
         rewrite_all = True
     if product_question:
         global_blocked = True
-        open_questions.append(
-            {
-                "question": product_question,
-                "options": product_options,
-                "justification": product_justification,
-            }
-        )
+        record: questions.Question | None = None
+        if product_options:
+            try:
+                record = questions.ask(
+                    layout,
+                    questions.PLANNER,
+                    product_question,
+                    product_options,
+                    multi_select=product_multi_select,
+                )
+            except questions.QuestionError:
+                record = None
+        entry: dict[str, Any] = {
+            "question": product_question,
+            "options": [item.label for item in product_options],
+            "justification": product_justification,
+        }
+        if record is not None:
+            entry["id"] = record.id
+            entry["multi_select"] = record.multi_select
+        open_questions.append(entry)
         blockers.append(
             "the plan needs a product decision: " + product_question
         )

@@ -29,6 +29,8 @@ CLIENT_COMMANDS = {
     "live",
     "active",
     "project-for",
+    "questions",
+    "answer",
 }
 # Existing commands that gain a ``--json`` form.
 JSON_COMMANDS = {"status", "task", "plan", "pause", "resume", "daemon"}
@@ -87,6 +89,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     tasks = common("tasks", "List the task queue of a project")
     tasks.set_defaults(func=client_cli.tasks)
+
+    questions = common(
+        "questions", "List the decisions agents wait for the owner to make"
+    )
+    questions.set_defaults(func=client_cli.questions)
+
+    answer = common("answer", "Answer or decline one pending agent question")
+    answer.add_argument("--question", dest="question_id", default="")
+    answer.add_argument("--option", action="append", default=[])
+    answer.add_argument("--text", default="")
+    answer.add_argument("--decline", action="store_true")
+    answer.add_argument("--actor", default="owner")
+    answer.set_defaults(func=client_cli.answer)
 
     live = common("live", "Stream one session's work as ordered events")
     live.add_argument("--actor", default="owner")

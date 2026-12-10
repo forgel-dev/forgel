@@ -88,8 +88,9 @@ def conversation(
     """Recent turns of the session, read through the engine.
 
     The turns are the person's messages, the answers, the actions reported
-    while an answer was produced and the outcomes of decisions, in the order
-    they happened. An answer that was interrupted is marked as such.
+    while an answer was produced, the outcomes of decisions and the questions
+    agents asked with the answer or decline each received, in the order they
+    happened. An answer that was interrupted is marked as such.
     """
 
     from .agent import load_history
@@ -125,4 +126,10 @@ def conversation(
         if row.get("interrupted"):
             item["interrupted"] = True
         items.append(item)
-    return items
+    # The decisions agents asked and the answers they received belong to the
+    # project, not to one session: the owner sees them in the same read.
+    from . import questions as question_store
+
+    items.extend(question_store.conversation_items(layout))
+    items.sort(key=lambda item: str(item.get("at") or ""))
+    return items[-max(1, int(limit)):]

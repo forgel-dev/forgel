@@ -30,7 +30,10 @@ open, and the acceptance by which the delivery of each is judged:
    environment is used through, and for the engine's own console session;
 7. what the parameterized command surface returns to a script while a session is
    open, whether that session is the one the delivered environment is used
-   through or the engine's own console.
+   through or the engine's own console;
+8. how an agent that needs a decision puts a structured question to the owner,
+   how the owner answers in one of the offered ways or in their own words, and
+   how the answer or the decline returns to the agent that asked.
 
 It describes behaviour and outcomes as a person or another program observes
 them. It describes the behaviour this release delivers, not a proposal. It
@@ -805,6 +808,102 @@ accepted when a reader can confirm each of the following:
   instead of waiting indefinitely or being refused;
 - the session's own dialogue and outcomes are unchanged by the script's
   invocation, and the session answers its next message normally.
+
+## 8. Agent questions to the owner
+
+### Required behaviour
+
+**One structured question.** An agent that needs a decision the owner alone can
+make puts a question instead of guessing: a short prompt, an ordered set of
+ready-made options each carrying a label and a short description, and an
+always-available way for the owner to answer in their own words. A question
+carries at least one option, and two options never carry the same label.
+
+**Only a granted agent asks.** The capability is granted per agent. An agent
+that does not hold it cannot put a question through this mechanism and its work
+continues as it does today. An agent granted the capability later can ask
+without any other change.
+
+**A single answer for a single-select question.** A single-select question is
+answered by exactly one thing: one of the offered options or the owner's own
+words. An answer that carries an option together with own words is refused, and
+so is an answer that carries neither. The delivered answer names the chosen
+option, or states that it is the owner's own words, and carries those words
+exactly as the owner wrote them. A chosen option keeps the label and the
+description it was offered with.
+
+**A multi-select question.** A multi-select question accepts more than one of
+the offered options at once and, in addition, the owner's own words. The
+delivered answer carries exactly the chosen options, in the order they were
+offered, plus the owner's words when they were given, and never an option that
+was not chosen. A multi-select answer with nothing chosen and no own words is
+refused: no decision is delivered and the question stays open for the owner to
+answer again.
+
+**Suspension.** An agent that puts a question suspends its own turn until an
+answer or a decline exists; it neither continues nor assumes a default decision
+meanwhile. The suspended agent reports the open question instead of doing work
+that depends on it.
+
+**Several pending questions.** The open questions of a project are read together
+in the order they were asked. The owner answers them one at a time, and each
+answer is attached to the question it answers and to the agent that asked it. An
+answer is never applied to another question, whether the questions come from
+different agents or from the same agent at different times. An agent receives
+only the answers to its own questions.
+
+**A decline.** The owner may decline a question. A declined question is a
+legitimate outcome, not an error: the asking agent is told that no decision was
+given and does not proceed as though an answer existed.
+
+**The record.** Every question, the answer given or the decline, and the agent
+that asked stay readable in the project's conversation history for both the
+owner and the agent.
+
+### The engine commands
+
+The parameterized command surface exposes the mechanism to a client:
+
+- `forgel questions` — the open questions of a project in the order they were
+  asked, as a `questions` list. Each entry carries `id`, `agent`, `session`,
+  `prompt`, `options` (each `label` and `description`), `multi_select`,
+  `free_text`, `asked_at`, `status` and `answer`.
+- `forgel answer --question <id>` — records the owner's answer. `--option`
+  names one offered option by its label or its position counting from zero and
+  repeats for a multi-select question; `--text` carries the owner's own words;
+  `--decline` records that no decision was given. The answer names one of the
+  two kinds for a single-select question and at least one of them for a
+  multi-select question.
+
+The answer command returns the answered question and the `decision` the asking
+agent receives: `question`, `agent`, `prompt`, `multi_select`, `declined`,
+`choices` (each chosen option's `label` and `description`, in the order offered)
+and `text` (the owner's own words exactly as written) with `own_text`. A refused
+answer reports the error and returns the same question in its open state, so the
+owner is asked again.
+
+### Acceptance
+
+Delivery of this area is judged by reading this area together with the engine's
+tests, and is accepted when a reader can confirm each of the following:
+
+- an agent holding the capability puts a single-select question with options
+  carrying labels and descriptions and the owner's own words available, and the
+  delivered answer names the chosen option and the agent resumes with it;
+- an answer carrying an option and own words at once, or neither, is refused,
+  and the delivered answer carries the owner's words exactly as written;
+- a multi-select answer carries exactly the chosen options in the order offered
+  plus the owner's words, and an empty multi-select answer is refused and asked
+  again;
+- a suspended agent performs no work that depends on its open question until an
+  answer or a decline exists;
+- several open questions are read as one ordered list, and each answer reaches
+  only the agent and the question it belongs to;
+- an agent without the capability cannot put a question and its work continues
+  as before, and an agent granted the capability later can ask;
+- a declined question tells the asking agent that no decision was given;
+- every question, answer and decline stays readable in the conversation history
+  together with the asking agent.
 
 ## No open questions
 

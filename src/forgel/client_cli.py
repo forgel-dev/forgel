@@ -8,7 +8,8 @@ flag the command keeps the human-readable text.
 
 The envelope is flat: ``ok``, ``kind``, ``text``, ``error`` plus one
 operation-specific field (``task``, ``tasks``, ``plan``, ``project``,
-``projects``, ``history``, ``paused`` or ``cycles``). Free text goes through
+``projects``, ``history``, ``questions``, ``answer``, ``paused`` or
+``cycles``). Free text goes through
 :func:`forgel.outcome.handle_outcome`, which delegates to the same
 ``CommandRouter`` the console and Telegram use; the CLI never reimplements a
 command.
@@ -28,6 +29,7 @@ from . import model_adapters
 from . import pending
 from . import progress
 from . import project_resolution
+from . import questions as question_store
 from . import release_train
 from . import session as session_store
 from . import tasks as task_store
@@ -721,6 +723,110 @@ def tasks(settings: Settings, ledger: Ledger, args: Any) -> int:
         args,
         envelope(
             True, "tasks", text, project=project_ref(project), tasks=items
+        ),
+    )
+    return 0
+
+
+def _question_text(args: Any, item: dict[str, Any]) -> str:
+    """One question and its options, for a person reading the answer."""
+
+    lines = [str(item.get("prompt") or "")]
+    if item.get("multi_select"):
+        lines.append("   " + _say(args, "client_question_multi"))
+    for index, option in enumerate(item.get("options") or []):
+        label = f"{chr(97 + index)}) {option.get('label', '')}"
+        description = str(option.get("description") or "").strip()
+        if description:
+            label += " — " + description
+        lines.append("   " + label)
+    lines.append("   " + _say(args, "client_question_free_text"))
+    return "\n".join(lines)
+
+
+def questions(settings: Settings, ledger: Ledger, args: Any) -> int:
+    """The decisions the agents wait for the owner to make, oldest first."""
+
+    try:
+        project = target(ledger, args)
+    except ProjectError as exc:
+        return fail(args, "questions", str(exc))
+    layout = ProjectLayout.detect(project["workspace"])
+    items = [
+        question.payload()
+        for question in question_store.pending(layout)
+    ]
+    if items:
+        lines = [_say(args, "client_questions_header", count=len(items))]
+        for number, item in enumerate(items, 1):
+            lines.append(
+                f"{number}. " + _question_text(args, item)
+            )
+            lines.append(f"   [{item['id']}]")
+        text = "\n".join(lines)
+    else:
+        text = _say(args, "client_questions_none")
+    emit(
+        args,
+        envelope(
+            True,
+            "questions",
+            text,
+            project=project_ref(project),
+            questions=items,
+        ),
+    )
+    return 0
+
+
+def answer(settings: Settings, ledger: Ledger, args: Any) -> int:
+    """Record the owner's answer to one pending question."""
+
+    try:
+        project = target(ledger, args)
+    except ProjectError as exc:
+        return fail(args, "answer", str(exc))
+    layout = ProjectLayout.detect(project["workspace"])
+    question_id = str(getattr(args, "question_id", "") or "").strip()
+    actor = str(getattr(args, "actor", "") or "owner")
+    options = list(getattr(args, "option", None) or [])
+    text = str(getattr(args, "text", "") or "")
+    try:
+        if getattr(args, "decline", False):
+            item = question_store.decline(layout, question_id, actor)
+        else:
+            item = question_store.answer(
+                layout, question_id, options, text, actor
+            )
+    except question_store.QuestionNotFound as exc:
+        return fail(args, "answer", str(exc))
+    except question_store.AnswerError as exc:
+        # The question stays open: hand it back so the owner is asked again.
+        try:
+            open_question = question_store.get(layout, question_id)
+        except question_store.QuestionNotFound:
+            return fail(args, "answer", str(exc))
+        emit(
+            args,
+            envelope(
+                False,
+                "answer",
+                str(exc),
+                str(exc),
+                project=project_ref(project),
+                question=open_question.payload(),
+            ),
+        )
+        return 1
+    emit(
+        args,
+        envelope(
+            True,
+            "answer",
+            _say(args, "client_answer_recorded", question=item.id),
+            project=project_ref(project),
+            question=item.payload(),
+            decision=question_store.decision(item),
         ),
     )
     return 0

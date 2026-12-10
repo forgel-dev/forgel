@@ -13,8 +13,9 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
+from . import questions as question_store
 from . import tasks
 from .artifacts import write_json, write_text
 from .config import Settings
@@ -401,8 +402,10 @@ Rules:
   already stated; a replacement in the request is the owner's answer.
 - If a new decision conflicts with an existing one and the request does not
   say what replaces the old decision, do not merge and do not choose a side.
-  Return one short question for the owner with 2-4 concrete options and stop;
-  the current list stays unchanged. Ask only in that case.
+  Return one short question for the owner with 2-4 concrete options, each a
+  label and a short description, and stop; the current list stays unchanged.
+  Set multi_select only when more than one option may be chosen at once.
+  Ask only in that case.
 - Goal, stacks, repository responsibilities and roadmap may be completed or
   corrected only from the owner's messages and the project artifacts. Never
   invent a stack, a repository responsibility or a milestone.
@@ -419,7 +422,9 @@ Return exactly one JSON object:
  "roadmap": {"milestones": [{"title": "...", "status": "planned",
                              "release": "..."}]},
  "question": null | {"question": "one question",
-                     "options": ["option 1", "option 2"]},
+                     "options": [{"label": "option 1",
+                                  "description": "short reason"}],
+                     "multi_select": false},
  "reason": "one sentence"}
 """
 
@@ -430,6 +435,33 @@ def _digest(goal: str, conversation: str) -> str:
     return hashlib.sha256(
         (goal + "\n" + conversation).encode("utf-8")
     ).hexdigest()
+
+
+def _ask_owner(
+    layout: ProjectLayout,
+    prompt: str,
+    options: Iterable[Any],
+    multi_select: bool,
+) -> question_store.Question | None:
+    """Record the product decision as a structured question.
+
+    A question the model sent without usable options is still reported to the
+    planner, but it is not recorded as a decision the owner can answer.
+    """
+
+    try:
+        items = question_store.option_items(options)
+    except question_store.QuestionError:
+        return None
+    if not items:
+        return None
+    return question_store.ask(
+        layout,
+        question_store.PRODUCT,
+        prompt,
+        items,
+        multi_select=multi_select,
+    )
 
 
 def needs_refresh(layout: ProjectLayout, goal: str) -> bool:
@@ -467,6 +499,39 @@ def refresh(
     layout = ProjectLayout.detect(str(project["workspace"]))
     current = load(layout)
     conversation = _conversation(layout)
+    waiting = question_store.pending(layout, question_store.PRODUCT)
+    if waiting:
+        # The agent's own turn stays suspended: it neither continues nor
+        # assumes a decision while its question has no answer or decline.
+        item = waiting[0]
+        log("[product] the decision is still open; not continuing")
+        return {
+            "question": item.prompt,
+            "options": [option.label for option in item.options],
+            "multi_select": item.multi_select,
+            "id": item.id,
+            "product": current,
+        }
+    delivered = question_store.deliveries(layout, question_store.PRODUCT)
+    declined = [
+        item for item in delivered if item.status == question_store.DECLINED
+    ]
+    if declined:
+        question_store.deliver(layout, delivered)
+        log("[product] the owner declined the decision; stopping")
+        return {"declined": declined[0].prompt, "product": current}
+    answered = [
+        item for item in delivered if item.status == question_store.ANSWERED
+    ]
+    decision_note = ""
+    if answered:
+        decision_note = (
+            "\n\nOwner decisions on your questions (binding; record each as "
+            "a decision and do not ask again):\n"
+            + "\n\n".join(
+                question_store.decision_json(item) for item in answered
+            )
+        )
     messages = [
         ModelMessage("system", PRODUCT_SYSTEM),
         ModelMessage(
@@ -474,7 +539,8 @@ def refresh(
             f"Current product description:\n"
             f"{json.dumps(current, ensure_ascii=False, indent=2)}\n\n"
             f"Latest owner request:\n{goal}\n\n"
-            f"Real conversation history:\n{conversation or '(none)'}\n\n"
+            f"Real conversation history:\n{conversation or '(none)'}\n"
+            f"{decision_note}\n\n"
             "Return the complete product JSON now.",
         ),
     ]
@@ -505,20 +571,35 @@ def refresh(
         if isinstance(question, dict) and str(
             question.get("question") or ""
         ).strip():
-            options = [
-                str(item).strip()
-                for item in (question.get("options") or [])
-                if str(item).strip()
-            ]
+            prompt = str(question.get("question")).strip()
+            record = _ask_owner(
+                layout, prompt, question.get("options") or [],
+                bool(question.get("multi_select")),
+            )
             log(
                 "[product] a decision contradicts an earlier decision; "
                 "asking the owner"
             )
-            return {
-                "question": str(question.get("question")).strip(),
-                "options": options,
+            question_store.deliver(layout, answered)
+            try:
+                labels = [
+                    item.label
+                    for item in question_store.option_items(
+                        question.get("options") or []
+                    )
+                ]
+            except question_store.QuestionError:
+                labels = []
+            answer: dict[str, Any] = {
+                "question": prompt,
+                "options": labels,
+                "multi_select": bool(question.get("multi_select")),
                 "product": current,
             }
+            if record is not None:
+                answer["id"] = record.id
+                answer["multi_select"] = record.multi_select
+            return answer
         proposed = _normalize(data)
         problem = _decision_change(
             current, proposed, allow_correction=allow_correction
@@ -538,6 +619,7 @@ def refresh(
             )
             continue
         proposed["request_digest"] = _digest(goal, conversation)
+        question_store.deliver(layout, answered)
         saved = save(layout, proposed)
         tasks.commit_control(
             layout,
