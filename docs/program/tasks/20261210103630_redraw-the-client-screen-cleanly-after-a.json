@@ -69,7 +69,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -102,11 +102,15 @@
     {
       "status": "running",
       "at": "2026-12-10T14:44:18+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T14:49:38+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
   "started_at": "2026-12-10T14:30:22+00:00",
-  "finished_at": "2026-12-10T14:44:18+00:00",
+  "finished_at": "2026-12-10T14:49:38+00:00",
   "result": {
     "summary": "Implemented the rewritten specification on top of the previous attempt's live-region redraw. The client now also keeps its live region inside the screen at narrow and short sizes, which it did not before: at widths below the prompt plus a text cell the framed input rows were wider than the terminal, so the frame spilled onto the next row (broken top border, side characters inside the window, typed text outside it), and at very short heights the input window could take more rows than the screen reserved. The input window now builds every row exactly as wide as the screen, gives the prompt way to the typed message when the prompt cannot fit beside it, keeps as much of the frame as fits when the height is short, and the live part never takes more rows than the screen holds; the composer wraps at the same room the window draws, so typing and arrow movement stay aligned. The live-region redraw (full layout from the region's first row, erase below, caret placement) and the guarantee that finished dialogue is never rewritten, reprinted or duplicated are unchanged.\n\nTests added in tests/test_resize_redraw.py: narrow windows (18 down to 6 columns) keep a single intact frame with the typed text nearest the caret and the caret inside it; a window too narrow for the prompt keeps its border and text; short windows (10 down to 4 rows) stay inside the screen; screens of 3 and 2 rows keep the frame inside and draw nothing on the last row; resizing repeatedly between narrow and wide settles to the same clean screen; the no-project statement and the current-task, completed-count and queued-count rows survive a resize with their colours; and at session level Enter after a resize sends exactly the typed text, scrolling and a redraw write nothing (so a selection is not drawn over), no finished row is written again during a resize, an answer arriving across a resize continues once in the journal above the live part, and typing still works in a narrow window. Five of the new tests were confirmed to fail against the previous layout and pass with the fix. CHANGELOG.md and README.md now state the narrow/short-window behaviour. The real-terminal resize scenario lives in the sibling main repository and is not part of this repository's scope; this change is proven by the unit tests.",
     "files_changed": [
