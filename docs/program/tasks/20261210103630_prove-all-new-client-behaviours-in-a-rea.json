@@ -133,7 +133,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "paused",
   "state_history": [
     {
       "status": "pending",
@@ -162,6 +162,10 @@
     {
       "status": "failed",
       "at": "2026-12-10T19:30:15+00:00"
+    },
+    {
+      "status": "paused",
+      "at": "2026-12-10T19:35:15+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
@@ -1367,6 +1371,8 @@
     "failure": {
       "kind": "agent",
       "message": "The extended real-terminal verification in tests/e2e is complete and honest, but two behaviours it must prove cannot become green because the delivered stack does not provide them, and implementing them is an explicit non-goal of this task.\n\nWhat is implemented and green (this task's change set, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py, environment.yaml, tests/test_client_terminal_behaviours.py, tests/e2e/README.md, CHANGELOG.md): the freshly installed client (forgel-code 0.8.0-alpha.5) is driven on a real Xvfb/xterm terminal against the real engine (0.6.0-alpha.2) in its own isolated environment. All previously proven steps still pass (startup identity, region colours, bordered input, work state, movement, other project, folder project, no project, live progress, long line, typing, command, answer, details, markup, select/copy, diff, multi-line, editing, long answer, scrolling, idle, old resize, interrupt, continuing), and the new resize cleanup, multi-line paste, slash suggestions, hand-typed equivalence, ordinary arrows/Enter, project-by-command, folder project and no-inheritance steps pass as well. `python3 -m unittest tests.test_client_terminal_behaviours tests.test_e2e_policy` is green (32 tests).\n\nThe two blocked behaviours (verified twice against the installed client):\n1. Agent questions (AC-6 to AC-9). The engine holds the question (its store reports it pending for the granted planner), but the client never draws it, never asks the engine for it and never answers it. Driving the real client with a logging engine wrapper shows its only engine calls: version, project-for, tasks, status, say (plus daemon --ensure) - it never calls `forgel questions` or `forgel answer`, with a question pending, idle, or during a request.\n2. Unfiltered project mode (AC-12). With no project set the client draws \"project: none (no project is set)\" and \"no project selected\", and messages of several projects never appear. The engine exposes the all-projects stream (`forgel live` with no project, AllProjectsWatch in src/forgel/live.py, documented in docs/engine-behaviour.md), but the client never opens it: no `live` call at all in the engine-call log, with or without FORGEL_CODE_NO_DAEMON.\n\nWhy this cannot be fixed here: both behaviours are client behaviours (the client's own task records say it reads a question event from the request stream and writes the answer on the request's own input, exactly like file-change proposals, and that with no project it shows every daemon message). The engine side of the first one - emitting a question event on the request stream and reading the owner's answer from the request's input, as `settle_changes` already does for proposals - is \"the engine-side structured question mechanism\", and the all-projects message stream is \"the project-scoped message stream\"; both are explicit non-goals of this specification, and the spec assumes them delivered. Proving either through the engine commands directly would be a bypass path and is forbidden by FR-17 and the end-to-end rules.\n\nExact decision needed: reopen the engine task that delivers the structured question mechanism so a request reports a pending agent question on its stream and takes the owner's answer on its input (mirroring file-change proposals), and fix the client (code repository) so its no-project mode consumes the engine's all-projects stream; or explicitly respec this verification task to include those two implementations. Until then the verification is correctly red, the release is blocked, and no step is skipped, softened or turned into a pass. The full run also exceeds the agent harness watchdog (40 minutes) because each unanswerable question step waits its full send timeout before reporting its expected and observed outcome."
-    }
+    },
+    "pause_reason": "handed over its work to task 20261210193515_deliver-the-agent-question-surface-and-t",
+    "paused_from": "failed"
   }
 }
