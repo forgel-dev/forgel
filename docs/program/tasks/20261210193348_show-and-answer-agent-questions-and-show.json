@@ -157,7 +157,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -170,13 +170,25 @@
     {
       "status": "done",
       "at": "2026-12-10T19:46:29+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T19:46:29+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-10T20:01:18+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-10T20:03:45+00:00"
     }
   ],
   "created_at": "2026-12-10T19:33:48+00:00",
-  "started_at": "2026-12-10T19:35:22+00:00",
-  "finished_at": "2026-12-10T19:46:28+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Extended the client's real-terminal verification to the agent question surface and to both project modes; no product code needed changing because the behaviours themselves were delivered by earlier tasks in this release.\n\nThe installed-client proof (`tests/test_release_audit_session.py`) now drives the real client on a terminal session through four conditions and fails on a regression of any of them:\n- one question is shown while the request that asked it is still open (the request's open marker is present), with its prompt, both ready-made answers with their descriptions, the free-text answer and the waiting state; picking an answer with the arrows delivers exactly `{\"question\": \"q-database\", \"selected\": [\"sqlite\"], \"text\": \"\"}`, the agent continues, and typing words instead replaces the marked answer and delivers exactly those words; nothing is delivered before an explicit pick or typed answer;\n- two questions waiting at once appear as one ordered list (order asserted, count \"1 of 2 · 1 still waiting\"), a typed answer reaches only `q-port` while `q-host` keeps waiting and then shows its own options and free-text form, after which `q-host` receives its own picked answer; the answered question disappears while the other keeps its place;\n- a question that accepts several answers shows unchecked entries, keeps two of them marked at once with their marked state visible, lets typed words stand beside them, and delivers exactly `[\"lint\", \"unit\"]` plus `\"and the audit too\"`;\n- with no project set, messages naming `acme`, another project and no project all appear while the screen still states `project: none (no project is set)` / `no project selected` and never adopts the engine's current project; with a project selected through the session (`use acme`) and with a project taken from the startup folder, only that project's message appears and the other project's message never reaches the output at all.\n\nThe stand-in engine (`tests/delivery_engine.py`) gained the question scenarios (single, two at once, multi-answer), the project-naming daemon messages, a `project-for` answer and an `active` answer naming the engine's own current project, all within the recorded engine contract. `CHANGELOG.md` records the extended verification.\n\nVerification: `python3 -m unittest tests.test_release_audit_session tests.test_questions tests.test_project` — 89 tests pass; the whole real-terminal proof module (8 tests) was also run on its own and passes. No test was removed, skipped or weakened.",
+    "summary": "Extended the client's real-terminal verification to the agent question surface and to both project modes; no product code needed changing because the behaviours themselves were delivered by earlier tasks in this release.\n\nThe installed-client proof (`tests/test_release_audit_session.py`) now drives the real client on a terminal session through four conditions and fails on a regression of any of them:\n- one question is shown while the request that asked it is still open (the request's open marker is present), with its prompt, both ready-made answers with their descriptions, the free-text answer and the waiting state; picking an answer with the arrows delivers exactly `{\"question\": \"q-database\", \"selected\": [\"sqlite\"], \"text\": \"\"}`, the agent continues, and typing words instead replaces the marked answer and delivers exactly those words; nothing is delivered before an explicit pick or typed answer;\n- two questions waiting at once appear as one ordered list (order asserted, count \"1 of 2 · 1 still waiting\"), a typed answer reaches only `q-port` while `q-host` keeps waiting and then shows its own options and free-text form, after which `q-host` receives its own picked answer; the answered question disappears while the other keeps its place;\n- a question that accepts several answers shows unchecked entries, keeps two of them marked at once with their marked state visible, lets typed words stand beside them, and delivers exactly `[\"lint\", \"unit\"]` plus `\"and the audit too\"`;\n- with no project set, messages naming `acme`, another project and no project all appear while the screen still states `project: none (no project is set)` / `no project selected` and never adopts the engine's current project; with a project selected through the session (`use acme`) and with a project taken from the startup folder, only that project's message appears and the other project's message never reaches the output at all.\n\nThe stand-in engine (`tests/delivery_engine.py`) gained the question scenarios (single, two at once, multi-answer), the project-naming daemon messages, a `project-for` answer and an `active` answer naming the engine's own current project, all within the recorded engine contract. `CHANGELOG.md` records the extended verification.\n\nVerification: `python3 -m unittest tests.test_release_audit_session tests.test_questions tests.test_project` — 89 tests pass; the whole real-terminal proof module (8 tests) was also run on its own and passes. No test was removed, skipped or weakened.; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: every answer is attributed to the question it answers and no answer is applied to another question [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 2026010",
     "files_changed": [
       "CHANGELOG.md",
       "tests/delivery_engine.py",
@@ -417,7 +429,64 @@
         "57a9d035f0207ead043cb02a4af6d07f289e3a51"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261210193348_show-and-answer-agent-questions-and-show.md"
+    "report": "docs/program/agent/20261210193348_show-and-answer-agent-questions-and-show.md",
+    "qa": {
+      "status": "fail",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261210193348_show-and-answer-agent-questions-and-show.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,idle,no_project,project_unfiltered,other_project,folder_project,no_inheritance,project_command env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 1,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,idle,no_project,project_unfiltered,other_project,folder_project,no_inheritance,project_command env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 1,
+          "verdict": "fail",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "… [truncated]\ne list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nFAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nFAIL questions: every answer is attributed to the question it answers and no answer is applied to another question [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nFAIL questions: the asking agent receives every answer, and only after all of them are settled [expected no question to stay pending and the answers q-2f96b4f6e8f7, q-af446bacc577, q-bd5daa6d140a to wait for the agent together; 6 question(s) stay pending and the waiting answers are none]\nFAIL questions: the agent's received answers are exactly the answers the owner gave [expected every answer to be handed to the agent; the records hold q-af446bacc577=None, q-2f96b4f6e8f7=None, q-bd5daa6d140a=None]\nPASS idle: an idle session writes nothing [the terminal read the same before and after five idle seconds: True; it shows: 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nFAIL client terminal e2e is red: no project: messages from several projects all appear unfiltered while the session states that no project is set, no project: no project's message is hidden or dropped by the unfiltered session, question: a single-select question shows its text, every option's label and description and offers an answer, question: picking an option delivers exactly that option, with its label and description, to the asking agent, question: the picked answer reaches the asking agent, question: the asking agent receives the answer exactly once, question: a single-select question offers a free-text answer beside its ready-made options, question: typing the owner's own words delivers exactly that text and no predefined option, question: the typed answer reaches the asking agent, question: the typed answer is the one handed to the agent, question: a multi-select question shows a checkbox option with its label and description and its own free-text form, question: a multi-select answer delivers exactly the checked options with the typed answer and nothing else, question: the multi-select answer reaches the asking agent, question: the agent receives the combination the owner gave, questions: several pending questions are presented together as one list, questions: the list marks which question is being answered and how many remain after it, questions: every answer is attributed to the question it answers and no answer is applied to another question, questions: the asking agent receives every answer, and only after all of them are settled, questions: the agent's received answers are exactly the answers the owner gave",
+          "failure": "check"
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": "check"
+    },
+    "rework_count": 1,
+    "feedback": [
+      "The real-terminal gate over the real engine is red for the pending-question list: with three questions pending at once the screen shows them but never states which of them is being answered nor how many still wait, so a reader cannot tell the position in the list. The client must draw the pending questions as an ordered list that names the current question's position and the number still waiting.",
+      "The same gate shows answer routing is broken: after the pending questions are answered in turn, a question's recorded decision carries another question's prompt or choice, so at least one answer was applied to a question it was not given for. Each explicit pick or typed answer must settle exactly the question that is current when it is given, and no other pending question may change.",
+      "The stand-in-engine proof in the client repository passes while the real stack fails, so it does not reproduce the defect. The multi-question list and the attribution of each answer must be exercised so that the failure this gate found would be caught before the full-stack run."
+    ],
+    "last_failure": {
+      "kind": "check",
+      "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: every answer is attributed to the question it answers and no answer is applied to another question [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 2026010",
+      "retryable": null
+    }
   }
 }
