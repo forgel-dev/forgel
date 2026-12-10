@@ -194,6 +194,15 @@ file is accepted as soon as nothing it escalated is unresolved, and the files
 are audited with their owner's work. No runtime state holds a file between
 tasks.
 
+**Where e2e tests live.** In a project whose control state is combined with
+its code repository, e2e tests live in a dedicated folder of that repository,
+separate from product code. When the control state is a separate repository,
+or the project started with several repositories, e2e tests live in their own
+repository with the acceptance role, separate from control and product code.
+Splitting the control state moves the combined e2e folder into that
+repository. When e2e verification is disabled, no e2e repository or folder is
+created; enabling it creates the location the layout requires.
+
 **Held work awaiting a decision.** Work the engine cannot place is not dropped
 silently: the controlling agent receives it together with the reason and
 decides the next step. The runtime does not park work behind a dependency
@@ -232,7 +241,12 @@ confirm each of the following from the text above:
   agent, the runtime creates no task for it, and it never waits on a pause, a
   block marker or another task;
 - work the engine cannot place reaches the controlling agent with the reason
-  and is never parked behind a dependency marker or a plan note.
+  and is never parked behind a dependency marker or a plan note;
+- combined control and code keeps e2e tests in a dedicated folder of that
+  repository, separate control puts them in their own acceptance repository,
+  a multi-repository project has that repository from the start, splitting
+  control moves the folder there, and a disabled e2e setting creates no
+  location until it is enabled.
 
 ## 3. Model communication
 

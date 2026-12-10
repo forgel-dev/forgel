@@ -25,6 +25,14 @@ from typing import Any
 from . import git_ops
 from .artifacts import ensure_dir, write_json, write_text
 from .config import Settings
+from .e2e_layout import (
+    E2E_FOLDER,
+    E2E_ID,
+    E2E_ROLE,
+    E2E_SOURCE_PATHS,
+    e2e_entry,
+    ensure_e2e_location,
+)
 from .environment import load_environment
 from .layout import ProjectLayout
 from .ledger import Ledger, new_project_id
@@ -42,6 +50,7 @@ from .program_manifest import (
 from .project_config import (
     ConfigError,
     GitConfig,
+    e2e_enabled,
     load_project_config,
     render_project_config,
 )
@@ -1679,6 +1688,13 @@ def extract_control(
     )
     if target.exists() and any(target.iterdir()):
         raise AdoptError(f"target directory is not empty: {target}")
+    e2e_source: Path | None = None
+    if e2e_enabled(layout.control) and e2e_entry(layout) is None:
+        for relative in E2E_SOURCE_PATHS:
+            candidate = layout.root / relative
+            if candidate.is_dir():
+                e2e_source = candidate
+                break
     ensure_dir(target)
     repos = entries(layout)
     url = next(
@@ -1717,6 +1733,72 @@ def extract_control(
         str(project["name"]),
         str(project.get("recipe_id") or ""),
     )
+    if e2e_source is not None:
+        e2e_target = (
+            target.parent
+            / (slugify_repo_id(str(project["name"])) + f"-{E2E_ID}")
+        ).resolve()
+        if e2e_target.exists() and any(e2e_target.iterdir()):
+            raise AdoptError(
+                f"e2e repository directory is not empty: {e2e_target}"
+            )
+        _init_local_repository(
+            e2e_target, E2E_ID, "End-to-end verification"
+        )
+        relative = e2e_source.relative_to(layout.root)
+        destination = e2e_target / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(e2e_source), str(destination))
+        try:
+            git_ops.commit_all(
+                e2e_target, "Move e2e tests into their repository"
+            )
+        except git_ops.GitOperationError:
+            pass
+        depends_on = [
+            str(entry["id"])
+            for entry in entries(layout)
+            if str(entry["id"]) != E2E_ID
+        ]
+        add_entry(
+            layout,
+            {
+                "id": E2E_ID,
+                "role": E2E_ROLE,
+                "provider": "local",
+                "url": "",
+                "depends_on": depends_on,
+                "path": str(e2e_target),
+            },
+        )
+        write_program(
+            layout,
+            str(project["name"]),
+            str(project.get("recipe_id") or ""),
+        )
+        _write_repo_doc(
+            layout,
+            {
+                "id": E2E_ID,
+                "role": E2E_ROLE,
+                "provider": "local",
+                "url": "",
+                "depends_on": depends_on,
+            },
+        )
+        try:
+            git_ops.commit_paths(
+                layout.root,
+                [str(relative)],
+                f"Move e2e tests to {e2e_target.name}",
+            )
+        except git_ops.GitOperationError:
+            pass
+    elif e2e_enabled(layout.control) and e2e_entry(layout) is None:
+        try:
+            ensure_e2e_location(settings, ledger, dict(project))
+        except (OSError, ValueError) as exc:
+            raise AdoptError(str(exc)) from exc
     repos_text = ", ".join(entry["id"] for entry in repos) or "none"
     for filename, template in (
         ("FORGEL.md", ADOPTED_CONTEXT),

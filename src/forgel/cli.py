@@ -594,6 +594,14 @@ def cmd_e2e(args: argparse.Namespace) -> int:
         except ConfigError as exc:
             print(_say("cli_error", error=exc), file=sys.stderr)
             return 1
+        if enabled:
+            from .e2e_layout import ensure_e2e_location
+
+            try:
+                ensure_e2e_location(settings, ledger, project)
+            except (OSError, ValueError) as exc:
+                print(_say("cli_error", error=exc), file=sys.stderr)
+                return 1
         print(
             _say(
                 "cli_e2e_enabled" if enabled else "cli_e2e_disabled"

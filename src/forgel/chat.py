@@ -1715,6 +1715,15 @@ class CommandRouter:
             )
         except config_store.ConfigError as exc:
             return self._error(chat_id, "chat_error", error=exc)
+        if value:
+            from .e2e_layout import ensure_e2e_location
+
+            try:
+                ensure_e2e_location(
+                    self.settings, self.ledger, project
+                )
+            except (OSError, ValueError) as exc:
+                return self._error(chat_id, "chat_error", error=exc)
         return Reply(
             self._text(
                 chat_id,
@@ -2176,6 +2185,17 @@ class CommandRouter:
                 )
             except config_store.ConfigError as exc:
                 return self._error(chat_id, "chat_error", error=exc)
+            if value:
+                from .e2e_layout import ensure_e2e_location
+
+                try:
+                    ensure_e2e_location(
+                        self.settings, self.ledger, project
+                    )
+                except (OSError, ValueError) as exc:
+                    return self._error(
+                        chat_id, "chat_error", error=exc
+                    )
             return Reply(
                 self._text(
                     chat_id,

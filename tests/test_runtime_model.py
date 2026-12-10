@@ -73,6 +73,10 @@ class RuntimeModelTest(unittest.TestCase):
             "never accept a specification that narrows", text
         )
 
+    def test_the_map_states_where_e2e_tests_live(self) -> None:
+        text = process_model(self.layout, {"id": "demo"})
+        self.assertIn("E2E location: repository e2e", text)
+
     def test_the_e2e_flag_is_rendered_in_the_map(self) -> None:
         (self.layout.control / "forgel.toml").write_text(
             "[e2e]\nenabled = false\n", encoding="utf-8"

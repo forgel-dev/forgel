@@ -576,6 +576,10 @@ def process_model(
             "work. The rules below describe what the step requires when it "
             "is enabled."
         )
+    else:
+        from .e2e_layout import e2e_location
+
+        lines.append("E2E location: " + e2e_location(layout) + ".")
     lines.append(
         "End-to-end verification rules (binding on every plan, specification, "
         "acceptance criterion and review):"

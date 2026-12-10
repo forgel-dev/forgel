@@ -115,6 +115,14 @@ shim and is not part of the public repository.
   record alike, with commit, revert or ignore. The runtime commits only the
   control artifacts it just wrote; a blanket commit of the control tree is
   forbidden because a manual or invalid edit would bypass the decision.
+- **E2E tests follow the control layout (D-117).** When control is combined
+  with the code repository, e2e tests live in a dedicated folder of that
+  repository, separate from product code. When control is a separate
+  repository, or the project started with several repositories, e2e tests
+  live in their own repository with the acceptance role, separate from
+  control and product code. Splitting control moves the e2e folder into that
+  repository. With e2e disabled no location is created; enabling e2e creates
+  it.
 
 ## Prompt Rules (Non-Negotiable)
 
