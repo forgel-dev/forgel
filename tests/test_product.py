@@ -203,6 +203,43 @@ class ProductTest(unittest.TestCase):
         stored = product.load(self.layout)
         self.assertEqual(stored["decisions"][0]["decision"], "The product stays local.")
 
+    def test_an_explicit_owner_change_may_correct_a_decision(self) -> None:
+        self._save(
+            [
+                {
+                    "id": "D-001",
+                    "decision": "The product stays local.",
+                    "source": "owner",
+                }
+            ]
+        )
+        client = ScriptedModelClient(
+            [
+                self._response(
+                    [
+                        {
+                            "id": "D-001",
+                            "decision": "The product may run hosted.",
+                            "source": "owner changed the earlier decision",
+                        }
+                    ]
+                )
+            ]
+        )
+        updated = product.refresh(
+            self.settings,
+            self.ledger,
+            self.project,
+            "Change the decision: it may run hosted.",
+            client,
+            log=lambda _m: None,
+            allow_correction=True,
+        )
+        self.assertEqual(
+            updated["decisions"][0]["decision"],
+            "The product may run hosted.",
+        )
+
     def test_a_contradiction_returns_a_question_and_keeps_the_list(
         self,
     ) -> None:

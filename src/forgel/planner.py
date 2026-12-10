@@ -822,6 +822,7 @@ def plan_project(
                 goal,
                 model_client,
                 log,
+                allow_correction=True,
             )
         except ValueError as exc:
             raise PlanningError(str(exc)) from exc
