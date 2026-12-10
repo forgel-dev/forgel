@@ -1,0 +1,147 @@
+{
+  "id": "20261210103630_prove-all-new-client-behaviours-in-a-rea",
+  "title": "Prove all new client behaviours in a real terminal session",
+  "spec": "docs/program/specs/20261210103630_prove-all-new-client-behaviours-in-a-rea.md",
+  "summary": "Extend the real-terminal end-to-end verification so a freshly installed client is driven in a real terminal session through cleaning up after a resize, pasting multi-line text that must not send, answering single- and multi-select agent questions with a pick and with typed text, both project modes with and without filtering, and slash suggestions driven by arrows and Enter alongside hand-typing. The verification fails the release when any of these behaviours regresses.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Previously proven behaviour stays proven",
+      "requirements": [
+        0
+      ],
+      "acceptance": [
+        0
+      ]
+    },
+    {
+      "title": "Clean screen at every window size",
+      "requirements": [
+        1,
+        2
+      ],
+      "acceptance": [
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Pasted text waits instead of sending",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Single-select questions answered by a pick or by typing",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Multi-select questions and several pending questions",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "The two project modes and no inheritance",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        9,
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "title": "Slash suggestions beside ordinary typing",
+      "requirements": [
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "title": "Real-terminal evidence and a failing verification",
+      "requirements": [
+        16,
+        17,
+        18
+      ],
+      "acceptance": [
+        16,
+        17,
+        18
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261210101435_make-the-forgel-code-terminal-client-red",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 8,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "resize",
+        "paste",
+        "question_single",
+        "question_typed",
+        "question_multi",
+        "question_list",
+        "project_command",
+        "project_folder",
+        "project_none",
+        "no_inheritance",
+        "slash_suggestion",
+        "slash_typed",
+        "plain_arrow_enter"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-10T10:36:30+00:00"
+    }
+  ],
+  "created_at": "2026-12-10T10:36:30+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
