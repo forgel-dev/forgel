@@ -11,7 +11,7 @@ from unittest.mock import patch
 from forgel.artifacts import write_text
 from forgel.config import Settings
 from forgel.console import _release_fallback
-from forgel.controller import OPERATIONS
+from forgel.controller import Decision, OPERATIONS
 from forgel.daemon import next_retry_wait, run_once
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
@@ -1831,6 +1831,55 @@ class ReleaseTrainTest(unittest.TestCase):
         ]
         self.assertEqual(created, [])
         self.assertEqual(len(client.requests), 1)
+
+    def test_an_escalated_hold_reaches_the_controller_immediately(
+        self,
+    ) -> None:
+        release, task = self._release()
+        repo = self.layout.repo_path("web")
+        write_text(repo / "blocked.txt", "left behind\n")
+        update_task(
+            self.layout,
+            str(task["id"]),
+            status="review",
+            result={
+                "qa": {"status": "pass"},
+                "review": {"status": "pass"},
+                "acceptance": {
+                    "status": "pending",
+                    "reason": "the task escalated files",
+                },
+                "escalated": [
+                    {
+                        "path": "blocked.txt",
+                        "reason": "no task owns it",
+                    }
+                ],
+            },
+        )
+        create_task(
+            self.layout,
+            "Still queued",
+            ["Do the next thing"],
+            ["It exists"],
+            repo_id="web",
+            release_id=str(release["id"]),
+        )
+        decision = Decision(
+            operation="block", reason="the file needs a decision"
+        )
+        with patch(
+            "forgel.controller.decide", return_value=decision
+        ) as decide:
+            process_releases(
+                self.settings,
+                self.ledger,
+                self.project,
+                self.layout,
+                ScriptedModelClient([]),
+                log=lambda _m: None,
+            )
+        decide.assert_called_once()
 
     def test_a_review_error_is_not_an_acceptance_wait(self) -> None:
         release, task = self._release()

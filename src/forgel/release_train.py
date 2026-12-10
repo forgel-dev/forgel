@@ -1753,6 +1753,10 @@ def _route_findings(
                 log,
                 allow_correction=True,
             )
+            if update.get("declined"):
+                raise ReleaseError(
+                    "no decision was given: " + str(update["declined"])
+                )
             if update.get("question"):
                 options = " / ".join(update.get("options") or [])
                 raise ReleaseError(
@@ -2921,9 +2925,12 @@ def process_releases(
                 and not _escalated_hold(layout, task)
             )
         ]
-        if not live and not all(
-            task.get("status") == "done" and _accepted(task)
-            for task in active
+        if (
+            (not live or escalated_holds)
+            and not all(
+                task.get("status") == "done" and _accepted(task)
+                for task in active
+            )
         ):
             stopped = [
                 task
