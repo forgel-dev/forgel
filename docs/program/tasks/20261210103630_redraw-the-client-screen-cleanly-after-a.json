@@ -3,11 +3,27 @@
   "title": "Redraw the client screen cleanly after a terminal resize",
   "spec": "docs/program/specs/20261210103630_redraw-the-client-screen-cleanly-after-a.md",
   "summary": "After the terminal window is resized the client redraws to the new size with no stray frame characters or garbage left at the bottom of the screen, keeping the existing regions, colours, border and working-state section intact.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "Live-region redraw — the client lays its own live region out again for the new width and height whenever the window is resized, grown, shrunk or resized repeatedly, so that once resizing stops that region is shown correctly for the final size.",
+    "Live-region redraw — after resizing, nothing stale remains at the bottom of the screen: no leftover frame characters, no broken or orphaned border fragments and no text placed outside the region it belongs to.",
+    "Live-region redraw — at every window size the live region stays inside the screen; when space is short the regions give way to one another instead of drawing outside the screen, over unrelated text or leaving stale content behind.",
+    "Live-region redraw — after a resize the input window keeps its border, the text already typed and a visible cursor, and ordinary typing and sending still work.",
+    "Finished dialogue — only the live region is laid out again by the client; rows of finished dialogue are never rewritten, reprinted or duplicated by the client and keep the layout the terminal gives them at the new width.",
+    "Finished dialogue — resizing while an answer or progress is already on screen neither restarts, duplicates nor cuts off text already shown, and later output continues in the correct region at the new width.",
+    "Finished dialogue — after a resize, scrolling and selecting text over finished dialogue work without the client reprinting a status message or drawing over the selection, and the selected text can be copied.",
+    "Finished dialogue — after a resize, typing in the input, moving within it with the arrow keys and sending ordinary text with Enter behave exactly as they did before the resize."
+  ],
+  "acceptance": [
+    "Growing, shrinking and repeatedly resizing the window in a real terminal leaves the live region shown at the new width with no stale glyphs, frame fragments, broken borders or misplaced text at the bottom, and the screen settles cleanly at the final size; judged by the declared real-terminal resize scenario.",
+    "At narrow and short terminal sizes the live region stays inside the screen, nothing is drawn over unrelated text or outside its region, and the input remains usable; judged by the declared real-terminal resize scenario.",
+    "After a resize the input window shows its border with the typed text and a visible cursor, and the current-project region, working-state section and current-work region keep their established colours and show correct state, including the current task, the last completed task with its completed count when there is one, the next queued task with its remaining count when there is one, or the plain statement that no project is selected; judged by the declared real-terminal resize scenario and, for the established appearance, by review.",
+    "Finished dialogue above the live region is not rewritten, reprinted or duplicated by the client during or after a resize, the earlier scrollback remains reachable and selected text can still be copied; judged by the declared real-terminal resize scenario.",
+    "A resize with an answer or progress already on screen does not restart, duplicate or cut off the text already shown, and later output appears at the new width in the correct region; judged by the declared real-terminal resize scenario.",
+    "After a resize, scrolling and selecting text do not reprint a status message over the selection, and typing, arrow movement and Enter sending ordinary text behave normally; judged by the declared real-terminal resize scenario."
+  ],
   "work_packages": [
     {
-      "title": "Redraw to the new size",
+      "title": "Live-region redraw at the new size",
       "requirements": [
         0,
         1,
@@ -17,58 +33,21 @@
       "acceptance": [
         0,
         1,
-        2,
-        3
+        2
       ]
     },
     {
-      "title": "No residue after a resize",
+      "title": "Finished dialogue untouched and the client still usable after a resize",
       "requirements": [
         4,
         5,
-        6
+        6,
+        7
       ],
       "acceptance": [
+        3,
         4,
-        5,
-        6
-      ]
-    },
-    {
-      "title": "Delivered presentation preserved",
-      "requirements": [
-        7,
-        8,
-        9,
-        10
-      ],
-      "acceptance": [
-        7,
-        8,
-        9,
-        10
-      ]
-    },
-    {
-      "title": "Repeated resizes and the terminal's own behaviour",
-      "requirements": [
-        11,
-        12,
-        13
-      ],
-      "acceptance": [
-        11,
-        12,
-        13
-      ]
-    },
-    {
-      "title": "Ordinary interaction on the redrawn screen",
-      "requirements": [
-        14
-      ],
-      "acceptance": [
-        14
+        5
       ]
     }
   ],
