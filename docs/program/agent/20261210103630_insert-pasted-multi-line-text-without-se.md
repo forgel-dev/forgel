@@ -3,8 +3,8 @@
 - Task: `20261210103630_insert-pasted-multi-line-text-without-se`
 - Status: `done`
 - Repository: `code`
-- Steps: 75
-- Finished: 2026-12-10T12:45:13+00:00
+- Steps: 120
+- Finished: 2026-12-10T12:56:08+00:00
 
 ## Requirements
 
@@ -20,11 +20,8 @@
 
 ## Assumptions
 
-- Bracketed paste is requested from every terminal the client draws on and released when it leaves the session; a terminal that does not support it ignores the request, which leaves the fallback rule for unmarked pastes.
-- In a terminal that gives no paste signal, a pasted block is recognised by more than one line break arriving in the same read. A block of one line with a trailing break cannot be told apart from typing that line and pressing Enter, so in such a terminal it is treated as the owner's send; the marked paste every modern terminal sends is not affected.
-- A terminal hands the line breaks of a pasted block over as returns (or a return/newline pair), so they are normalised to the lines of the pasted text exactly where they were pasted.
-- The release notes entry was added under [Unreleased] in CHANGELOG.md, following the practice of the sibling tasks of this release.
-- Nothing else was changed: paste behaviour inside the structured question surface, the slash suggestion list, resize redraw and the screen's appearance stay as delivered.
+- In a terminal that gives no separate paste signal, a line break that is the last key of a read remains the owner's send; a break that other arriving keys follow, or that arrives inside the burst a paste opened, is content. Hand typing and its Enter cannot be kept working any other way, and the specification's Risks section records that this case is judged by context and timing.
+- The burst that carries the rest of a pasted block lasts 50 ms after the last key of it, which no hand and its Enter can reach, and the session keeps that window as an attribute so the judgement is exercised deterministically in tests.
 
 ## Test Removals
 
@@ -35,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 75
-- Estimated input tokens (all calls): 4388993
-- Provider input/output tokens: 6401624 / 50537
-- Provider cache hit/miss tokens: 6320768 / 80856
-- Estimated prompt at the end: 84958 tokens
+- Model calls: 120
+- Estimated input tokens (all calls): 6326593
+- Provider input/output tokens: 9123718 / 83848
+- Provider cache hit/miss tokens: 8993152 / 130566
+- Estimated prompt at the end: 56615 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210103630_insert-pasted-multi-line-text-without-se.md`)
@@ -229,22 +226,22 @@ The owner copies a block of text — a paragraph, a snippet, a numbered list —
 
 ## Summary
 
-Pasting multi-line text no longer sends the message; the pasted block only fills the input window and goes out when the owner sends it.
+Pasted text now fills the input window and sends nothing, including in terminals that give no paste signal.
 
-What changed:
-- The session now asks the terminal for bracketed paste when it takes the keyboard (`\x1b[?2004h`) and gives the mode back when it leaves, so a paste arrives as one marked block of text instead of keystrokes that could send the message.
-- The key decoder keeps the line breaks of a marked pasted block as content: a terminal that sends them as returns (or as a return/newline pair) yields the lines of the pasted text, so nothing ends up as a stray carriage return in the window.
-- For terminals that give no paste signal, a read that carries more than one line break is recognised as a pasted block and its breaks become content instead of a send; a line break that arrives on its own stays the owner's Enter. A stream that is not a terminal is untouched (a line is still the end of a message there).
-- Editing, movement, the owner's send (one message, window emptied, nothing sent from an empty window) and the delivered screen are unchanged.
+This attempt fixes the two defects the review found in the previous one:
 
-Tests: new `tests/test_paste.py` (19 tests). It covers the keys a paste produces, a pasted block filling the input window and sending nothing (several lines, one 8000-character line, a large block split across reads, breaks arriving as ordinary keystrokes), editing the pasted text, sending exactly the pasted block as one message (including a block ending with a break), an empty window sending nothing, typing plus Enter still delivering, and that the terminal is asked for the paste mode and given it back. Two of the tests start the real client on a real pseudo-terminal: a marked paste fills the window and sends nothing, the owner's Enter then delivers exactly the block, and a paste whose breaks arrive as ordinary keystrokes also does not send. Also ran the existing input, screen, session, proposal, question, slash and the real-terminal session proof modules: they pass.
+- A two-line paste that arrives as ordinary keystrokes carries exactly one line break and used to be transmitted. The block rule no longer counts line breaks; it reads what a read can only be. The owner's Enter ends what was typed, so nothing can follow it in the same read: a line break that other keys follow in one read, or one of two line breaks in one read, can only come from a pasted block and becomes content of the input window.
+- A block that a terminal hands over in several reads used to be sent line by line. The first read of such a block now opens a burst, and every read that arrives inside it is read as the same paste, so its line breaks stay content and the whole block arrives complete. A line break that arrives on its own, after the owner's pause, stays the owner's own send, so hand typing and Enter behave exactly as before.
+
+Unchanged from the earlier work: the terminal is asked for bracketed paste on entering and given back on leaving, a marked block decodes to one paste key whose line breaks are kept, a stream that is not a terminal still ends a line at its line break, and editing, movement, the owner's send (one message, window empty) and the delivered screen are untouched.
+
+Tests: `tests/test_paste.py` gained a two-line single-break paste at key-decoder level, in the session and in the real client on a pty; a large block handed over in 700-byte pieces that arrives whole and sends nothing; a block whose piece ended at a line break where the rest is still content; and the owner's send after the paste is over carrying the block once and emptying the window. The existing real-terminal cases now wait out the paste before the owner sends, as a person does. `tests.test_paste` (25 tests), `tests.test_release_audit_session`, and the input, session, slash, question, redraw, conversation, work-section and session-behaviour suites pass.
 
 ## Files Changed
 
 - `CHANGELOG.md`
 - `forgel_code/interactive.py`
 - `forgel_code/keys.py`
-- `forgel_code/terminal.py`
 - `tests/test_paste.py`
 
 ## Commands
@@ -264,13 +261,21 @@ Tests: new `tests/test_paste.py` (19 tests). It covers the keys a paste produces
 - `["python3", "-m", "compileall", "-q", "forgel_code", "tests/test_paste.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_paste", "tests.test_input", "tests.test_release_audit_session", "-q"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_paste"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_paste", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_input", "tests.test_interactive", "tests.test_session_stream", "tests.test_prompt_echo", "tests.test_slash", "tests.test_questions", "tests.test_redraw_scope", "tests.test_conversation", "tests.test_work_section", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_live_work", "tests.test_retained_text", "tests.test_project", "tests.test_display", "tests.test_regions", "tests.test_actions", "tests.test_idle_session", "tests.test_check_cleanup", "tests.test_redraw_scope", "-q"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "forgel_code", "tests/test_paste.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste"]` → exit 0
 
 ## Final Test Output
 
 ```
-...................
+.........................
 ----------------------------------------------------------------------
-Ran 19 tests in 2.640s
+Ran 25 tests in 14.385s
 
 OK
 
@@ -278,91 +283,61 @@ OK
 
 ## Actions
 
-- search_files: paste @ . — Locate existing paste handling in the client
-- list_files — Overview of client modules
-- read_file: forgel_code/keys.py — Read key decoding including bracketed paste
-- read_file: forgel_code/editor.py — Read editor paste handling
-- read_file: forgel_code/terminal.py — Check bracketed paste mode enabling
-- read_file: forgel_code/interactive.py — Read session dispatch of paste key
-- search_files: PASTE_START|PASTE_END|200~|201~|bracketed @ . — Check if bracketed paste is enabled with the terminal
-- search_files: def (dispatch|read_keys|_read_keys|run|loop|serve) @ forgel_code/interactive.py — Find the key reading loop
-- read_file: forgel_code/interactive.py — Read read_keys and dispatch
-- read_file: forgel_code/interactive.py — Read the session run loop
-- read_file: forgel_code/editor.py — Read editor insert and newline methods
-- read_file: tests/test_input.py — Read existing input tests
-- search_files: SHOW_CURSOR|25h|RESET|is_tty|entered @ tests — Check tests asserting terminal escape output
-- read_file: tests/test_prompt_echo.py — Read session-level paste tests
-- read_file: tests/display.py — Check the test display handles escape sequences
-- read_file: tests/test_release_audit_session.py — Check exact terminal output assertion
-- read_file: tests/test_release_audit_session.py — Read the pty-based real terminal harness
-- search_files: openpty|class TerminalSession @ tests — Find pty-based harnesses for a real terminal test
-- search_files: def read_keys|read_keys\(|decoder.feed|KeyDecoder @ forgel_code — Find all key-reading paths
-- search_files: read_keys|interactive\.run\(|\.run\(\) @ tests — Find tests that drive the session loop with raw input
-- read_file: tests/test_interactive.py — See how the loop is driven in tests
-- bash: grep -rn "type_line\|\.send(" tests | head -60 — See how tests send typed lines to the pty client
-- search_files: type_line\(|session\.send\( @ tests — See how tests send typed lines to the pty client
-- read_file: tests/test_release_audit_session.py — Read typing and caret scenario in the pty harness
-- search_files: def decide_with @ forgel_code/interactive.py — Check proposal key handling for pasted text
-- read_file: forgel_code/interactive.py — Read decide_with
-- edit_file: forgel_code/keys.py — Describe the paste rules in the module docstring
-- edit_file: forgel_code/keys.py — Name the line-break keys once
-- edit_file: forgel_code/keys.py — Normalize the line breaks a terminal sends inside a pasted block
-- read_file: forgel_code/keys.py — Locate where to add the paste helpers
-- edit_file: forgel_code/keys.py — Add the paste helpers
-- edit_file: forgel_code/keys.py — Add the paste helpers to the key decoder
-- edit_file: forgel_code/terminal.py — Name the bracketed paste sequences
-- edit_file: forgel_code/terminal.py — Name the bracketed paste sequences
-- read_file: forgel_code/terminal.py — Read enter and leave to add the paste mode
-- edit_file: forgel_code/terminal.py — Ask the terminal for bracketed paste
-- edit_file: forgel_code/terminal.py — Ask the terminal for bracketed paste when the session starts
-- edit_file: forgel_code/terminal.py — Give the paste mode back when the session ends
-- read_file: forgel_code/interactive.py — Check the keys import in the session
-- edit_file: forgel_code/interactive.py — Import the paste helpers
-- edit_file: forgel_code/interactive.py — Import the paste helpers into the session
-- edit_file: forgel_code/interactive.py — Treat a pasted block's line breaks as content when the terminal does not mark it
-- read_file: tests/test_session_stream.py — Read the session stream harness
-- read_file: tests/test_session_stream.py — Read existing paste session tests
-- run: ['python3', '-m', 'unittest', 'tests.test_input', 'tests.test_prompt_echo', 'tests.test_session_stream', 'tests.test_live_work', '-q'] — Check the changed paths still pass their existing tests
-- search_files: def __init__\(\s*$ @ forgel_code/interactive.py — Read the session constructor
-- read_file: forgel_code/interactive.py — Read the InteractiveSession constructor
-- read_file: forgel_code/compat.py — Check the engine version confirmation contract
-- read_file: tests/stream_engine.py — Read the streaming stand-in engine contract
-- write_file: tests/test_paste.py — Add the tests for pasting without sending
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-v'] — Run the new paste tests
-- edit_file: tests/test_paste.py — Assert the edited line where it is drawn, before the character is removed
-- edit_file: tests/test_paste.py — Read the caret from the composer
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-v'] — Re-run the paste tests after the fixes
-- edit_file: tests/test_paste.py — The caret stands after the character that was inserted
-- edit_file: tests/test_paste.py — The caret stands after the character that was inserted
-- run: ['python3', '-m', 'unittest', 'tests.test_paste'] — Confirm the paste tests pass
-- bash: command -v xterm; command -v xclip; command -v tmux; python3 -c "import sys; print(sys.version)" — See whether a real terminal and clipboard tools exist for a manual check
-- run: ['sh', '-c', 'command -v xterm; command -v xclip; command -v tmux; command -v Vim; uname -s'] — Check what terminal tools the sandbox has
-- run: ['which', 'xterm', 'xclip', 'tmux'] — Check for a real terminal and clipboard tool
-- run: ['which', 'Xvfb', 'xsel', 'xdotool'] — Check for an X server and clipboard helper
-- read_file: forgel_code/__init__.py — Check the minimum engine version and package identity
-- read_file: forgel_code/__main__.py — See how the module starts the session
-- read_file: tests/test_paste.py — Check the imports before adding the pty test
-- edit_file: tests/test_paste.py — Import what a pseudo-terminal session needs
-- read_file: tests/test_paste.py — Read the end of the test module to append the real terminal test
-- edit_file: tests/test_paste.py — Add a real terminal session test for paste and send
-- run: ['python3', '-m', 'unittest', 'tests.test_paste.RealTerminalPasteTest', '-v'] — Run the real terminal paste test
-- edit_file: tests/test_paste.py — Cover a paste whose line breaks arrive as ordinary keystrokes on a real terminal
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-v'] — Run the whole paste test module
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in', '-v'] — Check the installed client on a real pty still types and sends as before
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-q'] — Check the whole real-terminal session proof still passes with the new paste mode
-- run: ['python3', '-m', 'unittest', 'tests.test_slash', 'tests.test_questions', 'tests.test_redraw_scope', 'tests.test_conversation', 'tests.test_work_section', 'tests.test_retained_text', 'tests.test_interactive', 'tests.test_project', 'tests.test_display', 'tests.test_regions', '-q'] — Check the input and screen behaviour modules around the change
-- read_file: README.md — Check what the README says about pasting
-- read_file: forgel_code/keys.py — Review the paste handling in the decoder
-- read_file: forgel_code/keys.py — Review the new key helpers
-- read_file: pyproject.toml — Check project tooling and line-length conventions
-- edit_file: forgel_code/keys.py — Keep the decoder line within the file's width
-- read_file: forgel_code/interactive.py — Review the session read path
-- read_file: CHANGELOG.md — Check whether the changelog is runtime-written for this release
-- search_files: resize|resizing|pasted|paste @ CHANGELOG.md — See whether the other unreleased tasks wrote changelog entries
-- edit_file: CHANGELOG.md — Record the delivered behaviour in the release notes like its sibling tasks
-- run: ['python3', '-m', 'unittest', 'tests.test_proposal', 'tests.test_idle_session', 'tests.test_redact', 'tests.test_minimum_engine', 'tests.test_actions', 'tests.test_extras', 'tests.test_no_daemon', 'tests.test_localization', '-q'] — Check the session-driving modules still pass
-- read_file: forgel_code/terminal.py — Review the terminal paste mode
-- read_file: tests/test_paste.py — Review the test harness
-- run: ['python3', '-m', 'compileall', '-q', 'forgel_code', 'tests/test_paste.py'] — Check everything compiles
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', 'tests.test_input', 'tests.test_release_audit_session', '-q'] — Final run of the new tests and the terminal-facing suites
-- read_file: tests/test_paste.py — Review the real terminal test and the rest of the module
+- read_file: forgel_code/keys.py — inspect current paste classification in the key decoder
+- search_files: is_pasted_block|paste|Paste @ forgel_code — find all paste-related code paths
+- read_file: forgel_code/interactive.py — read the paste classification site and its caller
+- search_files: _read_keys|def read_keys|render_pasted|def run_loop|def dispatch @ forgel_code/interactive.py — locate the read and dispatch functions
+- search_files: read_keys|READ_TIMEOUT @ forgel_code — find loop and timeout constant
+- read_file: forgel_code/editor.py — see how the paste key is inserted into the composer
+- read_file: forgel_code/interactive.py — read the main read-dispatch loop
+- read_file: tests/test_paste.py — review existing paste tests
+- search_files: ^import |^from |def __init__\(self\) -> None: @ forgel_code/interactive.py — check imports and the session constructor
+- search_files: self\.stopped = False|self\.state_reader = None @ forgel_code/interactive.py — find where session attributes are initialised
+- read_file: forgel_code/interactive.py — read session initialisation site
+- read_file: CHANGELOG.md — read the paste entry to correct the claim
+- edit_file: forgel_code/keys.py — a break beside other keys in one read is a paste, not a send
+- read_file: forgel_code/keys.py — check module docstring wording about keystroke breaks
+- search_files: ^[A-Z_]+ =  @ forgel_code/interactive.py — find module constant block to place the burst window
+- read_file: forgel_code/interactive.py — place the burst constant beside the other session constants
+- edit_file: forgel_code/interactive.py — constant for the burst that carries the rest of a pasted block
+- read_file: forgel_code/interactive.py — find a place for the burst state in the constructor
+- edit_file: forgel_code/interactive.py — the burst state the read keeps between reads
+- edit_file: forgel_code/interactive.py — keep every read of a pasted block inside the burst as content
+- bash: grep -rn '\\r' tests/*.py | grep -v test_paste.py | head -80 — find tests that feed a return together with text
+- run: ['sh', '-c', "grep -rn '\\\\r' tests/*.py | grep -v test_paste.py | head -60"] — find tests that feed a return together with text in one write
+- search_files: \\r(?![\\n]) @ tests — find tests whose input contains a return
+- search_files: \\\\r @ tests — find tests whose input strings contain a carriage return
+- search_files: \\r @ tests — find tests whose input contains a carriage return
+- search_files: RETURN|send_text|type_line|feed_line @ tests — find how tests deliver a submitted line
+- read_file: tests/test_release_audit_session.py — see how the real-terminal test types a line
+- edit_file: forgel_code/keys.py — a break followed by more arrived keys can only be a paste
+- edit_file: forgel_code/interactive.py — let the read keep its burst window and the moment it ends
+- edit_file: forgel_code/interactive.py — use the session's burst window when extending it
+- search_files: x1b\\\\r|x1b\\r @ tests — check tests that insert a line break by hand within one write
+- search_files: read_keys|decoder.feed|\.dispatch\( @ tests — find tests that drive read_keys directly
+- search_files: openpty @ tests — find real-terminal tests affected by the read rule
+- read_file: forgel_code/terminal.py — check how a read returns data
+- read_file: forgel_code/terminal.py — read the tty read implementation
+- edit_file: tests/test_paste.py — cover the two-line paste the review found missing
+- edit_file: tests/test_paste.py — tests for the two failing review defects
+- edit_file: tests/test_paste.py — placeholder
+- edit_file: tests/test_paste.py — the owner's send after a keystroke-delivered paste delivers it once
+- edit_file: tests/test_paste.py — real-terminal evidence for the single-break paste
+- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-v'] — run the paste tests after the rule change
+- read_file: tests/test_paste.py — see the failing real-terminal test body
+- edit_file: tests/test_paste.py — the owner's send follows the paste after a human pause
+- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-q'] — rerun the paste tests
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-q'] — the delivered real-terminal session tests must keep passing
+- run: ['python3', '-m', 'unittest', 'tests.test_input', 'tests.test_interactive', 'tests.test_session_stream', 'tests.test_prompt_echo', 'tests.test_slash', 'tests.test_questions', 'tests.test_redraw_scope', 'tests.test_conversation', 'tests.test_work_section', '-q'] — check that typing and input behaviour still passes
+- read_file: CHANGELOG.md — check the paste entry wording against the delivered behaviour
+- edit_file: CHANGELOG.md — state the paste behaviour precisely
+- read_file: forgel_code/interactive.py — review the final read_keys implementation
+- read_file: forgel_code/keys.py — review the final paste classifier
+- run: ['python3', '-m', 'unittest', 'tests.test_live_work', 'tests.test_retained_text', 'tests.test_project', 'tests.test_display', 'tests.test_regions', 'tests.test_actions', 'tests.test_idle_session', 'tests.test_check_cleanup', 'tests.test_redraw_scope', '-q'] — broader regression check on session behaviour
+- run: ['python3', '-m', 'compileall', '-q', 'forgel_code', 'tests/test_paste.py'] — syntax check of the changed modules
+- search_files: \.send\(|type_line\( @ tests/test_release_audit_session.py — check for back-to-back writes that a peek rule could merge
+- read_file: tests/test_paste.py — review the edited real-terminal test section
+- read_file: tests/test_paste.py — review the new keystroke-paste tests
+- edit_file: tests/test_paste.py — no-op guard
+- edit_file: tests/test_paste.py — keep one blank line between the class methods
+- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-q'] — final run of the paste tests

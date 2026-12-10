@@ -66,7 +66,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -91,13 +91,21 @@
     {
       "status": "pending",
       "at": "2026-12-10T12:47:08+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T12:47:14+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T12:56:08+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-10T12:47:14+00:00",
+  "finished_at": "2026-12-10T12:56:08+00:00",
   "result": {
-    "summary": "Pasting multi-line text no longer sends the message; the pasted block only fills the input window and goes out when the owner sends it.\n\nWhat changed:\n- The session now asks the terminal for bracketed paste when it takes the keyboard (`\\x1b[?2004h`) and gives the mode back when it leaves, so a paste arrives as one marked block of text instead of keystrokes that could send the message.\n- The key decoder keeps the line breaks of a marked pasted block as content: a terminal that sends them as returns (or as a return/newline pair) yields the lines of the pasted text, so nothing ends up as a stray carriage return in the window.\n- For terminals that give no paste signal, a read that carries more than one line break is recognised as a pasted block and its breaks become content instead of a send; a line break that arrives on its own stays the owner's Enter. A stream that is not a terminal is untouched (a line is still the end of a message there).\n- Editing, movement, the owner's send (one message, window emptied, nothing sent from an empty window) and the delivered screen are unchanged.\n\nTests: new `tests/test_paste.py` (19 tests). It covers the keys a paste produces, a pasted block filling the input window and sending nothing (several lines, one 8000-character line, a large block split across reads, breaks arriving as ordinary keystrokes), editing the pasted text, sending exactly the pasted block as one message (including a block ending with a break), an empty window sending nothing, typing plus Enter still delivering, and that the terminal is asked for the paste mode and given it back. Two of the tests start the real client on a real pseudo-terminal: a marked paste fills the window and sends nothing, the owner's Enter then delivers exactly the block, and a paste whose breaks arrive as ordinary keystrokes also does not send. Also ran the existing input, screen, session, proposal, question, slash and the real-terminal session proof modules: they pass.; task review failed",
+    "summary": "Pasted text now fills the input window and sends nothing, including in terminals that give no paste signal.\n\nThis attempt fixes the two defects the review found in the previous one:\n\n- A two-line paste that arrives as ordinary keystrokes carries exactly one line break and used to be transmitted. The block rule no longer counts line breaks; it reads what a read can only be. The owner's Enter ends what was typed, so nothing can follow it in the same read: a line break that other keys follow in one read, or one of two line breaks in one read, can only come from a pasted block and becomes content of the input window.\n- A block that a terminal hands over in several reads used to be sent line by line. The first read of such a block now opens a burst, and every read that arrives inside it is read as the same paste, so its line breaks stay content and the whole block arrives complete. A line break that arrives on its own, after the owner's pause, stays the owner's own send, so hand typing and Enter behave exactly as before.\n\nUnchanged from the earlier work: the terminal is asked for bracketed paste on entering and given back on leaving, a marked block decodes to one paste key whose line breaks are kept, a stream that is not a terminal still ends a line at its line break, and editing, movement, the owner's send (one message, window empty) and the delivered screen are untouched.\n\nTests: `tests/test_paste.py` gained a two-line single-break paste at key-decoder level, in the session and in the real client on a pty; a large block handed over in 700-byte pieces that arrives whole and sends nothing; a block whose piece ended at a line break where the rest is still content; and the owner's send after the paste is over carrying the block once and emptying the window. The existing real-terminal cases now wait out the paste before the owner sends, as a person does. `tests.test_paste` (25 tests), `tests.test_release_audit_session`, and the input, session, slash, question, redraw, conversation, work-section and session-behaviour suites pass.",
     "files_changed": [
       "CHANGELOG.md",
       "forgel_code/interactive.py",
@@ -274,39 +282,134 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input",
+          "tests.test_interactive",
+          "tests.test_session_stream",
+          "tests.test_prompt_echo",
+          "tests.test_slash",
+          "tests.test_questions",
+          "tests.test_redraw_scope",
+          "tests.test_conversation",
+          "tests.test_work_section",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work",
+          "tests.test_retained_text",
+          "tests.test_project",
+          "tests.test_display",
+          "tests.test_regions",
+          "tests.test_actions",
+          "tests.test_idle_session",
+          "tests.test_check_cleanup",
+          "tests.test_redraw_scope",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "forgel_code",
+          "tests/test_paste.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "...................\n----------------------------------------------------------------------\nRan 19 tests in 2.640s\n\nOK\n",
+    "test_output": ".........................\n----------------------------------------------------------------------\nRan 25 tests in 14.385s\n\nOK\n",
     "assumptions": [
-      "Bracketed paste is requested from every terminal the client draws on and released when it leaves the session; a terminal that does not support it ignores the request, which leaves the fallback rule for unmarked pastes.",
-      "In a terminal that gives no paste signal, a pasted block is recognised by more than one line break arriving in the same read. A block of one line with a trailing break cannot be told apart from typing that line and pressing Enter, so in such a terminal it is treated as the owner's send; the marked paste every modern terminal sends is not affected.",
-      "A terminal hands the line breaks of a pasted block over as returns (or a return/newline pair), so they are normalised to the lines of the pasted text exactly where they were pasted.",
-      "The release notes entry was added under [Unreleased] in CHANGELOG.md, following the practice of the sibling tasks of this release.",
-      "Nothing else was changed: paste behaviour inside the structured question surface, the slash suggestion list, resize redraw and the screen's appearance stay as delivered."
+      "In a terminal that gives no separate paste signal, a line break that is the last key of a read remains the owner's send; a break that other arriving keys follow, or that arrives inside the burst a paste opened, is content. Hand typing and its Enter cannot be kept working any other way, and the specification's Risks section records that this case is judged by context and timing.",
+      "The burst that carries the rest of a pasted block lasts 50 ms after the last key of it, which no hand and its Enter can reach, and the session keeps that window as an attribute so the judgement is exercised deterministically in tests."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 75,
-      "estimated_input_tokens": 4388993,
-      "provider_input_tokens": 6401624,
-      "provider_output_tokens": 50537,
-      "cache_hit_tokens": 6320768,
-      "cache_miss_tokens": 80856,
-      "estimated_tokens": 84958,
+      "model_calls": 120,
+      "estimated_input_tokens": 6326593,
+      "provider_input_tokens": 9123718,
+      "provider_output_tokens": 83848,
+      "cache_hit_tokens": 8993152,
+      "cache_miss_tokens": 130566,
+      "estimated_tokens": 56615,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "6ebea391a32ff46dd5d013241e2cd755693a3ce6",
-      "head": "499693b34ac7568e63fe7ce82a4e012dab412ebe",
-      "commit": "499693b34ac7568e63fe7ce82a4e012dab412ebe",
+      "base": "499693b34ac7568e63fe7ce82a4e012dab412ebe",
+      "head": "2dcb4a7e07e8c3db93b4d01ee5f05ed26ec602b2",
+      "commit": "2dcb4a7e07e8c3db93b4d01ee5f05ed26ec602b2",
       "commits": [
-        "499693b34ac7568e63fe7ce82a4e012dab412ebe"
+        "499693b34ac7568e63fe7ce82a4e012dab412ebe",
+        "2dcb4a7e07e8c3db93b4d01ee5f05ed26ec602b2"
       ]
     },
     "report": "docs/program/agent/20261210103630_insert-pasted-multi-line-text-without-se.md",
@@ -454,6 +557,7 @@
       "kind": "review",
       "message": "The change adds bracketed-paste enabling (DECSET 2004), whole-block decoding, CR/CRLF normalisation and a heuristic that turns line-break keys into content when a single read carries more than one of them, plus a new test module and a CHANGELOG entry. Bracketed-paste terminals are handled correctly: a marked block becomes one paste key inserted at the caret, and nothing is sent. The requirement, however, is explicit that the no-send rule must also hold in terminals that give no separate paste signal: FR-2 says a paste transmits nothing whatever number of line breaks it contains, FR-8 repeats it for terminals passing pasted breaks as ordinary keystrokes, and AC-4 requires such a paste to fill the input without sending. The implemented heuristic only fires when two or more line-break keys arrive in one read, so the ordinary two-line paste (exactly one pasted line break) is still sent as a message on those terminals, and a large paste split across reads is sent line by line. The CHANGELOG claim that a paste 'transmits nothing ... whatever number of line breaks it carries and however the terminal hands it over' therefore does not match the delivered behaviour. The automated evidence is also a keyboard stub that feeds characters directly rather than a real terminal session for the clipboard path, which is weaker than the acceptance wording; the primary block is the functional gap.",
       "retryable": false
-    }
+    },
+    "failure": {}
   }
 }
