@@ -93,7 +93,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -166,11 +166,19 @@
     {
       "status": "done",
       "at": "2026-12-10T13:19:28+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-10T13:19:59+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-10T13:20:39+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
-  "started_at": "2026-12-10T13:08:10+00:00",
-  "finished_at": "2026-12-10T13:19:28+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Implemented the rewritten specification: a pasted block fills the input window and only the owner's own Enter sends it.\n\nProduct change: the previous attempt's timing \"paste burst\" heuristic is gone. The paste rule is now exactly what the specification defines and what a terminal can actually be observed to send. A terminal that marks a pasted block as a paste hands it over as one paste key whose text is inserted whole (every line, in order, no truncation, chunked blocks accumulated until the paste ends), and no line break of it — a trailing one or a block of nothing but line breaks included — sends. Where the terminal gives no separate paste signal, a line break that further keys follow in the same read is content of the input window, and a line break that ends what arrived is the owner's own send, exactly as when nothing is pasted. Removing the timing window means an Enter the owner presses right after a paste or a paste-shaped read is no longer swallowed.\n\nDocs: the client's user-facing description of the input window now states the paste behaviour and the limitation plainly — where the terminal gives no separate paste signal, a line break that ends the pasted text is taken as the owner's own send. The changelog entry was rewritten so it no longer claims that every terminal hands the block's line breaks over as content.\n\nTests: the paste suite now covers the marked-paste guarantee (any number of breaks, trailing break, all-break block, chunked paste, editing inside pasted lines), the defined no-signal behaviour with an explicit test for a break at the end of a read, a paste made while a reply is arriving, and the owner's own keys with nothing pasted. Six scenarios drive the real client (`python -m forgel_code`) on a pseudo-terminal with its own raw-mode keyboard handling and its own screen: a two-plus-line block pasted whole with nothing sent and nothing answered, a block ending with a break, editing an earlier pasted line, a large block of long lines arriving complete, typing with arrows and Enter unchanged, and a block without a paste signal. They fail on the earlier behaviour I saw fail during this attempt (a paste that sends, a lost line, an arrow that does not move, a wrong expectation).\n\nVerified with the task suite (32 tests OK) plus the neighbouring input and session suites (test_input, test_interactive, test_session_stream, test_prompt_echo, test_slash, test_questions, test_conversation, test_live_work, test_retained_text, test_display, test_regions, test_work_section, test_redraw_scope, test_actions, test_idle_session, test_proposal — all OK) and the whole-session proof (tests.test_release_audit_session, 4 tests OK). Byte-compilation of the package and the test module is clean.",
     "files_changed": [
@@ -681,13 +689,6 @@
         "replacement": "test_a_pasted_block_fills_the_window_and_waits_for_the_owner, test_a_block_that_ends_with_a_break_waits_for_the_owner, test_a_pasted_line_is_edited_before_it_is_sent, test_a_large_block_of_long_lines_arrives_complete and test_nothing_pasted_still_moves_and_sends_as_before"
       }
     ],
-    "spec_issues": [
-      {
-        "requirement": "FR-7: \"Arrow keys and the other editing keys keep their existing behaviour ... the paste handling does not take over a key the owner presses on their own.\"",
-        "problem": "FR-8 requires that a line break followed by further pasted text in what arrived together is inserted as content, while FR-7 requires the owner's own Enter to behave exactly as before. In a terminal that gives no paste signal these are the same bytes: an Enter that arrives in one read together with the first character of the next message is read as pasted content and does not send, so FR-7 cannot hold for that coincident input. The rest of FR-8 (\"the client makes no claim to tell a paste from typing in such a terminal\") acknowledges the limit, but FR-7 does not carry it.",
-        "proposal": "State in FR-7 that its guarantee covers the keys the client can tell apart from pasted text — where the terminal marks the paste, or where the key arrives as its own read — and that in a terminal without a paste signal a key that arrives together with the characters around it is read as the composed text, as FR-8 defines."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "5cb6921d9435fef70f7df5471cce0563eea83296",
@@ -818,16 +819,21 @@
       "report": "docs/program/agent/20261210103630_insert-pasted-multi-line-text-without-se.review.md"
     },
     "feedback": [
-      "The specification was rewritten after an invalid check: … [truncated]\nl identifies as pastes and defining plainly what happens in a terminal that gives no such signal, instead of promising a distinction the client cannot observe — and keep FR-2, FR-3..FR-6, FR-9, FR-10 as they are. Separately, the specification's End-to-end Scope is empty while AC-1, AC-2, AC-3, AC-4, AC-6, AC-9 and AC-10 each require a real terminal session; the specification must declare the real-terminal end-to-end check that proves these criteria against the real client and the real engine, so the observable outcome can be judged rather than only simulated with a scripted keyboard, an in-memory screen and a stand-in engine. Finally, the acceptance wording must not be satisfiable by pasting through a scripted input path; the outcome must be observed on the real client's terminal handling.",
-      "Implement the new specification. Do not change code only to satisfy the old check."
+      "Implement the accepted specification exactly as written (version 1.0.0). Do not propose, request or apply any rewording of FR-7 or FR-8; the planner has ruled they are compatible as written and that the specification is not to be changed.",
+      "Apply FR-8's handling to paste-like bursts: in a terminal that gives no separate paste signal, a line break followed by further text that arrived with it is inserted as input content, and a line break that is the last thing that arrived acts as the owner's own send.",
+      "Keep FR-7's behaviour for keys the client can attribute to the owner — for example keystrokes that are temporally separable — so arrows, other editing keys and the owner's own Enter keep their existing behaviour both on a pasted multi-line block and when nothing is pasted.",
+      "Ensure the client's user-facing description of pasting states the limitation required by FR-9/AC-6: where the terminal gives no separate paste signal, a line break that ends the pasted text is taken as the owner's own send.",
+      "Keep the existing real-terminal verification intact: it must drive the real client in a real terminal for pasting a multi-line block, a block ending with a line break, editing inside a pasted line, a large block of long lines, and typing without a paste, and it must fail on a paste that sends, a lost part of a block, or an owner's Enter that stops sending."
     ],
-    "rework_count": 2,
+    "rework_count": 3,
     "last_failure": {
-      "kind": "review",
-      "message": "FR-8 and FR-7 contradict each other and must be resolved in the specification. FR-8 demands that a paste never sends in terminals that give no separate paste signal and pass pasted line breaks through as ordinary keystrokes, while FR-7 demands that the owner's own Enter behave exactly as before. In such a terminal a pasted trailing line break and a pressed Enter are the same bytes in the same position, so no implementation can distinguish them: the read-coalescing heuristic this task produced necessarily either sends a pasted trailing break (violating FR-2/FR-8) or turns a genuine Enter into content (violating FR-7), and the review blocked on both. Rewrite the requirement so the promise matches what a terminal can actually tell the client apart — for example by stating the no-send guarantee for pastes the terminal identifies as pastes and defining plainly what happens in a terminal that gives no such signal, instead of promising a distinction the client cannot observe — and keep FR-2, FR-3..FR-6, FR-9, FR-10 as they are. Separately, the specification's End-to-end Scope is empty while AC-1, AC-2, AC-3, AC-4, AC-6, AC-9 and AC-10 each require a real terminal session; the specification must declare the real-terminal end-to-end check that proves these criteria against the real client and the real engine, so the observable outcome can be judged rather than only simulated with a scripted keyboard, an in-memory screen and a stand-in engine. Finally, the acceptance wording must not be satisfiable by pasting through a scripted input path; the outcome must be observed on the real client's terminal handling.",
+      "kind": "spec",
+      "message": "the planner rejected the deviation; follow the accepted specification: FR-7 and FR-8 are compatible as written. FR-8's final clause — and the Overview and Risks sections — already state that in a terminal without a paste signal the client makes no claim to distinguish a paste from typing. FR-7's guarantee is expressly limited to 'a key the owner presses on their own', i.e. a key the client can attribute to the owner rather than a character arriving inside a paste-like burst. The coder's coincident case — an owner's Enter coalesced in one read with the next typed character — is exactly the indistinguishable input FR-8 concedes, so it cannot be identified as a key pressed 'on their own' and FR-7 imposes nothing there. The proposed rewording also imports an implementation-level notion ('arrives as its own read') that v3.0.0 deliberately removed from every product-facing field, making the requirement less testable without changing any behaviour; that is a clarification, not the repair of a logical contradiction. The coder must comply: apply FR-8's handling to paste-like bursts, keep FR-7 behaviour for keys the client can attribute to the owner (e.g. temporally separable keystrokes), and state the limitation in the client's description per FR-9/AC-6.",
       "retryable": false
     },
     "spec_rework_count": 1,
-    "failure": {}
+    "spec_feedback": [
+      "the planner rejected the deviation; follow the accepted specification: FR-7 and FR-8 are compatible as written. FR-8's final clause — and the Overview and Risks sections — already state that in a terminal without a paste signal the client makes no claim to distinguish a paste from typing. FR-7's guarantee is expressly limited to 'a key the owner presses on their own', i.e. a key the client can attribute to the owner rather than a character arriving inside a paste-like burst. The coder's coincident case — an owner's Enter coalesced in one read with the next typed character — is exactly the indistinguishable input FR-8 concedes, so it cannot be identified as a key pressed 'on their own' and FR-7 imposes nothing there. The proposed rewording also imports an implementation-level notion ('arrives as its own read') that v3.0.0 deliberately removed from every product-facing field, making the requirement less testable without changing any behaviour; that is a clarification, not the repair of a logical contradiction. The coder must comply: apply FR-8's handling to paste-like bursts, keep FR-7 behaviour for keys the client can attribute to the owner (e.g. temporally separable keystrokes), and state the limitation in the client's description per FR-9/AC-6."
+    ]
   }
 }
