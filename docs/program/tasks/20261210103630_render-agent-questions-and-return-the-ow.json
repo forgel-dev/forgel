@@ -1,0 +1,342 @@
+{
+  "id": "20261210103630_render-agent-questions-and-return-the-ow",
+  "title": "Render agent questions and return the owner's answer in the client",
+  "spec": "docs/program/specs/20261210103630_render-agent-questions-and-return-the-ow.md",
+  "summary": "Forgel Code shows a pending agent question in the terminal the way Claude Code does: the list of options together with a free-text form, several pending questions presented as a list, and the multi-select variant with a checkbox interface and its own free-text form. The owner's choice or typed answer is sent back to the engine as the answer to that question, with keyboard navigation that does not disturb normal input behaviour.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Single-answer question with ready-made options and a free-text answer",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0
+      ]
+    },
+    {
+      "title": "Multi-select question with checkboxes and its own free-text form",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        1
+      ]
+    },
+    {
+      "title": "Several pending questions as a list with each answer delivered to its own question",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "Reach of the question surface, undisturbed ordinary input, visible outcome and legibility",
+      "requirements": [
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_questions"
+  ],
+  "assumptions": [],
+  "plan_id": "20261210101435_make-the-forgel-code-terminal-client-red",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-10T10:36:30+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T11:10:31+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-10T11:21:11+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T11:21:11+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T11:26:34+00:00"
+    }
+  ],
+  "created_at": "2026-12-10T10:36:30+00:00",
+  "started_at": "2026-12-10T11:21:11+00:00",
+  "finished_at": "2026-12-10T11:26:33+00:00",
+  "result": {
+    "resume_count": 1,
+    "resumed_at": "2026-12-10T11:21:11+00:00",
+    "summary": "Forgel Code now renders the agent's pending questions and returns the owner's answers to the engine.\n\nWhat the change delivers:\n- The request stream reads a question event from the engine: its own text, its ready-made options with label and description, whether several answers are accepted, and whether it is pending, answered or withdrawn (forgel_code/stream.py).\n- The session keeps the pending questions in the order asked, shows the current one with its options and an always-available free-text answer, moves the highlight with the arrows, takes the highlighted option on Enter, lets typed words replace the picked option in a single-answer question, and shows and checks one checkbox per option in a multi-select question whose typed answer stands beside the checkboxes (forgel_code/screen.py, forgel_code/interactive.py).\n- Confirming delivers exactly one option or exactly the typed text for a single-answer question, and exactly the options checked at that moment plus any typed answer for a multi-select one; an empty multi-select answer sends nothing and says a choice or a typed answer is required; a refused delivery is stated as a failure rather than as a taken answer.\n- Several pending questions are one list that marks the question being answered and states which one it is and how many wait after it; each is answered in turn, attributed to the question that asked it and delivered once, and the whole set reaches the agent.\n- While a question is open the keyboard acts inside it and the composed message is kept; with no question open the arrows, Enter and typing behave as before. A question the engine no longer reports as pending leaves the screen, and the session states that an answer was taken, naming its question. The wording follows the owner's language in all four supported languages.\n- The engine contract documents the question event the client reads and the answer object it writes; the README describes the behaviour for the owner; the changelog records it.\n- The stand-in engine reports questions and records the answers they were given.\n\nCorrections made in this session over the earlier state: the count now names the question actually being answered (position and total of the pending set) instead of always \"1 of N\", and the identities of answered questions are cleared with the set they belong to, so a later request that names a question the way an earlier one did is asked and answered again instead of being silently swallowed. Two new tests cover both; the earlier edit of the changelog and README is unchanged.",
+    "files_changed": [
+      "CHANGELOG.md",
+      "README.md",
+      "docs/engine-contract.md",
+      "forgel_code/interactive.py",
+      "forgel_code/screen.py",
+      "forgel_code/stream.py",
+      "tests/stream_engine.py",
+      "tests/test_questions.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_actions",
+          "tests.test_conversation",
+          "tests.test_session_stream",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "QUESTION",
+          "forgel_code/interactive.py",
+          "forgel_code/screen.py",
+          "forgel_code/stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "question",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "-B",
+          "4",
+          "-A",
+          "20",
+          "question",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "30",
+          "def answer",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "-B",
+          "3",
+          "-A",
+          "12",
+          "question",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def answer\\|def interrupt\\|def running",
+          "forgel_code/stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "25",
+          "def set_question",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "5",
+          "-A",
+          "25",
+          "question_count\\|they_are_one_list_with_the_current_one_marked",
+          "tests/test_questions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "answered_questions",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "6",
+          "-A",
+          "30",
+          "def set_question\\|question_lines",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposal",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_input",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_localization",
+          "tests.test_interactive",
+          "tests.test_retained_text",
+          "tests.test_session_stream",
+          "tests.test_actions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_stub_contract",
+          "tests.test_conversation",
+          "tests.test_live_work",
+          "tests.test_display"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "..................................\n----------------------------------------------------------------------\nRan 34 tests in 7.185s\n\nOK\n",
+    "assumptions": [
+      "The engine's question and answer shape is read from the documented contract in docs/engine-contract.md, which this change also records; the client reads only what that contract names.",
+      "Questions are scoped to the request that asked them: the record of answered questions is cleared when a request's questions end, so a later request that reuses an identity is asked again.",
+      "The multi-select checkbox is toggled with Tab (arrows move the highlight, Enter confirms, Esc leaves the question unanswered), which keeps the same keys behaving as before whenever no question is open.",
+      "The question surface is drawn in the colour of the current-work region and in the session's own language, without introducing a new style."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 29,
+      "estimated_input_tokens": 1238450,
+      "provider_input_tokens": 1471264,
+      "provider_output_tokens": 14826,
+      "cache_hit_tokens": 1428352,
+      "cache_miss_tokens": 42912,
+      "estimated_tokens": 57847,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "cf4b4eaa88d4c462aaf08aa732bd739f58e82c6d",
+      "head": "7607e6dca732ea90d4f3cf8b8137d21f41e430eb",
+      "commit": "7607e6dca732ea90d4f3cf8b8137d21f41e430eb",
+      "commits": [
+        "7607e6dca732ea90d4f3cf8b8137d21f41e430eb"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261210103630_render-agent-questions-and-return-the-ow.md"
+  }
+}
