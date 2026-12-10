@@ -11,6 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
+from forgel import git_ops
 from forgel.adopt import add_repository, adopt_repository
 from forgel.artifacts import write_text
 from forgel.coding_agent import (
@@ -256,6 +257,54 @@ class CodingAgentTest(unittest.TestCase):
                 [
                     "git", "-C", str(self.repo), "status",
                     "--porcelain", "--", "README.md",
+                ],
+                capture_output=True,
+                text=True,
+            ).stdout.strip(),
+            "",
+        )
+
+    def test_the_release_finalizer_decides_control_files(self) -> None:
+        task = create_task(
+            self.layout, "Finalize release", ["A"], ["B"], repo_id="main"
+        )
+        update_task(
+            self.layout,
+            task["id"],
+            status="failed",
+            result={"files_changed": []},
+        )
+        foreign = self.layout.artifact(
+            "docs/program/tasks/foreign-record.json"
+        )
+        write_text(foreign, "{}\n")
+        decision = json.dumps(
+            {
+                "commit": git_ops.status_paths(self.repo),
+                "revert": [],
+                "ignore": [],
+            }
+        )
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([decision])
+        )
+        result = agent.finalize(
+            self.project,
+            task,
+            lambda _m: None,
+            allow_escalate=False,
+            allow_control=True,
+        )
+        self.assertIn(
+            "docs/program/tasks/foreign-record.json",
+            result["committed"],
+        )
+        self.assertEqual(
+            subprocess.run(
+                [
+                    "git", "-C", str(self.repo), "status",
+                    "--porcelain", "--",
+                    "docs/program/tasks/foreign-record.json",
                 ],
                 capture_output=True,
                 text=True,

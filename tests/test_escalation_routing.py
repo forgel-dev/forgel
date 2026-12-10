@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import subprocess
 import tempfile
 import unittest
@@ -17,27 +16,6 @@ from forgel.projects import create_project
 from forgel.tasks import create_task, get_task, list_tasks, update_task
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-
-SPEC = json.dumps(
-    {
-        "problem": "The notes are missing.",
-        "outcome": "The notes are present.",
-        "scope": ["the notes"],
-        "non_goals": [],
-        "requirements": ["The notes are present."],
-        "acceptance": ["The notes are present."],
-        "constraints": [],
-        "assumptions": [],
-        "risks": [],
-        "goals": ["The notes are present."],
-        "user_decisions": [],
-        "user_stories": [],
-        "open_questions": [],
-        "related_documents": [],
-        "revision_history": [],
-        "external_dependencies": [],
-    }
-)
 
 
 class EscalationRoutingTest(unittest.TestCase):
@@ -122,7 +100,6 @@ class EscalationRoutingTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([]),
             log=lambda _m: None,
         )
 
@@ -163,7 +140,6 @@ class EscalationRoutingTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([]),
             log=lambda _m: None,
         )
 
@@ -178,46 +154,36 @@ class EscalationRoutingTest(unittest.TestCase):
         self.assertNotIn("blocked_by", stored_owner["result"])
         self.assertIn("extra.py", stored_owner["carry_over"]["files"])
 
-    def test_an_unowned_path_gets_its_own_task(self) -> None:
+    def test_an_unowned_path_waits_for_the_controller(self) -> None:
         write_text(self.repo / "extra.py", "value = 2\n")
         source = self._review_source(
             [{"path": "extra.py", "reason": "no task owns it"}]
         )
 
-        escalation_routing.route_escalated_files(
+        actions = escalation_routing.route_escalated_files(
             self.settings,
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([SPEC, SPEC]),
             log=lambda _m: None,
         )
 
         stored_source = get_task(self.layout, str(source["id"]))
         assert stored_source is not None
-        self.assertEqual(stored_source["status"], "done")
-        self.assertEqual(stored_source["result"]["escalated"], [])
-        created = [
-            task
-            for task in list_tasks(self.layout)
-            if str(task["id"]) != str(source["id"])
-            and str(task.get("title") or "").startswith(
-                "Complete the change left by"
-            )
-        ]
-        self.assertEqual(len(created), 1)
-        self.assertEqual(created[0]["status"], "pending")
+        self.assertEqual(stored_source["status"], "review")
         self.assertEqual(
-            created[0]["carry_over"]["files"], ["extra.py"]
+            [item["path"] for item in stored_source["result"]["escalated"]],
+            ["extra.py"],
         )
+        self.assertEqual(len(list_tasks(self.layout)), 1)
+        self.assertIn(f"held:{source['id']}", actions)
 
-    def _route(self, client=None) -> list[str]:
+    def _route(self) -> list[str]:
         return escalation_routing.route_escalated_files(
             self.settings,
             self.ledger,
             self.project,
             self.layout,
-            client or ScriptedModelClient([]),
             log=lambda _m: None,
         )
 
@@ -336,7 +302,7 @@ class EscalationRoutingTest(unittest.TestCase):
             result={"files_changed": ["extra.py"]},
         )
 
-        self._route(ScriptedModelClient([SPEC, SPEC]))
+        self._route()
 
         stored_done = get_task(self.layout, str(done["id"]))
         stored_foreign = get_task(self.layout, str(foreign["id"]))
@@ -344,20 +310,20 @@ class EscalationRoutingTest(unittest.TestCase):
         self.assertEqual(stored_done["carry_over"], {})
         self.assertEqual(stored_foreign["carry_over"], {})
         self.assertEqual(stored_foreign["result"]["files_changed"], ["extra.py"])
-        created = [
-            task
-            for task in list_tasks(self.layout)
-            if str(task["id"]) not in {
-                str(source["id"]),
-                str(done["id"]),
-                str(foreign["id"]),
-            }
-        ]
-        self.assertEqual(len(created), 1)
-        self.assertEqual(created[0]["status"], "pending")
-        self.assertEqual(created[0]["carry_over"]["files"], ["extra.py"])
-        self.assertEqual(created[0]["requirements"], ["The notes are present."])
-        self.assertTrue(self.layout.artifact(created[0]["spec"]).exists())
+        stored_source = get_task(self.layout, str(source["id"]))
+        assert stored_source is not None
+        self.assertEqual(stored_source["status"], "review")
+        self.assertEqual(
+            [item["path"] for item in stored_source["result"]["escalated"]],
+            ["extra.py"],
+        )
+        self.assertEqual(
+            {
+                str(task["id"])
+                for task in list_tasks(self.layout)
+            },
+            {str(source["id"]), str(done["id"]), str(foreign["id"])},
+        )
 
     def test_a_failed_owner_keeps_its_failure_as_history(self) -> None:
         write_text(self.repo / "extra.py", "value = 2\n")
@@ -539,7 +505,6 @@ class EscalationRoutingTest(unittest.TestCase):
             self.ledger,
             self.project,
             self.layout,
-            ScriptedModelClient([]),
             log=lambda _m: None,
         )
 

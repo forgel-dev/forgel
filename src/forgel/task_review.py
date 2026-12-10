@@ -49,6 +49,8 @@ from .tasks import (
     commit_control,
     get_task,
     list_tasks,
+    release_control_paths,
+    task_control_paths,
     update_task,
 )
 
@@ -1234,7 +1236,11 @@ def _push_accepted(
     control_result: dict[str, str] | None = None
     if control.resolve() != repo.resolve():
         try:
-            commit_control(layout, f"Accept task {task_id}")
+            commit_control(
+                layout,
+                f"Accept task {task_id}",
+                task_control_paths(layout, task),
+            )
         except Exception:  # noqa: BLE001 - a commit must not undo acceptance
             pass
         control_result = push_one(control)
@@ -1368,7 +1374,15 @@ def _assign_prerelease(
     result["prerelease"] = info
     update_task(layout, str(task["id"]), result=result)
     try:
-        commit_control(layout, f"Task {task['id']}: prerelease")
+        paths = task_control_paths(layout, stored)
+        release_id = str(stored.get("release_id") or "")
+        if release_id:
+            paths.extend(
+                release_control_paths(layout, release_id, [stored])
+            )
+        commit_control(
+            layout, f"Task {task['id']}: prerelease", paths
+        )
     except Exception:  # noqa: BLE001 - a commit must not undo the version
         pass
 

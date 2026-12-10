@@ -83,9 +83,10 @@ Judge the change set as a whole, not task by task. The runtime process and
 your role boundary are in the context; follow them.
 
 You do not write requirements, edit code, commit or publish. You report
-findings with evidence; the runtime sends each kind to the channel that owns
-it. Write the summary and findings in English (D-025), the project artifact
-language.
+findings with evidence and decide the action for every finding: create a new
+task, return an existing task to implementation, or take no action. The
+runtime applies exactly your decision and never infers one. Write the summary
+and findings in English (D-025), the project artifact language.
 
 The owner's original statement and recorded request are in the context.
 Compare the delivered change set with it directly, not only with the task
@@ -126,20 +127,20 @@ never invent a file, a result or a decision.
 Classify every finding by kind:
 - "requirement_gap": the change set does not deliver a required behaviour or
   contradicts the request. State the missing or wrong user-visible behaviour
-  in product terms and the evidence the release requires; the requirements
-  writer produces the new specification. A gap finding never offers a
+  in product terms, the evidence the release requires, and use action
+  "new_task" with the functional request. A gap finding never offers a
   fallback that accepts a record instead of the behaviour. Never propose an
   implementation.
 - "code_defect": a concrete fault in the changed code. Name the release task
-  that introduced it when known, and the file, line or commit and what is
-  wrong. The runtime returns that task to implementation with this evidence;
-  its specification is not rewritten.
+  that introduced it, the file, line or commit and what is wrong, and use
+  action "rework" with that task and concrete feedback; its specification is
+  not rewritten.
 - "process_defect": the work violates the process — a requirement demanded
   another repository, another role's stage, an unpublished artifact, a
   commit/push/publish step or a test on documentation, or a product change is
-  not attributed to a reviewed task. It does not stop the release: name the
-  task that should cover the change, or state the behaviour the change
-  delivers so the writer creates a task that covers and reviews it.
+  not attributed to a reviewed task. It does not stop the release: use
+  "rework" when an existing task should cover the change, or "new_task" with
+  the behaviour the change delivers when it needs a reviewed task of its own.
 
 Version policy: while the release is being built, a feature whose independent
 review passed carries an internal alpha version (for example
@@ -154,11 +155,24 @@ the presence of an internal alpha, as a defect. A final version written
 before publication, or a dependency on a final version the runtime has not
 published, is the defect.
 
-Every finding returns to work. The audit does not stop the release and does
-not ask the owner to decide: it sends the defect to the channel that fixes
-it, and the train continues. Never put a command, file list, test or runtime
-step into a requirement; you write no requirements. A suggestion is advisory
-and stays behaviour-level.
+Every finding carries an action; the audit does not stop the release and does
+not ask the owner to decide. A blocking finding without a usable action is an
+unrouted finding: the runtime stops the release for the controlling agent
+instead of inventing work.
+
+Actions:
+- "new_task": the finding needs work of its own. Put the new task in
+  ``task``: a short ``title``, a functional ``request`` in product terms, one
+  or more ``acceptance`` criteria, and the ``repo_id`` where the work lives.
+  The request must name behaviour only: never a command, file, test,
+  interface, schema, commit step or other implementation detail. The
+  requirements writer formalizes it.
+- "rework": the finding is a concrete defect in an existing release task.
+  Put that task's ``task_id`` and concrete ``feedback`` for its implementation.
+- "none": the finding is advisory and needs no work.
+
+Never put a command, file list, test or runtime step into a requirement; you
+write no requirements. A suggestion is advisory and stays behaviour-level.
 
 Return the current requirement coverage matrix in ``coverage``: one row per
 material owner requirement and named capability, the indices of the tasks
@@ -182,9 +196,15 @@ Return exactly one JSON object:
     "repo_id": "one repository from the change set",
     "issue": "one sentence naming the defect",
     "behavior": "the missing or wrong user-visible behaviour, or the behaviour the unattributed change delivers (requirement_gap and process_defect)",
-    "task_id": "the release task that introduced or should cover the defect (when known)",
+    "task_id": "the existing release task for a rework action; when known for the defect",
     "evidence": "file, line, commit or result and what is wrong",
-    "suggestion": "advisory, behaviour-level only"}
+    "suggestion": "advisory, behaviour-level only",
+    "action": "new_task" | "rework" | "none",
+    "feedback": ["concrete instruction for a rework"],
+    "task": {"title": "short task title",
+             "request": "functional request, behaviour only",
+             "acceptance": ["observable result that proves it"],
+             "repo_id": "one repository from the project"}}
  ]}
 """
 
@@ -769,7 +789,11 @@ def plan_release(
     }
     save_release(layout, release)
     try:
-        tasks.commit_control(layout, f"Release plan {release_id}")
+        tasks.commit_control(
+            layout,
+            f"Release plan {release_id}",
+            tasks.release_control_paths(layout, release_id),
+        )
     except Exception:  # noqa: BLE001 - a commit must not undo the plan
         pass
     if ledger is not None:
@@ -956,7 +980,11 @@ def attach_blocked_release(
         )
         try:
             tasks.commit_control(
-                layout, f"Attach task {task_id} to release {release['id']}"
+                layout,
+                f"Attach task {task_id} to release {release['id']}",
+                tasks.release_control_paths(
+                    layout, str(release["id"]), [task]
+                ),
             )
         except Exception:  # noqa: BLE001 - a commit must not undo the attach
             pass
@@ -994,7 +1022,9 @@ def resume_release(
         save_release(layout, release)
         try:
             tasks.commit_control(
-                layout, f"Resume release {release['id']}"
+                layout,
+                f"Resume release {release['id']}",
+                tasks.release_control_paths(layout, str(release["id"])),
             )
         except Exception:  # noqa: BLE001 - a commit must not undo the resume
             pass
@@ -1049,21 +1079,19 @@ def resume_release(
     save_release(layout, release)
     try:
         tasks.commit_control(
-            layout, f"Resume release {release['id']}"
+            layout,
+            f"Resume release {release['id']}",
+            tasks.release_control_paths(
+                layout,
+                str(release["id"]),
+                release_tasks(layout, str(release["id"])),
+            ),
         )
     except Exception:  # noqa: BLE001 - a commit must not undo the resume
         pass
     return release
 
 
-
-
-def _primary_repo(
-    grouped: Mapping[str, list[dict[str, Any]]],
-) -> str:
-    if not grouped:
-        return ""
-    return max(grouped, key=lambda key: len(grouped[key]))
 
 
 def _repo_diff(
@@ -1463,8 +1491,8 @@ def audit_release(
         save_release(layout, release)
         log(f"[release] {release['id']}: audit requires a model")
         return False
-    unit_text, unit_failures = _run_program_units(layout, client, log)
-    e2e_text, e2e_failures = _run_program_e2e(layout, client, log)
+    unit_text, _unit_failures = _run_program_units(layout, client, log)
+    e2e_text, _e2e_failures = _run_program_e2e(layout, client, log)
     messages = [
         ModelMessage("system", AUDIT_PROMPT),
         ModelMessage(
@@ -1485,43 +1513,6 @@ def audit_release(
             model=project_model_name(layout.control),
         )
         parsed = _parse_audit(raw)
-        if unit_failures or e2e_failures:
-            parsed["verdict"] = "fail"
-            for command, code, output in unit_failures:
-                parsed["findings"].append(
-                    {
-                        "kind": "code_defect",
-                        "severity": "major",
-                        "task": -1,
-                        "issue": (
-                            "the unit suite command "
-                            f"{command!r} exited {code}: {output[-800:]}"
-                        ),
-                    }
-                )
-            for command, code, output in e2e_failures:
-                parsed["findings"].append(
-                    {
-                        "kind": "requirement_gap",
-                        "severity": "major",
-                        "task": -1,
-                        "issue": (
-                            "the program e2e command "
-                            f"{command!r} exited {code}: {output[-800:]}"
-                        ),
-                    }
-                )
-            parsed["summary"] = (
-                str(parsed.get("summary") or "")
-                + " Runtime suites failed: "
-                + "; ".join(
-                    f"{command} (exit {code})"
-                    for command, code, _output in (
-                        unit_failures + e2e_failures
-                    )
-                )
-                + "."
-            )
     except (ModelError, ValueError) as exc:
         # An infrastructure error says nothing about the change set: it does
         # not consume an audit round and does not stop the release.
@@ -1617,55 +1608,6 @@ def _finding_text(finding: Mapping[str, Any]) -> str:
     return f"[{kind}] {text}"
 
 
-def _defect_task(
-    layout: ProjectLayout,
-    release: Mapping[str, Any],
-    finding: Mapping[str, Any],
-    *,
-    allow_repo_fallback: bool = True,
-) -> str:
-    """The release task that owns a code defect, when the evidence names one.
-
-    A cancelled task cannot be returned to implementation: its document is
-    not accepted for work. Such a finding becomes a new task instead.
-    """
-
-    items = [
-        task
-        for task in release_tasks(layout, str(release["id"]))
-        if str(task.get("status") or "") != "cancelled"
-    ]
-    ids = {str(task.get("id")) for task in items}
-    named = str(finding.get("task_id") or "").strip()
-    if named in ids:
-        return named
-    evidence = str(finding.get("evidence") or "").lower()
-    matches: list[str] = []
-    if evidence:
-        for task in items:
-            files = [
-                str(item).lower()
-                for item in (
-                    (task.get("result") or {}).get("files_changed") or []
-                )
-            ]
-            if any(path and path in evidence for path in files):
-                matches.append(str(task.get("id")))
-    if len(matches) == 1:
-        return matches[0]
-    if not allow_repo_fallback:
-        return ""
-    repo_id = str(finding.get("repo_id") or "").strip()
-    in_repo = [
-        str(task.get("id"))
-        for task in items
-        if repo_id and str(task.get("repo_id") or "") == repo_id
-    ]
-    if len(in_repo) == 1:
-        return in_repo[0]
-    return ""
-
-
 def _defect_feedback(finding: Mapping[str, Any]) -> list[str]:
     issue = str(finding.get("issue") or "").strip()
     evidence = str(finding.get("evidence") or "").strip()
@@ -1679,38 +1621,56 @@ def _defect_feedback(finding: Mapping[str, Any]) -> list[str]:
     return feedback
 
 
-def _queue_gap_task(
+def _create_audit_task(
     layout: ProjectLayout,
     release: dict[str, Any],
-    items: list[dict[str, Any]],
     finding: Mapping[str, Any],
     existing: set[str],
     log: Callable[[str], None],
-) -> bool:
-    """Queue a behaviour gap; the requirements writer produces its specification."""
+) -> str:
+    """Create the task the audit model explicitly asked for.
 
-    behavior = str(
-        finding.get("behavior") or finding.get("issue") or ""
-    ).strip()
-    if not behavior:
-        return False
-    title = "Release audit: " + behavior[:80]
+    The model supplies the title, the functional request, the acceptance and
+    the repository. The runtime validates them and applies the decision; it
+    never invents a task from an issue text.
+    """
+
+    decision = finding.get("task")
+    if not isinstance(decision, Mapping):
+        raise ReleaseError(
+            "the audit chose new_task without a task decision"
+        )
+    title = str(decision.get("title") or "").strip()
+    request = str(decision.get("request") or "").strip()
+    acceptance = [
+        str(item).strip()
+        for item in (decision.get("acceptance") or [])
+        if str(item).strip()
+    ]
+    if not title or not request or not acceptance:
+        raise ReleaseError(
+            "the audit task decision needs a title, a functional request "
+            "and at least one acceptance criterion"
+        )
     if title in existing:
-        return False
-    grouped = _repo_tasks(release, items)
+        raise ReleaseError(
+            f"the audit asked for a task that already exists: {title}"
+        )
     known = {str(entry["id"]) for entry in manifest_entries(layout)}
-    repo_id = str(finding.get("repo_id") or "").strip()
-    if repo_id not in grouped or repo_id not in known:
-        repo_id = _primary_repo(grouped)
-    if not repo_id:
-        return False
+    repo_id = str(
+        decision.get("repo_id") or finding.get("repo_id") or ""
+    ).strip()
+    if repo_id not in known:
+        raise ReleaseError(
+            f"the audit task names an unknown repository: {repo_id!r}"
+        )
     task = tasks.create_task(
         layout,
         title,
-        [behavior],
-        [f"The required behavior is present: {behavior}"],
+        [request],
+        acceptance,
         repo_id=repo_id,
-        summary=behavior,
+        summary=request,
         release_id=str(release["id"]),
         release_class=str(release.get("release_class") or "patch"),
         plan_goal=str(release.get("title") or ""),
@@ -1721,10 +1681,10 @@ def _queue_gap_task(
         task_ids.append(str(task["id"]))
     release["tasks"] = task_ids
     log(
-        f"[release] {release['id']}: queued gap task "
+        f"[release] {release['id']}: created audit task "
         f"{task['id']} for {repo_id}"
     )
-    return True
+    return str(task["id"])
 
 
 def _route_findings(
@@ -1737,64 +1697,70 @@ def _route_findings(
     client: ModelClient,
     log: Callable[[str], None],
 ) -> bool:
-    """Send every finding to the channel its kind owns.
+    """Apply the action the audit model chose for each finding.
 
-    A behaviour gap, including a process violation that names no task, goes to
-    the requirements writer as a new task. A concrete code defect returns its
-    owning task to implementation with review feedback and leaves the
-    specification untouched; a process violation that names such a task takes
-    the same path. The audit never stops the train: every finding becomes work.
+    The runtime makes no routing decision of its own: a finding without a
+    usable action stops the release for the controlling agent instead of
+    becoming an invented task or rework.
     """
 
-    gaps: list[dict[str, Any]] = []
-    defects: dict[str, list[str]] = {}
-    for finding in findings:
-        kind = str(finding.get("kind") or "").strip().lower()
-        if kind == "code_defect":
-            task_id = _defect_task(layout, release, finding)
-        elif kind == "process_defect":
-            task_id = _defect_task(
-                layout, release, finding, allow_repo_fallback=False
-            )
-        else:
-            task_id = ""
-        if task_id:
-            # Every finding for one task goes back in a single rework, so a
-            # later finding never replaces an earlier one's feedback.
-            defects.setdefault(task_id, []).extend(
-                _defect_feedback(finding)
-            )
-        else:
-            gaps.append(finding)
+    from . import runtime_ops
+
     items = release_tasks(layout, str(release["id"]))
+    known_ids = {
+        str(task.get("id"))
+        for task in items
+        if str(task.get("status") or "") != "cancelled"
+    }
     existing = {str(task.get("title") or "") for task in items}
     changed = False
-    for finding in gaps:
-        changed = (
-            _queue_gap_task(
-                layout, release, items, finding, existing, log
+    reworks: dict[str, list[str]] = {}
+    for finding in findings:
+        action = str(finding.get("action") or "").strip().lower()
+        if action == "none":
+            raise ReleaseError(
+                "a blocking audit finding cannot choose no action: "
+                + str(finding.get("issue") or finding.get("behavior") or "")
             )
-            or changed
-        )
-    if defects:
-        from . import runtime_ops
-
-        for task_id, feedback in defects.items():
-            merged = list(dict.fromkeys(feedback))
-            runtime_ops.run_operation(
-                settings,
-                ledger,
-                project,
-                "task_rework",
-                {"task_id": task_id, "feedback": merged},
-                client,
-                log,
+        if action == "new_task":
+            _create_audit_task(
+                layout, release, finding, existing, log
             )
             changed = True
-            log(
-                f"[release] {release['id']}: task {task_id} returned to "
-                "implementation with review feedback"
-            )
+            continue
+        if action == "rework":
+            task_id = str(finding.get("task_id") or "").strip()
+            if task_id not in known_ids:
+                raise ReleaseError(
+                    "the audit chose rework for a task that is not part "
+                    f"of the release: {task_id!r}"
+                )
+            feedback = [
+                str(item).strip()
+                for item in (finding.get("feedback") or [])
+                if str(item).strip()
+            ] or _defect_feedback(finding)
+            reworks.setdefault(task_id, []).extend(feedback)
+            continue
+        raise ReleaseError(
+            "an audit finding has no action decision: "
+            + str(finding.get("issue") or finding.get("behavior") or "")
+        )
+    for task_id, feedback in reworks.items():
+        runtime_ops.run_operation(
+            settings,
+            ledger,
+            project,
+            "task_rework",
+            {"task_id": task_id, "feedback": list(dict.fromkeys(feedback))},
+            client,
+            log,
+        )
+        changed = True
+        log(
+            f"[release] {release['id']}: task {task_id} returned to "
+            "implementation by the audit decision"
+        )
     return changed
 
 
@@ -2111,11 +2077,12 @@ def _dispose_dirty_files(
     }
     note = (
         "This is release finalization after the audit. Decide every "
-        "uncommitted product file with one of commit, revert or ignore: "
-        "commit a file that belongs to the audited release change set or is "
-        "required for its tests, revert any other change, and ignore an "
-        "artifact. No file may be left uncommitted; escalate is not a "
-        "permitted outcome."
+        "uncommitted file, including project control records, with one of "
+        "commit, revert or ignore: commit a runtime record that belongs to "
+        "the audited release, commit a product file that belongs to the "
+        "change set or is required for its tests, revert a foreign or invalid "
+        "edit, and ignore an artifact. No file may be left uncommitted; "
+        "escalate is not a permitted outcome."
     )
     try:
         CodingAgent(settings, ledger, client).finalize(
@@ -2124,6 +2091,7 @@ def _dispose_dirty_files(
             log,
             note=note,
             allow_escalate=False,
+            allow_control=True,
         )
     except Exception as exc:  # noqa: BLE001 - the release records the stop
         return f"the finalizer failed: {exc}"
@@ -2425,6 +2393,82 @@ def _unpublished_reason(
     return ""
 
 
+def _finalize_control_repo(
+    settings: Settings,
+    ledger: Ledger | None,
+    layout: ProjectLayout,
+    project: Mapping[str, Any],
+    release: Mapping[str, Any],
+    client: ModelClient | None,
+    log: Callable[[str], None],
+) -> str:
+    """Let the model decide the control repository when it is separate.
+
+    In a linked-in-place project the control files are part of a product
+    repository and its own finalizer decides them. A separate control
+    repository is not a product repository, so it needs the same decision
+    before the release is published.
+    """
+
+    from .coding_agent import CodingAgent
+
+    control = layout.control
+    product = {
+        layout.repo_path(repo_id).resolve()
+        for repo_id in layout.repo_ids()
+    }
+    if control.resolve() in product:
+        return ""
+    dirty = git_ops.status_paths(control)
+    if not dirty:
+        return ""
+    if client is None:
+        client = build_model_client(settings.home, log=log)
+    if client is None:
+        return (
+            "no model is configured to decide the uncommitted control "
+            "files: " + ", ".join(dirty[:10])
+        )
+    own_ledger = ledger is None
+    ledger = ledger or Ledger(settings.db_path)
+    repo_ids = layout.repo_ids()
+    context_task = {
+        "id": f"release-{release.get('id') or 'finalize'}-control",
+        "title": f"Release {release.get('id') or ''} control records",
+        "summary": str(release.get("title") or release.get("id") or ""),
+        "repo_id": repo_ids[0] if repo_ids else "",
+        "result": {"files_changed": list(dirty)},
+    }
+    try:
+        CodingAgent(settings, ledger, client).finalize(
+            dict(project),
+            context_task,
+            log,
+            note=(
+                "This is release finalization after the audit. Decide every "
+                "uncommitted file in the control repository with one of "
+                "commit, revert or ignore: commit the runtime records of "
+                "this release, revert a foreign or invalid edit, and ignore "
+                "an artifact. No file may be left uncommitted."
+            ),
+            allow_escalate=False,
+            allow_control=True,
+            repo=control,
+        )
+    except Exception as exc:  # noqa: BLE001 - the release records the stop
+        return f"the control finalizer failed: {exc}"
+    finally:
+        if own_ledger:
+            ledger.close()
+    remaining = git_ops.status_paths(control)
+    if remaining:
+        return (
+            "uncommitted control files remain after the finalizer: "
+            + ", ".join(remaining[:10])
+        )
+    return ""
+
+
 def finalize_release(
     settings: Settings,
     layout: ProjectLayout,
@@ -2442,15 +2486,6 @@ def finalize_release(
         raise ValueError(
             f"release {release['id']} is not published: {reason}"
         )
-    # The audit, coverage, task records and reports are control artifacts.
-    # In a linked-in-place project they live in the same git history as the
-    # code, so they must be committed before the per-repository dirty check.
-    try:
-        tasks.commit_control(
-            layout, f"Release {release['id']}: finalize"
-        )
-    except Exception:  # noqa: BLE001 - a commit must not undo the finalize
-        pass
     release["status"] = "finalizing"
     save_release(layout, release)
     grouped = _repo_tasks(release, items)
@@ -2485,8 +2520,20 @@ def finalize_release(
         **dict(release.get("repos") or {}),
         **results,
     }
+    control_problem = _finalize_control_repo(
+        settings,
+        ledger,
+        layout,
+        project,
+        release,
+        client,
+        log,
+    )
     statuses = {str(item.get("status") or "") for item in results.values()}
-    if statuses and statuses <= {"released"}:
+    if control_problem:
+        status = "failed"
+        release["detail"] = control_problem
+    elif statuses and statuses <= {"released"}:
         status = "released"
     elif statuses and statuses <= {"released", "tagged"}:
         status = "tagged"
@@ -2505,7 +2552,11 @@ def finalize_release(
         _render_release_record(release),
     )
     save_release(layout, release)
-    tasks.commit_control(layout, f"Release {release['id']}")
+    tasks.commit_control(
+        layout,
+        f"Release {release['id']}",
+        tasks.release_control_paths(layout, str(release["id"])),
+    )
     control = layout.control
     control_push = _push_repo(settings, control)
     if control_push.get("status") == "failed":
@@ -2517,7 +2568,11 @@ def finalize_release(
         save_release(layout, release)
         try:
             tasks.commit_control(
-                layout, f"Release {release['id']}: control push failed"
+                layout,
+                f"Release {release['id']}: control push failed",
+                tasks.release_control_paths(
+                    layout, str(release["id"])
+                ),
             )
         except Exception:  # noqa: BLE001
             pass
@@ -2633,7 +2688,11 @@ def _retry_tagged_release(
             release_path(layout, str(release["id"]), "release.md"),
             _render_release_record(release),
         )
-        tasks.commit_control(layout, f"Record release {release['id']}")
+        tasks.commit_control(
+            layout,
+            f"Record release {release['id']}",
+            tasks.release_control_paths(layout, str(release["id"])),
+        )
         control = layout.control
         control_push = _push_repo(settings, control)
         if control_push.get("status") == "failed":
@@ -2674,7 +2733,6 @@ def process_releases(
             ledger,
             project,
             layout,
-            client,
             log,
         ):
             actions.append(f"escalation:{action}")

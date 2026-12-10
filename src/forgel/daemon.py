@@ -1073,7 +1073,11 @@ def _ensure_formal_spec(
             spec.get("external_dependencies") or []
         ),
     )
-    tasks.commit_control(layout, f"Spec {task_id}")
+    tasks.commit_control(
+        layout,
+        f"Spec {task_id}",
+        tasks.task_control_paths(layout, task),
+    )
     ledger.append_event(
         str(project["id"]),
         "spec",
@@ -1221,6 +1225,20 @@ def _apply_progress_decision(
     log(f"[controller] task {task_id}: retry")
 
 
+def _commit_task_control(
+    layout: ProjectLayout, task_id: str, message: str
+) -> None:
+    """Commit only the control artifacts the runtime wrote for this task."""
+
+    task = tasks.get_task(layout, task_id)
+    paths = (
+        tasks.task_control_paths(layout, task)
+        if task is not None
+        else []
+    )
+    tasks.commit_control(layout, message, paths)
+
+
 def _run_task(
     settings: Settings,
     ledger: Ledger,
@@ -1364,7 +1382,7 @@ def _run_task(
             settings, ledger, project, layout, task_id, model, log
         )
         try:
-            tasks.commit_control(layout, f"Task {task_id}: result")
+            _commit_task_control(layout, task_id, f"Task {task_id}: result")
         except Exception:  # noqa: BLE001 - a commit must not stop the daemon
             pass
         return True
@@ -1399,7 +1417,7 @@ def _run_task(
             settings, ledger, project, layout, task_id, model, log
         )
         try:
-            tasks.commit_control(layout, f"Task {task_id}: result")
+            _commit_task_control(layout, task_id, f"Task {task_id}: result")
         except Exception:  # noqa: BLE001 - a commit must not stop the daemon
             pass
         return True
@@ -1427,7 +1445,7 @@ def _run_task(
                 )
                 tasks.retry_task(layout, task_id)
             try:
-                tasks.commit_control(layout, f"Task {task_id}: result")
+                _commit_task_control(layout, task_id, f"Task {task_id}: result")
             except Exception:  # noqa: BLE001
                 pass
             return True
@@ -1517,7 +1535,7 @@ def _run_task(
         settings, ledger, project, layout, task_id, model, log
     )
     try:
-        tasks.commit_control(layout, f"Task {task_id}: result")
+        _commit_task_control(layout, task_id, f"Task {task_id}: result")
     except Exception:  # noqa: BLE001 - a commit must not stop the daemon
         pass
     return True
@@ -1577,11 +1595,7 @@ def run_once(
                 ledger,
                 project,
                 layout,
-                client,
                 log,
-                client_factory=lambda: _project_client(
-                    settings, layout, client, log
-                ),
             )
         except Exception as exc:  # noqa: BLE001 - keep the daemon up
             log(

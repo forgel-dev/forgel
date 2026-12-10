@@ -214,7 +214,11 @@ def _register_local(
     write_program(
         layout, str(project["name"]), str(project.get("recipe") or "")
     )
-    tasks.commit_control(layout, f"Create sandbox repository {repo_id}")
+    tasks.commit_control(
+        layout,
+        f"Create sandbox repository {repo_id}",
+        [layout.control / "program.yaml"],
+    )
     return entry
 
 
@@ -354,7 +358,11 @@ def sandbox_publish_repository(
     write_program(
         layout, str(project["name"]), str(project.get("recipe") or "")
     )
-    tasks.commit_control(layout, f"Publish sandbox repository {repo_id}")
+    tasks.commit_control(
+        layout,
+        f"Publish sandbox repository {repo_id}",
+        [layout.control / "program.yaml"],
+    )
     return RepoCreateResult(
         project_id=str(project["id"]),
         entry=entry,

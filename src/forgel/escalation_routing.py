@@ -14,25 +14,22 @@ immediately and is resumed from implementation, because the files it owns are
 uncommitted and must go through its completion step. There is no hold between
 tasks: routing is the decision, so it does not wait for a marker, a pause or
 another task to finish, and a hold recorded against the owner earlier is
-cleared with its reason kept as history. A path no task owns gets its own
-task, whose specification is written from the uncommitted change.
+cleared with its reason kept as history. A path no task owns is left in the
+escalation and reaches the controlling agent: tasks are created only by a
+model decision, never by the router.
 """
 
 from __future__ import annotations
 
-import subprocess
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
-from . import git_ops, specs, tasks
-from .artifacts import write_text
+from . import git_ops, tasks
 from .config import Settings
 from .layout import ProjectLayout
 from .ledger import Ledger
-from .model import ModelClient
 
 Log = Callable[[str], None]
-ClientFactory = Callable[[], "ModelClient | None"]
 
 _TERMINAL_STATUSES = {"done", "cancelled"}
 
@@ -345,124 +342,18 @@ def _settle_source(
     return True
 
 
-def _diff_for(repo: Any, paths: list[str]) -> str:
-    if not paths:
-        return ""
-    try:
-        completed = subprocess.run(
-            ["git", "-C", str(repo), "diff", "--no-color", "--"]
-            + paths,
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return completed.stdout or ""
-
-
-def _create_owner_task(
-    settings: Settings,
-    ledger: Ledger,
-    project: Mapping[str, Any],
-    layout: ProjectLayout,
-    source: Mapping[str, Any],
-    entries: list[dict[str, str]],
-    client: ModelClient,
-    log: Log,
-) -> dict[str, Any] | None:
-    """Create a task for escalated files no existing task owns."""
-
-    repo_id = str(source.get("repo_id") or "")
-    paths = [entry["path"] for entry in entries]
-    title = (
-        "Complete the change left by "
-        + str(source.get("title") or source["id"])
-    )
-    request = (
-        f"The task {source['id']} ("
-        f"{source.get('title') or 'earlier work'}) left uncommitted "
-        "changes that no other task owns. Make them a complete, reviewable "
-        "change of their own, or remove the parts that are partial or "
-        "harmful. The change must not stay uncommitted.\n\n"
-        + "\n".join(
-            f"- {entry['path']}: "
-            + (entry["reason"] or "left uncommitted")
-            for entry in entries
-        )
-    )
-    try:
-        spec = specs.write_task_spec(
-            settings,
-            layout,
-            request,
-            "",
-            {
-                "title": title,
-                "summary": request,
-                "repo_id": repo_id,
-            },
-            client,
-            log,
-        )
-        task_id = tasks.new_task_id(title)
-        spec_ref = f"docs/program/specs/{task_id}.md"
-        write_text(
-            layout.artifact(spec_ref),
-            specs.render_spec(
-                spec,
-                task_id,
-                plan_id=str(source.get("plan_id") or ""),
-                repo_id=repo_id,
-            ),
-        )
-        repo = layout.repo_path(repo_id)
-        created = tasks.create_task(
-            layout,
-            title,
-            list(spec.get("requirements") or []),
-            list(spec.get("acceptance") or []),
-            constraints=list(spec.get("constraints") or []),
-            work_packages=list(spec.get("work_packages") or []),
-            repo_id=repo_id,
-            spec=spec_ref,
-            assumptions=list(spec.get("assumptions") or []),
-            plan_id=str(source.get("plan_id") or ""),
-            plan_goal=str(source.get("plan_goal") or ""),
-            release_id=str(source.get("release_id") or ""),
-            release_class=str(source.get("release_class") or ""),
-            summary=str(spec.get("summary") or request),
-            e2e=list(spec.get("e2e") or []),
-            carry_over={
-                "from_tasks": [str(source["id"])],
-                "files": paths,
-                "diff": _diff_for(repo, paths),
-            },
-            task_id=task_id,
-        )
-    except Exception as exc:  # noqa: BLE001 - routing must not stop the run
-        log(
-            f"[escalations] task {source['id']}: could not create a task "
-            f"for {', '.join(paths)}: {exc}"
-        )
-        return None
-    log(
-        f"[escalations] task {source['id']}: created task {task_id} for "
-        + ", ".join(paths)
-    )
-    return created
-
-
 def route_escalated_files(
     settings: Settings,
     ledger: Ledger,
     project: Mapping[str, Any],
     layout: ProjectLayout,
-    client: ModelClient | None = None,
     log: Log = lambda _message: None,
-    client_factory: ClientFactory | None = None,
 ) -> list[str]:
-    """Route every unresolved escalated file to its owner or its own task."""
+    """Route every unresolved escalated file to the task that owns it.
+
+    A path no existing task owns is left for the controlling agent; the
+    router never creates a task.
+    """
 
     actions: list[str] = []
     dirty_cache: dict[str, set[str]] = {}
@@ -548,32 +439,15 @@ def route_escalated_files(
             )
             actions.append(f"routed:{source_id}:self")
         if unowned:
-            model = client
-            if model is None and client_factory is not None:
-                model = client_factory()
-            created = None
-            if model is not None:
-                created = _create_owner_task(
-                    settings,
-                    ledger,
-                    project,
-                    layout,
-                    current,
-                    unowned,
-                    model,
-                    log,
-                )
-            if created is not None:
-                created_id = str(created["id"])
-                for entry in unowned:
-                    transferred[entry["path"]] = created_id
-                actions.append(f"created:{source_id}:{created_id}")
-            else:
-                log(
-                    f"[escalations] task {source_id}: no task owns "
-                    + ", ".join(entry["path"] for entry in unowned)
-                    + "; left for a decision"
-                )
+            # The router has no authority to create a task: an unowned path
+            # stays escalated and reaches the controlling agent, which
+            # decides the work from the files and their reasons.
+            log(
+                f"[escalations] task {source_id}: no task owns "
+                + ", ".join(entry["path"] for entry in unowned)
+                + "; left for the controlling agent"
+            )
+            actions.append(f"held:{source_id}")
         if transferred:
             current = _drop_escalations(
                 layout, current, set(transferred), transferred

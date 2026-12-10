@@ -17,14 +17,6 @@ from .artifacts import read_json, write_json
 from .layout import ProjectLayout
 
 TASKS_DIR = "docs/program/tasks"
-CONTROL_PATHS = (
-    "forgel.toml",
-    "program.yaml",
-    "FORGEL.md",
-    "AGENTS.md",
-    ".gitignore",
-    "docs/program",
-)
 VALID_STATUSES = {
     "pending",
     "running",
@@ -852,31 +844,68 @@ def cancel_task(
     )
 
 
-def commit_control(layout: ProjectLayout, message: str) -> None:
-    """Commit project artifacts, best effort, without touching product work."""
+def task_control_paths(
+    layout: ProjectLayout, task: Mapping[str, Any]
+) -> list[Path]:
+    """The control artifacts the runtime wrote for one task."""
 
-    if layout.is_linked:
-        if layout.control.resolve() != layout.root.resolve():
-            if (layout.control / ".git").exists():
-                try:
-                    git_ops.commit_all(layout.control, message)
-                except git_ops.GitOperationError:
-                    return
-            return
-        paths = [
-            item for item in CONTROL_PATHS if (layout.root / item).exists()
-        ]
-        if not paths:
-            return
-        try:
-            git_ops.commit_paths(layout.root, paths, message)
-        except git_ops.GitOperationError:
-            return
+    task_id = str(task.get("id") or "").strip()
+    if not task_id:
+        return []
+    paths = [layout.artifact(f"docs/program/tasks/{task_id}.json")]
+    spec = str(task.get("spec") or "").strip()
+    if spec:
+        paths.append(layout.artifact(spec))
+    for folder in ("agent", "escalations", "specs"):
+        directory = layout.artifact(f"docs/program/{folder}")
+        if directory.exists():
+            paths.extend(sorted(directory.glob(f"{task_id}*")))
+    return paths
+
+
+def release_control_paths(
+    layout: ProjectLayout,
+    release_id: str,
+    tasks: list[Mapping[str, Any]] | None = None,
+) -> list[Path]:
+    """The control artifacts the runtime wrote for one release."""
+
+    if not release_id:
+        return []
+    paths = [layout.artifact(f"docs/program/releases/{release_id}")]
+    for task in tasks or []:
+        paths.extend(task_control_paths(layout, task))
+    return paths
+
+
+def commit_control(
+    layout: ProjectLayout,
+    message: str,
+    paths: list[Path | str],
+) -> None:
+    """Commit the control artifacts the runtime wrote, best effort.
+
+    Only the explicit paths are committed. A control file the runtime did not
+    write stays dirty for the finalizer; a blanket ``docs/program`` commit
+    would publish a manual or invalid edit without a decision.
+    """
+
+    base = layout.control
+    if not (base / ".git").exists():
         return
-    if not (layout.control / ".git").exists():
+    relative: list[str] = []
+    for item in paths:
+        path = Path(item)
+        try:
+            value = str(path.resolve().relative_to(base.resolve()))
+        except ValueError:
+            continue
+        if value and value not in relative:
+            relative.append(value)
+    if not relative:
         return
     try:
-        git_ops.commit_all(layout.control, message)
+        git_ops.commit_paths(base, relative, message)
     except git_ops.GitOperationError:
         return
 
@@ -884,15 +913,17 @@ def commit_control(layout: ProjectLayout, message: str) -> None:
 def commit_task(
     layout: ProjectLayout, task_id: str, message: str
 ) -> None:
-    """Commit a task file to the control repository, best effort."""
+    """Commit a task's own control artifacts, best effort."""
 
-    if layout.is_linked:
-        commit_control(layout, message)
-        return
-    if not (layout.control / ".git").exists():
-        return
-    try:
-        git_ops.commit_all(layout.control, message)
-        git_ops.tag_baseline(layout.control)
-    except git_ops.GitOperationError:
-        return
+    task = get_task(layout, task_id)
+    paths = (
+        task_control_paths(layout, task)
+        if task is not None
+        else [layout.artifact(f"docs/program/tasks/{task_id}.json")]
+    )
+    commit_control(layout, message, paths)
+    if not layout.is_linked and (layout.control / ".git").exists():
+        try:
+            git_ops.tag_baseline(layout.control)
+        except git_ops.GitOperationError:
+            return

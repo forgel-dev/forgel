@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from forgel import tasks
+from forgel import git_ops, tasks
+from forgel.artifacts import write_text
 from forgel.config import Settings
 from forgel.daemon import project_state
 from forgel.layout import ProjectLayout
@@ -99,6 +101,29 @@ class TasksTest(unittest.TestCase):
         )
         self.assertNotIn("depends_on", first)
         self.assertNotIn("depends_on", second)
+
+    def test_commit_control_commits_only_the_given_artifacts(self) -> None:
+        task = tasks.create_task(
+            self.layout, "Own work", ["A"], ["B"], repo_id="main"
+        )
+        task_rel = f"docs/program/tasks/{task['id']}.json"
+        foreign_rel = "docs/program/tasks/foreign.json"
+        write_text(
+            self.layout.artifact(foreign_rel), "{}\n"
+        )
+        subprocess.run(
+            ["git", "init", "-q"],
+            cwd=self.layout.control,
+            check=True,
+        )
+        tasks.commit_control(
+            self.layout,
+            "Task: result",
+            tasks.task_control_paths(self.layout, task),
+        )
+        dirty = set(git_ops.status_paths(self.layout.control))
+        self.assertNotIn(task_rel, dirty)
+        self.assertIn(foreign_rel, dirty)
 
     def test_an_accepted_task_left_in_review_settles_to_done(self) -> None:
         task = tasks.create_task(

@@ -286,7 +286,11 @@ def release_project(
             "created_at": _now(),
         },
     )
-    tasks.commit_control(layout, f"Release {tag}")
+    tasks.commit_control(
+        layout,
+        f"Release {tag}",
+        [layout.artifact(manifest_ref)],
+    )
     ledger.append_event(
         project_id,
         "release",

@@ -99,10 +99,22 @@ shim and is not part of the public repository.
   task's change set goes immediately to the task whose recorded change set
   owns it; that task takes the file and resumes from implementation,
   regardless of a pause, a block marker or another task's state. A file no
-  task owns gets its own task, specified from the uncommitted change. No
-  runtime marker, dependency edge or acceptance hold parks work between
-  tasks: every stop reaches the controlling agent, which decides from the
-  information it has.
+  task owns stays in the escalation and reaches the controlling agent; the
+  router never creates a task. No runtime marker, dependency edge or
+  acceptance hold parks work between tasks: every stop reaches the
+  controlling agent, which decides from the information it has.
+- **Tasks are created only by a model decision (D-115).** The runtime passes
+  the raw run result to the audit model and applies the action the model
+  chose: create a new task with its title, functional request, acceptance and
+  repository; return a named existing task to implementation; or take no
+  action. The runtime never turns a finding, a failed command or an unowned
+  file into a task on its own. A finding without a usable action stops the
+  release for the controlling agent instead of inventing work.
+- **The finalizer decides every changed file (D-116).** Before publication
+  the model finalizer decides every uncommitted file, product and control
+  record alike, with commit, revert or ignore. The runtime commits only the
+  control artifacts it just wrote; a blanket commit of the control tree is
+  forbidden because a manual or invalid edit would bypass the decision.
 
 ## Prompt Rules (Non-Negotiable)
 

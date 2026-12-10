@@ -836,8 +836,8 @@ def _test_modules(files: list[str]) -> list[str]:
     return sorted(modules)
 
 
-def _task_path(value: str) -> str:
-    """A normalized product path, or ``""`` for control state/unsafe input."""
+def _repo_path(value: str) -> str:
+    """A normalized repository path, including control artifacts."""
 
     path = str(value or "").strip()
     if not path or path.startswith(("/", "~")) or "\\" in path:
@@ -845,7 +845,14 @@ def _task_path(value: str) -> str:
     normalized = str(Path(path))
     if normalized == "." or ".." in Path(normalized).parts:
         return ""
-    if contract.is_control_path(normalized):
+    return normalized
+
+
+def _task_path(value: str) -> str:
+    """A normalized product path, or ``""`` for control state/unsafe input."""
+
+    normalized = _repo_path(value)
+    if normalized and contract.is_control_path(normalized):
         return ""
     return normalized
 
@@ -1373,30 +1380,38 @@ class CodingAgent:
         log: Callable[[str], None] = print,
         note: str = "",
         allow_escalate: bool = True,
+        allow_control: bool = False,
+        repo: Path | None = None,
     ) -> dict[str, Any]:
         """Decide and apply what happens to a task's uncommitted files.
 
         The controller may force this after an attempt failed before its own
         completion step. The same decision function is used, so a file the
         task needs is committed, a temporary one is reverted, an artifact is
-        ignored and an unrelated one is escalated for a separate task.
+        ignored and an unrelated one is escalated for a separate task. A
+        release finalization sets ``allow_control`` so the runtime records
+        are decided by the model too instead of being auto-committed.
         """
 
         layout = ProjectLayout.detect(str(project["workspace"]))
         stored = tasks.get_task(layout, str(task["id"])) or dict(task)
         task_id = str(stored["id"])
         repo_id = str(stored.get("repo_id") or "")
-        if not repo_id:
-            raise ValueError("the task has no repository for its files")
-        repo = layout.repo_path(repo_id)
+        if repo is None:
+            if not repo_id:
+                raise ValueError(
+                    "the task has no repository for its files"
+                )
+            repo = layout.repo_path(repo_id)
         if not (repo / ".git").exists():
             raise ValueError(f"repository not found: {repo}")
+        normalize = _repo_path if allow_control else _task_path
         dirty = git_ops.status_paths(repo)
-        dirty_product = [path for path in dirty if _task_path(path)]
+        dirty_product = [path for path in dirty if normalize(path)]
         result = dict(stored.get("result") or {})
         if not dirty_product:
             return {
-                "summary": "No uncommitted product files.",
+                "summary": "No uncommitted files.",
                 "committed": [],
                 "reverted": [],
                 "ignored": [],
@@ -1406,7 +1421,7 @@ class CodingAgent:
         reported = [
             path
             for path in (
-                _task_path(str(item))
+                normalize(str(item))
                 for item in (result.get("files_changed") or [])
             )
             if path
@@ -1421,6 +1436,7 @@ class CodingAgent:
             log,
             note,
             allow_escalate=allow_escalate,
+            allow_control=allow_control,
         )
         if decision is None:
             if not allow_escalate:
@@ -1506,8 +1522,9 @@ class CodingAgent:
         log: Callable[[str], None],
         note: str = "",
         allow_escalate: bool = True,
+        allow_control: bool = False,
     ) -> dict[str, Any] | None:
-        """Decide every uncommitted product file: commit, revert, ignore or escalate.
+        """Decide every uncommitted file: commit, revert, ignore or escalate.
 
         The model reasons with the reviewer's own system prompt and context,
         plus the uncommitted candidates and their diffs, so the two decisions
@@ -1583,14 +1600,16 @@ class CodingAgent:
             system = (
                 "You are the completion step, not the coding agent and not "
                 "the reviewer. You receive the release's full context and "
-                "every uncommitted product file. Decide the coherent change "
-                "set for this release: commit a file that belongs to the "
-                "audited release and is needed for its tests, revert any "
-                "other change, and ignore artifacts that must not be in the "
-                "repository. You cannot leave a file uncommitted and there "
-                "is no escalate outcome. The runtime applies your decision; "
-                "you do not edit code or rewrite requirements. Return exactly "
-                "one JSON object: "
+                "every uncommitted file, including project control records "
+                "such as task records, release records and audit reports. "
+                "Decide the coherent change set for this release: commit a "
+                "runtime record that belongs to the audited release, commit a "
+                "product file that belongs to it or is needed for its tests, "
+                "revert a foreign or invalid edit, and ignore artifacts that "
+                "must not be in the repository. You cannot leave a file "
+                "uncommitted and there is no escalate outcome. The runtime "
+                "applies your decision; you do not edit code or rewrite "
+                "requirements. Return exactly one JSON object: "
                 '{"commit": ["path"], "revert": ["path"], '
                 '"ignore": ["path"]}. '
                 "Every candidate appears exactly once; an ignored path must be "
@@ -1616,13 +1635,14 @@ class CodingAgent:
             ),
         ]
         allowed = set(candidates)
+        normalize = _repo_path if allow_control else _task_path
 
         def _paths(value: Any) -> list[str] | None:
             if not isinstance(value, list):
                 return None
             result: list[str] = []
             for item in value:
-                path = _task_path(str(item))
+                path = normalize(str(item))
                 if path in allowed and path not in result:
                     result.append(path)
             return result
@@ -1634,10 +1654,10 @@ class CodingAgent:
             seen: set[str] = set()
             for item in value:
                 if isinstance(item, dict):
-                    path = _task_path(str(item.get("path") or ""))
+                    path = normalize(str(item.get("path") or ""))
                     reason = str(item.get("reason") or "").strip()
                 else:
-                    path = _task_path(str(item))
+                    path = normalize(str(item))
                     reason = ""
                 if path in allowed and path not in seen:
                     seen.add(path)

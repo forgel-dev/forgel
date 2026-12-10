@@ -23,6 +23,7 @@ from forgel.release_train import (
     AUDIT_PROMPT,
     INITIAL_VERSION,
     UNRESOLVED_RELEASE_DETAIL,
+    ReleaseError,
     _audit_observation,
     _parse_audit,
     _publish_dirty_paths,
@@ -61,10 +62,18 @@ FAIL_AUDIT = json.dumps(
         "summary": "The widget has no test.",
         "findings": [
             {
+                "kind": "requirement_gap",
                 "severity": "critical",
                 "repo_id": "web",
                 "issue": "The widget has no test",
                 "suggestion": "Add a test that renders the widget",
+                "action": "new_task",
+                "task": {
+                    "title": "Prove the widget renders",
+                    "request": "The widget renders the saved value.",
+                    "acceptance": ["The rendered widget shows the value."],
+                    "repo_id": "web",
+                },
             }
         ],
     }
@@ -1269,9 +1278,13 @@ class ReleaseTrainTest(unittest.TestCase):
             task
             for task in release_tasks(self.layout, str(release["id"]))
             if task.get("status") == "pending"
-            and str(task.get("title") or "").startswith("Release audit:")
+            and str(task.get("title") or "") == "Prove the widget renders"
         ]
         self.assertEqual(len(fix_tasks), 1)
+        self.assertEqual(
+            fix_tasks[0]["requirements"],
+            ["The widget renders the saved value."],
+        )
         prompts = " ".join(
             message.content
             for request in client.requests
@@ -1294,6 +1307,10 @@ class ReleaseTrainTest(unittest.TestCase):
                         "issue": "The widget renders the previous value",
                         "task_id": task["id"],
                         "evidence": "widget.py line 12 reads the cached value",
+                        "action": "rework",
+                        "feedback": [
+                            "Render the current value, not the cached one"
+                        ],
                     }
                 ],
             }
@@ -1313,14 +1330,15 @@ class ReleaseTrainTest(unittest.TestCase):
         assert stored is not None
         self.assertEqual(stored["status"], "pending")
         self.assertIn(
-            "widget.py line 12 reads the cached value",
+            "Render the current value, not the cached one",
             " ".join(stored["result"].get("feedback") or []),
         )
         self.assertEqual(stored["requirements"], task["requirements"])
         gap_tasks = [
             item
             for item in release_tasks(self.layout, str(release["id"]))
-            if str(item.get("title") or "").startswith("Release audit:")
+            if str(item.get("title") or "")
+            == "Prove the widget renders"
         ]
         self.assertEqual(gap_tasks, [])
 
@@ -1341,6 +1359,13 @@ class ReleaseTrainTest(unittest.TestCase):
                         "issue": "The combined install cannot complete",
                         "behavior": behavior,
                         "suggestion": "call install.sh --resolve",
+                        "action": "new_task",
+                        "task": {
+                            "title": "Complete the combined install",
+                            "request": behavior,
+                            "acceptance": [behavior],
+                            "repo_id": "web",
+                        },
                     }
                 ],
             }
@@ -1359,11 +1384,13 @@ class ReleaseTrainTest(unittest.TestCase):
         gap_tasks = [
             item
             for item in release_tasks(self.layout, str(release["id"]))
-            if str(item.get("title") or "").startswith("Release audit:")
+            if str(item.get("title") or "")
+            == "Complete the combined install"
         ]
         self.assertEqual(len(gap_tasks), 1)
         self.assertEqual(gap_tasks[0]["requirements"], [behavior])
         self.assertEqual(gap_tasks[0]["summary"], behavior)
+        self.assertEqual(gap_tasks[0]["acceptance"], [behavior])
         self.assertNotIn("install.sh", json.dumps(gap_tasks[0]))
 
     def test_a_process_defect_is_routed_back_to_work(self) -> None:
@@ -1383,6 +1410,13 @@ class ReleaseTrainTest(unittest.TestCase):
                         "repo_id": "web",
                         "issue": "The change set is not attributed to a task",
                         "behavior": behavior,
+                        "action": "new_task",
+                        "task": {
+                            "title": "Keep an active release running",
+                            "request": behavior,
+                            "acceptance": [behavior],
+                            "repo_id": "web",
+                        },
                     }
                 ],
             }
@@ -1403,7 +1437,8 @@ class ReleaseTrainTest(unittest.TestCase):
         gap_tasks = [
             item
             for item in release_tasks(self.layout, str(release["id"]))
-            if str(item.get("title") or "").startswith("Release audit:")
+            if str(item.get("title") or "")
+            == "Keep an active release running"
         ]
         self.assertEqual(len(gap_tasks), 1)
         self.assertEqual(gap_tasks[0]["requirements"], [behavior])
@@ -1422,6 +1457,7 @@ class ReleaseTrainTest(unittest.TestCase):
                         "task_id": task["id"],
                         "issue": "The widget renders the previous value",
                         "evidence": "widget.py line 12 reads the cache",
+                        "action": "rework",
                     },
                     {
                         "kind": "process_defect",
@@ -1431,6 +1467,7 @@ class ReleaseTrainTest(unittest.TestCase):
                         "issue": "The acceptance is proven only against a "
                         "stand-in",
                         "evidence": "tests/stub_widget.py",
+                        "action": "rework",
                     },
                 ],
             }
@@ -1466,6 +1503,13 @@ class ReleaseTrainTest(unittest.TestCase):
             "task_id": task["id"],
             "issue": "The widget renders the previous value",
             "behavior": "The widget shows the current value.",
+            "action": "new_task",
+            "task": {
+                "title": "Show the current widget value",
+                "request": "The widget shows the current value.",
+                "acceptance": ["The widget renders the current value."],
+                "repo_id": "web",
+            },
         }
 
         changed = _route_findings(
@@ -1486,11 +1530,41 @@ class ReleaseTrainTest(unittest.TestCase):
         gap_tasks = [
             item
             for item in release_tasks(self.layout, str(release["id"]))
-            if str(item.get("title") or "").startswith("Release audit:")
+            if str(item.get("title") or "")
+            == "Show the current widget value"
         ]
         self.assertEqual(len(gap_tasks), 1)
         self.assertEqual(
-            gap_tasks[0]["requirements"], [finding["behavior"]]
+            gap_tasks[0]["requirements"],
+            ["The widget shows the current value."],
+        )
+
+    def test_a_finding_without_an_action_creates_no_task(self) -> None:
+        release, _task = self._release()
+        before = len(release_tasks(self.layout, str(release["id"])))
+        finding = {
+            "kind": "requirement_gap",
+            "severity": "critical",
+            "repo_id": "web",
+            "issue": "The widget has no test",
+            "behavior": "The widget renders the saved value.",
+        }
+
+        with self.assertRaises(ReleaseError):
+            _route_findings(
+                self.settings,
+                self.ledger,
+                self.project,
+                self.layout,
+                release,
+                [finding],
+                ScriptedModelClient([]),
+                lambda _m: None,
+            )
+
+        self.assertEqual(
+            len(release_tasks(self.layout, str(release["id"]))),
+            before,
         )
 
     def test_an_untyped_finding_is_queued_as_a_gap(self) -> None:
@@ -1512,7 +1586,7 @@ class ReleaseTrainTest(unittest.TestCase):
             task
             for task in release_tasks(self.layout, str(release["id"]))
             if task.get("status") == "pending"
-            and str(task.get("title") or "").startswith("Release audit:")
+            and str(task.get("title") or "") == "Prove the widget renders"
         ]
         self.assertEqual(len(fix_tasks), 1)
 
@@ -1560,9 +1634,50 @@ class ReleaseTrainTest(unittest.TestCase):
         fix_tasks = [
             task
             for task in release_tasks(self.layout, str(release["id"]))
-            if str(task.get("title") or "").startswith("Release audit:")
+            if str(task.get("title") or "") == "Prove the widget renders"
         ]
         self.assertEqual(len(fix_tasks), 1)
+
+    def test_run_results_reach_the_auditor_without_forced_findings(
+        self,
+    ) -> None:
+        release, _task = self._release()
+        client = ScriptedModelClient([PASS_AUDIT])
+
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=(
+                "the unit suite failed",
+                [("python3 -m unittest", 1, "FAILED")],
+            ),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=(
+                "the program e2e failed",
+                [("python3 tests/e2e.py", 1, "FAILED")],
+            ),
+        ):
+            process_releases(
+                self.settings,
+                self.ledger,
+                self.project,
+                self.layout,
+                client,
+                log=lambda _m: None,
+            )
+
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        audit = stored.get("audit") or {}
+        self.assertEqual(audit.get("verdict"), "pass")
+        self.assertEqual(audit.get("findings"), [])
+        prompt = " ".join(
+            message.content
+            for request in client.requests
+            for message in request
+        )
+        self.assertIn("the unit suite failed", prompt)
+        self.assertIn("the program e2e failed", prompt)
 
     def test_a_malformed_controller_answer_ends_the_decision(
         self,
@@ -1657,7 +1772,7 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(stored["status"], "running")
         self.assertEqual(len(client.requests), 1)
 
-    def test_an_unowned_escalation_creates_its_own_task(self) -> None:
+    def test_an_unowned_escalation_reaches_the_controller(self) -> None:
         release, task = self._release()
         repo = self.layout.repo_path("web")
         write_text(repo / "blocked.txt", "left for another task\n")
@@ -1680,7 +1795,16 @@ class ReleaseTrainTest(unittest.TestCase):
                 ],
             },
         )
-        client = ScriptedModelClient([json.dumps(RESPEC_SPEC)])
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "operation": "stop",
+                        "reason": "the file needs a decision",
+                    }
+                )
+            ]
+        )
 
         process_releases(
             self.settings,
@@ -1693,8 +1817,11 @@ class ReleaseTrainTest(unittest.TestCase):
 
         stored = get_task(self.layout, str(task["id"]))
         assert stored is not None
-        self.assertEqual(stored["status"], "done")
-        self.assertEqual(stored["result"]["escalated"], [])
+        self.assertEqual(stored["status"], "review")
+        self.assertEqual(
+            [item["path"] for item in stored["result"]["escalated"]],
+            ["blocked.txt"],
+        )
         created = [
             item
             for item in release_tasks(
@@ -1702,16 +1829,8 @@ class ReleaseTrainTest(unittest.TestCase):
             )
             if str(item["id"]) != str(task["id"])
         ]
-        self.assertEqual(len(created), 1)
-        self.assertEqual(created[0]["status"], "pending")
-        self.assertEqual(
-            created[0]["carry_over"]["files"], ["blocked.txt"]
-        )
-        updated = load_release(self.layout, str(release["id"]))
-        assert updated is not None
-        self.assertNotIn(
-            updated["status"], {"failed", "blocked", "cancelled"}
-        )
+        self.assertEqual(created, [])
+        self.assertEqual(len(client.requests), 1)
 
     def test_a_review_error_is_not_an_acceptance_wait(self) -> None:
         release, task = self._release()

@@ -188,10 +188,11 @@ being asked again, and the path that does read an answer is unchanged.
 and is not passed to another task as a question. The runtime names the task
 whose recorded change set owns the file; that task takes the file and continues
 from implementation, regardless of a pause, a block marker or another task's
-state. A file no task owns gets its own task, specified from the uncommitted
-change. The task that escalated the file is accepted as soon as nothing it
-escalated is unresolved, and the files are audited with their owner's work.
-No runtime state holds a file between tasks.
+state. A file no task owns stays in the escalation and reaches the controlling
+agent; the runtime never creates a task for it. The task that escalated the
+file is accepted as soon as nothing it escalated is unresolved, and the files
+are audited with their owner's work. No runtime state holds a file between
+tasks.
 
 **Held work awaiting a decision.** Work the engine cannot place is not dropped
 silently: the controlling agent receives it together with the reason and
@@ -227,8 +228,9 @@ confirm each of the following from the text above:
   answer at all is reported as unavailable, and the affected work stops with
   that reason instead of repeating the decision;
 - an escalated file goes immediately to the task whose recorded change set
-  owns it, or to a task of its own when no task owns it, and never waits on a
-  pause, a block marker or another task;
+  owns it; when no task owns it the file stays escalated for the controlling
+  agent, the runtime creates no task for it, and it never waits on a pause, a
+  block marker or another task;
 - work the engine cannot place reaches the controlling agent with the reason
   and is never parked behind a dependency marker or a plan note.
 
@@ -314,11 +316,22 @@ release is a new version, never a rewrite of the published one: a version that
 is already published is refused for a later change, and the published version's
 own record and its entry in the change history stay exactly as published.
 
-**Audit findings.** A finding does not stop the train by itself. A critical or
-a major finding sends the change set back to work through the owner of the
-affected stage, and nothing of that change set is published. An audit that
-fails without a blocking finding still publishes, and its findings stay in the
-audit report.
+**Audit findings.** A finding does not stop the train by itself. The audit
+model receives the unit and program run results and decides the action for
+each finding: create a new task with its title, functional request, acceptance
+and repository; return a named existing task to implementation; or take no
+action. The runtime applies that decision and never invents a task from a
+finding or a failed command. A critical or major finding sends the change set
+back to work, and nothing of that change set is published; a blocking finding
+without a usable action stops the release for the controlling agent. An audit
+that fails without a blocking finding still publishes, and its findings stay in
+the audit report.
+
+**The finalizer decides every changed file.** Before publication the model
+finalizer decides every uncommitted file, product and control record alike,
+with commit, revert or ignore. The runtime commits only the control artifacts
+it just wrote; a manual or invalid edit under a control path therefore cannot
+be published without a decision.
 
 **The published version.** The published version is the one the release report
 names. The engine computes it and performs the publication; no approval of a
@@ -344,9 +357,16 @@ confirm each of the following from the text above:
   major line;
 - a published version never moves, so a later change is a new version, and the
   published version's record and changelog entry stay as published;
-- only a critical or major finding sends the change set back, to the owner of
-  the affected stage, and a failing audit without a blocking finding still
-  publishes with its findings kept in the audit report;
+- the audit model receives the run results and decides for each finding
+  whether to create a task, return an existing task to implementation or take
+  no action, the runtime creates no task from a finding or a failed command,
+  and a blocking finding without a usable action stops the release for the
+  controlling agent;
+- only a critical or major finding sends the change set back, and a failing
+  audit without a blocking finding still publishes with its findings kept in
+  the audit report;
+- the finalizer decides every changed file before publication, including
+  control records, while the runtime commits only the artifacts it wrote;
 - the release report names the published version, neither a person nor an agent
   chooses it in advance, and the reported outcome states the assigned version
   and the publication state that actually hold.
