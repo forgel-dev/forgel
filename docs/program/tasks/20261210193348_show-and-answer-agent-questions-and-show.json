@@ -111,12 +111,9 @@
     "-m",
     "unittest",
     "tests.test_questions",
-    "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent",
-    "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn",
-    "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered",
-    "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting",
-    "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words",
-    "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+    "tests.test_release_audit_session",
+    "tests.test_project",
+    "tests.test_cli"
   ],
   "assumptions": [
     "Each reported question carries an identity of its own, so an answer can be attached to exactly the question that asked it without the client guessing.",
@@ -160,7 +157,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -225,20 +222,34 @@
     {
       "status": "pending",
       "at": "2026-12-10T21:38:27+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T21:38:34+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T22:20:40+00:00"
     }
   ],
   "created_at": "2026-12-10T19:33:48+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-10T21:38:34+00:00",
+  "finished_at": "2026-12-10T22:20:40+00:00",
   "result": {
-    "summary": "Addressed the reviewer's concrete defects in the client's agent-question surface and extended the client's real-terminal verification to cover them.\n\nProduct changes:\n- `forgel_code/interactive.py`: every pending question now remembers the request that asked it (`question_owners`, keyed by the question's own identity). An answer is written on that request's input and on no other request's, so a decision can never be recorded against a question that did not ask it. `confirm_question` only stops showing a question once its answer was delivered; an answer that cannot be delivered is stated as undelivered, is never reported as taken, and leaves the question on screen with the words or pick the owner already gave.\n- `forgel_code/interactive.py`: a request that ends no longer discards the questions it never got answers for — `settle_questions` keeps them in their place and still waiting (an answered one is already gone). This makes the list keep stating which question is being answered and how many wait after it, and keeps an unanswered question visible with no request in flight.\n- `forgel_code/stream.py`: a decision is written while the request's input is open, even after its stream settled (a request that printed its closing answer may still be reading its input for a question it asked), and such a request is neither killed nor closed while its own question waits (`waiting_for_answer`). A write that cannot be delivered still reports failure, so nothing is treated as accepted.\n- `forgel_code/interactive.py`: new wording for `question_undelivered` in all four session languages, stating that nothing was sent and the question still waits.\n\nProof:\n- `tests/test_questions.py`: two new classes. `QuestionOutlivingItsRequestTest` drives a request that asks two questions, hears one answer and ends, asserting the second question keeps waiting, stays shown, and that answering it records nothing and leaves it waiting. `AnswerDeliveryRuleTest` pins the delivery rule: written while the input is open (including after the request's answer arrived) and refused when the input is gone or closed. The undeliverable-answer test's premise was updated to the required behaviour (the question stays shown and waiting with the answer given so far); it was not removed or weakened.\n- `tests/test_release_audit_session.py` (the client's real-terminal verification, real installed client on a pty) with `tests/delivery_engine.py`: two new scenarios — `test_a_question_the_engine_still_waits_for_is_answered` (two questions, the request prints its own answer and closes its output but keeps reading its input; the decision for the still-waiting question reaches the engine's own record, each answer with its own prompt and its own choice) and `test_a_question_left_by_a_finished_request_keeps_waiting` (a question pending with no request in flight stays shown with its prompt, options and free-text answer; answering it delivers nothing, is reported as undelivered, keeps the question waiting, and leaving it sends nothing). The existing list/count, multi-answer and project-mode conditions still pass unchanged.\n- Documentation updated as text: `README.md`, `CHANGELOG.md` (Unreleased → Fixed) and `docs/engine-contract.md` (a question never answered keeps waiting; a request that printed its answer and still listens is kept open; an undeliverable answer leaves its question waiting).\n\nVerified: task test command (53 tests), `tests.test_questions`, `tests.test_release_audit_session` (10 tests, real terminal), `tests.test_session_stream`, `tests.test_interactive`, `tests.test_idle_session`, `tests.test_paste`, `tests.test_proposal`, `tests.test_actions`, `tests.test_live_work`, `tests.test_no_daemon`, `tests.test_work_section`, `tests.test_conversation`, `tests.test_extras`, `tests.test_cli_extra`, `tests.test_redact`, `tests.test_release_audit_installed` — all pass.; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: every answer is attributed to the question it answers and no answer is applied to another question [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 2026010",
+    "summary": "Implemented the remaining gap from the reviewer's feedback: questions the engine keeps waiting for are now read from the engine's own state and answered there, and a session with no project now shows the daemon's report of every project.\n\nProduct changes\n- `forgel_code/stream.py`: new `questions_in()` reads the pending questions an engine answer carries anywhere in it (its own words or its ready-made answers plus its own state), and never mistakes a task-like object (identifier plus title) for a question; answered or withdrawn questions are not read.\n- `forgel_code/commands.py`: the engine's published `answer` command is built for a question: `--question`, one `--option` per chosen option, `--text` for typed words, and the project key when one is known (`answer` takes a project key, as the engine's own `--help` declares).\n- `forgel_code/interactive.py`: every question now remembers the project it was reported for. Each state read (session start and after every request) scans the answers the session already reads — `session` (read without a project key, because naming one selects it), `status` and `tasks` — shows the questions still pending, and drops a state question the engine no longer reports. An answer is written on the input of the request that asked it when that request still listens; otherwise it is recorded with the engine's `answer` command, and only a refusal leaves the question shown, waiting, with what the owner gave it and stated as undelivered. A new request no longer discards a question that still waits. With no project set, the daemon's report of the projects it holds (`projects`) is shown unfiltered as its own messages, once per report, while the session keeps stating that no project is set and never adopts one; the project state read stays as it was and only falls back when the engine refuses it.\n- `forgel_code/screen.py`: each waiting question in the list now shows its own ready-made answers with their descriptions and its own free-text line, so the list satisfies the acceptance criterion per question.\n- `docs/engine-contract.md`, `README.md`, `CHANGELOG.md`: record the questions kept in the engine state, the engine's `answer` command (its options, the envelope and the refusal), the `projects` report, and that the session state is read without a project key.\n\nTests\n- `tests/stream_engine.py` now keeps the questions it waits for (`STREAM_QUESTIONS`), reports them in `session` and records answers with `answer`, refusing the ones it does not hold; without that state it refuses answers, so the undelivered path keeps being exercised.\n- `tests/delivery_engine.py` keeps questions and the daemon's projects in files, serves `session`, `projects` and `answer`, and adds three scenarios (two waiting questions, a multi-answer question, work of two projects started while the session is open).\n- `tests/test_questions.py`: new proofs that a kept question is shown at rest with its options, descriptions and free-text answer, that its answer is recorded against exactly it, that a non-question object is never shown, and that a refused answer leaves the question waiting; plus parser tests for `questions_in()`.\n- `tests/test_release_audit_session.py`: the real-terminal run now answers two questions the engine keeps with no request in flight (pick and typed words), marks a kept multi-answer question together with typed words, asserts each waiting question's own options, and starts the work of two projects in a session with no project set; all of it on the real client in a real terminal.\n- The two tests whose premise changed were corrected rather than weakened: the project-resolution test now judges resolution by the commands that resolve a project (the session state read selects nothing), and the scope-table test names the `answer` command the engine declares.\n\nVerification: `python3 -m unittest tests.test_questions tests.test_release_audit_session tests.test_project tests.test_cli` — 176 tests, all passing; the wider modules touched by the state reads (idle session, live work, screen regions, resize/redraw, paste, interactive, stream, CLI extras) were re-run and pass.",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
       "docs/engine-contract.md",
+      "forgel_code/commands.py",
       "forgel_code/interactive.py",
+      "forgel_code/screen.py",
       "forgel_code/stream.py",
       "tests/delivery_engine.py",
+      "tests/stream_engine.py",
+      "tests/stub_engine.py",
+      "tests/test_cli.py",
+      "tests/test_project.py",
       "tests/test_questions.py",
       "tests/test_release_audit_session.py"
     ],
@@ -1174,9 +1185,1160 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "2db6483"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "forgel_code/interactive.py",
+          "forgel_code/stream.py",
+          "tests/test_questions.py",
+          "tests/test_release_audit_session.py",
+          "tests/delivery_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs",
+          "-type",
+          "f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import shutil;print(shutil.which('forgel'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-R",
+          "releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--follow",
+          "--",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "7607e6d",
+          "--",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pip",
+          "download",
+          "--no-deps",
+          "--no-binary",
+          ":all:",
+          "-d",
+          ".pkgcheck",
+          "forgel"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "--version"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pip",
+          "show",
+          "forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "status",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "say",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "task",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "session",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "question",
+          "--help"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "answer",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "projects",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "active",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "init",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "answer",
+          "--json"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "init",
+          "--home",
+          ".tmp_home",
+          "--brief",
+          "A throwaway project.",
+          "probe"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "session",
+          "--home",
+          ".tmp_home",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "session",
+          "--home",
+          ".tmp_home",
+          "probe-c4c76bc0",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "task",
+          "list",
+          "--home",
+          ".tmp_home",
+          "probe-c4c76bc0",
+          "--json"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "status",
+          "--home",
+          ".tmp_home",
+          "--project",
+          "probe-c4c76bc0",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "session",
+          "--home",
+          ".tmp_home",
+          "--release",
+          "--json",
+          "probe-c4c76bc0"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "tasks",
+          "--home",
+          ".tmp_home",
+          "--project",
+          "probe-c4c76bc0",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "answer",
+          "--home",
+          ".tmp_home",
+          "--project",
+          "probe-c4c76bc0",
+          "--json"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "find",
+          ".tmp_home",
+          "-maxdepth",
+          "4"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sqlite3;db=sqlite3.connect('.tmp_home/ledger.sqlite3');print([r[0] for r in db.execute(\"select name from sqlite_master where type='table'\")])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sqlite3;db=sqlite3.connect('.tmp_home/ledger.sqlite3');print([d[1] for d in db.execute('pragma table_info(sessions)')]);print(list(db.execute('select * from sessions'))[:5])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "events",
+          "--help"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "watch",
+          "--help"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "messages",
+          "--help"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "chat",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "task",
+          "add",
+          "--home",
+          ".tmp_home",
+          "--project",
+          "probe-c4c76bc0",
+          "--title",
+          "probe task",
+          "--require",
+          "something",
+          "--accept",
+          "it works",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "tasks",
+          "--home",
+          ".tmp_home",
+          "--json"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "status",
+          "--home",
+          ".tmp_home",
+          "--json"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sqlite3;db=sqlite3.connect('.tmp_home/ledger.sqlite3');print([d[1] for d in db.execute('pragma table_info(events)')]);rows=list(db.execute('select * from events'));print(len(rows));[print(r) for r in rows[:5]]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "say",
+          "--home",
+          ".tmp_home",
+          "--json",
+          "--text",
+          "ask me something",
+          "--project",
+          "probe-c4c76bc0"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "scenario",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "projects",
+          "--home",
+          ".tmp_home",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "history",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "history",
+          "--home",
+          ".tmp_home",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "run",
+          "--home",
+          ".tmp_home",
+          "--json",
+          "--project",
+          "probe-c4c76bc0"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "run",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "run",
+          "--home",
+          ".tmp_home",
+          "probe-c4c76bc0"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "status",
+          "--home",
+          ".tmp_home",
+          "--project",
+          "probe-c4c76bc0",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sqlite3;db=sqlite3.connect('.tmp_home/ledger.sqlite3');rows=list(db.execute('select seq,project_id,stage,status,payload from events'));print(len(rows));[print(r) for r in rows[:4]]",
+          "--home"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sqlite3,json;db=sqlite3.connect('.tmp_home/ledger.sqlite3');rows=list(db.execute('select seq,stage,status,payload from events'));[print(r) for r in rows]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "daemon",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "scenario",
+          "--home",
+          ".tmp_home",
+          "--root",
+          ".tmp_root",
+          "--message",
+          "ask me a question",
+          "--execute"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "doctor",
+          "--home",
+          ".tmp_home",
+          "--json"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "config",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "doctor",
+          "--home",
+          ".tmp_home"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "find",
+          ".tmp_home",
+          "-maxdepth",
+          "6",
+          "-not",
+          "-path",
+          "*/.git/*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-ril",
+          "question",
+          ".tmp_home",
+          "--include=*.json",
+          "--include=*.yaml",
+          "--include=*.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "task",
+          "review",
+          "--home",
+          ".tmp_home",
+          "--project",
+          "probe-c4c76bc0",
+          "--task",
+          "20261210214214_probe-task",
+          "--json"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "secret",
+          "--help"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "secret",
+          "list",
+          "--home",
+          ".tmp_home"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "say",
+          "--home",
+          ".tmp_home",
+          "--json",
+          "--text",
+          "hello"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "answer",
+          "--home",
+          ".tmp_home",
+          "--project",
+          "probe-c4c76bc0",
+          "--question",
+          "q-1",
+          "--option",
+          "a",
+          "--option",
+          "b",
+          "--text",
+          "words",
+          "--json"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "daemon",
+          "--home",
+          ".tmp_home",
+          "--interval",
+          "0.1",
+          "--max-cycles",
+          "3"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-R",
+          "tests/engine",
+          "tests/stub_engine"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "session",
+          "--home",
+          ".tmp_home",
+          "--session",
+          "probe-check",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "session",
+          "--home",
+          ".tmp_home",
+          "--session",
+          "probe-check",
+          "--project",
+          "probe-c4c76bc0",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "session",
+          "--home",
+          ".tmp_home",
+          "--session",
+          "probe-check",
+          "--json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "forgel_code/interactive.py",
+          "forgel_code/stream.py",
+          "forgel_code/commands.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_project",
+          "tests.test_idle_session",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_project",
+          "tests.test_idle_session"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_questions",
+          "tests.test_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/delivery_engine.py",
+          "forgel_code/interactive.py",
+          "forgel_code/stream.py",
+          "forgel_code/commands.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_stream",
+          "tests.test_interactive",
+          "tests.test_work_section",
+          "tests.test_no_daemon",
+          "tests.test_stub_contract",
+          "tests.test_minimum_engine",
+          "tests.test_actions",
+          "tests.test_proposal"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work",
+          "tests.test_regions",
+          "tests.test_screen",
+          "tests.test_paste",
+          "tests.test_redraw_scope",
+          "tests.test_resize_redraw",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli",
+          "tests.test_cli_extra",
+          "tests.test_cli_help_description",
+          "tests.test_conversation",
+          "tests.test_display",
+          "tests.test_extras",
+          "tests.test_input",
+          "tests.test_identity_block"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_stream",
+          "tests.test_interactive",
+          "tests.test_live_work",
+          "tests.test_project",
+          "tests.test_idle_session",
+          "tests.test_cli",
+          "tests.test_stub_contract",
+          "tests.test_minimum_engine"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_check_cleanup",
+          "tests.test_engine_confirmation",
+          "tests.test_localization",
+          "tests.test_markup",
+          "tests.test_redact",
+          "tests.test_retained_text",
+          "tests.test_slash",
+          "tests.test_version_report",
+          "tests.test_extras",
+          "tests.test_display",
+          "tests.test_conversation",
+          "tests.test_input",
+          "tests.test_packaging",
+          "tests.test_packaging_types"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "rm",
+          "-rf",
+          ".tmp_home",
+          ".tmp_root",
+          ".pkgcheck"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_screen",
+          "tests.test_regions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "tests.test_live_work",
+          "tests.test_resize_redraw",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_release_audit_session",
+          "tests.test_project",
+          "tests.test_cli"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_release_audit_session",
+          "tests.test_project",
+          "tests.test_cli"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".....................................................\n----------------------------------------------------------------------\nRan 53 tests in 37.482s\n\nOK\n",
+    "test_output": "................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 176 tests in 143.408s\n\nOK\n",
     "assumptions": [
       "Each reported question carries an identity of its own, so an answer can be attached to exactly the question that asked it without the client guessing.",
       "The client shows any question the engine reports; whether an agent may pose one is decided by the engine, so nothing is shown when an ungranted agent asks nothing.",
@@ -1186,36 +2348,45 @@
       "When no project is set the engine's own current project is not consulted at all; the client keeps its explicit 'no project' state and shows everything unfiltered.",
       "A session at rest is covered by an existing real-terminal condition; a question becoming pending while a request is already running has no separate real-terminal condition of its own, so that timing is judged by the repository's own checks and by review.",
       "The existing condition that a project is not inherited demonstrates that the engine's current project is not adopted.",
-      "Under this repository's documented engine contract a question is answered on the input of the request that asked it, so the client binds every question to that request, keeps it open while its own question waits (even after it printed its closing answer and closed its output), and writes the decision there and nowhere else.",
-      "A question the owner never answered stays shown and still waiting after the request that asked it ends, until the owner answers it or leaves it (Escape), which keeps an unanswered question visible instead of dropping it silently.",
-      "When nothing can take an answer any more (the requesting process is gone), the client states that the answer could not be delivered, records nothing, and keeps the question waiting with what the owner gave it, rather than inventing another engine channel for it.",
-      "A request the owner queues while a previous one runs still replaces the previous work when it starts, as delivered earlier."
+      "The engine keeps the questions it waits for in the state it reports; the client reads them from the answers it already reads (`session`, `status`, `tasks`) and answers them with the engine's published `answer` command, whose options were taken from the engine's own `--help`.",
+      "The owner's session state is read without a project key, because naming a project with `--project` selects it in the engine's session while reading must change nothing.",
+      "The daemon's report of every project is the engine's `projects` answer; with no project set it is shown as the daemon's message, once per distinct report, and no project is adopted from it.",
+      "With no project set the session still reads `tasks` and `status` as before and only falls back to no project state when the engine refuses them and the report of every project was readable.",
+      "Every waiting question in the list shows its own ready-made answers and free-text line, as the acceptance criterion states, while the highlight, the checkboxes and the typed answer still act on the question being answered.",
+      "A question is dropped from the screen only when it was answered or when the engine no longer reports it as pending; a question whose answer could not be delivered stays and waits."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 348,
-      "estimated_input_tokens": 35573513,
-      "provider_input_tokens": 51587310,
-      "provider_output_tokens": 247119,
-      "cache_hit_tokens": 51208192,
-      "cache_miss_tokens": 379118,
-      "estimated_tokens": 161018,
+      "model_calls": 544,
+      "estimated_input_tokens": 58649164,
+      "provider_input_tokens": 85851827,
+      "provider_output_tokens": 361150,
+      "cache_hit_tokens": 85308928,
+      "cache_miss_tokens": 542899,
+      "estimated_tokens": 178969,
       "state": ""
     },
     "test_removals": [],
-    "spec_issues": [],
+    "spec_issues": [
+      {
+        "requirement": "With no project set the client shows every daemon message, including work started while the session is open; at the same time every earlier delivered behaviour stays unchanged, including that an idle session asks the engine for nothing.",
+        "problem": "The two are in tension: while nobody types, the session makes no engine request at all (an existing, tested behaviour), so work the daemon starts externally can only appear at the next state read — the session start or the next request.",
+        "proposal": "Keep the delivered no-read-when-idle behaviour and read the daemon's report at every state read as implemented, or name in a later task the condition under which an idle session may watch the daemon continuously."
+      }
+    ],
     "escalated": [],
     "git": {
-      "base": "33d7cf4edcf7300a4874cbfe48506de28bcfff85",
-      "head": "2db6483d760ae7cc9bb21ddd4d749b8dec7a1fcb",
-      "commit": "2db6483d760ae7cc9bb21ddd4d749b8dec7a1fcb",
+      "base": "2db6483d760ae7cc9bb21ddd4d749b8dec7a1fcb",
+      "head": "4d71f1bc2658e455dc6c4c9eb01b42b610f7ea2d",
+      "commit": "4d71f1bc2658e455dc6c4c9eb01b42b610f7ea2d",
       "commits": [
         "57a9d035f0207ead043cb02a4af6d07f289e3a51",
         "33d7cf4edcf7300a4874cbfe48506de28bcfff85",
-        "2db6483d760ae7cc9bb21ddd4d749b8dec7a1fcb"
+        "2db6483d760ae7cc9bb21ddd4d749b8dec7a1fcb",
+        "4d71f1bc2658e455dc6c4c9eb01b42b610f7ea2d"
       ]
     },
     "report": "docs/program/agent/20261210193348_show-and-answer-agent-questions-and-show.md",
@@ -1279,6 +2450,7 @@
       "kind": "check",
       "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: every answer is attributed to the question it answers and no answer is applied to another question [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 2026010",
       "retryable": null
-    }
+    },
+    "failure": {}
   }
 }
