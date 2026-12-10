@@ -115,8 +115,6 @@ def _required_paths(workspace: Path) -> set[str]:
 
 def _docs_prefix(workspace: Path) -> str:
     layout = _layout(workspace)
-    if layout.is_linked:
-        return "docs/program"
     return _docs(workspace).relative_to(layout.root).as_posix()
 
 
@@ -283,6 +281,17 @@ def _detect_linked(layout: ProjectLayout) -> dict[str, Any]:
         info = _detect_git(repo)
         is_main = repo.resolve() == layout.root.resolve()
         prefix = "" if is_main else f"repos/{repo_id}/"
+        control_prefix = ""
+        if is_main:
+            try:
+                control_prefix = (
+                    str(
+                        layout.artifact("docs/program").relative_to(repo)
+                    )
+                    + "/"
+                )
+            except ValueError:
+                control_prefix = "docs/program/"
         for name in info["files"]:
             if is_main and (
                 name in {
@@ -292,7 +301,7 @@ def _detect_linked(layout: ProjectLayout) -> dict[str, Any]:
                     "AGENTS.md",
                     ".gitignore",
                 }
-                or name.startswith("docs/program/")
+                or name.startswith(control_prefix)
                 or name.startswith(".forgel/")
             ):
                 continue

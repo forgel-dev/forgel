@@ -19,6 +19,7 @@ from forgel.config import Settings
 from forgel.daemon import project_state, run_daemon
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
+from forgel.model import ScriptedModelClient
 from forgel.program_manifest import entries
 from forgel.projects import create_project
 from forgel.providers.github_auth import GithubAuthError
@@ -148,6 +149,138 @@ class AdoptTest(unittest.TestCase):
             "intake",
             {event["stage"] for event in self.ledger.events(result.project_id)},
         )
+
+    def test_standard_paths_need_no_layout_agent(self) -> None:
+        source = self._source("plain")
+        with patch(
+            "forgel.adopt._init_test_commands", return_value=[]
+        ):
+            result = adopt_repository(
+                self.settings,
+                self.ledger,
+                str(source),
+                name="plain",
+            )
+        self.assertFalse((source / ".forgelpaths").exists())
+        project = self.ledger.get_project(result.project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        self.assertEqual(layout.control_dir, "docs/program")
+        self.assertTrue(
+            layout.artifact("docs/program/adoption.md").exists()
+        )
+
+    def test_occupied_paths_use_the_layout_agent(self) -> None:
+        source = self._source("occupied")
+        (source / "docs" / "program").mkdir(parents=True)
+        write_text = source / "docs" / "program" / "notes.md"
+        write_text.write_text("existing\n", encoding="utf-8")
+        (source / "e2e").mkdir()
+        (source / "e2e" / "check.py").write_text(
+            "print('existing')\n", encoding="utf-8"
+        )
+        subprocess.run(["git", "add", "-A"], cwd=source, check=True)
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=T",
+                "-c",
+                "user.email=t@example.com",
+                "commit",
+                "-q",
+                "-m",
+                "occupied",
+            ],
+            cwd=source,
+            check=True,
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "control": ".forgel/control",
+                        "e2e": "e2e-suite",
+                    }
+                )
+            ]
+        )
+        with patch(
+            "forgel.adopt._init_test_commands", return_value=[]
+        ):
+            result = adopt_repository(
+                self.settings,
+                self.ledger,
+                str(source),
+                name="occupied",
+                model_client=client,
+            )
+        project = self.ledger.get_project(result.project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        self.assertEqual(layout.control_dir, ".forgel/control")
+        self.assertEqual(layout.e2e_dir, "e2e-suite")
+        record = json.loads(
+            (source / ".forgelpaths").read_text(encoding="utf-8")
+        )
+        self.assertEqual(record["control"], ".forgel/control")
+        self.assertEqual(record["e2e"], "e2e-suite")
+        self.assertTrue(
+            layout.artifact("docs/program/adoption.md").exists()
+        )
+        self.assertFalse(
+            (source / "docs" / "program" / "adoption.md").exists()
+        )
+
+    def test_an_occupied_proposal_is_sent_back_to_the_layout_agent(
+        self,
+    ) -> None:
+        source = self._source("retry")
+        (source / "docs" / "program").mkdir(parents=True)
+        (source / "docs" / "program" / "notes.md").write_text(
+            "existing\n", encoding="utf-8"
+        )
+        subprocess.run(["git", "add", "-A"], cwd=source, check=True)
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=T",
+                "-c",
+                "user.email=t@example.com",
+                "commit",
+                "-q",
+                "-m",
+                "occupied",
+            ],
+            cwd=source,
+            check=True,
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {"control": "docs/program", "e2e": "e2e"}
+                ),
+                json.dumps(
+                    {"control": ".forgel/control", "e2e": "e2e"},
+                ),
+            ]
+        )
+        with patch(
+            "forgel.adopt._init_test_commands", return_value=[]
+        ):
+            result = adopt_repository(
+                self.settings,
+                self.ledger,
+                str(source),
+                name="retry",
+                model_client=client,
+            )
+        self.assertEqual(len(client.requests), 2)
+        project = self.ledger.get_project(result.project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        self.assertEqual(layout.control_dir, ".forgel/control")
 
     def test_project_name_comes_from_the_remote_not_the_folder(self) -> None:
         source = self._source("local-folder")

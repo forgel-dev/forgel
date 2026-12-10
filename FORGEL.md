@@ -152,6 +152,14 @@ the release policy changes.
   repository with the acceptance role, separate from control and product
   code. Splitting control moves the e2e folder into that repository. With
   e2e disabled no location is created; enabling e2e creates it.
+- **Monorepo paths are configurable (D-118):** the standard paths are
+  `docs/program` for the control layer and `e2e` for e2e tests. Adopting a
+  repository whose standard folders are occupied calls a layout model to
+  choose safe alternatives; every proposal is validated against the real tree
+  and returned for correction until both folders are free. The chosen paths
+  live in the fixed root file `.forgelpaths`; without that file the standard
+  paths apply, and when they are free no model is called and no record is
+  written.
 - **End-to-end verification is the real user experience (D-112):** the real
   UI on the full product stack — a real browser, emulator/simulator or real
   device, the real desktop application with its full UI, or a real

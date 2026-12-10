@@ -101,6 +101,22 @@ class E2ELayoutTest(unittest.TestCase):
         self.assertTrue(path.is_dir())
         self.assertIn("e2e/ folder", e2e_layout.e2e_location(layout))
 
+    def test_a_configured_e2e_folder_is_used(self) -> None:
+        project, layout = self._linked(
+            [{"id": "main", "path": ".", "role": "application"}]
+        )
+        write_text(
+            layout.root / ".forgelpaths",
+            '{"control": "docs/program", "e2e": "qa-e2e"}\n',
+        )
+        kind, _entry = e2e_layout.ensure_e2e_location(
+            self.settings, self.ledger, project
+        )
+        self.assertEqual(kind, "folder")
+        self.assertTrue((layout.root / "qa-e2e").is_dir())
+        self.assertFalse((layout.root / "e2e").exists())
+        self.assertIn("qa-e2e/ folder", e2e_layout.e2e_location(layout))
+
     def test_a_multi_repository_project_gets_an_e2e_repository(self) -> None:
         project, layout = self._linked(
             [
@@ -155,6 +171,26 @@ class E2ELayoutTest(unittest.TestCase):
                 "path": ".",
             }
         ])
+
+    def test_control_extraction_moves_a_configured_control_folder(self) -> None:
+        project, layout = self._linked(
+            [{"id": "main", "path": ".", "role": "application"}]
+        )
+        write_text(
+            layout.root / ".forgelpaths",
+            '{"control": ".forgel/control", "e2e": "e2e"}\n',
+        )
+        state = layout.root / ".forgel" / "control"
+        state.mkdir(parents=True)
+        write_text(state / "state.md", "# State\n")
+        target = self.home / "program-state"
+        extract_control(self.settings, self.ledger, project, str(target))
+        self.assertTrue(
+            (target / "docs" / "program" / "state.md").is_file()
+        )
+        self.assertFalse(
+            (layout.root / ".forgel" / "control").exists()
+        )
 
     def test_control_extraction_moves_e2e_to_its_own_repository(self) -> None:
         project, layout = self._linked(

@@ -203,6 +203,14 @@ Splitting the control state moves the combined e2e folder into that
 repository. When e2e verification is disabled, no e2e repository or folder is
 created; enabling it creates the location the layout requires.
 
+**Adopted monorepo paths.** A combined project normally keeps the control layer
+in `docs/program` and e2e tests in `e2e`. When an adopted repository already
+uses those folders, a model inspects the tree and chooses safe alternatives;
+the runtime checks every proposal against the real tree and asks again with the
+rejection until both folders are free. The chosen paths are recorded in the
+fixed root file `.forgelpaths`; without it the standard paths apply, and when
+both standard folders are free no model is called and no record is written.
+
 **Held work awaiting a decision.** Work the engine cannot place is not dropped
 silently: the controlling agent receives it together with the reason and
 decides the next step. The runtime does not park work behind a dependency
@@ -246,7 +254,11 @@ confirm each of the following from the text above:
   repository, separate control puts them in their own acceptance repository,
   a multi-repository project has that repository from the start, splitting
   control moves the folder there, and a disabled e2e setting creates no
-  location until it is enabled.
+  location until it is enabled;
+- an adopted monorepo uses `docs/program` and `e2e` when they are free, a
+  model chooses alternatives when they are not, every proposal is checked
+  against the real tree until both are free, and the chosen paths live in the
+  fixed root `.forgelpaths` while its absence means the standard paths.
 
 ## 3. Model communication
 

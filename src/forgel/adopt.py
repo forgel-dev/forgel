@@ -24,19 +24,31 @@ from typing import Any
 
 from . import git_ops
 from .artifacts import ensure_dir, write_json, write_text
+from .adopt_layout import (
+    choose_paths,
+    standard_paths_free,
+    write_paths,
+)
 from .config import Settings
 from .e2e_layout import (
     E2E_FOLDER,
     E2E_ID,
     E2E_ROLE,
-    E2E_SOURCE_PATHS,
     e2e_entry,
     ensure_e2e_location,
 )
 from .environment import load_environment
-from .layout import ProjectLayout
+from .layout import (
+    DEFAULT_CONTROL_DIR,
+    PATHS_FILE,
+    ProjectLayout,
+)
 from .ledger import Ledger, new_project_id
-from .model import ModelClient, project_model_name
+from .model import (
+    ModelClient,
+    build_model_client,
+    project_model_name,
+)
 from .program_manifest import (
     add_entry,
     entries,
@@ -245,9 +257,18 @@ def _commit_control(layout: ProjectLayout, message: str) -> None:
     if layout.control.resolve() != layout.root.resolve():
         _control_commit(layout.control, message)
         return
-    paths = [
-        item for item in CONTROL_PATHS if (layout.root / item).exists()
+    control_dir = layout.control_dir
+    names = [
+        item
+        for item in CONTROL_PATHS
+        if item != DEFAULT_CONTROL_DIR
+        or control_dir == DEFAULT_CONTROL_DIR
     ]
+    if control_dir != DEFAULT_CONTROL_DIR:
+        names.append(control_dir)
+    if (layout.root / PATHS_FILE).exists():
+        names.append(PATHS_FILE)
+    paths = [item for item in names if (layout.root / item).exists()]
     _assert_no_local_environment(layout.root, paths)
     try:
         git_ops.commit_paths(layout.root, paths, message)
@@ -779,6 +800,17 @@ def _adopt_linked(
         if not url:
             url = ""
             provider = "local"
+    if not standard_paths_free(root):
+        model = model_client or build_model_client(settings.home)
+        if model is None:
+            raise AdoptError(
+                "the standard monorepo folders are occupied and no model is "
+                "configured to choose safe paths"
+            )
+        paths = choose_paths(
+            root, project_model_name(root), model
+        )
+        write_paths(root, paths)
     project_id = new_project_id(project_name)
     ensure_dir(root / ".forgel")
     entry = {
@@ -1690,11 +1722,9 @@ def extract_control(
         raise AdoptError(f"target directory is not empty: {target}")
     e2e_source: Path | None = None
     if e2e_enabled(layout.control) and e2e_entry(layout) is None:
-        for relative in E2E_SOURCE_PATHS:
-            candidate = layout.root / relative
-            if candidate.is_dir():
-                e2e_source = candidate
-                break
+        candidate = layout.root / layout.e2e_dir
+        if candidate.is_dir():
+            e2e_source = candidate
     ensure_dir(target)
     repos = entries(layout)
     url = next(
@@ -1712,6 +1742,14 @@ def extract_control(
             continue
         shutil.move(str(source), str(target / name))
         moved.append(name)
+    control_dir = layout.control_dir
+    if control_dir != DEFAULT_CONTROL_DIR:
+        source = layout.root / control_dir
+        if source.exists():
+            destination = target / DEFAULT_CONTROL_DIR
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(source), str(destination))
+            moved.append(control_dir)
     # The summary describes the working repository after the control state
     # has left it, so neither copy advertises files that are no longer there.
     summary = _repository_summary(layout, repos)

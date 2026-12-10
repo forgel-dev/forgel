@@ -18,6 +18,9 @@ REPOS_DIR = "repos"
 LAYOUT_MARKER = "project.json"
 LINKED_DIR = ".forgel"
 LINKED_MARKER = Path(LINKED_DIR) / LAYOUT_MARKER
+PATHS_FILE = ".forgelpaths"
+DEFAULT_CONTROL_DIR = "docs/program"
+DEFAULT_E2E_DIR = "e2e"
 TEMPLATE_REPOS = ("api", "web", "infra", "e2e")
 
 
@@ -48,6 +51,55 @@ class ProjectLayout:
         """A project whose repositories are the folders themselves, in place."""
 
         return self.kind == "linked"
+
+    @property
+    def is_combined(self) -> bool:
+        """Control state and code share one repository."""
+
+        return self.is_linked and self.control.resolve() == self.root.resolve()
+
+    def paths(self) -> dict[str, str]:
+        """The configured monorepo paths, with their defaults.
+
+        The file lives at the repository root. Without it the standard paths
+        apply; an unreadable or malformed file is treated as unconfigured so a
+        broken record never moves project state.
+        """
+
+        values = {
+            "control": DEFAULT_CONTROL_DIR,
+            "e2e": DEFAULT_E2E_DIR,
+        }
+        path = self.root / PATHS_FILE
+        if not path.is_file():
+            return values
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return values
+        if not isinstance(data, dict):
+            return values
+        for key in values:
+            value = str(data.get(key) or "").strip()
+            if value:
+                values[key] = value
+        return values
+
+    @property
+    def control_dir(self) -> str:
+        """The folder that holds the program artifacts in a combined repo."""
+
+        if not self.is_combined:
+            return DEFAULT_CONTROL_DIR
+        return self.paths()["control"]
+
+    @property
+    def e2e_dir(self) -> str:
+        """The folder that holds e2e tests in a combined repo."""
+
+        if not self.is_combined:
+            return DEFAULT_E2E_DIR
+        return self.paths()["e2e"]
 
     @property
     def is_project(self) -> bool:
@@ -165,7 +217,13 @@ class ProjectLayout:
         return self.repos_root / repo_id
 
     def artifact(self, relative: str) -> Path:
-        return self.control / relative
+        value = str(relative)
+        if self.is_combined and (
+            value == DEFAULT_CONTROL_DIR
+            or value.startswith(DEFAULT_CONTROL_DIR + "/")
+        ):
+            value = self.control_dir + value[len(DEFAULT_CONTROL_DIR):]
+        return self.control / value
 
     def control_ref(self, path: Path) -> str:
         """A reference to a control artifact, as records store it.

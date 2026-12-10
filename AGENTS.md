@@ -123,6 +123,14 @@ shim and is not part of the public repository.
   control and product code. Splitting control moves the e2e folder into that
   repository. With e2e disabled no location is created; enabling e2e creates
   it.
+- **Monorepo paths are configurable (D-118).** The standard monorepo paths
+  are `docs/program` for the control layer and `e2e` for e2e tests. Adopting a
+  repository whose standard folders are occupied calls a layout model: it
+  inspects the tree, proposes safe control and e2e folders, and every proposal
+  is validated against the real tree until both are free. The chosen paths are
+  recorded in the fixed root file `.forgelpaths`; its absence means the
+  standard paths apply. When the standard folders are free, no model is called
+  and no record is written.
 
 ## Prompt Rules (Non-Negotiable)
 

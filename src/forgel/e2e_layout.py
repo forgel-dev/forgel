@@ -32,10 +32,6 @@ from .project_config import e2e_enabled
 E2E_ID = "e2e"
 E2E_ROLE = "acceptance"
 E2E_FOLDER = "e2e"
-# Combined layouts keep e2e tests in this dedicated folder. A non-standard
-# location is not moved automatically: its commands may depend on the code
-# repository, so a planned task must migrate it.
-E2E_SOURCE_PATHS = (E2E_FOLDER,)
 
 
 def e2e_entry(layout: ProjectLayout) -> dict[str, Any] | None:
@@ -70,12 +66,7 @@ def e2e_path(layout: ProjectLayout) -> Path | None:
         return layout.repo_path(str(entry["id"]))
     combined = combined_repository(layout)
     if combined is not None:
-        repo = layout.repo_path(str(combined["id"]))
-        for relative in E2E_SOURCE_PATHS:
-            candidate = repo / relative
-            if candidate.exists():
-                return candidate
-        return repo / E2E_FOLDER
+        return layout.repo_path(str(combined["id"])) / layout.e2e_dir
     return None
 
 
@@ -97,7 +88,7 @@ def e2e_location(layout: ProjectLayout) -> str:
     combined = combined_repository(layout)
     if combined is not None:
         return (
-            f"the {E2E_FOLDER}/ folder of repository {combined['id']}, "
+            f"the {layout.e2e_dir}/ folder of repository {combined['id']}, "
             "separate from product code"
         )
     return "no location yet; enabling e2e creates it"
@@ -162,7 +153,7 @@ def ensure_e2e_location(
         return "existing", existing
     combined = combined_repository(layout)
     if combined is not None:
-        folder = layout.repo_path(str(combined["id"])) / E2E_FOLDER
+        folder = layout.repo_path(str(combined["id"])) / layout.e2e_dir
         folder.mkdir(parents=True, exist_ok=True)
         return "folder", combined
     name = slugify_repo_id(str(project.get("name") or E2E_ID))
