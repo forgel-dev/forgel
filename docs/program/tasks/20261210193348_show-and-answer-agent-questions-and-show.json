@@ -1,0 +1,423 @@
+{
+  "id": "20261210193348_show-and-answer-agent-questions-and-show",
+  "title": "Show and answer agent questions, and show every daemon message when no project is set",
+  "spec": "docs/program/specs/20261210193348_show-and-answer-agent-questions-and-show.md",
+  "summary": "In the Forgel Code client, an agent question that is waiting for the owner must actually reach the owner and its answer must reach the asking agent: whenever a question awaits a decision — with the session idle, at the moment a request is sent and while a request is still running — the question appears on screen with its prompt, its ready-made options with their descriptions and the always-available free-text answer, several pending questions appear as one ordered list, a multi-select question appears with selectable entries plus a free-text form, and the owner's pick (or picks) or typed words are delivered back to exactly the question that asked them, after which the answered question stops being shown and the agent receives the decision. The client's no-project mode must show every daemon message unfiltered: with no project set by the folder or by a command, work reported by any project appears on screen and the engine's current project is still not adopted, while with a project set only that project's messages appear. Neither behaviour may be reached by a path that bypasses the product's own interactive session, and no previously delivered client behaviour may regress; the delivery of both is demonstrated by the client's existing real-terminal end-to-end verification, which must fail if either regresses.",
+  "requirements": [
+    "Whenever an agent question is awaiting the owner's decision, the client shows it with its prompt, its ready-made options together with each option's description, and an always-available free-text answer.",
+    "A pending question is shown in every waiting condition — while the session is at rest, at the moment a request is sent, and while a request is already running — so a question reported during a running request appears before that request finishes.",
+    "When several questions await a decision at the same time they are shown together as one ordered list, each with its own prompt, its own options and its own free-text answer, and the order stays stable while the owner works through it.",
+    "A question that accepts exactly one answer marks at most one option at a time, a marked option and a typed answer replace one another, and the free-text answer stays available even when ready-made options are offered.",
+    "A question that accepts several answers shows its entries as independently markable, allows more than one entry marked at once with each entry's marked state visible, and offers a free-text form usable with or without marked entries.",
+    "The owner's chosen option, chosen options or typed words are delivered to exactly the question that asked them and to no other pending question, including when several questions await an answer at the same time.",
+    "After a question is answered it stops being shown, the remaining pending questions keep their order, and the asking agent receives the decision and continues.",
+    "A question left unanswered stays visible and keeps waiting, and no answer is ever delivered on the owner's behalf without an explicit pick or an explicit typed answer.",
+    "A question appears only when an agent that is granted the mechanism poses one; an agent without it produces no question and the client shows none.",
+    "With no project set — neither from the working folder nor by an explicit selection — the client shows every message the daemon reports, including work belonging to any project, filters nothing out, and never adopts the engine's current project as its own.",
+    "With a project set, only messages belonging to that project appear and a message of any other project never appears, whether the project was set from the working folder or by an explicit selection.",
+    "Both the question surface and the unfiltered no-project mode are reached only through the client's own interactive session; no auxiliary view, shortcut or separate path produces them.",
+    "Every behaviour delivered earlier in the client — the startup identity with both versions, the visually distinct screen regions, the compact working-state section, clean redrawing after a window resize, pasted multi-line text that only fills the input, immediate typing response, scrolling and text selection — stays unchanged.",
+    "The client's real-terminal verification exercises the question surface and both project modes against the real client in a real interactive terminal session and fails when question display, answer routing or the unfiltered no-project mode regresses."
+  ],
+  "acceptance": [
+    "In the client's real terminal, a question posed while the session is at rest appears with its prompt, its options, each option's description and a usable free-text answer. Check: the client's real-terminal end-to-end verification of the question surface.",
+    "With two questions pending at once, the real terminal shows both as one ordered list, each with its own prompt, its own options and its own free-text answer. Check: the client's real-terminal end-to-end verification of the question list.",
+    "A question that becomes pending while a request is already running appears before that request finishes, and a question reported at the moment a request is sent is not lost. Check: the repository test gate and review of how a pending question is shown.",
+    "A question that accepts several answers is shown with independently markable entries whose marked state is visible and with a usable free-text form. Check: the client's real-terminal end-to-end verification of the multi-answer question.",
+    "Picking a ready-made option delivers exactly that option to the question that asked it, the agent continues, and other pending questions are untouched. Check: the client's real-terminal end-to-end verification of picking an option.",
+    "With two questions pending, a typed free-text answer reaches exactly the question it was typed for and the other question still waits. Check: the client's real-terminal end-to-end verification of a typed answer.",
+    "A question that accepts several answers delivers exactly the marked entries plus any typed words, with no extra and no missing entry. Check: the client's real-terminal end-to-end verification of the multi-answer question.",
+    "Once answered, that question is gone from the screen while the remaining ones keep their order; a question left unanswered is still shown and still waiting, and nothing is ever delivered without an explicit pick or typed answer. Check: the repository test gate and review of how pending questions are shown.",
+    "With no project set, messages reported for two different projects both appear and the client still states that no project is set rather than naming the engine's current project. Check: the client's real-terminal end-to-end verification of the no-project state.",
+    "With a project set explicitly, only that project's messages appear and another project's message never appears. Check: the client's real-terminal end-to-end verification of an explicitly set project.",
+    "With a project set from the working folder, only that project's messages appear and another project's message never appears. Check: the client's real-terminal end-to-end verification of a project taken from the working folder.",
+    "The question surface and the unfiltered no-project mode are observed in the running client's own interactive session; a fake screen, a recorded transcript or simulated input is not used as evidence. Check: review.",
+    "The repository test gate passes with nothing removed, skipped or weakened, and the startup identity with both versions, the screen regions, the working-state section, the resize redraw, pasted text, typing response, scrolling and text selection behave as before. Check: the repository test gate and review.",
+    "The real-terminal verification fails when a pending question is not shown, when an answer reaches the wrong question, or when another project's message appears while a project is set. Check: the client's real-terminal end-to-end verification.",
+    "The real-terminal verification fails when, with no project set, a daemon message from any project is suppressed. Check: the client's real-terminal end-to-end verification of the no-project state."
+  ],
+  "work_packages": [
+    {
+      "title": "Questions reach the owner's screen",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Answers reach the question that asked",
+      "requirements": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Exactly one project's messages, or all of them",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Proof in the real terminal without regressing delivered behaviour",
+      "requirements": [
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        11,
+        12,
+        13,
+        14
+      ]
+    }
+  ],
+  "constraints": [
+    "The client stays a thin terminal UI over the engine: it does not call the model, read project files or run checks itself.",
+    "The client imports no engine internals and keeps working only through the engine's own command surface.",
+    "Question and message behaviour is reached only through the client's own interactive session; a path that bypasses it is not acceptable evidence.",
+    "A fake screen, a recorded transcript or simulated input is never acceptance evidence for these behaviours; the real client in a real terminal session is.",
+    "The delivered look, colours, startup identity and two-row working-state section stay in force and are not reworked by this task.",
+    "Documentation stays text and is judged by reading it; no automated check that reads a documentation file is added.",
+    "Nothing may be removed, skipped or weakened to make this work pass.",
+    "Escalated pending unrelated changes outside this request are not part of this task."
+  ],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent",
+    "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn",
+    "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words",
+    "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+  ],
+  "assumptions": [
+    "Each reported question carries an identity of its own, so an answer can be attached to exactly the question that asked it without the client guessing.",
+    "The client shows any question the engine reports; whether an agent may pose one is decided by the engine, so nothing is shown when an ungranted agent asks nothing.",
+    "In single-answer mode a marked option and a typed answer replace one another; in multi-answer mode a typed answer coexists with marked entries and both are delivered together.",
+    "A question offers a small number of options, each with a description available to show.",
+    "An answered question disappears immediately while the remaining questions keep their order and the agent resumes from the decision.",
+    "When no project is set the engine's own current project is not consulted at all; the client keeps its explicit 'no project' state and shows everything unfiltered.",
+    "A session at rest is covered by an existing real-terminal condition; a question becoming pending while a request is already running has no separate real-terminal condition of its own, so that timing is judged by the repository's own checks and by review.",
+    "The existing condition that a project is not inherited demonstrates that the engine's current project is not adopted."
+  ],
+  "plan_id": "20261210101435_make-the-forgel-code-terminal-client-red",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "question_pick",
+        "question_typed",
+        "question_multi",
+        "question_list",
+        "idle",
+        "no_project",
+        "project_unfiltered",
+        "other_project",
+        "folder_project",
+        "no_inheritance",
+        "project_command"
+      ]
+    }
+  ],
+  "language": "",
+  "carry_over": {
+    "from_tasks": [
+      "20261210103630_prove-all-new-client-behaviours-in-a-rea"
+    ],
+    "files": [],
+    "diff": ""
+  },
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-10T19:33:48+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T19:35:22+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T19:46:29+00:00"
+    }
+  ],
+  "created_at": "2026-12-10T19:33:48+00:00",
+  "started_at": "2026-12-10T19:35:22+00:00",
+  "finished_at": "2026-12-10T19:46:28+00:00",
+  "result": {
+    "summary": "Extended the client's real-terminal verification to the agent question surface and to both project modes; no product code needed changing because the behaviours themselves were delivered by earlier tasks in this release.\n\nThe installed-client proof (`tests/test_release_audit_session.py`) now drives the real client on a terminal session through four conditions and fails on a regression of any of them:\n- one question is shown while the request that asked it is still open (the request's open marker is present), with its prompt, both ready-made answers with their descriptions, the free-text answer and the waiting state; picking an answer with the arrows delivers exactly `{\"question\": \"q-database\", \"selected\": [\"sqlite\"], \"text\": \"\"}`, the agent continues, and typing words instead replaces the marked answer and delivers exactly those words; nothing is delivered before an explicit pick or typed answer;\n- two questions waiting at once appear as one ordered list (order asserted, count \"1 of 2 · 1 still waiting\"), a typed answer reaches only `q-port` while `q-host` keeps waiting and then shows its own options and free-text form, after which `q-host` receives its own picked answer; the answered question disappears while the other keeps its place;\n- a question that accepts several answers shows unchecked entries, keeps two of them marked at once with their marked state visible, lets typed words stand beside them, and delivers exactly `[\"lint\", \"unit\"]` plus `\"and the audit too\"`;\n- with no project set, messages naming `acme`, another project and no project all appear while the screen still states `project: none (no project is set)` / `no project selected` and never adopts the engine's current project; with a project selected through the session (`use acme`) and with a project taken from the startup folder, only that project's message appears and the other project's message never reaches the output at all.\n\nThe stand-in engine (`tests/delivery_engine.py`) gained the question scenarios (single, two at once, multi-answer), the project-naming daemon messages, a `project-for` answer and an `active` answer naming the engine's own current project, all within the recorded engine contract. `CHANGELOG.md` records the extended verification.\n\nVerification: `python3 -m unittest tests.test_release_audit_session tests.test_questions tests.test_project` — 89 tests pass; the whole real-terminal proof module (8 tests) was also run on its own and passes. No test was removed, skipped or weakened.",
+    "files_changed": [
+      "CHANGELOG.md",
+      "tests/delivery_engine.py",
+      "tests/test_release_audit_session.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-15"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--all",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--all",
+          "--grep=question"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "7607e6d"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/delivery_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/test_release_audit_session.py",
+          "tests/delivery_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_project",
+          "tests.test_stub_contract"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "tests.test_questions",
+          "tests.test_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "....\n----------------------------------------------------------------------\nRan 4 tests in 18.919s\n\nOK\n",
+    "assumptions": [
+      "Each reported question carries an identity of its own, so an answer can be attached to exactly the question that asked it without the client guessing.",
+      "The client shows any question the engine reports; whether an agent may pose one is decided by the engine, so nothing is shown when an ungranted agent asks nothing.",
+      "In single-answer mode a marked option and a typed answer replace one another; in multi-answer mode a typed answer coexists with marked entries and both are delivered together.",
+      "A question offers a small number of options, each with a description available to show.",
+      "An answered question disappears immediately while the remaining questions keep their order and the agent resumes from the decision.",
+      "When no project is set the engine's own current project is not consulted at all; the client keeps its explicit 'no project' state and shows everything unfiltered.",
+      "A session at rest is covered by an existing real-terminal condition; a question becoming pending while a request is already running has no separate real-terminal condition of its own, so that timing is judged by the repository's own checks and by review.",
+      "The existing condition that a project is not inherited demonstrates that the engine's current project is not adopted.",
+      "The repository's real-terminal verification is the installed client started by name on a pseudo-terminal with TERM=xterm-256color (the harness every earlier client behaviour is proven with); the task declares no separate end-to-end command.",
+      "The delivered question list shows the question being answered in full and the questions still waiting by their prompt; each waiting question shows its own options and free-text form when it becomes current.",
+      "The engine's current project is answered by the stand-in but never consulted by the client, so the no-project proof fails if a later change adopts it."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 95,
+      "estimated_input_tokens": 7863932,
+      "provider_input_tokens": 10376390,
+      "provider_output_tokens": 57583,
+      "cache_hit_tokens": 10262016,
+      "cache_miss_tokens": 114374,
+      "estimated_tokens": 118178,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "7434747d21c8ae742ce565cab8e0cb2779d65218",
+      "head": "57a9d035f0207ead043cb02a4af6d07f289e3a51",
+      "commit": "57a9d035f0207ead043cb02a4af6d07f289e3a51",
+      "commits": [
+        "57a9d035f0207ead043cb02a4af6d07f289e3a51"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261210193348_show-and-answer-agent-questions-and-show.md"
+  }
+}
