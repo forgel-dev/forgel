@@ -24,6 +24,8 @@ import threading
 from typing import Any
 
 from . import language
+from . import model_adapters
+from . import pending
 from . import progress
 from . import project_resolution
 from . import release_train
@@ -42,7 +44,8 @@ from .i18n import t as _t
 from .layout import ProjectLayout
 from .ledger import Ledger
 from .live import LiveSession, LiveSessionError, open_session
-from .model import build_model_client
+from .model import build_model_client, project_model_name
+from .model_adapters import adapter_for
 from .outcome import handle_outcome
 from .planner import PlanningError, plan_project, plan_status
 from .projects import ProjectError, resolve_project
@@ -243,6 +246,28 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
     key = session_store.set_session_project(
         ledger, getattr(args, "session", None), project["id"]
     )
+    actor = str(getattr(args, "actor", "") or "local")
+    layout = ProjectLayout.detect(project["workspace"])
+    adapter = adapter_for(project_model_name(layout.control))
+    policy = model_adapters.project_policy(settings, layout.control)
+    if adapter.defer(policy, settings.peak_hours):
+        pending.queue_message(
+            layout, str(project["id"]), str(key), actor, text
+        )
+        emit(
+            args,
+            envelope(
+                True,
+                "answer",
+                adapter.defer_message(
+                    policy,
+                    settings.peak_hours,
+                    tz_name=settings.timezone,
+                ),
+                queued=True,
+            ),
+        )
+        return 0
     # Only a request whose input can carry the owner's decision may propose a
     # change of the project's files; every other caller keeps its outcome.
     decidable = bool(getattr(args, "json", False) and _answer_stream())
@@ -256,7 +281,6 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
             # is reported to it as it happens, not only in the closing answer.
             agent.on_step = StepEvents()
     router = CommandRouter(settings, ledger, daemon_enabled=True, agent=agent)
-    actor = str(getattr(args, "actor", "") or "local")
     try:
         outcome = handle_outcome(
             router, session_store.ledger_key(key), text, actor

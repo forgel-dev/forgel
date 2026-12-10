@@ -216,9 +216,11 @@ the stacks in use, what each repository is responsible for, the product
 decisions the owner explicitly made or accepted, and an optional roadmap. A
 separate product agent updates it before planning and appends decisions only
 from the owner's real messages; it never rewrites, narrows or removes an
-existing decision. When a new decision contradicts an earlier one, the product
-agent asks the owner one question with options and keeps the current list
-unchanged until the answer. The product description reaches the planner,
+existing decision. When the owner explicitly replaces an earlier decision, the
+new decision is recorded as superseding it and the product agent does not ask
+again; only a contradiction without a stated replacement becomes one question
+for the owner with options, with the current list unchanged until the answer.
+The product description reaches the planner,
 coder, reviewer and auditor; a requirement or a code change that contradicts a
 decision is rejected at any gate. The audit re-checks decisions recorded
 during the release against the real conversation and sends a mismatch to the

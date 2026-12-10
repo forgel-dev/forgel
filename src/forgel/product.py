@@ -93,6 +93,9 @@ def _normalize(data: Mapping[str, Any]) -> dict[str, Any]:
                 "id": decision_id,
                 "decision": decision,
                 "source": str(item.get("source") or "").strip(),
+                "supersedes": str(
+                    item.get("supersedes") or ""
+                ).strip().upper(),
             }
         )
     product["decisions"] = decisions
@@ -127,21 +130,27 @@ def load(layout: ProjectLayout) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return _decision_fallback(layout)
-    return _normalize(data if isinstance(data, dict) else {})
+        product = _empty()
+        product["decisions"] = _legacy_decisions(layout)
+        return product
+    product = _normalize(data if isinstance(data, dict) else {})
+    known = {item["id"] for item in product["decisions"]}
+    for item in _legacy_decisions(layout):
+        if item["id"] not in known:
+            product["decisions"].append(item)
+    return product
 
 
-def _decision_fallback(layout: ProjectLayout) -> dict[str, Any]:
-    """Read the legacy decision table so old projects keep their decisions."""
+def _legacy_decisions(layout: ProjectLayout) -> list[dict[str, Any]]:
+    """Read decisions the project agent recorded in the decision table."""
 
-    product = _empty()
     path = layout.artifact(DECISIONS_FILE)
     if not path.is_file():
-        return product
+        return []
     try:
         text = path.read_text(encoding="utf-8")
     except OSError:
-        return product
+        return []
     decisions = []
     for line in text.splitlines():
         if not line.strip().startswith("| D-"):
@@ -153,9 +162,15 @@ def _decision_fallback(layout: ProjectLayout) -> dict[str, Any]:
                     "id": parts[1],
                     "decision": parts[2],
                     "source": parts[3],
+                    "supersedes": "",
                 }
             )
-    product["decisions"] = decisions
+    return decisions
+
+
+def _decision_fallback(layout: ProjectLayout) -> dict[str, Any]:
+    product = _empty()
+    product["decisions"] = _legacy_decisions(layout)
     return product
 
 
@@ -163,11 +178,32 @@ def has_product(layout: ProjectLayout) -> bool:
     return layout.artifact(PRODUCT_FILE).is_file()
 
 
+def _superseded_by(product: Mapping[str, Any]) -> dict[str, str]:
+    """Map an old decision id to the decision that replaced it."""
+
+    return {
+        str(item.get("supersedes") or "").strip().upper(): str(
+            item.get("id") or ""
+        )
+        for item in (product.get("decisions") or [])
+        if str(item.get("supersedes") or "").strip()
+    }
+
+
+def _active_decisions(product: Mapping[str, Any]) -> list[dict[str, Any]]:
+    replaced = set(_superseded_by(product))
+    return [
+        item
+        for item in (product.get("decisions") or [])
+        if item.get("id") not in replaced
+    ]
+
+
 def decisions_text(layout: ProjectLayout) -> str:
     product = load(layout)
     return "\n".join(
         f"- {item['id']}: {item['decision']} ({item['source'] or 'recorded'})"
-        for item in product["decisions"]
+        for item in _active_decisions(product)
     ) or "(no product decisions recorded)"
 
 
@@ -201,8 +237,9 @@ def context(layout: ProjectLayout, max_chars: int = 24_000) -> str:
     lines.append("")
     lines.append("Product decisions (binding; never add, narrow or rewrite "
                  "one without an explicit owner decision):")
-    if product["decisions"]:
-        for item in product["decisions"]:
+    active = _active_decisions(product)
+    if active:
+        for item in active:
             lines.append(f"- {item['id']}: {item['decision']}")
     else:
         lines.append("- (no product decisions recorded)")
@@ -217,6 +254,19 @@ def context(layout: ProjectLayout, max_chars: int = 24_000) -> str:
             lines.append(f"- {item['title']}{suffix}")
     text = "\n".join(lines).strip() + "\n"
     return text[:max_chars]
+
+
+def _decision_source(
+    product: Mapping[str, Any], item: Mapping[str, Any]
+) -> str:
+    source = str(item.get("source") or "—").strip()
+    supersedes = str(item.get("supersedes") or "").strip()
+    if supersedes:
+        source += f" (supersedes {supersedes})"
+    replaced = _superseded_by(product).get(str(item.get("id") or ""))
+    if replaced:
+        source += f" (superseded by {replaced})"
+    return source
 
 
 def _render_doc(product: Mapping[str, Any]) -> str:
@@ -242,7 +292,8 @@ def _render_doc(product: Mapping[str, Any]) -> str:
     decisions = product.get("decisions") or []
     lines += ["| ID | Decision | Source |", "|---|---|---|"]
     lines += [
-        f"| {item['id']} | {item['decision']} | {item['source'] or '—'} |"
+        f"| {item['id']} | {item['decision']} | "
+        f"{_decision_source(product, item)} |"
         for item in decisions
     ]
     if not decisions:
@@ -311,7 +362,8 @@ def save(layout: ProjectLayout, product: Mapping[str, Any]) -> dict[str, Any]:
     write_json(layout.artifact(PRODUCT_FILE), normalized)
     write_text(layout.artifact(PRODUCT_DOC), _render_doc(normalized))
     rows = "\n".join(
-        f"| {item['id']} | {item['decision']} | {item['source'] or '—'} |"
+        f"| {item['id']} | {item['decision']} | "
+        f"{_decision_source(normalized, item)} |"
         for item in normalized["decisions"]
     )
     write_text(
@@ -343,9 +395,14 @@ Rules:
   with its id. Append new decisions with the next D-xxx number. Never rewrite,
   narrow or remove a decision unless the owner's latest message explicitly
   changes it.
-- If a new decision contradicts an existing one, do not merge them and do not
-  choose a side. Return one short question for the owner with 2-4 concrete
-  options and stop; the current list stays unchanged.
+- When the owner's request explicitly replaces, cancels or changes an earlier
+  decision, record the new decision with ``supersedes`` naming the replaced
+  id. Keep the old entry as history. Do not ask about a replacement the owner
+  already stated; a replacement in the request is the owner's answer.
+- If a new decision conflicts with an existing one and the request does not
+  say what replaces the old decision, do not merge and do not choose a side.
+  Return one short question for the owner with 2-4 concrete options and stop;
+  the current list stays unchanged. Ask only in that case.
 - Goal, stacks, repository responsibilities and roadmap may be completed or
   corrected only from the owner's messages and the project artifacts. Never
   invent a stack, a repository responsibility or a milestone.
@@ -357,7 +414,8 @@ Return exactly one JSON object:
  "repositories": [{"id": "repo", "role": "role",
                    "function": "what it is responsible for"}],
  "decisions": [{"id": "D-001", "decision": "binding decision",
-                "source": "owner message or accepted proposal"}],
+                "source": "owner message or accepted proposal",
+                "supersedes": "the earlier decision id it replaces, or empty"}],
  "roadmap": {"milestones": [{"title": "...", "status": "planned",
                              "release": "..."}]},
  "question": null | {"question": "one question",
@@ -533,6 +591,15 @@ def _decision_change(
             return f"decision {decision_id} appears twice"
         if not item.get("source"):
             return f"decision {decision_id} has no owner source"
+        supersedes = str(item.get("supersedes") or "").strip()
+        if supersedes:
+            if supersedes not in old:
+                return (
+                    f"decision {decision_id} replaces unknown "
+                    f"decision {supersedes}"
+                )
+            if supersedes == decision_id:
+                return f"decision {decision_id} cannot replace itself"
         new[decision_id] = item["decision"]
     for decision_id, decision in old.items():
         if decision_id not in new:

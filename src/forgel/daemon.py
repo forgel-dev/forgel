@@ -21,7 +21,9 @@ from typing import Any, Callable
 from . import dependencies, escalation_routing, model_adapters, specs, tasks
 from .artifacts import write_text
 from .approvals import awaits_approval, latest_approval
+from .agent import ProjectAgent
 from .coding_agent import CodingAgent
+from . import pending
 from .task_review import (
     accept_parked_green_tasks,
     process_task_result,
@@ -1589,6 +1591,39 @@ def run_once(
                 "after an earlier failure"
             )
         layout = ProjectLayout.detect(project["workspace"])
+        adapter = adapter_for(project_model_name(layout.control))
+        policy = model_adapters.project_policy(settings, layout.control)
+        if not adapter.defer(policy, settings.peak_hours):
+            queued_messages = pending.list_messages(layout)
+            if queued_messages:
+                queued = pending.read_message(queued_messages[0])
+                if queued is not None:
+                    queued_client = _project_client(
+                        settings, layout, client, log
+                    )
+                    if queued_client is not None:
+                        try:
+                            ProjectAgent(
+                                settings, ledger, queued_client
+                            ).handle(
+                                project,
+                                str(queued.get("text") or ""),
+                                str(queued.get("actor") or "local"),
+                                session=str(queued.get("session") or ""),
+                            )
+                        except Exception as exc:  # noqa: BLE001
+                            log(
+                                f"[daemon] {project_id}: queued message "
+                                f"failed: {exc}; kept for retry"
+                            )
+                        else:
+                            pending.take_message(queued_messages[0])
+                            log(
+                                f"[daemon] {project_id}: processed a "
+                                "queued owner message"
+                            )
+                            processed.append(project_id)
+                            continue
         try:
             routed = escalation_routing.route_escalated_files(
                 settings,

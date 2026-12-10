@@ -165,8 +165,10 @@ the release policy changes.
   for, the product decisions the owner explicitly made or accepted, and an
   optional roadmap. A separate product agent updates it before planning and
   appends decisions only from the owner's real messages; it may not rewrite,
-  narrow or remove an existing decision. A contradiction between decisions is
-  one owner question with options. The product block reaches the planner,
+  narrow or remove an existing decision. An explicit owner replacement is
+  recorded as a new decision that supersedes the old one, without asking
+  again; a contradiction without a stated replacement is one owner question
+  with options. The product block reaches the planner,
   coder, reviewer and auditor; code or a requirement contradicting a decision
   is rejected at any gate. The audit re-checks decisions recorded during the
   release against the real conversation and sends a mismatch to the product

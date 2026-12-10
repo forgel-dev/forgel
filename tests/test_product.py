@@ -203,6 +203,62 @@ class ProductTest(unittest.TestCase):
         stored = product.load(self.layout)
         self.assertEqual(stored["decisions"][0]["decision"], "The product stays local.")
 
+    def test_a_replacement_keeps_history_and_binds_only_the_new_decision(
+        self,
+    ) -> None:
+        self._save(
+            [
+                {
+                    "id": "D-001",
+                    "decision": "The product stays local.",
+                    "source": "owner",
+                }
+            ]
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "goal": "A product with one goal.",
+                        "stacks": [],
+                        "repositories": [],
+                        "decisions": [
+                            {
+                                "id": "D-001",
+                                "decision": "The product stays local.",
+                                "source": "owner",
+                            },
+                            {
+                                "id": "D-002",
+                                "decision": "The product may run hosted.",
+                                "source": "owner replaced D-001",
+                                "supersedes": "D-001",
+                            },
+                        ],
+                        "roadmap": {"milestones": []},
+                        "question": None,
+                        "reason": "replacement recorded",
+                    }
+                )
+            ]
+        )
+        updated = product.refresh(
+            self.settings,
+            self.ledger,
+            self.project,
+            "Replace the local-only decision: it may run hosted.",
+            client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(len(updated["decisions"]), 2)
+        text = product.context(self.layout)
+        self.assertIn("D-002: The product may run hosted.", text)
+        self.assertNotIn("D-001: The product stays local.", text)
+        decisions = self.layout.artifact(
+            product.DECISIONS_FILE
+        ).read_text(encoding="utf-8")
+        self.assertIn("superseded by D-002", decisions)
+
     def test_an_explicit_owner_change_may_correct_a_decision(self) -> None:
         self._save(
             [

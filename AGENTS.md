@@ -136,10 +136,13 @@ shim and is not part of the public repository.
   for, the product decisions the owner explicitly made or accepted, and an
   optional roadmap. A separate product agent updates it before planning and
   appends decisions only from the owner's real messages; it may not rewrite,
-  narrow or remove an existing decision. A contradiction between decisions is
-  one question for the owner with options, never a model choice. The product
-  block reaches the planner, coder, reviewer and auditor; code or a
-  requirement that contradicts a decision is rejected at any gate. The audit
+  narrow or remove an existing decision. An explicit owner replacement is
+  recorded as a new decision that supersedes the old one; the runtime does
+  not ask again when the request already states the replacement. A
+  contradiction without a stated replacement is one question for the owner
+  with options, never a model choice. The product block reaches the planner,
+  coder, reviewer and auditor; code or a requirement that contradicts a
+  decision is rejected at any gate. The audit
   re-checks decisions recorded during the release against the real
   conversation and sends a mismatch to the product agent.
 
