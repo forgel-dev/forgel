@@ -93,7 +93,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -226,11 +226,15 @@
     {
       "status": "running",
       "at": "2026-12-10T18:28:57+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T18:32:01+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
   "started_at": "2026-12-10T18:22:27+00:00",
-  "finished_at": "2026-12-10T18:28:57+00:00",
+  "finished_at": "2026-12-10T18:32:01+00:00",
   "result": {
     "summary": "Fixed the remaining FR-8 defect and kept the rest of the delivered paste behaviour.\n\nThe client only claimed a terminal marks pastes once that terminal had actually said so. `Terminal.marks_pastes()` now answers true only when the terminal answered that it knows the bracketed paste mode or a block already arrived marked as a paste; a terminal that answered that it does not know the mode and a terminal that never answers the question at all both give no separate paste signal. `read_keys` therefore reads the line breaks of what arrived together as content of the input window in both cases, and the trailing break of the pasted text stays the owner's own send — the limitation the client's description states. A block that arrives marked records the marking on the terminal even when it never answered, so from then on every key the terminal hands over stays the owner's own and nothing is rewritten.\n\nTests added/updated in `tests/test_paste.py`: the session-level case of a keyboard that never answers (lines become content, nothing sent, then the owner's Enter sends the whole text), the case of a marked block teaching an unanswered terminal that it marks pastes, the terminal-level premise that an unanswered terminal claims no marking and that a terminal only claims it after its answer is read, and a real-client case on a pseudo-terminal that never answers the paste-mode question (lines fill the input window, nothing sent, then Enter sends the whole composed text). The paste suite, the client input/screen suites and the whole-session proof pass.",
     "files_changed": [
