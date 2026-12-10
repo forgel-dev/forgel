@@ -160,6 +160,17 @@ the release policy changes.
   live in the fixed root file `.forgelpaths`; without that file the standard
   paths apply, and when they are free no model is called and no record is
   written.
+- **The product is one binding description (D-119):** the project keeps one
+  product description — goal, stacks, what each repository is responsible
+  for, the product decisions the owner explicitly made or accepted, and an
+  optional roadmap. A separate product agent updates it before planning and
+  appends decisions only from the owner's real messages; it may not rewrite,
+  narrow or remove an existing decision. A contradiction between decisions is
+  one owner question with options. The product block reaches the planner,
+  coder, reviewer and auditor; code or a requirement contradicting a decision
+  is rejected at any gate. The audit re-checks decisions recorded during the
+  release against the real conversation and sends a mismatch to the product
+  agent.
 - **End-to-end verification is the real user experience (D-112):** the real
   UI on the full product stack — a real browser, emulator/simulator or real
   device, the real desktop application with its full UI, or a real

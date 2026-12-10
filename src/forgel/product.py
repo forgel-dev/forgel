@@ -1,0 +1,497 @@
+"""The product layer: goal, stacks, repository responsibilities and decisions.
+
+The product is one description, not a set of scattered request documents. It
+keeps the product goal, the stacks in use, what each repository does, every
+product decision the owner made, and an optional roadmap. The decision list is
+binding: no agent may add, narrow or rewrite a decision without an explicit
+owner decision, and code that contradicts a decision is rejected.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Mapping, Sequence
+
+from . import tasks
+from .artifacts import write_json, write_text
+from .config import Settings
+from .layout import ProjectLayout
+from .ledger import Ledger
+from .model import ModelClient, ModelError, ModelMessage, project_model_name
+from .model_output import json_objects
+from .program_manifest import entries
+
+PRODUCT_FILE = "docs/program/product.json"
+PRODUCT_DOC = "docs/program/product.md"
+DECISIONS_FILE = "docs/program/decisions.md"
+
+Log = Callable[[str], None]
+
+_DECISION = re.compile(r"^D-\d{3,}$")
+
+
+def _empty() -> dict[str, Any]:
+    return {
+        "goal": "",
+        "stacks": [],
+        "repositories": [],
+        "decisions": [],
+        "roadmap": {"milestones": []},
+        "request_digest": "",
+    }
+
+
+def _normalize(data: Mapping[str, Any]) -> dict[str, Any]:
+    product = _empty()
+    product["goal"] = str(data.get("goal") or "").strip()
+    stacks = []
+    for item in data.get("stacks") or []:
+        if isinstance(item, dict):
+            name = str(item.get("name") or "").strip()
+            if name:
+                stacks.append(
+                    {
+                        "name": name,
+                        "parts": [
+                            str(part).strip()
+                            for part in (item.get("parts") or [])
+                            if str(part).strip()
+                        ],
+                    }
+                )
+        elif str(item).strip():
+            stacks.append({"name": str(item).strip(), "parts": []})
+    product["stacks"] = stacks
+    repositories = []
+    for item in data.get("repositories") or []:
+        if not isinstance(item, dict):
+            continue
+        repo_id = str(item.get("id") or "").strip()
+        if not repo_id:
+            continue
+        repositories.append(
+            {
+                "id": repo_id,
+                "role": str(item.get("role") or "").strip(),
+                "function": str(item.get("function") or "").strip(),
+            }
+        )
+    product["repositories"] = repositories
+    decisions = []
+    for item in data.get("decisions") or []:
+        if not isinstance(item, dict):
+            continue
+        decision_id = str(item.get("id") or "").strip().upper()
+        decision = str(item.get("decision") or "").strip()
+        if not decision_id or not decision:
+            continue
+        decisions.append(
+            {
+                "id": decision_id,
+                "decision": decision,
+                "source": str(item.get("source") or "").strip(),
+            }
+        )
+    product["decisions"] = decisions
+    roadmap = data.get("roadmap")
+    milestones = []
+    if isinstance(roadmap, dict):
+        for item in roadmap.get("milestones") or []:
+            if not isinstance(item, dict):
+                continue
+            title = str(item.get("title") or "").strip()
+            if title:
+                milestones.append(
+                    {
+                        "title": title,
+                        "status": str(item.get("status") or "").strip(),
+                        "release": str(item.get("release") or "").strip(),
+                    }
+                )
+    product["roadmap"] = {"milestones": milestones}
+    product["request_digest"] = str(
+        data.get("request_digest") or ""
+    ).strip()
+    return product
+
+
+def load(layout: ProjectLayout) -> dict[str, Any]:
+    """The product description; missing or unreadable state is empty."""
+
+    path = layout.artifact(PRODUCT_FILE)
+    if not path.is_file():
+        return _decision_fallback(layout)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return _decision_fallback(layout)
+    return _normalize(data if isinstance(data, dict) else {})
+
+
+def _decision_fallback(layout: ProjectLayout) -> dict[str, Any]:
+    """Read the legacy decision table so old projects keep their decisions."""
+
+    product = _empty()
+    path = layout.artifact(DECISIONS_FILE)
+    if not path.is_file():
+        return product
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return product
+    decisions = []
+    for line in text.splitlines():
+        if not line.strip().startswith("| D-"):
+            continue
+        parts = [item.strip() for item in line.split("|")]
+        if len(parts) >= 4 and parts[1] and parts[2]:
+            decisions.append(
+                {
+                    "id": parts[1],
+                    "decision": parts[2],
+                    "source": parts[3],
+                }
+            )
+    product["decisions"] = decisions
+    return product
+
+
+def has_product(layout: ProjectLayout) -> bool:
+    return layout.artifact(PRODUCT_FILE).is_file()
+
+
+def decisions_text(layout: ProjectLayout) -> str:
+    product = load(layout)
+    return "\n".join(
+        f"- {item['id']}: {item['decision']} ({item['source'] or 'recorded'})"
+        for item in product["decisions"]
+    ) or "(no product decisions recorded)"
+
+
+def context(layout: ProjectLayout, max_chars: int = 24_000) -> str:
+    """The product block delivered to every role that needs it."""
+
+    product = load(layout)
+    lines = ["# Product", ""]
+    lines.append("Goal: " + (product["goal"] or "(not recorded)"))
+    lines.append("")
+    lines.append("Stacks:")
+    if product["stacks"]:
+        for item in product["stacks"]:
+            parts = ", ".join(item["parts"])
+            lines.append(
+                f"- {item['name']}" + (f": {parts}" if parts else "")
+            )
+    else:
+        lines.append("- (not recorded)")
+    lines.append("")
+    lines.append("Repositories:")
+    if product["repositories"]:
+        for item in product["repositories"]:
+            role = f" ({item['role']})" if item["role"] else ""
+            lines.append(
+                f"- {item['id']}{role}: "
+                + (item["function"] or "(no responsibility recorded)")
+            )
+    else:
+        lines.append("- (not recorded)")
+    lines.append("")
+    lines.append("Product decisions (binding; never add, narrow or rewrite "
+                 "one without an explicit owner decision):")
+    if product["decisions"]:
+        for item in product["decisions"]:
+            lines.append(f"- {item['id']}: {item['decision']}")
+    else:
+        lines.append("- (no product decisions recorded)")
+    milestones = product["roadmap"]["milestones"]
+    if milestones:
+        lines.append("")
+        lines.append("Roadmap:")
+        for item in milestones:
+            suffix = (
+                f" [{item['status']}]" if item["status"] else ""
+            ) + (f" — {item['release']}" if item["release"] else "")
+            lines.append(f"- {item['title']}{suffix}")
+    text = "\n".join(lines).strip() + "\n"
+    return text[:max_chars]
+
+
+def _render_doc(product: Mapping[str, Any]) -> str:
+    lines = ["# Product", "", "## Goal", "", str(product.get("goal") or "—"), ""]
+    lines += ["## Stacks", ""]
+    stacks = product.get("stacks") or []
+    lines += [
+        f"- {item['name']}" + (
+            ": " + ", ".join(item["parts"]) if item.get("parts") else ""
+        )
+        for item in stacks
+    ] or ["—"]
+    lines += ["", "## Repositories", ""]
+    repos = product.get("repositories") or []
+    lines += [
+        f"- **{item['id']}**"
+        + (f" ({item['role']})" if item.get("role") else "")
+        + ": "
+        + (item.get("function") or "—")
+        for item in repos
+    ] or ["—"]
+    lines += ["", "## Product decisions", ""]
+    decisions = product.get("decisions") or []
+    lines += ["| ID | Decision | Source |", "|---|---|---|"]
+    lines += [
+        f"| {item['id']} | {item['decision']} | {item['source'] or '—'} |"
+        for item in decisions
+    ]
+    if not decisions:
+        lines.append("| — | — | — |")
+    milestones = (product.get("roadmap") or {}).get("milestones") or []
+    if milestones:
+        lines += ["", "## Roadmap", ""]
+        lines += [
+            f"- {item['title']}"
+            + (f" — {item['status']}" if item.get("status") else "")
+            + (f" ({item['release']})" if item.get("release") else "")
+            for item in milestones
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def save(layout: ProjectLayout, product: Mapping[str, Any]) -> dict[str, Any]:
+    """Write the machine-readable product and its rendered documents."""
+
+    normalized = _normalize(product)
+    write_json(layout.artifact(PRODUCT_FILE), normalized)
+    write_text(layout.artifact(PRODUCT_DOC), _render_doc(normalized))
+    rows = "\n".join(
+        f"| {item['id']} | {item['decision']} | {item['source'] or '—'} |"
+        for item in normalized["decisions"]
+    )
+    write_text(
+        layout.artifact(DECISIONS_FILE),
+        "# User Decisions\n\n"
+        "Product decisions explicitly stated by the user. They are binding "
+        "requirements: a requirements or specification document must carry "
+        "the relevant decisions and must not re-open them. A later decision "
+        "overrides an earlier one.\n\n"
+        "| ID | Decision | Source |\n"
+        "|----|----------|--------|\n"
+        + (rows or "| — | — | — |")
+        + "\n",
+    )
+    return normalized
+
+
+PRODUCT_SYSTEM = """You are the product agent. You maintain the project's
+product description: its goal, stacks, what each repository is responsible
+for, the binding product decisions and an optional roadmap. You run when the
+owner sets a product request, before any plan is made.
+
+Rules:
+- A product decision is recorded only when the owner explicitly stated it, or
+  explicitly accepted a concrete option the model proposed. Never infer a
+  decision from silence, from code, or from a task technical detail. A pure
+  technical fix adds no product decision.
+- Existing decisions are binding history. Keep every one exactly as it is,
+  with its id. Append new decisions with the next D-xxx number. Never rewrite,
+  narrow or remove a decision unless the owner's latest message explicitly
+  changes it.
+- If a new decision contradicts an existing one, do not merge them and do not
+  choose a side. Return one short question for the owner with 2-4 concrete
+  options and stop; the current list stays unchanged.
+- Goal, stacks, repository responsibilities and roadmap may be completed or
+  corrected only from the owner's messages and the project artifacts. Never
+  invent a stack, a repository responsibility or a milestone.
+- Return the complete product object, not a fragment.
+
+Return exactly one JSON object:
+{"goal": "one paragraph",
+ "stacks": [{"name": "stack", "parts": ["where it is used"]}],
+ "repositories": [{"id": "repo", "role": "role",
+                   "function": "what it is responsible for"}],
+ "decisions": [{"id": "D-001", "decision": "binding decision",
+                "source": "owner message or accepted proposal"}],
+ "roadmap": {"milestones": [{"title": "...", "status": "planned",
+                             "release": "..."}]},
+ "question": null | {"question": "one question",
+                     "options": ["option 1", "option 2"]},
+ "reason": "one sentence"}
+"""
+
+
+def _digest(goal: str, conversation: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(
+        (goal + "\n" + conversation).encode("utf-8")
+    ).hexdigest()
+
+
+def needs_refresh(layout: ProjectLayout, goal: str) -> bool:
+    product = load(layout)
+    if not has_product(layout):
+        return False
+    conversation = _conversation(layout)
+    return str(product.get("request_digest") or "") != _digest(
+        goal, conversation
+    )
+
+
+def _conversation(layout: ProjectLayout) -> str:
+    from .specs import _latest_conversation
+
+    return _latest_conversation(layout)
+
+
+def refresh(
+    settings: Settings,
+    ledger: Ledger,
+    project: Mapping[str, Any],
+    goal: str,
+    client: ModelClient,
+    log: Log = lambda _message: None,
+    allow_correction: bool = False,
+) -> dict[str, Any]:
+    """Ask the product agent to record the owner's latest decisions.
+
+    Returns the normalized product or a question when the agent found a
+    contradiction. Existing decisions are protected by the runtime: the model
+    may append, but any change to an existing decision is rejected.
+    """
+
+    layout = ProjectLayout.detect(str(project["workspace"]))
+    current = load(layout)
+    conversation = _conversation(layout)
+    messages = [
+        ModelMessage("system", PRODUCT_SYSTEM),
+        ModelMessage(
+            "user",
+            f"Current product description:\n"
+            f"{json.dumps(current, ensure_ascii=False, indent=2)}\n\n"
+            f"Latest owner request:\n{goal}\n\n"
+            f"Real conversation history:\n{conversation or '(none)'}\n\n"
+            "Return the complete product JSON now.",
+        ),
+    ]
+    while True:
+        try:
+            raw = client.complete(
+                messages, model=project_model_name(layout.control)
+            )
+        except ModelError as exc:
+            raise ValueError(f"the product agent is unavailable: {exc}") from exc
+        data: Mapping[str, Any] | None = None
+        for item in reversed(json_objects(raw)):
+            if "decisions" in item or "goal" in item:
+                data = item
+                break
+        if data is None:
+            messages.extend(
+                [
+                    ModelMessage("assistant", raw.strip()),
+                    ModelMessage(
+                        "user",
+                        "Return exactly one complete product JSON object.",
+                    ),
+                ]
+            )
+            continue
+        question = data.get("question")
+        if isinstance(question, dict) and str(
+            question.get("question") or ""
+        ).strip():
+            options = [
+                str(item).strip()
+                for item in (question.get("options") or [])
+                if str(item).strip()
+            ]
+            log(
+                "[product] a decision contradicts an earlier decision; "
+                "asking the owner"
+            )
+            return {
+                "question": str(question.get("question")).strip(),
+                "options": options,
+                "product": current,
+            }
+        proposed = _normalize(data)
+        problem = _decision_change(
+            current, proposed, allow_correction=allow_correction
+        )
+        if problem:
+            messages.extend(
+                [
+                    ModelMessage("assistant", raw.strip()),
+                    ModelMessage(
+                        "user",
+                        "The proposal changes binding history: "
+                        + problem
+                        + ". Keep every existing decision exactly; append "
+                        "new ones only. Return the complete product JSON.",
+                    ),
+                ]
+            )
+            continue
+        proposed["request_digest"] = _digest(goal, conversation)
+        saved = save(layout, proposed)
+        tasks.commit_control(
+            layout,
+            "Product description",
+            [
+                layout.artifact(PRODUCT_FILE),
+                layout.artifact(PRODUCT_DOC),
+                layout.artifact(DECISIONS_FILE),
+            ],
+        )
+        try:
+            ledger.append_event(
+                str(project["id"]),
+                "product_update",
+                status="completed",
+                payload={
+                    "decisions": [
+                        item["id"] for item in saved["decisions"]
+                    ],
+                    "goal": saved["goal"],
+                },
+                generation=ledger.current_generation(
+                    str(project["id"])
+                ),
+            )
+        except Exception:  # noqa: BLE001 - the artifact is the record
+            pass
+        log(
+            "[product] updated: "
+            f"{len(saved['decisions'])} decision(s), goal set"
+        )
+        return saved
+
+
+def _decision_change(
+    current: Mapping[str, Any],
+    proposed: Mapping[str, Any],
+    *,
+    allow_correction: bool = False,
+) -> str:
+    old = {
+        item["id"]: item["decision"]
+        for item in current.get("decisions") or []
+    }
+    new: dict[str, str] = {}
+    for item in proposed.get("decisions") or []:
+        decision_id = item["id"]
+        if not _DECISION.fullmatch(decision_id):
+            return f"decision id {decision_id!r} is not D-xxx"
+        if decision_id in new:
+            return f"decision {decision_id} appears twice"
+        if not item.get("source"):
+            return f"decision {decision_id} has no owner source"
+        new[decision_id] = item["decision"]
+    for decision_id, decision in old.items():
+        if decision_id not in new:
+            return f"decision {decision_id} disappeared"
+        if not allow_correction and new[decision_id] != decision:
+            return f"decision {decision_id} was rewritten"
+    return ""

@@ -131,6 +131,17 @@ shim and is not part of the public repository.
   recorded in the fixed root file `.forgelpaths`; its absence means the
   standard paths apply. When the standard folders are free, no model is called
   and no record is written.
+- **The product is one binding description (D-119).** The project keeps one
+  product description: its goal, stacks, what each repository is responsible
+  for, the product decisions the owner explicitly made or accepted, and an
+  optional roadmap. A separate product agent updates it before planning and
+  appends decisions only from the owner's real messages; it may not rewrite,
+  narrow or remove an existing decision. A contradiction between decisions is
+  one question for the owner with options, never a model choice. The product
+  block reaches the planner, coder, reviewer and auditor; code or a
+  requirement that contradicts a decision is rejected at any gate. The audit
+  re-checks decisions recorded during the release against the real
+  conversation and sends a mismatch to the product agent.
 
 ## Prompt Rules (Non-Negotiable)
 

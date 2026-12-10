@@ -1,8 +1,6 @@
 # User Decisions
 
-Product decisions explicitly stated by the user. They are binding requirements:
-a requirements or specification document must carry the relevant decisions and
-must not re-open them. A later decision overrides an earlier one.
+Product decisions explicitly stated by the user. They are binding requirements: a requirements or specification document must carry the relevant decisions and must not re-open them. A later decision overrides an earlier one.
 
 | ID | Decision | Source |
 |----|----------|--------|

@@ -132,6 +132,7 @@ class RuntimeModelTest(unittest.TestCase):
                 "release finalizer",
                 "requirements writer",
                 "coding agent",
+                "product agent",
             },
         )
         self.assertIn(

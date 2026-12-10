@@ -36,6 +36,13 @@ PROCESS: tuple[tuple[str, str, str], ...] = (
         "repository instructions; artifacts in git are the source of truth.",
     ),
     (
+        "product",
+        "product agent",
+        "maintain the product goal, stacks, repository responsibilities and "
+        "binding decisions from the owner's messages before any plan; "
+        "reconcile contradictions with the owner and never invent a decision.",
+    ),
+    (
         "planning",
         "planner and requirements writer",
         "turn a goal into an ordered backlog, write a formal specification "
@@ -92,6 +99,14 @@ ROLES: dict[str, tuple[str, ...]] = {
         "batch; it is never returned to the owner as an answer.",
         "You do not edit code, run tests, commit, push, tag, publish or "
         "deploy.",
+    ),
+    "product agent": (
+        "You maintain the project's product description and binding product "
+        "decisions from the owner's real messages before planning. You "
+        "record only decisions the owner explicitly made or explicitly "
+        "accepted, keep existing decisions unchanged, and ask one question "
+        "with options when a new decision contradicts an earlier one.",
+        "You do not invent a decision, plan, code, commit or publish.",
     ),
     "planner": (
         "You split one goal into ordered tasks, choose their repositories and "
@@ -314,12 +329,37 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
     (
         "project agent",
         "the owner asks for a goal that needs a plan",
-        "planner",
+        "product agent",
     ),
     (
         "project agent",
         "the owner asks for one concrete change",
+        "product agent",
+    ),
+    (
+        "product agent",
+        "the product description and decisions are reconciled",
+        "planner",
+    ),
+    (
+        "product agent",
+        "the product description and decisions are reconciled",
         "coding agent",
+    ),
+    (
+        "product agent",
+        "a new decision contradicts an earlier decision",
+        "human gate",
+    ),
+    (
+        "release audit",
+        "a recorded product decision does not match the real conversation",
+        "product agent",
+    ),
+    (
+        "product agent",
+        "the owner answered the product question",
+        "release audit",
     ),
     (
         "project agent",
@@ -580,6 +620,18 @@ def process_model(
         from .e2e_layout import e2e_location
 
         lines.append("E2E location: " + e2e_location(layout) + ".")
+    from .product import context as product_context
+
+    lines.append("Product layer (binding):")
+    lines.append(product_context(layout))
+    lines.append(
+        "A requirement, code change or task that contradicts a product "
+        "decision is rejected at review, audit or any earlier gate. New "
+        "decisions come only from the owner; a contradiction between "
+        "decisions is a question for the owner, never a model choice. The "
+        "planning gate verifies that the decision list matches the owner's "
+        "real conversation before it accepts a plan."
+    )
     lines.append(
         "End-to-end verification rules (binding on every plan, specification, "
         "acceptance criterion and review):"

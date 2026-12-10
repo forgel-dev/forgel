@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import dependencies, model_adapters, specs, tasks
+from . import dependencies, model_adapters, product, specs, tasks
 from .adopt import AdoptError, add_repository, create_repository
 from .agent import build_context
 from .artifacts import write_text
@@ -809,6 +809,27 @@ def plan_project(
         raise PlanningError(
             "no model configured; set FORGEL_MODEL_API_KEY or a secret"
         )
+    if product.has_product(layout) and product.needs_refresh(
+        layout, goal
+    ):
+        try:
+            update = product.refresh(
+                settings,
+                ledger,
+                project,
+                goal,
+                model_client,
+                log,
+            )
+        except ValueError as exc:
+            raise PlanningError(str(exc)) from exc
+        if update.get("question"):
+            options = " / ".join(update.get("options") or [])
+            raise PlanningError(
+                "the product decision needs the owner: "
+                + str(update["question"])
+                + (f" Options: {options}" if options else "")
+            )
     usage = UsageCounter(model_client)
     model_client = usage
     repos = manifest_entries(layout)

@@ -211,6 +211,19 @@ rejection until both folders are free. The chosen paths are recorded in the
 fixed root file `.forgelpaths`; without it the standard paths apply, and when
 both standard folders are free no model is called and no record is written.
 
+**The product layer.** The project keeps one product description: its goal,
+the stacks in use, what each repository is responsible for, the product
+decisions the owner explicitly made or accepted, and an optional roadmap. A
+separate product agent updates it before planning and appends decisions only
+from the owner's real messages; it never rewrites, narrows or removes an
+existing decision. When a new decision contradicts an earlier one, the product
+agent asks the owner one question with options and keeps the current list
+unchanged until the answer. The product description reaches the planner,
+coder, reviewer and auditor; a requirement or a code change that contradicts a
+decision is rejected at any gate. The audit re-checks decisions recorded
+during the release against the real conversation and sends a mismatch to the
+product agent.
+
 **Held work awaiting a decision.** Work the engine cannot place is not dropped
 silently: the controlling agent receives it together with the reason and
 decides the next step. The runtime does not park work behind a dependency
@@ -258,7 +271,12 @@ confirm each of the following from the text above:
 - an adopted monorepo uses `docs/program` and `e2e` when they are free, a
   model chooses alternatives when they are not, every proposal is checked
   against the real tree until both are free, and the chosen paths live in the
-  fixed root `.forgelpaths` while its absence means the standard paths.
+  fixed root `.forgelpaths` while its absence means the standard paths;
+- the product is one description of goal, stacks, repository responsibilities,
+  owner decisions and optional roadmap; the product agent appends only
+  owner-made decisions and never rewrites history, a contradiction becomes one
+  owner question with options, every relevant role receives the decisions, and
+  code or a requirement contradicting one is rejected at review and audit.
 
 ## 3. Model communication
 

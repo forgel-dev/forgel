@@ -1,0 +1,63 @@
+# Product
+
+## Goal
+
+Forgel is an autonomous software studio: a daemon turns the owner's product requests into reviewed, audited and published releases across the project's repositories, and Forgel Code is its real interactive terminal client.
+
+## Stacks
+
+- Python 3.11+: engine, client, tests
+- Git and GitHub: repositories, releases
+- Docker: isolated e2e and QA environments
+- Real terminal (Xvfb + xterm): Forgel Code end-to-end verification
+
+## Repositories
+
+- **main** (application): Forgel engine, runtime, control state and program artifacts.
+- **code** (application): Forgel Code, the interactive terminal client over the engine commands.
+
+## Product decisions
+
+| ID | Decision | Source |
+|---|---|---|
+| D-001 | The interactive client moves to a separate public repository in the same organization as the engine. | User, 2026-11-16 21:14 |
+| D-002 | The client is a thin UI over the engine's parameterized commands. It does not call the model, read project files or run checks itself. Model access, the sandbox, independent QA, review and release approval stay in the engine. | User, 2026-11-16 18:31 |
+| D-003 | The base parameterized command line (`forgel <command>`) stays in the engine. The separate client replaces the interactive chat mode. | User, 2026-11-16 18:31 |
+| D-004 | The client's working name is Forgel Code. It is a Python client installed as `forgel-code`, follows a Pareto 20/80 scope and imports nothing from the engine. | User accepted the proposal, 2026-11-16 18:34 |
+| D-005 | The second repository is public and lives in the same organization as the first (`forgel-dev`). | User, 2026-11-16 21:14 |
+| D-006 | The work happens in order: machine-readable engine commands first, then the client repository and the console move, then removal of the replaced chat mode from the engine. | User accepted the proposal, 2026-11-16 18:34 |
+| D-007 | The single free-text engine entry point is `forgel say`. Every client-facing operation is a parameterized command with an optional single JSON object on stdout; the active project is an engine-side session with the default key `local`. | User accepted the proposal, 2026-11-16 18:34 |
+| D-008 | Rework Forgel Code into a full interactive agent environment like Claude Code; the existing console utility with one input-output stream is explicitly rejected. | Owner: 'Сейчас `forgel-code` это просто консольная утилита с вводом. Это не то что планировалось изначально: должна быть полноценная интерактивная агентская среда по типу Claude Code.' |
+| D-009 | The original 20/80 requirement means a real slice of Claude Code functionality, not the approximately 1% delivered by prior console iterations. | Owner: 'ИСХОДНОЕ ТРЕБОВАНИЕ БЫЛО ФУНКЦИОНАЛ CLAUDE CODE ПО ПАРЕТО-ПРИНЦИПУ 20/80 - НИ РАЗУ ОНО НЕ БЫЛО УДОВЛЕТВОРЕНО, КАЖДЫЙ РАЗ ДЕЛАЛСЯ ПОЛНОСТЬЮ ДРУГОЙ ПРОДУКТ'. |
+| D-010 | The client must provide non-linear I/O, keyboard handling such as arrows, unlimited input length, and Markdown highlighting. | Owner: 'Нужна та же система работы с I/O (т.е. не один линейный поток), обработка клавиатуры - стрелки и т.д., без ограничений на длину ввода, подсветка markdown в ответах'. |
+| D-011 | The agent dialog must show tool calls and actions, diffs, Markdown-highlighted replies, and context/history, and must not be a single-threaded I/O loop. | Owner: 'диалог с агентом - не однопоточный I/O, отображение tool calls и действий, диффы, подсветка markdown в ответах, контекст/история и т.д.' |
+| D-012 | Forgel Code is a thin UI client over the Forgel engine; the parameterized engine CLI remains, and the chat mode is what gets replaced. | Owner: 'Claude Code работает напрямую с моделью, Forgel Code - как тонкий UI-клиент поверх основного движка харнеса. Базовый CLI-интерфейс с непосредственным выполнением команд через параметры оставляем на месте - клиент работает через него, заменяем именно режим чата.' |
+| D-013 | The client lives in a second public repository named `code` in the same organization as the engine, `forgel-dev`. | Owner: 'Продолжаем с разделением на два репозитория, второй публичный в той же организации что и первый'. |
+| D-014 | The owner agreed to the proposed split: engine keeps the command surface, the client is installed as `forgel-code`, and the client does not import engine internals. | Owner: 'Да давай попробуем так как ты описал, начинай'. |
+| D-015 | The previously invented machine-readable-failures requirement is cancelled; the existing feature document is the source of truth. | Owner: 'Отменяем текущую задачу. Я не просил выдумывать несуществующие требования там уже ЛЕЖИТ документ с новыми требованиями ... ВОТ ЕГО НАДО ВЫПОЛНИТЬ' and 'Отменяем задачу 20261123192641_machine-readable-failures-for-every-clie Продолжаем со следующей'. |
+| D-016 | The blocked Forgel Code release must be replanned, repeatedly if necessary, rather than left as one oversized task. | Owner repeatedly: 'Перепланируй релиз'. |
+| D-017 | The Forgel engine may be changed in this release if that is required to deliver the Claude Code-level environment. | Owner: 'Да можешь менять движок в этом релизе если это требуется'. |
+| D-018 | The current Forgel Code client is unusable in a real terminal; the reported defects (status message reprinted on almost any terminal action such as scrolling or selection, selection immediately disappearing so text cannot be copied, input lag of roughly half a second) must be fixed rather than worked around. | Owner message, 2026-12-02: «на данный момент пользоваться невозможно… почти любое действие в терминале (прокрутка, выделение текста) приводит к повторному выводу статусного сообщения… текст не копируется — выделение сразу слетает… ввод работает с большой задержкой» |
+| D-019 | Verification must be a full end-to-end run in a real terminal (container-based or equivalent) covering the main usage scenarios — typing text, entering commands, scrolling, selection and copying, different answer formats such as diffs and markdown, and everything else in the requirements. | Owner message, 2026-12-02: «нужен полноценный e2e в реальном терминале (докер или что-то такое) покрывающий основные сценарии использования (ввод текста, ввод команд, скролл, выделение, разные форматы ответа — диффы, маркдаун и т.д., всё что есть в требованиях)» |
+| D-020 | Verification on stubs or simulated input does not count; the real client's terminal handling must be exercised. | Owner message, 2026-12-02: «Скорее всего e2e тестирование не проводилось либо проводилось на каких-то заглушках» — recorded as an explicit non-acceptance of stand-in verification |
+| D-021 | Replan the release: the already-started client work is carried into the new plan, work then proceeds by the new order of steps, followed by verification and publication. | Owner: «Перепланируй релиз»; assistant response confirming the replan preserves the started client work and that work proceeds by the new step order, then verification and publication |
+| D-022 | Changing the engine itself is permitted in this line of work when it is required to reach the agreed experience. | Owner: «Да можешь менять движок в этом релизе если это требуется» (given while planning the client rework release, carried forward as standing permission) |
+| D-023 | Tests that read documentation text are forbidden by the project's process rules, because such tests were written before those rules and make the process loop; correctness of documentation is judged by reading it. | Owner: «надо дописать пункт про удаление теста на README т.к. он нарушает текущий процесс — был написан до введения правил запрещающих тесты на документацию из-за чего процесс теперь ходит по кругу» |
+| D-024 | The owner will not hand-edit configuration (e.g. PATH) or otherwise repair a misbehaving installer by hand; the delivered installation must work as shipped. | Owner: «Я НЕ БУДУ НИЧЕГО ДОПИСЫВАТЬ ЭТО НЕПРАВИЛЬНО СРАБОТАВШИЙ УСТАНОВЩИК — НУЖНО ЕГО ЧИНИТЬ» |
+| D-025 | Replan the release: the already-started client work is carried into the new plan rather than discarded, the remaining work is re-cut into a new ordered step list, and work proceeds by that order, followed by verification, audit and publication of 0.5.0. | Owner: «Перепланируй релиз» (repeated); the replan superseded one task, created the new ordered task list, and carried the in-flight typing-responsiveness work and its files into the new plan |
+| D-026 | Changing the engine itself is permitted in this release when it is required to reach the agreed terminal experience; such changes must be justified in the task report. | Owner: «Да можешь менять движок в этом релизе если это требуется» |
+| D-027 | The owner will not hand-edit configuration (e.g. PATH) or otherwise repair a misbehaving installer by hand; the delivered installation must work as shipped, including from a new terminal after install. | Owner: «Я НЕ БУДУ НИЧЕГО ДОПИСЫВАТЬ ЭТО НЕПРАВИЛЬНО СРАБОТАВШИЙ УСТАНОВЩИК — НУЖНО ЕГО ЧИНИТЬ»; and earlier: a stable installed copy is required rather than running from a repository checkout |
+| D-028 | Startup must not print the entire history of completed tasks as one continuous list; instead there is a dedicated section of the screen of at most two rows showing the current task, the last completed task (with a count of completed tasks when there are any) and the next task in the queue (with a count of the remaining queued tasks when there are any) | Owner's message, remark 1 |
+| D-029 | The task section shows only tasks of the current project; when no project is selected it says so instead of showing tasks of other projects | Owner's message, remark 1 |
+| D-030 | On start the client shows an ASCII logo together with the engine version and the Forgel Code version | Owner's message, remark 2 |
+| D-031 | The screen's regions — current project, task list, input window and current work — are made visibly distinct with different colours, and the input window has a border | Owner's message, remark 3 |
+| D-032 | Startup must not print the entire history of completed tasks as one continuous list; instead there is a dedicated section of the screen of at most two rows showing the current task, the last completed task with a completed count when there are any, and the next task in the queue with a remaining-queued count when there are any. | Owner message 'Замечания по Forgel Code', item 1 |
+| D-033 | The task section shows only tasks of the current project; when no project is selected it says so instead of showing tasks of other projects. | Owner message 'Замечания по Forgel Code', item 1 |
+| D-034 | On start the client shows an ASCII logo together with the engine version and the Forgel Code version. | Owner message 'Замечания по Forgel Code', item 2 |
+| D-035 | The screen's regions — current project, task list, input window, and current work — are made visibly distinct with different colors, and the input window has a border. | Owner message 'Замечания по Forgel Code', item 3 |
+| D-036 | Replan the release before continuing execution. | Owner's latest message: 'Перепланируй релиз' |
+| D-037 | The active project is determined automatically from the current folder: when the folder lies inside a repository that is attached to a project, that project is set active at start. | message 1 of the new remarks |
+| D-038 | When the client runs outside a repository attached to a project, the project is inherited from the engine's current project and shown as active in the client as well. | message 2 of the new remarks |
+| D-039 | The client must show current progress on the task or release in real time; today the task goes to the engine and nothing more is printed. | message 3 of the new remarks |
+| D-040 | Up/Down work when moving between lines but on long lines do not reach the start or the end; Down on a long last line must move to the end of the line, which today does nothing and shows only the part of the line before the wrap. | message 4 of the new remarks |
+| D-041 | The four remarks are the next part of the same client work; the previously delivered screen, colour and real-terminal requirements stay in force. | the conversation about the client screen, plus this message |

@@ -100,6 +100,10 @@ evidence is a requirement_gap, and an owner requirement missing from the
 matrix is a requirement_gap.
 
 Check:
+- the product decisions: the change set must not contradict one, every
+  decision recorded during this release must be explicitly present in the
+  owner's real conversation or explicitly accepted, and two decisions must
+  not contradict each other;
 - the requirements of the user's request against what the tasks changed;
 - regressions in existing behaviour and cross-repository contracts;
 - security defects, leaked secrets, unsafe input and authorization;
@@ -169,6 +173,12 @@ Actions:
   requirements writer formalizes it.
 - "rework": the finding is a concrete defect in an existing release task.
   Put that task's ``task_id`` and concrete ``feedback`` for its implementation.
+- "product": a recorded product decision, or the product description, does
+  not match the owner's real conversation, or two decisions contradict each
+  other. Put the concrete defect in ``feedback``. The product agent re-checks
+  the decision list against the conversation and either corrects a recording
+  error or returns one question with options for the owner; the release waits
+  for that answer.
 - "none": the finding is advisory and needs no work.
 
 Never put a command, file list, test or runtime step into a requirement; you
@@ -199,7 +209,7 @@ Return exactly one JSON object:
     "task_id": "the existing release task for a rework action; when known for the defect",
     "evidence": "file, line, commit or result and what is wrong",
     "suggestion": "advisory, behaviour-level only",
-    "action": "new_task" | "rework" | "none",
+    "action": "new_task" | "rework" | "product" | "none",
     "feedback": ["concrete instruction for a rework"],
     "task": {"title": "short task title",
              "request": "functional request, behaviour only",
@@ -1704,7 +1714,7 @@ def _route_findings(
     becoming an invented task or rework.
     """
 
-    from . import runtime_ops
+    from . import product, runtime_ops
 
     items = release_tasks(layout, str(release["id"]))
     known_ids = {
@@ -1727,6 +1737,34 @@ def _route_findings(
                 layout, release, finding, existing, log
             )
             changed = True
+            continue
+        if action == "product":
+            feedback = " ".join(
+                str(item).strip()
+                for item in (finding.get("feedback") or [])
+                if str(item).strip()
+            ) or _finding_text(finding)
+            update = product.refresh(
+                settings,
+                ledger,
+                project,
+                feedback,
+                client,
+                log,
+                allow_correction=True,
+            )
+            if update.get("question"):
+                options = " / ".join(update.get("options") or [])
+                raise ReleaseError(
+                    "the product decision needs the owner: "
+                    + str(update["question"])
+                    + (f" Options: {options}" if options else "")
+                )
+            changed = True
+            log(
+                f"[release] {release['id']}: product agent re-checked "
+                "the recorded decisions"
+            )
             continue
         if action == "rework":
             task_id = str(finding.get("task_id") or "").strip()
