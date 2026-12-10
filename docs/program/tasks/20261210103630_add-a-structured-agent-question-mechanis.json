@@ -1,0 +1,606 @@
+{
+  "id": "20261210103630_add-a-structured-agent-question-mechanis",
+  "title": "Add a structured agent question mechanism to the engine",
+  "spec": "docs/program/specs/20261210103630_add-a-structured-agent-question-mechanis.md",
+  "summary": "Give the engine a universal way for an agent to put a decision question to the owner: ready-made options plus a way for the owner to answer in their own words, several pending questions delivered as a list, and a separate multi-select variant where more than one option may be chosen. The capability is granted only to the agents that need it, and the owner's answer is returned to the asking agent so it can continue with that decision instead of guessing.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Structured single-select question with the owner's own words",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Multi-select answers with a free-text answer",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Several pending questions as one ordered list",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        6
+      ]
+    },
+    {
+      "title": "Granted access, declined decisions and visibility of what was decided",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_questions"
+  ],
+  "assumptions": [],
+  "plan_id": "20261210101435_make-the-forgel-code-terminal-client-red",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-10T10:36:30+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T10:36:32+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T10:52:59+00:00"
+    }
+  ],
+  "created_at": "2026-12-10T10:36:30+00:00",
+  "started_at": "2026-12-10T10:36:32+00:00",
+  "finished_at": "2026-12-10T10:52:59+00:00",
+  "result": {
+    "summary": "Added a generic structured agent question mechanism to the engine and wired the two agents the specification grants it to.\n\nMechanism (new `forgel.questions`): an agent holding the question capability puts a decision question with a short prompt, an ordered set of options carrying a label and a short description, and an always-available free-text answer. Single-select answers are exactly one thing (an option or the owner's own words; both or neither is refused); multi-select answers accept several offered options plus the owner's text and are delivered in the order offered; an empty multi-select answer is refused and the question stays open. Several pending questions are read as one ordered list; each answer and decline is keyed to its own question and the agent that asked it, and only that agent receives it. A declined question is delivered as \"no decision was given\". The capability is granted per agent through one registry (product and planner are granted in this release, per the specification's assumption; project, coding, controller, reviewer, QA and release audit are not), so granting an agent later needs no mechanism change. Question and answer turns appear in the project conversation history together with the asking agent.\n\nAgent integration: the product agent records its contradiction question through the mechanism, suspends its turn while it is open (reports the same question without calling the model), resumes with the delivered decision, and reports a decline instead of proceeding. The planner records its product-decision question with the options and descriptions the model supplied, suspends the plan while it is open, resumes with the delivered decision in its planning context, and reports a decline in the release/product paths.\n\nEngine commands: `forgel questions` lists the open questions of a project in the order asked with their options, descriptions, multi-select flag and free-text availability; `forgel answer --question <id> [--option ...] [--text ...] [--decline]` records exactly one answer, returns the question plus the decision the agent receives, and on a refused answer returns the still-open question so the owner is asked again.\n\nDocumentation: `docs/engine-behaviour.md` gained an \"Agent questions to the owner\" area stating the behaviour, the command contract and the acceptance, without volatile implementation detail.\n\nTests: new `tests/test_questions.py` covers all four work packages — single-select with free text, multi-select, several pending questions with routing, per-agent access/genericity, decline and history visibility — plus the product and planner suspension/resume/decline paths and the engine command surface (18 tests, all passing). The suites of every module touched (product, planner, client, session/history, release train) also pass locally; one pre-existing client test needs `FORGEL_PRODUCT_AGENT=0` because the developer's local `.env.local` turns the product agent on and its scripted responses do not include a product reply — that is an environment artifact, not this change. No existing test was removed or weakened.; escalated unrelated changes for the planner: src/forgel/release_train.py",
+    "files_changed": [
+      "docs/engine-behaviour.md",
+      "src/forgel/client.py",
+      "src/forgel/client_cli.py",
+      "src/forgel/locales/en.json",
+      "src/forgel/locales/ru.json",
+      "src/forgel/planner.py",
+      "src/forgel/product.py",
+      "src/forgel/questions.py",
+      "src/forgel/session.py",
+      "tests/test_questions.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,120p",
+          "src/forgel/client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "client",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "560,620p",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1290,1400p",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "2230,2320p",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "src/forgel/capabilities.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "src/forgel/pending.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,120p",
+          "src/forgel/control_flow.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,260p",
+          "src/forgel/controller.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1100,1200p",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def \\(append\\|read\\|load\\|write\\|record\\|conversation\\|history\\)",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "conversation",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "640,740p",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "620,700p",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "src/forgel/session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "client_cli\\|client_cli",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,120p",
+          "tests/test_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/test_client.py",
+          "tests/test_agent.py",
+          "tests/test_chat_runtime.py",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "question\\|ask\\|owner",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "questions\\|free_form",
+          "tests/test_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def artifact\\|def detect\\|class ProjectLayout\\|root",
+          "src/forgel/layout.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,80p",
+          "src/forgel/layout.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def write_json\\|def read_json",
+          "src/forgel/artifacts.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class ProjectAgent\\|def handle\\|def _save_open\\|def _stopped\\|def build_context",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_session_history\\|load_history\\|append_history",
+          "src/forgel/agent.py",
+          "src/forgel/chat.py",
+          "src/forgel/console.py",
+          "src/forgel/client_cli.py",
+          "src/forgel/context.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "classification\\|open_question\\|questions",
+          "tests/test_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "tests/test_chat_runtime.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "open_question\\|questions=",
+          "src/forgel/chat.py",
+          "src/forgel/console.py",
+          "tests/test_console.py",
+          "tests/test_agent.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel/locales"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,120p",
+          "src/forgel/i18n.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "tests/test_i18n.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import forgel.questions, forgel.product, forgel.planner, forgel.client, forgel.client_cli, forgel.session; print('ok')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_planner",
+          "tests.test_client",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client.ClientCommandsTest.test_say_routes_a_product_request_to_the_planner",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "_debug_questions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "_debug_questions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,unittest; os.environ['FORGEL_PRODUCT_AGENT']='0'; suite=unittest.defaultTestLoader.loadTestsFromNames(['tests.test_client']); unittest.TextTestRunner(verbosity=1).run(suite)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,unittest; os.environ['FORGEL_PRODUCT_AGENT']='0'; names=['tests.test_product','tests.test_planner','tests.test_client','tests.test_live','tests.test_proposed_changes','tests.test_agent','tests.test_chat_runtime','tests.test_console','tests.test_i18n','tests.test_questions']; suite=unittest.defaultTestLoader.loadTestsFromNames(names); result=unittest.TextTestRunner(verbosity=1).run(suite); raise SystemExit(0 if result.wasSuccessful() else 1)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,unittest; os.environ['FORGEL_PRODUCT_AGENT']='0'; names=['tests.test_questions','tests.test_product','tests.test_planner','tests.test_client','tests.test_release_train','tests.test_runtime_ops','tests.test_session_context','tests.test_proposed_changes','tests.test_live','tests.test_agent','tests.test_console','tests.test_i18n']; suite=unittest.defaultTestLoader.loadTestsFromNames(names); result=unittest.TextTestRunner(verbosity=1).run(suite); raise SystemExit(0 if result.wasSuccessful() else 1)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.argv=['forgel']; from forgel.cli import main; "
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,unittest; os.environ['FORGEL_PRODUCT_AGENT']='0'; names=['tests.test_questions','tests.test_client','tests.test_release_train','tests.test_product','tests.test_planner']; suite=unittest.defaultTestLoader.loadTestsFromNames(names); result=unittest.TextTestRunner(verbosity=1).run(suite); raise SystemExit(0 if result.wasSuccessful() else 1)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "..................\n----------------------------------------------------------------------\nRan 18 tests in 0.341s\n\nOK\n",
+    "assumptions": [
+      "The capability is granted to the product agent and the planner only, as the specification's assumption records; the project (chat) agent and all other agents stay ungranted and keep their current behaviour.",
+      "Questions and answers are engine state kept in the project's ignored state folder, like conversations, so they never become uncommitted product artifacts.",
+      "An unanswered question stays open until the owner answers or declines; declining is the engine surface for the specification's 'declined or left unanswered' case.",
+      "The new client-facing commands are named `questions` and `answer`; an option is named by its label or by its zero-based position, and the payload shapes are documented in docs/engine-behaviour.md for the later client task.",
+      "A question whose model answer carries no usable options is still reported to the owner as before but is not recorded in the mechanism, and an option description is carried when supplied rather than required."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 137,
+      "estimated_input_tokens": 12360364,
+      "provider_input_tokens": 17826300,
+      "provider_output_tokens": 90652,
+      "cache_hit_tokens": 17693696,
+      "cache_miss_tokens": 132604,
+      "estimated_tokens": 146322,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [
+      {
+        "path": "src/forgel/release_train.py",
+        "reason": "Unrelated to the structured question mechanism: it touches the release train and release auditing, which the task's non-goals exclude, and no release-train agent is granted the question capability by the specification."
+      }
+    ],
+    "git": {
+      "base": "d9e8fc6ca7cd20bec11f09545d57b2dfb35eeaed",
+      "head": "b06edb39e9eec74af7123c27714d5187aa2bb699",
+      "commit": "b06edb39e9eec74af7123c27714d5187aa2bb699",
+      "commits": [
+        "b06edb39e9eec74af7123c27714d5187aa2bb699"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261210103630_add-a-structured-agent-question-mechanis.md"
+  }
+}
