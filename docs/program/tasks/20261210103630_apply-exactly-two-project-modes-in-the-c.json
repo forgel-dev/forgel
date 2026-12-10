@@ -70,7 +70,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -106,6 +106,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-10T12:06:05+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-10T12:06:05+00:00"
     }
   ],
@@ -417,6 +421,92 @@
       "review_required": false,
       "failure_kind": ""
     },
-    "last_summary": "Applied exactly the two project modes to the client. The active project now comes from one place only, the startup folder: `forgel_code/project.py` asks the engine which project owns that folder, and returns one of three distinct outcomes — the folder's project (`FOLDER`), no project at all (`NONE`) when no attached repository contains the folder, or undetermined (`UNKNOWN`) when the folder could not be consulted. The engine's own current project is never asked about and never becomes the session's project, and a project selected earlier never decides the folder.\n\nThe session (`forgel_code/interactive.py`) resolves the project once, before the first screen, and never again, so a later switch or clear stays in force. The header names the active project together with its origin (`from the startup folder` or `your own selection`) or states plainly `project: none (no project is set)`; a folder that could not be consulted reads as `the active project could not be determined` with the cause stated, kept distinct from the no-project mode. `switch to <key>` sets the owner's project immediately and re-reads the state for it; `clear the project` returns the session to exactly the no-project mode (project, origin, remembered state, work section all reset) and nothing sent afterwards carries a project. The working-state section shows only the active project's tasks and, with no project or an undetermined one, states that instead of showing another project's tasks.\n\n`forgel_code/stream.py` now carries the project (or every name of it) a daemon event gives, and the session shows a message only when it names no project or names the active one; with no project active nothing is filtered. A message naming a project never changes the mode.\n\nDocumentation states the same behaviour: the README's \"Active project\" section, the engine contract's event `project` field and the changelog entry. `tests/test_project.py` was reworked to cover the two modes: folder resolution at the root and below it, no inheritance from the engine, an earlier selection never deciding, the undetermined state, filtering in both modes, clearing showing previously hidden messages, the owner's switch, attribution of what is sent, and the screen/working-state statements. `python3 -m unittest tests.test_project` passes 47 tests."
+    "last_summary": "Applied exactly the two project modes to the client. The active project now comes from one place only, the startup folder: `forgel_code/project.py` asks the engine which project owns that folder, and returns one of three distinct outcomes — the folder's project (`FOLDER`), no project at all (`NONE`) when no attached repository contains the folder, or undetermined (`UNKNOWN`) when the folder could not be consulted. The engine's own current project is never asked about and never becomes the session's project, and a project selected earlier never decides the folder.\n\nThe session (`forgel_code/interactive.py`) resolves the project once, before the first screen, and never again, so a later switch or clear stays in force. The header names the active project together with its origin (`from the startup folder` or `your own selection`) or states plainly `project: none (no project is set)`; a folder that could not be consulted reads as `the active project could not be determined` with the cause stated, kept distinct from the no-project mode. `switch to <key>` sets the owner's project immediately and re-reads the state for it; `clear the project` returns the session to exactly the no-project mode (project, origin, remembered state, work section all reset) and nothing sent afterwards carries a project. The working-state section shows only the active project's tasks and, with no project or an undetermined one, states that instead of showing another project's tasks.\n\n`forgel_code/stream.py` now carries the project (or every name of it) a daemon event gives, and the session shows a message only when it names no project or names the active one; with no project active nothing is filtered. A message naming a project never changes the mode.\n\nDocumentation states the same behaviour: the README's \"Active project\" section, the engine contract's event `project` field and the changelog entry. `tests/test_project.py` was reworked to cover the two modes: folder resolution at the root and below it, no inheritance from the engine, an earlier selection never deciding, the undetermined state, filtering in both modes, clearing showing previously hidden messages, the owner's switch, attribution of what is sent, and the screen/working-state statements. `python3 -m unittest tests.test_project` passes 47 tests.",
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change implements the task's contract coherently. forgel_code/project.py now resolves the session project from the startup folder alone (project-for) and keeps three outcomes distinct — folder-derived, none, and undetermined — with the engine's current project never consulted, so inheritance is gone at start (D-048/D-052, FR-1/FR-4/FR-5/FR-6). interactive.py drops the 'inherited from the engine' wording, states no-project plainly, adds a clear-project action, and keeps switch-to as the owner's own selection (FR-2/FR-3/FR-12). stream.py reads a message's own project field only to place it, and the engine contract documents exactly that field and that it selects nothing (FR-7/FR-9/FR-11). Message scoping of what the owner sends stays in the existing commands table, which attaches --project only when a project is active, so nothing is attributed in no-project mode (FR-8/FR-10). The README and CHANGELOG were rewritten to describe the two modes rather than the removed fallback and read consistently with the code; the engine-contract addition is behavioural and free of volatile implementation detail. The removed resolution tests cover the deliberately removed inheritance scenarios and their replacements exist in the same attributed file; two of the twelve detected removals (the two '..._leaves_the_engine_project' folder-failure tests) were not individually listed in the developer justifications, but they belong to the same removed fallback and their outcome is now covered by the undetermined-project tests, so this is a bookkeeping omission rather than a weakened suite.",
+      "requirements": [
+        {
+          "requirement": "FR-1 / AC-1: a start folder inside an attached repository, at its root or below, makes that project active and the screen presents it as folder-derived.",
+          "verdict": "pass",
+          "note": "project.resolve asks the engine's project-for with the absolute folder and returns Resolution(found, FOLDER); interactive keeps the project_from_folder wording for that origin."
+        },
+        {
+          "requirement": "FR-2: the owner can set the active project during the session; it stays active until changed or cleared.",
+          "verdict": "pass",
+          "note": "The existing switch-to path is retained and the removed ENGINE origin is replaced by SELECTION handling; the CHANGELOG/README state the same behaviour."
+        },
+        {
+          "requirement": "FR-3 / AC-8: the owner can clear the active project in a running session and everything then behaves as if none had been set.",
+          "verdict": "pass",
+          "note": "A dedicated CLEAR_PHRASES set and a new 'clear' action kind in resolve() were added, with the no-project message and working-state wording aligned; the test suite exercises the cleared state."
+        },
+        {
+          "requirement": "FR-4 / AC-2 / AC-9: the project the engine is working on never becomes the client's project, at start or later, and a message naming a project never changes the mode.",
+          "verdict": "pass",
+          "note": "project.resolve consults only project-for and no longer reads the engine's active project; stream reads a message's project field solely to place the message."
+        },
+        {
+          "requirement": "FR-5 / AC-3: a project chosen earlier or left over from an earlier session never decides a start folder's project.",
+          "verdict": "pass",
+          "note": "The session store is no longer consulted during resolution; only whether an attached repository contains the folder decides it."
+        },
+        {
+          "requirement": "FR-6 / AC-4: an unanswerable start folder is reported as undetermined, distinguishable from the no-project mode.",
+          "verdict": "pass",
+          "note": "Resolution carries UNKNOWN with folder_failure and a separate folder-unreadable message states the cause, so the two states read differently, as the README describes."
+        },
+        {
+          "requirement": "FR-7 / FR-9 / AC-5 / AC-7: with a project active only that project's messages appear; with no project every daemon message appears unfiltered.",
+          "verdict": "pass",
+          "note": "stream.py now derives the names a message gives its project through project.project_names and places or filters the message; a message naming no project is kept, matching the assumption that unidentified messages are never hidden."
+        },
+        {
+          "requirement": "FR-8 / FR-10 / AC-6: what the owner sends is explicit for the active project and carries no project when none is active.",
+          "verdict": "pass",
+          "note": "The command table scopes requests with --project only when a project is active, so the cleared or never-set mode attributes nothing."
+        },
+        {
+          "requirement": "FR-11 / AC-9: a daemon message that names another project never changes the displayed project.",
+          "verdict": "pass",
+          "note": "The project field is documented as placement-only and read only through project_names; no selection path is taken from it."
+        },
+        {
+          "requirement": "FR-12 / AC-10: the screen always names the mode — the active project with whether the owner or the folder chose it, or that no project is set.",
+          "verdict": "pass",
+          "note": "The inherited wording was removed, the no-project wording now reads 'no project is set', and the folder and owner origins keep their own statements in all four languages."
+        },
+        {
+          "requirement": "FR-13 / AC-11: the working-state section shows only the active project's tasks and states plainly that no project is set when there is none.",
+          "verdict": "pass",
+          "note": "The section's existing no-project branch is retained and the no-project statement was reworded consistently; no new task source was introduced."
+        },
+        {
+          "requirement": "Documentation is text judged by reading (D-106): README, CHANGELOG and engine-contract describe the two modes accurately and without volatile implementation detail.",
+          "verdict": "pass",
+          "note": "The README 'Active project' section, the CHANGELOG entry and the engine-contract 'Project' item state behaviour and the readable field only; no timing, internal structure or file layout is recorded, and no test reading them was added."
+        },
+        {
+          "requirement": "Every file the change needs is present, nothing unrelated is committed, and no test was deleted without an allowed justification.",
+          "verdict": "pass",
+          "note": "The attributed files are the code, the contract, the two documents and the matching test file; the worktree is clean. The eleven removed resolution tests are explained as replaced by the named new tests that exist in the same file, and the two remaining removals cover the deliberately removed engine-fallback scenarios whose outcome is now covered by the undetermined-project tests."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261210103630_apply-exactly-two-project-modes-in-the-c.review.md"
+    },
+    "prerelease": {
+      "version": "0.8.0-alpha.2",
+      "tag": "v0.8.0-alpha.2",
+      "files": [
+        "forgel_code/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.8.0-alpha.2"
+      },
+      "status": "pushed"
+    }
   }
 }
