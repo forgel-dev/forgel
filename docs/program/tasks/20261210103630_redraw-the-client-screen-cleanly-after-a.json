@@ -69,7 +69,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -90,13 +90,21 @@
     {
       "status": "pending",
       "at": "2026-12-10T14:30:16+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T14:30:22+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T14:44:18+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-10T14:30:22+00:00",
+  "finished_at": "2026-12-10T14:44:18+00:00",
   "result": {
-    "summary": "## What changed\n\nThe client now lays its live part out again whenever the terminal window changes size, instead of keeping the layout it drew for the size the window had before.\n\n**`forgel_code/screen.py`**\n- `ScreenPainter` remembers the width and height it laid the live part (working-state section, question, commands offered after a slash, framed input window) out for. When that size changes, it always draws the live part again — even when the text it holds is unchanged — from the live part's own first row, clearing everything from there to the bottom of the screen before drawing. So no border character, frame fragment or row of the previous layout is left above, beside or below the input window, the bottom of the screen holds the closing border or nothing, and the caret is placed inside the window where typing lands.\n- `LogPainter` keeps the text, styling and rows of the turn still being written and gained `resize(width)`: rows already written are never written again, the row still growing ends where it reached, and the text not yet written continues on the rows the new width gives it. A resize during an arriving answer therefore neither repeats nor drops part of the answer (before, the answer's row could be written twice). `_matched_prefix` matches the rows of one text laid out at two widths, letting a space dropped by a wrap off on either side.\n- A window that kept its size still writes nothing at all, and no finished journal row is ever rewritten.\n\n**`tests/test_resize_redraw.py`** (new, 24 tests across the five work packages) observes the client through a terminal whose window can change size, and checks: narrower/wider/taller/shorter windows laid out for the new size with no band above the window; residue of a previous layout below and beside the window removed; the window redrawn even when its text is unchanged; a height-only resize during an arriving answer; typing and its caret kept and unsent; arrows inside the window; a long series of resizes converging to exactly the screen a single paint at that size makes; the live-part colours, the two-row section, the once-only identity and the scrollback kept; an open question and an open command list still drawn with their marks; and the same behaviour through the real session (typing, caret, arrows, nothing sent).\n\n**`CHANGELOG.md`** records the fix under *Fixed*; **`README.md`** documents the resize behaviour.\n\n## Testing\n\n`python3 -m unittest tests.test_resize_redraw` — 24 tests, pass. Also run and green: the delivered drawing, input, question, slash, work-section, identity and conversation modules (244 tests), and the real-pty session tests in `tests.test_release_audit_session` including the one that resizes the window (77 tests together). The new tests were checked to fail against the previous drawing (4 failures) and the previous journal handling during an arriving answer (1 failure), so they catch the regression they describe.",
+    "summary": "Implemented the rewritten specification on top of the previous attempt's live-region redraw. The client now also keeps its live region inside the screen at narrow and short sizes, which it did not before: at widths below the prompt plus a text cell the framed input rows were wider than the terminal, so the frame spilled onto the next row (broken top border, side characters inside the window, typed text outside it), and at very short heights the input window could take more rows than the screen reserved. The input window now builds every row exactly as wide as the screen, gives the prompt way to the typed message when the prompt cannot fit beside it, keeps as much of the frame as fits when the height is short, and the live part never takes more rows than the screen holds; the composer wraps at the same room the window draws, so typing and arrow movement stay aligned. The live-region redraw (full layout from the region's first row, erase below, caret placement) and the guarantee that finished dialogue is never rewritten, reprinted or duplicated are unchanged.\n\nTests added in tests/test_resize_redraw.py: narrow windows (18 down to 6 columns) keep a single intact frame with the typed text nearest the caret and the caret inside it; a window too narrow for the prompt keeps its border and text; short windows (10 down to 4 rows) stay inside the screen; screens of 3 and 2 rows keep the frame inside and draw nothing on the last row; resizing repeatedly between narrow and wide settles to the same clean screen; the no-project statement and the current-task, completed-count and queued-count rows survive a resize with their colours; and at session level Enter after a resize sends exactly the typed text, scrolling and a redraw write nothing (so a selection is not drawn over), no finished row is written again during a resize, an answer arriving across a resize continues once in the journal above the live part, and typing still works in a narrow window. Five of the new tests were confirmed to fail against the previous layout and pass with the fix. CHANGELOG.md and README.md now state the narrow/short-window behaviour. The real-terminal resize scenario lives in the sibling main repository and is not part of this repository's scope; this change is proven by the unit tests.",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -588,36 +596,601 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "forgel_code/screen.py",
+          "tests/test_resize_redraw.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^class \\|^    def \\|^def ",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "resize",
+          "forgel_code/screen.py",
+          "forgel_code/interactive.py",
+          "forgel_code/terminal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "SIGWINCH\\|get_terminal_size\\|terminal_size\\|paint(\\|\\.paint\\b\\|ScreenPainter\\|LogPainter",
+          "forgel_code/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "SIGWINCH\\|signal\\|select\\.\\|while True\\|timeout",
+          "forgel_code/interactive.py",
+          "forgel_code/keys.py",
+          "forgel_code/terminal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "READ_TIMEOUT\\|def size\\|def run\\b\\|def loop\\b",
+          "forgel_code/interactive.py",
+          "forgel_code/terminal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "HEAD",
+          "--",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "\nimport sys\nsys.path.insert(0, '.')\nimport tests.test_resize_redraw as t\nfrom forgel_code import screen\n\ncomp = t.composition()\nfor columns, height in ((20, 10), (12, 8), (10, 6), (16, 5), (10, 4), (8, 3), (6, 2)):\n    display, painter = t.painted(comp, 56, 18, 'typed', 5)\n    t.resized(display, painter, comp, columns, height, 'typed', 5)\n    rows = t.rows_of(display)\n    tops = t.marks(rows, screen.INPUT_TOP_LEFT)\n    bottoms = t.marks(rows, screen.INPUT_BOTTOM_LEFT)\n    print('=== %dx%d tops=%s bottoms=%s' % (columns, height, tops, bottoms))\n    for i, r in enumerate(rows):\n        print('%2d|%s|' % (i, r))\n    print('caret row', display.row, 'col', display.column)\n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "INPUT_MIN_ROWS\\|MAX_INPUT_ROWS\\|INPUT_TOP_LEFT\\|INPUT_SIDE\\|INPUT_BOTTOM_LEFT\\|INPUT_RULE\\|PROMPT",
+          "forgel_code/screen.py",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "input_room\\|INPUT_MARGIN\\|MAX_INPUT_ROWS\\|INPUT_MIN_ROWS",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "width = 1[0-9]\\b\\|(10,\\|(12,\\|(8,\\|(6,\\|columns=1[0-9]\\b",
+          "tests/test_screen.py",
+          "tests/test_regions.py",
+          "tests/test_input.py",
+          "tests/test_work_section.py",
+          "tests/test_questions.py",
+          "tests/test_slash.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "SCREEN_KEYS\\|def accept\\b\\|def submit\\b\\|class .*Engine",
+          "forgel_code/interactive.py",
+          "forgel_code/engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "class Recording\\|class Stub\\|def run_command\\|class FakeEngine\\|StubEngine",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "InteractiveSession(",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen; print(screen.cell_rows('typed', 0)); print(screen.cell_rows('typed', 1)); print(screen.wrap_line('typed', 0))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "self.width\\|width",
+          "forgel_code/editor.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "live_lines\\|comp.frame\\|\\.frame(",
+          "forgel_code/",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "tests.test_screen",
+          "tests.test_input",
+          "tests.test_regions",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "\nimport sys\nsys.path.insert(0, '.')\nimport tests.test_resize_redraw as t\nfrom forgel_code import screen\n\ncomp = t.composition()\nfor columns, height in ((20, 10), (12, 8), (10, 6), (16, 5), (10, 4), (8, 3), (6, 2), (5, 4), (4, 6), (2, 4)):\n    display, painter = t.painted(comp, 56, 18, 'typed', 5)\n    t.resized(display, painter, comp, columns, height, 'typed', 5)\n    rows = t.rows_of(display)\n    wide = [r for r in rows if screen.visible_width(r) > columns]\n    tops = t.marks(rows, screen.INPUT_TOP_LEFT)\n    bottoms = t.marks(rows, screen.INPUT_BOTTOM_LEFT)\n    print('=== %dx%d tops=%s bottoms=%s wide=%d caret=(%d,%d)' % (columns, height, tops, bottoms, len(wide), display.row, display.column))\n    for i, r in enumerate(rows):\n        print('%2d|%s|' % (i, r))\n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "\nimport sys\nsys.path.insert(0, '.')\nimport tests.test_resize_redraw as t\nfrom forgel_code import screen, markup\n\nPROMPT = t.PROMPT\ncomp = screen.Composition(t.labels(), markup.RAW)\ncomp.set_work(['state: the agent is working'], ['project: one'])\ncomp.set_section(['in progress: t-2 the resize'])\nd = t.Window(40, 20)\np = screen.ScreenPainter(d.write, 40)\ncomp.add_owner('tell me about the entry point')\ncomp.add_answer()\ntext = ('The entry point opens the settings file and hands it to the session, '\n        'which reads the project it belongs to and remembers it for the next message.')\nfor cut in range(0, len(text), 7):\n    comp.append_text(text[cut:cut+7])\n    p.paint(comp, 40, 20, '', PROMPT, 0)\n    if cut == 35:\n        d.resize(24, 20)\n        p.paint(comp, 24, 20, '', PROMPT, 0)\nd.resize(66, 20)\np.paint(comp, 66, 20, '', PROMPT, 0)\ncomp.append_text(' That is all.')\np.paint(comp, 66, 20, '', PROMPT, 0)\nshown = t.shown(d)\nprint('\\n'.join(shown))\nwords = ' '.join(shown).split()\nfor w in ('entry', 'settings', 'session', 'project', 'remember', 'all.'):\n    print(w, words.count(w))\n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys\nsys.path.insert(0, '.')\nimport tests.test_resize_redraw as t\nfrom forgel_code import screen, markup\nPROMPT = t.PROMPT\ncomp = screen.Composition(t.labels(), markup.RAW)\ncomp.set_work(['state: the agent is working'], ['project: one'])\ncomp.set_section(['in progress: t-2 the resize'])\nd = t.Window(40, 12)\nw = []\np = screen.ScreenPainter(lambda x: (w.append(x), d.write(x))[1], 40)\ncomp.add_owner('ask')\ncomp.add_answer()\ncomp.append_text('The entry point opens the settings file and hands it on')\np.paint(comp, 40, 12, '', PROMPT, 0)\nprint('--- first paint ---')\nprint(chr(10).join(t.rows_of(d)))\nprint('cursor', d.row, d.column, 'caret', p.caret, 'open', repr(p.journal.open_row()), 'row_text', repr(p.journal.row_text))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys\nsys.path.insert(0, '.')\nimport tests.test_resize_redraw as t\nfrom forgel_code import screen, markup\nPROMPT = t.PROMPT\ncomp = screen.Composition(t.labels(), markup.RAW)\ncomp.set_work(['state: the agent is working'], ['project: one'])\ncomp.set_section(['in progress: t-2 the resize'])\nd = t.Window(40, 12)\nw = []\np = screen.ScreenPainter(lambda x: (w.append(x), d.write(x))[1], 40)\ncomp.add_owner('ask')\ncomp.add_answer()\ncomp.append_text('The entry point opens the settings file and hands it on')\np.paint(comp, 40, 12, '', PROMPT, 0)\nw.clear()\nd.resize(24, 12)\np.paint(comp, 24, 12, '', PROMPT, 0)\nprint('--- resize paint writes ---')\nprint(repr(''.join(w)))\nprint('--- screen ---')\nfor i, r in enumerate(t.rows_of(d)):\n    print('%2d|%s|' % (i, r))\nprint('cursor', d.row, d.column, 'caret', p.caret, 'open', repr(p.journal.open_row()), 'row_text', repr(p.journal.row_text), 'lines', p.journal.lines, 'partial', repr(p.journal.partial))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys\nsys.path.insert(0, '.')\nimport tests.test_resize_redraw as t\nfrom forgel_code import screen, markup\nPROMPT = t.PROMPT\ncomp = screen.Composition(t.labels(), markup.RAW)\ncomp.set_work(['state: the agent is working'], ['project: one'])\ncomp.set_section(['in progress: t-2 the resize'])\nd = t.Window(40, 20)\nw = []\np = screen.ScreenPainter(lambda x: (w.append(x), d.write(x))[1], 40)\ncomp.add_owner('tell me about the entry point')\ncomp.add_answer()\ntext = 'The entry point opens the settings file and hands it to the session and more'\nprev = 0\nfor cut in range(7, len(text) + 1, 7):\n    comp.append_text(text[prev:cut])\n    prev = cut\n    w.clear()\n    p.paint(comp, 40 if cut < 35 else 24, 20, '', PROMPT, 0)\n    if cut == 35:\n        d.resize(24, 20)\n        print('=== resize at cut', cut, 'writes', repr(''.join(w)))\n    if cut >= 35:\n        print('--- after cut', cut, 'cursor', d.row, d.column, 'caret', p.caret, 'open', repr(p.journal.open_row()))\n        print(t.text() if hasattr(t, 'text') else chr(10).join(t.shown(d)))\n        break"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys\nsys.path.insert(0, '.')\nimport tests.test_resize_redraw as t\nfrom forgel_code import screen, markup\nPROMPT = t.PROMPT\ncomp = screen.Composition(t.labels(), markup.RAW)\ncomp.set_work(['state: the agent is working'], ['project: one'])\ncomp.set_section(['in progress: t-2 the resize'])\nd = t.Window(40, 20)\nw = []\np = screen.ScreenPainter(lambda x: (w.append(x), d.write(x))[1], 40)\ncomp.add_owner('tell me about the entry point')\ncomp.add_answer()\ntext = ('The entry point opens the settings file and hands it to the session, '\n        'which reads the project it belongs to and remembers it.')\nprev = 0\nstep = 0\nfor cut in range(7, len(text) + 1, 7):\n    if cut > 35 and prev >= 35 and step > 6:\n        break\n    comp.append_text(text[prev:cut])\n    prev = cut\n    w.clear()\n    cols = 40 if cut <= 35 else 24\n    if cut == 35:\n        d.resize(24, 20)\n    p.paint(comp, cols, 20, '', PROMPT, 0)\n    step += 1\n    if cut >= 35:\n        print('=== cut', cut, 'cols', cols, 'cursor', d.row, d.column, 'caret', p.caret, 'open', repr(p.journal.open_row()), 'pending', repr(''.join(w))[:160])\n        print(chr(10).join(r for r in t.rows_of(d) if r.strip()))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys\nsys.path.insert(0, '.')\nimport tests.test_resize_redraw as t\nfrom forgel_code import screen, markup\nPROMPT = t.PROMPT\ncomp = screen.Composition(t.labels(), markup.RAW)\ncomp.set_work(['state: the agent is working'], ['project: one'])\ncomp.set_section(['in progress: t-2 the resize'])\nd = t.Window(40, 20)\np = screen.ScreenPainter(d.write, 40)\ncomp.add_owner('tell me about the entry point')\ncomp.add_answer()\ntext = ('The entry point opens the settings file and hands it to the session, '\n        'which reads the project it belongs to and remembers it.')\nprev = 0\nfor cut in range(7, len(text) + 1, 7):\n    comp.append_text(text[prev:cut])\n    prev = cut\n    if cut == 35:\n        d.resize(24, 20)\n        p.paint(comp, 24, 20, '', PROMPT, 0)\n    else:\n        p.paint(comp, 24 if cut > 35 else 40, 20, '', PROMPT, 0)\nd.resize(66, 20)\np.paint(comp, 66, 20, '', PROMPT, 0)\ncomp.append_text(' That is all.')\np.paint(comp, 66, 20, '', PROMPT, 0)\nshown = t.shown(d)\nprint(chr(10).join(r for r in shown if r.strip()))\nwords = ' '.join(shown).split()\nfor w in ('entry', 'settings', 'session,', 'project', 'remember', 'all.'):\n    print(w, words.count(w))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "tests.test_screen",
+          "tests.test_input",
+          "tests.test_regions",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_questions",
+          "tests.test_slash",
+          "tests.test_identity_block",
+          "tests.test_conversation",
+          "tests.test_live_work",
+          "tests.test_paste",
+          "tests.test_interactive",
+          "tests.test_idle_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "redraw",
+          "forgel_code/keys.py",
+          "tests/test_resize_redraw.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "page-up\\|page-down\\|Key(\\\"char\\\"\\|Key(\\\"enter\\\"\\|Key(\\\"up\\\"",
+          "tests/test_resize_redraw.py",
+          "tests/test_interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, types, subprocess, unittest\nsys.path.insert(0, '.')\nsrc = subprocess.check_output(['git', 'show', 'HEAD:forgel_code/screen.py'], text=True)\nold = types.ModuleType('old_screen')\nold.__package__ = 'forgel_code'\nexec(compile(src, 'old_screen.py', 'exec'), old.__dict__)\nimport tests.test_resize_redraw as t\nt.screen = old\nresult = unittest.TextTestRunner(verbosity=0).run(\n    unittest.defaultTestLoader.loadTestsFromModule(t))\nprint('failures', [str(f[0]).split()[0] for f in result.failures])\nprint('errors', [str(e[0]).split()[0] for e in result.errors])\nprint('ran', result.testsRun)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, types, subprocess, unittest\nsys.path.insert(0, '.')\nsrc = subprocess.check_output(['git', 'show', 'HEAD:forgel_code/screen.py'], text=True)\nold = types.ModuleType('old_screen')\nold.__package__ = 'forgel_code'\nexec(compile(src, 'old_screen.py', 'exec'), old.__dict__)\nimport tests.test_resize_redraw as t\nt.screen = old\nresult = unittest.TextTestRunner(verbosity=0).run(\n    unittest.defaultTestLoader.loadTestsFromModule(t))\nprint('failures', [str(f[0]).split()[0] for f in result.failures])\nprint('ran', result.testsRun)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "no project\\|project_none\\|project_line",
+          "forgel_code/interactive.py",
+          "tests/test_resize_redraw.py",
+          "tests/test_work_section.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, os, tempfile\nsys.path.insert(0, '.')\nimport tests.test_resize_redraw as t\nfrom forgel_code import screen\ncomp = t.composition()\ncomp.set_section(['no project selected'])\nprint(comp.section_lines(34))\nd, p = t.painted(comp, 60, 20, '', 0)\nt.resized(d, p, comp, 34, 20, '', 0)\nprint(chr(10).join(t.rows_of(d)))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "line-length\\|ruff\\|black\\|mypy\\|flake8\\|pytest\\|python_requires",
+          "pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "forgel_code/screen.py",
+          "tests/test_resize_redraw.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "HEAD",
+          "--",
+          "README.md",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys\nsys.path.insert(0, '.')\nfrom forgel_code import screen\nfor w in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 40):\n    comp = screen.Composition({'dialog': 'dialog', 'answer': 'answer', 'state': 'state', 'you': 'you', 'interrupted': '(interrupted)', 'above': '... %d earlier lines', 'failed': '(failed)'})\n    lines, cur = comp.input_lines(w, 'typed words', 'forgel> ', 11, 8)\n    widths = [screen.visible_width(r) for r in lines]\n    print(w, widths, 'cursor', cur, 'room', screen.input_room(w, 'forgel> '))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "tests.test_screen",
+          "tests.test_input",
+          "tests.test_regions",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_questions",
+          "tests.test_slash",
+          "tests.test_identity_block",
+          "tests.test_conversation",
+          "tests.test_live_work",
+          "tests.test_paste",
+          "tests.test_interactive",
+          "tests.test_idle_session",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Lay the screen out again after the terminal",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "The screen follows the window when it is resized",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "forgel_code/screen.py",
+          "tests/test_resize_redraw.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "tests.test_screen",
+          "tests.test_input",
+          "tests.test_regions",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "tests.test_screen",
+          "tests.test_input",
+          "tests.test_regions",
+          "tests.test_redraw_scope",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "forgel_code/screen.py",
+          "tests/test_resize_redraw.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "........................\n----------------------------------------------------------------------\nRan 24 tests in 0.038s\n\nOK\n",
+    "test_output": ".....................................\n----------------------------------------------------------------------\nRan 37 tests in 0.066s\n\nOK\n",
     "assumptions": [
-      "The live part is written one row per row with an explicit row break after each, so the terminal never wraps a row of it and a size change leaves those rows where they are; the client finds the live part from the caret and lays all of it out again. Rows the session has already finished belong to the terminal, which lays them out for its new width; they are never rewritten.",
-      "A window too small to hold the live part keeps drawing it from the top of the screen, as the delivered layout already did; no particular minimum size is promised.",
-      "The documentation change is limited to the changelog entry and the user-facing resize paragraph; no test reads a documentation file."
+      "The specification's end-to-end scope is empty and the declared real-terminal resize scenario lives in the sibling main repository, so this task is verified by repository unit tests only.",
+      "At a screen too short for a fully framed input, the frame is kept first and the message rows give way; at a screen too narrow for the prompt and at least one text cell, the prompt gives way to the message so the border and the typed text stay inside the screen.",
+      "The established one-row bottom margin is kept, so the closing border never stands on the last screen row except when the screen is too short to hold the frame at all."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 112,
-      "estimated_input_tokens": 10852985,
-      "provider_input_tokens": 17898444,
-      "provider_output_tokens": 130870,
-      "cache_hit_tokens": 17780736,
-      "cache_miss_tokens": 117708,
-      "estimated_tokens": 139244,
+      "model_calls": 199,
+      "estimated_input_tokens": 17088858,
+      "provider_input_tokens": 27688493,
+      "provider_output_tokens": 214662,
+      "cache_hit_tokens": 27474304,
+      "cache_miss_tokens": 214189,
+      "estimated_tokens": 104224,
       "state": ""
     },
     "test_removals": [],
     "escalated": [],
     "git": {
-      "base": "5070be765bf43e341b37d9774b0a296c487240ec",
-      "head": "1aeaabc0b10b150dec93dfbc5234ca46f31352fe",
-      "commit": "1aeaabc0b10b150dec93dfbc5234ca46f31352fe",
+      "base": "1aeaabc0b10b150dec93dfbc5234ca46f31352fe",
+      "head": "19cad9c912f52c42d46853e610aebc4c901d1dc1",
+      "commit": "19cad9c912f52c42d46853e610aebc4c901d1dc1",
       "commits": [
-        "1aeaabc0b10b150dec93dfbc5234ca46f31352fe"
+        "1aeaabc0b10b150dec93dfbc5234ca46f31352fe",
+        "19cad9c912f52c42d46853e610aebc4c901d1dc1"
       ]
     },
     "report": "docs/program/agent/20261210103630_redraw-the-client-screen-cleanly-after-a.md",
@@ -631,6 +1204,8 @@
     },
     "attempts": 0,
     "rework_count": 0,
-    "manual_retries": 1
+    "manual_retries": 1,
+    "spec_issues": [],
+    "failure": {}
   }
 }
