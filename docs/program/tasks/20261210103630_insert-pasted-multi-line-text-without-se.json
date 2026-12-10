@@ -93,7 +93,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -174,13 +174,21 @@
     {
       "status": "pending",
       "at": "2026-12-10T13:20:39+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T13:20:44+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T13:52:31+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-10T13:20:44+00:00",
+  "finished_at": "2026-12-10T13:52:31+00:00",
   "result": {
-    "summary": "Implemented the rewritten specification: a pasted block fills the input window and only the owner's own Enter sends it.\n\nProduct change: the previous attempt's timing \"paste burst\" heuristic is gone. The paste rule is now exactly what the specification defines and what a terminal can actually be observed to send. A terminal that marks a pasted block as a paste hands it over as one paste key whose text is inserted whole (every line, in order, no truncation, chunked blocks accumulated until the paste ends), and no line break of it — a trailing one or a block of nothing but line breaks included — sends. Where the terminal gives no separate paste signal, a line break that further keys follow in the same read is content of the input window, and a line break that ends what arrived is the owner's own send, exactly as when nothing is pasted. Removing the timing window means an Enter the owner presses right after a paste or a paste-shaped read is no longer swallowed.\n\nDocs: the client's user-facing description of the input window now states the paste behaviour and the limitation plainly — where the terminal gives no separate paste signal, a line break that ends the pasted text is taken as the owner's own send. The changelog entry was rewritten so it no longer claims that every terminal hands the block's line breaks over as content.\n\nTests: the paste suite now covers the marked-paste guarantee (any number of breaks, trailing break, all-break block, chunked paste, editing inside pasted lines), the defined no-signal behaviour with an explicit test for a break at the end of a read, a paste made while a reply is arriving, and the owner's own keys with nothing pasted. Six scenarios drive the real client (`python -m forgel_code`) on a pseudo-terminal with its own raw-mode keyboard handling and its own screen: a two-plus-line block pasted whole with nothing sent and nothing answered, a block ending with a break, editing an earlier pasted line, a large block of long lines arriving complete, typing with arrows and Enter unchanged, and a block without a paste signal. They fail on the earlier behaviour I saw fail during this attempt (a paste that sends, a lost line, an arrow that does not move, a wrong expectation).\n\nVerified with the task suite (32 tests OK) plus the neighbouring input and session suites (test_input, test_interactive, test_session_stream, test_prompt_echo, test_slash, test_questions, test_conversation, test_live_work, test_retained_text, test_display, test_regions, test_work_section, test_redraw_scope, test_actions, test_idle_session, test_proposal — all OK) and the whole-session proof (tests.test_release_audit_session, 4 tests OK). Byte-compilation of the package and the test module is clean.",
+    "summary": "Delivered the accepted specification's paste behaviour and strengthened its real-terminal proof, addressing the remaining review failure: the acceptance evidence now includes the real client driven on a real terminal over the real Forgel engine.\n\nProduct behaviour (from this task's change set): a terminal that marks a pasted block hands it over as one paste key whose text is inserted whole at the caret — every line in order, no truncation, chunked blocks accumulated until the paste ends, a trailing line break or a block of nothing but line breaks included — and no line break of it sends; pasted text is ordinary editable content and the owner's own Enter (with no suggestion list open) sends the composed text as one message. Where the terminal gives no separate paste signal, a line break that further keys follow in what arrived together is content of the input window and a line break that ends what arrived is the owner's own send; the client's user-facing description states that limitation in README. The client asks its terminal for the paste marking while it holds the keyboard and gives it back on leaving.\n\nThis attempt: added a real-terminal proof that drives the real client on a pseudo-terminal over the installed Forgel engine (nothing of the engine stood in for) for a pasted multi-line block, a block ending with a line break, editing inside a pasted line, a large block of long lines, and typing without a paste; each run fails when a paste sends, when part of a block is lost and when the owner's own Enter stops sending. Added a check that the owner's Enter right after a marked paste still sends, so no paste handling can swallow it. Corrected the CHANGELOG wording so it states only the delivered behavior.\n\nVerified: python3 -m unittest tests.test_paste — 38 tests OK; python3 -m unittest tests.test_release_audit_session — 4 tests OK (the existing real-terminal whole-session proof); 269 further session/input/screen tests OK.\n\nNote: a first attempt at joining a paste piece that ends exactly at a line break with the piece following it was implemented, tested and removed again: it merged an owner's Enter with the text typed immediately after it (demonstrated by the existing real-terminal whole-session proof, where \"just checking\" and the next \"exit\" became one message and the session never ended). That is the indistinguishable input FR-8 concedes, and FR-7 requires the owner's own Enter to send, so the delivered rule is the read-attribution rule the accepted specification defines.",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -629,27 +637,319 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "which",
+          "forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,tempfile,os,time,shutil,json; h=tempfile.mkdtemp(); e=dict(os.environ); e['HOME']=h; t=time.time(); p=subprocess.run([shutil.which('forgel'),'version','--json'],env=e,capture_output=True,timeout=60); print(round(time.time()-t,2), p.returncode, p.stdout[:300], p.stderr[:300])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,tempfile,os,shutil,json,time; h=tempfile.mkdtemp(); e=dict(os.environ); e['HOME']=h; b=shutil.which('forgel');\nfor c in (['status','--json'],['tasks','--json'],['project-for',h,'--json'],['active','--json']):\n t=time.time(); p=subprocess.run([b]+c,env=e,capture_output=True,timeout=60); print(c[0], round(time.time()-t,2), p.returncode, p.stdout[:200], p.stderr[:200])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-v"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste.RealTerminalPasteTest.test_a_block_the_terminal_delivers_in_pieces_arrives_whole",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input",
+          "tests.test_interactive",
+          "tests.test_session_stream",
+          "tests.test_prompt_echo",
+          "tests.test_slash",
+          "tests.test_questions",
+          "tests.test_conversation",
+          "tests.test_work_section",
+          "tests.test_retained_text",
+          "tests.test_live_work",
+          "tests.test_redraw_scope",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-q"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,tempfile,os,shutil,time; h=tempfile.mkdtemp(); e=dict(os.environ); e['HOME']=h; b=shutil.which('forgel'); t=time.time(); p=subprocess.run([b,'say','--text','hello','--json'],env=e,capture_output=True,timeout=45); print(round(time.time()-t,2), p.returncode, p.stdout[:400], p.stderr[:300])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-q"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste.RealEngineTerminalTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste.RealEngineTerminalTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input",
+          "tests.test_interactive",
+          "tests.test_session_stream",
+          "tests.test_prompt_echo",
+          "tests.test_slash",
+          "tests.test_questions",
+          "tests.test_conversation",
+          "tests.test_work_section",
+          "tests.test_retained_text",
+          "tests.test_live_work",
+          "tests.test_redraw_scope",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste.RealEngineTerminalTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste.RealEngineTerminalTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste.RealEngineTerminalTest",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "forgel_code",
+          "tests/test_paste.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input",
+          "tests.test_interactive",
+          "tests.test_session_stream",
+          "tests.test_prompt_echo",
+          "tests.test_slash",
+          "tests.test_questions",
+          "tests.test_conversation",
+          "tests.test_work_section",
+          "tests.test_retained_text",
+          "tests.test_live_work",
+          "tests.test_redraw_scope",
+          "tests.test_screen",
+          "tests.test_display",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "................................\n----------------------------------------------------------------------\nRan 32 tests in 17.745s\n\nOK\n",
+    "test_output": "......................................\n----------------------------------------------------------------------\nRan 38 tests in 24.882s\n\nOK\n",
     "assumptions": [
-      "The terminal's separate paste signal is the bracketed paste mode the client asks for while it holds the keyboard; that mode is what the strong no-send guarantee is proven against.",
-      "Where no paste signal exists, a line break followed by further characters in the same read is read as pasted content and a line break that ends the read is the owner's send, exactly as FR-8 defines; the client makes no claim to tell a paste from typing there, which also covers an owner's Enter that arrives coalesced with the next typed character.",
-      "The real-client scenarios run the client from the source tree on a pseudo-terminal with the repository's stand-in engine process, because the engine itself lives in the sibling repository and is not the surface this task changes.",
-      "Replacing the previous attempt's timing-window behaviour was required by the rewritten FR-8 rather than a relaxation of the guarantee: the old window converted the owner's own Enter into content."
+      "The real-terminal proof runs the real client on a pseudo-terminal over the installed Forgel engine; where the exact text the engine received must be observed, the project's stand-in engine records it, because a real message in a place that belongs to no project is refused by the engine itself before any model is involved.",
+      "In a terminal that gives no separate paste signal, a pasted line break that is the last thing in one terminal read is taken as the owner's own send, exactly as FR-8 states; joining the next piece of the paste to it was tried and rejected because it merges an owner's Enter with text typed right after it, which FR-7 and the existing whole-session proof require to send.",
+      "The client's user-facing description of pasting is README text judged by review; no automated check reads it."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 184,
-      "estimated_input_tokens": 9688619,
-      "provider_input_tokens": 13726513,
-      "provider_output_tokens": 141129,
-      "cache_hit_tokens": 13488256,
-      "cache_miss_tokens": 238257,
-      "estimated_tokens": 77504,
+      "model_calls": 288,
+      "estimated_input_tokens": 17974345,
+      "provider_input_tokens": 26079946,
+      "provider_output_tokens": 218063,
+      "cache_hit_tokens": 25742464,
+      "cache_miss_tokens": 337482,
+      "estimated_tokens": 110590,
       "state": ""
     },
     "test_removals": [
@@ -691,14 +991,15 @@
     ],
     "escalated": [],
     "git": {
-      "base": "5cb6921d9435fef70f7df5471cce0563eea83296",
-      "head": "ab80337b0341a87706a5dc1f1e960f615a4e820a",
-      "commit": "ab80337b0341a87706a5dc1f1e960f615a4e820a",
+      "base": "ab80337b0341a87706a5dc1f1e960f615a4e820a",
+      "head": "6c62451fd72f82f26d5f2c957f576e325d58a40f",
+      "commit": "6c62451fd72f82f26d5f2c957f576e325d58a40f",
       "commits": [
         "499693b34ac7568e63fe7ce82a4e012dab412ebe",
         "2dcb4a7e07e8c3db93b4d01ee5f05ed26ec602b2",
         "5cb6921d9435fef70f7df5471cce0563eea83296",
-        "ab80337b0341a87706a5dc1f1e960f615a4e820a"
+        "ab80337b0341a87706a5dc1f1e960f615a4e820a",
+        "6c62451fd72f82f26d5f2c957f576e325d58a40f"
       ]
     },
     "report": "docs/program/agent/20261210103630_insert-pasted-multi-line-text-without-se.md",
@@ -834,6 +1135,8 @@
     "spec_rework_count": 1,
     "spec_feedback": [
       "the planner rejected the deviation; follow the accepted specification: FR-7 and FR-8 are compatible as written. FR-8's final clause — and the Overview and Risks sections — already state that in a terminal without a paste signal the client makes no claim to distinguish a paste from typing. FR-7's guarantee is expressly limited to 'a key the owner presses on their own', i.e. a key the client can attribute to the owner rather than a character arriving inside a paste-like burst. The coder's coincident case — an owner's Enter coalesced in one read with the next typed character — is exactly the indistinguishable input FR-8 concedes, so it cannot be identified as a key pressed 'on their own' and FR-7 imposes nothing there. The proposed rewording also imports an implementation-level notion ('arrives as its own read') that v3.0.0 deliberately removed from every product-facing field, making the requirement less testable without changing any behaviour; that is a clarification, not the repair of a logical contradiction. The coder must comply: apply FR-8's handling to paste-like bursts, keep FR-7 behaviour for keys the client can attribute to the owner (e.g. temporally separable keystrokes), and state the limitation in the client's description per FR-9/AC-6."
-    ]
+    ],
+    "spec_issues": [],
+    "failure": {}
   }
 }

@@ -3,8 +3,8 @@
 - Task: `20261210103630_insert-pasted-multi-line-text-without-se`
 - Status: `done`
 - Repository: `code`
-- Steps: 184
-- Finished: 2026-12-10T13:19:28+00:00
+- Steps: 288
+- Finished: 2026-12-10T13:52:31+00:00
 
 ## Requirements
 
@@ -20,30 +20,24 @@
 
 ## Assumptions
 
-- The terminal's separate paste signal is the bracketed paste mode the client asks for while it holds the keyboard; that mode is what the strong no-send guarantee is proven against.
-- Where no paste signal exists, a line break followed by further characters in the same read is read as pasted content and a line break that ends the read is the owner's send, exactly as FR-8 defines; the client makes no claim to tell a paste from typing there, which also covers an owner's Enter that arrives coalesced with the next typed character.
-- The real-client scenarios run the client from the source tree on a pseudo-terminal with the repository's stand-in engine process, because the engine itself lives in the sibling repository and is not the surface this task changes.
-- Replacing the previous attempt's timing-window behaviour was required by the rewritten FR-8 rather than a relaxation of the guarantee: the old window converted the owner's own Enter into content.
+- The real-terminal proof runs the real client on a pseudo-terminal over the installed Forgel engine; where the exact text the engine received must be observed, the project's stand-in engine records it, because a real message in a place that belongs to no project is refused by the engine itself before any model is involved.
+- In a terminal that gives no separate paste signal, a pasted line break that is the last thing in one terminal read is taken as the owner's own send, exactly as FR-8 states; joining the next piece of the paste to it was tried and rejected because it merges an owner's Enter with text typed right after it, which FR-7 and the existing whole-session proof require to send.
+- The client's user-facing description of pasting is README text judged by review; no automated check reads it.
 
 ## Test Removals
 
-- tests/test_paste.py::PasteFillsTheInputWindowTest::test_breaks_that_arrive_as_ordinary_keystrokes_send_nothing: replaced -> test_breaks_inside_what_arrived_are_content_and_send_nothing and test_a_break_that_ends_the_pasted_text_is_the_owners_send
-- tests/test_paste.py::PasteFillsTheInputWindowTest::test_a_two_line_paste_carrying_one_break_sends_nothing: replaced -> test_breaks_inside_what_arrived_are_content_and_send_nothing
-- tests/test_paste.py::PasteFillsTheInputWindowTest::test_the_rest_of_a_block_a_piece_ended_at_a_break_is_still_content: replaced -> test_a_break_that_ends_a_piece_of_a_paste_is_the_owners_send
-- tests/test_paste.py::SendByTheOwnerTest::test_the_send_after_the_paste_is_over_carries_the_block_once: replaced -> test_the_send_after_the_paste_carries_the_block_once
-- tests/test_paste.py::RealTerminalPasteTest::test_breaks_that_arrive_as_ordinary_keystrokes_do_not_send_either: replaced -> test_without_a_paste_signal_the_lines_fill_the_window
-- tests/test_paste.py::RealTerminalPasteTest::test_a_two_line_paste_carrying_one_break_waits_for_the_owner: replaced -> test_a_pasted_block_fills_the_window_and_waits_for_the_owner, test_a_block_that_ends_with_a_break_waits_for_the_owner, test_a_pasted_line_is_edited_before_it_is_sent, test_a_large_block_of_long_lines_arrives_complete and test_nothing_pasted_still_moves_and_sends_as_before
+- none
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 184
-- Estimated input tokens (all calls): 9688619
-- Provider input/output tokens: 13726513 / 141129
-- Provider cache hit/miss tokens: 13488256 / 238257
-- Estimated prompt at the end: 77504 tokens
+- Model calls: 288
+- Estimated input tokens (all calls): 17974345
+- Provider input/output tokens: 26079946 / 218063
+- Provider cache hit/miss tokens: 25742464 / 337482
+- Estimated prompt at the end: 110590 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210103630_insert-pasted-multi-line-text-without-se.md`)
@@ -239,22 +233,19 @@ The owner copies a block of several lines from somewhere else, pastes it into Fo
 
 ## Summary
 
-Implemented the rewritten specification: a pasted block fills the input window and only the owner's own Enter sends it.
+Delivered the accepted specification's paste behaviour and strengthened its real-terminal proof, addressing the remaining review failure: the acceptance evidence now includes the real client driven on a real terminal over the real Forgel engine.
 
-Product change: the previous attempt's timing "paste burst" heuristic is gone. The paste rule is now exactly what the specification defines and what a terminal can actually be observed to send. A terminal that marks a pasted block as a paste hands it over as one paste key whose text is inserted whole (every line, in order, no truncation, chunked blocks accumulated until the paste ends), and no line break of it — a trailing one or a block of nothing but line breaks included — sends. Where the terminal gives no separate paste signal, a line break that further keys follow in the same read is content of the input window, and a line break that ends what arrived is the owner's own send, exactly as when nothing is pasted. Removing the timing window means an Enter the owner presses right after a paste or a paste-shaped read is no longer swallowed.
+Product behaviour (from this task's change set): a terminal that marks a pasted block hands it over as one paste key whose text is inserted whole at the caret — every line in order, no truncation, chunked blocks accumulated until the paste ends, a trailing line break or a block of nothing but line breaks included — and no line break of it sends; pasted text is ordinary editable content and the owner's own Enter (with no suggestion list open) sends the composed text as one message. Where the terminal gives no separate paste signal, a line break that further keys follow in what arrived together is content of the input window and a line break that ends what arrived is the owner's own send; the client's user-facing description states that limitation in README. The client asks its terminal for the paste marking while it holds the keyboard and gives it back on leaving.
 
-Docs: the client's user-facing description of the input window now states the paste behaviour and the limitation plainly — where the terminal gives no separate paste signal, a line break that ends the pasted text is taken as the owner's own send. The changelog entry was rewritten so it no longer claims that every terminal hands the block's line breaks over as content.
+This attempt: added a real-terminal proof that drives the real client on a pseudo-terminal over the installed Forgel engine (nothing of the engine stood in for) for a pasted multi-line block, a block ending with a line break, editing inside a pasted line, a large block of long lines, and typing without a paste; each run fails when a paste sends, when part of a block is lost and when the owner's own Enter stops sending. Added a check that the owner's Enter right after a marked paste still sends, so no paste handling can swallow it. Corrected the CHANGELOG wording so it states only the delivered behavior.
 
-Tests: the paste suite now covers the marked-paste guarantee (any number of breaks, trailing break, all-break block, chunked paste, editing inside pasted lines), the defined no-signal behaviour with an explicit test for a break at the end of a read, a paste made while a reply is arriving, and the owner's own keys with nothing pasted. Six scenarios drive the real client (`python -m forgel_code`) on a pseudo-terminal with its own raw-mode keyboard handling and its own screen: a two-plus-line block pasted whole with nothing sent and nothing answered, a block ending with a break, editing an earlier pasted line, a large block of long lines arriving complete, typing with arrows and Enter unchanged, and a block without a paste signal. They fail on the earlier behaviour I saw fail during this attempt (a paste that sends, a lost line, an arrow that does not move, a wrong expectation).
+Verified: python3 -m unittest tests.test_paste — 38 tests OK; python3 -m unittest tests.test_release_audit_session — 4 tests OK (the existing real-terminal whole-session proof); 269 further session/input/screen tests OK.
 
-Verified with the task suite (32 tests OK) plus the neighbouring input and session suites (test_input, test_interactive, test_session_stream, test_prompt_echo, test_slash, test_questions, test_conversation, test_live_work, test_retained_text, test_display, test_regions, test_work_section, test_redraw_scope, test_actions, test_idle_session, test_proposal — all OK) and the whole-session proof (tests.test_release_audit_session, 4 tests OK). Byte-compilation of the package and the test module is clean.
+Note: a first attempt at joining a paste piece that ends exactly at a line break with the piece following it was implemented, tested and removed again: it merged an owner's Enter with the text typed immediately after it (demonstrated by the existing real-terminal whole-session proof, where "just checking" and the next "exit" became one message and the session never ended). That is the indistinguishable input FR-8 concedes, and FR-7 requires the owner's own Enter to send, so the delivered rule is the read-attribution rule the accepted specification defines.
 
 ## Files Changed
 
 - `CHANGELOG.md`
-- `README.md`
-- `forgel_code/interactive.py`
-- `forgel_code/keys.py`
 - `tests/test_paste.py`
 
 ## Commands
@@ -298,13 +289,40 @@ Verified with the task suite (32 tests OK) plus the neighbouring input and sessi
 - `["python3", "-m", "compileall", "-q", "forgel_code", "tests/test_paste.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_paste"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_paste"]` → exit 0
+- `["which", "forgel"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste", "-q"]` → exit 0
+- `["python3", "-c", "import subprocess,tempfile,os,time,shutil,json; h=tempfile.mkdtemp(); e=dict(os.environ); e['HOME']=h; t=time.time(); p=subprocess.run([shutil.which('forgel'),'version','--json'],env=e,capture_output=True,timeout=60); print(round(time.time()-t,2), p.returncode, p.stdout[:300], p.stderr[:300])"]` → exit 0
+- `["python3", "-c", "import subprocess,tempfile,os,shutil,json,time; h=tempfile.mkdtemp(); e=dict(os.environ); e['HOME']=h; b=shutil.which('forgel');\nfor c in (['status','--json'],['tasks','--json'],['project-for',h,'--json'],['active','--json']):\n t=time.time(); p=subprocess.run([b]+c,env=e,capture_output=True,timeout=60); print(c[0], round(time.time()-t,2), p.returncode, p.stdout[:200], p.stderr[:200])"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste", "-v"]` → exit 137
+- `["python3", "-m", "unittest", "tests.test_paste.RealTerminalPasteTest.test_a_block_the_terminal_delivers_in_pieces_arrives_whole", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_input", "tests.test_interactive", "tests.test_session_stream", "tests.test_prompt_echo", "tests.test_slash", "tests.test_questions", "tests.test_conversation", "tests.test_work_section", "tests.test_retained_text", "tests.test_live_work", "tests.test_redraw_scope", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session", "-q"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "-v"]` → exit 1
+- `["python3", "-c", "import subprocess,tempfile,os,shutil,time; h=tempfile.mkdtemp(); e=dict(os.environ); e['HOME']=h; b=shutil.which('forgel'); t=time.time(); p=subprocess.run([b,'say','--text','hello','--json'],env=e,capture_output=True,timeout=45); print(round(time.time()-t,2), p.returncode, p.stdout[:400], p.stderr[:300])"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste", "-q"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_paste.RealEngineTerminalTest", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_paste.RealEngineTerminalTest", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_input", "tests.test_interactive", "tests.test_session_stream", "tests.test_prompt_echo", "tests.test_slash", "tests.test_questions", "tests.test_conversation", "tests.test_work_section", "tests.test_retained_text", "tests.test_live_work", "tests.test_redraw_scope", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste.RealEngineTerminalTest", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_paste.RealEngineTerminalTest", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste.RealEngineTerminalTest", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste", "-q"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "forgel_code", "tests/test_paste.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_input", "tests.test_interactive", "tests.test_session_stream", "tests.test_prompt_echo", "tests.test_slash", "tests.test_questions", "tests.test_conversation", "tests.test_work_section", "tests.test_retained_text", "tests.test_live_work", "tests.test_redraw_scope", "tests.test_screen", "tests.test_display", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste"]` → exit 0
 
 ## Final Test Output
 
 ```
-................................
+......................................
 ----------------------------------------------------------------------
-Ran 32 tests in 17.745s
+Ran 38 tests in 24.882s
 
 OK
 
@@ -312,74 +330,123 @@ OK
 
 ## Actions
 
-- search_files: paste|Paste|PASTE|2004 @ forgel_code — Locate the current paste implementation across the client package.
-- read_file: forgel_code/keys.py — Read the key decoder to see the paste handling.
-- read_file: forgel_code/interactive.py — Read the read/dispatch loop where paste handling happens.
-- read_file: tests/test_paste.py — Read the paste test suite left by the previous attempt.
-- read_file: forgel_code/interactive.py — Read the paste burst constant block.
-- read_file: forgel_code/interactive.py — Read where the paste burst state is initialised.
-- read_file: forgel_code/interactive.py — Read how a paste key is applied to the composer.
-- read_file: forgel_code/terminal.py — Read terminal enter/leave and read to know the paste mode wiring.
-- search_files: paste|Paste|pasting @ README.md — Check whether the user-facing description already covers pasting (FR-9).
-- read_file: CHANGELOG.md — Read the top of the changelog to fix the paste entry.
-- run: ['which', 'forgel', 'xterm', 'Xvfb'] — Check whether a real engine binary and a real terminal emulator are available.
-- read_file: forgel_code/editor.py — Read how the composer inserts a pasted block.
-- bash: grep -rn "xterm\|Xvfb\|DISPLAY" tests/*.py | head -40; echo ---; sed -n 215,245p README.md — Check for existing real-terminal harness and the README pasting text.
-- bash: cd /Users/okalistratov/Documents/sites/code && forgel --version 2>&1 | head -5; echo "---"; ls tests/e2e 2>/dev/null; echo "---"; git -C . log --oneline -5 — Check the installed engine version and repository baseline.
-- run: ['sh', '-c', "grep -rn 'xterm\\|Xvfb\\|DISPLAY' tests/*.py | head -40; echo ---; sed -n 215,245p README.md"] — Check for an existing real-terminal harness and the README pasting text.
-- run: ['sh', '-c', 'forgel --version 2>&1 | head -5; echo ---; ls tests/e2e 2>/dev/null; echo ---; git log --oneline -5'] — Check the installed engine version and the repository baseline.
-- run: ['grep', '-rln', 'xterm', 'tests'] — Find any existing real-terminal xterm harness in the tests.
-- run: ['forgel', '--version'] — Check the real engine version available in the environment.
-- read_file: README.md — Read the user-facing description of the input window and paste mention.
-- read_file: tests/test_release_audit_session.py — Read the existing real-terminal (xterm) harness the project uses.
-- read_file: forgel_code/editor.py — Read the composer's insert and newline to confirm pasted text is ordinary content.
-- search_files: def submit|def wait_for_idle|self\.queued\.append|def active|def run\( @ forgel_code/interactive.py — Read submit and the queue to test a paste during a running reply.
-- search_files: def read_keys|self.paste_burst|is_pasted_block|as_pasted @ forgel_code/interactive.py — Find every use of the paste helpers in the session.
-- read_file: forgel_code/interactive.py — Read submit, the queue and wait_for_idle for the paste-during-reply test.
-- edit_file: forgel_code/keys.py — State the delivered paste rule in the decoder's documentation.
-- edit_file: forgel_code/keys.py — Make only the line breaks inside what arrived content, keeping a trailing break as the owner's send.
-- edit_file: forgel_code/interactive.py — Drop the timing burst so the owner's own Enter right after a paste still sends.
-- edit_file: forgel_code/interactive.py — Remove the paste burst constant that is no longer used.
-- edit_file: forgel_code/interactive.py — Drop the timing burst so the owner's own Enter right after a paste still sends.
-- edit_file: forgel_code/interactive.py — Remove the paste burst constant that is no longer used.
-- edit_file: forgel_code/interactive.py — Remove the paste burst state from the session.
-- search_files: paste_burst|PASTE_BURST|is_pasted_block @ . — Confirm no remaining references to the removed burst state.
-- read_file: tests/stream_engine.py — Read the stand-in engine's script format for a slow reply and the say log.
-- edit_file: tests/test_paste.py — Describe the delivered paste rule and the real-client runs in the test module.
-- edit_file: tests/test_paste.py — Pin the exact keys a read carrying interior and trailing breaks produces.
-- read_file: tests/test_paste.py — Read the paste-fill test class to rework the no-paste-signal cases.
-- edit_file: tests/test_paste.py — Replace the burst-dependent tests with the defined behaviour of a terminal that gives no paste signal.
-- edit_file: tests/test_paste.py — Drop the removed burst knob from the owner's-send test.
-- read_file: tests/test_paste.py — Read the remaining test classes before adding the waiting-reply and real-terminal scenarios.
-- edit_file: tests/test_paste.py — Add the requirement that a paste during a reply waits for the next message.
-- edit_file: tests/test_paste.py — Add the requirement that a paste during a reply waits for the next message.
-- read_file: tests/test_paste.py — Read the current real-terminal tests to replace them.
-- read_file: tests/test_paste.py — See the start of the real-terminal class for an exact replacement.
-- edit_file: tests/test_paste.py — Cover every paste acceptance criterion on the real client and drop the burst-dependent scenarios.
-- edit_file: forgel_code/interactive.py — Drop the now-unused paste helper import.
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-v'] — Run the paste suite against the simplified rule.
-- edit_file: tests/test_paste.py — Match the decoded keys exactly.
-- edit_file: tests/test_paste.py — Account for the conversation the client carries with the next message.
-- read_file: tests/test_paste.py — Fix the malformed lines introduced in the waiting-reply test.
-- edit_file: tests/test_paste.py — Repair the waiting-reply test body.
-- edit_file: tests/test_paste.py — The window shows the tail of a large block, so wait for the last pasted line.
-- edit_file: tests/test_paste.py — One LEFT puts the caret before the last character.
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-q'] — Re-run the paste suite after the fixes.
-- edit_file: README.md — State the paste behaviour and its limitation in the client's user-facing description.
-- read_file: README.md — Check the README paragraph flows after the edit.
-- edit_file: README.md — Tidy the pasting paragraph and start the next paragraph cleanly.
-- edit_file: CHANGELOG.md — Make the changelog state the delivered paste behaviour exactly.
-- run: ['grep', '-rn', '-i', 'pasted\\|pasting', 'README.md', 'docs'] — Check for any other user-facing paste description.
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', 'tests.test_input', 'tests.test_interactive', 'tests.test_session_stream', 'tests.test_prompt_echo', 'tests.test_slash', 'tests.test_questions', '-q'] — Run the paste suite and the neighbouring input suites.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-q'] — Confirm the release-audit whole-session proof still passes with the simplified paste rule.
-- read_file: forgel_code/keys.py — Review the final paste helpers.
-- edit_file: forgel_code/interactive.py — Keep the plain read unchanged unless it carries a line break of pasted text.
-- edit_file: forgel_code/interactive.py — Restore the helper import now that the read uses it.
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', 'tests.test_input', 'tests.test_interactive', '-q'] — Re-run the paste and input suites after the read tweak.
-- read_file: forgel_code/interactive.py — Review the final read_keys implementation.
-- run: ['python3', '-m', 'unittest', 'tests.test_conversation', 'tests.test_live_work', 'tests.test_retained_text', 'tests.test_display', 'tests.test_regions', 'tests.test_work_section', 'tests.test_redraw_scope', 'tests.test_actions', 'tests.test_idle_session', 'tests.test_proposal', '-q'] — Check the session suites that share the input loop.
-- run: ['python3', '-m', 'compileall', '-q', 'forgel_code', 'tests/test_paste.py'] — Byte-compile the changed modules.
-- read_file: tests/test_paste.py — Review the final decoder-level paste tests.
-- search_files: self\.active =  @ forgel_code/interactive.py — Check that a request reads as active right after it is accepted.
-- read_file: forgel_code/interactive.py — Confirm the request is marked active before the worker starts.
-- run: ['python3', '-m', 'unittest', 'tests.test_paste'] — Final run of the task's own test command.
+- read_file: forgel_code/keys.py
+- read_file: forgel_code/terminal.py
+- read_file: tests/test_paste.py
+- bash: cd /Users/okalistratov/Documents/sites/code && which forgel; forgel --version 2>&1 | head -5; python3 -c "import sys; print(sys.platform, sys.version)"; which xterm Xvfb tmux — Check whether the real engine and a real terminal tool are available
+- read_file: CHANGELOG.md
+- run: ['which', 'forgel'] — Check whether the real engine is installed for a real end-to-end run
+- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-q'] — See the current state of the paste tests, including the real-terminal ones
+- read_file: tests/test_release_audit_session.py
+- read_file: docs/engine-contract.md
+- read_file: forgel_code/engine.py
+- read_file: tests/stream_engine.py
+- read_file: forgel_code/interactive.py
+- search_files: read_keys|paste|dispatch\( @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- search_files: "paste" @ forgel_code
+- read_file: README.md
+- run: ['forgel', '--help'] — See the real engine's command surface without running a model request
+- search_files: say|--text|provider|model @ docs/engine-contract.md
+- read_file: docs/engine-contract.md
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/editor.py
+- read_file: forgel_code/editor.py
+- run: ['python3', '-c', "import subprocess,tempfile,os,time,shutil,json; h=tempfile.mkdtemp(); e=dict(os.environ); e['HOME']=h; t=time.time(); p=subprocess.run([shutil.which('forgel'),'version','--json'],env=e,capture_output=True,timeout=60); print(round(time.time()-t,2), p.returncode, p.stdout[:300], p.stderr[:300])"] — Check whether the real engine answers a version query quickly in an isolated home
+- run: ['python3', '-c', "import subprocess,tempfile,os,shutil,json,time; h=tempfile.mkdtemp(); e=dict(os.environ); e['HOME']=h; b=shutil.which('forgel');\nfor c in (['status','--json'],['tasks','--json'],['project-for',h,'--json'],['active','--json']):\n t=time.time(); p=subprocess.run([b]+c,env=e,capture_output=True,timeout=60); print(c[0], round(time.time()-t,2), p.returncode, p.stdout[:200], p.stderr[:200])"] — Check the real engine's startup queries answer in an isolated home
+- search_files: state.*(working|ready|waiting)|STATE_|self\.state = @ forgel_code/interactive.py
+- search_files: def is_tty|def read\(|class .*\(Terminal\) @ tests
+- search_files: decoder\.|flush\( @ forgel_code
+- search_files: `say`|say --text|free-form @ docs/engine-contract.md
+- edit_file: forgel_code/terminal.py
+- edit_file: forgel_code/terminal.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/keys.py
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-v'] — Run the paste tests including the new piece-continuation cases
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- run: ['python3', '-m', 'unittest', 'tests.test_paste.RealTerminalPasteTest.test_a_block_the_terminal_delivers_in_pieces_arrives_whole', '-v'] — Run the new real-terminal piece test alone after fixing the deadlock
+- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-q'] — Run the whole paste module after the changes
+- run: ['python3', '-m', 'unittest', 'tests.test_input', 'tests.test_interactive', 'tests.test_session_stream', 'tests.test_prompt_echo', 'tests.test_slash', 'tests.test_questions', 'tests.test_conversation', 'tests.test_work_section', 'tests.test_retained_text', 'tests.test_live_work', 'tests.test_redraw_scope', '-q'] — Check that ordinary typing, arrows, Enter and slash handling are unchanged
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-q'] — Check the real-terminal whole-session proof still passes with the new read handling
+- recall — Check the previous run of the release-audit session tests and its result
+- read_file: tests/test_release_audit_session.py
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project', '-v'] — Re-run the failing session test to see whether it is reproducible
+- search_files: class InstalledCase|def setUpClass|install|shared @ tests/test_release_audit_installed.py
+- edit_file: forgel_code/interactive.py
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project', '-v'] — Check whether the session failure is caused by the new continuation or was already present
+- read_file: tests/test_release_audit_session.py
+- edit_file: tests/test_release_audit_session.py
+- edit_file: forgel_code/interactive.py
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project', '-v'] — Capture the client screen when the session fails to end
+- search_files: terminal_env|def start_session @ tests/test_release_audit_session.py
+- read_file: tests/test_release_audit_session.py
+- run: ['python3', '-c', "import subprocess,tempfile,os,shutil,time; h=tempfile.mkdtemp(); e=dict(os.environ); e['HOME']=h; b=shutil.which('forgel'); t=time.time(); p=subprocess.run([b,'say','--text','hello','--json'],env=e,capture_output=True,timeout=45); print(round(time.time()-t,2), p.returncode, p.stdout[:400], p.stderr[:300])"] — Check that a real engine request without a project is refused locally, so a real-engine proof needs no model call
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/terminal.py
+- edit_file: forgel_code/terminal.py
+- edit_file: forgel_code/keys.py
+- edit_file: tests/test_release_audit_session.py
+- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-q'] — See which of the added tests survive without the reverted continuation
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- search_files: test_a_block_the_terminal_delivers_in_pieces_arrives_whole @ tests/test_paste.py
+- read_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- read_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- search_files: test_a_block_the_terminal_delivers_in_pieces_arrives_whole|def drain @ tests/test_paste.py
+- read_file: tests/test_paste.py
+- read_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- read_file: forgel_code/compat.py
+- edit_file: tests/test_paste.py
+- read_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- read_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- run: ['python3', '-m', 'unittest', 'tests.test_paste.RealEngineTerminalTest', '-v'] — Run the real-terminal proof against the real installed engine
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- run: ['python3', '-m', 'unittest', 'tests.test_paste.RealEngineTerminalTest', '-v'] — Re-run the real-engine terminal proof against the source client
+- read_file: forgel_code/__init__.py
+- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-q'] — Run the whole paste module with the stand-in and the real-engine terminal proofs
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-q'] — Confirm the existing real-terminal whole-session proof is unchanged after the revert
+- run: ['python3', '-m', 'unittest', 'tests.test_input', 'tests.test_interactive', 'tests.test_session_stream', 'tests.test_prompt_echo', 'tests.test_slash', 'tests.test_questions', 'tests.test_conversation', 'tests.test_work_section', 'tests.test_retained_text', 'tests.test_live_work', 'tests.test_redraw_scope', '-q'] — Confirm ordinary input, arrows, Enter and the other session behaviour are unchanged
+- read_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- read_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- run: ['python3', '-m', 'unittest', 'tests.test_paste.RealEngineTerminalTest', '-v'] — Re-run the real-engine proof with the stricter no-send assertions
+- edit_file: tests/test_paste.py
+- run: ['python3', '-m', 'unittest', 'tests.test_paste.RealEngineTerminalTest', '-v'] — Re-run the real-engine proof after correcting the readiness assertion
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- run: ['python3', '-m', 'unittest', 'tests.test_paste.RealEngineTerminalTest', '-q'] — Confirm the real-engine proof runs the client under test
+- read_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: CHANGELOG.md
+- read_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-q'] — Run the whole paste module after the evidence and documentation updates
+- run: ['python3', '-m', 'compileall', '-q', 'forgel_code', 'tests/test_paste.py'] — Check the changed files compile cleanly
+- run: ['python3', '-m', 'unittest', 'tests.test_input', 'tests.test_interactive', 'tests.test_session_stream', 'tests.test_prompt_echo', 'tests.test_slash', 'tests.test_questions', 'tests.test_conversation', 'tests.test_work_section', 'tests.test_retained_text', 'tests.test_live_work', 'tests.test_redraw_scope', 'tests.test_screen', 'tests.test_display', '-q'] — Confirm the rest of the session behaviour is unaffected
+- read_file: tests/test_paste.py
+- edit_file: CHANGELOG.md
+- read_file: CHANGELOG.md
+- read_file: tests/test_paste.py
+- run: ['python3', '-m', 'unittest', 'tests.test_paste'] — Final run of the task's tests before finishing
