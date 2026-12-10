@@ -117,8 +117,36 @@ class E2ELayoutTest(unittest.TestCase):
         self.assertFalse((layout.root / "e2e").exists())
         self.assertIn("qa-e2e/ folder", e2e_layout.e2e_location(layout))
 
-    def test_a_multi_repository_project_gets_an_e2e_repository(self) -> None:
+    def test_a_combined_control_keeps_e2e_in_its_repository(self) -> None:
         project, layout = self._linked(
+            [
+                {"id": "main", "path": ".", "role": "application"},
+                {
+                    "id": "code",
+                    "path": "../code",
+                    "role": "application",
+                },
+            ]
+        )
+        write_text(
+            layout.root / ".forgelpaths",
+            '{"control": "docs/program", "e2e": "tests/e2e"}\n',
+        )
+        kind, entry = e2e_layout.ensure_e2e_location(
+            self.settings, self.ledger, project
+        )
+        self.assertEqual(kind, "folder")
+        assert entry is not None
+        self.assertEqual(entry["id"], "main")
+        self.assertTrue((layout.root / "tests" / "e2e").is_dir())
+        self.assertEqual(
+            e2e_layout.e2e_path(layout).resolve(),
+            (layout.root / "tests" / "e2e").resolve(),
+        )
+        self.assertIn("tests/e2e/ folder", e2e_layout.e2e_location(layout))
+
+    def test_a_separate_control_project_gets_an_e2e_repository(self) -> None:
+        project, _layout = self._linked(
             [
                 {"id": "main", "path": ".", "role": "application"},
                 {
@@ -128,6 +156,22 @@ class E2ELayoutTest(unittest.TestCase):
                 },
             ]
         )
+        root = Path(project["workspace"])
+        control = self.home / "control"
+        control.mkdir()
+        subprocess.run(
+            ["git", "init", "-q", "-b", "main"],
+            cwd=control,
+            check=True,
+        )
+        metadata = json.loads(
+            (root / ".forgel" / "project.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        metadata["control"] = str(control)
+        write_json(root / ".forgel" / "project.json", metadata)
+        layout = ProjectLayout.detect(root)
         kind, entry = e2e_layout.ensure_e2e_location(
             self.settings, self.ledger, project
         )

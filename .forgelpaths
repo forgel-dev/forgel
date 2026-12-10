@@ -1,0 +1,4 @@
+{
+  "control": "docs/program",
+  "e2e": "tests/e2e"
+}

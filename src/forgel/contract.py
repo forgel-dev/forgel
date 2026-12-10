@@ -16,7 +16,7 @@ from typing import Any, Mapping
 from .layout import ProjectLayout
 
 CONTROL_PREFIXES = ("docs/program/", ".forgel/")
-CONTROL_FILES = {"program.yaml", "forgel.toml"}
+CONTROL_FILES = {"program.yaml", "forgel.toml", ".forgelpaths"}
 
 
 def is_control_path(value: str) -> bool:

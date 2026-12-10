@@ -46,16 +46,17 @@ def e2e_entry(layout: ProjectLayout) -> dict[str, Any] | None:
 
 
 def combined_repository(layout: ProjectLayout) -> dict[str, Any] | None:
-    """The one repository that also holds the control state, if any."""
+    """The repository that also holds the control state, if any.
 
-    items = entries(layout)
-    if len(items) != 1:
-        return None
-    entry = items[0]
-    repo = layout.repo_path(str(entry["id"]))
-    if layout.control.resolve() != repo.resolve():
-        return None
-    return entry
+    The project may have more than one product repository: the control state
+    is combined with one of them, and the e2e folder lives in that one.
+    """
+
+    for entry in entries(layout):
+        repo = layout.repo_path(str(entry["id"]))
+        if layout.control.resolve() == repo.resolve():
+            return entry
+    return None
 
 
 def e2e_path(layout: ProjectLayout) -> Path | None:
