@@ -35,6 +35,17 @@ class ProductTest(unittest.TestCase):
         assert self.project is not None
         self.layout = ProjectLayout.detect(self.project["workspace"])
 
+    def test_project_creation_seeds_the_product(self) -> None:
+        stored = product.load(self.layout)
+        self.assertEqual(stored["goal"], "A product.")
+        self.assertEqual(
+            [item["id"] for item in stored["repositories"]],
+            ["api", "web", "infra", "e2e"],
+        )
+        self.assertTrue(
+            self.layout.artifact(product.PRODUCT_FILE).is_file()
+        )
+
     def _save(self, decisions: list[dict]) -> None:
         product.save(
             self.layout,

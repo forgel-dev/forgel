@@ -809,8 +809,10 @@ def plan_project(
         raise PlanningError(
             "no model configured; set FORGEL_MODEL_API_KEY or a secret"
         )
-    if product.has_product(layout) and product.needs_refresh(
-        layout, goal
+    if (
+        settings.product_agent
+        and product.has_product(layout)
+        and product.needs_refresh(layout, goal)
     ):
         try:
             update = product.refresh(

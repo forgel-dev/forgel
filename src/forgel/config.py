@@ -83,6 +83,7 @@ class Settings:
     task_qa: bool = False
     task_review: bool = False
     free_text_spec: bool = False
+    product_agent: bool = False
     task_accept: str = "auto"  # auto | human
     retry_backoff: tuple[int, ...] = (1, 5, 15, 30, 60)
 
@@ -235,6 +236,7 @@ class Settings:
             task_qa=_env_bool("FORGEL_TASK_QA", True),
             task_review=_env_bool("FORGEL_TASK_REVIEW", True),
             free_text_spec=_env_bool("FORGEL_FREE_TEXT_SPEC", True),
+            product_agent=_env_bool("FORGEL_PRODUCT_AGENT", True),
             task_accept=task_accept,
             retry_backoff=tuple(backoff),
         )

@@ -6,8 +6,10 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
+from . import product
 from .artifacts import ensure_dir, write_json
 from .config import Settings
+from .layout import ProjectLayout
 from .ledger import Ledger, new_project_id
 from .program_manifest import DEFAULT_TEMPLATE_REPOS
 
@@ -66,6 +68,15 @@ def create_project(
         },
     )
     ledger.create_project(project_id, name, brief, str(workspace))
+    product.seed(
+        ProjectLayout.detect(workspace),
+        brief,
+        repositories=(
+            [dict(entry) for entry in DEFAULT_TEMPLATE_REPOS]
+            if mode == "template"
+            else []
+        ),
+    )
     return project_id
 
 

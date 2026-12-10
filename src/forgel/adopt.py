@@ -24,6 +24,7 @@ from typing import Any
 
 from . import git_ops
 from .artifacts import ensure_dir, write_json, write_text
+from . import product
 from .adopt_layout import (
     choose_paths,
     standard_paths_free,
@@ -844,6 +845,9 @@ def _adopt_linked(
     )
     layout = ProjectLayout.detect(root)
     _write_brownfield_files(layout, project_name, project_brief)
+    product.seed(
+        layout, project_brief, repositories=entries(layout)
+    )
     _commit_control(layout, f"Adopt {project_name}")
     _tag_baseline(root)
     _event(
@@ -927,6 +931,9 @@ def adopt_repository(
         )
         set_entries(layout, [entry])
         _write_brownfield_files(layout, project_name, project_brief)
+        product.seed(
+            layout, project_brief, repositories=entries(layout)
+        )
         _control_commit(
             layout.control, f"Adopt {remote.slug}"
         )

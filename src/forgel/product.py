@@ -259,6 +259,51 @@ def _render_doc(product: Mapping[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def seed(
+    layout: ProjectLayout,
+    goal: str,
+    repositories: Sequence[Mapping[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Create the product artifact at project creation or adoption.
+
+    Existing decisions are preserved; the goal and the repository list are
+    filled from the project records, so the product agent starts from a real
+    description instead of an empty file.
+    """
+
+    current = load(layout)
+    if str(current.get("goal") or "").strip():
+        current["goal"] = str(current["goal"]).strip()
+    else:
+        current["goal"] = str(goal or "").strip()
+    if repositories:
+        known = {
+            item["id"]: item
+            for item in current.get("repositories") or []
+        }
+        merged = []
+        for entry in repositories:
+            repo_id = str(entry.get("id") or "").strip()
+            if not repo_id:
+                continue
+            existing = known.get(repo_id, {})
+            merged.append(
+                {
+                    "id": repo_id,
+                    "role": str(
+                        entry.get("role") or existing.get("role") or ""
+                    ).strip(),
+                    "function": str(
+                        existing.get("function")
+                        or entry.get("role")
+                        or ""
+                    ).strip(),
+                }
+            )
+        current["repositories"] = merged
+    return save(layout, current)
+
+
 def save(layout: ProjectLayout, product: Mapping[str, Any]) -> dict[str, Any]:
     """Write the machine-readable product and its rendered documents."""
 
