@@ -3,8 +3,8 @@
 - Task: `20261210103630_apply-exactly-two-project-modes-in-the-c`
 - Status: `done`
 - Repository: `code`
-- Steps: 24
-- Finished: 2026-12-10T11:43:06+00:00
+- Steps: 47
+- Finished: 2026-12-10T12:06:05+00:00
 
 ## Requirements
 
@@ -20,35 +20,25 @@
 
 ## Assumptions
 
-- A daemon message that names no project is shown in both modes, because filtering can only place a message that carries a project; this is the risk mitigation recorded in the spec assumptions.
-- The owner's set/clear requests are the existing session phrases `switch to <key>`, `clear the project` and `no project`; the switch still asks the engine to select the project in its session but is never recorded for the working place, so a later session is decided by its folder alone.
-- Clearing the project affects only the running session's mode; the engine-side selection made by an earlier switch is left as it was, as the spec's assumptions state.
-- The undetermined state is presented as its own statement (`the active project could not be determined`, with the cause) and never as `project: none`, so the two are distinguishable on screen.
+- The retry carried no reviewer or audit defect, so the committed change set was verified as a whole and no product code was changed in this attempt.
+- A message that names no project is shown in both modes, because it cannot be placed and hiding it could hide work the owner needs.
+- A startup folder that cannot be consulted (including an engine that cannot answer the folder question) is reported as undetermined, distinct from no project being set.
+- An engine whose own confirmation fails is asked nothing at all; the session reports that startup failure and names no project.
 
 ## Test Removals
 
-- tests/test_project.py::ResolutionTest::test_the_resolution_asks_the_folder_and_the_engine_project: replaced -> tests/test_project.py::ResolutionTest::test_the_engine_project_is_never_asked_about
-- tests/test_project.py::ResolutionTest::test_a_project_selected_earlier_does_not_hide_the_engine_project: replaced -> tests/test_project.py::ResolutionTest::test_a_project_selected_earlier_does_not_fill_an_empty_folder
-- tests/test_project.py::ResolutionTest::test_the_engine_project_is_used_when_no_folder_names_one: replaced -> tests/test_project.py::ResolutionTest::test_the_engine_project_never_becomes_the_sessions_project
-- tests/test_project.py::ResolutionTest::test_no_project_is_named_when_neither_source_has_one: replaced -> tests/test_project.py::ResolutionTest::test_no_project_is_the_outcome_when_no_attached_repository_contains_it
-- tests/test_project.py::ResolutionTest::test_a_source_that_cannot_be_asked_is_reported: replaced -> tests/test_project.py::ResolutionTest::test_a_source_that_cannot_be_asked_is_reported_as_undetermined
-- tests/test_project.py::ResolutionTest::test_a_folder_that_cannot_be_consulted_is_reported: replaced -> tests/test_project.py::ResolutionTest::test_a_folder_that_cannot_be_consulted_leaves_the_project_undetermined
-- tests/test_project.py::ResolutionTest::test_the_folder_wins_over_the_engine: replaced -> tests/test_project.py::ResolutionTest::test_the_folder_decides_although_the_engine_works_on_another_project
-- tests/test_project.py::ResolutionTest::test_the_folder_is_asked_about_before_the_engine: replaced -> tests/test_project.py::ResolutionTest::test_only_the_folder_is_asked_about
-- tests/test_project.py::ScreenTest::test_an_engine_project_reads_as_inherited: replaced -> tests/test_project.py::ScreenTest::test_an_engine_project_is_never_shown_as_active
-- tests/test_project.py::ScreenTest::test_a_folder_below_an_attached_place_inherits_that_place: replaced -> tests/test_project.py::ScreenTest::test_a_folder_below_an_attached_place_belongs_to_that_place
-- tests/test_project.py::EngineFailureTest::test_an_engine_that_cannot_be_asked_leaves_no_project_active: replaced -> tests/test_project.py::EngineFailureTest::test_an_engine_that_cannot_be_asked_leaves_the_project_undetermined
+- none
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 24
-- Estimated input tokens (all calls): 1002639
-- Provider input/output tokens: 1139906 / 10091
-- Provider cache hit/miss tokens: 1087104 / 52802
-- Estimated prompt at the end: 60250 tokens
+- Model calls: 47
+- Estimated input tokens (all calls): 1980078
+- Provider input/output tokens: 2239506 / 17746
+- Provider cache hit/miss tokens: 2131072 / 108434
+- Estimated prompt at the end: 60983 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210103630_apply-exactly-two-project-modes-in-the-c.md`)
@@ -246,13 +236,17 @@ Starting inside a folder of a repository attached to a project makes that projec
 
 ## Summary
 
-Applied exactly the two project modes to the client. The active project now comes from one place only, the startup folder: `forgel_code/project.py` asks the engine which project owns that folder, and returns one of three distinct outcomes — the folder's project (`FOLDER`), no project at all (`NONE`) when no attached repository contains the folder, or undetermined (`UNKNOWN`) when the folder could not be consulted. The engine's own current project is never asked about and never becomes the session's project, and a project selected earlier never decides the folder.
+The task's change set was already committed by the previous attempt and is complete against the specification; this attempt found no remaining failure, re-verified the whole change against the requirements and left the code unchanged.
 
-The session (`forgel_code/interactive.py`) resolves the project once, before the first screen, and never again, so a later switch or clear stays in force. The header names the active project together with its origin (`from the startup folder` or `your own selection`) or states plainly `project: none (no project is set)`; a folder that could not be consulted reads as `the active project could not be determined` with the cause stated, kept distinct from the no-project mode. `switch to <key>` sets the owner's project immediately and re-reads the state for it; `clear the project` returns the session to exactly the no-project mode (project, origin, remembered state, work section all reset) and nothing sent afterwards carries a project. The working-state section shows only the active project's tasks and, with no project or an undetermined one, states that instead of showing another project's tasks.
+What the delivered change does:
+- The session's project comes from exactly one source, the startup folder: `forgel_code/project.py` asks the engine which project owns that folder (the engine's `project-for` report) and yields three distinct outcomes — the folder's project, no project at all when no attached repository contains the folder, and undetermined when that question could not be answered. The engine's own current project is never asked about, so it can never become the session's project, and a project selected earlier never decides a folder.
+- The session resolves the project once, before the first screen, and never again, so an owner switch or clear stays in force. The header names the project with its origin (`from the startup folder` / `your own selection`), or says `project: none (no project is set)`, or states that the active project could not be determined with the cause, kept apart from no-project.
+- Two modes in effect: with a project active only that project's daemon messages appear (a message naming no project is still shown because it cannot be placed) and every request the owner makes carries that project; with no project active every message appears unfiltered and no request carries a project. A message that names a project only decides whether it is shown, never the mode.
+- `clear the project` (and its recorded phrasings) returns the session to exactly the no-project mode, resetting the section and the work it names; `switch to <key>` sets the project for the rest of the session and is never written to a working place.
+- The working-state section shows tasks of the active project only and states plainly that no project is set (or that the project is undetermined) otherwise.
+- README, CHANGELOG and the engine-contract record were updated to state the two modes and the message project field, and the inheritance wording was removed everywhere.
 
-`forgel_code/stream.py` now carries the project (or every name of it) a daemon event gives, and the session shows a message only when it names no project or names the active one; with no project active nothing is filtered. A message naming a project never changes the mode.
-
-Documentation states the same behaviour: the README's "Active project" section, the engine contract's event `project` field and the changelog entry. `tests/test_project.py` was reworked to cover the two modes: folder resolution at the root and below it, no inheritance from the engine, an earlier selection never deciding, the undetermined state, filtering in both modes, clearing showing previously hidden messages, the owner's switch, attribution of what is sent, and the screen/working-state statements. `python3 -m unittest tests.test_project` passes 47 tests.
+Verification: `tests/test_project.py` (47 tests, run with unittest and with pytest) covers resolution from the folder at the root and below it, closest attached repository, no-project despite an engine project, earlier selections, undetermined folder and unanswerable engine, headers and origins, project scoping of every request, message filtering in both modes, clearing, switching, and message-named projects never changing the mode. All pass. The neighbouring client suites (interactive, regions, localization, screen, session stream, work section, live work, actions, conversation — 205 tests) also pass. No documentation-reading test was added. The specification declares no end-to-end scope for this task, so none was run.
 
 ## Files Changed
 
@@ -273,13 +267,23 @@ Documentation states the same behaviour: the README's "Active project" section, 
 - `["git", "diff", "-U0", "--", "tests/test_project.py"]` → exit 0
 - `["git", "diff", "--", "forgel_code/stream.py", "forgel_code/project.py", "forgel_code/interactive.py", "docs/engine-contract.md", "CHANGELOG.md"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_project"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_project"]` → exit 0
+- `["git", "log", "--oneline", "-12"]` → exit 0
+- `["git", "show", "--stat", "HEAD"]` → exit 0
+- `["git", "show", "HEAD", "--", "docs/engine-contract.md", "CHANGELOG.md"]` → exit 0
+- `["git", "show", "HEAD", "--", "README.md"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_interactive", "tests.test_regions", "tests.test_localization", "tests.test_screen", "tests.test_session_stream", "tests.test_work_section", "tests.test_live_work", "tests.test_actions", "tests.test_conversation"]` → exit 0
+- `["git", "show", "HEAD", "--", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "pytest", "-q", "tests/test_project.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_project"]` → exit 0
 
 ## Final Test Output
 
 ```
 ...............................................
 ----------------------------------------------------------------------
-Ran 47 tests in 20.739s
+Ran 47 tests in 22.461s
 
 OK
 
@@ -287,37 +291,37 @@ OK
 
 ## Actions
 
-- recall — Recover the exact edits and test results from the previous session before finishing.
-- read_file: forgel_code/project.py — Review the project-mode module as it now stands.
-- read_file: tests/test_project.py — Check the updated project tests for leftovers.
-- run: ['python3', '-m', 'unittest', 'tests.test_project', '-v'] — Confirm the project tests still pass after the final edit.
-- bash: grep -n "project\|Project\|daemon\|clear" forgel_code/interactive.py | head -120 — Review the project-mode paths in the session implementation.
-- search_files: project\.(SELECTION|FOLDER|NONE|UNKNOWN)|resolution\.|_resolve_project|folder_failure|section_project|active_project @ forgel_code — Inspect how the resolution is used in the session and the screen.
-- search_files: inherit|inherited|engine's current project|engine project @ forgel_code — Ensure no inheritance path remains in the client.
-- read_file: forgel_code/interactive.py — Review the resolution entry point.
-- read_file: forgel_code/interactive.py — Review switching and clearing the project.
-- search_files: selected\(\)|save_project|def selected|def save_project @ . — Determine whether the stored project selection is still read anywhere.
-- search_files: project_names|project_key|daemon_messages|def use_project|filter @ forgel_code — Review the daemon message filtering implementation.
-- read_file: forgel_code/interactive.py — Review the daemon message filtering in the session.
-- read_file: forgel_code/stream.py — Review how an event records the project it names.
-- search_files: project_from_folder|project_selected|project_none|project_unknown|project_folder_unreadable|no_project|section_no_project @ forgel_code — Verify every project-mode message key exists in both languages.
-- read_file: forgel_code/interactive.py — Read the undetermined/folder-failure messages in every language.
-- read_file: forgel_code/interactive.py — Review the working-state section in the no-project mode.
-- search_files: project-for|project_for|inherit|active project|no project @ docs/engine-contract.md — Verify the engine contract documents the folder-only resolution.
-- search_files: startup folder|no project is set|inherit @ README.md — Verify the README states the two modes.
-- read_file: docs/engine-contract.md — Read the contract sections changed for the project modes.
-- read_file: README.md — Read the README project-mode section.
-- search_files: clear the project|no project|clear_project|switch to|switch_project @ forgel_code — Verify the owner's set and clear requests are recognised.
-- search_files: from \.project import|resolve_project|import project @ forgel_code — Confirm the session imports the resolution without leftovers.
-- read_file: forgel_code/interactive.py — Review the first-screen resolution and the failure statement.
-- run: ['git', 'status', '--porcelain'] — List the files this task changed so done.files is accurate.
-- run: ['git', 'diff', '--stat'] — See the size of each changed file.
-- run: ['git', 'diff', '-U0', 'tests/test_project.py'] — Enumerate removed test methods to justify them.
-- bash: git diff -U0 tests/test_project.py | grep '^-    def test_' — Enumerate the removed test methods precisely.
-- run: ['git', 'diff', '-U0', '--', 'tests/test_project.py'] — Inspect the middle of the test diff that was truncated.
-- run: ['python3', '-c', "import subprocess,re\nold=subprocess.run(['git','show','HEAD:tests/test_project.py'],capture_output=True,text=True).stdout\nnew=open('tests/test_project.py').read()\not=set(re.findall(r'def (test_\\w+)',old)); nt=set(re.findall(r'def (test_\\w+)',new))\nprint('removed:',sorted(ot-nt)); print('added:',sorted(nt-ot))"] — Compare old and new test method names to report removals precisely.
-- search_files: engine_failure|project\.ENGINE|ENGINE\b|inherited from the engine @ . — Confirm no code or test still references the removed inheritance.
-- read_file: forgel_code/interactive.py — Check the project imports in the session module.
-- run: ['git', 'diff', '--', 'forgel_code/stream.py', 'forgel_code/project.py', 'forgel_code/interactive.py', 'docs/engine-contract.md', 'CHANGELOG.md'] — Review the product diff for coherence before finishing.
-- search_files: ^class .*Event|\.projects @ forgel_code — Check event subclasses for compatibility with the new field.
-- search_files: ^from \.|^import  @ forgel_code/engine.py — Check for a circular import through the engine module.
+- run: ['git', 'status', '--porcelain'] — See which files the previous attempt changed.
+- run: ['python3', '-m', 'unittest', 'tests.test_project'] — Run the task test command to see the current failure.
+- run: ['git', 'log', '--oneline', '-12'] — Inspect the commits made by the previous attempt.
+- run: ['git', 'show', '--stat', 'HEAD'] — See what the last commit contains.
+- read_file: forgel_code/project.py
+- read_file: forgel_code/stream.py
+- read_file: docs/engine-contract.md
+- run: ['git', 'show', 'HEAD', '--', 'docs/engine-contract.md', 'CHANGELOG.md'] — See the previous attempt's documentation changes.
+- bash: grep -n "project\|Project\|daemon\|filter\|selection\|Selection" forgel_code/interactive.py | head -160 — Locate the project mode logic in the session.
+- bash: grep -n "def test_" tests/test_project.py — List the tests the previous attempt wrote.
+- search_files: project\.(SELECTION|FOLDER|NONE|UNKNOWN)|resolution|_project|section_project|switch to|clear the project @ forgel_code/interactive.py
+- search_files: def test_ @ tests/test_project.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- search_files: \.projects|visible|filtered|belongs to the project|project_active @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- search_files: def command @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- search_files: def build @ forgel_code/commands.py
+- read_file: forgel_code/commands.py
+- search_files: ensure_daemon|daemon @ forgel_code/interactive.py
+- read_file: tests/test_project.py
+- read_file: tests/test_project.py
+- read_file: tests/test_project.py
+- search_files: inherited from the engine|inherit the engine|engine's current project|engine project becomes @ .
+- run: ['git', 'show', 'HEAD', '--', 'README.md'] — Check the README change of the previous attempt.
+- search_files: self\.origin =|self\.project =|self\.folder_failure = @ forgel_code/interactive.py
+- run: ['python3', '-m', 'unittest', 'tests.test_interactive', 'tests.test_regions', 'tests.test_localization', 'tests.test_screen', 'tests.test_session_stream', 'tests.test_work_section', 'tests.test_live_work', 'tests.test_actions', 'tests.test_conversation'] — Confirm the related client suites are green in the committed state.
+- run: ['git', 'show', 'HEAD', '--', 'forgel_code/interactive.py'] — Review the session change as a whole for correctness.
+- read_file: pyproject.toml
+- search_files: project\.ENGINE|ENGINE =|\bENGINE\b @ forgel_code
+- run: ['python3', '-m', 'pytest', '-q', 'tests/test_project.py'] — Confirm the task tests also pass under the project's pytest runner.
