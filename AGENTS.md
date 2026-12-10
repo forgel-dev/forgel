@@ -146,6 +146,13 @@ shim and is not part of the public repository.
   re-checks decisions recorded during the release against the real
   conversation and sends a mismatch to the product agent.
 
+- **Review is the last stage (D-120).** A task whose independent review
+  passes is done. There is no separate acceptance state, owner sign-off,
+  acceptance policy or acceptance gate; an escalated file is routed and
+  decided separately and never turns the reviewed task back into a wait.
+  Only an explicit controller or audit decision may resume a finished task
+  as separate work.
+
 ## Prompt Rules (Non-Negotiable)
 
 A prompt carries only: role, state, task, constraints and the provenance of

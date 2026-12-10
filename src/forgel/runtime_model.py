@@ -57,17 +57,17 @@ PROCESS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "verification",
-        "QA, reviewer and acceptor",
+        "QA and reviewer",
         "run repository tests and the real environment e2e — the real user "
-        "experience on the full product stack — then an independent review, "
-        "then acceptance (automatic or human). A failure reworks the task or "
+        "experience on the full product stack — then an independent review. "
+        "A green review completes the task. A failure reworks the task or "
         "schedules a retry with backoff. A skipped real e2e fails the task; "
         "it is never a pass.",
     ),
     (
         "release",
         "runtime release train, release audit and release finalizer",
-        "after every task is accepted: audit the whole change set; after the "
+        "after every task's review passes: audit the whole change set; after the "
         "audit passes the release finalizer replaces the internal alpha "
         "versions with the final version; the runtime then writes the "
         "changelog and release records, creates an annotated final tag, "
@@ -165,11 +165,6 @@ ROLES: dict[str, tuple[str, ...]] = {
         "You do not edit code, rewrite requirements, judge the review or "
         "change the process. Only a file that belongs to this task is "
         "committed; a generated or downloaded artifact is never committed.",
-    ),
-    "acceptor": (
-        "You accept a task whose diff passed review, or reject it with "
-        "concrete findings.",
-        "You do not edit code, rewrite requirements or judge the tests.",
     ),
     "runtime release train": (
         "You audit the whole change set, assign one version per repository, "
@@ -423,23 +418,13 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
     (
         "reviewer",
         "the diff meets the requirements",
-        "acceptor",
+        "runtime release train",
     ),
     (
         "reviewer",
         "a concrete defect is found; rework with feedback and the same "
         "specification",
         "coding agent",
-    ),
-    (
-        "acceptor",
-        "the task is rejected with findings; rework with feedback",
-        "coding agent",
-    ),
-    (
-        "acceptor",
-        "every task in the release is accepted",
-        "runtime release train",
     ),
     (
         "runtime release train",

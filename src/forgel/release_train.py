@@ -843,13 +843,15 @@ def _review_error(task: Mapping[str, Any]) -> bool:
 def _escalated_hold(
     layout: ProjectLayout, task: Mapping[str, Any]
 ) -> bool:
-    """A review task whose unrelated files still need their own task.
+    """A task whose unrelated files still need their own decision.
 
-    A path another task already committed, reverted or ignored is no longer
-    unresolved; the historical escalation entry alone does not hold it.
+    A task may already be done after a green review; an escalated file is
+    independent of that result and still needs the controlling agent. A path
+    another task already committed, reverted or ignored is no longer
+    unresolved.
     """
 
-    if str(task.get("status") or "") != "review":
+    if str(task.get("status") or "") == "cancelled":
         return False
     result = task.get("result") or {}
     paths = [
@@ -872,7 +874,9 @@ def _escalated_hold(
 def _accepted(task: Mapping[str, Any]) -> bool:
     result = task.get("result") or {}
     acceptance = result.get("acceptance") or {}
-    return str(acceptance.get("status") or "") == "accepted"
+    return str(task.get("status") or "") == "done" or str(
+        acceptance.get("status") or ""
+    ) == "accepted"
 
 
 TERMINAL_RELEASE_STATUSES = {
@@ -2925,8 +2929,8 @@ def process_releases(
                 and not _escalated_hold(layout, task)
             )
         ]
-        if (
-            (not live or escalated_holds)
+        if escalated_holds or (
+            not live
             and not all(
                 task.get("status") == "done" and _accepted(task)
                 for task in active

@@ -364,7 +364,9 @@ class TaskReviewTest(unittest.TestCase):
         prompt = _review_prompt(self.layout, stored)
         self.assertIn("You are the reviewer.", prompt)
         self.assertIn("Control handoffs:", prompt)
-        self.assertIn("you hand control to acceptor", prompt)
+        self.assertIn(
+            "you hand control to runtime release train", prompt
+        )
 
     def test_review_prompt_for_noop_uses_current_state(self) -> None:
         write_text(self.repo / "README.md", "README-MARKER\n")
@@ -704,10 +706,8 @@ class TaskReviewTest(unittest.TestCase):
         )
         stored = get_task(self.layout, task["id"])
         assert stored is not None
-        self.assertEqual(stored["status"], "review")
-        self.assertEqual(
-            stored["result"]["acceptance"]["status"], "pending"
-        )
+        self.assertEqual(stored["status"], "done")
+        self.assertNotIn("acceptance", stored["result"])
         accepted = accept_task(
             self.settings, self.ledger, self.project, stored,
             actor="tester", notes="looks good",
@@ -777,23 +777,12 @@ class TaskReviewTest(unittest.TestCase):
         )
         stored = get_task(self.layout, task["id"])
         assert stored is not None
-        self.assertEqual(stored["status"], "review")
-        acceptance = stored["result"]["acceptance"]
-        self.assertEqual(acceptance["status"], "pending")
-        self.assertIn("escalated", acceptance["reason"])
-        refused = accept_task(
-            self.settings,
-            self.ledger,
-            self.project,
-            stored,
-            actor="tester",
-            notes="",
-        )
-        # The refusal is a state, not an exception: the runtime keeps
-        # running and the controlling agent decides the escalated files.
-        self.assertEqual(refused["status"], "review")
+        self.assertEqual(stored["status"], "done")
+        self.assertNotIn("acceptance", stored["result"])
+        # The escalated file is a separate decision and does not keep the
+        # reviewed task from finishing.
         self.assertEqual(
-            refused["result"]["acceptance"]["status"], "pending"
+            stored["result"]["escalated"][0]["path"], "extra.py"
         )
 
     def test_auto_acceptance_skips_the_review_gate(self) -> None:
@@ -819,9 +808,7 @@ class TaskReviewTest(unittest.TestCase):
         stored = get_task(self.layout, task["id"])
         assert stored is not None
         self.assertEqual(stored["status"], "done")
-        self.assertEqual(
-            stored["result"]["acceptance"]["actor"], "auto"
-        )
+        self.assertNotIn("acceptance", stored["result"])
 
     def test_auto_policy_accepts_a_task_parked_for_a_human(self) -> None:
         self.settings = Settings(
@@ -856,9 +843,7 @@ class TaskReviewTest(unittest.TestCase):
         final = get_task(self.layout, task["id"])
         assert final is not None
         self.assertEqual(final["status"], "done")
-        self.assertEqual(
-            final["result"]["acceptance"]["actor"], "auto"
-        )
+        self.assertNotIn("acceptance", final["result"])
 
     def test_auto_policy_accepts_a_review_only_task(self) -> None:
         self.settings = Settings(
@@ -931,7 +916,8 @@ class TaskReviewTest(unittest.TestCase):
         self.assertIn(self.project_id, processed)
         stored = get_task(self.layout, task["id"])
         assert stored is not None
-        self.assertEqual(stored["status"], "review", stored["result"])
+        self.assertEqual(stored["status"], "done", stored["result"])
+        self.assertNotIn("acceptance", stored["result"])
         self.assertEqual(
             stored["result"]["qa"]["status"], "pass"
         )
@@ -1121,10 +1107,8 @@ class TaskReviewTest(unittest.TestCase):
         )
         final = get_task(self.layout, task["id"])
         assert final is not None
-        self.assertEqual(final["status"], "review")
-        self.assertEqual(
-            final["result"]["acceptance"]["status"], "pending"
-        )
+        self.assertEqual(final["status"], "done")
+        self.assertNotIn("acceptance", final["result"])
 
     def test_reviewer_handles_a_batch_of_actions_and_a_verdict(
         self,

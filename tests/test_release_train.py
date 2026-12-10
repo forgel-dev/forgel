@@ -1817,7 +1817,7 @@ class ReleaseTrainTest(unittest.TestCase):
 
         stored = get_task(self.layout, str(task["id"]))
         assert stored is not None
-        self.assertEqual(stored["status"], "review")
+        self.assertEqual(stored["status"], "done")
         self.assertEqual(
             [item["path"] for item in stored["result"]["escalated"]],
             ["blocked.txt"],

@@ -1156,6 +1156,37 @@ def accept_task(
     return updated
 
 
+def finish_reviewed(
+    settings: Settings,
+    ledger: Ledger,
+    project: Mapping[str, Any],
+    task: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Complete a task whose independent review passed.
+
+    Review is the last stage of a task. There is no separate acceptance state:
+    a green review makes the task done, and an escalated file is routed as its
+    own work. A task that is not green stays failed.
+    """
+
+    layout = ProjectLayout.detect(str(project["workspace"]))
+    current = get_task(layout, str(task["id"])) or dict(task)
+    result = dict(current.get("result") or {})
+    review = dict(result.get("review") or {})
+    if str(review.get("status") or "") not in {"pass", "skipped"}:
+        return current
+    result.pop("acceptance", None)
+    updated = update_task(
+        layout,
+        str(current["id"]),
+        status="done",
+        finished_at=_now(),
+        result=result,
+    )
+    _push_accepted(settings, ledger, project, updated)
+    return updated
+
+
 def _push_accepted(
     settings: Settings,
     ledger: Ledger,
@@ -1456,42 +1487,17 @@ def process_task_result(
     review_status = str(
         (result.get("review") or {}).get("status", review.status)
     )
-    review_required = (
-        bool(qa.review_required)
-        if qa is not None
-        else bool(stored_qa.get("review_required"))
-    )
     task = get_task(layout, str(task["id"])) or task
     if str(task.get("status") or "") == "paused":
         return
-    escalated = _unresolved_escalations(layout, task)
-    if escalated:
-        # The task's own work may be acceptable, but files it escalated are
-        # not covered by this task. They need a separate task or an explicit
-        # commit/revert/ignore decision before acceptance. This is the
-        # release's change-set integrity rule; do not bypass it.
-        await_acceptance(
-            layout,
-            task,
-            "the task escalated files that need a separate task: "
-            + ", ".join(
-                str(item.get("path")) for item in escalated[:10]
-            ),
-        )
+    if review_status in {"pass", "skipped"}:
+        # Review is the last stage of the work. A green review completes the
+        # task; an escalated file is routed separately and never turns the
+        # finished task back into an acceptance wait.
+        finish_reviewed(settings, ledger, project, task)
         return
-    if settings.task_accept == "auto" and review_status == "pass":
-        accept_task(
-            settings, ledger, project, task, actor="auto", notes=""
-        )
-        return
-    reason = "review passed; acceptance required"
-    if review_required:
-        reason = "the change requires review"
-    elif review_status == "error":
-        reason = "the reviewer could not produce a verdict"
-    elif review_status == "skipped":
-        reason = "review is disabled; acceptance required"
-    await_acceptance(layout, task, reason)
+    # A failed or errored review already failed the task in run_task_review.
+    return
 
 
 def rerun_review(
@@ -1558,33 +1564,20 @@ def accept_parked_green_tasks(
     project: Mapping[str, Any],
     layout: ProjectLayout,
 ) -> list[str]:
-    """Accept tasks that were parked for a human while the policy was human.
+    """Complete review-green tasks still left in review.
 
-    Switching ``FORGEL_TASK_ACCEPT`` to ``auto`` must take effect without a
-    manual accept for every task already waiting. A task stays parked only
-    when the reviewer errored: without a verdict there is nothing to accept.
+    Review is the last stage; a green task is done. This also settles tasks
+    recorded before acceptance was removed.
     """
 
-    if settings.task_accept != "auto":
-        return []
     accepted: list[str] = []
     for task in list_tasks(layout):
         if task.get("status") != "review":
             continue
         result = dict(task.get("result") or {})
-        acceptance = dict(result.get("acceptance") or {})
-        if acceptance.get("status") != "pending":
-            continue
         review = dict(result.get("review") or {})
-        if str(review.get("status") or "") != "pass":
+        if str(review.get("status") or "") not in {"pass", "skipped"}:
             continue
-        accept_task(
-            settings,
-            ledger,
-            project,
-            task,
-            actor="auto",
-            notes="acceptance policy is auto",
-        )
+        finish_reviewed(settings, ledger, project, task)
         accepted.append(str(task["id"]))
     return accepted

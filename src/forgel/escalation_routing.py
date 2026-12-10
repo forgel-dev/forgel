@@ -303,41 +303,12 @@ def _settle_source(
     review = dict(result.get("review") or {})
     if str(review.get("status") or "") != "pass":
         return False
-    remaining = [
-        item
-        for item in (result.get("escalated") or [])
-        if isinstance(item, dict)
-    ]
-    repo_id = str(task.get("repo_id") or "")
-    if remaining and repo_id:
-        repo = layout.repo_path(repo_id)
-        if (repo / ".git").exists():
-            dirty = set(git_ops.status_paths(repo))
-            remaining = [
-                item
-                for item in remaining
-                if str(item.get("path") or "").strip() in dirty
-            ]
-    if remaining:
-        return False
-    from .task_review import accept_task, await_acceptance
+    from .task_review import finish_reviewed
 
-    if settings.task_accept == "auto":
-        accept_task(
-            settings,
-            ledger,
-            project,
-            task,
-            actor="auto",
-            notes="the escalated files were routed to their owner",
-        )
-        log(
-            f"[escalations] task {task['id']}: escalated files routed; "
-            "accepted"
-        )
-        return True
-    await_acceptance(
-        layout, task, "review passed; acceptance required"
+    finish_reviewed(settings, ledger, project, task)
+    log(
+        f"[escalations] task {task['id']}: escalated files routed; "
+        "review complete"
     )
     return True
 

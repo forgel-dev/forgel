@@ -276,6 +276,7 @@ def run_operation(
             args.get("note") or args.get("reason") or ""
         ).strip()
         stage = tasks.task_stage(task)
+        original_status = str(task.get("status") or "")
         result = CodingAgent(settings, ledger, client).finalize(
             dict(project), dict(task), log, note=note
         )
@@ -297,6 +298,12 @@ def run_operation(
             # whether they become their own task or go back to the finalizer.
             tasks.update_task(layout, str(task["id"]), result=data)
             return str(result.get("summary") or "")
+        if original_status == "done":
+            tasks.update_task(layout, str(task["id"]), result=data)
+            return (
+                str(result.get("summary") or "")
+                + f" Task {task['id']} stays done."
+            )
         data["resume_stage"] = (
             stage
             if stage in {"qa", "review"}

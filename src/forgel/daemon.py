@@ -399,7 +399,7 @@ def _dismiss_review(
 ) -> None:
     """The planner rejected every finding; the review counts as passed."""
 
-    from .task_review import accept_task, await_acceptance
+    from .task_review import finish_reviewed
 
     data["review_filter"]["dismissed"] = True
     task = tasks.update_task(layout, task_id, result=data)
@@ -421,21 +421,7 @@ def _dismiss_review(
         },
         generation=ledger.current_generation(str(project["id"])),
     )
-    if settings.task_accept == "auto":
-        accept_task(
-            settings,
-            ledger,
-            project,
-            task,
-            actor="planner",
-            notes="the planner rejected every review finding",
-        )
-    else:
-        await_acceptance(
-            layout,
-            task,
-            "the planner rejected every review finding; acceptance required",
-        )
+    finish_reviewed(settings, ledger, project, task)
     log(
         f"[planner] {project['id']}: task {task_id}: "
         "all review findings rejected; the review passes"
@@ -748,16 +734,9 @@ def _apply_controller_decision(
                 "controller's note"
             )
             return True
-        from .task_review import accept_task
+        from .task_review import finish_reviewed
 
-        accept_task(
-            settings,
-            ledger,
-            project,
-            task,
-            actor="controller",
-            notes=str(decision.reason or decision.summary),
-        )
+        finish_reviewed(settings, ledger, project, task)
         log(f"[controller] task {task_id}: accepted")
         return True
     if action == "reject":

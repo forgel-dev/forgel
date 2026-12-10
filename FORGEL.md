@@ -173,6 +173,12 @@ the release policy changes.
   is rejected at any gate. The audit re-checks decisions recorded during the
   release against the real conversation and sends a mismatch to the product
   agent.
+- **Review is the last stage (D-120):** a task whose independent review
+  passes is done. There is no separate acceptance state, owner sign-off,
+  acceptance policy or acceptance gate; an escalated file is routed and
+  decided separately and never turns the reviewed task back into a wait.
+  Only an explicit controller or audit decision may resume a finished task
+  as separate work.
 - **End-to-end verification is the real user experience (D-112):** the real
   UI on the full product stack — a real browser, emulator/simulator or real
   device, the real desktop application with its full UI, or a real

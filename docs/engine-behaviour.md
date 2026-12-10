@@ -71,30 +71,29 @@ in one state at a time:
 - *waiting* — queued for its project and not started;
 - *running* — being worked on;
 - *paused* — on an explicit hold: it is not started, and only a retry, a
-  rework or a restart lifts the hold, or the acceptance of the task a handover
+  rework or a restart lifts the hold, or the completion of the task a handover
   produced from it; a pause is not a final state;
 - *review* — its own checks have passed and an independent review is deciding
   whether the change is acceptable;
 - *blocked* — held because the engine cannot place the work, awaiting a
   decision, with the project's state saying so together with the reason;
-- *accepted*, *failed* or *cancelled* — the final states a run ends in.
+- *done*, *failed* or *cancelled* — the final states a run ends in.
 
 A task's record names exactly one current state at a time, and the states the
 task passed through before stay readable afterwards from the same record, in
 the order it entered them and with when it entered each.
 
-**No blocking.** A task that has finished — accepted, failed or cancelled —
+**No blocking.** A task that has finished — done, failed or cancelled —
 does not hold a later task back: the next task in the project's queue proceeds,
 and a cancelled task also leaves the project's working task list. A pause holds
 only its own task: the held task is never started, and the project's other
 queued tasks keep running.
 
-**Completion.** A task completes only after three things, in this order: its
-own checks pass, an independent review finds the change acceptable, and
-acceptance follows. Acceptance is automatic by default. The person responsible
-may take it instead; a task left for a person stays in review until that
-decision is recorded. A task whose own checks or whose independent review do
-not pass does not complete.
+**Completion.** A task completes after two things, in this order: its own
+checks pass and an independent review finds the change acceptable. A green
+review is the last stage and completes the task. There is no separate
+acceptance state or owner sign-off. A task whose own checks or whose
+independent review do not pass does not complete.
 
 **Interruption.** Interrupting a running task:
 
@@ -122,15 +121,15 @@ Delivery of this area is judged by reading, and is accepted when a reader can
 confirm each of the following from the text above:
 
 - every observable state of a submitted task is named, a task's record names
-  one current state at a time, and accepted, failed and cancelled are its final
+  one current state at a time, and done, failed and cancelled are its final
   states while a pause is a non-final hold;
 - the states a task passed through stay readable afterwards, in order and with
   when each was entered;
 - a finished or cancelled task does not delay the next task of its project, and
   a pause holds only its own task;
-- completion requires, in order, the task's own checks, an independent review
-  and then acceptance, and acceptance is automatic by default or taken by the
-  person;
+- completion requires, in order, the task's own checks and an independent
+  review, and a green review completes the task; there is no separate
+  acceptance process;
 - interrupting a running task stops it, takes it out of the working list, marks
   it cancelled at the top of its own requirements document, makes it refused on
   every later work path, and keeps the work it produced for the release audit;
@@ -159,7 +158,7 @@ that task alone: the project's other queued tasks keep running and are reported
 as they are without a pause, and the project's state reports the paused task as
 paused instead of describing the project as blocked, idle or waiting for a
 decision. Only an explicit retry, rework or restart lifts the pause by hand, and
-the task then continues from the stage the pause recorded; the acceptance of the
+the task then continues from the stage the pause recorded; the completion of the
 handed-over task is the one automatic way a pause is lifted. When the task a
 handover produced is accepted, the source task paused pending that handover
 leaves the pause and continues from the stage the pause recorded, while a source
@@ -179,7 +178,7 @@ state is not changed.
 attempt waits longer than the one before. The time of the next attempt is
 visible in the task's own record. The schedule is not a way out of a pause: a
 paused task waits for an explicit retry, a rework or a restart, and the
-acceptance of the task it was handed over to.
+completion of the task it was handed over to.
 
 **A decision without an answer.** A decision asked of the controlling agent
 ends either with the operation the model service returned or, when no readable

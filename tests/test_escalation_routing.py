@@ -170,7 +170,7 @@ class EscalationRoutingTest(unittest.TestCase):
 
         stored_source = get_task(self.layout, str(source["id"]))
         assert stored_source is not None
-        self.assertEqual(stored_source["status"], "review")
+        self.assertEqual(stored_source["status"], "done")
         self.assertEqual(
             [item["path"] for item in stored_source["result"]["escalated"]],
             ["extra.py"],
@@ -312,7 +312,7 @@ class EscalationRoutingTest(unittest.TestCase):
         self.assertEqual(stored_foreign["result"]["files_changed"], ["extra.py"])
         stored_source = get_task(self.layout, str(source["id"]))
         assert stored_source is not None
-        self.assertEqual(stored_source["status"], "review")
+        self.assertEqual(stored_source["status"], "done")
         self.assertEqual(
             [item["path"] for item in stored_source["result"]["escalated"]],
             ["extra.py"],

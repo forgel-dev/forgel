@@ -313,7 +313,9 @@ def _decision_log(layout: ProjectLayout) -> str:
 
 def _task_is_accepted(task: dict) -> bool:
     acceptance = (task.get("result") or {}).get("acceptance") or {}
-    return str(acceptance.get("status") or "") == "accepted"
+    return str(task.get("status") or "") == "done" or str(
+        acceptance.get("status") or ""
+    ) == "accepted"
 
 
 def _outcome_fallback(lang: str, task: dict) -> str:
