@@ -45,7 +45,7 @@ from .layout import ProjectLayout
 from .ledger import Ledger
 from .live import LiveSession, LiveSessionError, open_session
 from .model import build_model_client, project_model_name
-from .model_adapters import adapter_for
+from .model_profiles import adapter_for
 from .outcome import handle_outcome
 from .planner import PlanningError, plan_project, plan_status
 from .projects import ProjectError, resolve_project
