@@ -6,7 +6,7 @@ import os
 import tempfile
 import threading
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any, Sequence
 from unittest.mock import patch
@@ -25,7 +25,7 @@ from forgel.model import (
     ScriptedModelClient,
 )
 from forgel.program_manifest import set_entries
-from forgel.projects import create_project
+from forgel.projects import ProjectError, create_project
 from forgel.session import conversation
 from forgel.tasks import list_tasks
 
@@ -341,6 +341,22 @@ class LiveSessionTest(_Base):
         self.assertEqual(self._outcomes(events)[-1]["outcome"], "completed")
         self.assertTrue(load_history(self._layout(self.project_id), session="0"))
         self.assertEqual(load_history(self._layout(other), session="0"), [])
+
+    def test_every_message_states_the_project_it_belongs_to(self) -> None:
+        client = ScriptedModelClient(
+            [_action("list_files", path="."), _answer("It is an app.")]
+        )
+        events = self._run(client, "inspect the repository")
+        self.assertIn("step", {item["event"] for item in events})
+        self.assertTrue(events)
+        self.assertEqual(
+            {item["project"] for item in events}, {self.project_id}
+        )
+
+    def test_a_stream_named_for_an_unknown_project_opens_no_stream(self) -> None:
+        with self.assertRaises(ProjectError):
+            open_session(self.settings, self.ledger, "missing-project")
+        self.assertIsNone(self.ledger.get_session(0))
 
     def test_two_requests_run_in_the_same_session(self) -> None:
         client = ScriptedModelClient([_answer("First."), _answer("Second.")])
@@ -1312,6 +1328,34 @@ class LiveCommandTest(_Base):
         self.assertEqual(events[0]["event"], "request")
         self.assertEqual(events[0]["text"], pasted)
         self.assertEqual(events[-1]["outcome"], "completed")
+
+    def test_an_unknown_project_is_reported_and_writes_no_event(self) -> None:
+        self._script(_answer("It is an app."))
+        out = io.StringIO()
+        errors = io.StringIO()
+        with patch.dict(os.environ, self.env, clear=False):
+            with patch("sys.stdin", io.StringIO("")):
+                with redirect_stdout(out), redirect_stderr(errors):
+                    code = entry.main(
+                        [
+                            "live",
+                            "--project",
+                            "missing-project",
+                            "--home",
+                            str(self.home),
+                        ]
+                    )
+        self.assertNotEqual(code, 0)
+        items = [
+            json.loads(line)
+            for line in out.getvalue().splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(len(items), 1)
+        self.assertFalse(items[0]["ok"])
+        self.assertIn("unknown project", items[0]["error"])
+        self.assertNotIn("event", items[0])
+        self.assertIn("unknown project", errors.getvalue())
 
 
 class ScriptSurfaceTest(_Base):

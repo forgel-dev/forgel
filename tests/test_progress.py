@@ -6,17 +6,17 @@ import os
 import tempfile
 import threading
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any, Sequence
 from unittest.mock import patch
 
-from forgel import entry, release_train, tasks
+from forgel import entry, project_resolution, release_train, tasks
 from forgel.agent import load_history
 from forgel.config import Settings
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
-from forgel.live import LiveSession, open_session
+from forgel.live import LiveSession, LiveSessionError, open_session
 from forgel.model import ModelMessage, ScriptedModelClient
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
@@ -648,6 +648,230 @@ class LiveCommandProgressTest(_Base):
         self.assertNotIn("progress", kinds)
         self.assertNotIn("idle", kinds)
         self.assertEqual(kinds[-1], "outcome")
+
+
+class AllProjectsStreamTest(_Base):
+    """A reader asks for every project's messages, each stating its project."""
+
+    def _open_all(self, session: str = "all") -> LiveSession:
+        return open_session(
+            self.settings,
+            self.ledger,
+            "",
+            session=session,
+            client=ScriptedModelClient([]),
+        )
+
+    def _move_in(
+        self, project_id: str, task_id: str, status: str
+    ) -> None:
+        tasks.update_task(self._layout(project_id), task_id, status=status)
+
+    def _running_task(self, title: str, project_id: str = "") -> str:
+        task_id = self._task(title, project_id=project_id)
+        self._move_in(project_id or self.project_id, task_id, "running")
+        return task_id
+
+    def test_all_projects_carries_more_than_one_project_s_work(self) -> None:
+        other = self._project("Elsewhere")
+        mine = self._running_task("My change")
+        theirs = self._running_task("Their change", project_id=other)
+
+        session = self._open_all()
+        events = [self._next(session), self._next(session)]
+        session.close()
+        events += self._drain(session)
+
+        reports = self._progress(events)
+        self.assertEqual(
+            {item["project"] for item in reports},
+            {self.project_id, other},
+        )
+        self.assertEqual({item["id"] for item in reports}, {mine, theirs})
+        self.assertTrue(all("project" in item for item in events))
+
+    def test_one_named_project_carries_no_other_project_s_work(self) -> None:
+        other = self._project("Elsewhere")
+        theirs = self._running_task("Their change", project_id=other)
+        mine = self._running_task("My change")
+
+        session = self._open()
+        events = self._until(session, "progress")
+        self._quiet(session)
+        session.close()
+        events += self._drain(session)
+
+        reports = self._progress(events)
+        self.assertEqual(
+            {item["project"] for item in reports}, {self.project_id}
+        )
+        self.assertEqual({item["id"] for item in reports}, {mine})
+        self.assertNotIn(theirs, json.dumps(events))
+
+    def test_all_projects_is_not_only_the_engine_s_active_project(self) -> None:
+        other = self._project("Elsewhere")
+        self._running_task("My change")
+        self._running_task("Their change", project_id=other)
+        active = project_resolution.active_project(self.ledger)
+        self.assertIsNotNone(active)
+        assert active is not None
+
+        session = self._open_all()
+        events = [self._next(session), self._next(session)]
+        session.close()
+        events += self._drain(session)
+
+        projects = {item["project"] for item in self._progress(events)}
+        self.assertIn(active["id"], projects)
+        self.assertTrue(
+            projects - {active["id"]},
+            "the stream named only the project the engine is working on",
+        )
+
+    def test_nothing_runs_is_stated_before_any_work_and_after_the_last(
+        self,
+    ) -> None:
+        other = self._project("Elsewhere")
+        session = self._open_all()
+        first = self._next(session)
+        self.assertEqual(first["event"], "idle")
+        self.assertEqual(first["project"], "")
+        self.assertTrue(first["text"])
+        self._quiet(session)
+
+        mine = self._running_task("My change")
+        self._until(session, "progress")
+        theirs = self._running_task("Their change", project_id=other)
+        self._until(session, "progress")
+
+        self._accept(mine)
+        self._until(session, "progress")
+        # The other project still works, so nothing is said about idleness.
+        self._quiet(session)
+
+        self._move_in(other, theirs, "done")
+        ended = self._until(session, "progress")[-1]
+        self.assertTrue(ended["final"])
+        self.assertEqual(ended["project"], other)
+        last = self._next(session)
+        self.assertEqual(last["event"], "idle")
+        self.assertEqual(last["project"], "")
+        session.close()
+        self._drain(session)
+
+    def test_reading_all_projects_changes_nothing(self) -> None:
+        other = self._project("Elsewhere")
+        mine = self._running_task("My change")
+        self.ledger.set_session(0, other)
+        before_active = project_resolution.active_project(self.ledger)
+        before_task = tasks.get_task(self._layout(), mine)
+        before_session = self.ledger.get_session(0)
+
+        session = self._open_all()
+        report = self._until(session, "progress")[-1]
+        self.assertEqual(report["project"], self.project_id)
+        session.close()
+        self._drain(session)
+
+        after_active = project_resolution.active_project(self.ledger)
+        self.assertEqual(
+            (before_active or {}).get("id"),
+            (after_active or {}).get("id"),
+        )
+        self.assertEqual(self.ledger.get_session(0), before_session)
+        self.assertEqual(self.ledger.get_session(0), other)
+        self.assertEqual(tasks.get_task(self._layout(), mine), before_task)
+
+    def test_an_all_projects_stream_takes_no_message_of_its_own(self) -> None:
+        session = self._open_all()
+        self._next(session)
+        with self.assertRaises(LiveSessionError):
+            session.send("what is this?")
+        with self.assertRaises(LiveSessionError):
+            session.decide("p1")
+        session.close()
+        self._drain(session)
+
+
+class AllProjectsCommandTest(_Base):
+    """The command with no project names every project and states its own."""
+
+    def _live_all(self) -> list[dict[str, Any]]:
+        out = io.StringIO()
+        environment = {
+            "FORGEL_MODEL_MODE": "script",
+            "FORGEL_MODEL_API_KEY": "",
+            "FORGEL_PEAK_POLICY": "always",
+        }
+        with patch.dict(os.environ, environment, clear=False):
+            with patch("sys.stdin", io.StringIO("")):
+                with redirect_stdout(out):
+                    code = entry.main(
+                        ["live", "--home", str(self.home)]
+                    )
+        self.assertEqual(code, 0)
+        return [
+            json.loads(line)
+            for line in out.getvalue().splitlines()
+            if line.strip()
+        ]
+
+    def test_the_command_without_a_project_streams_every_project(self) -> None:
+        other = self._project("Elsewhere")
+        mine = self._task("My change")
+        self._move(mine, "running")
+        theirs = self._task("Their change", project_id=other)
+        tasks.update_task(self._layout(other), theirs, status="running")
+
+        events = self._live_all()
+        self.assertEqual(
+            [item["event"] for item in events], ["progress", "progress"]
+        )
+        self.assertEqual(
+            {item["project"] for item in events},
+            {self.project_id, other},
+        )
+        self.assertEqual({item["id"] for item in events}, {mine, theirs})
+
+    def test_the_command_without_a_project_states_that_nothing_runs(self) -> None:
+        events = self._live_all()
+        self.assertEqual([item["event"] for item in events], ["idle"])
+        self.assertEqual(events[0]["project"], "")
+        self.assertTrue(events[0]["text"])
+
+    def test_the_command_reports_an_unknown_project_and_writes_no_event(
+        self,
+    ) -> None:
+        out = io.StringIO()
+        errors = io.StringIO()
+        environment = {
+            "FORGEL_MODEL_MODE": "script",
+            "FORGEL_MODEL_API_KEY": "",
+            "FORGEL_PEAK_POLICY": "always",
+        }
+        with patch.dict(os.environ, environment, clear=False):
+            with patch("sys.stdin", io.StringIO("")):
+                with redirect_stdout(out), redirect_stderr(errors):
+                    code = entry.main(
+                        [
+                            "live",
+                            "--project",
+                            "missing-project",
+                            "--home",
+                            str(self.home),
+                        ]
+                    )
+        self.assertNotEqual(code, 0)
+        events = [
+            json.loads(line)
+            for line in out.getvalue().splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(len(events), 1)
+        self.assertFalse(events[0]["ok"])
+        self.assertIn("unknown project", events[0]["error"])
+        self.assertNotIn("event", events[0])
+        self.assertIn("unknown project", errors.getvalue())
 
 
 if __name__ == "__main__":

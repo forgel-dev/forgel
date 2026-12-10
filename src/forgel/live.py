@@ -1,7 +1,25 @@
 """One interactive session's work, streamed as ordered events.
 
-A session is opened for exactly one project and stays open across requests.
-A caller sends a message and reads events while that request runs:
+A session is opened with an explicit scope: exactly one project its reader
+names, or all projects. A session opened for one project is bound to it and
+stays open across requests. A session opened for all projects carries the
+reports of every project's work and nothing else: a message belongs to one
+project, so it is sent on the session opened for that project.
+
+Every event states the project it belongs to in ``project``. The events of a
+session opened for one project all state that project. The work reports of a
+session opened for all projects state the project whose work produced them,
+so messages of different projects stay distinguishable in one order, and the
+statement that nothing runs belongs to no single project and carries an empty
+``project``.
+
+A caller that names a project that does not exist is told so and receives no
+event. A session never takes its scope from the engine's current or active
+project, and reading a session changes neither which project the engine treats
+as active nor any work.
+
+A session opened for one project sends a message and reads events while that
+request runs:
 
 - ``request`` — the message was accepted as its own request;
 - ``text`` — a piece of the assistant's answer, in production order. It
@@ -26,16 +44,20 @@ A caller sends a message and reads events while that request runs:
   ``failed`` or ``interrupted`` for a request with no change to decide.
   ``incomplete`` marks a failed request whose answer was already readable in
   part when it stopped;
-- ``progress`` — the work the engine is doing for this session's project, on
-  the stream of a caller that follows it: ``work`` is ``task`` or ``release``,
-  ``id`` and ``title`` name it, ``stage`` is the state the work itself recorded,
-  ``activity`` says what it is doing there, and ``final`` says the work has
-  stopped in that state. The stage already reached is reported when the caller
-  starts following, every later state follows it in the order the work recorded
-  them, and the state that ends the work is reported once;
+- ``progress`` — the work the engine is doing for a project on the stream of a
+  caller that follows it: ``work`` is ``task`` or ``release``, ``project`` is
+  the project whose work it is, ``id`` and ``title`` name it, ``stage`` is the
+  state the work itself recorded, ``activity`` says what it is doing there, and
+  ``final`` says the work has stopped in that state. The stage already reached
+  is reported when the caller starts following, every later state follows it in
+  the order the work recorded them, and the state that ends the work is reported
+  once;
 - ``idle`` — nothing is running for this session's project, both when the caller
   starts following and again when the last work stops. No report ever carries
-  another project's work.
+  another project's work. A session opened for all projects instead states that
+  nothing runs when no project has work, both when the caller starts following
+  and again when the last work of the last project stops, and that statement
+  carries an empty ``project``.
 
 Text pieces and steps share one stream, so their order matches the order in
 which the work happened. A piece of the source's own answer is passed on while
@@ -59,12 +81,14 @@ record, so a caller that restarts receives them again and can still decide
 them; a proposal that was already decided reports its recorded outcome instead
 of changing anything a second time.
 
-A session opened with ``progress`` also follows the work the engine does for the
-session's project — the task it is working on and, while one runs, its release —
-on the same stream, so the reports share one order with the session's own
-events. Following only reads what that work itself records: the work is not
-advanced, delayed or altered by a reader that stops reading, stalls or never
-reads, and another project's work is never part of this session's reports.
+A session opened for one project also follows the work the engine does for it —
+the task it is working on and, while one runs, its release — on the same stream,
+so the reports share one order with the session's own events. Following only
+reads what that work itself records: the work is not advanced, delayed or
+altered by a reader that stops reading, stalls or never reads, and another
+project's work is never part of this session's reports. A session opened for
+all projects follows the work of every project, because that is the only thing
+it carries; its reports state each work's own project.
 """
 
 from __future__ import annotations
@@ -72,7 +96,7 @@ from __future__ import annotations
 import queue
 import threading
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterator, Mapping
+from typing import Any, Callable, Iterable, Iterator, Mapping
 
 from . import language
 from .agent import ProjectAgent, RequestInterrupted, append_history
@@ -99,7 +123,7 @@ from .layout import ProjectLayout
 from .ledger import Ledger
 from .model import ModelClient, build_model_client
 from .outcome import handle_outcome
-from .progress import ProgressWatch
+from .progress import AllProjectsWatch, ProgressWatch
 from .projects import resolve_project
 from .session import ledger_key, set_session_project
 
@@ -144,29 +168,48 @@ class _Decision:
 
 
 class LiveSession:
-    """A long-lived session bound to one project with an ordered event stream."""
+    """A long-lived session with an ordered event stream.
+
+    A session is opened for exactly one project or for all projects. One
+    project gives it a conversation and that project's work reports; all
+    projects give it the work reports of every project and no conversation.
+    """
 
     def __init__(
         self,
         settings: Settings,
-        project: Mapping[str, Any],
+        project: Mapping[str, Any] | None,
         session: str = "local",
         actor: str = "owner",
         client: ModelClient | None = None,
         client_factory: Callable[[], ModelClient | None] | None = None,
         progress: bool = False,
+        projects: Iterable[tuple[str, ProjectLayout]] | None = None,
     ) -> None:
         self.settings = settings
-        self.project = dict(project)
+        self.project = dict(project) if project is not None else None
         self.session = session
         self.actor = actor
         self.progress = bool(progress)
+        # The projects whose work this stream reports when it is opened for
+        # all projects.
+        self.projects = list(projects or [])
         self._client = client
         self._client_factory = client_factory
         self._key = ledger_key(session)
         self._store = str(self._key)
-        self.layout = ProjectLayout.detect(self.project["workspace"])
-        counter, total, recorded = load_proposals(self.layout, self._store)
+        self.layout = (
+            ProjectLayout.detect(self.project["workspace"])
+            if self.project is not None
+            else None
+        )
+        counter: int
+        total: int
+        recorded: list[Proposal]
+        if self.layout is not None:
+            counter, total, recorded = load_proposals(self.layout, self._store)
+        else:
+            counter, total, recorded = 0, 0, []
         self._work: queue.Queue[_Request | _Decision | None] = queue.Queue()
         self._events: queue.Queue[dict[str, Any] | None] = queue.Queue()
         # One answer piece is in flight at a time: the request waits for the
@@ -201,7 +244,7 @@ class LiveSession:
         self._notes: dict[str, str] = {}
         self._closed = False
         self._worker: threading.Thread | None = None
-        self._watch: ProgressWatch | None = None
+        self._watch: ProgressWatch | AllProjectsWatch | None = None
 
     # ------------------------------------------------------------- lifecycle
 
@@ -212,21 +255,24 @@ class LiveSession:
         self.close()
 
     def start(self) -> "LiveSession":
-        """Start the worker that carries out this session's requests."""
+        """Start the worker that carries out this session's requests.
+
+        A session opened for one project follows its work when ``progress``
+        asks for it. A session opened for all projects always follows every
+        project's work: those reports are what it carries.
+        """
 
         with self._lock:
             if self._closed:
                 raise LiveSessionError("the session is closed")
             if self._worker is None:
-                watch = (
-                    ProgressWatch(
-                        self.layout,
-                        self._events.put,
-                        project=str(self.project["id"]),
+                watch: ProgressWatch | AllProjectsWatch | None = None
+                if self.layout is not None and self.progress:
+                    watch = ProgressWatch(
+                        self.layout, self._emit, project=self.project_id
                     )
-                    if self.progress
-                    else None
-                )
+                elif self.project is None:
+                    watch = AllProjectsWatch(self.projects, self._emit)
                 if watch is not None:
                     # The stream opens with the stage the work already reached,
                     # or with the statement that nothing runs.
@@ -239,6 +285,18 @@ class LiveSession:
                 if watch is not None:
                     watch.start()
         return self
+
+    @property
+    def project_id(self) -> str:
+        """The project this stream belongs to, or empty when it belongs to none."""
+
+        return str(self.project["id"]) if self.project is not None else ""
+
+    def _emit(self, event: dict[str, Any]) -> None:
+        """Put one event on the stream, stating the project it belongs to."""
+
+        event.setdefault("project", self.project_id)
+        self._events.put(event)
 
     def close(self) -> None:
         """Stop accepting messages; queued work still finishes."""
@@ -255,7 +313,9 @@ class LiveSession:
         """Accept one message and return the id of the request it starts.
 
         The message is kept exactly as it was given — its line breaks and
-        formatting included — and no size limit is applied to it.
+        formatting included — and no size limit is applied to it. A session
+        opened for all projects has no project a message could belong to, so
+        it refuses a message instead of guessing one.
         """
 
         raw = str(text or "")
@@ -264,11 +324,14 @@ class LiveSession:
         with self._lock:
             if self._closed:
                 raise LiveSessionError("the session is closed")
+            if self.project is None:
+                raise LiveSessionError(
+                    "this stream is opened for all projects and takes no "
+                    "message; open it for the project the message belongs to"
+                )
             self._counter += 1
             request = _Request(id=f"r{self._counter}", text=raw)
-        self._events.put(
-            {"event": REQUEST, "request": request.id, "text": raw}
-        )
+        self._emit({"event": REQUEST, "request": request.id, "text": raw})
         self._work.put(request)
         return request.id
 
@@ -282,6 +345,11 @@ class LiveSession:
         with self._lock:
             if self._closed:
                 raise LiveSessionError("the session is closed")
+            if self.project is None:
+                raise LiveSessionError(
+                    "this stream is opened for all projects and has no "
+                    "change to decide"
+                )
         self._work.put(
             _Decision(proposal=str(proposal or "").strip(), accepted=bool(accepted))
         )
@@ -341,6 +409,11 @@ class LiveSession:
 
     def _work_loop(self) -> None:
         try:
+            if self.layout is None:
+                # A stream opened for all projects carries no conversation of
+                # its own, so there is no work item it could carry out.
+                self._drain_requests()
+                return
             ledger = Ledger(self.settings.db_path)
             try:
                 self._agent = self._make_agent(ledger)
@@ -351,7 +424,7 @@ class LiveSession:
                     agent=self._agent,
                 )
                 for proposal in self.pending_proposals():
-                    self._events.put(self._proposal_event(proposal))
+                    self._emit(self._proposal_event(proposal))
                 while True:
                     item = self._work.get()
                     if item is None:
@@ -377,6 +450,12 @@ class LiveSession:
             if self._watch is not None:
                 self._watch.stop()
             self._events.put(None)
+
+    def _drain_requests(self) -> None:
+        """Wait for the end of a stream that carries no conversation."""
+
+        while self._work.get() is not None:
+            continue
 
     def _awaiting_decision(self) -> bool:
         """Whether any change of this session still awaits a decision."""
@@ -519,7 +598,7 @@ class LiveSession:
             self._fail(request, str(exc))
             return
         for proposal in proposals:
-            self._events.put(self._proposal_event(proposal))
+            self._emit(self._proposal_event(proposal))
         self._finish(
             request,
             AWAITING,
@@ -573,7 +652,7 @@ class LiveSession:
         if not piece:
             return
         self._read.clear()
-        self._events.put(
+        self._emit(
             {
                 "event": TEXT,
                 "request": request.id,
@@ -608,7 +687,7 @@ class LiveSession:
     ) -> None:
         """Keep the answer this session delivered in the conversation record."""
 
-        if not text.strip():
+        if self.layout is None or not text.strip():
             return
         try:
             append_history(
@@ -628,7 +707,7 @@ class LiveSession:
 
         proposal = self._proposals.get(decision.proposal)
         if proposal is None:
-            self._events.put(
+            self._emit(
                 self._decision_event(
                     decision.proposal,
                     "",
@@ -651,7 +730,7 @@ class LiveSession:
                 ),
                 proposal=proposal.id,
             )
-            self._events.put(
+            self._emit(
                 self._decision_event(
                     proposal.id,
                     proposal.request,
@@ -669,7 +748,7 @@ class LiveSession:
                 files=len(proposal.files),
             )
             self._record(ledger, proposal, "rejected", text)
-            self._events.put(
+            self._emit(
                 self._decision_event(
                     proposal.id,
                     proposal.request,
@@ -704,7 +783,7 @@ class LiveSession:
             )
             self._settle(proposal.decided(PROPOSAL_FAILED))
             self._record(ledger, proposal, "failed", text)
-            self._events.put(
+            self._emit(
                 self._decision_event(
                     proposal.id,
                     proposal.request,
@@ -723,7 +802,7 @@ class LiveSession:
         )
         self._settle(proposal.decided(ACCEPTED))
         self._record(ledger, proposal, "accepted", text)
-        self._events.put(
+        self._emit(
             self._decision_event(
                 proposal.id,
                 proposal.request,
@@ -749,7 +828,7 @@ class LiveSession:
         )
         self._settle(proposal.decided(PROPOSAL_FAILED))
         self._record(ledger, proposal, "failed", text)
-        self._events.put(
+        self._emit(
             self._decision_event(
                 proposal.id,
                 proposal.request,
@@ -774,7 +853,7 @@ class LiveSession:
             )
             self._settle(superseded)
             self._record(ledger, proposal, "superseded", text)
-            self._events.put(
+            self._emit(
                 self._decision_event(
                     proposal.id,
                     proposal.request,
@@ -806,7 +885,7 @@ class LiveSession:
             ]
         self._settle(superseded)
         self._record(ledger, proposal, "superseded", text)
-        self._events.put(
+        self._emit(
             self._decision_event(
                 proposal.id,
                 proposal.request,
@@ -815,7 +894,7 @@ class LiveSession:
                 text,
             )
         )
-        self._events.put(self._proposal_event(renewed))
+        self._emit(self._proposal_event(renewed))
 
     def _settle(self, proposal: Proposal) -> None:
         """Keep the decided proposal in place of the pending one."""
@@ -836,7 +915,7 @@ class LiveSession:
             self.layout, "assistant", text, self.actor, session=self._store
         )
         try:
-            project_id = str(self.project["id"])
+            project_id = self.project_id
             ledger.append_event(
                 project_id,
                 "proposal",
@@ -894,7 +973,7 @@ class LiveSession:
         }
         if failed:
             event["reason"] = failed
-        self._events.put(event)
+        self._emit(event)
 
     def _change_state(self, proposal: Proposal) -> str:
         """What the file of a decided proposal actually is now."""
@@ -973,7 +1052,7 @@ class LiveSession:
             if detail:
                 event["detail"] = str(detail)
             self._step_open = ""
-        self._events.put(event)
+        self._emit(event)
 
     def _finish(
         self,
@@ -1000,7 +1079,7 @@ class LiveSession:
             event["proposals"] = list(proposals)
         if incomplete:
             event["incomplete"] = True
-        self._events.put(event)
+        self._emit(event)
 
     @staticmethod
     def _failure_text(message: str, error: str) -> str:
@@ -1039,15 +1118,35 @@ def _changes_report(proposals: list[Proposal]) -> str:
 def open_session(
     settings: Settings,
     ledger: Ledger,
-    project_id: str,
+    project_id: str = "",
     session: str = "local",
     actor: str = "owner",
     client: ModelClient | None = None,
     progress: bool = False,
 ) -> LiveSession:
-    """Open a session bound to one project for its whole lifetime."""
+    """Open a stream for exactly one named project, or for every project.
 
-    project = resolve_project(ledger, str(project_id or "").strip())
+    A project id opens the session for that one project and gives it a
+    conversation there. Naming no project opens the session for every project:
+    it carries the work reports of all of them and has no conversation of its
+    own. A named project that does not exist is an error that opens nothing.
+    """
+
+    token = str(project_id or "").strip()
+    if not token:
+        return LiveSession(
+            settings,
+            None,
+            session=session,
+            actor=actor,
+            client=client,
+            progress=progress,
+            projects=[
+                (str(item["id"]), ProjectLayout.detect(item["workspace"]))
+                for item in ledger.list_projects()
+            ],
+        ).start()
+    project = resolve_project(ledger, token)
     set_session_project(ledger, session, project["id"])
     return LiveSession(
         settings,

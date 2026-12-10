@@ -525,6 +525,7 @@
   "console_daemon_running": "Another runtime is running; it continues the work.",
   "console_work_progress": "{task} — {status}, {minutes} min.",
   "live_idle": "No work is running for this project.",
+  "live_idle_all": "No work is running for any project.",
   "live_progress_task": "Task {title}: {activity}.",
   "live_progress_release": "Release {title}: {activity}.",
   "live_activity_task_running": "implementing the change",

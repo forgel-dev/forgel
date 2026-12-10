@@ -247,6 +247,25 @@ class ProposalTest(_Base):
         session.close()
         self._drain(session)
 
+    def test_every_event_states_the_project_it_belongs_to(self) -> None:
+        session = self._open(ScriptedModelClient([_greeting_proposal()]))
+        request = session.send("add a greeting module")
+        events = self._until(session, "outcome", request=request)
+        first = self._proposal_events(events)[0]
+        session.decide(first["proposal"], accepted=True)
+        events += self._until(
+            session, "decision", proposal=first["proposal"]
+        )
+        session.close()
+        events += self._drain(session)
+        self.assertTrue(
+            {"request", "text", "proposal", "decision", "outcome"}
+            <= {item["event"] for item in events}
+        )
+        self.assertEqual(
+            {item["project"] for item in events}, {self.project_id}
+        )
+
     def test_a_change_outside_the_repository_is_refused(self) -> None:
         session = self._open(
             ScriptedModelClient(

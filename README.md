@@ -137,7 +137,7 @@ text is the output, unchanged from before.
 ```text
 forgel say --project <id> --text "..." [--session <key>] [--json]
 forgel say "add a health endpoint" [--json]
-forgel live [<id>] [--session <key>]
+forgel live [<id>] [--progress] [--session <key>]
 forgel status <id> [--json]
 forgel tasks <id> [--json]
 forgel task accept|reject|retry|cancel|add --project <id> [--task <id>] [--json]
@@ -174,8 +174,12 @@ plan: the planner decides whether it takes one task or several. The CLI layer
 holds no second dispatch table.
 
 `forgel live` keeps one session open and streams its work as ordered JSON
-events: the assistant's answer in pieces while the request runs, every action
-of the agent as it begins and again when it finishes — with what it acted on
+events. Naming a project opens the stream for that project alone; naming none
+opens it for every project, which then streams the work of all of them. Every
+event states the project it belongs to, and a project that does not exist is
+reported as an error instead of another project's messages being served. The
+assistant's answer arrives in pieces while the request runs, every action of
+the agent as it begins and again when it finishes — with what it acted on
 and whether it succeeded — and one final outcome per request: `completed`,
 `failed` or `interrupted`, with `awaiting_confirmation` while a change of that
 request still waits for a decision. A message is

@@ -16,6 +16,13 @@ that follows it, stops following it, stalls or never arrives.
 With nothing running for the project, the caller is told plainly that the work
 is idle, when it starts following and again when the last work stops. Another
 project's work is never part of these reports.
+
+A caller that follows every project instead of one receives the reports of all
+of them in one order, each stating the project it belongs to, and is told that
+nothing runs only when no project has work — when it starts following and
+again when the last work of the last project stops. That statement belongs to
+no single project, so it names none. Reading the records of several projects
+changes no project's work, exactly as reading one project's records does.
 """
 
 from __future__ import annotations
@@ -221,8 +228,12 @@ def _activity(work: str, stage: str) -> str:
     return stage
 
 
-class ProgressWatch:
-    """Report the work of one project as its own records change.
+class _Watch:
+    """Report the work of the followed projects as their own records change.
+
+    One project reports only its own work. Several projects report each
+    project's work labelled with that project, in one order, and state that
+    nothing runs only when none of them has work.
 
     Each report is handed to the session's stream and never waits for its
     reader, so a reader that stops reading, stalls or never arrives neither
@@ -231,18 +242,23 @@ class ProgressWatch:
 
     def __init__(
         self,
-        layout: ProjectLayout,
+        projects: Iterable[tuple[str, ProjectLayout]],
         emit: Callable[[dict[str, Any]], None],
-        project: str = "",
         interval: float = INTERVAL,
+        all_projects: bool = False,
     ) -> None:
-        self._reader = _Reader(layout)
+        self._targets = [
+            (str(project), layout) for project, layout in projects
+        ]
+        self._readers = {
+            project: _Reader(layout) for project, layout in self._targets
+        }
         self._emit = emit
-        self._project = str(project)
         self._interval = interval
+        self._all_projects = bool(all_projects)
         # How many states of each work were already reported, so a state is
         # reported once and in the order the work recorded it.
-        self._seen: dict[tuple[str, str], int] = {}
+        self._seen: dict[tuple[str, str, str], int] = {}
         self._busy = False
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -250,14 +266,19 @@ class ProgressWatch:
     # ------------------------------------------------------------- lifecycle
 
     def attach(self) -> None:
-        """Report the stage the work already reached, or that nothing runs."""
+        """Report the stage each work already reached, or that nothing runs."""
 
-        works = self._reader.works()
-        for work in works:
+        works = self._works()
+        for project, work in works:
             if work.running:
-                self._publish(work, work.history[-1], final=False)
-        self._seen.update({work.key: len(work.history) for work in works})
-        self._busy = any(work.running for work in works)
+                self._publish(project, work, work.history[-1], final=False)
+        self._seen.update(
+            {
+                (project, work.work, work.id): len(work.history)
+                for project, work in works
+            }
+        )
+        self._busy = any(work.running for _, work in works)
         if not self._busy:
             self._idle()
 
@@ -285,50 +306,65 @@ class ProgressWatch:
 
     # ---------------------------------------------------------------- reports
 
+    def _works(self) -> list[tuple[str, Work]]:
+        """Every work of every followed project, in a stable order."""
+
+        return [
+            (project, work)
+            for project, _layout in self._targets
+            for work in self._readers[project].works()
+        ]
+
     def _cycle(self) -> None:
         """Report every state the records gained since the last read."""
 
-        works = self._reader.works()
-        for work in works:
-            self._report(work)
-        busy = any(work.running for work in works)
+        works = self._works()
+        for project, work in works:
+            self._report(project, work)
+        busy = any(work.running for _, work in works)
         if self._busy and not busy:
             self._idle()
         self._busy = busy
 
-    def _report(self, work: Work) -> None:
+    def _report(self, project: str, work: Work) -> None:
         history = work.history
-        start = self._seen.get(work.key)
+        key = (project, work.work, work.id)
+        start = self._seen.get(key)
         if start is None:
             if not work.running:
                 # Work this follower never saw running: only the stage it is
                 # in now would be part of its progress.
-                self._seen[work.key] = len(history)
+                self._seen[key] = len(history)
                 return
             # Followed from now on: the stage already reached comes first.
             start = len(history) - 1
         if len(history) < start:
             # The record keeps a bounded history; report what it still shows.
             start = max(0, len(history) - 1)
-        self._seen[work.key] = len(history)
+        self._seen[key] = len(history)
         for index in range(start, len(history)):
             entry = history[index]
             latest = index == len(history) - 1
             self._publish(
+                project,
                 work,
                 entry,
                 final=bool(latest and _ends(work.work, entry["status"])),
             )
 
     def _publish(
-        self, work: Work, entry: Mapping[str, str], final: bool
+        self,
+        project: str,
+        work: Work,
+        entry: Mapping[str, str],
+        final: bool,
     ) -> None:
         stage = str(entry.get("status") or "")
         activity = _activity(work.work, stage)
         event: dict[str, Any] = {
             "event": PROGRESS,
             "work": work.work,
-            "project": self._project,
+            "project": project,
             "id": work.id,
             "title": work.title,
             "stage": stage,
@@ -347,10 +383,49 @@ class ProgressWatch:
         self._emit(event)
 
     def _idle(self) -> None:
+        """State that nothing runs: for the project, or for every project."""
+
+        if self._all_projects:
+            # The statement covers every project, so it belongs to none.
+            self._emit(
+                {
+                    "event": IDLE,
+                    "project": "",
+                    "text": _t(LANG, "live_idle_all"),
+                }
+            )
+            return
         self._emit(
             {
                 "event": IDLE,
-                "project": self._project,
+                "project": self._targets[0][0] if self._targets else "",
                 "text": _t(LANG, "live_idle"),
             }
         )
+
+
+class ProgressWatch(_Watch):
+    """Report the work of one project as its own records change."""
+
+    def __init__(
+        self,
+        layout: ProjectLayout,
+        emit: Callable[[dict[str, Any]], None],
+        project: str = "",
+        interval: float = INTERVAL,
+    ) -> None:
+        super().__init__(
+            [(str(project), layout)], emit, interval=interval
+        )
+
+
+class AllProjectsWatch(_Watch):
+    """Report the work of every followed project as its own records change."""
+
+    def __init__(
+        self,
+        projects: Iterable[tuple[str, ProjectLayout]],
+        emit: Callable[[dict[str, Any]], None],
+        interval: float = INTERVAL,
+    ) -> None:
+        super().__init__(projects, emit, interval=interval, all_projects=True)

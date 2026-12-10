@@ -460,6 +460,11 @@ def _read_live_input(session: LiveSession) -> None:
 def live(settings: Settings, ledger: Ledger, args: Any) -> int:
     """Stream one session's work as ordered JSON events.
 
+    The stream is opened for exactly one project when the caller names one, or
+    for every project when it names none. Every event states the project it
+    belongs to. A project that does not exist is reported as an error and no
+    event is written.
+
     The caller writes one JSON object per line on stdin — ``send`` with
     ``text``, ``accept`` or ``reject`` with ``proposal``, ``interrupt`` and
     ``close``; a line that is not a JSON object is a message — and reads one
@@ -472,17 +477,20 @@ def live(settings: Settings, ledger: Ledger, args: Any) -> int:
     did, and the request's final outcome names each change. A message sent while
     a change awaits its decision is answered after the decisions are taken.
 
-    With ``--progress`` the stream also follows the work of the session's
-    project: a ``progress`` event names the task or release, the stage it is in
-    and what it is doing there, and an ``idle`` event says that nothing runs.
+    A session opened for one project also follows that project's work with
+    ``--progress``: a ``progress`` event names the task or release, the stage it
+    is in and what it is doing there, and an ``idle`` event says that nothing
+    runs. A session opened for every project always follows the work of all of
+    them: its ``progress`` events state the project of each work, and its
+    ``idle`` event states that nothing runs for any project.
     """
 
+    token = str(getattr(args, "project_id", "") or "").strip()
     try:
-        project = target(ledger, args)
         session = open_session(
             settings,
             ledger,
-            project["id"],
+            token,
             session=session_store.session_key(
                 getattr(args, "session", None)
             ),
@@ -490,7 +498,9 @@ def live(settings: Settings, ledger: Ledger, args: Any) -> int:
             progress=bool(getattr(args, "progress", False)),
         )
     except (ProjectError, LiveSessionError) as exc:
-        return fail(args, "live", str(exc))
+        print(_say(args, "cli_error", error=str(exc)), file=sys.stderr)
+        write(envelope(False, "live", "", str(exc)))
+        return 1
     _read_live_input(session)
     for event in session.events():
         print(json.dumps(event, ensure_ascii=False), flush=True)

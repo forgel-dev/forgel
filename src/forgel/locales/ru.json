@@ -525,6 +525,7 @@
   "console_daemon_running": "Уже работает другой рантайм; он продолжит работу.",
   "console_work_progress": "{task} — {status}, {minutes} мин.",
   "live_idle": "Для этого проекта работа не выполняется.",
+  "live_idle_all": "Ни для одного проекта работа не выполняется.",
   "live_progress_task": "Задача {title}: {activity}.",
   "live_progress_release": "Релиз {title}: {activity}.",
   "live_activity_task_running": "выполняется работа над изменением",
