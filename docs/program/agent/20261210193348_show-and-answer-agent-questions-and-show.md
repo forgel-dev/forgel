@@ -3,8 +3,8 @@
 - Task: `20261210193348_show-and-answer-agent-questions-and-show`
 - Status: `done`
 - Repository: `code`
-- Steps: 95
-- Finished: 2026-12-10T19:46:28+00:00
+- Steps: 190
+- Finished: 2026-12-10T20:20:44+00:00
 
 ## Requirements
 
@@ -28,9 +28,9 @@
 - When no project is set the engine's own current project is not consulted at all; the client keeps its explicit 'no project' state and shows everything unfiltered.
 - A session at rest is covered by an existing real-terminal condition; a question becoming pending while a request is already running has no separate real-terminal condition of its own, so that timing is judged by the repository's own checks and by review.
 - The existing condition that a project is not inherited demonstrates that the engine's current project is not adopted.
-- The repository's real-terminal verification is the installed client started by name on a pseudo-terminal with TERM=xterm-256color (the harness every earlier client behaviour is proven with); the task declares no separate end-to-end command.
-- The delivered question list shows the question being answered in full and the questions still waiting by their prompt; each waiting question shows its own options and free-text form when it becomes current.
-- The engine's current project is answered by the stand-in but never consulted by the client, so the no-project proof fails if a later change adopts it.
+- An engine may name a whole set of questions asked in one call with that call's identifier and read one answer per question in the order it asked them; the client therefore tells questions apart by identifier together with their text and options.
+- A question report may carry the question's own fields in one object or a whole set of questions; both are accepted as permitted report forms and recorded in the engine contract.
+- The delivered question surface keeps its look: the current question is expanded with its options, the others are named in ask order under a count line that states the position and how many still wait.
 
 ## Test Removals
 
@@ -41,11 +41,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 95
-- Estimated input tokens (all calls): 7863932
-- Provider input/output tokens: 10376390 / 57583
-- Provider cache hit/miss tokens: 10262016 / 114374
-- Estimated prompt at the end: 118178 tokens
+- Model calls: 190
+- Estimated input tokens (all calls): 17426534
+- Provider input/output tokens: 23266362 / 129543
+- Provider cache hit/miss tokens: 23033856 / 232506
+- Estimated prompt at the end: 137171 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210193348_show-and-answer-agent-questions-and-show.md`)
@@ -275,22 +275,28 @@ While the client is open, an agent's question appears as a prompt with a short l
 
 ## Summary
 
-Extended the client's real-terminal verification to the agent question surface and to both project modes; no product code needed changing because the behaviours themselves were delivered by earlier tasks in this release.
+Fixed the pending-question list and the answer routing that the real-terminal gate found red.
 
-The installed-client proof (`tests/test_release_audit_session.py`) now drives the real client on a terminal session through four conditions and fails on a regression of any of them:
-- one question is shown while the request that asked it is still open (the request's open marker is present), with its prompt, both ready-made answers with their descriptions, the free-text answer and the waiting state; picking an answer with the arrows delivers exactly `{"question": "q-database", "selected": ["sqlite"], "text": ""}`, the agent continues, and typing words instead replaces the marked answer and delivers exactly those words; nothing is delivered before an explicit pick or typed answer;
-- two questions waiting at once appear as one ordered list (order asserted, count "1 of 2 · 1 still waiting"), a typed answer reaches only `q-port` while `q-host` keeps waiting and then shows its own options and free-text form, after which `q-host` receives its own picked answer; the answered question disappears while the other keeps its place;
-- a question that accepts several answers shows unchecked entries, keeps two of them marked at once with their marked state visible, lets typed words stand beside them, and delivers exactly `["lint", "unit"]` plus `"and the audit too"`;
-- with no project set, messages naming `acme`, another project and no project all appear while the screen still states `project: none (no project is set)` / `no project selected` and never adopts the engine's current project; with a project selected through the session (`use acme`) and with a project taken from the startup folder, only that project's message appears and the other project's message never reaches the output at all.
+Root cause: the client told questions apart by identifier alone. An engine that asks a whole set of questions in one call may name them all with that call's identifier, so every new question replaced the previous one in place: the screen showed only the latest question, never said which one was being answered or how many still waited, and the owner's answer for the visible question was delivered against the first unanswered one — a question's recorded decision carried another question's prompt or choice.
 
-The stand-in engine (`tests/delivery_engine.py`) gained the question scenarios (single, two at once, multi-answer), the project-naming daemon messages, a `project-for` answer and an `active` answer naming the engine's own current project, all within the recorded engine contract. `CHANGELOG.md` records the extended verification.
+Change:
+- `forgel_code/interactive.py`: a question is now told apart by the identifier it carries together with its own text, options and multi-answer flag (`question_key`). A set sharing one identifier keeps every question in its own ordered place, so the surface draws it as one list that names the current question's position and the number still waiting. The question and its in-progress answer are read under one lock, so a report arriving while a key is acted on can never make words meant for one question the answer to another. Answered bookkeeping is keyed by the same identity, and a report of a question being over drops exactly the question it names — by its own words, or the first one that carries an identifier it shares — never the whole set. A report may carry a whole set of questions, each taken in order.
+- `forgel_code/stream.py`: reads a question report that carries its own fields as one object (`question`/`ask`/`prompt`) and a report that carries a whole set of questions (`questions`/`asks`/`items`), in the order given.
+- `docs/engine-contract.md`: records those permitted report forms and the rule that a shared identifier does not make several questions one question.
+- `tests/delivery_engine.py`: the multi-question scenario now asks three questions under one identifier, one answer per question in order, and echoes each decision with the question it was for.
+- `tests/test_release_audit_session.py`: the question-list condition now drives those three questions in the real installed client on a pseudo-terminal, asserts "1 of 3 · 2 still waiting", "2 of 3 · 1 still waiting" and "3 of 3 · 0 still waiting" as they are answered, the order of the list, that the answered question leaves the screen and the others wait, and that each recorded decision carries exactly the option or words given for the question that was current, with the agent continuing after each.
+- `tests/test_questions.py`: added question-event coverage for a question that carries its own report and for a set carried by one report; added a shared-identifier session proof (kept in ask order, count 1 of 3 → 2 of 3, each answer reaching its own question, answered question leaving the others, one question being over leaving the rest, a set-carried report shown as one list) and a proof that a question is on the screen while the request that asked it is still open.
 
-Verification: `python3 -m unittest tests.test_release_audit_session tests.test_questions tests.test_project` — 89 tests pass; the whole real-terminal proof module (8 tests) was also run on its own and passes. No test was removed, skipped or weakened.
+Evidence: running the new proof against the previous identifier-only rule fails (only the last question shown, no position/count, four failures) and passes with the fix; the real-terminal condition shows the three-question list and per-question decisions. Task command runs 46 tests, all green.
 
 ## Files Changed
 
 - `CHANGELOG.md`
+- `docs/engine-contract.md`
+- `forgel_code/interactive.py`
+- `forgel_code/stream.py`
 - `tests/delivery_engine.py`
+- `tests/test_questions.py`
 - `tests/test_release_audit_session.py`
 
 ## Commands
@@ -315,13 +321,38 @@ Verification: `python3 -m unittest tests.test_release_audit_session tests.test_q
 - `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent", "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn", "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_release_audit_session", "tests.test_questions", "tests.test_project"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent", "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn", "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["which", "forgel"]` → exit 0
+- `["which", "forgel-code"]` → exit 0
+- `["python3", "-m", "py_compile", "forgel_code/interactive.py", "forgel_code/stream.py"]` → exit 0
+- `["python3", "-m", "py_compile", "forgel_code/interactive.py", "forgel_code/stream.py", "tests/test_questions.py", "tests/delivery_engine.py", "tests/test_release_audit_session.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_questions"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent", "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions.SharedIdentifierQuestionsTest"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_questions.SharedIdentifierQuestionsTest"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_session_stream", "tests.test_stub_contract", "tests.test_project"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_actions", "tests.test_proposal", "tests.test_regions", "tests.test_redraw_scope", "tests.test_screen", "tests.test_live_work"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions.ShownQuestionTest"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent", "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn", "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent", "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn", "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent", "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn", "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"]` → exit 0
 
 ## Final Test Output
 
 ```
-....
+..............................................
 ----------------------------------------------------------------------
-Ran 4 tests in 18.919s
+Ran 46 tests in 26.863s
 
 OK
 
@@ -329,123 +360,128 @@ OK
 
 ## Actions
 
-- run: ['git', 'status', '--short'] — check current working tree state
+- run: ['git', 'status', '--short'] — Check the current state of the working tree before continuing.
 - search_files: question @ forgel_code
-- run: ['git', 'log', '--oneline', '-15'] — see recent commits to know what was already delivered
-- read_file: tests/test_questions.py — see existing question tests
-- run: ['git', 'log', '--oneline', '--all', '--', 'forgel_code/interactive.py'] — see history of interactive client changes
-- run: ['git', 'log', '--oneline', '--all', '--grep=question'] — find commits about questions
-- search_files: xterm|pty\.|Xvfb|pexpect @ tests
-- run: ['git', 'show', '--stat', '7607e6d'] — see what the question commit changed
-- bash: grep -n "^class \|^    def test_\|pty\|openpty\|xterm" tests/test_questions.py tests/test_release_audit_session.py tests/test_paste.py | head -80 — list test classes and pty usage
-- bash: wc -l forgel_code/interactive.py forgel_code/screen.py forgel_code/stream.py tests/test_questions.py tests/test_release_audit_session.py — sizes of relevant files
-- search_files: ^class |^    def test_ @ tests/test_questions.py
-- search_files: ^class |^    def test_ @ tests/test_release_audit_session.py
-- read_file: tests/test_release_audit_session.py
-- read_file: tests/test_release_audit_session.py
-- search_files: question|project|question|multiple @ tests/delivery_engine.py
-- read_file: tests/test_release_audit_session.py
-- read_file: forgel_code/interactive.py
-- search_files: QUESTION|report_question|question_event|poll @ forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: project|no project|unfiltered @ tests/test_release_audit_session.py
-- search_files: def test_|unfiltered|other project @ tests/test_project.py
-- read_file: tests/delivery_engine.py
-- read_file: tests/delivery_engine.py
-- search_files: question @ docs/engine-contract.md
-- search_files: projects|project @ forgel_code/stream.py
-- read_file: tests/test_project.py
-- search_files: def project_names @ forgel_code/project.py
-- read_file: tests/test_project.py
-- read_file: forgel_code/project.py
-- read_file: tests/test_release_audit_installed.py
-- search_files: class InstalledCase|def installed|def terminal_environment|def setUp @ tests/test_release_audit_installed.py
-- read_file: tests/test_release_audit_installed.py
-- read_file: tests/test_release_audit_session.py
-- search_files: question|checkbox|CHECK|MARK|description @ forgel_code/screen.py
-- read_file: forgel_code/screen.py
-- read_file: forgel_code/screen.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/stream.py
-- search_files: def answer @ forgel_code/stream.py
-- read_file: forgel_code/stream.py
-- search_files: moment|sent|running|already @ tests/test_questions.py
-- search_files: "active"|commands\.build\("active|resolve\(|project-for @ forgel_code/interactive.py
-- search_files: def |UNKNOWN|FOLDER|SELECTION|NONE @ forgel_code/project.py
-- search_files: def project_line|no_project|project_none|from the startup folder @ forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: tests/test_release_audit_session.py
-- read_file: tests/test_release_audit_session.py
-- search_files: active|session|project-for|current project @ docs/engine-contract.md
-- read_file: docs/engine-contract.md
-- read_file: releases/0.8.0/plan.md
-- read_file: CHANGELOG.md
-- read_file: tests/test_questions.py
-- search_files: \\t|tab @ forgel_code/keys.py
-- read_file: tests/test_questions.py
-- search_files: question surface|real-terminal verification|no project @ CHANGELOG.md
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — confirm the real-terminal harness runs in this sandbox
-- search_files: def command|def run @ forgel_code/engine.py
-- read_file: forgel_code/engine.py
-- edit_file: tests/delivery_engine.py — state that the stand-in engine also asks questions
-- edit_file: tests/delivery_engine.py — document the scenario settings the proof uses
-- edit_file: tests/delivery_engine.py — add the question answer reader the scenarios use
-- edit_file: tests/delivery_engine.py — add the question and project-message scenarios
-- edit_file: tests/delivery_engine.py — route the new scenario messages
-- edit_file: tests/delivery_engine.py — answer which project owns the startup folder
-- run: ['python3', '-m', 'py_compile', 'tests/delivery_engine.py'] — check the stand-in engine compiles
-- read_file: tests/delivery_engine.py
-- read_file: tests/test_release_audit_session.py
-- edit_file: tests/test_release_audit_session.py — state what the real-terminal proof now covers
-- edit_file: tests/test_release_audit_session.py — name the key that marks a multi-answer entry
-- edit_file: tests/test_release_audit_session.py — share the screen-reading helper across the new conditions
-- edit_file: tests/test_release_audit_session.py — add the real-terminal question and project-mode proofs
-- run: ['python3', '-m', 'py_compile', 'tests/test_release_audit_session.py', 'tests/delivery_engine.py'] — check the new tests compile
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent'] — run the new single-question real-terminal proof
-- search_files: answer_with @ forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: for key in|keys = self.read_keys|self.dispatch\( @ forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: DECISION_PASSTHROUGH_KEYS @ forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: def as_pasted @ forgel_code/interactive.py
-- search_files: as_pasted @ forgel_code
-- read_file: forgel_code/keys.py
-- search_files: queued|def submit|def accept|start_next|later @ forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: self\.speak\(|def _work|start_worker\(\) @ forgel_code/interactive.py
-- search_files: speak @ forgel_code
-- read_file: forgel_code/interactive.py
-- search_files: composer\.insert|name == "char"|self\.composer @ forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/keys.py
-- edit_file: tests/test_release_audit_session.py — wait for the live question surface rather than earlier scrollback
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent'] — rerun the single-question proof after fixing the wait
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn'] — run the two-question real-terminal proof
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words'] — run the multi-answer real-terminal proof
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — run the project-mode real-terminal proof
-- edit_file: tests/test_release_audit_session.py — wait for the working-state section before reading the opening screen
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — rerun the project-mode proof
-- edit_file: tests/delivery_engine.py — give the engine a current project the session must not adopt
-- edit_file: tests/delivery_engine.py — answer which project holds the engine's current work
-- edit_file: tests/test_release_audit_session.py — prove the engine's own project is never adopted
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — rerun the project-mode proof with the current-project guard
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — run the whole real-terminal proof module I changed
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_project', 'tests.test_stub_contract'] — check the related question, project and stub-contract tests
-- edit_file: CHANGELOG.md — record the extended real-terminal proof in the release notes
-- read_file: tests/test_release_audit_session.py
-- edit_file: tests/test_release_audit_session.py — keep the class spacing consistent
-- edit_file: tests/test_release_audit_session.py — remove the extra blank line before the new test
-- read_file: tests/test_release_audit_session.py
-- read_file: tests/test_release_audit_session.py
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent', 'tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — run all four new real-terminal proofs together
-- search_files: real terminal|real-terminal|pseudo-terminal|terminal session @ README.md
-- search_files: ## Tests|terminal @ README.md
-- read_file: README.md
-- read_file: tests/delivery_engine.py
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', 'tests.test_questions', 'tests.test_project'] — final run of the changed real-terminal module and the related behaviour modules
-- read_file: CHANGELOG.md
+- read_file: forgel_code/interactive.py — Read the question state management and answer routing.
+- search_files: pending_questions|current_question|question_line|def questions|question_count|questions_answered @ forgel_code — Find where questions are rendered and answered.
+- read_file: forgel_code/screen.py — Read the question rendering in the screen composition.
+- read_file: forgel_code/interactive.py — Continue reading answer text, work section and painting.
+- bash: grep -n -i "question" docs/engine-contract.md | head -60 — Find the engine's question contract in the documentation.
+- bash: grep -n "QUESTION\|question" forgel_code/stream.py | head -80 — Find question parsing in the stream module.
+- search_files: question @ docs/engine-contract.md — Find the engine's question contract in the documentation.
+- search_files: QUESTION|def answer @ forgel_code/stream.py — Find question parsing and answering in the stream module.
+- read_file: docs/engine-contract.md — Read the question event contract.
+- read_file: docs/engine-contract.md — Read the answer contract.
+- recall — Read the full failure report from the task prompt.
+- read_file: forgel_code/interactive.py — Read the question labels and wording.
+- read_file: forgel_code/screen.py — See how head, question lines and work section compose.
+- read_file: forgel_code/interactive.py — Read the key dispatch and request lifecycle.
+- search_files: report_question\(|clear_questions\(|question_failure\( @ forgel_code/interactive.py — Find all call sites that feed the question surface.
+- read_file: forgel_code/interactive.py — Read event handling for questions and completion.
+- read_file: forgel_code/interactive.py — Read the worker loop that clears questions.
+- read_file: forgel_code/screen.py — Read how the painter draws the live frame.
+- read_file: forgel_code/screen.py — Read the painter's paint method.
+- search_files: still waiting|which question|remain after|question list|ordered list @ . — Find existing checks that assert the question list wording.
+- search_files: question_count|position.*total|1 of 3|2 still @ . — Find tests that cover the position/count line.
+- read_file: forgel_code/stream.py — Read event parsing constants and kinds.
+- read_file: forgel_code/stream.py — Read question event extraction.
+- search_files: input_request|"kind": "question"|question event @ . — Look for concrete engine question event examples in the repository.
+- search_files: question @ README.md — Check the user documentation of the question surface.
+- read_file: tests/delivery_engine.py — Read the stand-in engine's question script.
+- read_file: README.md — Read documented question behaviour.
+- read_file: forgel_code/screen.py — Read the question drawing markers.
+- read_file: tests/test_questions.py — Read the existing question list tests.
+- read_file: tests/delivery_engine.py — Read the stand-in engine harness core.
+- search_files: question_input|questions_answered|current_question|drop_question|keep_question|forget_question @ . — Find all uses of the shared question input state.
+- read_file: tests/test_release_audit_session.py — Read the real-terminal proof harness.
+- read_file: tests/test_release_audit_session.py — Read the question list proof.
+- read_file: forgel_code/stream.py — Read field extraction helpers.
+- read_file: forgel_code/stream.py — Read the Runner event loop and answer delivery.
+- read_file: docs/engine-contract.md — Read the engine stream contract section.
+- search_files: question|ask @ CHANGELOG.md — See the release notes for agent questions.
+- search_files: awaiting|decision|questions @ docs/engine-contract.md — Look for other question-related engine reports.
+- search_files: follow_work|def refresh|state_journal @ forgel_code/interactive.py — See what the client polls from the engine while it runs.
+- run: ['which', 'forgel'] — Check whether a real engine is installed for contract observation.
+- run: ['which', 'forgel-code'] — Check whether the client is installed.
+- run: ['forgel', 'version', '--json'] — Read the installed engine version.
+- run: ['forgel', '--help'] — See the engine's command surface.
+- search_files: classify\( @ . — Find every consumer of event classification.
+- read_file: forgel_code/stream.py — Read the runner dispatch loop.
+- search_files: "question":|question_id|q-1|selected @ tests — Find every sample of the engine's question and answer shape.
+- read_file: tests/test_questions.py — Read the sample question payloads.
+- read_file: tests/test_questions.py — Read session-level question tests.
+- read_file: docs/engine-contract.md — Read the whole contract start for daemon and event channels.
+- read_file: tests/delivery_engine.py — Read the stand-in engine's command dispatch.
+- read_file: tests/test_release_audit_session.py — Read the rest of the question list condition.
+- edit_file: forgel_code/stream.py — Name the fields that carry a question's own report and a set of questions.
+- edit_file: forgel_code/stream.py — Read a question event that carries its own report or a set of questions.
+- edit_file: forgel_code/stream.py — Apply a batch report's state to the questions it carries.
+- read_file: forgel_code/interactive.py — Read the question_input helper to place the identity helper beside it.
+- read_file: forgel_code/interactive.py — Read the session fields for questions.
+- edit_file: forgel_code/interactive.py — Add the identity that tells one pending question from another.
+- read_file: forgel_code/interactive.py — Read the current question methods before rewriting them.
+- edit_file: forgel_code/interactive.py — Track each question by its own identity and take a set of questions on its own.
+- edit_file: forgel_code/interactive.py — Check the answered set under the question lock.
+- read_file: forgel_code/interactive.py — Read the key handlers to make question and answer state atomic.
+- read_file: forgel_code/interactive.py — Read move_choice before editing it.
+- edit_file: forgel_code/interactive.py — Read the question and its answer under one lock and key answers by the question itself.
+- edit_file: forgel_code/interactive.py — State what the answered set now holds.
+- search_files: forget_question\(|same_question\( @ forgel_code — Verify no caller still passes an identifier.
+- run: ['python3', '-m', 'py_compile', 'forgel_code/interactive.py', 'forgel_code/stream.py'] — Check both modules compile.
+- edit_file: docs/engine-contract.md — Record the question report forms the client reads.
+- search_files: ask about the port twice|ask_about_the_port_twice @ . — Find every use of the port-twice scenario.
+- edit_file: tests/delivery_engine.py — Ask three questions under one identifier, as an engine may.
+- read_file: tests/delivery_engine.py — Read the exact port-twice block.
+- edit_file: tests/delivery_engine.py — Ask three questions under one identifier, as an engine may.
+- edit_file: tests/delivery_engine.py — Route the sentence to the new scenario.
+- read_file: tests/test_release_audit_session.py — Read the exact question-list condition to rewrite.
+- edit_file: tests/test_release_audit_session.py — Drive three questions that share one identifier and check each answer's attribution.
+- edit_file: tests/test_release_audit_session.py — State what the question-list condition now covers.
+- read_file: tests/test_questions.py — Read the stream test harness.
+- read_file: tests/test_questions.py — Read the remaining several-questions tests.
+- read_file: tests/stream_engine.py — Read the stand-in engine's script steps.
+- read_file: tests/test_questions.py — Read the event tests to place new ones.
+- edit_file: tests/test_questions.py — Cover the question report forms the client now reads.
+- edit_file: forgel_code/interactive.py — Match a question's end report to exactly the question it names.
+- edit_file: forgel_code/interactive.py — Add the helper that tells which question a report of its end is about.
+- edit_file: tests/test_questions.py — Prove the set that shares one identifier stays apart and routes its answers.
+- edit_file: tests/test_questions.py — Add the shared-identifier sample the new tests use.
+- run: ['python3', '-m', 'py_compile', 'forgel_code/interactive.py', 'forgel_code/stream.py', 'tests/test_questions.py', 'tests/delivery_engine.py', 'tests/test_release_audit_session.py'] — Check every edited module compiles.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions'] — Run the question tests first.
+- edit_file: tests/test_questions.py — Check the question surface, not the statement that names the answered question.
+- edit_file: tests/test_questions.py — Assert the remaining list from what the surface holds.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions'] — Re-run the question tests.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn'] — Run the real-terminal question-list condition against the installed client.
+- edit_file: tests/test_release_audit_session.py — Match the option labels the engine gave.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn'] — Re-run the question-list condition.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words'] — Run the other question conditions of the real-terminal proof.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — Run the project-mode condition of the real-terminal proof.
+- edit_file: forgel_code/interactive.py — Temporarily reproduce the old identifier-only identity to prove the new tests catch the defect.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions.SharedIdentifierQuestionsTest'] — Confirm the stand-in proof fails under the old identity rule.
+- edit_file: forgel_code/interactive.py — Restore the content-aware identity.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions.SharedIdentifierQuestionsTest'] — Confirm the restored fix passes the same proof.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_session_stream', 'tests.test_stub_contract', 'tests.test_project'] — Run the question, stream, contract and project tests.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Run the whole real-terminal proof module.
+- read_file: CHANGELOG.md — Read the task's changelog entry.
+- run: ['python3', '-m', 'unittest', 'tests.test_actions', 'tests.test_proposal', 'tests.test_regions', 'tests.test_redraw_scope', 'tests.test_screen', 'tests.test_live_work'] — Check the neighbouring stream, screen and work-section behaviours.
+- edit_file: CHANGELOG.md — Record the corrected question list and answer attribution in the release notes.
+- read_file: forgel_code/interactive.py — Review the identity helpers.
+- read_file: forgel_code/interactive.py — Review the question state methods.
+- edit_file: forgel_code/interactive.py — Drop the parameter the identity now makes unnecessary.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions'] — Re-run question tests after the signature change.
+- search_files: keep_question\(|current_input\( @ . — Check for remaining callers of the changed methods.
+- search_files: while the answer|running request|already arriving|moment @ tests/test_questions.py — Check the coverage of a question arriving during a running request.
+- search_files: before the request ends|while it works|still runs|running @ tests/test_questions.py — Find the existing coverage of a question during a running request.
+- edit_file: tests/test_questions.py — Prove a question reaches the screen while the request that asked it still runs.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions.ShownQuestionTest'] — Run the question display tests including the new running-request one.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session'] — Run the changed test modules together.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — Check whether the timeout is a flake or a regression.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session'] — Repeat the combined run to judge the earlier timeout.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent', 'tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — Run the exact task test command before finishing.
+- edit_file: tests/test_questions.py — Prove a set-carried report reaches the ordered question list.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions'] — Run the question tests with the new set-carried report proof.
+- read_file: forgel_code/stream.py — Review the final question event parsing.
+- search_files: port twice|ask_about_the_port|q-port|q-host @ . — Confirm nothing still refers to the replaced scenario.
+- read_file: docs/engine-contract.md — Review the recorded question contract.
+- edit_file: docs/engine-contract.md — State the identity rule plainly.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent', 'tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — Final run of the changed tests after every edit.

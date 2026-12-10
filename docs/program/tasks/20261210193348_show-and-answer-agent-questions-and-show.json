@@ -110,6 +110,7 @@
     "python3",
     "-m",
     "unittest",
+    "tests.test_questions",
     "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent",
     "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn",
     "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words",
@@ -157,7 +158,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -182,16 +183,28 @@
     {
       "status": "pending",
       "at": "2026-12-10T20:03:45+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T20:03:51+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T20:20:44+00:00"
     }
   ],
   "created_at": "2026-12-10T19:33:48+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-10T20:03:51+00:00",
+  "finished_at": "2026-12-10T20:20:44+00:00",
   "result": {
-    "summary": "Extended the client's real-terminal verification to the agent question surface and to both project modes; no product code needed changing because the behaviours themselves were delivered by earlier tasks in this release.\n\nThe installed-client proof (`tests/test_release_audit_session.py`) now drives the real client on a terminal session through four conditions and fails on a regression of any of them:\n- one question is shown while the request that asked it is still open (the request's open marker is present), with its prompt, both ready-made answers with their descriptions, the free-text answer and the waiting state; picking an answer with the arrows delivers exactly `{\"question\": \"q-database\", \"selected\": [\"sqlite\"], \"text\": \"\"}`, the agent continues, and typing words instead replaces the marked answer and delivers exactly those words; nothing is delivered before an explicit pick or typed answer;\n- two questions waiting at once appear as one ordered list (order asserted, count \"1 of 2 · 1 still waiting\"), a typed answer reaches only `q-port` while `q-host` keeps waiting and then shows its own options and free-text form, after which `q-host` receives its own picked answer; the answered question disappears while the other keeps its place;\n- a question that accepts several answers shows unchecked entries, keeps two of them marked at once with their marked state visible, lets typed words stand beside them, and delivers exactly `[\"lint\", \"unit\"]` plus `\"and the audit too\"`;\n- with no project set, messages naming `acme`, another project and no project all appear while the screen still states `project: none (no project is set)` / `no project selected` and never adopts the engine's current project; with a project selected through the session (`use acme`) and with a project taken from the startup folder, only that project's message appears and the other project's message never reaches the output at all.\n\nThe stand-in engine (`tests/delivery_engine.py`) gained the question scenarios (single, two at once, multi-answer), the project-naming daemon messages, a `project-for` answer and an `active` answer naming the engine's own current project, all within the recorded engine contract. `CHANGELOG.md` records the extended verification.\n\nVerification: `python3 -m unittest tests.test_release_audit_session tests.test_questions tests.test_project` — 89 tests pass; the whole real-terminal proof module (8 tests) was also run on its own and passes. No test was removed, skipped or weakened.; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: every answer is attributed to the question it answers and no answer is applied to another question [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 2026010",
+    "summary": "Fixed the pending-question list and the answer routing that the real-terminal gate found red.\n\nRoot cause: the client told questions apart by identifier alone. An engine that asks a whole set of questions in one call may name them all with that call's identifier, so every new question replaced the previous one in place: the screen showed only the latest question, never said which one was being answered or how many still waited, and the owner's answer for the visible question was delivered against the first unanswered one — a question's recorded decision carried another question's prompt or choice.\n\nChange:\n- `forgel_code/interactive.py`: a question is now told apart by the identifier it carries together with its own text, options and multi-answer flag (`question_key`). A set sharing one identifier keeps every question in its own ordered place, so the surface draws it as one list that names the current question's position and the number still waiting. The question and its in-progress answer are read under one lock, so a report arriving while a key is acted on can never make words meant for one question the answer to another. Answered bookkeeping is keyed by the same identity, and a report of a question being over drops exactly the question it names — by its own words, or the first one that carries an identifier it shares — never the whole set. A report may carry a whole set of questions, each taken in order.\n- `forgel_code/stream.py`: reads a question report that carries its own fields as one object (`question`/`ask`/`prompt`) and a report that carries a whole set of questions (`questions`/`asks`/`items`), in the order given.\n- `docs/engine-contract.md`: records those permitted report forms and the rule that a shared identifier does not make several questions one question.\n- `tests/delivery_engine.py`: the multi-question scenario now asks three questions under one identifier, one answer per question in order, and echoes each decision with the question it was for.\n- `tests/test_release_audit_session.py`: the question-list condition now drives those three questions in the real installed client on a pseudo-terminal, asserts \"1 of 3 · 2 still waiting\", \"2 of 3 · 1 still waiting\" and \"3 of 3 · 0 still waiting\" as they are answered, the order of the list, that the answered question leaves the screen and the others wait, and that each recorded decision carries exactly the option or words given for the question that was current, with the agent continuing after each.\n- `tests/test_questions.py`: added question-event coverage for a question that carries its own report and for a set carried by one report; added a shared-identifier session proof (kept in ask order, count 1 of 3 → 2 of 3, each answer reaching its own question, answered question leaving the others, one question being over leaving the rest, a set-carried report shown as one list) and a proof that a question is on the screen while the request that asked it is still open.\n\nEvidence: running the new proof against the previous identifier-only rule fails (only the last question shown, no position/count, four failures) and passes with the fix; the real-terminal condition shows the three-question list and per-question decisions. Task command runs 46 tests, all green.",
     "files_changed": [
       "CHANGELOG.md",
+      "docs/engine-contract.md",
+      "forgel_code/interactive.py",
+      "forgel_code/stream.py",
       "tests/delivery_engine.py",
+      "tests/test_questions.py",
       "tests/test_release_audit_session.py"
     ],
     "commands": [
@@ -388,9 +401,258 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "forgel-code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "forgel_code/interactive.py",
+          "forgel_code/stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "forgel_code/interactive.py",
+          "forgel_code/stream.py",
+          "tests/test_questions.py",
+          "tests/delivery_engine.py",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions.SharedIdentifierQuestionsTest"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions.SharedIdentifierQuestionsTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_session_stream",
+          "tests.test_stub_contract",
+          "tests.test_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_actions",
+          "tests.test_proposal",
+          "tests.test_regions",
+          "tests.test_redraw_scope",
+          "tests.test_screen",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions.ShownQuestionTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "....\n----------------------------------------------------------------------\nRan 4 tests in 18.919s\n\nOK\n",
+    "test_output": "..............................................\n----------------------------------------------------------------------\nRan 46 tests in 26.863s\n\nOK\n",
     "assumptions": [
       "Each reported question carries an identity of its own, so an answer can be attached to exactly the question that asked it without the client guessing.",
       "The client shows any question the engine reports; whether an agent may pose one is decided by the engine, so nothing is shown when an ungranted agent asks nothing.",
@@ -400,33 +662,34 @@
       "When no project is set the engine's own current project is not consulted at all; the client keeps its explicit 'no project' state and shows everything unfiltered.",
       "A session at rest is covered by an existing real-terminal condition; a question becoming pending while a request is already running has no separate real-terminal condition of its own, so that timing is judged by the repository's own checks and by review.",
       "The existing condition that a project is not inherited demonstrates that the engine's current project is not adopted.",
-      "The repository's real-terminal verification is the installed client started by name on a pseudo-terminal with TERM=xterm-256color (the harness every earlier client behaviour is proven with); the task declares no separate end-to-end command.",
-      "The delivered question list shows the question being answered in full and the questions still waiting by their prompt; each waiting question shows its own options and free-text form when it becomes current.",
-      "The engine's current project is answered by the stand-in but never consulted by the client, so the no-project proof fails if a later change adopts it."
+      "An engine may name a whole set of questions asked in one call with that call's identifier and read one answer per question in the order it asked them; the client therefore tells questions apart by identifier together with their text and options.",
+      "A question report may carry the question's own fields in one object or a whole set of questions; both are accepted as permitted report forms and recorded in the engine contract.",
+      "The delivered question surface keeps its look: the current question is expanded with its options, the others are named in ask order under a count line that states the position and how many still wait."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 95,
-      "estimated_input_tokens": 7863932,
-      "provider_input_tokens": 10376390,
-      "provider_output_tokens": 57583,
-      "cache_hit_tokens": 10262016,
-      "cache_miss_tokens": 114374,
-      "estimated_tokens": 118178,
+      "model_calls": 190,
+      "estimated_input_tokens": 17426534,
+      "provider_input_tokens": 23266362,
+      "provider_output_tokens": 129543,
+      "cache_hit_tokens": 23033856,
+      "cache_miss_tokens": 232506,
+      "estimated_tokens": 137171,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "7434747d21c8ae742ce565cab8e0cb2779d65218",
-      "head": "57a9d035f0207ead043cb02a4af6d07f289e3a51",
-      "commit": "57a9d035f0207ead043cb02a4af6d07f289e3a51",
+      "base": "57a9d035f0207ead043cb02a4af6d07f289e3a51",
+      "head": "33d7cf4edcf7300a4874cbfe48506de28bcfff85",
+      "commit": "33d7cf4edcf7300a4874cbfe48506de28bcfff85",
       "commits": [
-        "57a9d035f0207ead043cb02a4af6d07f289e3a51"
+        "57a9d035f0207ead043cb02a4af6d07f289e3a51",
+        "33d7cf4edcf7300a4874cbfe48506de28bcfff85"
       ]
     },
     "report": "docs/program/agent/20261210193348_show-and-answer-agent-questions-and-show.md",
@@ -487,6 +750,7 @@
       "kind": "check",
       "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: every answer is attributed to the question it answers and no answer is applied to another question [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 2026010",
       "retryable": null
-    }
+    },
+    "failure": {}
   }
 }
