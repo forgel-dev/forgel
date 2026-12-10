@@ -45,211 +45,318 @@
     {
       "id": "D-001",
       "decision": "The interactive client moves to a separate public repository in the same organization as the engine.",
-      "source": "User, 2026-11-16 21:14"
+      "source": "User, 2026-11-16 21:14",
+      "supersedes": ""
     },
     {
       "id": "D-002",
       "decision": "The client is a thin UI over the engine's parameterized commands. It does not call the model, read project files or run checks itself. Model access, the sandbox, independent QA, review and release approval stay in the engine.",
-      "source": "User, 2026-11-16 18:31"
+      "source": "User, 2026-11-16 18:31",
+      "supersedes": ""
     },
     {
       "id": "D-003",
       "decision": "The base parameterized command line (`forgel <command>`) stays in the engine. The separate client replaces the interactive chat mode.",
-      "source": "User, 2026-11-16 18:31"
+      "source": "User, 2026-11-16 18:31",
+      "supersedes": ""
     },
     {
       "id": "D-004",
       "decision": "The client's working name is Forgel Code. It is a Python client installed as `forgel-code`, follows a Pareto 20/80 scope and imports nothing from the engine.",
-      "source": "User accepted the proposal, 2026-11-16 18:34"
+      "source": "User accepted the proposal, 2026-11-16 18:34",
+      "supersedes": ""
     },
     {
       "id": "D-005",
       "decision": "The second repository is public and lives in the same organization as the first (`forgel-dev`).",
-      "source": "User, 2026-11-16 21:14"
+      "source": "User, 2026-11-16 21:14",
+      "supersedes": ""
     },
     {
       "id": "D-006",
       "decision": "The work happens in order: machine-readable engine commands first, then the client repository and the console move, then removal of the replaced chat mode from the engine.",
-      "source": "User accepted the proposal, 2026-11-16 18:34"
+      "source": "User accepted the proposal, 2026-11-16 18:34",
+      "supersedes": ""
     },
     {
       "id": "D-007",
       "decision": "The single free-text engine entry point is `forgel say`. Every client-facing operation is a parameterized command with an optional single JSON object on stdout; the active project is an engine-side session with the default key `local`.",
-      "source": "User accepted the proposal, 2026-11-16 18:34"
+      "source": "User accepted the proposal, 2026-11-16 18:34",
+      "supersedes": ""
     },
     {
       "id": "D-008",
       "decision": "Rework Forgel Code into a full interactive agent environment like Claude Code; the existing console utility with one input-output stream is explicitly rejected.",
-      "source": "Owner: 'Сейчас `forgel-code` это просто консольная утилита с вводом. Это не то что планировалось изначально: должна быть полноценная интерактивная агентская среда по типу Claude Code.'"
+      "source": "Owner: 'Сейчас `forgel-code` это просто консольная утилита с вводом. Это не то что планировалось изначально: должна быть полноценная интерактивная агентская среда по типу Claude Code.'",
+      "supersedes": ""
     },
     {
       "id": "D-009",
       "decision": "The original 20/80 requirement means a real slice of Claude Code functionality, not the approximately 1% delivered by prior console iterations.",
-      "source": "Owner: 'ИСХОДНОЕ ТРЕБОВАНИЕ БЫЛО ФУНКЦИОНАЛ CLAUDE CODE ПО ПАРЕТО-ПРИНЦИПУ 20/80 - НИ РАЗУ ОНО НЕ БЫЛО УДОВЛЕТВОРЕНО, КАЖДЫЙ РАЗ ДЕЛАЛСЯ ПОЛНОСТЬЮ ДРУГОЙ ПРОДУКТ'."
+      "source": "Owner: 'ИСХОДНОЕ ТРЕБОВАНИЕ БЫЛО ФУНКЦИОНАЛ CLAUDE CODE ПО ПАРЕТО-ПРИНЦИПУ 20/80 - НИ РАЗУ ОНО НЕ БЫЛО УДОВЛЕТВОРЕНО, КАЖДЫЙ РАЗ ДЕЛАЛСЯ ПОЛНОСТЬЮ ДРУГОЙ ПРОДУКТ'.",
+      "supersedes": ""
     },
     {
       "id": "D-010",
       "decision": "The client must provide non-linear I/O, keyboard handling such as arrows, unlimited input length, and Markdown highlighting.",
-      "source": "Owner: 'Нужна та же система работы с I/O (т.е. не один линейный поток), обработка клавиатуры - стрелки и т.д., без ограничений на длину ввода, подсветка markdown в ответах'."
+      "source": "Owner: 'Нужна та же система работы с I/O (т.е. не один линейный поток), обработка клавиатуры - стрелки и т.д., без ограничений на длину ввода, подсветка markdown в ответах'.",
+      "supersedes": ""
     },
     {
       "id": "D-011",
       "decision": "The agent dialog must show tool calls and actions, diffs, Markdown-highlighted replies, and context/history, and must not be a single-threaded I/O loop.",
-      "source": "Owner: 'диалог с агентом - не однопоточный I/O, отображение tool calls и действий, диффы, подсветка markdown в ответах, контекст/история и т.д.'"
+      "source": "Owner: 'диалог с агентом - не однопоточный I/O, отображение tool calls и действий, диффы, подсветка markdown в ответах, контекст/история и т.д.'",
+      "supersedes": ""
     },
     {
       "id": "D-012",
       "decision": "Forgel Code is a thin UI client over the Forgel engine; the parameterized engine CLI remains, and the chat mode is what gets replaced.",
-      "source": "Owner: 'Claude Code работает напрямую с моделью, Forgel Code - как тонкий UI-клиент поверх основного движка харнеса. Базовый CLI-интерфейс с непосредственным выполнением команд через параметры оставляем на месте - клиент работает через него, заменяем именно режим чата.'"
+      "source": "Owner: 'Claude Code работает напрямую с моделью, Forgel Code - как тонкий UI-клиент поверх основного движка харнеса. Базовый CLI-интерфейс с непосредственным выполнением команд через параметры оставляем на месте - клиент работает через него, заменяем именно режим чата.'",
+      "supersedes": ""
     },
     {
       "id": "D-013",
       "decision": "The client lives in a second public repository named `code` in the same organization as the engine, `forgel-dev`.",
-      "source": "Owner: 'Продолжаем с разделением на два репозитория, второй публичный в той же организации что и первый'."
+      "source": "Owner: 'Продолжаем с разделением на два репозитория, второй публичный в той же организации что и первый'.",
+      "supersedes": ""
     },
     {
       "id": "D-014",
       "decision": "The owner agreed to the proposed split: engine keeps the command surface, the client is installed as `forgel-code`, and the client does not import engine internals.",
-      "source": "Owner: 'Да давай попробуем так как ты описал, начинай'."
+      "source": "Owner: 'Да давай попробуем так как ты описал, начинай'.",
+      "supersedes": ""
     },
     {
       "id": "D-015",
       "decision": "The previously invented machine-readable-failures requirement is cancelled; the existing feature document is the source of truth.",
-      "source": "Owner: 'Отменяем текущую задачу. Я не просил выдумывать несуществующие требования там уже ЛЕЖИТ документ с новыми требованиями ... ВОТ ЕГО НАДО ВЫПОЛНИТЬ' and 'Отменяем задачу 20261123192641_machine-readable-failures-for-every-clie Продолжаем со следующей'."
+      "source": "Owner: 'Отменяем текущую задачу. Я не просил выдумывать несуществующие требования там уже ЛЕЖИТ документ с новыми требованиями ... ВОТ ЕГО НАДО ВЫПОЛНИТЬ' and 'Отменяем задачу 20261123192641_machine-readable-failures-for-every-clie Продолжаем со следующей'.",
+      "supersedes": ""
     },
     {
       "id": "D-016",
       "decision": "The blocked Forgel Code release must be replanned, repeatedly if necessary, rather than left as one oversized task.",
-      "source": "Owner repeatedly: 'Перепланируй релиз'."
+      "source": "Owner repeatedly: 'Перепланируй релиз'.",
+      "supersedes": ""
     },
     {
       "id": "D-017",
       "decision": "The Forgel engine may be changed in this release if that is required to deliver the Claude Code-level environment.",
-      "source": "Owner: 'Да можешь менять движок в этом релизе если это требуется'."
+      "source": "Owner: 'Да можешь менять движок в этом релизе если это требуется'.",
+      "supersedes": ""
     },
     {
       "id": "D-018",
       "decision": "The current Forgel Code client is unusable in a real terminal; the reported defects (status message reprinted on almost any terminal action such as scrolling or selection, selection immediately disappearing so text cannot be copied, input lag of roughly half a second) must be fixed rather than worked around.",
-      "source": "Owner message, 2026-12-02: «на данный момент пользоваться невозможно… почти любое действие в терминале (прокрутка, выделение текста) приводит к повторному выводу статусного сообщения… текст не копируется — выделение сразу слетает… ввод работает с большой задержкой»"
+      "source": "Owner message, 2026-12-02: «на данный момент пользоваться невозможно… почти любое действие в терминале (прокрутка, выделение текста) приводит к повторному выводу статусного сообщения… текст не копируется — выделение сразу слетает… ввод работает с большой задержкой»",
+      "supersedes": ""
     },
     {
       "id": "D-019",
       "decision": "Verification must be a full end-to-end run in a real terminal (container-based or equivalent) covering the main usage scenarios — typing text, entering commands, scrolling, selection and copying, different answer formats such as diffs and markdown, and everything else in the requirements.",
-      "source": "Owner message, 2026-12-02: «нужен полноценный e2e в реальном терминале (докер или что-то такое) покрывающий основные сценарии использования (ввод текста, ввод команд, скролл, выделение, разные форматы ответа — диффы, маркдаун и т.д., всё что есть в требованиях)»"
+      "source": "Owner message, 2026-12-02: «нужен полноценный e2e в реальном терминале (докер или что-то такое) покрывающий основные сценарии использования (ввод текста, ввод команд, скролл, выделение, разные форматы ответа — диффы, маркдаун и т.д., всё что есть в требованиях)»",
+      "supersedes": ""
     },
     {
       "id": "D-020",
       "decision": "Verification on stubs or simulated input does not count; the real client's terminal handling must be exercised.",
-      "source": "Owner message, 2026-12-02: «Скорее всего e2e тестирование не проводилось либо проводилось на каких-то заглушках» — recorded as an explicit non-acceptance of stand-in verification"
+      "source": "Owner message, 2026-12-02: «Скорее всего e2e тестирование не проводилось либо проводилось на каких-то заглушках» — recorded as an explicit non-acceptance of stand-in verification",
+      "supersedes": ""
     },
     {
       "id": "D-021",
       "decision": "Replan the release: the already-started client work is carried into the new plan, work then proceeds by the new order of steps, followed by verification and publication.",
-      "source": "Owner: «Перепланируй релиз»; assistant response confirming the replan preserves the started client work and that work proceeds by the new step order, then verification and publication"
+      "source": "Owner: «Перепланируй релиз»; assistant response confirming the replan preserves the started client work and that work proceeds by the new step order, then verification and publication",
+      "supersedes": ""
     },
     {
       "id": "D-022",
       "decision": "Changing the engine itself is permitted in this line of work when it is required to reach the agreed experience.",
-      "source": "Owner: «Да можешь менять движок в этом релизе если это требуется» (given while planning the client rework release, carried forward as standing permission)"
+      "source": "Owner: «Да можешь менять движок в этом релизе если это требуется» (given while planning the client rework release, carried forward as standing permission)",
+      "supersedes": ""
     },
     {
       "id": "D-023",
       "decision": "Tests that read documentation text are forbidden by the project's process rules, because such tests were written before those rules and make the process loop; correctness of documentation is judged by reading it.",
-      "source": "Owner: «надо дописать пункт про удаление теста на README т.к. он нарушает текущий процесс — был написан до введения правил запрещающих тесты на документацию из-за чего процесс теперь ходит по кругу»"
+      "source": "Owner: «надо дописать пункт про удаление теста на README т.к. он нарушает текущий процесс — был написан до введения правил запрещающих тесты на документацию из-за чего процесс теперь ходит по кругу»",
+      "supersedes": ""
     },
     {
       "id": "D-024",
       "decision": "The owner will not hand-edit configuration (e.g. PATH) or otherwise repair a misbehaving installer by hand; the delivered installation must work as shipped.",
-      "source": "Owner: «Я НЕ БУДУ НИЧЕГО ДОПИСЫВАТЬ ЭТО НЕПРАВИЛЬНО СРАБОТАВШИЙ УСТАНОВЩИК — НУЖНО ЕГО ЧИНИТЬ»"
+      "source": "Owner: «Я НЕ БУДУ НИЧЕГО ДОПИСЫВАТЬ ЭТО НЕПРАВИЛЬНО СРАБОТАВШИЙ УСТАНОВЩИК — НУЖНО ЕГО ЧИНИТЬ»",
+      "supersedes": ""
     },
     {
       "id": "D-025",
       "decision": "Replan the release: the already-started client work is carried into the new plan rather than discarded, the remaining work is re-cut into a new ordered step list, and work proceeds by that order, followed by verification, audit and publication of 0.5.0.",
-      "source": "Owner: «Перепланируй релиз» (repeated); the replan superseded one task, created the new ordered task list, and carried the in-flight typing-responsiveness work and its files into the new plan"
+      "source": "Owner: «Перепланируй релиз» (repeated); the replan superseded one task, created the new ordered task list, and carried the in-flight typing-responsiveness work and its files into the new plan",
+      "supersedes": ""
     },
     {
       "id": "D-026",
       "decision": "Changing the engine itself is permitted in this release when it is required to reach the agreed terminal experience; such changes must be justified in the task report.",
-      "source": "Owner: «Да можешь менять движок в этом релизе если это требуется»"
+      "source": "Owner: «Да можешь менять движок в этом релизе если это требуется»",
+      "supersedes": ""
     },
     {
       "id": "D-027",
       "decision": "The owner will not hand-edit configuration (e.g. PATH) or otherwise repair a misbehaving installer by hand; the delivered installation must work as shipped, including from a new terminal after install.",
-      "source": "Owner: «Я НЕ БУДУ НИЧЕГО ДОПИСЫВАТЬ ЭТО НЕПРАВИЛЬНО СРАБОТАВШИЙ УСТАНОВЩИК — НУЖНО ЕГО ЧИНИТЬ»; and earlier: a stable installed copy is required rather than running from a repository checkout"
+      "source": "Owner: «Я НЕ БУДУ НИЧЕГО ДОПИСЫВАТЬ ЭТО НЕПРАВИЛЬНО СРАБОТАВШИЙ УСТАНОВЩИК — НУЖНО ЕГО ЧИНИТЬ»; and earlier: a stable installed copy is required rather than running from a repository checkout",
+      "supersedes": ""
     },
     {
       "id": "D-028",
       "decision": "Startup must not print the entire history of completed tasks as one continuous list; instead there is a dedicated section of the screen of at most two rows showing the current task, the last completed task (with a count of completed tasks when there are any) and the next task in the queue (with a count of the remaining queued tasks when there are any)",
-      "source": "Owner's message, remark 1"
+      "source": "Owner's message, remark 1",
+      "supersedes": ""
     },
     {
       "id": "D-029",
       "decision": "The task section shows only tasks of the current project; when no project is selected it says so instead of showing tasks of other projects",
-      "source": "Owner's message, remark 1"
+      "source": "Owner's message, remark 1",
+      "supersedes": ""
     },
     {
       "id": "D-030",
       "decision": "On start the client shows an ASCII logo together with the engine version and the Forgel Code version",
-      "source": "Owner's message, remark 2"
+      "source": "Owner's message, remark 2",
+      "supersedes": ""
     },
     {
       "id": "D-031",
       "decision": "The screen's regions — current project, task list, input window and current work — are made visibly distinct with different colours, and the input window has a border",
-      "source": "Owner's message, remark 3"
+      "source": "Owner's message, remark 3",
+      "supersedes": ""
     },
     {
       "id": "D-032",
       "decision": "Startup must not print the entire history of completed tasks as one continuous list; instead there is a dedicated section of the screen of at most two rows showing the current task, the last completed task with a completed count when there are any, and the next task in the queue with a remaining-queued count when there are any.",
-      "source": "Owner message 'Замечания по Forgel Code', item 1"
+      "source": "Owner message 'Замечания по Forgel Code', item 1",
+      "supersedes": ""
     },
     {
       "id": "D-033",
       "decision": "The task section shows only tasks of the current project; when no project is selected it says so instead of showing tasks of other projects.",
-      "source": "Owner message 'Замечания по Forgel Code', item 1"
+      "source": "Owner message 'Замечания по Forgel Code', item 1",
+      "supersedes": ""
     },
     {
       "id": "D-034",
       "decision": "On start the client shows an ASCII logo together with the engine version and the Forgel Code version.",
-      "source": "Owner message 'Замечания по Forgel Code', item 2"
+      "source": "Owner message 'Замечания по Forgel Code', item 2",
+      "supersedes": ""
     },
     {
       "id": "D-035",
       "decision": "The screen's regions — current project, task list, input window, and current work — are made visibly distinct with different colors, and the input window has a border.",
-      "source": "Owner message 'Замечания по Forgel Code', item 3"
+      "source": "Owner message 'Замечания по Forgel Code', item 3",
+      "supersedes": ""
     },
     {
       "id": "D-036",
       "decision": "Replan the release before continuing execution.",
-      "source": "Owner's latest message: 'Перепланируй релиз'"
+      "source": "Owner's latest message: 'Перепланируй релиз'",
+      "supersedes": ""
     },
     {
       "id": "D-037",
       "decision": "The active project is determined automatically from the current folder: when the folder lies inside a repository that is attached to a project, that project is set active at start.",
-      "source": "message 1 of the new remarks"
+      "source": "message 1 of the new remarks",
+      "supersedes": ""
     },
     {
       "id": "D-038",
       "decision": "When the client runs outside a repository attached to a project, the project is inherited from the engine's current project and shown as active in the client as well.",
-      "source": "message 2 of the new remarks"
+      "source": "message 2 of the new remarks",
+      "supersedes": ""
     },
     {
       "id": "D-039",
       "decision": "The client must show current progress on the task or release in real time; today the task goes to the engine and nothing more is printed.",
-      "source": "message 3 of the new remarks"
+      "source": "message 3 of the new remarks",
+      "supersedes": ""
     },
     {
       "id": "D-040",
       "decision": "Up/Down work when moving between lines but on long lines do not reach the start or the end; Down on a long last line must move to the end of the line, which today does nothing and shows only the part of the line before the wrap.",
-      "source": "message 4 of the new remarks"
+      "source": "message 4 of the new remarks",
+      "supersedes": ""
     },
     {
       "id": "D-041",
       "decision": "The four remarks are the next part of the same client work; the previously delivered screen, colour and real-terminal requirements stay in force.",
-      "source": "the conversation about the client screen, plus this message"
+      "source": "the conversation about the client screen, plus this message",
+      "supersedes": ""
+    },
+    {
+      "id": "D-042",
+      "decision": "Bottom-of-screen artefacts on resize must be removed.",
+      "source": "New message, item 1",
+      "supersedes": ""
+    },
+    {
+      "id": "D-043",
+      "decision": "A pasted text with a line break must not send the message; it only fills the input.",
+      "source": "New message, item 2",
+      "supersedes": ""
+    },
+    {
+      "id": "D-044",
+      "decision": "A universal agent question mechanism: options plus a free-text answer, several questions as a list, access granted only to agents that need it.",
+      "source": "New message, item 3",
+      "supersedes": ""
+    },
+    {
+      "id": "D-045",
+      "decision": "Forgel Code renders questions as options with choose-or-type-your-own, like Claude Code.",
+      "source": "New message, item 3",
+      "supersedes": ""
+    },
+    {
+      "id": "D-046",
+      "decision": "A separate multi-select variant with a checkbox UI and a free-text form is required.",
+      "source": "New message, item 3",
+      "supersedes": ""
+    },
+    {
+      "id": "D-047",
+      "decision": "Exactly two project modes: an explicitly set project (by command or from the folder) where only its messages are shown and everything is attributed to it, or no project where every daemon message is shown unfiltered.",
+      "source": "New message, item 4",
+      "supersedes": ""
+    },
+    {
+      "id": "D-048",
+      "decision": "Inheriting the project from the engine's current project is removed.",
+      "source": "New message, item 4",
+      "supersedes": ""
+    },
+    {
+      "id": "D-049",
+      "decision": "The engine's commands are entered through `/` with a suggestion list navigable by arrows and accepted with Enter, and hand-typing must also work without breaking normal arrow and Enter behaviour.",
+      "source": "New message, item 5",
+      "supersedes": ""
+    },
+    {
+      "id": "D-050",
+      "decision": "The free-text entry point may be excluded from the slash commands.",
+      "source": "New message, item 5",
+      "supersedes": ""
+    },
+    {
+      "id": "D-051",
+      "decision": "Real-terminal end-to-end verification remains mandatory and must fail on a regression.",
+      "source": "D-019, D-020, D-041 and the new message",
+      "supersedes": ""
+    },
+    {
+      "id": "D-052",
+      "decision": "Project inheritance from the engine is dropped and replaces the earlier inheritance rule: when the project is set neither by the folder nor by a command, Forgel Code shows every daemon message unfiltered; items 1, 2, 3 and 5 of the same request are unchanged and go into work after this decision.",
+      "source": "Owner: «Вариант 1. Убираем старое решение D-038 и заменяем его новым: если проект не задан ни папкой, ни командой, Forgel Code показывает все сообщения демона без фильтрации; наследование проекта от движка убираем.»",
+      "supersedes": "D-038"
     }
   ],
   "roadmap": {
     "milestones": []
   },
-  "request_digest": ""
+  "request_digest": "19eb5b83120319e3f373ae4f01b2398743a8166dba843ee10d02273762426d4b"
 }
