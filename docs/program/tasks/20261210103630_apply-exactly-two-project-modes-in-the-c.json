@@ -1,0 +1,273 @@
+{
+  "id": "20261210103630_apply-exactly-two-project-modes-in-the-c",
+  "title": "Apply exactly two project modes in the client",
+  "spec": "docs/program/specs/20261210103630_apply-exactly-two-project-modes-in-the-c.md",
+  "summary": "Forgel Code keeps only two modes: an explicitly set project, chosen by command or derived from the working folder, where only that project's daemon messages are shown and everything sent is attributed to it; or no project, where every daemon message is shown unfiltered. Inheritance of the project from the engine is removed, so nothing is ever attributed to a project the owner did not set.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Choosing the project: start folder, the owner's choice and clearing",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "The two project modes in effect",
+      "requirements": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "The screen and the working state state the mode",
+      "requirements": [
+        11,
+        12
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_project"
+  ],
+  "assumptions": [],
+  "plan_id": "20261210101435_make-the-forgel-code-terminal-client-red",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-10T10:36:30+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T11:31:02+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-10T11:41:01+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T11:41:02+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T11:43:06+00:00"
+    }
+  ],
+  "created_at": "2026-12-10T10:36:30+00:00",
+  "started_at": "2026-12-10T11:41:02+00:00",
+  "finished_at": "2026-12-10T11:43:06+00:00",
+  "result": {
+    "resume_count": 1,
+    "resumed_at": "2026-12-10T11:41:01+00:00",
+    "summary": "Applied exactly the two project modes to the client. The active project now comes from one place only, the startup folder: `forgel_code/project.py` asks the engine which project owns that folder, and returns one of three distinct outcomes — the folder's project (`FOLDER`), no project at all (`NONE`) when no attached repository contains the folder, or undetermined (`UNKNOWN`) when the folder could not be consulted. The engine's own current project is never asked about and never becomes the session's project, and a project selected earlier never decides the folder.\n\nThe session (`forgel_code/interactive.py`) resolves the project once, before the first screen, and never again, so a later switch or clear stays in force. The header names the active project together with its origin (`from the startup folder` or `your own selection`) or states plainly `project: none (no project is set)`; a folder that could not be consulted reads as `the active project could not be determined` with the cause stated, kept distinct from the no-project mode. `switch to <key>` sets the owner's project immediately and re-reads the state for it; `clear the project` returns the session to exactly the no-project mode (project, origin, remembered state, work section all reset) and nothing sent afterwards carries a project. The working-state section shows only the active project's tasks and, with no project or an undetermined one, states that instead of showing another project's tasks.\n\n`forgel_code/stream.py` now carries the project (or every name of it) a daemon event gives, and the session shows a message only when it names no project or names the active one; with no project active nothing is filtered. A message naming a project never changes the mode.\n\nDocumentation states the same behaviour: the README's \"Active project\" section, the engine contract's event `project` field and the changelog entry. `tests/test_project.py` was reworked to cover the two modes: folder resolution at the root and below it, no inheritance from the engine, an earlier selection never deciding, the undetermined state, filtering in both modes, clearing showing previously hidden messages, the owner's switch, attribution of what is sent, and the screen/working-state statements. `python3 -m unittest tests.test_project` passes 47 tests.",
+    "files_changed": [
+      "CHANGELOG.md",
+      "README.md",
+      "docs/engine-contract.md",
+      "forgel_code/interactive.py",
+      "forgel_code/project.py",
+      "forgel_code/stream.py",
+      "tests/test_project.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "-U0",
+          "tests/test_project.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "-U0",
+          "--",
+          "tests/test_project.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "forgel_code/stream.py",
+          "forgel_code/project.py",
+          "forgel_code/interactive.py",
+          "docs/engine-contract.md",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...............................................\n----------------------------------------------------------------------\nRan 47 tests in 20.739s\n\nOK\n",
+    "assumptions": [
+      "A daemon message that names no project is shown in both modes, because filtering can only place a message that carries a project; this is the risk mitigation recorded in the spec assumptions.",
+      "The owner's set/clear requests are the existing session phrases `switch to <key>`, `clear the project` and `no project`; the switch still asks the engine to select the project in its session but is never recorded for the working place, so a later session is decided by its folder alone.",
+      "Clearing the project affects only the running session's mode; the engine-side selection made by an earlier switch is left as it was, as the spec's assumptions state.",
+      "The undetermined state is presented as its own statement (`the active project could not be determined`, with the cause) and never as `project: none`, so the two are distinguishable on screen."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 24,
+      "estimated_input_tokens": 1002639,
+      "provider_input_tokens": 1139906,
+      "provider_output_tokens": 10091,
+      "cache_hit_tokens": 1087104,
+      "cache_miss_tokens": 52802,
+      "estimated_tokens": 60250,
+      "state": ""
+    },
+    "test_removals": [
+      {
+        "test": "tests/test_project.py::ResolutionTest::test_the_resolution_asks_the_folder_and_the_engine_project",
+        "reason": "replaced",
+        "replacement": "tests/test_project.py::ResolutionTest::test_the_engine_project_is_never_asked_about"
+      },
+      {
+        "test": "tests/test_project.py::ResolutionTest::test_a_project_selected_earlier_does_not_hide_the_engine_project",
+        "reason": "replaced",
+        "replacement": "tests/test_project.py::ResolutionTest::test_a_project_selected_earlier_does_not_fill_an_empty_folder"
+      },
+      {
+        "test": "tests/test_project.py::ResolutionTest::test_the_engine_project_is_used_when_no_folder_names_one",
+        "reason": "replaced",
+        "replacement": "tests/test_project.py::ResolutionTest::test_the_engine_project_never_becomes_the_sessions_project"
+      },
+      {
+        "test": "tests/test_project.py::ResolutionTest::test_no_project_is_named_when_neither_source_has_one",
+        "reason": "replaced",
+        "replacement": "tests/test_project.py::ResolutionTest::test_no_project_is_the_outcome_when_no_attached_repository_contains_it"
+      },
+      {
+        "test": "tests/test_project.py::ResolutionTest::test_a_source_that_cannot_be_asked_is_reported",
+        "reason": "replaced",
+        "replacement": "tests/test_project.py::ResolutionTest::test_a_source_that_cannot_be_asked_is_reported_as_undetermined"
+      },
+      {
+        "test": "tests/test_project.py::ResolutionTest::test_a_folder_that_cannot_be_consulted_is_reported",
+        "reason": "replaced",
+        "replacement": "tests/test_project.py::ResolutionTest::test_a_folder_that_cannot_be_consulted_leaves_the_project_undetermined"
+      },
+      {
+        "test": "tests/test_project.py::ResolutionTest::test_the_folder_wins_over_the_engine",
+        "reason": "replaced",
+        "replacement": "tests/test_project.py::ResolutionTest::test_the_folder_decides_although_the_engine_works_on_another_project"
+      },
+      {
+        "test": "tests/test_project.py::ResolutionTest::test_the_folder_is_asked_about_before_the_engine",
+        "reason": "replaced",
+        "replacement": "tests/test_project.py::ResolutionTest::test_only_the_folder_is_asked_about"
+      },
+      {
+        "test": "tests/test_project.py::ScreenTest::test_an_engine_project_reads_as_inherited",
+        "reason": "replaced",
+        "replacement": "tests/test_project.py::ScreenTest::test_an_engine_project_is_never_shown_as_active"
+      },
+      {
+        "test": "tests/test_project.py::ScreenTest::test_a_folder_below_an_attached_place_inherits_that_place",
+        "reason": "replaced",
+        "replacement": "tests/test_project.py::ScreenTest::test_a_folder_below_an_attached_place_belongs_to_that_place"
+      },
+      {
+        "test": "tests/test_project.py::EngineFailureTest::test_an_engine_that_cannot_be_asked_leaves_no_project_active",
+        "reason": "replaced",
+        "replacement": "tests/test_project.py::EngineFailureTest::test_an_engine_that_cannot_be_asked_leaves_the_project_undetermined"
+      }
+    ],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "3b656b26823888172e843d38de876548a669f54c",
+      "head": "3342b38281e2e32603944a167f8075488f7e2e11",
+      "commit": "3342b38281e2e32603944a167f8075488f7e2e11",
+      "commits": [
+        "3342b38281e2e32603944a167f8075488f7e2e11"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261210103630_apply-exactly-two-project-modes-in-the-c.md"
+  }
+}
