@@ -133,7 +133,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "paused",
   "state_history": [
     {
       "status": "pending",
@@ -146,6 +146,10 @@
     {
       "status": "failed",
       "at": "2026-12-10T18:20:33+00:00"
+    },
+    {
+      "status": "paused",
+      "at": "2026-12-10T18:21:30+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
@@ -1001,6 +1005,8 @@
       "kind": "agent",
       "message": "The extended real-terminal verification is implemented and works, but two required behaviours cannot be green because the delivered stack does not provide them; completing them is outside this task's non-goals.\n\nWhat is implemented and green: the installed client is driven on a real Xvfb/xterm terminal against the real engine. All previously proven steps still pass (startup identity, region colours, bordered input, working state, movement, other project, folder project, no project, live progress, long-line caret, typing, hand-typed command, answers, details, markup, select/copy, diff, multi-line, editing, long answer, scrolling, idle, old resize, interrupt, continuing). New steps pass: repeated resizes (80x24, 60x18, 120x36, 46x16, 110x32, 64x20, 100x30) with an intact frame and clean bottom, resize while the input holds text and the caret stays at the end, resize while an answer is drawn, a genuine terminal clipboard paste that fills the input with nothing sent and then sends exactly the block once on Enter, slash list opening/narrowing/arrows/Enter/no-match/dismissal, hand-typed equivalence, ordinary arrows and Enter with no list, project set by the owner's command, folder project scope and attribution, engine inheritance refused, and unbuffered/settled screens. The only red steps are:\n1) Agent question surface (FR-6..FR-9): the engine question store holds the pending single-select question for the granted 'planner' agent, but the installed client never draws its prompt, options or descriptions and never answers it, so the question stays pending and no decision reaches the agent. Observed on a session started with the question already pending, after an ordinary request, and while a slow request was running. The engine's live request stream carries no question event and the client does not read the engine's questions command, so the client's question renderer has no input.\n2) Unfiltered project mode (FR-12): with no project set the session states that no project is set, but shows no project's work. Both fixture projects held a running task and their work was moved during the session; neither task title appeared. The client receives no all-project work report at all in this mode.\n\nDecision needed: return the client tasks \"Render agent questions and return the owner's answer\" and \"Apply exactly two project modes in the client\" to implementation (and, if the contract requires it, add the pending-question event to the engine's live stream) and then re-run this verification; or explicitly change the product scope. The verification must stay red until then and must not be weakened or skipped.\n\nThe implemented verification is in the working tree: tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py (real clipboard ownership and paste), environment.yaml scenario list, tests/e2e/README.md, CHANGELOG.md, tests/test_client_terminal_behaviours.py. Unit tests for the changed helpers pass (102 tests: python3 -m unittest tests.test_client_terminal_behaviours tests.test_client_terminal_identity tests.test_client_terminal_work_state tests.test_client_terminal_resume tests.test_environment tests.test_e2e_policy). The full scenario without the two blocked steps ends green."
     },
-    "report": "docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.md"
+    "report": "docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.md",
+    "pause_reason": "",
+    "paused_from": "failed"
   }
 }
