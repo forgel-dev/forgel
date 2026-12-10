@@ -258,9 +258,8 @@ and point the project at them, or wait for a dedicated services sandbox.
 - The Docker image includes `tiktoken`, so context budgets use a real
   tokenizer; a minimal install falls back to a conservative count.
 - A task goes through independent QA and a reviewer by default. A green review
-  is accepted automatically; set `FORGEL_TASK_ACCEPT=human` to leave every
-  task in `review` until `/task accept <id>`. Review-only criteria are part of
-  the reviewer's verdict; only an errored review needs a human.
+  completes the task. Review-only criteria are part of the reviewer's verdict;
+  only an errored review needs a human.
 - Every failure goes to the controlling agent, which reads the failing
   command, its exit code and output and decides whether to retry, rework,
   raise a limit or stop. There is no fixed count of reworks or reviews; the

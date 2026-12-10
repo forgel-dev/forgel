@@ -442,23 +442,6 @@ class SelectionAndAgentTest(unittest.TestCase):
         self.assertIn("Alpha brief marker.", narration_prompt)
         self.assertNotIn("layout:", narration_prompt)
 
-    def test_task_accept_command_finalizes_a_review(self) -> None:
-        router = self._router()
-        project = self._project("Accept", "A brief.")
-        self.ledger.set_session(7, project)
-        layout = ProjectLayout.detect(
-            self.ledger.get_project(project)["workspace"]
-        )
-        task = create_task(
-            layout, "Review me", ["A"], ["B"], repo_id="api"
-        )
-        update_task(layout, task["id"], status="review")
-        reply = router.handle(7, f"/task accept {task['id']}", "@tester")
-        self.assertIn("Accepted", reply.text)
-        updated = get_task(layout, task["id"])
-        assert updated is not None
-        self.assertEqual(updated["status"], "done")
-
     def test_plan_dry_run_previews_without_creating(self) -> None:
         router = self._router()
         project = self._project("Plan", "A brief.")
@@ -551,40 +534,6 @@ class SelectionAndAgentTest(unittest.TestCase):
         self.assertEqual(plan.call_args.args[3], "Bring it to M1")
         narration = self.client.requests[2][-1].content
         self.assertIn("План plan-nl", narration)
-
-    def test_plain_language_accept_action(self) -> None:
-        response = {
-            "kind": "action",
-            "reply": "Accepting the task.",
-            "action": "accept",
-            "action_args": {},
-        }
-        router = self._router(
-            [
-                json.dumps(response),
-                json.dumps(
-                    {"kind": "answer", "reply": "Задача принята."}
-                ),
-            ]
-        )
-        project = self._project("Plain", "A brief.")
-        self.ledger.set_session(7, project)
-        layout = ProjectLayout.detect(
-            self.ledger.get_project(project)["workspace"]
-        )
-        task = create_task(
-            layout, "Review me", ["A"], ["B"], repo_id="api"
-        )
-        update_task(layout, task["id"], status="review")
-        reply = router.handle(
-            7, "прими последнюю задачу", "@tester"
-        )
-        self.assertEqual(reply.text, "Задача принята.")
-        stored = get_task(layout, task["id"])
-        assert stored is not None
-        self.assertEqual(stored["status"], "done")
-        narration = self.client.requests[2][-1].content
-        self.assertIn("принята", narration)
 
     def test_an_implicit_task_is_the_current_one_not_an_older_failure(
         self,

@@ -58,7 +58,7 @@ from .project_config import ConfigError, render_project_config
 from .release import ReleaseError, release_project
 from .release_train import cancel_empty_release, resume_release
 from .runtime_ops import run_operation
-from .task_review import accept_task, reject_task, rerun_review
+from .task_review import rerun_review
 from .program_manifest import entries as manifest_entries
 from .program_manifest import repo_location
 from .projects import ProjectError, create_project, derive_name, resolve_project
@@ -123,7 +123,6 @@ def looks_like_secret(text: str) -> bool:
 DRAIN_ACTIONS = {
     "run",
     "plan",
-    "accept",
     "reject",
     "retry",
     "release_resume",
@@ -773,7 +772,7 @@ class CommandRouter:
         usage = self._text(chat_id, "chat_task_usage")
         tokens = rest.split(maxsplit=2)
         action = tokens[0].lower() if tokens else ""
-        if action not in {"cancel", "retry", "accept", "reject", "review"}:
+        if action not in {"cancel", "retry", "review"}:
             return Reply(usage, failed=True)
         if len(tokens) < 2:
             return Reply(usage, failed=True)
@@ -847,42 +846,6 @@ class CommandRouter:
             return self._error(
                 chat_id, "chat_unknown_task", task=task_id
             )
-        if action == "accept":
-            updated = accept_task(
-                self.settings,
-                self.ledger,
-                project,
-                task,
-                actor="telegram",
-                notes=notes,
-            )
-        else:
-            updated = reject_task(
-                self.settings,
-                self.ledger,
-                project,
-                task,
-                actor="telegram",
-                notes=notes,
-            )
-        commit_task(
-            layout,
-            updated["id"],
-            f"{action.capitalize()} task {updated['id']}",
-        )
-        return Reply(
-            self._text(
-                chat_id,
-                "chat_task_accepted"
-                if action == "accept"
-                else "chat_task_rejected",
-                task=updated["id"],
-                status=self._status_name(
-                    chat_id, updated["status"]
-                ),
-            )
-        )
-
     def _control(self, chat_id: int, rest: str, _actor: str) -> Reply:
         tokens = rest.split(maxsplit=1)
         action = tokens[0].lower() if tokens else ""
@@ -1988,7 +1951,7 @@ class CommandRouter:
             return combine(self._tasks(chat_id, "", actor))
         if action == "run":
             return combine(self._run(chat_id, "", actor))
-        if action in {"accept", "reject", "retry"}:
+        if action == "retry":
             project = self._selected(chat_id)
             if isinstance(project, Reply):
                 return project

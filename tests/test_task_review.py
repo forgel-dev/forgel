@@ -85,7 +85,6 @@ class TaskReviewTest(unittest.TestCase):
             qa_runtime="local",
             task_qa=True,
             task_review=True,
-            task_accept="human",
         )
         self.ledger = Ledger(self.settings.db_path)
         self.addCleanup(self.ledger.close)
@@ -521,7 +520,6 @@ class TaskReviewTest(unittest.TestCase):
             qa_runtime="local",
             task_qa=False,
             task_review=True,
-            task_accept="auto",
         )
         task = self._task()
         data = dict(task.get("result") or {})
@@ -619,7 +617,6 @@ class TaskReviewTest(unittest.TestCase):
             qa_runtime="local",
             task_qa=False,
             task_review=True,
-            task_accept="auto",
         )
         task = self._task()
         for _attempt in range(3):
@@ -719,7 +716,6 @@ class TaskReviewTest(unittest.TestCase):
         stages = [
             event["stage"] for event in self.ledger.events(self.project_id)
         ]
-        self.assertIn("task_accept", stages)
 
     def test_a_stale_escalation_does_not_block_acceptance(self) -> None:
         task = self._task()
@@ -794,7 +790,6 @@ class TaskReviewTest(unittest.TestCase):
             qa_runtime="local",
             task_qa=True,
             task_review=True,
-            task_accept="auto",
         )
         task = self._task()
         process_task_result(
@@ -819,7 +814,6 @@ class TaskReviewTest(unittest.TestCase):
             qa_runtime="local",
             task_qa=True,
             task_review=True,
-            task_accept="auto",
         )
         task = self._task(status="review")
         update_task(
@@ -854,7 +848,6 @@ class TaskReviewTest(unittest.TestCase):
             qa_runtime="local",
             task_qa=True,
             task_review=True,
-            task_accept="auto",
         )
         task = self._task(status="review")
         update_task(
@@ -1094,7 +1087,6 @@ class TaskReviewTest(unittest.TestCase):
             qa_runtime="local",
             task_qa=True,
             task_review=False,
-            task_accept="auto",
         )
         task = self._task()
         process_task_result(

@@ -31,11 +31,9 @@ The driver is an offline smoke of Forgel on itself:
 5. drive one project through a whole cycle of the pipeline, across a recorded
    staging decision, and observe it settle at the outcome it reached.
 
-The run never touches the network, Docker or cloud resources. The product
-default is automatic acceptance (`FORGEL_TASK_ACCEPT=auto`); the driver opts
-into `FORGEL_TASK_ACCEPT=human` to exercise the task acceptance gate: the task
-parks in `review` status with a pending acceptance record, and the driver
-asserts the project never reaches `done` on its own. The temporary home and
+The run never touches the network, Docker or cloud resources. A green review
+completes the task, and the driver observes the project reach `done` through
+its recorded review. The temporary home and
 fixture repository are removed on exit.
 
 The driver exits non-zero when any gate is red (missing scripted model, a task

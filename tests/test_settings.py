@@ -99,14 +99,12 @@ class SettingsTest(unittest.TestCase):
                 {
                     "FORGEL_TASK_QA": "",
                     "FORGEL_TASK_REVIEW": "",
-                    "FORGEL_TASK_ACCEPT": "",
                 },
                 clear=False,
             ):
                 settings = Settings.from_env(tmp)
         self.assertTrue(settings.task_qa)
         self.assertTrue(settings.task_review)
-        self.assertEqual(settings.task_accept, "auto")
         direct = Settings(
             home=Path(tmp),
             registry_path=Path("/x"),
@@ -115,7 +113,6 @@ class SettingsTest(unittest.TestCase):
         )
         self.assertFalse(direct.task_qa)
         self.assertFalse(direct.task_review)
-        self.assertEqual(direct.task_accept, "auto")
 
     def test_free_text_spec_defaults(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -159,14 +156,6 @@ class SettingsTest(unittest.TestCase):
                     ):
                         with self.assertRaises(ValueError):
                             Settings.from_env(tmp)
-
-    def test_invalid_task_accept_is_rejected(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            with patch.dict(
-                os.environ, {"FORGEL_TASK_ACCEPT": "maybe"}, clear=False
-            ):
-                with self.assertRaises(ValueError):
-                    Settings.from_env(tmp)
 
     def test_invalid_peak_settings_are_rejected(self) -> None:
         cases = (

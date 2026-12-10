@@ -61,6 +61,7 @@ class ClientCommandsTest(unittest.TestCase):
             "FORGEL_MODEL_MODE": "script",
             "FORGEL_MODEL_API_KEY": "",
             "FORGEL_PEAK_POLICY": "always",
+            "FORGEL_PRODUCT_AGENT": "0",
         }
 
     def _raw(self, *argv: str) -> tuple[int, str]:
@@ -156,23 +157,6 @@ class ClientCommandsTest(unittest.TestCase):
         self.assertEqual(data["kind"], "tasks")
         self.assertEqual([item["id"] for item in data["tasks"]], [task_id])
 
-    def test_task_accept_json_records_the_decision(self) -> None:
-        task_id = self._review_task()
-        code, data, _ = self._call(
-            "task",
-            "accept",
-            "--task",
-            task_id,
-            "--project",
-            self.project_id,
-            "--json",
-        )
-        self.assertEqual(code, 0)
-        self._assert_envelope(data)
-        self.assertEqual(data["kind"], "task")
-        self.assertEqual(data["task"]["id"], task_id)
-        self.assertEqual(data["task"]["status"], "done")
-
     def test_status_json_names_the_release_the_engine_is_running(self) -> None:
         release = self._release("running")
         code, data, _ = self._call("status", self.project_id, "--json")
@@ -200,24 +184,6 @@ class ClientCommandsTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIsNone(data["release"])
         self.assertEqual(data["project"]["id"], self.project_id)
-
-    def test_task_reject_json_sends_the_work_back(self) -> None:
-        task_id = self._review_task()
-        code, data, _ = self._call(
-            "task",
-            "reject",
-            "--task",
-            task_id,
-            "--project",
-            self.project_id,
-            "--notes",
-            "wrong header",
-            "--json",
-        )
-        self.assertEqual(code, 0)
-        self._assert_envelope(data)
-        self.assertEqual(data["task"]["id"], task_id)
-        self.assertEqual(data["task"]["status"], "failed")
 
     def test_task_retry_json_requeues_a_failed_task(self) -> None:
         task_id = self._failed_task()

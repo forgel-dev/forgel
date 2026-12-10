@@ -92,13 +92,12 @@ forgel> /adopt .
 forgel> plan the milestone: bring the project to M1
 # the daemon works; then:
 forgel> what is happening?
-forgel> accept the latest task
 forgel> quit
 ```
 
 After adoption the client is driven in plain language: describe a change, ask
-what is happening, say "accept" or "send it back: <reason>", "retry the failed
-task", "work in peak hours", "pause". The model chooses the operation; you do
+what is happening, say "send it back: <reason>", "retry the failed task",
+"work in peak hours", "pause". The model chooses the operation; you do
 not need to remember commands. `/adopt`, `/new`, `/secret` and `/config` stay
 explicit because they are entry points or touch sensitive state.
 
@@ -140,7 +139,7 @@ forgel say "add a health endpoint" [--json]
 forgel live [<id>] [--progress] [--session <key>]
 forgel status <id> [--json]
 forgel tasks <id> [--json]
-forgel task accept|reject|retry|cancel|add --project <id> [--task <id>] [--json]
+forgel task retry|cancel|add|review --project <id> [--task <id>] [--json]
 forgel plan <id> --goal "..." [--release-class minor] [--dry-run] [--json]
 forgel plan <id> --status [--json]
 forgel projects [--json]
@@ -428,11 +427,8 @@ The current agent takes a task end to end:
 3. An independent QA pass then runs the commands declared in the project's
    `environment.yaml` (`test`, then `e2e`) in the sandbox, and an independent
    review checks the committed diff against the requirements.
-4. A passing review is accepted automatically and the task moves to `done`.
-   Set `FORGEL_TASK_ACCEPT=human` only if you want to sign off every task
-   yourself: it then waits in `review` until you say "accept" in the console
-   (or `forgel task accept`), or "send it back: <reason>" (or `forgel task
-   reject`), which returns it for rework with that feedback.
+4. A passing review completes the task and moves it to `done`. Review is the
+   last stage; there is no separate acceptance step.
 
 Long tasks run as bounded sessions that hand off state through
 `docs/program/agent/<task>.state.md`. See `PLAN.md` §7.15.
@@ -609,9 +605,9 @@ yet; the config field is reserved.
 
 ## Releases
 
-Every accepted product request is a release. The agent records the request and
+Every product request that becomes a release is recorded. The agent records the request and
 hands it to the planner, which splits it into tasks — one task for an atomic
-change, several for a milestone — and when every task is accepted the runtime
+change, several for a milestone — and when every task is done the runtime
 audits the whole change set and publishes one version in each repository the
 request touched. A published tag is never moved: a change
 after a release is a new version. A request that depends on several
@@ -681,8 +677,6 @@ forgel task add <project> \
   --accept "The external validator exits 0" \
   --test-command "python -m unittest discover -s tests"
 forgel task list <project>
-forgel task accept <project> --task <id> [--notes "..."]
-forgel task reject <project> --task <id> [--notes "..."]
 ```
 
 A plain chat message is not just conversation: the project agent classifies it,
@@ -711,10 +705,7 @@ environment contract again (sandbox or local); a red gate fails the task and
 writes `docs/program/agent/<task>.qa.md`. Then an independent reviewer with a
 clean context judges the committed diff against the explicit requirements and
 writes `docs/program/agent/<task>.review.md`; a failed verdict fails the task.
-A passing review is accepted automatically (`FORGEL_TASK_ACCEPT=auto`, the
-default); `forgel task accept|reject` or `/task accept|reject` remains
-available for manual decisions. Set `FORGEL_TASK_ACCEPT=human` to leave every
-green task in `review` for a human. A review-only criterion is judged by the
+A green review completes the task. A review-only criterion is judged by the
 reviewer; only an errored review needs a human.
 
 Every failure goes to the controlling agent: it sees the failing command, its
@@ -735,8 +726,8 @@ with the replacement, or `wrong`), and an unjustified deletion fails the
 review.
 
 From the chat: send a plain message to the selected project to queue a change;
-`/plan` decomposes a milestone; `/tasks` shows the queue; `/task accept|reject`
-records a review decision; `/task cancel <id>` cancels a task in any status —
+`/plan` decomposes a milestone; `/tasks` shows the queue; `/task cancel <id>`
+cancels a task in any status —
 it leaves the task list, its requirements document is marked cancelled at the
 top and is never accepted for work again, and commits it already made stay in
 the tree for the release audit to judge.

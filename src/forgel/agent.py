@@ -80,7 +80,6 @@ AGENT_ACTIONS = {
     "plan",
     "status",
     "tasks",
-    "accept",
     "reject",
     "retry",
     "review",

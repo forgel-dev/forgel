@@ -295,7 +295,6 @@ def main() -> int:
         # auto-accept a green QA instead of leaving the task in review.
         "FORGEL_TASK_QA": "1",
         "FORGEL_TASK_REVIEW": "0",
-        "FORGEL_TASK_ACCEPT": "auto",
     }
     if args.mode == "script":
         (home / "model-script.json").write_text(

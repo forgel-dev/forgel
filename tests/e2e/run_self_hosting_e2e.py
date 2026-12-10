@@ -5,14 +5,9 @@ This is the gate declared by ``environment.yaml``'s ``e2e`` entry. It runs
 with ``FORGEL_MODEL_MODE=script`` and drives two projects.
 
 The first is the adopted local fixture: it plans a milestone, runs one task
-through the coding agent, task QA and task review, and stops at the staging
-approval gate. The task is parked in ``review`` status with a pending
-acceptance decision, and the project never reaches ``done`` on its own. For a
-brownfield linked project there is no orchestrator staging descriptor; the
-human sign-off that keeps the pipeline from reaching ``done`` is the task
-acceptance gate. The product default is ``FORGEL_TASK_ACCEPT=auto``; the driver
-opts into ``human`` to prove that the gate is a hard stop when a project asks
-for it.
+through the coding agent, task QA and task review. A green review completes
+the task; there is no separate acceptance decision. The project keeps its own
+staging approval gate.
 
 The second is a project driven through the whole pipeline in one cycle: every
 stage starts once, in order; the pass that reaches the staging approval gate
@@ -314,8 +309,8 @@ def run_task_gate(
         [
             ("FORGEL_MODEL_MODE=script", mode == "script", mode),
             (
-                "the task stopped at the staging approval gate",
-                status == "review",
+                "the task completed after its green review",
+                status == "done",
                 status,
             ),
             ("task QA passed", qa.get("status") == "pass", str(qa.get("status"))),
@@ -325,9 +320,9 @@ def run_task_gate(
                 str(review.get("status")),
             ),
             (
-                "acceptance is pending a human decision",
-                acceptance.get("status") == "pending",
-                str(acceptance.get("status")),
+                "there is no separate acceptance record",
+                not acceptance,
+                str(acceptance),
             ),
             (
                 "the project never reached done",
@@ -469,7 +464,6 @@ def run_gate(home: Path, checks: list[tuple[str, bool, str]]) -> None:
         peak_policy="always",
         task_qa=True,
         task_review=True,
-        task_accept="human",
     )
     ledger = Ledger(settings.db_path)
     try:

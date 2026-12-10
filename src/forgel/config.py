@@ -84,7 +84,6 @@ class Settings:
     task_review: bool = False
     free_text_spec: bool = False
     product_agent: bool = False
-    task_accept: str = "auto"  # auto | human
     retry_backoff: tuple[int, ...] = (1, 5, 15, 30, 60)
 
     @classmethod
@@ -172,14 +171,6 @@ class Settings:
             )
         peak_hours = model_adapters.hours_from_env()
         model_adapters.parse_hours(peak_hours)
-        task_accept = (
-            os.environ.get("FORGEL_TASK_ACCEPT", "auto").strip().lower()
-            or "auto"
-        )
-        if task_accept not in {"auto", "human"}:
-            raise ValueError(
-                "FORGEL_TASK_ACCEPT must be one of: auto, human"
-            )
         backoff_raw = (
             os.environ.get(
                 "FORGEL_TASK_RETRY_BACKOFF", "1,5,15,30,60"
@@ -237,7 +228,6 @@ class Settings:
             task_review=_env_bool("FORGEL_TASK_REVIEW", True),
             free_text_spec=_env_bool("FORGEL_FREE_TEXT_SPEC", True),
             product_agent=_env_bool("FORGEL_PRODUCT_AGENT", True),
-            task_accept=task_accept,
             retry_backoff=tuple(backoff),
         )
 

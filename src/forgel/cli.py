@@ -67,7 +67,6 @@ from .program_manifest import repo_location
 from .projects import ProjectError, create_project, resolve_project
 from .proposals import ProposalError, propose_project, summarize_proposals
 from .sandbox import DockerSandbox
-from .task_review import accept_task, reject_task
 from .tokens import tokenizer_name
 from .providers import ProviderError
 from .providers.github_api import GithubAPIError
@@ -974,57 +973,6 @@ def cmd_task(args: argparse.Namespace) -> int:
                 )
             )
             return 0
-        if args.action in {"accept", "reject"}:
-            if not args.task_id:
-                print(
-                    _say(
-                        "cli_task_action_requires",
-                        action=args.action,
-                    ),
-                    file=sys.stderr,
-                )
-                return 2
-            task = tasks.get_task(layout, args.task_id)
-            if task is None:
-                print(
-                    _say(
-                        "cli_unknown_task",
-                        task=args.task_id,
-                    ),
-                    file=sys.stderr,
-                )
-                return 1
-            if args.action == "accept":
-                updated = accept_task(
-                    settings,
-                    ledger,
-                    project,
-                    task,
-                    actor=args.actor,
-                    notes=args.notes,
-                )
-            else:
-                updated = reject_task(
-                    settings,
-                    ledger,
-                    project,
-                    task,
-                    actor=args.actor,
-                    notes=args.notes,
-                )
-            tasks.commit_task(
-                layout,
-                updated["id"],
-                f"{args.action.capitalize()} task {updated['id']}",
-            )
-            print(
-                _say(
-                    f"cli_task_{args.action}ed",
-                    task=updated["id"],
-                    status=_status_name(updated["status"]),
-                )
-            )
-            return 0
         if args.action == "cancel":
             if not args.task_id:
                 print(
@@ -1596,7 +1544,6 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             review=_say(
                 "cli_on" if settings.task_review else "cli_off"
             ),
-            accept=settings.task_accept,
         ),
     )
     from .model_profiles import adapter_for
@@ -2214,8 +2161,6 @@ def build_parser() -> argparse.ArgumentParser:
             "list",
             "cancel",
             "retry",
-            "accept",
-            "reject",
             "review",
         ],
     )

@@ -53,7 +53,6 @@ from .planner import PlanningError, plan_project, plan_status
 from .projects import ProjectError, resolve_project
 from .proposals import summarize_proposals
 from .sync import reconciliation_status_path
-from .task_review import accept_task, reject_task
 
 
 def _values(value: Any) -> list[str]:
@@ -954,37 +953,6 @@ def task(settings: Settings, ledger: Ledger, args: Any) -> int:
             updated,
             _say(args, verb_key, task=updated["id"]),
         )
-    stored = task_store.get_task(layout, task_id)
-    if stored is None:
-        return fail(
-            args,
-            "task",
-            _say(args, "client_unknown_task", task=task_id),
-        )
-    actor = str(getattr(args, "actor", "") or "owner")
-    notes = str(getattr(args, "notes", "") or "")
-    decide = accept_task if action == "accept" else reject_task
-    updated = decide(
-        settings, ledger, project, stored, actor=actor, notes=notes
-    )
-    task_store.commit_task(
-        layout, updated["id"], f"{action.capitalize()} task {updated['id']}"
-    )
-    return _finish_task(
-        args,
-        project,
-        updated,
-        _say(
-            args,
-            "client_task_accepted"
-            if action == "accept"
-            else "client_task_rejected",
-            task=updated["id"],
-            status=_status_name(args, updated["status"]),
-        ),
-    )
-
-
 def project_view(ledger: Ledger, project: dict[str, Any]) -> dict[str, Any]:
     project_id = project["id"]
     layout = ProjectLayout.detect(project["workspace"])

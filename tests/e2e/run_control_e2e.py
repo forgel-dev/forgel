@@ -198,7 +198,6 @@ def main() -> int:
         peak_policy="always",
         task_qa=True,
         task_review=True,
-        task_accept="auto",
     )
     ledger = Ledger(settings.db_path)
     checks: list[tuple[str, bool, str]] = []

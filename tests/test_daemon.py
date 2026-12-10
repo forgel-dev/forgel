@@ -615,65 +615,6 @@ class DaemonTest(unittest.TestCase):
                     f"{operation} left {stored['status']}",
                 )
 
-    def test_the_controller_cannot_accept_a_failed_review(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            settings, ledger, project, layout, task = self._failed_task(
-                tmp
-            )
-            data = dict(task.get("result") or {})
-            data["review"] = {
-                "status": "fail",
-                "summary": "the transcript has no working place",
-                "requirements": [],
-                "blocking": [
-                    "the session never supplies a place to its transcript"
-                ],
-                "report": "",
-            }
-            tasks.update_task(
-                layout, task["id"], status="failed", result=data
-            )
-            task = get_task(layout, str(task["id"])) or task
-            decision = SimpleNamespace(
-                operation="accept",
-                reason="accepting anyway",
-                summary="",
-                feedback=[],
-                issue="",
-                question="",
-                args={},
-            )
-            with patch(
-                "forgel.runtime_ops.run_operation",
-                return_value="reworked",
-            ) as operation, patch(
-                "forgel.task_review.accept_task"
-            ) as accept:
-                applied = _apply_controller_decision(
-                    settings,
-                    ledger,
-                    project,
-                    layout,
-                    task,
-                    str(task["id"]),
-                    data,
-                    dict(data.get("failure") or {}),
-                    0,
-                    ScriptedModelClient([]),
-                    decision,
-                    lambda _m: None,
-                )
-            self.assertTrue(applied)
-            accept.assert_not_called()
-            operation.assert_called_once()
-            self.assertEqual(
-                operation.call_args.args[3], "task_review"
-            )
-            self.assertEqual(
-                operation.call_args.args[4]["note"],
-                "accepting anyway",
-            )
-
     def test_an_ineffective_step_returns_to_the_controller(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             settings, ledger, project, layout, task = (

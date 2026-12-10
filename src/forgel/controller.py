@@ -86,8 +86,6 @@ Operations:
   again from the beginning;
 - rework: send the work back with concrete product or test findings;
 - respec: the specification is the defect; rewrite it for the given issue;
-- accept: the work meets the requirements and its independent review passed;
-  accept it;
 - reject: the work does not meet the requirements; send it back with
   concrete product or test findings;
 - cancel: the work is no longer wanted;
@@ -174,7 +172,6 @@ TASK_ACTIONS = {
     "task_restart",
     "rework",
     "respec",
-    "accept",
     "cancel",
     "task_process",
     "task_qa",
@@ -251,14 +248,14 @@ PERMISSIONS = """You decide the next step; you do not edit files, run commands o
 - retry: requeue the same work unchanged. The agent runs again with the same task and the same repository tests.
 - rework: send the work back with feedback. The same repository tests run again; feedback cannot change a test command or a missing tool.
 - respec: rewrite the specification text from "issue"; the repository test commands and the environment gate stay as they are. The issue states the behavior defect in plain product terms: never a command, file path, code, tool name or runtime mechanic.
-- accept/reject: decide on work that already meets or misses the requirements.
+- reject: send work that misses the requirements back with concrete findings.
 - cancel/block/stop: end the work and report the state.
 The coding agent edits files and runs repository commands; its git is read-only. The runtime commits the selected change set. Never send work back to make the agent run a git write command or perform a commit. Never ask the coding agent to commit, revert, ignore, stage, clean or keep repository files or artifacts: the completion step owns the commit set and the reviewer owns the review.
 Before retry or rework, compare the failure with the checks and the environment: if the same command would produce the same result, a repeat cannot help; stop when the task cannot succeed as written.
 
 When QA fails because the task repository still has uncommitted files, do not run QA again: use task_finalize first and let it decide commit, revert, ignore or escalate for every file, then continue the stage. If the finalizer escalates files that are useful but unrelated to this task, hand them over as a new task. If its decision was wrong — the files belong to this task or must be removed — return them to the finalizer with a concrete note.
 When a task is blocked by an unrelated defect in the product or in its tests, do not rework the task for that defect: pause the task, hand over a new task that fixes the unrelated defect, and retry the paused task after the new one lands. The failure record carries the command output that shows the defect; use it to decide.
-When the stop is a review rejection, the task cannot be accepted while the review verdict is fail. If you believe the verdict is wrong, use task_review with your concrete note so the reviewer re-examines the attributed diff; otherwise use rework with the reviewer's blocking findings. Accept only after a later independent review passes. The review verdict is the task's result: a rework after a review rejection carries the reviewer's blocking findings in its feedback, never an earlier stage error or an unavailable-controller note."""
+When the stop is a review rejection, the review verdict is fail. If you believe the verdict is wrong, use task_review with your concrete note so the reviewer re-examines the attributed diff; otherwise use rework with the reviewer's blocking findings. A rework after a review rejection carries the reviewer's blocking findings in its feedback, never an earlier stage error or an unavailable-controller note."""
 
 
 def _read(path: Path) -> str:
@@ -902,7 +899,7 @@ def _window(
 
 STAGE_NOTES: dict[str, str] = {
     "release_failed_task": (
-        "The release waits because its tasks are not all accepted. A task "
+        "The release waits because its tasks are not all done. A task "
         "in paused status is an explicit hold, not a failure: task_retry "
         "resumes it from the stage its result shows; do not rework or "
         "restart it just to clear the pause. If the release must wait for "
@@ -917,9 +914,9 @@ STAGE_NOTES: dict[str, str] = {
         "task_retry), not through the same review again. A review task "
         "whose result lists escalated files is held: task_handover creates "
         "a separate task (with title, request and paths) and clears those "
-        "paths, or task_finalize decides commit/revert/ignore for them. Do "
-        "not accept it while the escalated list is non-empty. Do not accept "
-        "a task without a passing review and QA."
+        "paths, or task_finalize decides commit/revert/ignore for them. The "
+        "task's own result is independent of those files; a green review "
+        "already made it done."
     ),
     "task_progress": (
         "This is a progress checkpoint, not a failure. The task is still "
