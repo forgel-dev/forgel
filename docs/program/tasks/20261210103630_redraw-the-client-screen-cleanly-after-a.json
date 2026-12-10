@@ -69,7 +69,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -82,11 +82,19 @@
     {
       "status": "done",
       "at": "2026-12-10T14:25:47+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-10T14:29:34+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-10T14:30:16+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
-  "started_at": "2026-12-10T14:08:37+00:00",
-  "finished_at": "2026-12-10T14:25:47+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "## What changed\n\nThe client now lays its live part out again whenever the terminal window changes size, instead of keeping the layout it drew for the size the window had before.\n\n**`forgel_code/screen.py`**\n- `ScreenPainter` remembers the width and height it laid the live part (working-state section, question, commands offered after a slash, framed input window) out for. When that size changes, it always draws the live part again — even when the text it holds is unchanged — from the live part's own first row, clearing everything from there to the bottom of the screen before drawing. So no border character, frame fragment or row of the previous layout is left above, beside or below the input window, the bottom of the screen holds the closing border or nothing, and the caret is placed inside the window where typing lands.\n- `LogPainter` keeps the text, styling and rows of the turn still being written and gained `resize(width)`: rows already written are never written again, the row still growing ends where it reached, and the text not yet written continues on the rows the new width gives it. A resize during an arriving answer therefore neither repeats nor drops part of the answer (before, the answer's row could be written twice). `_matched_prefix` matches the rows of one text laid out at two widths, letting a space dropped by a wrap off on either side.\n- A window that kept its size still writes nothing at all, and no finished journal row is ever rewritten.\n\n**`tests/test_resize_redraw.py`** (new, 24 tests across the five work packages) observes the client through a terminal whose window can change size, and checks: narrower/wider/taller/shorter windows laid out for the new size with no band above the window; residue of a previous layout below and beside the window removed; the window redrawn even when its text is unchanged; a height-only resize during an arriving answer; typing and its caret kept and unsent; arrows inside the window; a long series of resizes converging to exactly the screen a single paint at that size makes; the live-part colours, the two-row section, the once-only identity and the scrollback kept; an open question and an open command list still drawn with their marks; and the same behaviour through the real session (typing, caret, arrows, nothing sent).\n\n**`CHANGELOG.md`** records the fix under *Fixed*; **`README.md`** documents the resize behaviour.\n\n## Testing\n\n`python3 -m unittest tests.test_resize_redraw` — 24 tests, pass. Also run and green: the delivered drawing, input, question, slash, work-section, identity and conversation modules (244 tests), and the real-pty session tests in `tests.test_release_audit_session` including the one that resizes the window (77 tests together). The new tests were checked to fail against the previous drawing (4 failures) and the previous journal handling during an arriving answer (1 failure), so they catch the regression they describe.",
     "files_changed": [
@@ -603,13 +611,6 @@
       "state": ""
     },
     "test_removals": [],
-    "spec_issues": [
-      {
-        "requirement": "FR-2 (shown dialogue laid out at the new width) together with FR-13 (a resize rewrites no finished dialogue line)",
-        "problem": "Both cannot hold at once on a terminal that truncates rather than rewraps what it holds: laying the visible dialogue out at the new width means rewriting the rows of finished lines, which FR-13 forbids. The delivered drawing tests also pin the client to never rewriting a finished row above the input window.",
-        "proposal": "State that the client lays its own live part out again and that the rows it has already written are laid out for the new width by the terminal itself, so FR-2 describes the screen the owner reads while FR-13 keeps the finished rows untouched."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "5070be765bf43e341b37d9774b0a296c487240ec",
@@ -619,7 +620,17 @@
         "1aeaabc0b10b150dec93dfbc5234ca46f31352fe"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261210103630_redraw-the-client-screen-cleanly-after-a.md"
+    "report": "docs/program/agent/20261210103630_redraw-the-client-screen-cleanly-after-a.md",
+    "spec_feedback": [
+      "the planner accepted the specification issue and rewrote the specification; implement the new version"
+    ],
+    "last_failure": {
+      "kind": "spec",
+      "message": "the planner accepted the specification issue and rewrote the specification; implement the new version",
+      "retryable": false
+    },
+    "attempts": 0,
+    "rework_count": 0,
+    "manual_retries": 1
   }
 }
