@@ -1,0 +1,338 @@
+{
+  "id": "20261210103630_offer-slash-command-suggestions-in-the-c",
+  "title": "Offer slash-command suggestions in the client",
+  "spec": "docs/program/specs/20261210103630_offer-slash-command-suggestions-in-the-c.md",
+  "summary": "Typing a slash opens a suggestion list of the engine's own commands, filtered as the owner keeps typing; arrows move through the list and Enter accepts the highlighted entry, while continuing to type narrows it. Hand-typing a command and ordinary arrow and Enter behaviour everywhere else keep working exactly as before, and the free-text entry point is not part of the list.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Opening and narrowing the suggestion list",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Moving through and accepting an entry",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Ordinary input behaviour preserved",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Equivalent result for accepted and hand-typed commands",
+      "requirements": [
+        12
+      ],
+      "acceptance": [
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_slash"
+  ],
+  "assumptions": [],
+  "plan_id": "20261210101435_make-the-forgel-code-terminal-client-red",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-10T10:36:30+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T12:10:11+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T12:34:14+00:00"
+    }
+  ],
+  "created_at": "2026-12-10T10:36:30+00:00",
+  "started_at": "2026-12-10T12:10:11+00:00",
+  "finished_at": "2026-12-10T12:34:14+00:00",
+  "result": {
+    "summary": "Implemented the slash-command suggestion list in the Forgel Code client, in four coherent pieces matching the spec's work packages.\n\n**Opening and narrowing (R1–R4).** A new module `forgel_code/slash.py` holds the set the list offers and the list's own state. The offered entries are exactly the engine commands the client forwards — `pause`, `plan`, `resume`, `status`, `task`, `tasks`, `use` — taken from one new forwarding table (`commands.FORWARDED`) so the entries cannot drift from what the client can send; the free-text entry point (`say`) is not among them. `Suggestions.follow` opens the list on a message whose first character is a slash, narrows it to the names that begin with what is typed, keeps the order stable and puts the highlight back on the first entry. The composition gained a `suggestions` surface and `suggestion_lines`, and the screen painter now draws it directly above the framed input window in the input region's colour, truncating it to the room the display has left so the input frame is never cut; the painter's existing erase-below redraw removes the rows when the list closes. A query that matches nothing draws one row stating that no command begins with the text.\n\n**Walking and accepting (R5–R8).** `dispatch` now routes Up, Down, Enter and Escape to the open list instead of the caret, history and submit paths: the arrows move the highlight and never wrap, the caret, the message and the history stay untouched, Enter runs the highlighted entry, and Escape dismisses the list without clearing or sending the text and keeps it from returning until a new slash opens a message. Accepting keeps whatever was typed after the command name in the input window. A message the list matches nothing on accepts nothing and stays for correction.\n\n**Ordinary behaviour preserved (R9–R12).** Nothing outside the open list changed: the arrows still move the caret over the wrapped rows of a long message and recall messages on a one-row message, Enter still sends ordinary and multi-line text, a slash that is not the first character opens nothing, and a slash text that matches no command shows an empty list and sends nothing.\n\n**Same engine result (R13).** Accepting an entry forwards the engine's own command as `forgel <command> --json` (with `--project` only for the commands that declare it) through `commands.forward`, and the engine's answer is shown where any answer is shown; the client carries nothing out itself.\n\nAlso added the session wording for an empty list in all four languages, a behaviour-only README paragraph and a `CHANGELOG.md` entry.\n\n**Tests.** New `tests/test_slash.py` (31 tests) covers each acceptance criterion: the offered set and its forwarding, opening/narrowing/ordering/highlight, the drawn rows above the framed window and their clean removal, highlight movement without caret/history change and without wrapping, Enter running the engine's command and showing its answer, the typed remainder surviving acceptance, dismissal keeping the text and not reopening, an empty list sending nothing, every offered command reaching the engine as its own command, hand-typed and picked commands producing the same engine argv, and the untouched arrow/Enter/slash-mid-sentence behaviour. They run against the recorded stand-in engine as a child process and a terminal display that records what an owner would see. Existing suites in the touched areas (interactive, screen, input, questions, redraw scope, regions, localization, work and live sections, cli, packaging and others) also pass.",
+    "files_changed": [
+      "CHANGELOG.md",
+      "README.md",
+      "forgel_code/commands.py",
+      "forgel_code/interactive.py",
+      "forgel_code/screen.py",
+      "forgel_code/slash.py",
+      "tests/test_slash.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "wc",
+          "-l",
+          "forgel_code/interactive.py",
+          "forgel_code/editor.py",
+          "forgel_code/keys.py",
+          "forgel_code/render.py",
+          "forgel_code/screen.py",
+          "forgel_code/session.py",
+          "forgel_code/transcript.py",
+          "forgel_code/commands.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "tests.test_input",
+          "tests.test_screen",
+          "tests.test_questions",
+          "tests.test_redraw_scope",
+          "tests.test_regions",
+          "tests.test_localization",
+          "tests.test_conversation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_cli",
+          "tests.test_prompt_echo",
+          "tests.test_identity_block",
+          "tests.test_markup",
+          "tests.test_actions",
+          "tests.test_proposal"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "tests.test_interactive"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_cli",
+          "tests.test_prompt_echo",
+          "tests.test_identity_block",
+          "tests.test_markup",
+          "tests.test_actions",
+          "tests.test_proposal"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "tests.test_screen"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "tests.test_idle_session",
+          "tests.test_retained_text",
+          "tests.test_no_daemon",
+          "tests.test_minimum_engine",
+          "tests.test_engine_confirmation",
+          "tests.test_session_stream",
+          "tests.test_display",
+          "tests.test_extras",
+          "tests.test_cli_extra",
+          "tests.test_packaging"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "forgel_code",
+          "tests/test_slash.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "tests.test_interactive",
+          "tests.test_screen",
+          "tests.test_input",
+          "tests.test_questions",
+          "tests.test_localization"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "tests.test_interactive",
+          "tests.test_questions",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...............................\n----------------------------------------------------------------------\nRan 31 tests in 3.597s\n\nOK\n",
+    "assumptions": [
+      "The list offers the engine's commands the client forwards (pause, plan, resume, status, task, tasks, use) in alphabetical order; the free-text entry point is excluded per D-050, and commands whose bare form needs arguments are still forwarded as the engine names them because completing or validating arguments is out of scope.",
+      "The command name ends at the first whitespace, so what follows it narrows nothing and stays in the input window after acceptance; a multi-line message is read the same way.",
+      "Escape is the key that dismisses the list; while the list is open it closes the list instead of interrupting a running request, and a further Escape interrupts.",
+      "A message that names a command is only run through the open list (or an explicit choice); a text whose list was dismissed stays ordinary text, so Enter then sends it to the engine as the owner wrote it.",
+      "The list stands directly above the framed input window inside the live region, so it is drawn again in place and its rows are erased when it closes.",
+      "A list whose query matches no command draws one row stating that no command begins with the text; that row is not an entry.",
+      "The README and CHANGELOG entries describe behaviour only and are not covered by tests, per the documentation rule."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 116,
+      "estimated_input_tokens": 12888722,
+      "provider_input_tokens": 17297667,
+      "provider_output_tokens": 75769,
+      "cache_hit_tokens": 17155712,
+      "cache_miss_tokens": 141955,
+      "estimated_tokens": 154190,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "212c75c123df80cb10663f48c01dcb2cd6c4c880",
+      "head": "7cd464dda4bd78ba2291d201aa4ab0c18ad08ddb",
+      "commit": "7cd464dda4bd78ba2291d201aa4ab0c18ad08ddb",
+      "commits": [
+        "7cd464dda4bd78ba2291d201aa4ab0c18ad08ddb"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261210103630_offer-slash-command-suggestions-in-the-c.md"
+  }
+}
