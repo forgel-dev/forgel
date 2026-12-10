@@ -93,7 +93,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -210,13 +210,25 @@
     {
       "status": "failed",
       "at": "2026-12-10T14:08:19+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-10T18:22:27+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T18:22:27+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T18:28:57+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
-  "started_at": "2026-12-10T13:56:30+00:00",
-  "finished_at": "2026-12-10T14:08:31+00:00",
+  "started_at": "2026-12-10T18:22:27+00:00",
+  "finished_at": "2026-12-10T18:28:57+00:00",
   "result": {
-    "summary": "the controlling agent stopped: no answer could be obtained from the model service: the reply named no usable operation: {\"action\": \"context_page\", \"key\": \"specification\", \"page\": 2} <｜｜DSML｜｜ calls> <｜｜DSML｜｜ invoke name=\"context_page\"> {\"key\": \"specification\", \"page\": 3} </｜｜DSML｜｜ invoke> </｜｜DSML｜｜ calls>; try again later",
+    "summary": "Fixed the remaining FR-8 defect and kept the rest of the delivered paste behaviour.\n\nThe client only claimed a terminal marks pastes once that terminal had actually said so. `Terminal.marks_pastes()` now answers true only when the terminal answered that it knows the bracketed paste mode or a block already arrived marked as a paste; a terminal that answered that it does not know the mode and a terminal that never answers the question at all both give no separate paste signal. `read_keys` therefore reads the line breaks of what arrived together as content of the input window in both cases, and the trailing break of the pasted text stays the owner's own send — the limitation the client's description states. A block that arrives marked records the marking on the terminal even when it never answered, so from then on every key the terminal hands over stays the owner's own and nothing is rewritten.\n\nTests added/updated in `tests/test_paste.py`: the session-level case of a keyboard that never answers (lines become content, nothing sent, then the owner's Enter sends the whole text), the case of a marked block teaching an unanswered terminal that it marks pastes, the terminal-level premise that an unanswered terminal claims no marking and that a terminal only claims it after its answer is read, and a real-client case on a pseudo-terminal that never answers the paste-mode question (lines fill the input window, nothing sent, then Enter sends the whole composed text). The paste suite, the client input/screen suites and the whole-session proof pass.",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -1102,26 +1114,132 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def is_tty",
+          "tests",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-q"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste.RealTerminalPasteTest.test_a_terminal_that_never_answers_gets_the_lines_as_content",
+          "tests.test_paste.PasteFillsTheInputWindowTest.test_a_terminal_that_never_answers_gets_the_lines_as_content",
+          "tests.test_paste.PasteFillsTheInputWindowTest.test_a_marked_block_shows_an_unanswered_terminal_marks_pastes",
+          "tests.test_paste.AskedToMarkPastesTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input",
+          "tests.test_interactive",
+          "tests.test_session_stream",
+          "tests.test_prompt_echo",
+          "tests.test_slash",
+          "tests.test_questions",
+          "tests.test_conversation",
+          "tests.test_work_section",
+          "tests.test_retained_text",
+          "tests.test_live_work",
+          "tests.test_redraw_scope",
+          "tests.test_screen",
+          "tests.test_display",
+          "tests.test_regions",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "forgel_code",
+          "tests/test_paste.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".............................................\n----------------------------------------------------------------------\nRan 45 tests in 23.741s\n\nOK\n",
+    "test_output": "................................................\n----------------------------------------------------------------------\nRan 48 tests in 27.917s\n\nOK\n",
     "assumptions": [
-      "The terminal's answer to the bracketed-paste mode query is the authoritative signal that it marks pastes; a terminal that does not answer at all is taken to mark pastes, so the owner's Enter is never turned into content there.",
-      "The pseudo-terminal used by the real-terminal tests answers the query like a terminal of the environment does; the no-signal scenario runs against a client whose terminal reports that it does not know the marking.",
-      "Interior line breaks are inserted as content only in a terminal that reports no separate signal for a paste, exactly as the specification's no-signal case describes."
+      "A terminal that has not answered the paste-mode question is treated like one that gives no paste signal, so its pasted line breaks are worked out of the keystrokes instead of being taken for the owner's Enter.",
+      "A block that arrives marked as a paste is proof that the terminal marks pastes, whatever it answered or failed to answer."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 332,
-      "estimated_input_tokens": 20127192,
-      "provider_input_tokens": 29008571,
-      "provider_output_tokens": 250094,
-      "cache_hit_tokens": 28620928,
-      "cache_miss_tokens": 387643,
-      "estimated_tokens": 62993,
+      "model_calls": 375,
+      "estimated_input_tokens": 22180316,
+      "provider_input_tokens": 31498381,
+      "provider_output_tokens": 268156,
+      "cache_hit_tokens": 31055872,
+      "cache_miss_tokens": 442509,
+      "estimated_tokens": 62643,
       "state": ""
     },
     "test_removals": [
@@ -1163,16 +1281,17 @@
     ],
     "escalated": [],
     "git": {
-      "base": "6c62451fd72f82f26d5f2c957f576e325d58a40f",
-      "head": "5070be765bf43e341b37d9774b0a296c487240ec",
-      "commit": "5070be765bf43e341b37d9774b0a296c487240ec",
+      "base": "b9ff312471d4997b080123b877f536ab717f71e8",
+      "head": "87d00a651bfc9ce565ba53c533e320706abba697",
+      "commit": "87d00a651bfc9ce565ba53c533e320706abba697",
       "commits": [
         "499693b34ac7568e63fe7ce82a4e012dab412ebe",
         "2dcb4a7e07e8c3db93b4d01ee5f05ed26ec602b2",
         "5cb6921d9435fef70f7df5471cce0563eea83296",
         "ab80337b0341a87706a5dc1f1e960f615a4e820a",
         "6c62451fd72f82f26d5f2c957f576e325d58a40f",
-        "5070be765bf43e341b37d9774b0a296c487240ec"
+        "5070be765bf43e341b37d9774b0a296c487240ec",
+        "87d00a651bfc9ce565ba53c533e320706abba697"
       ]
     },
     "report": "docs/program/agent/20261210103630_insert-pasted-multi-line-text-without-se.md",
@@ -1288,21 +1407,19 @@
     "feedback": [
       "FR-8 is not met: forgel_code/interactive.py only applies as_pasted() when Terminal.marks_pastes() returns False, and forgel_code/terminal.py returns True while no answer to the paste-mode query has arrived, so a terminal that gives no separate paste signal and does not answer the query (a terminal without bracketed paste and without the query) has the interior line breaks of a pasted block dispatched as sends — the defect this task fixes — instead of being inserted as content."
     ],
-    "rework_count": 4,
+    "rework_count": 0,
     "last_failure": {
-      "kind": "review",
-      "message": "The change is coherent in structure — bracketed-paste mode is enabled on the terminal and switched off on exit, marked pastes are decoded into one paste key whose CR/CRLF line breaks are normalised to text, the README states the no-paste-signal limitation the specification demands, and tests/test_paste.py adds both session-level and pseudo-terminal runs — but the heuristic that treats an unmarked paste as content is applied to *every* read, including in a terminal that does mark pastes, and it converts any line break that is not the last key of a read into inserted text. A genuine keystroke sequence in which the owner presses Enter and keeps typing (or presses an editing key) within the same ~0.1 s read is therefore swallowed: the message the owner sent is never sent, the Enter becomes a newline inside the input window and the following characters are appended to it. That is exactly the 'owner's own Enter stops sending' behaviour the task forbids (FR-6, FR-7, AC-7), and the delivered verification never feeds an Enter followed by further keys, so it cannot fail on that regression either (FR-11, AC-8).",
-      "retryable": false
+      "kind": "external",
+      "message": "no answer could be obtained from the model service: the reply named no usable operation: {\"action\": \"context_page\", \"key\": \"specification\", \"page\": 2} <｜｜DSML｜｜ calls> <｜｜DSML｜｜ invoke name=\"context_page\"> {\"key\": \"specification\", \"page\": 3} </｜｜DSML｜｜ invoke> </｜｜DSML｜｜ calls>; try again later",
+      "retryable": true
     },
     "spec_rework_count": 1,
     "spec_feedback": [
       "the planner rejected the deviation; follow the accepted specification: FR-7 and FR-8 are compatible as written. FR-8's final clause — and the Overview and Risks sections — already state that in a terminal without a paste signal the client makes no claim to distinguish a paste from typing. FR-7's guarantee is expressly limited to 'a key the owner presses on their own', i.e. a key the client can attribute to the owner rather than a character arriving inside a paste-like burst. The coder's coincident case — an owner's Enter coalesced in one read with the next typed character — is exactly the indistinguishable input FR-8 concedes, so it cannot be identified as a key pressed 'on their own' and FR-7 imposes nothing there. The proposed rewording also imports an implementation-level notion ('arrives as its own read') that v3.0.0 deliberately removed from every product-facing field, making the requirement less testable without changing any behaviour; that is a clarification, not the repair of a logical contradiction. The coder must comply: apply FR-8's handling to paste-like bursts, keep FR-7 behaviour for keys the client can attribute to the owner (e.g. temporally separable keystrokes), and state the limitation in the client's description per FR-9/AC-6."
     ],
     "spec_issues": [],
-    "failure": {
-      "kind": "external",
-      "message": "no answer could be obtained from the model service: the reply named no usable operation: {\"action\": \"context_page\", \"key\": \"specification\", \"page\": 2} <｜｜DSML｜｜ calls> <｜｜DSML｜｜ invoke name=\"context_page\"> {\"key\": \"specification\", \"page\": 3} </｜｜DSML｜｜ invoke> </｜｜DSML｜｜ calls>; try again later",
-      "retryable": true
-    }
+    "attempts": 0,
+    "manual_retries": 1,
+    "failure": {}
   }
 }

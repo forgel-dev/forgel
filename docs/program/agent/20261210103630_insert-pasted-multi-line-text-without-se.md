@@ -3,8 +3,8 @@
 - Task: `20261210103630_insert-pasted-multi-line-text-without-se`
 - Status: `done`
 - Repository: `code`
-- Steps: 332
-- Finished: 2026-12-10T14:05:45+00:00
+- Steps: 375
+- Finished: 2026-12-10T18:28:57+00:00
 
 ## Requirements
 
@@ -20,9 +20,8 @@
 
 ## Assumptions
 
-- The terminal's answer to the bracketed-paste mode query is the authoritative signal that it marks pastes; a terminal that does not answer at all is taken to mark pastes, so the owner's Enter is never turned into content there.
-- The pseudo-terminal used by the real-terminal tests answers the query like a terminal of the environment does; the no-signal scenario runs against a client whose terminal reports that it does not know the marking.
-- Interior line breaks are inserted as content only in a terminal that reports no separate signal for a paste, exactly as the specification's no-signal case describes.
+- A terminal that has not answered the paste-mode question is treated like one that gives no paste signal, so its pasted line breaks are worked out of the keystrokes instead of being taken for the owner's Enter.
+- A block that arrives marked as a paste is proof that the terminal marks pastes, whatever it answered or failed to answer.
 
 ## Test Removals
 
@@ -33,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 332
-- Estimated input tokens (all calls): 20127192
-- Provider input/output tokens: 29008571 / 250094
-- Provider cache hit/miss tokens: 28620928 / 387643
-- Estimated prompt at the end: 62993 tokens
+- Model calls: 375
+- Estimated input tokens (all calls): 22180316
+- Provider input/output tokens: 31498381 / 268156
+- Provider cache hit/miss tokens: 31055872 / 442509
+- Estimated prompt at the end: 62643 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210103630_insert-pasted-multi-line-text-without-se.md`)
@@ -233,23 +232,17 @@ The owner copies a block of several lines from somewhere else, pastes it into Fo
 
 ## Summary
 
-Fixed the review defect that the unmarked-paste rule was applied to every terminal read, swallowing the owner's own Enter.
+Fixed the remaining FR-8 defect and kept the rest of the delivered paste behaviour.
 
-What changed:
-- The client now asks its terminal whether it knows the bracketed paste marking (the terminal's mode query) when it takes the keyboard, and keeps the terminal's answer: `forgel_code/terminal.py` sends the query, recognises the terminal's report even when it arrives split across reads, keeps its state and hands none of it to the session as a key. A terminal that answers that it does not know the marking is treated as giving no separate signal for a paste; a terminal that knows it, and one that has not answered yet, is taken at its word.
-- `forgel_code/interactive.py` applies the keystroke-level paste rule only for a terminal that answered it gives no paste signal. Every other terminal's keys, including an Enter pressed and followed by further keys in the same read, are acted on exactly as typed.
-- `forgel_code/keys.py` documents that scope on `is_pasted_block`/`as_pasted`.
-- Tests in `tests/test_paste.py`: a stand-in terminal now states whether it marks pastes; the no-signal scenarios run on a terminal that reports no marking; new tests drive an Enter followed by further typing or an editing key in one read (session level) and in the real client on a real terminal, and a new test class covers the terminal's answer (recognised, not recognised, split answer, no answer). The pseudo-terminal harness answers the client's query like a terminal does, and the no-signal real-terminal scenario runs against a terminal that reports no marking.
-- `README.md` and `CHANGELOG.md` now state that only a terminal that answers it does not know the marking is read that way, so where the terminal can tell a paste from typing every key the owner presses stays their own.
+The client only claimed a terminal marks pastes once that terminal had actually said so. `Terminal.marks_pastes()` now answers true only when the terminal answered that it knows the bracketed paste mode or a block already arrived marked as a paste; a terminal that answered that it does not know the mode and a terminal that never answers the question at all both give no separate paste signal. `read_keys` therefore reads the line breaks of what arrived together as content of the input window in both cases, and the trailing break of the pasted text stays the owner's own send — the limitation the client's description states. A block that arrives marked records the marking on the terminal even when it never answered, so from then on every key the terminal hands over stays the owner's own and nothing is rewritten.
 
-Evidence: I temporarily removed the guard and ran the new tests — the two session-level Enter tests and the real-terminal Enter test all failed (the typed text was never sent), then restored the guard. With the guard, `python3 -m unittest tests.test_paste` passes 45 tests; the surrounding suites (input, interactive, session stream, prompt echo, slash, questions, conversation, work section, retained text, live work, redraw scope, screen, display, regions) pass 336 tests, and the other real-terminal session proofs (release audit session and installed) pass 24 tests.
+Tests added/updated in `tests/test_paste.py`: the session-level case of a keyboard that never answers (lines become content, nothing sent, then the owner's Enter sends the whole text), the case of a marked block teaching an unanswered terminal that it marks pastes, the terminal-level premise that an unanswered terminal claims no marking and that a terminal only claims it after its answer is read, and a real-client case on a pseudo-terminal that never answers the paste-mode question (lines fill the input window, nothing sent, then Enter sends the whole composed text). The paste suite, the client input/screen suites and the whole-session proof pass.
 
 ## Files Changed
 
 - `CHANGELOG.md`
 - `README.md`
 - `forgel_code/interactive.py`
-- `forgel_code/keys.py`
 - `forgel_code/terminal.py`
 - `tests/test_paste.py`
 
@@ -333,13 +326,22 @@ Evidence: I temporarily removed the guard and ran the new tests — the two sess
 - `["python3", "-m", "unittest", "tests.test_paste.AskedToMarkPastesTest", "tests.test_paste.TerminalPasteModeTest", "-v"]` → exit 0
 - `["grep", "-n", "flake8\\|ruff\\|mypy\\|black", "pyproject.toml"]` → exit 1
 - `["python3", "-m", "unittest", "tests.test_paste"]` → exit 0
+- `["grep", "-rn", "def is_tty", "tests", "forgel_code"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste", "-q"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_paste", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste.RealTerminalPasteTest.test_a_terminal_that_never_answers_gets_the_lines_as_content", "tests.test_paste.PasteFillsTheInputWindowTest.test_a_terminal_that_never_answers_gets_the_lines_as_content", "tests.test_paste.PasteFillsTheInputWindowTest.test_a_marked_block_shows_an_unanswered_terminal_marks_pastes", "tests.test_paste.AskedToMarkPastesTest", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_input", "tests.test_interactive", "tests.test_session_stream", "tests.test_prompt_echo", "tests.test_slash", "tests.test_questions", "tests.test_conversation", "tests.test_work_section", "tests.test_retained_text", "tests.test_live_work", "tests.test_redraw_scope", "tests.test_screen", "tests.test_display", "tests.test_regions", "-q"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "forgel_code", "tests/test_paste.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste", "-q"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_paste"]` → exit 0
 
 ## Final Test Output
 
 ```
-.............................................
+................................................
 ----------------------------------------------------------------------
-Ran 45 tests in 23.741s
+Ran 48 tests in 27.917s
 
 OK
 
@@ -347,53 +349,48 @@ OK
 
 ## Actions
 
-- read_file: forgel_code/keys.py — Inspect paste heuristics that cause the reported bug
-- search_files: paste_burst|is_pasted_block|as_pasted|read_keys|PASTE_START|bracketed @ forgel_code — Locate the paste handling call sites
-- read_file: forgel_code/interactive.py — Read read_keys and paste handling in the session
-- search_files: waiting|self\.state|"paste" @ forgel_code/interactive.py — Understand state and paste key dispatch
-- read_file: forgel_code/terminal.py — Read terminal abstraction for bracketed paste and query support
-- read_file: tests/test_paste.py — Read the existing paste tests to extend them
-- bash: cd /Users/okalistratov/Documents/sites/code && grep -rn "is_tty" tests/*.py | head -40; echo ---; grep -rn "read_keys\|Terminal(" tests/*.py | head -40 — Find stand-in terminals in other tests that might be affected
-- bash: cd /Users/okalistratov/Documents/sites/code && grep -n -i -A12 -B6 "past" README.md | head -80; echo ===; grep -n -i -B3 -A8 "past" CHANGELOG.md | head -60 — Read the user-facing description of pasting
-- run: ['grep', '-rn', '-e', 'is_tty', '-e', 'read_keys', '-e', 'Terminal(', 'tests'] — Find stand-in terminals in tests
-- run: ['grep', '-n', '-i', '-A', '14', '-B', '6', 'past', 'README.md'] — Read README paste description
-- read_file: forgel_code/interactive.py — Read enter handling and submit
+- read_file: forgel_code/terminal.py
+- read_file: forgel_code/keys.py
+- search_files: is_pasted_block|as_pasted|marks_pastes|paste_marks|report_pending @ forgel_code
+- read_file: forgel_code/interactive.py
+- read_file: tests/test_paste.py
+- bash: cd /Users/okalistratov/Documents/sites/code && grep -n -i -B4 -A16 "past" README.md — check the user-facing description of pasting for FR-9
+- read_file: forgel_code/interactive.py
+- search_files: past @ README.md
 - edit_file: forgel_code/terminal.py
-- edit_file: forgel_code/terminal.py — Track the terminal's answer about the paste marking
-- edit_file: forgel_code/terminal.py — Expose whether the terminal marks pastes
-- edit_file: forgel_code/terminal.py — Ask the terminal whether it knows the paste marking
-- edit_file: forgel_code/terminal.py — Parse and remove the terminal's answer from the keyboard
-- edit_file: forgel_code/interactive.py — Apply the unmarked-paste rule only where the terminal has no paste signal
-- run: ['grep', '-n', 'is_pasted_block', 'forgel_code/interactive.py'] — Check the remaining use of the import
-- edit_file: forgel_code/interactive.py — Drop the now unused import
-- edit_file: forgel_code/keys.py — Document the scope of the unmarked-paste rule
-- edit_file: tests/test_paste.py — Let a stand-in terminal state whether it marks pastes
-- edit_file: tests/test_paste.py — Choose per test whether the terminal marks pastes
-- edit_file: tests/test_paste.py — Scope the unmarked-paste test to a terminal without the signal
-- edit_file: tests/test_paste.py — Scope the trailing-break test to a terminal without the signal
-- edit_file: tests/test_paste.py — Scope the piece-by-piece test to a terminal without the signal
-- edit_file: tests/test_paste.py — Scope the trailing-piece test to a terminal without the signal
-- edit_file: tests/test_paste.py — Scope the send-after-unmarked-paste test to a terminal without the signal
-- edit_file: tests/test_paste.py — Add the regression tests for the owner's own Enter
-- edit_file: tests/test_paste.py — Import the paste query the terminal now sends
-- edit_file: tests/test_paste.py — Test that the terminal's answer decides the paste handling
-- edit_file: tests/test_paste.py — Let the pseudo-terminal answer the client's paste query
-- edit_file: tests/test_paste.py — Start the client with a terminal that answers the paste query
-- edit_file: tests/test_paste.py — Drive the no-signal scenario through a terminal that reports no marking
-- edit_file: tests/test_paste.py — Prove in the real terminal that an Enter followed by keys still sends
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-q'] — Run the paste tests with the new guard
-- edit_file: forgel_code/interactive.py — Temporarily restore the unguarded rule to confirm the new tests fail on it
-- run: ['python3', '-m', 'unittest', 'tests.test_paste.TypingStaysAsItWasTest', 'tests.test_paste.RealTerminalPasteTest.test_an_enter_followed_by_more_typing_still_sends', '-q'] — Confirm the new tests fail against the regressing rule
-- edit_file: forgel_code/interactive.py — Restore the guard after confirming the tests detect the regression
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', 'tests.test_input', 'tests.test_interactive', 'tests.test_session_stream', 'tests.test_prompt_echo', 'tests.test_slash', 'tests.test_questions', 'tests.test_conversation', 'tests.test_work_section', 'tests.test_retained_text', 'tests.test_live_work', 'tests.test_redraw_scope', 'tests.test_screen', 'tests.test_display', 'tests.test_regions', '-q'] — Check the surrounding suites still pass with the new query
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', 'tests.test_release_audit_installed', '-q'] — Check the other real-terminal session proof still passes
-- read_file: CHANGELOG.md — Check the changelog entry for the paste behaviour
-- edit_file: README.md — State that only a terminal without the marking is read that way
-- read_file: README.md — Read the exact README paste paragraph
-- edit_file: README.md — State that only a terminal without the marking is read that way
-- edit_file: CHANGELOG.md — Record the guarded behaviour in the changelog entry
-- run: ['python3', '-m', 'compileall', '-q', 'forgel_code', 'tests/test_paste.py'] — Check syntax of the changed modules
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-q'] — Run the task's test command end to end
-- read_file: forgel_code/terminal.py — Review the final terminal changes
-- run: ['python3', '-m', 'unittest', 'tests.test_paste.AskedToMarkPastesTest', 'tests.test_paste.TerminalPasteModeTest', '-v'] — Show the new terminal-answer tests passing individually
-- run: ['grep', '-n', 'flake8\\|ruff\\|mypy\\|black', 'pyproject.toml'] — Check for configured linters
+- edit_file: forgel_code/interactive.py
+- bash: cd /Users/okalistratov/Documents/sites/code && grep -rn "def is_tty" tests forgel_code | head -30 — find terminal doubles that must support the new method
+- run: ['grep', '-rn', 'def is_tty', 'tests', 'forgel_code'] — find terminal doubles that must support the new method
+- read_file: tests/test_markup.py
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- read_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- read_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- read_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- edit_file: tests/test_paste.py
+- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-q'] — run the paste tests including the new unanswered-terminal cases
+- edit_file: tests/test_paste.py
+- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-q'] — re-run the paste tests after fixing the answer premise
+- run: ['python3', '-m', 'unittest', 'tests.test_paste.RealTerminalPasteTest.test_a_terminal_that_never_answers_gets_the_lines_as_content', 'tests.test_paste.PasteFillsTheInputWindowTest.test_a_terminal_that_never_answers_gets_the_lines_as_content', 'tests.test_paste.PasteFillsTheInputWindowTest.test_a_marked_block_shows_an_unanswered_terminal_marks_pastes', 'tests.test_paste.AskedToMarkPastesTest', '-v'] — confirm the new unanswered-terminal tests really run
+- run: ['python3', '-m', 'unittest', 'tests.test_input', 'tests.test_interactive', 'tests.test_session_stream', 'tests.test_prompt_echo', 'tests.test_slash', 'tests.test_questions', 'tests.test_conversation', 'tests.test_work_section', 'tests.test_retained_text', 'tests.test_live_work', 'tests.test_redraw_scope', 'tests.test_screen', 'tests.test_display', 'tests.test_regions', '-q'] — check that the paste-mode change did not disturb the client's other input behaviour
+- run: ['python3', '-m', 'compileall', '-q', 'forgel_code', 'tests/test_paste.py'] — verify the edited modules compile
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-q'] — check the session-level audit proof still passes with the changed paste-mode default
+- read_file: CHANGELOG.md
+- edit_file: CHANGELOG.md
+- read_file: README.md
+- edit_file: README.md
+- edit_file: README.md
+- run: ['python3', '-m', 'unittest', 'tests.test_paste', '-q'] — final run of the task's tests after all edits
+- recall — check which files earlier attempts changed so the file list is complete
+- recall — check the earlier change to the session audit test and whether it belongs to this task
+- search_files: paste|PASTE|\\x1b\[200~ @ tests/test_release_audit_session.py
+- search_files: RETURN|ENTER|send_keys|\bsend\( @ tests/test_release_audit_session.py
+- read_file: tests/test_release_audit_session.py
+- search_files: 2004 @ tests/test_release_audit_session.py
+- search_files: key at a time|keystroke|one at a time|one read @ tests/test_release_audit_session.py
