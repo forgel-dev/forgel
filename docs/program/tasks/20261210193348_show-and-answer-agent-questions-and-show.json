@@ -157,7 +157,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -230,11 +230,19 @@
     {
       "status": "done",
       "at": "2026-12-10T22:20:40+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-10T22:20:47+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-10T22:22:22+00:00"
     }
   ],
   "created_at": "2026-12-10T19:33:48+00:00",
-  "started_at": "2026-12-10T21:38:34+00:00",
-  "finished_at": "2026-12-10T22:20:40+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Implemented the remaining gap from the reviewer's feedback: questions the engine keeps waiting for are now read from the engine's own state and answered there, and a session with no project now shows the daemon's report of every project.\n\nProduct changes\n- `forgel_code/stream.py`: new `questions_in()` reads the pending questions an engine answer carries anywhere in it (its own words or its ready-made answers plus its own state), and never mistakes a task-like object (identifier plus title) for a question; answered or withdrawn questions are not read.\n- `forgel_code/commands.py`: the engine's published `answer` command is built for a question: `--question`, one `--option` per chosen option, `--text` for typed words, and the project key when one is known (`answer` takes a project key, as the engine's own `--help` declares).\n- `forgel_code/interactive.py`: every question now remembers the project it was reported for. Each state read (session start and after every request) scans the answers the session already reads — `session` (read without a project key, because naming one selects it), `status` and `tasks` — shows the questions still pending, and drops a state question the engine no longer reports. An answer is written on the input of the request that asked it when that request still listens; otherwise it is recorded with the engine's `answer` command, and only a refusal leaves the question shown, waiting, with what the owner gave it and stated as undelivered. A new request no longer discards a question that still waits. With no project set, the daemon's report of the projects it holds (`projects`) is shown unfiltered as its own messages, once per report, while the session keeps stating that no project is set and never adopts one; the project state read stays as it was and only falls back when the engine refuses it.\n- `forgel_code/screen.py`: each waiting question in the list now shows its own ready-made answers with their descriptions and its own free-text line, so the list satisfies the acceptance criterion per question.\n- `docs/engine-contract.md`, `README.md`, `CHANGELOG.md`: record the questions kept in the engine state, the engine's `answer` command (its options, the envelope and the refusal), the `projects` report, and that the session state is read without a project key.\n\nTests\n- `tests/stream_engine.py` now keeps the questions it waits for (`STREAM_QUESTIONS`), reports them in `session` and records answers with `answer`, refusing the ones it does not hold; without that state it refuses answers, so the undelivered path keeps being exercised.\n- `tests/delivery_engine.py` keeps questions and the daemon's projects in files, serves `session`, `projects` and `answer`, and adds three scenarios (two waiting questions, a multi-answer question, work of two projects started while the session is open).\n- `tests/test_questions.py`: new proofs that a kept question is shown at rest with its options, descriptions and free-text answer, that its answer is recorded against exactly it, that a non-question object is never shown, and that a refused answer leaves the question waiting; plus parser tests for `questions_in()`.\n- `tests/test_release_audit_session.py`: the real-terminal run now answers two questions the engine keeps with no request in flight (pick and typed words), marks a kept multi-answer question together with typed words, asserts each waiting question's own options, and starts the work of two projects in a session with no project set; all of it on the real client in a real terminal.\n- The two tests whose premise changed were corrected rather than weakened: the project-resolution test now judges resolution by the commands that resolve a project (the session state read selects nothing), and the scope-table test names the `answer` command the engine declares.\n\nVerification: `python3 -m unittest tests.test_questions tests.test_release_audit_session tests.test_project tests.test_cli` — 176 tests, all passing; the wider modules touched by the state reads (idle session, live work, screen regions, resize/redraw, paste, interactive, stream, CLI extras) were re-run and pass.",
     "files_changed": [
@@ -2370,13 +2378,6 @@
       "state": ""
     },
     "test_removals": [],
-    "spec_issues": [
-      {
-        "requirement": "With no project set the client shows every daemon message, including work started while the session is open; at the same time every earlier delivered behaviour stays unchanged, including that an idle session asks the engine for nothing.",
-        "problem": "The two are in tension: while nobody types, the session makes no engine request at all (an existing, tested behaviour), so work the daemon starts externally can only appear at the next state read — the session start or the next request.",
-        "proposal": "Keep the delivered no-read-when-idle behaviour and read the daemon's report at every state read as implemented, or name in a later task the condition under which an idle session may watch the daemon continuously."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "2db6483d760ae7cc9bb21ddd4d749b8dec7a1fcb",
@@ -2437,20 +2438,23 @@
       "review_required": false,
       "failure_kind": "check"
     },
-    "rework_count": 3,
+    "rework_count": 4,
     "feedback": [
-      "In the real terminal with no request running, a question already waiting in the engine never reaches the screen: the session shows only its prompt and the working-state rows, with no question text, no option labels or descriptions and no free-text line. A pending question has to be discovered and drawn in exactly that state — session at rest, before any message is sent — not only from what a running request reports.",
-      "Because the surface never appears at rest, the answers given there are dropped: after answering three pending questions in turn the client still says it is ready for the next message, the engine records all six questions as pending, and the agent receives none of the answers. Each pick, each set of picks and each typed answer must be recorded against exactly the question the owner answered, the question must leave the screen, the remaining ones must keep their order, and a question that could not be delivered must stay shown and still waiting.",
-      "The pending list never states in the real terminal which question is being answered or how many wait after it; that statement must be visible on the screen and must stay correct after each answer while questions remain.",
-      "The multi-answer question and the typed answer show the same gap: nothing of the question is drawn and nothing is delivered, so the checked entries plus the typed words never reach the asking agent.",
-      "With no project set, the unfiltered session does not show the new work of the two different projects that was started while it was open: both unfiltered checks are red. With no project set every daemon message of every project must appear, and the session must still plainly state that no project is set.",
-      "The client's own check must pose questions that are pending while no request is running and answer each of them in turn, and must exercise the unfiltered no-project session showing work of two projects, so these failures are caught before the full-stack run. Nothing may be removed, skipped or weakened to make this pass."
+      "The accepted specification stands unchanged: do not add a live idle watch or any new behaviour. A pending question and the daemon's report of every project are read from the state the client already reads — at session start and with each request — and nothing is asked of the engine while the session is idle. If any of the client's own checks assert idle polling, correct those checks so they assert the behaviour the accepted specification actually requires; the acceptance criteria themselves stay untouched.",
+      "A question that the daemon already reports when the session reads its state must be drawn in the real terminal while the session is at rest: its prompt, its ready-made options with each option's description, and a usable free-text line. Today that state reads back as 'ready for the next message' with no question on screen.",
+      "Each pick, each set of picks and each typed answer must be recorded against exactly the question the owner answered and delivered to the engine for that question, so the other pending questions still wait; today after answering three pending questions the client reports itself ready and the engine still records all six as pending.",
+      "The pending list must state on screen which question is being answered and how many questions wait after it, and that statement must stay correct after every answer while questions remain.",
+      "A question that accepts several answers must show independently markable entries whose marked state is visible plus a free-text form, and must deliver exactly the marked entries together with the typed words to the asking agent.",
+      "With no project set, every daemon message of every project that the client's state read reports must appear — including work of two different projects — and the session must still plainly state that no project is set rather than naming any project.",
+      "With a project set, either by the working folder or by an explicit selection, only that project's messages may appear. Nothing in the existing repository test gate may be removed, skipped or weakened to make any of this pass."
     ],
     "last_failure": {
-      "kind": "check",
-      "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: every answer is attributed to the question it answers and no answer is applied to another question [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 2026010",
-      "retryable": null
+      "kind": "spec",
+      "message": "the planner rejected the deviation; follow the accepted specification: The specification contains no such requirement and therefore no defect. FR-10 requires only that with no project set the client show every message the daemon reports, filter nothing out, and never adopt the engine's current project; it says nothing about continuously watching the daemon while the session is idle, and no acceptance criterion (AC-9, AC-15) imposes a timing or polling obligation — AC-15 only forbids suppressing a message that is reported. The clause 'including work started while the session is open' is the coder's own addition, not the spec's wording ('including work belonging to any project'). Reading the daemon's report at every state read — session start and each request — fully satisfies FR-10 while preserving the earlier tested behaviour that an idle session asks the engine for nothing, which FR-13 explicitly protects. The specification therefore stands unchanged and the coder's implemented approach is compliant as written; a live idle watch, which would be the only thing creating a tension with FR-13, is not required and would be a new requirement, not a correction of this one (and is in any case correctly deferred to a later task).",
+      "retryable": false
     },
-    "failure": {}
+    "spec_feedback": [
+      "the planner rejected the deviation; follow the accepted specification: The specification contains no such requirement and therefore no defect. FR-10 requires only that with no project set the client show every message the daemon reports, filter nothing out, and never adopt the engine's current project; it says nothing about continuously watching the daemon while the session is idle, and no acceptance criterion (AC-9, AC-15) imposes a timing or polling obligation — AC-15 only forbids suppressing a message that is reported. The clause 'including work started while the session is open' is the coder's own addition, not the spec's wording ('including work belonging to any project'). Reading the daemon's report at every state read — session start and each request — fully satisfies FR-10 while preserving the earlier tested behaviour that an idle session asks the engine for nothing, which FR-13 explicitly protects. The specification therefore stands unchanged and the coder's implemented approach is compliant as written; a live idle watch, which would be the only thing creating a tension with FR-13, is not required and would be a new requirement, not a correction of this one (and is in any case correctly deferred to a later task)."
+    ]
   }
 }
