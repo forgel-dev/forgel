@@ -1,0 +1,491 @@
+{
+  "id": "20261210103630_carry-an-explicit-project-scope-on-the-e",
+  "title": "Carry an explicit project scope on the engine message stream",
+  "spec": "docs/program/specs/20261210103630_carry-an-explicit-project-scope-on-the-e.md",
+  "summary": "The engine's message stream identifies which project each message belongs to and lets a reader request either one project's messages or all messages, without attributing anything through the engine's own current project. This is the contract the client needs in order to implement exactly two project modes honestly.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A reader chooses one project or all projects",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Every message carries its own project",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "No silent substitution and no side effect on the engine",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "The single-project stream is preserved and the unfiltered reader is told when nothing runs",
+      "requirements": [
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_progress",
+    "tests.test_live",
+    "tests.test_proposed_changes.ProposalTest",
+    "tests.test_i18n"
+  ],
+  "assumptions": [],
+  "plan_id": "20261210101435_make-the-forgel-code-terminal-client-red",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-10T10:36:30+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T10:55:23+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T11:08:49+00:00"
+    }
+  ],
+  "created_at": "2026-12-10T10:36:30+00:00",
+  "started_at": "2026-12-10T10:55:23+00:00",
+  "finished_at": "2026-12-10T11:08:49+00:00",
+  "result": {
+    "summary": "The engine's message stream now carries an explicit project scope. `forgel live` (and `open_session`) opens either for exactly the project the reader names or, when the reader names none, for every project; the old fallback to the session's remembered project is gone, so naming no project never narrows to one project or to the engine's active one. Reading an all-projects stream leaves the active project, the session's recorded project and every task record untouched; it does not open a ledger or a conversation.\n\nEvery event now states the project it belongs to in `project`: request/text/step/proposal/decision/outcome carry the session's project, and progress events carry the project whose work produced them. An all-projects session reports the work of all projects in one order, each report labelled with its project, and its \"nothing runs\" statement carries an empty `project` because it belongs to no single project. A named project that does not exist raises before any event exists; the command reports one JSON error object, exit code 1 and the same reason on stderr, and writes no event.\n\nThe single-project stream is unchanged: same events, same order, same conversation, proposals, decisions, outcomes and work reports; it only gains the `project` field. Its work reports are still opt-in via `--progress`, while an all-projects stream always follows work because those reports are all it carries.\n\nEvidence: `python3 -m unittest tests.test_progress tests.test_live tests.test_proposed_changes.ProposalTest tests.test_i18n` — 82 tests, OK. New tests cover one named project carrying no other project's work, all-projects carrying more than one project, all-projects not being only the engine's active project, every event stating its project (including steps, proposals and decisions), unknown-project error with one error object and no event, idle when no project works and again after the last work, and no side effect on the active project, the session or the task records. The contract in `docs/program/commands.md` and `README.md` was updated to the new scope, the `project` field and the `progress`/`idle` events.\n\nTwo tests outside these modules fail for a pre-existing, unrelated reason: `tests.test_proposed_changes.ScriptedCommandTest.test_a_scripted_command_keeps_its_previous_outcome` and `tests.test_client.ClientCommandsTest.test_say_routes_a_product_request_to_the_planner` both exercise the planning flow, whose product agent needs a model response their scripts do not provide (\"scripted model client has no response left\"), leaving 0 queued tasks. They do not touch the changed stream code.; escalated unrelated changes for the planner: src/forgel/release_train.py",
+    "files_changed": [
+      "README.md",
+      "src/forgel/client_cli.py",
+      "src/forgel/live.py",
+      "src/forgel/locales/en.json",
+      "src/forgel/locales/ru.json",
+      "src/forgel/progress.py",
+      "tests/test_live.py",
+      "tests/test_progress.py",
+      "tests/test_proposed_changes.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "head",
+          "-n",
+          "40",
+          "docs/program/commands.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "live",
+          "docs/program/commands.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "progress",
+          "README.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "mypy|ruff|flake8|black",
+          "Makefile",
+          "pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "lint|typecheck|mypy|ruff",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,40p",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_events.put",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_events.put",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "self.project\\[",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_proposed_changes",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposed_changes.ScriptedCommandTest.test_a_scripted_command_keeps_its_previous_outcome",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "sufficient",
+          "src/forgel/planner.py",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def plan_project",
+          "-A",
+          "60",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live.LiveSessionTest.test_every_message_states_the_project_it_belongs_to",
+          "tests.test_live.LiveSessionTest.test_a_stream_named_for_an_unknown_project_opens_no_stream",
+          "tests.test_live.LiveCommandTest.test_an_unknown_project_is_reported_and_writes_no_event",
+          "tests.test_proposed_changes.ProposalTest.test_every_event_states_the_project_it_belongs_to",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "12",
+          "def load_proposals",
+          "src/forgel/file_changes.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "tests.test_live",
+          "tests.test_proposed_changes",
+          "tests.test_i18n",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import json; from tests.test_proposed_changes import ScriptedCommandTest as T; t=T('test_a_scripted_command_keeps_its_previous_outcome'); t.setUp(); agent={'kind':'action','reply':'Planning.','action':'plan','action_args':{'goal':'Add a health endpoint','requirements':['Expose a health endpoint'],'acceptance':['The endpoint answers']}}; plan={'notes':'One step.','tasks':[{'title':'Add a health endpoint','summary':'Expose a health endpoint','repo_id':'main'}]}; spec={'problem':'No health endpoint','outcome':'The endpoint answers','scope':['the health endpoint'],'non_goals':[],'requirements':['Expose a health endpoint'],'acceptance':['The endpoint answers'],'constraints':[],'assumptions':[],'risks':[]}; critic={'sufficient':True,'findings':[]}; data=t._say([json.dumps(agent),json.dumps(plan),json.dumps(spec),json.dumps(critic),json.dumps({'kind':'answer','reply':'Planned.'})],'add a health endpoint'); print(json.dumps(data,ensure_ascii=False,indent=2)[:3000]); t.doCleanups()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "open_session",
+          "src",
+          "tests",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "another project|reports of work|follow|project's work",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "tests.test_live.LiveSessionTest",
+          "tests.test_live.LiveCommandTest",
+          "tests.test_proposed_changes.ProposalTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "mypy",
+          "--version"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_work_state",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_behaviours",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "target(ledger",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "tests.test_live",
+          "tests.test_proposed_changes.ProposalTest",
+          "tests.test_i18n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "tests.test_live",
+          "tests.test_proposed_changes.ProposalTest",
+          "tests.test_i18n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "tests.test_live",
+          "tests.test_proposed_changes.ProposalTest",
+          "tests.test_i18n"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "..................................................................................\n----------------------------------------------------------------------\nRan 82 tests in 15.765s\n\nOK\n",
+    "assumptions": [
+      "Naming no project is the explicit all-projects scope; such a stream carries every project's work reports and has no conversation of its own, because a message belongs to exactly one project.",
+      "An all-projects stream always follows work, even without the follow flag, because those work reports are the only messages it carries.",
+      "The all-projects statement that nothing runs belongs to no single project and therefore carries an empty project.",
+      "The live command no longer falls back to the session's remembered project: a caller that wants one project names it, as the specification's risk note requires."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 140,
+      "estimated_input_tokens": 15425948,
+      "provider_input_tokens": 20777693,
+      "provider_output_tokens": 78665,
+      "cache_hit_tokens": 20617472,
+      "cache_miss_tokens": 160221,
+      "estimated_tokens": 163213,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [
+      {
+        "path": "src/forgel/release_train.py",
+        "reason": "Release-train finding/question handling is outside this task's message-stream scope; the spec forbids changing how releases are advanced."
+      }
+    ],
+    "git": {
+      "base": "bb3d51ab3c717f645e23816be2d12f310b3411a8",
+      "head": "f1365178f69fa94b6e2d12abc2f47be456932d0e",
+      "commit": "f1365178f69fa94b6e2d12abc2f47be456932d0e",
+      "commits": [
+        "f1365178f69fa94b6e2d12abc2f47be456932d0e"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261210103630_carry-an-explicit-project-scope-on-the-e.md"
+  }
+}
