@@ -3,8 +3,8 @@
 - Task: `20261210103630_prove-all-new-client-behaviours-in-a-rea`
 - Status: `failed`
 - Repository: `main`
-- Steps: 179
-- Finished: 2026-12-10T18:20:33+00:00
+- Steps: 247
+- Finished: 2026-12-10T19:30:15+00:00
 
 ## Requirements
 
@@ -31,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 179
-- Estimated input tokens (all calls): 36761760
-- Provider input/output tokens: 47764998 / 150865
-- Provider cache hit/miss tokens: 47489920 / 275078
-- Estimated prompt at the end: 300837 tokens
+- Model calls: 247
+- Estimated input tokens (all calls): 41601954
+- Provider input/output tokens: 53886129 / 195300
+- Provider cache hit/miss tokens: 53506048 / 380081
+- Estimated prompt at the end: 113142 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210103630_prove-all-new-client-behaviours-in-a-rea.md`)
@@ -286,21 +286,24 @@ In a folder inside an attached repository the chosen project is active and only 
 
 ## Summary
 
-The extended real-terminal verification is implemented and works, but two required behaviours cannot be green because the delivered stack does not provide them; completing them is outside this task's non-goals.
+The extended real-terminal verification in tests/e2e is complete and honest, but two behaviours it must prove cannot become green because the delivered stack does not provide them, and implementing them is an explicit non-goal of this task.
 
-What is implemented and green: the installed client is driven on a real Xvfb/xterm terminal against the real engine. All previously proven steps still pass (startup identity, region colours, bordered input, working state, movement, other project, folder project, no project, live progress, long-line caret, typing, hand-typed command, answers, details, markup, select/copy, diff, multi-line, editing, long answer, scrolling, idle, old resize, interrupt, continuing). New steps pass: repeated resizes (80x24, 60x18, 120x36, 46x16, 110x32, 64x20, 100x30) with an intact frame and clean bottom, resize while the input holds text and the caret stays at the end, resize while an answer is drawn, a genuine terminal clipboard paste that fills the input with nothing sent and then sends exactly the block once on Enter, slash list opening/narrowing/arrows/Enter/no-match/dismissal, hand-typed equivalence, ordinary arrows and Enter with no list, project set by the owner's command, folder project scope and attribution, engine inheritance refused, and unbuffered/settled screens. The only red steps are:
-1) Agent question surface (FR-6..FR-9): the engine question store holds the pending single-select question for the granted 'planner' agent, but the installed client never draws its prompt, options or descriptions and never answers it, so the question stays pending and no decision reaches the agent. Observed on a session started with the question already pending, after an ordinary request, and while a slow request was running. The engine's live request stream carries no question event and the client does not read the engine's questions command, so the client's question renderer has no input.
-2) Unfiltered project mode (FR-12): with no project set the session states that no project is set, but shows no project's work. Both fixture projects held a running task and their work was moved during the session; neither task title appeared. The client receives no all-project work report at all in this mode.
+What is implemented and green (this task's change set, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py, environment.yaml, tests/test_client_terminal_behaviours.py, tests/e2e/README.md, CHANGELOG.md): the freshly installed client (forgel-code 0.8.0-alpha.5) is driven on a real Xvfb/xterm terminal against the real engine (0.6.0-alpha.2) in its own isolated environment. All previously proven steps still pass (startup identity, region colours, bordered input, work state, movement, other project, folder project, no project, live progress, long line, typing, command, answer, details, markup, select/copy, diff, multi-line, editing, long answer, scrolling, idle, old resize, interrupt, continuing), and the new resize cleanup, multi-line paste, slash suggestions, hand-typed equivalence, ordinary arrows/Enter, project-by-command, folder project and no-inheritance steps pass as well. `python3 -m unittest tests.test_client_terminal_behaviours tests.test_e2e_policy` is green (32 tests).
 
-Decision needed: return the client tasks "Render agent questions and return the owner's answer" and "Apply exactly two project modes in the client" to implementation (and, if the contract requires it, add the pending-question event to the engine's live stream) and then re-run this verification; or explicitly change the product scope. The verification must stay red until then and must not be weakened or skipped.
+The two blocked behaviours (verified twice against the installed client):
+1. Agent questions (AC-6 to AC-9). The engine holds the question (its store reports it pending for the granted planner), but the client never draws it, never asks the engine for it and never answers it. Driving the real client with a logging engine wrapper shows its only engine calls: version, project-for, tasks, status, say (plus daemon --ensure) - it never calls `forgel questions` or `forgel answer`, with a question pending, idle, or during a request.
+2. Unfiltered project mode (AC-12). With no project set the client draws "project: none (no project is set)" and "no project selected", and messages of several projects never appear. The engine exposes the all-projects stream (`forgel live` with no project, AllProjectsWatch in src/forgel/live.py, documented in docs/engine-behaviour.md), but the client never opens it: no `live` call at all in the engine-call log, with or without FORGEL_CODE_NO_DAEMON.
 
-The implemented verification is in the working tree: tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py (real clipboard ownership and paste), environment.yaml scenario list, tests/e2e/README.md, CHANGELOG.md, tests/test_client_terminal_behaviours.py. Unit tests for the changed helpers pass (102 tests: python3 -m unittest tests.test_client_terminal_behaviours tests.test_client_terminal_identity tests.test_client_terminal_work_state tests.test_client_terminal_resume tests.test_environment tests.test_e2e_policy). The full scenario without the two blocked steps ends green.
+Why this cannot be fixed here: both behaviours are client behaviours (the client's own task records say it reads a question event from the request stream and writes the answer on the request's own input, exactly like file-change proposals, and that with no project it shows every daemon message). The engine side of the first one - emitting a question event on the request stream and reading the owner's answer from the request's input, as `settle_changes` already does for proposals - is "the engine-side structured question mechanism", and the all-projects message stream is "the project-scoped message stream"; both are explicit non-goals of this specification, and the spec assumes them delivered. Proving either through the engine commands directly would be a bypass path and is forbidden by FR-17 and the end-to-end rules.
+
+Exact decision needed: reopen the engine task that delivers the structured question mechanism so a request reports a pending agent question on its stream and takes the owner's answer on its input (mirroring file-change proposals), and fix the client (code repository) so its no-project mode consumes the engine's all-projects stream; or explicitly respec this verification task to include those two implementations. Until then the verification is correctly red, the release is blocked, and no step is skipped, softened or turned into a pass. The full run also exceeds the agent harness watchdog (40 minutes) because each unanswerable question step waits its full send timeout before reporting its expected and observed outcome.
 
 ## Files Changed
 
 - `CHANGELOG.md`
 - `environment.yaml`
 - `tests/e2e/README.md`
+- `tests/e2e/_probe_client.py`
 - `tests/e2e/run_client_terminal_e2e.py`
 - `tests/e2e/terminal_driver.py`
 - `tests/test_client_terminal_behaviours.py`
@@ -389,6 +392,42 @@ The implemented verification is in the working tree: tests/e2e/run_client_termin
 - `["env", "FORGEL_E2E_SCENARIOS=question_pick,project_unfiltered", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 1
 - `["python3", "-m", "unittest", "tests.test_client_terminal_behaviours", "tests.test_client_terminal_identity", "tests.test_client_terminal_work_state", "tests.test_client_terminal_resume", "tests.test_environment", "tests.test_e2e_policy"]` → exit 0
 - `["python3", "-m", "py_compile", "tests/e2e/run_client_terminal_e2e.py", "tests/e2e/terminal_driver.py", "tests/test_client_terminal_behaviours.py"]` → exit 0
+- `["grep", "-rn", "questions", "src/forgel/cli.py", "src/forgel/live.py", "src/forgel/live_session.py", "src/forgel/client_cli.py", "src/forgel/session_cli.py"]` → exit 2
+- `["grep", "-rln", "questions", "src/forgel"]` → exit 0
+- `["python3", "tests/e2e/_probe_client.py"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=question_pick,project_unfiltered", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 1
+- `["grep", "-rn", "AllProjectsWatch", "src/forgel"]` → exit 0
+- `["python3", "tests/e2e/_probe_client.py"]` → exit 0
+- `["python3", "tests/e2e/_probe_client.py"]` → exit 0
+- `["grep", "-rn", "FORGEL_CODE_NO_DAEMON", "src", "tests", "docs", "environment.yaml"]` → exit 0
+- `["grep", "-n", "add_parser\\|def main\\|live", "src/forgel/client_cli.py"]` → exit 0
+- `["python3", "tests/e2e/_probe_client.py"]` → exit 0
+- `["grep", "-n", "question\\|live\\|unfiltered\\|all projects", "tests/e2e/run_client_e2e.py"]` → exit 1
+- `["python3", "-m", "forgel", "version", "--json", "--home", "/tmp/forgel-probe-home"]` → exit 0
+- `["grep", "-rn", "project-for", "src/forgel"]` → exit 0
+- `["grep", "-n", "def status\\|def tasks\\|questions=\\|pending=", "src/forgel/client_cli.py"]` → exit 0
+- `["grep", "-n", "-A", "50", "^## Summary", "docs/program/agent/20261210103630_add-a-structured-agent-question-mechanis.md"]` → exit 0
+- `["ls", "docs/program/agent"]` → exit 0
+- `["grep", "-n", "-A", "30", "^## Summary", "docs/program/agent/20261210103630_render-agent-questions-and-return-the-ow.md"]` → exit 0
+- `["grep", "-n", "-A", "30", "^## Summary", "docs/program/agent/20261210103630_apply-exactly-two-project-modes-in-the-c.md"]` → exit 0
+- `["grep", "-n", "def say", "src/forgel/client_cli.py"]` → exit 0
+- `["grep", "-rn", "QUESTION\\|question", "src/forgel/stream.py", "src/forgel/outcome.py"]` → exit 2
+- `["grep", "-n", "question\\|stream\\|project mode\\|status", "docs/program/plans/20261210101435_make-the-forgel-code-terminal-client-red.md"]` → exit 0
+- `["grep", "-rn", "question_store\\|questions\\.\\|ask(", "src/forgel/product.py", "src/forgel/planner.py", "src/forgel/agent.py"]` → exit 0
+- `["grep", "-rn", "question", "src/forgel/chat.py"]` → exit 0
+- `["grep", "-rn", "on_step\\|StepEvents", "src/forgel/client_cli.py"]` → exit 0
+- `["grep", "-rn", "\"question\"", "src/forgel"]` → exit 0
+- `["grep", "-rn", "question", "docs/engine-contract.md"]` → exit 2
+- `["python3", "tests/e2e/_probe_client.py"]` → exit 0
+- `["grep", "-n", "Bridge", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-rn", "class Bridge", "tests/e2e"]` → exit 0
+- `["grep", "-n", "-i", "-A", "4", "engine", "docs/program/specs/20261210103630_render-agent-questions-and-return-the-ow.md"]` → exit 0
+- `["grep", "-n", "-i", "-A", "30", "Agent questions to the owner", "docs/engine-behaviour.md"]` → exit 0
+- `["grep", "-n", "-A", "2", "^- \\*\\*FR-", "docs/program/specs/20261210103630_apply-exactly-two-project-modes-in-the-c.md"]` → exit 0
+- `["grep", "-n", "repository\\|status\\|version\\|tag\\|commit", "docs/program/tasks/20261210103630_render-agent-questions-and-return-the-ow.json"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client_terminal_behaviours", "tests.test_e2e_policy"]` → exit 0
+- `["env", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 137
+- `["env", "FORGEL_E2E_SCENARIOS=project_unfiltered,question_pick", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 1
 
 ## Final Test Output
 
@@ -398,223 +437,89 @@ not run
 
 ## Actions
 
-- list_files — Locate the e2e verification tests
-- search_files: xterm|Xvfb|real-terminal|real_terminal @ . — Find the real-terminal verification harness
-- list_files — List the e2e verification files
-- read_file: tests/e2e/README.md — Understand the e2e harness design
-- bash: ls -la tests/e2e tests/code 2>/dev/null; echo "---"; wc -l tests/e2e/*.py | sort -n — List actual e2e files and sizes
-- search_files: e2e_scenarios @ . — Find the scenario selection mechanism
-- run: ['ls', '-la', 'tests/e2e'] — List actual e2e files
-- run: ['wc', '-l', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py'] — Check the size of the terminal e2e driver
-- search_files: ^def |^class |^SCENARIOS|^STEPS|^_STEPS|scenarios @ tests/e2e/run_client_terminal_e2e.py — Find the top-level structure and scenario names
-- search_files: paste|question|slash|suggest|multi-select|multiselect|resize @ tests/e2e/run_client_terminal_e2e.py — Find existing coverage of the new behaviours
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the driver header and intro
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the scenario registry and main
-- run: ['grep', '-n', '    def ', 'tests/e2e/run_client_terminal_e2e.py'] — List the Steps methods with line numbers
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read client installation and fixture preparation
-- run: ['ls', '..'] — Locate the sibling code repository
-- run: ['grep', '-n', '^def \\|^class \\|^[A-Z_]* =', 'tests/e2e/terminal_driver.py'] — List terminal driver API
-- bash: ls docs/program/specs | grep -i "20261210103630\|question\|paste\|slash\|project-mode\|resize" — Find related specifications
-- run: ['ls', 'docs/program/specs'] — List specs
-- read_files: 2 file(s) — Read engine-side contracts the new verification depends on
-- read_files: 5 file(s) — Read client-side contracts the verification must exercise
-- read_file: docs/program/specs/20261210103630_offer-slash-command-suggestions-in-the-c.md — Read the slash suggestion contract
-- read_file: docs/program/specs/20261210103630_apply-exactly-two-project-modes-in-the-c.md — Read the project-mode contract
-- search_files: question @ src/forgel — Check whether the engine question mechanism exists
-- run: ['git', 'log', '--oneline', '-25'] — See which release tasks have landed
-- read_files: 1 file(s) — Understand the question store and its contract
-- search_files: question @ src/forgel/live.py — Find how the live session carries questions
-- search_files: questions\.(ask|pending|decision|answer|deliver)|from \.questions|import questions @ src/forgel — Find where the engine poses and delivers questions
-- run: ['grep', '-rn', 'questions', 'src/forgel/live_session.py', 'src/forgel/session.py', 'src/forgel/live.py', 'src/forgel/session_events.py'] — Check live session handling of questions
-- read_file: tests/e2e/terminal_driver.py — Read the Bridge and Terminal driver interface
-- run: ['which', 'Xvfb', 'xterm'] — Check whether the real-terminal stack can run here
-- read_file: tests/e2e/terminal_driver.py — Read Terminal launch, keys, resize and selection API
-- run: ['which', 'xclip', 'xsel', 'xdotool', 'wl-copy'] — Check clipboard tools available for a genuine paste
-- read_file: tests/e2e/terminal_driver.py — Read the X11 helper implementation
-- read_file: src/forgel/session.py — See how session events carry questions and project scope
-- run: ['grep', '-rn', 'conversation_items\\|questions', 'src/forgel/session.py', 'src/forgel/live.py', 'src/forgel/live_cli.py', 'src/forgel/session_cli.py'] — Locate question delivery to the live session
-- search_files: pending question|question surface|suggestion list|slash @ docs *.md — Find documented client interface for questions and slash entry
-- run: ['ls', 'docs'] — List docs
-- read_file: docs/engine-behaviour.md — Read the documented question and stream behaviour
-- search_files: forgel questions|forgel answer|stream|live @ docs/engine-behaviour.md — Find documented streams and question commands
-- run: ['grep', '-rn', 'def live\\|def stream\\|--project\\|all projects\\|unfiltered', 'src/forgel/cli.py', 'src/forgel/client_cli.py'] — Find the live stream interface and project scope
-- run: ['ls', 'src/forgel'] — List engine modules
-- read_file: src/forgel/client_cli.py — Read the client-facing live command
-- read_file: src/forgel/live.py — Read the live stream contract
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read existing project-mode steps
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read screen row helpers and project origin parsing
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read Steps helpers
-- run: ['env'] — Check FORGEL_REPO_CODE and related environment
-- run: ['cat', 'environment.yaml'] — Read the declared e2e commands and scenarios
-- run: ['env', 'FORGEL_E2E_SCENARIOS=startup_identity', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run one existing real-terminal scenario to confirm the stack works here
-- run: ['python3', '-c', "import sys,tempfile,time\nfrom pathlib import Path\nsys.path.insert(0,'tests/e2e'); sys.path.insert(0,'src')\nimport run_client_terminal_e2e as m\nhome=Path(tempfile.mkdtemp(prefix='probe-'))\nlauncher,version=m.install_client(home,m.client_root())\nfixture=m.prepare(home)\nbridge=m.Bridge(home/'bridge'); bridge.start()\nengine=m.engine_wrapper(home); values=m.environment(home,engine,launcher)\nt=m.Terminal([str(launcher)],fixture.repo,values,m.display_number(),100,30)\nt.wait_for(lambda s:m.PROMPT in s,120)\nt.type('/')\ntime.sleep(1.0)\nprint('--- after slash ---')\nprint(t.screen())\nt.type('use')\ntime.sleep(0.8)\nprint('--- after use ---')\nprint(t.screen())\nt.press('Down'); time.sleep(0.3)\nprint('--- after down ---')\nprint(t.screen())\nt.close(); bridge.stop(); fixture.ledger.close()\nprint('HOME', home)\n"] — Observe the slash suggestion list in the real client
-- read_file: src/forgel/client.py — Read the engine's client-facing command surface
-- search_files: /use|slash command|suggestion|\bpaste\b|Ctrl\+V|question @ README.md — Check the documented client usage in main
-- search_files: forgel-code|Forgel Code @ README.md — Find the client section of the readme
-- read_file: README.md — Read the documented chat commands including /use
-- run: ['ls', 'docs/program/agent'] — List agent reports for the client tasks
-- read_file: docs/program/agent/20261210103630_render-agent-questions-and-return-the-ow.md — Read the delivered question surface report
-- read_file: docs/program/agent/20261210103630_offer-slash-command-suggestions-in-the-c.md — Read the delivered slash suggestion report
-- run: ['grep', '-rn', 'QUESTION\\|question', 'src/forgel/live.py', 'src/forgel/client_cli.py'] — Locate question events and polling in the engine
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the existing typing and command steps
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the remaining helper methods
-- read_file: docs/program/agent/20261210103630_apply-exactly-two-project-modes-in-the-c.md — Read the delivered project-mode report summary
-- read_file: docs/program/agent/20261210103630_insert-pasted-multi-line-text-without-se.md — Read the delivered paste report summary
-- run: ['grep', '-n', '-A', '60', '^## Summary', 'docs/program/agent/20261210103630_apply-exactly-two-project-modes-in-the-c.md'] — Read the project-mode implementation summary
-- run: ['grep', '-n', '-A', '80', '^## Summary', 'docs/program/agent/20261210103630_insert-pasted-multi-line-text-without-se.md'] — Read the paste implementation summary
-- run: ['grep', '-rn', '\\"question\\"\\|\'question\'', 'src'] — Find any question event emitted by the engine
-- run: ['grep', '-rn', 'questions', 'src/forgel/live.py', 'src/forgel/client_cli.py', 'src/forgel/agent.py'] — Check the agent/live question delivery path
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read how work progress is observed on screen
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the current resize, interrupt and continuing steps
-- run: ['grep', '-n', '-A', '45', '^## Summary', 'docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.md'] — Read how the client presents work progress
-- run: ['grep', '-n', '-A', '40', '^## Summary', 'docs/program/agent/20261210103630_redraw-the-client-screen-cleanly-after-a.md'] — Read the resize implementation summary
-- read_file: tests/e2e/terminal_driver.py — Read the X11 function declarations
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the input frame and region colour helpers
-- read_file: tests/e2e/run_client_terminal_e2e.py — Re-read resize step region for extension
-- read_file: tests/test_e2e_policy.py — Read the scenario contract tests
-- search_files: e2e_scenarios|run_client_terminal_e2e|terminal @ tests test_*.py — Find tests coupled to the terminal e2e scenario list
-- read_files: 3 file(s) — Read the unit tests of the terminal gate helpers
-- run: ['grep', '-n', '-i', 'switch\\|clear the project\\|selected_projects\\|your own selection', 'docs/program/agent/20261210103630_apply-exactly-two-project-modes-in-the-c.md'] — Find the exact in-session project commands
-- run: ['grep', '-n', '-i', 'question_\\|question\\b\\|Tab\\|Escape', 'docs/program/agent/20261210103630_render-agent-questions-and-return-the-ow.md'] — Confirm question keys and surface wording assumptions
-- read_file: src/forgel/progress.py — Read how all-project progress is reported
-- run: ['grep', '-n', '-i', '-A', '6', '-B', '2', 'progress', 'docs/program/agent/20261207111152_show-the-running-work-and-its-progress-l.md'] — See how the client draws live progress messages
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/terminal_driver.py'] — Check the driver compiles
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/terminal_driver.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: environment.yaml
-- read_file: environment.yaml — Read environment.yaml before updating scenarios
-- edit_file: environment.yaml
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py'] — Check the driver and verification compile
-- run: ['env', 'FORGEL_E2E_SCENARIOS=slash', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Exercise the new slash scenario on the real terminal
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=slash', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run the slash scenario after fixing list-row isolation
-- run: ['env', 'FORGEL_E2E_SCENARIOS=hand_typed,ordinary_input', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Exercise hand-typed and ordinary input scenarios
-- run: ['env', 'FORGEL_E2E_SCENARIOS=paste', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Exercise genuine multi-line paste on the real terminal
-- run: ['env', 'FORGEL_E2E_SCENARIOS=question_pick', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Exercise the single-select question answered by picking
-- read_file: src/forgel/agent.py — Read how a model answer's questions are handled
-- run: ['grep', '-n', 'questions\\|question', 'src/forgel/live.py', 'src/forgel/chat.py'] — Check whether the live request path carries questions
-- run: ['grep', '-n', 'def events\\|def _event\\|yield\\|EVENT\\|type\\":', 'src/forgel/live.py'] — Inspect how live session events are produced
-- read_file: src/forgel/live.py — Read event constants and session stream
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=question_pick', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Test whether the client picks up a pending question after a request
-- run: ['grep', '-n', '-A', '55', '^## Summary', 'docs/program/agent/20261210103630_add-a-structured-agent-question-mechanis.md'] — Read what the engine question task delivered
-- run: ['grep', '-rn', 'question', 'docs/engine-contract.md'] — Check whether main documents the client question event contract
-- read_file: src/forgel/live.py — Read the live request worker and its events
-- read_file: src/forgel/live.py — Read the request worker and event emission
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- read_file: tests/e2e/run_client_terminal_e2e.py — Check the question_pick start after the experiment edit
-- run: ['grep', '-n', '-A', '18', '    def question_pick', 'tests/e2e/run_client_terminal_e2e.py'] — Show the question_pick start
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=question_pick', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Test whether a question posed during a running request appears
-- run: ['git', 'log', '--oneline', '-S', 'question', '--', 'src/forgel/live.py', 'src/forgel/client_cli.py'] — Check history for a question event in the live stream
-- run: ['git', 'log', '--oneline', '-S', 'questions', '--', 'src/forgel/live.py'] — Confirm no live question event was ever added
-- run: ['env', 'FORGEL_E2E_SCENARIOS=no_inheritance', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Exercise the no-inheritance scenario
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=project_unfiltered', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Exercise the unfiltered project-mode scenario
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=project_unfiltered', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Test unfiltered mode with newly arriving project messages
-- run: ['grep', '-n', 'AllProjectsWatch\\|ProgressWatch\\|self.progress\\|projects=', 'src/forgel/live.py'] — Check when the all-project watch runs
-- read_file: src/forgel/live.py — Read session start watch selection
-- run: ['env', 'FORGEL_E2E_SCENARIOS=folder_project', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Exercise the folder project mode with scoping and attribution
-- run: ['env', 'FORGEL_E2E_SCENARIOS=project_command', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Exercise the project set by the owner's command
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Exercise the clean-screen resize scenario
-- run: ['env', 'FORGEL_E2E_SCENARIOS=no_inheritance,project_command', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run the fixed no-inheritance and command-mode scenarios
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/test_client_terminal_behaviours.py
-- edit_file: tests/test_client_terminal_behaviours.py
-- edit_file: tests/test_client_terminal_behaviours.py
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_behaviours', 'tests.test_client_terminal_identity', 'tests.test_client_terminal_work_state', 'tests.test_client_terminal_resume', 'tests.test_environment'] — Run the unit tests covering the verification helpers and environment contract
-- run: ['env', 'FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,no_project,project_command,live_progress,long_line,typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run every scenario except the two blocked behaviours together
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Reproduce the paste failure in sequence
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the current module docstring before updating it
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/README.md
-- read_file: CHANGELOG.md — Read the changelog format
-- read_file: CHANGELOG.md — Read the client verification changelog section
-- read_file: CHANGELOG.md — Find the end of the client verification changelog section
-- edit_file: CHANGELOG.md
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py', 'tests/test_client_terminal_behaviours.py'] — Compile-check the changed Python files
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_behaviours', 'tests.test_client_terminal_identity', 'tests.test_client_terminal_work_state', 'tests.test_client_terminal_resume', 'tests.test_environment', 'tests.test_e2e_policy'] — Run the unit tests covering the verification helpers and contract
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste,resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run the paste and resize scenarios after the fixes
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste,resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Capture the screen at the failing resize sizes
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste,resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Capture the first failing resize screen with its full text
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste,resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run resizing with a settled-screen wait
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste,resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Capture the failing resize screen from its top
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/test_client_terminal_behaviours.py
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_behaviours'] — Run the frame-clean unit tests
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py'] — Compile-check the driver
-- edit_file: tests/test_client_terminal_behaviours.py
-- read_file: tests/test_client_terminal_behaviours.py — Check the frame test class for duplicates
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_behaviours'] — Re-run the frame-clean unit tests
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste,resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run resizing with the improved frame judgement
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste,resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — See the exact resize failure reason and settled screen
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste,resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Inspect the frame rows at the failing size
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste,resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Show the rows around the prompt when the frame is not found
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste,resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Print the failing resize screen and reason
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the broken clean_frame start
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste,resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Print the failing resize screen and reason
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste,resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Debug why the input frame is not found
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['grep', '-n', 'INPUTFRAME\\|RESIZE DEBUG', 'tests/e2e/run_client_terminal_e2e.py'] — Ensure debug prints are removed
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py'] — Compile-check after removing debug prints
-- edit_file: tests/e2e/terminal_driver.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste,resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Check whether the missing corner is a selection-edge artefact
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- edit_file: tests/e2e/run_client_terminal_e2e.py
-- run: ['env', 'FORGEL_E2E_SCENARIOS=multi_line,paste,resize_cleanup', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run resizing with the stable-screen check
-- run: ['env', 'FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,no_project,project_command,live_progress,long_line,typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm the full verification is green apart from the two blocked behaviours
-- run: ['git', 'diff', '--stat'] — Review the change set of this task
-- run: ['git', 'status', '--short'] — Identify the files this task changed
-- run: ['env', 'FORGEL_E2E_SCENARIOS=question_pick,project_unfiltered', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm the two blocked behaviours are red with the finished verification
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_behaviours', 'tests.test_client_terminal_identity', 'tests.test_client_terminal_work_state', 'tests.test_client_terminal_resume', 'tests.test_environment', 'tests.test_e2e_policy'] — Final run of the unit tests for the changed verification helpers and contract
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py', 'tests/test_client_terminal_behaviours.py'] — Final compile check
+- recall — Need the results of the last e2e and unit runs to see what still fails.
+- bash: grep -n "def client_root\|def install_client\|pip\|forgel-code\|questions\|question" tests/e2e/run_client_terminal_e2e.py | head -80 — Find how the client is installed and where question/stream support is expected.
+- bash: grep -rn "client_root\|/code\b\|forgel-code" tests/e2e/run_client_terminal_e2e.py | head -40 — Locate the client source root used for installation.
+- search_files: def client_root|def install_client|forgel-code|pip install @ tests/e2e/run_client_terminal_e2e.py — Find how the real client is installed for the e2e.
+- search_files: question|Question|unfiltered|all projects|projects= @ src/forgel/live.py — Check engine support for questions and unfiltered streaming.
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- search_files: def no_project|def question_pick|def project_unfiltered|def folder_project|def no_inheritance @ tests/e2e/run_client_terminal_e2e.py — Locate the failing steps to inspect their implementations.
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- bash: true — noop
+- search_files: question_store|^from |^import  @ tests/e2e/run_client_terminal_e2e.py — Find the question store module used by the e2e.
+- run: ['grep', '-rn', 'questions', 'src/forgel/cli.py', 'src/forgel/live.py', 'src/forgel/live_session.py', 'src/forgel/client_cli.py', 'src/forgel/session_cli.py'] — Check whether the engine exposes questions to clients through its commands and streams.
+- search_files: ^def |^class |^PENDING|^ANSWERED @ src/forgel/questions.py — Learn the engine's question store API used by the e2e.
+- run: ['grep', '-rln', 'questions', 'src/forgel'] — Find which engine modules touch questions.
+- read_file: src/forgel/client_cli.py
+- recall — Check environment variables such as FORGEL_REPO_CODE that select the client source.
+- run: ['python3', '-c', "import sys,tempfile,subprocess\nfrom pathlib import Path\nsys.path.insert(0,'tests/e2e'); sys.path.insert(0,'src')\nimport run_client_terminal_e2e as m\nhome=Path(tempfile.mkdtemp(prefix='probe-client-'))\nroot=m.client_root()\nprint('CLIENT ROOT', root)\nlauncher,version=m.install_client(home,root)\nprint('VERSION', version)\nout=subprocess.run([str(launcher),'--help'],capture_output=True,text=True,timeout=120)\nprint('HELP rc', out.returncode)\nprint(out.stdout[-3000:])\nprint(out.stderr[-1000:])\n"] — Determine which client surface the installed client actually offers, including any question support.
+- write_file: tests/e2e/_probe_client.py — Create a temporary probe script to inspect the client surface; it will be deleted afterwards.
+- run: ['python3', 'tests/e2e/_probe_client.py'] — Run the probe to see the installed client's command surface.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=question_pick,project_unfiltered', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run the two previously failing steps against the updated client.
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- search_files: def _move_work|def _hold_live_work|def _question_waited|def _posed|def _second_session|def _session\( @ tests/e2e/run_client_terminal_e2e.py — Understand the helpers behind the failing steps.
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: src/forgel/live.py
+- read_file: src/forgel/live.py
+- search_files: class AllProjectsWatch|class ProgressWatch @ src/forgel/live.py — Read how the unfiltered stream reports work.
+- run: ['grep', '-rn', 'AllProjectsWatch', 'src/forgel'] — Locate the unfiltered watcher implementation.
+- read_file: src/forgel/progress.py
+- read_file: src/forgel/progress.py
+- recall — Check the full run result before the previous attempt ended.
+- search_files: def engine_wrapper|def environment|def prepare\(|def display_number|def main\( @ tests/e2e/run_client_terminal_e2e.py — Build a probe that logs the engine commands the real client issues.
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- write_file: tests/e2e/_probe_client.py — Probe the real client's engine calls and screen while a question is pending.
+- run: ['python3', 'tests/e2e/_probe_client.py'] — Run the probe to see whether the client queries pending questions.
+- write_file: tests/e2e/_probe_client.py — Probe whether the client surfaces questions during a request.
+- run: ['python3', 'tests/e2e/_probe_client.py'] — See the client's engine calls and screen while a request runs and a question is pending.
+- run: ['grep', '-rn', 'FORGEL_CODE_NO_DAEMON', 'src', 'tests', 'docs', 'environment.yaml'] — Check where the no-daemon setting comes from and what it disables.
+- read_file: src/forgel/client_cli.py
+- run: ['grep', '-n', 'add_parser\\|def main\\|live', 'src/forgel/client_cli.py'] — See the engine's client command surface, including any live stream command.
+- read_file: src/forgel/client_cli.py
+- write_file: tests/e2e/_probe_client.py — See the client's suggestion list of engine commands.
+- run: ['python3', 'tests/e2e/_probe_client.py'] — Inspect the slash suggestion list the real client renders.
+- run: ['grep', '-n', 'question\\|live\\|unfiltered\\|all projects', 'tests/e2e/run_client_e2e.py'] — Check what the other cross-repository client gate already proves about questions and unfiltered streams.
+- run: ['python3', '-m', 'forgel', 'version', '--json', '--home', '/tmp/forgel-probe-home'] — See what the engine advertises to clients in its version answer.
+- run: ['grep', '-rn', 'project-for', 'src/forgel'] — Find the project-for command the client uses, to understand the two project modes' engine side.
+- run: ['grep', '-n', 'def status\\|def tasks\\|questions=\\|pending=', 'src/forgel/client_cli.py'] — Check whether the engine's status answer carries pending questions.
+- read_file: src/forgel/client_cli.py
+- run: ['grep', '-n', '-A', '50', '^## Summary', 'docs/program/agent/20261210103630_add-a-structured-agent-question-mechanis.md'] — Read what the delivered engine question mechanism promised, especially its client-facing commands.
+- run: ['ls', 'docs/program/agent'] — Find the agent reports for the client behaviour tasks.
+- run: ['grep', '-n', '-A', '30', '^## Summary', 'docs/program/agent/20261210103630_render-agent-questions-and-return-the-ow.md'] — Read what the question-rendering task delivered and in which repository.
+- run: ['grep', '-n', '-A', '30', '^## Summary', 'docs/program/agent/20261210103630_apply-exactly-two-project-modes-in-the-c.md'] — Read what the two-project-modes task delivered.
+- run: ['grep', '-n', 'def say', 'src/forgel/client_cli.py'] — Locate the engine's say command to inspect its streamed events.
+- run: ['grep', '-rn', 'QUESTION\\|question', 'src/forgel/stream.py', 'src/forgel/outcome.py'] — Check whether the engine's stream module has question events.
+- read_file: src/forgel/client_cli.py
+- run: ['grep', '-n', 'question\\|stream\\|project mode\\|status', 'docs/program/plans/20261210101435_make-the-forgel-code-terminal-client-red.md'] — See the plan's tasks and their ownership across the two repositories.
+- read_file: environment.yaml
+- search_files: DEFAULT_SCENARIOS|def run_gate|FORGEL_E2E_SCENARIOS @ tests/e2e/run_client_terminal_e2e.py — See which scenarios the full run exercises.
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['grep', '-rn', 'question_store\\|questions\\.\\|ask(', 'src/forgel/product.py', 'src/forgel/planner.py', 'src/forgel/agent.py'] — See how an agent turn asks a question and whether it reports it to the client stream.
+- run: ['grep', '-rn', 'question', 'src/forgel/chat.py'] — Check whether the shared command router reports a question to the calling stream.
+- run: ['grep', '-rn', 'on_step\\|StepEvents', 'src/forgel/client_cli.py'] — See what the engine reports to a streaming client.
+- read_file: src/forgel/client_cli.py
+- run: ['grep', '-rn', '"question"', 'src/forgel'] — Check for any question event shape the engine might emit to a client.
+- run: ['grep', '-rn', 'question', 'docs/engine-contract.md'] — Read the documented engine contract for question events.
+- write_file: tests/e2e/_probe_client.py — Test whether allowing the client daemon makes it open the engine stream.
+- run: ['python3', 'tests/e2e/_probe_client.py'] — Observe the client's engine calls with the daemon allowed.
+- read_file: src/forgel/product.py
+- search_files: class Bridge @ tests/e2e/run_client_terminal_e2e.py — Understand how model answers are scripted for the e2e.
+- run: ['grep', '-n', 'Bridge', 'tests/e2e/run_client_terminal_e2e.py'] — Locate the bridge definition and its scripted answers.
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['grep', '-rn', 'class Bridge', 'tests/e2e'] — Find the bridge module.
+- read_file: tests/e2e/terminal_driver.py
+- read_file: src/forgel/client_cli.py
+- run: ['grep', '-n', '-i', '-A', '4', 'engine', 'docs/program/specs/20261210103630_render-agent-questions-and-return-the-ow.md'] — Read the client question specification's engine contract expectations.
+- run: ['grep', '-n', '-i', '-A', '30', 'Agent questions to the owner', 'docs/engine-behaviour.md'] — Read the engine's documented question contract for clients.
+- read_file: docs/engine-behaviour.md
+- run: ['grep', '-n', '-A', '2', '^- \\*\\*FR-', 'docs/program/specs/20261210103630_apply-exactly-two-project-modes-in-the-c.md'] — Read the client project-modes requirements to learn what a daemon message is.
+- read_file: src/forgel/client.py
+- run: ['grep', '-n', 'repository\\|status\\|version\\|tag\\|commit', 'docs/program/tasks/20261210103630_render-agent-questions-and-return-the-ow.json'] — Check the recorded state of the client question-rendering task.
+- delete_file: tests/e2e/_probe_client.py — Remove the temporary diagnostic probe so the tree keeps only the task's real files.
+- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_behaviours', 'tests.test_e2e_policy'] — Confirm the task's unit tests stay green.
+- read_file: src/forgel/questions.py
+- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Capture the definitive full-verification result for the report.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=project_unfiltered,question_pick', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Capture the final, focused red evidence for the two blocked behaviours.
