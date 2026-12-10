@@ -93,7 +93,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -194,13 +194,21 @@
     {
       "status": "pending",
       "at": "2026-12-10T13:56:25+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T13:56:30+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T14:05:45+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-10T13:56:30+00:00",
+  "finished_at": "2026-12-10T14:05:45+00:00",
   "result": {
-    "summary": "Delivered the accepted specification's paste behaviour and strengthened its real-terminal proof, addressing the remaining review failure: the acceptance evidence now includes the real client driven on a real terminal over the real Forgel engine.\n\nProduct behaviour (from this task's change set): a terminal that marks a pasted block hands it over as one paste key whose text is inserted whole at the caret — every line in order, no truncation, chunked blocks accumulated until the paste ends, a trailing line break or a block of nothing but line breaks included — and no line break of it sends; pasted text is ordinary editable content and the owner's own Enter (with no suggestion list open) sends the composed text as one message. Where the terminal gives no separate paste signal, a line break that further keys follow in what arrived together is content of the input window and a line break that ends what arrived is the owner's own send; the client's user-facing description states that limitation in README. The client asks its terminal for the paste marking while it holds the keyboard and gives it back on leaving.\n\nThis attempt: added a real-terminal proof that drives the real client on a pseudo-terminal over the installed Forgel engine (nothing of the engine stood in for) for a pasted multi-line block, a block ending with a line break, editing inside a pasted line, a large block of long lines, and typing without a paste; each run fails when a paste sends, when part of a block is lost and when the owner's own Enter stops sending. Added a check that the owner's Enter right after a marked paste still sends, so no paste handling can swallow it. Corrected the CHANGELOG wording so it states only the delivered behavior.\n\nVerified: python3 -m unittest tests.test_paste — 38 tests OK; python3 -m unittest tests.test_release_audit_session — 4 tests OK (the existing real-terminal whole-session proof); 269 further session/input/screen tests OK.\n\nNote: a first attempt at joining a paste piece that ends exactly at a line break with the piece following it was implemented, tested and removed again: it merged an owner's Enter with the text typed immediately after it (demonstrated by the existing real-terminal whole-session proof, where \"just checking\" and the next \"exit\" became one message and the session never ended). That is the indistinguishable input FR-8 concedes, and FR-7 requires the owner's own Enter to send, so the delivered rule is the read-attribution rule the accepted specification defines.; task review failed",
+    "summary": "Fixed the review defect that the unmarked-paste rule was applied to every terminal read, swallowing the owner's own Enter.\n\nWhat changed:\n- The client now asks its terminal whether it knows the bracketed paste marking (the terminal's mode query) when it takes the keyboard, and keeps the terminal's answer: `forgel_code/terminal.py` sends the query, recognises the terminal's report even when it arrives split across reads, keeps its state and hands none of it to the session as a key. A terminal that answers that it does not know the marking is treated as giving no separate signal for a paste; a terminal that knows it, and one that has not answered yet, is taken at its word.\n- `forgel_code/interactive.py` applies the keystroke-level paste rule only for a terminal that answered it gives no paste signal. Every other terminal's keys, including an Enter pressed and followed by further keys in the same read, are acted on exactly as typed.\n- `forgel_code/keys.py` documents that scope on `is_pasted_block`/`as_pasted`.\n- Tests in `tests/test_paste.py`: a stand-in terminal now states whether it marks pastes; the no-signal scenarios run on a terminal that reports no marking; new tests drive an Enter followed by further typing or an editing key in one read (session level) and in the real client on a real terminal, and a new test class covers the terminal's answer (recognised, not recognised, split answer, no answer). The pseudo-terminal harness answers the client's query like a terminal does, and the no-signal real-terminal scenario runs against a terminal that reports no marking.\n- `README.md` and `CHANGELOG.md` now state that only a terminal that answers it does not know the marking is read that way, so where the terminal can tell a paste from typing every key the owner presses stays their own.\n\nEvidence: I temporarily removed the guard and ran the new tests — the two session-level Enter tests and the real-terminal Enter test all failed (the typed text was never sent), then restored the guard. With the guard, `python3 -m unittest tests.test_paste` passes 45 tests; the surrounding suites (input, interactive, session stream, prompt echo, slash, questions, conversation, work section, retained text, live work, redraw scope, screen, display, regions) pass 336 tests, and the other real-terminal session proofs (release audit session and installed) pass 24 tests.",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -942,26 +950,170 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-e",
+          "is_tty",
+          "-e",
+          "read_keys",
+          "-e",
+          "Terminal(",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "-A",
+          "14",
+          "-B",
+          "6",
+          "past",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "is_pasted_block",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste.TypingStaysAsItWasTest",
+          "tests.test_paste.RealTerminalPasteTest.test_an_enter_followed_by_more_typing_still_sends",
+          "-q"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "tests.test_input",
+          "tests.test_interactive",
+          "tests.test_session_stream",
+          "tests.test_prompt_echo",
+          "tests.test_slash",
+          "tests.test_questions",
+          "tests.test_conversation",
+          "tests.test_work_section",
+          "tests.test_retained_text",
+          "tests.test_live_work",
+          "tests.test_redraw_scope",
+          "tests.test_screen",
+          "tests.test_display",
+          "tests.test_regions",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "tests.test_release_audit_installed",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "forgel_code",
+          "tests/test_paste.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste.AskedToMarkPastesTest",
+          "tests.test_paste.TerminalPasteModeTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "flake8\\|ruff\\|mypy\\|black",
+          "pyproject.toml"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "......................................\n----------------------------------------------------------------------\nRan 38 tests in 24.882s\n\nOK\n",
+    "test_output": ".............................................\n----------------------------------------------------------------------\nRan 45 tests in 23.741s\n\nOK\n",
     "assumptions": [
-      "The real-terminal proof runs the real client on a pseudo-terminal over the installed Forgel engine; where the exact text the engine received must be observed, the project's stand-in engine records it, because a real message in a place that belongs to no project is refused by the engine itself before any model is involved.",
-      "In a terminal that gives no separate paste signal, a pasted line break that is the last thing in one terminal read is taken as the owner's own send, exactly as FR-8 states; joining the next piece of the paste to it was tried and rejected because it merges an owner's Enter with text typed right after it, which FR-7 and the existing whole-session proof require to send.",
-      "The client's user-facing description of pasting is README text judged by review; no automated check reads it."
+      "The terminal's answer to the bracketed-paste mode query is the authoritative signal that it marks pastes; a terminal that does not answer at all is taken to mark pastes, so the owner's Enter is never turned into content there.",
+      "The pseudo-terminal used by the real-terminal tests answers the query like a terminal of the environment does; the no-signal scenario runs against a client whose terminal reports that it does not know the marking.",
+      "Interior line breaks are inserted as content only in a terminal that reports no separate signal for a paste, exactly as the specification's no-signal case describes."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 288,
-      "estimated_input_tokens": 17974345,
-      "provider_input_tokens": 26079946,
-      "provider_output_tokens": 218063,
-      "cache_hit_tokens": 25742464,
-      "cache_miss_tokens": 337482,
-      "estimated_tokens": 110590,
+      "model_calls": 332,
+      "estimated_input_tokens": 20127192,
+      "provider_input_tokens": 29008571,
+      "provider_output_tokens": 250094,
+      "cache_hit_tokens": 28620928,
+      "cache_miss_tokens": 387643,
+      "estimated_tokens": 62993,
       "state": ""
     },
     "test_removals": [
@@ -1003,15 +1155,16 @@
     ],
     "escalated": [],
     "git": {
-      "base": "ab80337b0341a87706a5dc1f1e960f615a4e820a",
-      "head": "6c62451fd72f82f26d5f2c957f576e325d58a40f",
-      "commit": "6c62451fd72f82f26d5f2c957f576e325d58a40f",
+      "base": "6c62451fd72f82f26d5f2c957f576e325d58a40f",
+      "head": "5070be765bf43e341b37d9774b0a296c487240ec",
+      "commit": "5070be765bf43e341b37d9774b0a296c487240ec",
       "commits": [
         "499693b34ac7568e63fe7ce82a4e012dab412ebe",
         "2dcb4a7e07e8c3db93b4d01ee5f05ed26ec602b2",
         "5cb6921d9435fef70f7df5471cce0563eea83296",
         "ab80337b0341a87706a5dc1f1e960f615a4e820a",
-        "6c62451fd72f82f26d5f2c957f576e325d58a40f"
+        "6c62451fd72f82f26d5f2c957f576e325d58a40f",
+        "5070be765bf43e341b37d9774b0a296c487240ec"
       ]
     },
     "report": "docs/program/agent/20261210103630_insert-pasted-multi-line-text-without-se.md",
@@ -1162,6 +1315,7 @@
     "spec_feedback": [
       "the planner rejected the deviation; follow the accepted specification: FR-7 and FR-8 are compatible as written. FR-8's final clause — and the Overview and Risks sections — already state that in a terminal without a paste signal the client makes no claim to distinguish a paste from typing. FR-7's guarantee is expressly limited to 'a key the owner presses on their own', i.e. a key the client can attribute to the owner rather than a character arriving inside a paste-like burst. The coder's coincident case — an owner's Enter coalesced in one read with the next typed character — is exactly the indistinguishable input FR-8 concedes, so it cannot be identified as a key pressed 'on their own' and FR-7 imposes nothing there. The proposed rewording also imports an implementation-level notion ('arrives as its own read') that v3.0.0 deliberately removed from every product-facing field, making the requirement less testable without changing any behaviour; that is a clarification, not the repair of a logical contradiction. The coder must comply: apply FR-8's handling to paste-like bursts, keep FR-7 behaviour for keys the client can attribute to the owner (e.g. temporally separable keystrokes), and state the limitation in the client's description per FR-9/AC-6."
     ],
-    "spec_issues": []
+    "spec_issues": [],
+    "failure": {}
   }
 }
