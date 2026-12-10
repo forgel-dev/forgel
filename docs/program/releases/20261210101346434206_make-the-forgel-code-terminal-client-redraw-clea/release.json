@@ -1,0 +1,64 @@
+{
+  "id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "project": "forgel-1d2bf685",
+  "title": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "request": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_class": "minor",
+  "plan_id": "20261210101435_make-the-forgel-code-terminal-client-red",
+  "created_at": "2026-12-10T10:36:31+00:00",
+  "status": "planned",
+  "tasks": [
+    "20261210103630_add-a-structured-agent-question-mechanis",
+    "20261210103630_carry-an-explicit-project-scope-on-the-e",
+    "20261210103630_render-agent-questions-and-return-the-ow",
+    "20261210103630_apply-exactly-two-project-modes-in-the-c",
+    "20261210103630_offer-slash-command-suggestions-in-the-c",
+    "20261210103630_insert-pasted-multi-line-text-without-se",
+    "20261210103630_redraw-the-client-screen-cleanly-after-a",
+    "20261210103630_prove-all-new-client-behaviours-in-a-rea"
+  ],
+  "repos": {
+    "main": {
+      "base_sha": "bf82372db4ffceba8a57c05780b9ecaecfe95db1",
+      "base_version": "0.5.0",
+      "base_source": "changelog 0.1.0",
+      "preset": "python",
+      "planned_version": "0.6.0",
+      "version": "",
+      "status": "pending",
+      "tag": "",
+      "sha": "",
+      "release": "",
+      "detail": ""
+    },
+    "code": {
+      "base_sha": "cf4b4eaa88d4c462aaf08aa732bd739f58e82c6d",
+      "base_version": "0.7.0",
+      "base_source": "changelog 0.1.0",
+      "preset": "python",
+      "planned_version": "0.8.0",
+      "version": "",
+      "status": "pending",
+      "tag": "",
+      "sha": "",
+      "release": "",
+      "detail": ""
+    }
+  },
+  "audit": {
+    "rounds": 0,
+    "verdict": "",
+    "summary": "",
+    "report": "",
+    "task_ids": []
+  },
+  "control_push": {},
+  "finalized_at": "",
+  "detail": "",
+  "state_history": [
+    {
+      "status": "planned",
+      "at": "2026-12-10T10:36:31+00:00"
+    }
+  ]
+}
