@@ -45,3 +45,13 @@ Product decisions explicitly stated by the user. They are binding requirements: 
 | D-039 | The client must show current progress on the task or release in real time; today the task goes to the engine and nothing more is printed. | message 3 of the new remarks |
 | D-040 | Up/Down work when moving between lines but on long lines do not reach the start or the end; Down on a long last line must move to the end of the line, which today does nothing and shows only the part of the line before the wrap. | message 4 of the new remarks |
 | D-041 | The four remarks are the next part of the same client work; the previously delivered screen, colour and real-terminal requirements stay in force. | the conversation about the client screen, plus this message |
+| D-042 | Bottom-of-screen artefacts on resize must be removed. | New message, item 1 |
+| D-043 | A pasted text with a line break must not send the message; it only fills the input. | New message, item 2 |
+| D-044 | A universal agent question mechanism: options plus a free-text answer, several questions as a list, access granted only to agents that need it. | New message, item 3 |
+| D-045 | Forgel Code renders questions as options with choose-or-type-your-own, like Claude Code. | New message, item 3 |
+| D-046 | A separate multi-select variant with a checkbox UI and a free-text form is required. | New message, item 3 |
+| D-047 | Exactly two project modes: an explicitly set project (by command or from the folder) where only its messages are shown and everything is attributed to it, or no project where every daemon message is shown unfiltered. | New message, item 4 |
+| D-048 | Inheriting the project from the engine's current project is removed. | New message, item 4 |
+| D-049 | The engine's commands are entered through `/` with a suggestion list navigable by arrows and accepted with Enter, and hand-typing must also work without breaking normal arrow and Enter behaviour. | New message, item 5 |
+| D-050 | The free-text entry point may be excluded from the slash commands. | New message, item 5 |
+| D-051 | Real-terminal end-to-end verification remains mandatory and must fail on a regression. | D-019, D-020, D-041 and the new message |
