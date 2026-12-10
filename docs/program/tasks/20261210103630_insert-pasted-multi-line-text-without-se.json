@@ -1,0 +1,303 @@
+{
+  "id": "20261210103630_insert-pasted-multi-line-text-without-se",
+  "title": "Insert pasted multi-line text without sending it",
+  "spec": "docs/program/specs/20261210103630_insert-pasted-multi-line-text-without-se.md",
+  "summary": "Pasting text that contains a line break places the whole text in the input window and leaves it there for editing; the message is sent only when the owner presses Enter themselves, so no reply is ever sent by accident from a paste.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A pasted block fills the input window and sends nothing",
+      "requirements": [
+        0,
+        1,
+        2,
+        7
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Pasted content is editable and leaves only when the owner sends it",
+      "requirements": [
+        3,
+        4,
+        5,
+        8
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Existing input behaviour and the delivered screen experience stay intact",
+      "requirements": [
+        6,
+        9
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_paste"
+  ],
+  "assumptions": [],
+  "plan_id": "20261210101435_make-the-forgel-code-terminal-client-red",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-10T10:36:30+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-10T12:35:24+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-10T12:45:13+00:00"
+    }
+  ],
+  "created_at": "2026-12-10T10:36:30+00:00",
+  "started_at": "2026-12-10T12:35:24+00:00",
+  "finished_at": "2026-12-10T12:45:13+00:00",
+  "result": {
+    "summary": "Pasting multi-line text no longer sends the message; the pasted block only fills the input window and goes out when the owner sends it.\n\nWhat changed:\n- The session now asks the terminal for bracketed paste when it takes the keyboard (`\\x1b[?2004h`) and gives the mode back when it leaves, so a paste arrives as one marked block of text instead of keystrokes that could send the message.\n- The key decoder keeps the line breaks of a marked pasted block as content: a terminal that sends them as returns (or as a return/newline pair) yields the lines of the pasted text, so nothing ends up as a stray carriage return in the window.\n- For terminals that give no paste signal, a read that carries more than one line break is recognised as a pasted block and its breaks become content instead of a send; a line break that arrives on its own stays the owner's Enter. A stream that is not a terminal is untouched (a line is still the end of a message there).\n- Editing, movement, the owner's send (one message, window emptied, nothing sent from an empty window) and the delivered screen are unchanged.\n\nTests: new `tests/test_paste.py` (19 tests). It covers the keys a paste produces, a pasted block filling the input window and sending nothing (several lines, one 8000-character line, a large block split across reads, breaks arriving as ordinary keystrokes), editing the pasted text, sending exactly the pasted block as one message (including a block ending with a break), an empty window sending nothing, typing plus Enter still delivering, and that the terminal is asked for the paste mode and given it back. Two of the tests start the real client on a real pseudo-terminal: a marked paste fills the window and sends nothing, the owner's Enter then delivers exactly the block, and a paste whose breaks arrive as ordinary keystrokes also does not send. Also ran the existing input, screen, session, proposal, question, slash and the real-terminal session proof modules: they pass.",
+    "files_changed": [
+      "CHANGELOG.md",
+      "forgel_code/interactive.py",
+      "forgel_code/keys.py",
+      "forgel_code/terminal.py",
+      "tests/test_paste.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_input",
+          "tests.test_prompt_echo",
+          "tests.test_session_stream",
+          "tests.test_live_work",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "xterm",
+          "xclip",
+          "tmux"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "which",
+          "Xvfb",
+          "xsel",
+          "xdotool"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste.RealTerminalPasteTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "tests.test_questions",
+          "tests.test_redraw_scope",
+          "tests.test_conversation",
+          "tests.test_work_section",
+          "tests.test_retained_text",
+          "tests.test_interactive",
+          "tests.test_project",
+          "tests.test_display",
+          "tests.test_regions",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposal",
+          "tests.test_idle_session",
+          "tests.test_redact",
+          "tests.test_minimum_engine",
+          "tests.test_actions",
+          "tests.test_extras",
+          "tests.test_no_daemon",
+          "tests.test_localization",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "forgel_code",
+          "tests/test_paste.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "tests.test_input",
+          "tests.test_release_audit_session",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...................\n----------------------------------------------------------------------\nRan 19 tests in 2.640s\n\nOK\n",
+    "assumptions": [
+      "Bracketed paste is requested from every terminal the client draws on and released when it leaves the session; a terminal that does not support it ignores the request, which leaves the fallback rule for unmarked pastes.",
+      "In a terminal that gives no paste signal, a pasted block is recognised by more than one line break arriving in the same read. A block of one line with a trailing break cannot be told apart from typing that line and pressing Enter, so in such a terminal it is treated as the owner's send; the marked paste every modern terminal sends is not affected.",
+      "A terminal hands the line breaks of a pasted block over as returns (or a return/newline pair), so they are normalised to the lines of the pasted text exactly where they were pasted.",
+      "The release notes entry was added under [Unreleased] in CHANGELOG.md, following the practice of the sibling tasks of this release.",
+      "Nothing else was changed: paste behaviour inside the structured question surface, the slash suggestion list, resize redraw and the screen's appearance stay as delivered."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 75,
+      "estimated_input_tokens": 4388993,
+      "provider_input_tokens": 6401624,
+      "provider_output_tokens": 50537,
+      "cache_hit_tokens": 6320768,
+      "cache_miss_tokens": 80856,
+      "estimated_tokens": 84958,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "6ebea391a32ff46dd5d013241e2cd755693a3ce6",
+      "head": "499693b34ac7568e63fe7ce82a4e012dab412ebe",
+      "commit": "499693b34ac7568e63fe7ce82a4e012dab412ebe",
+      "commits": [
+        "499693b34ac7568e63fe7ce82a4e012dab412ebe"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261210103630_insert-pasted-multi-line-text-without-se.md"
+  }
+}
