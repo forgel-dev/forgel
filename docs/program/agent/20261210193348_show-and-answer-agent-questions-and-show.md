@@ -1,10 +1,10 @@
 # Agent Run: Show and answer agent questions, and show every daemon message when no project is set
 
 - Task: `20261210193348_show-and-answer-agent-questions-and-show`
-- Status: `done`
+- Status: `failed`
 - Repository: `code`
-- Steps: 601
-- Finished: 2026-12-10T22:39:14+00:00
+- Steps: 636
+- Finished: 2026-12-11T00:38:49+00:00
 
 ## Requirements
 
@@ -28,9 +28,6 @@
 - When no project is set the engine's own current project is not consulted at all; the client keeps its explicit 'no project' state and shows everything unfiltered.
 - A session at rest is covered by an existing real-terminal condition; a question becoming pending while a request is already running has no separate real-terminal condition of its own, so that timing is judged by the repository's own checks and by review.
 - The existing condition that a project is not inherited demonstrates that the engine's current project is not adopted.
-- A pending question and the daemon's report of every project are read only from the state reads the client already makes — at session start and after each request; nothing is asked of the engine while the session is idle.
-- A question already waiting when the session opens is answered through the engine's own answer command with no project key when no project is set, exactly as a question the engine kept after a request.
-- The engine's own question record (the stand-in's kept questions) is the authoritative evidence that an answered question no longer waits, so the real-terminal checks assert that record directly.
 
 ## Test Removals
 
@@ -41,11 +38,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 601
-- Estimated input tokens (all calls): 62883427
-- Provider input/output tokens: 91267837 / 398555
-- Provider cache hit/miss tokens: 90633344 / 634493
-- Estimated prompt at the end: 100367 tokens
+- Model calls: 635
+- Estimated input tokens (all calls): 64342426
+- Provider input/output tokens: 93040376 / 420609
+- Provider cache hit/miss tokens: 92355328 / 685048
+- Estimated prompt at the end: 60918 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210193348_show-and-answer-agent-questions-and-show.md`)
@@ -275,20 +272,11 @@ While the client is open, an agent's question appears as a prompt with a short l
 
 ## Summary
 
-Retry: kept the earlier work of this task (questions read from the engine's own state and answered there; the daemon's report of every project shown when no project is set) and addressed only the remaining failure — the deviation the planner rejected.
-
-What this attempt changed:
-- Removed the unsupported promise from the documentation. README and CHANGELOG no longer say that work the daemon starts or moves "while the session is open" appears; they state the actual, accepted behaviour: the daemon's own report of the projects it holds is read with every state read — when the session opens and after each request the owner sends — and appears unfiltered, with no project adopted. No live idle watch was added, and none exists: the client still asks the engine for nothing while the owner is idle.
-- Strengthened the client's real-terminal verification. A new condition starts the real client on a real pseudo-terminal while the engine already keeps a pending question, and requires that question to be drawn at rest with its prompt, every ready-made option with its description, a usable free-text line, the "1 of 1" waiting statement and the plain no-project statement, with no request sent and no answer delivered; the owner then picks the second option and exactly that option is recorded against that question. The at-rest two-question condition now also asserts the engine's own question record no longer waits after both answers, and the kept multi-answer condition asserts the engine's record is closed for the question answered with the marked entries plus the typed words.
-- Reworded the project-mode condition's premise and the stand-in's description so they state the state-read behaviour instead of implying continuous watching. No test was removed, skipped or weakened.
-
-Verification: the whole real-terminal proof module (13 conditions, real client installed by install.sh on a real pseudo-terminal) passes, the idle-session checks still prove the client asks the engine for nothing while idle, and the task test command (177 tests) passes.
+model call failed: model request failed after 6 attempts: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1028)>
 
 ## Files Changed
 
-- `CHANGELOG.md`
-- `README.md`
-- `tests/delivery_engine.py`
+- `.tmp_probe/ledger.sqlite3`
 - `tests/test_release_audit_session.py`
 
 ## Commands
@@ -511,96 +499,81 @@ Verification: the whole real-terminal proof module (13 conditions, real client i
 - `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session", "tests.test_project", "tests.test_cli"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session", "tests.test_project", "tests.test_cli"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "--oneline", "-12"]` → exit 0
+- `["ls", "tests"]` → exit 0
+- `["ls", "-la", "tests/engine"]` → exit 0
+- `["git", "show", "--stat", "392eb4e"]` → exit 0
+- `["git", "show", "392eb4e", "--", "tests/test_release_audit_session.py"]` → exit 0
+- `["git", "show", "392eb4e", "--", "tests/delivery_engine.py", "CHANGELOG.md", "README.md"]` → exit 0
+- `["python3", "-m", "forgel", "projects", "--help"]` → exit 0
+- `["python3", "-m", "forgel", "session", "--help"]` → exit 0
+- `["python3", "-m", "forgel", "projects", "--home", ".tmp_probe", "--json"]` → exit 0
+- `["python3", "-m", "forgel", "session", "--home", ".tmp_probe", "--json"]` → exit 0
+- `["python3", "-m", "forgel", "--help"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"]` → exit 0
+- `["python3", "-m", "forgel", "init", "--help"]` → exit 0
+- `["python3", "-m", "forgel", "projects", "--help"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"]` → exit 0
 
 ## Final Test Output
 
 ```
-.................................................................................................................................................................................
-----------------------------------------------------------------------
-Ran 177 tests in 142.335s
-
-OK
-
+not run
 ```
 
 ## Actions
 
-- run: ['git', 'status', '--short'] — See which files are modified from the previous attempt
-- run: ['git', 'diff', '--stat'] — Get the size of the current change set
-- run: ['git', 'log', '--oneline', '-12'] — Understand which of the previous attempt's work landed in commits
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli'] — Check the task test command status on the current tree
-- search_files: idle|watch|poll|sleep @ forgel_code/interactive.py — Check whether the committed tree still contains an idle watch
-- search_files: idle|poll|watch @ tests — Find checks that might assert idle polling
-- run: ['git', 'show', '--stat', '4d71f1b'] — See what the last committed attempt changed
-- run: ['git', 'show', '--stat', '2db6483'] — See the previous attempt's change set
-- read_files: 2 file(s) — Inspect the question reading and answer command code
-- run: ['git', 'show', '4d71f1b', '--', 'forgel_code/interactive.py'] — Read the committed interactive.py change
-- search_files: sync_work\(|refresh_state|Timer\(|after\(|idle_|watch_|poll @ forgel_code/interactive.py — Find where state is read and whether any timer polls while idle
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session'] — Check the idle-session gate on the current tree
-- search_files: idle|poll|watch|while the session @ tests test_questions.py — Check question tests for idle polling assumptions
-- search_files: idle|poll|watch|daemon|projects @ tests/test_release_audit_session.py — Check the real-terminal session checks for idle-watch assumptions
-- read_file: tests/test_release_audit_session.py — Read the project-mode real-terminal check
-- search_files: DELIVERY_PROJECTS|projects.json|def projects|def session|def status|def tasks @ tests/delivery_engine.py — Understand how the stub daemon reports projects
-- read_file: tests/test_release_audit_session.py — Read the real-terminal question checks to judge their current state
-- read_file: forgel_code/interactive.py — See when sync_work runs and whether redraws read the engine
-- read_file: forgel_code/interactive.py — Read sync_work and its call sites
-- read_file: tests/test_release_audit_session.py — Read the at-rest question real-terminal check
-- search_files: def test_.*question @ tests/test_release_audit_session.py — List the real-terminal question checks
-- search_files: at rest|keeps is shown|stays at rest|before any request @ tests — Find the at-rest question proof
-- read_file: tests/test_release_audit_session.py — Read the at-rest question real-terminal test
-- read_file: tests/delivery_engine.py — Read the delivery engine's state reporting for questions and projects
-- read_file: tests/delivery_engine.py — Read how the delivery engine answers state commands
-- read_file: tests/delivery_engine.py — Read the leave-with-engine scenarios and state answers
-- read_file: tests/delivery_engine.py — Read the command dispatch including session/tasks/status/projects answers
-- search_files: started while the session is open|while the session is open|while the session is|idle @ docs/engine-contract.md — Check documentation for the coder-added idle-watch clause
-- search_files: while the session is open|started while|idle|poll|watch @ README.md — Check README for a promise the spec does not make
-- search_files: while the session is open|started while|continuously|watch the daemon|idle @ CHANGELOG.md — Check the changelog entry for an unsupported claim
-- search_files: threading\.|Thread\(|daemon=True|time\.sleep @ forgel_code/interactive.py — Confirm no background loop reads engine state while idle
-- recall — Check what the previous attempt changed around idle behaviour and the planner rejection
-- run: ['git', 'show', '4d71f1b', '--', 'tests/test_project.py', 'tests/test_cli.py', 'tests/stub_engine.py'] — Check whether existing checks were weakened
-- run: ['git', 'show', '4d71f1b', '--', 'forgel_code/screen.py', 'docs/engine-contract.md', 'README.md'] — Review the documentation and screen changes
-- read_file: tests/test_project.py — Understand the project-switch check that was changed
-- search_files: asks the engine nothing|no project is inherited|inherit @ tests/test_project.py — Find the inheritance check
-- search_files: at rest|session start|no request|state the engine|questions_in|read_work|collect_questions @ tests/test_questions.py — Check question checks for state-read expectations and idle polling
-- search_files: questions|session|projects @ tests/stream_engine.py — Check the stream engine stub's state answers
-- read_file: tests/test_questions.py — Read the state-kept question checks
-- read_file: README.md — Read the README question paragraph
-- read_file: README.md — Read the README no-project paragraph
-- search_files: including work|work started|starts or moves|starts working @ . — Locate the coder's added clause across the repository
-- read_file: tests/test_idle_session.py — Check the idle-session gate wording
-- run: ['git', 'log', '-S', 'idle_watch', '--oneline', '--', 'forgel_code'] — Look for an idle-watch symbol added by an earlier attempt
-- run: ['git', 'show', '--stat', '33d7cf4'] — See the first attempt's change set
-- run: ['git', 'log', '-S', 'time.sleep', '--oneline', '--', 'forgel_code/interactive.py'] — Find commits that added or removed a sleep loop
-- run: ['git', 'log', '-S', 'daemon_messages', '--oneline', '--', 'forgel_code/interactive.py'] — Find when the daemon message surface appeared
-- search_files: \.refresh\(|def state_snapshot|read_work\( @ forgel_code/interactive.py — Confirm state reads only happen at start and after requests
-- read_file: forgel_code/interactive.py — Read state_snapshot
-- read_file: forgel_code/interactive.py — See the request-end state read
-- search_files: def paint|show_question\( @ forgel_code/interactive.py — Verify the question surface is composed with every redraw
-- run: ['git', 'log', '--all', '--oneline', '-8'] — Confirm the retry's base commit is the latest for this task
-- search_files: add_timer|setitimer|signal\.alarm|while True|every .* second|periodic @ forgel_code — Rule out any background polling anywhere in the client
-- read_file: CHANGELOG.md — Read the exact changelog line to correct
-- read_file: tests/test_release_audit_session.py — Read the real-terminal harness setup for questions and projects
-- read_file: tests/test_release_audit_session.py — Read the terminal session helpers used by the checks
-- read_file: tests/test_release_audit_session.py — Read the test module's imports and constants
-- edit_file: tests/test_release_audit_session.py — Prove in the real terminal that the state read at session start shows a waiting question
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown'] — Run the new startup-question real-terminal check
-- edit_file: tests/test_release_audit_session.py — Keep the module's own description of the proof accurate
-- edit_file: tests/test_release_audit_session.py — Record the startup-at-rest question in the proof's own description
-- edit_file: CHANGELOG.md — State the daemon report's actual timing instead of promising a continuous watch
-- edit_file: README.md — Describe the no-project mode without promising an idle watch
-- read_file: README.md — Review the corrected no-project paragraph
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli'] — Run the task's own test modules after the change
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_session_stream', 'tests.test_interactive'] — Confirm an idle session still asks the engine for nothing
-- read_file: tests/test_release_audit_session.py — Locate the end of the at-rest question check
-- read_file: tests/test_release_audit_session.py — Locate the end of the kept multi-answer check
-- read_file: tests/test_release_audit_session.py — Read the remainder of the kept multi-answer check
-- edit_file: tests/test_release_audit_session.py — Prove the engine's own record no longer waits after both answers
-- edit_file: tests/test_release_audit_session.py — Prove the multi-answer decision closed the engine's own question record
-- edit_file: tests/test_release_audit_session.py — Prove the kept multi-answer question is closed in the engine's record
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words'] — Run the strengthened real-terminal question checks
-- run: ['git', 'diff'] — Review this retry's change set
-- read_file: tests/test_release_audit_session.py — Verify the new test is placed correctly
-- edit_file: tests/test_release_audit_session.py — State the check's premise as the daemon's report at the state read
-- edit_file: tests/delivery_engine.py — Align the stand-in's description with the state-read behavior it exercises
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Run the whole real-terminal proof module after the test changes
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli'] — Final run of the task test command
+- search_files: no project: messages from several projects|no project's message is hidden @ tests — Locate the failing no-project real-terminal conditions
+- run: ['git', 'diff', '--stat'] — See the current change set
+- run: ['git', 'status', '--short'] — See the working tree state
+- run: ['git', 'log', '--oneline', '-12'] — See recent commits
+- search_files: no project: @ . — Find the no-project e2e conditions
+- search_files: unfiltered @ . — Find unfiltered-mode assertions
+- search_files: pty|xterm|real terminal @ tests — Find real-terminal verification harness
+- run: ['ls', 'tests'] — List tests directory
+- search_files: no project @ tests/test_release_audit_session.py — Find the no-project conditions in the e2e test
+- read_file: tests/test_release_audit_session.py — Read the project-modes e2e condition
+- run: ['ls', '-la', 'tests/engine'] — Inspect tests/engine directory
+- bash: grep -rn "no project" --include=*.py /Users/okalistratov/Documents/sites/main/tests/e2e 2>/dev/null | head -50 — Search the main repository e2e for the named conditions
+- run: ['git', 'show', '--stat', '392eb4e'] — See what the latest attempt changed
+- run: ['git', 'show', '392eb4e', '--', 'tests/test_release_audit_session.py'] — See the latest test changes
+- search_files: project by command|by the working folder|explicitly set project @ . — Find e2e condition names anywhere in this repository
+- search_files: metaharness|environment e2e|e2e @ . *.py — Find e2e harness references
+- search_files: a message sent in the session belongs to|your own selection|PASS  @ . — Check whether the named e2e conditions exist here
+- run: ['git', 'show', '392eb4e', '--', 'tests/delivery_engine.py', 'CHANGELOG.md', 'README.md'] — See the rest of the latest attempt changes
+- search_files: projects|daemon @ forgel_code/stream.py — Inspect how the client reads the daemon's project report
+- search_files: projects @ forgel_code/interactive.py — Inspect project filtering and reporting in the client
+- read_file: forgel_code/interactive.py — Read the client's message filter and no-project reporting
+- search_files: def sync_work|def follow_work|def settle_section|def read_state|def state\b @ forgel_code/interactive.py — Locate the state read and work section code
+- read_file: forgel_code/interactive.py — Read the work section and project report rendering
+- run: ['python3', '-m', 'forgel', 'projects', '--help'] — Check the real engine's projects command
+- run: ['python3', '-m', 'forgel', 'session', '--help'] — Check the real engine's session command
+- run: ['python3', '-m', 'forgel', 'projects', '--home', '.tmp_probe', '--json'] — See the real projects report shape
+- run: ['python3', '-m', 'forgel', 'session', '--home', '.tmp_probe', '--json'] — See the real session report shape
+- bash: grep -rn "belongs to the active project\|no project's message is hidden\|unfiltered while the session" . --exclude-dir=.git --exclude-dir=__pycache__ | head -30 — Search the whole tree for e2e condition text
+- search_files: belongs to the active project @ . — Search all files for the e2e condition text
+- search_files: messages from several projects @ . — Search all files for the failing condition name
+- search_files: quill-task|tern-task|quill|tern @ . — Check whether the e2e data appears in this repository
+- search_files: acme-1|beta-1|acme work moved|other work moved @ . — Check the delivery data used by our real-terminal verification
+- list_files — List repository root contents
+- read_file: .gitignore — Check ignored paths
+- run: ['python3', '-m', 'forgel', '--help'] — See the real engine command surface
+- read_file: tests/test_release_audit_session.py — Read the real-terminal harness
+- read_file: tests/delivery_engine.py — Read the delivery engine header and state handling
+- read_file: tests/delivery_engine.py — Read the delivery engine's project report and commands
+- search_files: projects @ tests/delivery_engine.py — Read the delivery engine's projects report
+- read_file: tests/delivery_engine.py — Read the delivery engine's command dispatch for projects
+- search_files: read_work\(\) @ forgel_code/interactive.py — Check when the client reads the daemon state
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — Confirm the corrected no-project condition passes in the real terminal
+- read_file: forgel_code/interactive.py — Read how and when the client refreshes its state
+- run: ['python3', '-m', 'forgel', 'init', '--help'] — Check how to create a project for probing the engine's report
+- run: ['python3', '-m', 'forgel', 'projects', '--help'] — Check the projects command options
+- read_file: docs/engine-contract.md — Read the recorded contract for the projects report and messages
+- search_files: def load|def save|def pending_questions|def keep_question @ tests/delivery_engine.py — Check how the engine reads its project state file
+- read_file: tests/delivery_engine.py — Read the state read/write helpers
+- read_file: tests/test_release_audit_session.py — Re-read the exact block before editing
+- edit_file: tests/test_release_audit_session.py — Describe the widened two-mode proof in the module header
+- edit_file: tests/test_release_audit_session.py — Cover the report the session opens with, then the report a request produces, as the review asked
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — Verify the widened no-project real-terminal condition
