@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from forgel import entry
+from forgel import questions as question_store
 from forgel import release_train
 from forgel.agent import append_history
 from forgel.client import maybe_dispatch
@@ -247,6 +248,44 @@ class ClientCommandsTest(unittest.TestCase):
         )
         self.assertEqual(code, 0)
         self.assertEqual(data["session"], "other")
+
+    def test_session_json_reports_the_questions_its_project_waits_on(self) -> None:
+        asked = question_store.ask(
+            self.layout,
+            question_store.PRODUCT,
+            "Where does the data live?",
+            [
+                {"label": "Local file", "description": "One machine"},
+                {"label": "Server database", "description": "Shared"},
+            ],
+        )
+        code, data, _ = self._call("session", self.project_id, "--json")
+        self.assertEqual(code, 0)
+        self._assert_envelope(data)
+        self.assertEqual([item["id"] for item in data["questions"]], [asked.id])
+        item = data["questions"][0]
+        self.assertEqual(item["prompt"], "Where does the data live?")
+        self.assertEqual(
+            [option["label"] for option in item["options"]],
+            ["Local file", "Server database"],
+        )
+        self.assertEqual(
+            [option["description"] for option in item["options"]],
+            ["One machine", "Shared"],
+        )
+        self.assertFalse(item["multi_select"])
+        self.assertTrue(item["free_text"])
+
+        question_store.answer(self.layout, asked.id, text="In a local file")
+        code, data, _ = self._call("session", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(data["questions"], [])
+
+    def test_session_json_reports_no_question_without_a_project(self) -> None:
+        code, data, _ = self._call("session", "--release", "--json")
+        self.assertEqual(code, 0)
+        self._assert_envelope(data)
+        self.assertEqual(data["questions"], [])
 
     def test_history_json_returns_the_recent_conversation(self) -> None:
         self.ledger.set_session(0, self.project_id)

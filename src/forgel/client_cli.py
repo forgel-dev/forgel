@@ -620,7 +620,27 @@ def session(settings: Settings, ledger: Ledger, args: Any) -> int:
         text = _say(
             args, "client_session_none", session=key
         )
-    emit(args, envelope(True, "session", text, session=key, project=record))
+    questions: list[dict[str, Any]] = []
+    if record is not None:
+        chosen = ledger.get_project(record["id"])
+        if chosen is not None:
+            questions = [
+                item.payload()
+                for item in question_store.pending(
+                    ProjectLayout.detect(chosen["workspace"])
+                )
+            ]
+    emit(
+        args,
+        envelope(
+            True,
+            "session",
+            text,
+            session=key,
+            project=record,
+            questions=questions,
+        ),
+    )
     return 0
 
 

@@ -891,6 +891,13 @@ owner and the agent.
 
 The parameterized command surface exposes the mechanism to a client:
 
+- `forgel session` — the session state a client reads while the owner sends
+  nothing. While the session has a project, its report carries the questions
+  that project's agents wait on in an ordered `questions` list, each entry with
+  the same fields the `questions` command returns, and an empty list once no
+  question waits. A question raised while the session is open is part of the
+  state the session reports from then on, and a session with no project reports
+  none. Reading the state answers nothing and changes no work.
 - `forgel questions` — the open questions of a project in the order they were
   asked, as a `questions` list. Each entry carries `id`, `agent`, `session`,
   `prompt`, `options` (each `label` and `description`), `multi_select`,
