@@ -160,7 +160,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -189,13 +189,25 @@
     {
       "status": "done",
       "at": "2026-12-11T05:01:31+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-11T05:01:31+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-11T05:16:40+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-11T05:17:30+00:00"
     }
   ],
   "created_at": "2026-12-10T19:35:15+00:00",
-  "started_at": "2026-12-11T04:33:47+00:00",
-  "finished_at": "2026-12-11T05:01:31+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Reworked the client so project mode shows only messages identified as belonging to the active project, closing the reviewer's finding.\n\nWhat changed in this attempt:\n- `InteractiveSession.message_shown` now hides every daemon message that does not name the active project, including one that names no project at all; with no project set nothing is filtered. A question, an action or a proposal is not a project message, so a missing project identity never hides it.\n- `README.md` no longer says a message naming no project is shown as given while a project is active; the no-project sentence is scoped to that mode. `docs/engine-contract.md` records that an unplaced message is delivered but is never shown while a project is set.\n- `tests/test_project.py`: the test that asserted an unplaced message is shown \"in either mode\" now asserts it is shown only with no project set, and starts the project-mode session with a fresh kept conversation so a restored turn cannot be mistaken for what this session shows. The no-project rendering test was renamed to say which mode it covers.\n- `tests/test_release_audit_session.py`: the real-terminal proof now fails when, with a project set by the owner or taken from the startup folder, a message naming no project appears on screen; its module description states the same.\n- `tests/delivery_engine.py` and `tests/test_live_work.py`: the engine stand-ins now name the project on the messages a project-scoped request reports, so the agent's own answer still appears in project mode (two real-terminal and two live-work sessions failed otherwise); the daemon message that deliberately names no project keeps naming none.\n\nVerified: `python3 -m unittest tests.test_project tests.test_questions` (111 tests, green), `python3 -m unittest tests.test_release_audit_session` (13 real-terminal proofs, green), plus `tests.test_live_work`, `tests.test_conversation`, `tests.test_session_stream`, `tests.test_interactive`, `tests.test_cli`, `tests.test_screen`, `tests.test_regions`, `tests.test_display`, `tests.test_retained_text`, `tests.test_actions`, `tests.test_proposal`, `tests.test_paste`, `tests.test_prompt_echo`, `tests.test_minimum_engine`, `tests.test_extras`, `tests.test_no_daemon`, `tests.test_idle_session`, `tests.test_input`, `tests.test_slash`, `tests.test_redraw_scope`, `tests.test_resize_redraw`, `tests.test_cli_extra`, `tests.test_engine_confirmation`, `tests.test_stub_contract`, `tests.test_work_section` — all green.",
+    "summary": "Reworked the client so project mode shows only messages identified as belonging to the active project, closing the reviewer's finding.\n\nWhat changed in this attempt:\n- `InteractiveSession.message_shown` now hides every daemon message that does not name the active project, including one that names no project at all; with no project set nothing is filtered. A question, an action or a proposal is not a project message, so a missing project identity never hides it.\n- `README.md` no longer says a message naming no project is shown as given while a project is active; the no-project sentence is scoped to that mode. `docs/engine-contract.md` records that an unplaced message is delivered but is never shown while a project is set.\n- `tests/test_project.py`: the test that asserted an unplaced message is shown \"in either mode\" now asserts it is shown only with no project set, and starts the project-mode session with a fresh kept conversation so a restored turn cannot be mistaken for what this session shows. The no-project rendering test was renamed to say which mode it covers.\n- `tests/test_release_audit_session.py`: the real-terminal proof now fails when, with a project set by the owner or taken from the startup folder, a message naming no project appears on screen; its module description states the same.\n- `tests/delivery_engine.py` and `tests/test_live_work.py`: the engine stand-ins now name the project on the messages a project-scoped request reports, so the agent's own answer still appears in project mode (two real-terminal and two live-work sessions failed otherwise); the daemon message that deliberately names no project keeps naming none.\n\nVerified: `python3 -m unittest tests.test_project tests.test_questions` (111 tests, green), `python3 -m unittest tests.test_release_audit_session` (13 real-terminal proofs, green), plus `tests.test_live_work`, `tests.test_conversation`, `tests.test_session_stream`, `tests.test_interactive`, `tests.test_cli`, `tests.test_screen`, `tests.test_regions`, `tests.test_display`, `tests.test_retained_text`, `tests.test_actions`, `tests.test_proposal`, `tests.test_paste`, `tests.test_prompt_echo`, `tests.test_minimum_engine`, `tests.test_extras`, `tests.test_no_daemon`, `tests.test_idle_session`, `tests.test_input`, `tests.test_slash`, `tests.test_redraw_scope`, `tests.test_resize_redraw`, `tests.test_cli_extra`, `tests.test_engine_confirmation`, `tests.test_stub_contract`, `tests.test_work_section` — all green.; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] : the multi-select answer reaches the asking agent [expected the answer to question 'q-c4952e88a2cf' to be waiting for the agent that asked it; 0 answer(s) wait: none] FAIL question: the agent receives the combination the owner gave [expected the handed answer to carry the checked options and \"Mention the owner's decision too.\"; the record holds None] FAIL questions: several pending questions are presented together as one list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────",
     "files_changed": [
       "README.md",
       "docs/engine-contract.md",
@@ -587,21 +599,67 @@
     "spec_feedback": [
       "the planner rejected the deviation; follow the accepted specification: The coder's deviation is not justified. The spec's assumption is internally consistent with FR-9 ('only that project's messages are displayed' and 'a message that does not belong to the active project never appears') and with the documented risk that a message may not identify its project; it is the deliberate choice to keep exactly two project modes (D-047/D-052). The engine contract's statement that an unplaced message is 'shown as it was given' describes the engine's message delivery, not a mandate that the client display it while a project is active; the client can receive it and still filter it out in project mode. The coder's proposal would let a message that does not belong to the active project appear, directly contradicting FR-9/AC-8 as written, and would introduce a third display mode (project plus untagged). Existing behaviour and tests are precisely what this task changes; they are not a basis for deviating from the accepted specification."
     ],
-    "rework_count": 1,
+    "rework_count": 2,
     "feedback": [
-      "In project mode (project set by the working folder or chosen explicitly), display only messages identified as belonging to the active project. A message that names another project and a message that names no project at all must not appear on screen.",
-      "Remove the present behaviour — and the README wording and the automated tests that assert it — where a message naming no project is shown 'as the engine gave it' while a project is active. The engine delivering an unplaced message does not require the client to display it in project mode.",
-      "Do not add a third display mode of 'project plus untagged messages': exactly two modes remain, one explicitly set project or none.",
-      "Keep the no-project mode as delivered: every daemon message from every project appears unfiltered, in arrival order, each visibly attributable to the project that reported it.",
-      "Update the task's assumption/report statements so they no longer claim that a message naming no project is shown while a project is active, and make sure no automated check encodes the rejected behaviour.",
-      "Keep the real-terminal end-to-end verification in force and have it fail when, with a project set, a message of another project or an unplaced message appears on screen; do not weaken the question-surface evidence already obtained."
+      "The real-terminal session of the installed client against the real engine no longer shows a pending question at all. In the single-answer scenarios the terminal holds only the project row, the task rows and the prompt (\"ready for the next message ... forgel>\") with none of the question's text or option labels; the question must appear on screen with its prompt, every option's label and description and its free-text entry.",
+      "Because the question is never drawn, the owner's pick and the owner's typed words never reach the asking agent: the engine's record for the question stays pending and no answer waits for the agent (\"0 answer(s) wait: none\"). Picking an option and typing an answer must each record exactly that decision for the asking agent.",
+      "The multi-select scenario is red in the same way: the checkbox options and the free-text form are not drawn, and the record of the handed answer holds nothing instead of the checked options plus the typed text. One submission must deliver exactly the checked options together with what was typed.",
+      "The scenario with several pending questions is red: the questions are not presented together as an ordered list, no question is marked as the one being answered, the remaining count is absent, and all of them stay pending with none of their answers handed over. Several pending questions must be drawn as one ordered list, each answered question leaving it while the others stay.",
+      "The no-project and project-scope steps of the same real-terminal session are red as well: with no project set the messages of the different projects are not shown unfiltered as attributable output, and the project-set sessions do not show their own project's messages as expected. Whatever change hid the question surface also affected these steps, so restore them without giving up the filtering rule that a message not belonging to the set project is never displayed.",
+      "Before reporting done, run the same environment real-terminal scenario set the gate runs (the question and project scenarios of the client terminal end-to-end run) and read the terminal yourself; the client's unit tests and the code repository's own terminal proofs passing is not evidence for this gate."
     ],
     "last_failure": {
-      "kind": "spec",
-      "message": "the planner rejected the deviation; follow the accepted specification: The coder's deviation is not justified. The spec's assumption is internally consistent with FR-9 ('only that project's messages are displayed' and 'a message that does not belong to the active project never appears') and with the documented risk that a message may not identify its project; it is the deliberate choice to keep exactly two project modes (D-047/D-052). The engine contract's statement that an unplaced message is 'shown as it was given' describes the engine's message delivery, not a mandate that the client display it while a project is active; the client can receive it and still filter it out in project mode. The coder's proposal would let a message that does not belong to the active project appear, directly contradicting FR-9/AC-8 as written, and would introduce a third display mode (project plus untagged). Existing behaviour and tests are precisely what this task changes; they are not a basis for deviating from the accepted specification.",
-      "retryable": false
+      "kind": "check",
+      "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] : the multi-select answer reaches the asking agent [expected the answer to question 'q-c4952e88a2cf' to be waiting for the agent that asked it; 0 answer(s) wait: none] FAIL question: the agent receives the combination the owner gave [expected the handed answer to carry the checked options and \"Mention the owner's decision too.\"; the record holds None] FAIL questions: several pending questions are presented together as one list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────",
+      "retryable": null
     },
     "spec_issues": [],
-    "failure": {}
+    "qa": {
+      "status": "fail",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261210193515_deliver-the-agent-question-surface-and-t.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,no_project,project_command,project_unfiltered env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 1,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_project tests.test_questions",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,no_project,project_command,project_unfiltered env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 1,
+          "verdict": "fail",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "… [truncated]\n: the multi-select answer reaches the asking agent [expected the answer to question 'q-c4952e88a2cf' to be waiting for the agent that asked it; 0 answer(s) wait: none]\nFAIL question: the agent receives the combination the owner gave [expected the handed answer to carry the checked options and \"Mention the owner's decision too.\"; the record holds None]\nFAIL questions: several pending questions are presented together as one list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nFAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nFAIL questions: every answer is attributed to the question it answers and no answer is applied to another question [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nFAIL questions: the asking agent receives every answer, and only after all of them are settled [expected no question to stay pending and the answers q-8f2ad4a7173e, q-c169b185dbe7, q-c99c2e72081c to wait for the agent together; 6 question(s) stay pending and the waiting answers are none]\nFAIL questions: the agent's received answers are exactly the answers the owner gave [expected every answer to be handed to the agent; the records hold q-c99c2e72081c=None, q-c169b185dbe7=None, q-8f2ad4a7173e=None]\nFAIL client terminal e2e is red: no project: messages from several projects all appear unfiltered while the session states that no project is set, no project: no project's message is hidden or dropped by the unfiltered session, question: a single-select question shows its text, every option's label and description and offers an answer, question: picking an option delivers exactly that option, with its label and description, to the asking agent, question: the picked answer reaches the asking agent, question: the asking agent receives the answer exactly once, question: a single-select question offers a free-text answer beside its ready-made options, question: typing the owner's own words delivers exactly that text and no predefined option, question: the typed answer reaches the asking agent, question: the typed answer is the one handed to the agent, question: a multi-select question shows a checkbox option with its label and description and its own free-text form, question: a multi-select answer delivers exactly the checked options with the typed answer and nothing else, question: the multi-select answer reaches the asking agent, question: the agent receives the combination the owner gave, questions: several pending questions are presented together as one list, questions: the list marks which question is being answered and how many remain after it, questions: every answer is attributed to the question it answers and no answer is applied to another question, questions: the asking agent receives every answer, and only after all of them are settled, questions: the agent's received answers are exactly the answers the owner gave",
+          "failure": "check"
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_project tests.test_questions",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": "check"
+    }
   }
 }
