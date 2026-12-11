@@ -158,7 +158,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "pending",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -327,10 +327,14 @@
     {
       "status": "pending",
       "at": "2026-12-11T20:39:33+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-11T20:39:40+00:00"
     }
   ],
   "created_at": "2026-12-10T19:33:48+00:00",
-  "started_at": "",
+  "started_at": "2026-12-11T20:39:40+00:00",
   "finished_at": "",
   "result": {
     "summary": "Fixed the reported real-terminal failure and proved it, reproducing it first and finding two distinct causes.\n\nWhat was still running in the refused-resume case (reproduced with stack dumps):\n1. Leaving while a command of the engine's own was in flight. The worker thread was inside `_work` -> `perform` -> `call` -> `Engine.run` -> `subprocess.run` -> `communicate`, a plain engine call with no interrupt handle. `end_requests()` used its 60-second bound and waited for that work, so the client was still alive ~60 s after `exit` and the proof's own 60 s bound expired (`subprocess.TimeoutExpired: Command '['forgel-code']' ...` -> \"the client did not end after leaving the session\"). The dump showed the main thread in `end_requests`/`wait_for_idle` and the worker in `subprocess.run`.\n2. A second, independent cause of the same refusal leg: the proof waited for the text `Understood.`, which that session's restored conversation already held from the earlier session in the same working place, so `exit` was typed before the client had read the previous line. Both lines arrived in one read; the proof's terminal does not mark pastes, so the client took the line break as a pasted block and sent one two-line message (`accepted: just checking exit`) instead of leaving. The dump showed the main thread in `read_keys`, sitting at the prompt with the merged message on screen.\n\nChange (client): a leaving session now gives the work it stopped a named `LEAVING_GRACE` and no more, so a command that has no interrupt handle never holds the session open; the leaving steps are wrapped so the keyboard is always given back (`terminal.leave()` runs however the session ended); and a request that ended inside itself clears the running-work flag, so the session never stays marked as working on a request that is over (the condition that makes leaving wait to its bound).\n\nChange (proof): the refused-resume session now waits for its own new answer (one occurrence more than the screen already held) instead of an answer its restored conversation already showed — a stronger wait, not a weaker one. A new real-terminal leg sets a project, sends a command the stand-in engine does not answer, leaves with `exit`, and requires the client to end and give the terminal back.\n\nEvidence that the checks fail on a regression: with the old 60-second leaving wait the new real-terminal leg fails (`timed out after 30 seconds`) and the idle-session leaving test fails at 61 s; with the running-work clearing removed the unexpected-end test fails. With the fix in place the whole task command passes twice: `python3 -m unittest tests.test_questions tests.test_release_audit_session tests.test_project tests.test_cli tests.test_idle_session` -> 199 tests, OK, exit 0. The surrounding session modules also pass (test_session_stream, test_interactive, test_live_work, test_actions, test_proposal, test_conversation, 166 tests). Nothing was removed, skipped or weakened.\n\nWays the session can be left after a command the engine does not answer or refuses are now covered by tests: leaving with the exit word while a command stalls, leaving after a command the engine refuses, leaving while an answer is still arriving, and leaving after a request that ended inside itself — all bounded by the same leaving grace.; escalated unrelated changes for the planner: CHANGELOG.md, README.md, forgel_code/interactive.py, tests/delivery_engine.py, tests/test_idle_session.py, tests/test_release_audit_session.py; task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: CHANGELOG.md, README.md, forgel_code/interactive.py, tests/delivery_engine.py, tests/test_idle_session.py, tests/test_release_audit_session.py",
@@ -3605,25 +3609,51 @@
     },
     "report": "docs/program/agent/20261210193348_show-and-answer-agent-questions-and-show.md",
     "qa": {
-      "status": "fail",
-      "runtime": "uncommitted",
+      "status": "pass",
+      "runtime": "local + environment.yaml",
       "report": "docs/program/agent/20261210193348_show-and-answer-agent-questions-and-show.qa.md",
-      "commands": [],
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,idle,no_project,project_unfiltered,other_project,folder_project,no_inheritance,project_command env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_questions tests.test_release_audit_session tests.test_project tests.test_cli tests.test_idle_session",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
       "checks": [
         {
-          "criterion": "the task repository is committed",
-          "command": "",
-          "exit_code": 1,
-          "verdict": "fail",
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,idle,no_project,project_unfiltered,other_project,folder_project,no_inheritance,project_command env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_questions tests.test_release_audit_session tests.test_project tests.test_cli tests.test_idle_session",
+          "exit_code": 0,
+          "verdict": "pass",
           "scope": "task",
           "repo": "code",
           "workdir": "/Users/okalistratov/Documents/sites/code",
-          "output": "the task repository still has the task's uncommitted files: CHANGELOG.md, README.md, forgel_code/interactive.py, tests/delivery_engine.py, tests/test_idle_session.py, tests/test_release_audit_session.py",
-          "failure": "code"
+          "output": "",
+          "failure": ""
         }
       ],
       "review_required": false,
-      "failure_kind": "code"
+      "failure_kind": ""
     },
     "rework_count": 2,
     "feedback": [
@@ -3657,6 +3687,101 @@
       "reverted": [],
       "ignored": []
     },
-    "resume_stage": "qa"
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change is coherent and complete for its requirements: `forgel_code/interactive.py` gains the pending-question surface (prompt, options with descriptions, always-available free-text answer, ordered list of simultaneous questions, single- and multi-select marking, answers routed by question identity, answered questions leaving the screen) and the two project modes (no project = every daemon message unfiltered and no adoption of the engine's project; project set by folder or command = that project's messages only), while the session reads pending questions and the daemon report while the owner waits and after every request. `tests/delivery_engine.py` extends the deterministic stand-in that speaks the recorded engine contract (questions, per-message project, project-for, engine current project, folder project), and `tests/test_release_audit_session.py` drives the client the real installer installed, on a real terminal, to prove the question surface, answer routing, multi-answer delivery and both project modes, while `tests/test_idle_session.py` covers questions and the unfiltered report at rest by the repository test gate. Documentation (README, CHANGELOG) is updated as text; no test was removed, skipped or weakened; the diff contains no unrelated, temporary, debug or generated file. QA's environment e2e (real engine plus real installed client on a real terminal) and the repository test command both passed, so the deterministic evidence is green, and the review-only criteria (real interactive session, delivered behaviours unchanged, no stubbed user behaviour) hold: the terminal, the keystrokes and the client are real, and only the engine's scripted answer content is supplied by the contract-conforming stand-in used by this repository's whole-session proof.",
+      "requirements": [
+        {
+          "requirement": "A pending question is shown with its prompt, its ready-made options with descriptions and an always-available free-text answer (FR-1, AC-1).",
+          "verdict": "pass",
+          "note": "interactive.py renders the question with prompt, per-option label and description, and a free-text line; the real-terminal test asserts all four fragments on the real screen."
+        },
+        {
+          "requirement": "A pending question is shown at rest, at the moment a request is sent and while a request runs, so a question reported mid-request appears before the request finishes (FR-2, AC-3).",
+          "verdict": "pass",
+          "note": "Questions are read from the engine state while the owner waits and from the live stream during a request; the real-terminal test checks the request is still open (open marker) when the question is displayed, and test_idle_session covers the at-rest read."
+        },
+        {
+          "requirement": "Several simultaneously pending questions are one ordered, stable list, each with its own prompt, options and free-text answer (FR-3, AC-2).",
+          "verdict": "pass",
+          "note": "The session keeps an ordered list, marks the current question and states how many wait after it; both the real-terminal list test and the idle-session test cover it."
+        },
+        {
+          "requirement": "A single-answer question marks at most one option, a marked option and a typed answer replace one another, free text stays available (FR-4).",
+          "verdict": "pass",
+          "note": "Real-terminal test picks the second option, then types a replacement and asserts the marked option is dropped while the options remain available."
+        },
+        {
+          "requirement": "A multi-answer question shows independently markable entries with visible state and a free-text form usable with or without marks (FR-5, AC-4, AC-7).",
+          "verdict": "pass",
+          "note": "Multi-select rendering with distinguishable ticked/unticked state and combined delivery is exercised by the real-terminal multi-answer test, which also marks entries together with typed words."
+        },
+        {
+          "requirement": "The owner's pick, picks or typed words reach exactly the question that asked them, and no other (FR-6, AC-5, AC-6).",
+          "verdict": "pass",
+          "note": "Answers carry the question identity to the engine's own answer command and onto the input of the request that asked; the real-terminal tests assert exactly one answer record for the asked question while the other stays waiting, and the delivery engine logs every answer verbatim."
+        },
+        {
+          "requirement": "After answering, the question disappears, the remaining keep their order, the agent continues; an unanswered question keeps waiting and nothing is delivered without an explicit pick or typed text (FR-7, FR-8, AC-8).",
+          "verdict": "pass",
+          "note": "Answered questions leave the screen with a stated answer-taken notice; an undeliverable answer is stated and the question stays; the real-terminal test leaves a second question waiting with no request in flight and asserts nothing was delivered before confirmation."
+        },
+        {
+          "requirement": "A question appears only when a granted agent poses one (FR-9).",
+          "verdict": "pass",
+          "note": "The client shows only questions the engine reports; the grant is engine-side and untouched here, and a request that asks nothing shows no question in the existing checks."
+        },
+        {
+          "requirement": "With no project set the client shows every daemon message unfiltered and never adopts the engine's current project (FR-10, AC-9, AC-15).",
+          "verdict": "pass",
+          "note": "The no-project mode reads the daemon's report of every project and shows its messages unfiltered while still stating that no project is set; the real-terminal no-project test starts work of two projects and fails if any message is suppressed or the engine's project is adopted."
+        },
+        {
+          "requirement": "With a project set, by explicit selection or from the folder, only that project's messages appear (FR-11, AC-10, AC-11).",
+          "verdict": "pass",
+          "note": "Real-terminal tests cover the explicitly selected project and the folder-derived project, failing when another project's message appears."
+        },
+        {
+          "requirement": "Both surfaces are reached only through the client's own interactive session; a fake screen, recorded transcript or simulated input is not evidence (FR-12, AC-12).",
+          "verdict": "pass",
+          "note": "The real-terminal test starts the client installed by the real installer from an unrelated working place on a real terminal, types real keystrokes and judges the real screen; only the engine's answer content is provided by the contract-conforming stand-in, and the environment gate additionally runs the real engine with the real client."
+        },
+        {
+          "requirement": "Every earlier delivered client behaviour stays unchanged (FR-13, AC-13).",
+          "verdict": "pass",
+          "note": "Startup identity, screen regions, working-state section, resize redraw, paste, typing, scrolling and selection are unchanged in the diff and remain covered by the unchanged real-terminal checks; the repository test gate passed with no test removed, skipped or weakened."
+        },
+        {
+          "requirement": "The client's real-terminal verification exercises the question surface and both project modes and fails on regression (FR-14, AC-14).",
+          "verdict": "pass",
+          "note": "New real-terminal tests fail when a waiting question is not shown, when an answer reaches another question, when an answered question stays or a waiting one disappears, and when another project's message appears or a no-project message is suppressed."
+        },
+        {
+          "requirement": "Documentation is text judged by reading; no automated check reads a documentation file.",
+          "verdict": "pass",
+          "note": "README and CHANGELOG changes are prose describing behaviour; no test or guard reads them."
+        },
+        {
+          "requirement": "No unrelated, temporary, debug or generated file is committed, and every needed file is present.",
+          "verdict": "pass",
+          "note": "The diff contains only the client implementation, the stand-in engine, the two affected test modules and the documentation; no test was removed and no leftover artefact is included."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261210193348_show-and-answer-agent-questions-and-show.review.md"
+    },
+    "prerelease": {
+      "version": "0.8.0-alpha.7",
+      "tag": "v0.8.0-alpha.7",
+      "files": [
+        "forgel_code/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.8.0-alpha.7"
+      },
+      "status": "pushed"
+    }
   }
 }
