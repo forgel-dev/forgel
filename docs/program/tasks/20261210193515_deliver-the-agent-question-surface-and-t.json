@@ -117,6 +117,7 @@
     "python3",
     "-m",
     "unittest",
+    "tests.test_idle_session",
     "tests.test_project",
     "tests.test_questions"
   ],
@@ -160,7 +161,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -213,19 +214,30 @@
     {
       "status": "pending",
       "at": "2026-12-11T05:51:05+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-11T05:51:11+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-11T10:15:01+00:00"
     }
   ],
   "created_at": "2026-12-10T19:35:15+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-11T05:51:11+00:00",
+  "finished_at": "2026-12-11T10:15:01+00:00",
   "result": {
-    "summary": "model call failed: the watchdog stopped the call: The tracked call's transport has written its request but read 0 bytes and stayed idle for the entire 600 s window, its only wait being an SSL socket read (poll) with no incoming data, so the call is frozen and cannot finish on its own.",
+    "summary": "Delivered the missing half of the task: the session now reads what the engine reports while the owner is sitting at the prompt, so a pending question and the daemon's messages reach the screen as they arrive instead of only after a request of the owner's own.\n\nWhat this attempt changed:\n- `forgel_code/interactive.py`: added a background read of the engine's reported state in the idle loop (`read_reported_beside_input`, `read_reported_state`, `_read_reported_once`, `IDLE_STATE_INTERVAL`). It reads the questions the engine's session state still waits for and, with no project set, the daemon's report of every project; it never reads the task/release state (that stays with the owner's requests, so nothing on screen is repeated while nothing is new) and it never overlaps a read or a request. A question that arrives this way is drawn with its options, its free-text form and the ordered list of all pending questions, and the status line names how many wait. A question now carries the project it belongs to: `report_question`/`take_question`/`keep_question` record it, so the engine's own answer command is issued for that project.\n- `forgel_code/stream.py`: a question read from the engine's state keeps the project it names (`project`), so its answer reaches the work waiting for it.\n- `tests/test_idle_session.py`: a question that arrives while the owner waits is drawn with every option and the free-text entry without any request of the owner's, and the picked answer is recorded against exactly that question (`answer --question … --option …`, no `--text`). The old \"an idle session asks the engine for nothing\" expectation was replaced: the session now reads the waiting questions and the daemon report beside the input, still reads no work state and still writes nothing of its own when nothing is new.\n- `tests/test_release_audit_session.py` (real terminal, installed client on a pseudo-terminal): a new scenario leaves two questions waiting in the engine while the owner sends nothing — they are drawn at once as one ordered list (1 of 2 · 1 still waiting, the current question marked, the status naming two waiting) and answered one by one, the pick and then the typed words each recorded against their own question, with no `say` request sent by the session. The project-modes scenario gained a no-project session where the daemon takes on two projects' work while the owner waits: acme-1 and beta-1 appear unfiltered and no project is adopted.\n- `README.md`, `CHANGELOG.md`, `docs/engine-contract.md`: behaviour and the answer command's project stated as delivered.\n\nVerification:\n- Proven to fail first: with the idle read disabled, the new real-terminal question scenario and the new no-project idle scenario both fail with the reviewer's exact symptom (the terminal holds only the logo, the project row, the release row, the section and the prompt), and the new idle unit test fails.\n- `python3 -m unittest tests.test_idle_session tests.test_project tests.test_questions` — 118 tests, OK.\n- `python3 -m unittest tests.test_release_audit_session -v` — all 14 real-terminal scenarios of the installed client, including the two new ones, ran and passed (83 s). I read the failing and passing terminal output of every scenario.\n- Also ran the adjacent modules (`tests.test_questions`, `tests.test_project`, `tests.test_session_stream`, `tests.test_interactive`, `tests.test_screen`, `tests.test_regions`, `tests.test_display`, `tests.test_retained_text`, `tests.test_live_work`, `tests.test_work_section`, `tests.test_no_daemon`, `tests.test_minimum_engine`, `tests.test_conversation`, `tests.test_extras`, `tests.test_slash`, `tests.test_paste`, `tests.test_input`, `tests.test_redraw_scope`, `tests.test_resize_redraw`, `tests.test_cli`, `tests.test_cli_extra`, `tests.test_engine_confirmation`, `tests.test_stub_contract`, `tests.test_actions`, `tests.test_proposal`) — all green.\n- One transient failure of `test_a_session_in_a_selected_project_resumes_for_that_project` occurred in the first full-module run under load (the client did not exit within the test's 60 s wait); it passed alone and in the two later full-module runs, and it is unrelated to the changed code path (no question there).",
     "files_changed": [
+      "CHANGELOG.md",
       "README.md",
       "docs/engine-contract.md",
       "forgel_code/interactive.py",
       "forgel_code/screen.py",
+      "forgel_code/stream.py",
       "tests/delivery_engine.py",
+      "tests/test_idle_session.py",
       "tests/test_live_work.py",
       "tests/test_project.py",
       "tests/test_questions.py",
@@ -693,9 +705,310 @@
           "import forgel, os; print(getattr(forgel,'__file__',''))"
         ],
         "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-10"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-c",
+          "forgel_code/interactive.py",
+          "forgel_code/screen.py",
+          "forgel_code/stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-c",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-c",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-c",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-c",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-c",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once",
+          "tests.test_idle_session.IdleSessionTest.test_a_question_that_arrives_while_the_owner_waits_is_shown_and_answered",
+          "tests.test_idle_session.IdleSessionTest.test_an_idle_session_reads_only_what_the_owner_waits_for"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_project",
+          "tests.test_session_stream",
+          "tests.test_interactive",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_display",
+          "tests.test_retained_text"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work",
+          "tests.test_work_section",
+          "tests.test_no_daemon",
+          "tests.test_minimum_engine",
+          "tests.test_conversation",
+          "tests.test_extras",
+          "tests.test_slash",
+          "tests.test_paste",
+          "tests.test_input",
+          "tests.test_redraw_scope",
+          "tests.test_resize_redraw",
+          "tests.test_cli",
+          "tests.test_cli_extra",
+          "tests.test_engine_confirmation",
+          "tests.test_stub_contract",
+          "tests.test_actions",
+          "tests.test_proposal"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-c",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project.MessageModeTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project.MessageModeTest.test_clearing_the_project_shows_the_daemons_report_again"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_questions",
+          "tests.test_live_work",
+          "tests.test_session_stream",
+          "tests.test_interactive"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "forgel_code/interactive.py",
+          "forgel_code/stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_questions"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "",
+    "test_output": "......................................................................................................................\n----------------------------------------------------------------------\nRan 118 tests in 52.301s\n\nOK\n",
     "assumptions": [
       "In a single-answer question, choosing a predefined option replaces a typed answer and submitting typed text replaces the option choice, so exactly one decision is delivered.",
       "In a question that accepts several answers, a typed answer coexists with the selected options and the submission carries both.",
@@ -706,20 +1019,24 @@
       "In project mode, a message not identified as belonging to the active project is treated as foreign and is not shown.",
       "The no-project mode is reached by starting where no project is determined by the folder and by clearing an explicitly chosen project in the session.",
       "In the unfiltered mode each message visibly identifies its own project so the owner can tell projects apart.",
-      "An agent needing a decision already reaches the session as a pending question and daemon messages already identify their project; only the client's presentation, answering and filtering are in this task."
+      "An agent needing a decision already reaches the session as a pending question and daemon messages already identify their project; only the client's presentation, answering and filtering are in this task.",
+      "The idle read covers the questions the engine's session state reports and, with no project set, the daemon's report of every project; the task and release state stays with the owner's own requests, as delivered earlier.",
+      "The read runs in the background at most once per second and at most one at a time, so keystrokes are never held back and no read overlaps a request.",
+      "A question that names its project is answered on that project; a question that names none is answered on the session's project, if any.",
+      "The environment end-to-end suite lives in repository main and is not reachable from this repository; the real-terminal evidence for this change is this repository's own installed-client pty proof, run exactly as its gate runs it."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 185,
-      "estimated_input_tokens": 12892657,
-      "provider_input_tokens": 16162940,
-      "provider_output_tokens": 101043,
-      "cache_hit_tokens": 15878016,
-      "cache_miss_tokens": 284924,
-      "estimated_tokens": 110419,
+      "model_calls": 307,
+      "estimated_input_tokens": 29555398,
+      "provider_input_tokens": 36768644,
+      "provider_output_tokens": 166648,
+      "cache_hit_tokens": 36311168,
+      "cache_miss_tokens": 457476,
+      "estimated_tokens": 180981,
       "state": ""
     },
     "test_removals": [
@@ -732,16 +1049,22 @@
         "test": "tests.test_project.MessageModeTest.test_a_message_that_names_no_project_is_shown_as_it_was_given",
         "reason": "replaced",
         "replacement": "tests.test_project.MessageModeTest.test_a_message_that_names_no_project_shows_with_no_project_set"
+      },
+      {
+        "test": "tests.test_idle_session.IdleSessionTest.test_an_idle_session_asks_the_engine_for_nothing",
+        "reason": "replaced",
+        "replacement": "tests.test_idle_session.IdleSessionTest.test_an_idle_session_reads_only_what_the_owner_waits_for"
       }
     ],
     "escalated": [],
     "git": {
       "base": "b3e206a301401d06c1fd6e9adf754cc29f80ee9f",
-      "head": "b3e206a301401d06c1fd6e9adf754cc29f80ee9f",
-      "commit": "",
+      "head": "54e394e6889d07f3120d840c786d782a5b19105f",
+      "commit": "54e394e6889d07f3120d840c786d782a5b19105f",
       "commits": [
         "450641d7d0b59148b6be0353b67bfae67fecca97",
-        "b3e206a301401d06c1fd6e9adf754cc29f80ee9f"
+        "b3e206a301401d06c1fd6e9adf754cc29f80ee9f",
+        "54e394e6889d07f3120d840c786d782a5b19105f"
       ]
     },
     "report": "docs/program/agent/20261210193515_deliver-the-agent-question-surface-and-t.md",
@@ -807,6 +1130,7 @@
       ],
       "review_required": false,
       "failure_kind": "check"
-    }
+    },
+    "failure": {}
   }
 }

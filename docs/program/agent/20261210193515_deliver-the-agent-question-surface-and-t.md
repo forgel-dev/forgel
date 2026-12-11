@@ -1,10 +1,10 @@
 # Agent Run: Deliver the agent question surface and the unfiltered no-project mode in the client
 
 - Task: `20261210193515_deliver-the-agent-question-surface-and-t`
-- Status: `failed`
+- Status: `done`
 - Repository: `code`
-- Steps: 186
-- Finished: 2026-12-11T05:49:57+00:00
+- Steps: 307
+- Finished: 2026-12-11T10:15:01+00:00
 
 ## Requirements
 
@@ -30,21 +30,25 @@
 - The no-project mode is reached by starting where no project is determined by the folder and by clearing an explicitly chosen project in the session.
 - In the unfiltered mode each message visibly identifies its own project so the owner can tell projects apart.
 - An agent needing a decision already reaches the session as a pending question and daemon messages already identify their project; only the client's presentation, answering and filtering are in this task.
+- The idle read covers the questions the engine's session state reports and, with no project set, the daemon's report of every project; the task and release state stays with the owner's own requests, as delivered earlier.
+- The read runs in the background at most once per second and at most one at a time, so keystrokes are never held back and no read overlaps a request.
+- A question that names its project is answered on that project; a question that names none is answered on the session's project, if any.
+- The environment end-to-end suite lives in repository main and is not reachable from this repository; the real-terminal evidence for this change is this repository's own installed-client pty proof, run exactly as its gate runs it.
 
 ## Test Removals
 
-- none
+- tests.test_idle_session.IdleSessionTest.test_an_idle_session_asks_the_engine_for_nothing: replaced -> tests.test_idle_session.IdleSessionTest.test_an_idle_session_reads_only_what_the_owner_waits_for
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 185
-- Estimated input tokens (all calls): 12892657
-- Provider input/output tokens: 16162940 / 101043
-- Provider cache hit/miss tokens: 15878016 / 284924
-- Estimated prompt at the end: 110419 tokens
+- Model calls: 307
+- Estimated input tokens (all calls): 29555398
+- Provider input/output tokens: 36768644 / 166648
+- Provider cache hit/miss tokens: 36311168 / 457476
+- Estimated prompt at the end: 180981 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210193515_deliver-the-agent-question-surface-and-t.md`)
@@ -265,11 +269,31 @@ The owner is working in the session when an agent needs a decision: the question
 
 ## Summary
 
-model call failed: the watchdog stopped the call: The tracked call's transport has written its request but read 0 bytes and stayed idle for the entire 600 s window, its only wait being an SSL socket read (poll) with no incoming data, so the call is frozen and cannot finish on its own.
+Delivered the missing half of the task: the session now reads what the engine reports while the owner is sitting at the prompt, so a pending question and the daemon's messages reach the screen as they arrive instead of only after a request of the owner's own.
+
+What this attempt changed:
+- `forgel_code/interactive.py`: added a background read of the engine's reported state in the idle loop (`read_reported_beside_input`, `read_reported_state`, `_read_reported_once`, `IDLE_STATE_INTERVAL`). It reads the questions the engine's session state still waits for and, with no project set, the daemon's report of every project; it never reads the task/release state (that stays with the owner's requests, so nothing on screen is repeated while nothing is new) and it never overlaps a read or a request. A question that arrives this way is drawn with its options, its free-text form and the ordered list of all pending questions, and the status line names how many wait. A question now carries the project it belongs to: `report_question`/`take_question`/`keep_question` record it, so the engine's own answer command is issued for that project.
+- `forgel_code/stream.py`: a question read from the engine's state keeps the project it names (`project`), so its answer reaches the work waiting for it.
+- `tests/test_idle_session.py`: a question that arrives while the owner waits is drawn with every option and the free-text entry without any request of the owner's, and the picked answer is recorded against exactly that question (`answer --question … --option …`, no `--text`). The old "an idle session asks the engine for nothing" expectation was replaced: the session now reads the waiting questions and the daemon report beside the input, still reads no work state and still writes nothing of its own when nothing is new.
+- `tests/test_release_audit_session.py` (real terminal, installed client on a pseudo-terminal): a new scenario leaves two questions waiting in the engine while the owner sends nothing — they are drawn at once as one ordered list (1 of 2 · 1 still waiting, the current question marked, the status naming two waiting) and answered one by one, the pick and then the typed words each recorded against their own question, with no `say` request sent by the session. The project-modes scenario gained a no-project session where the daemon takes on two projects' work while the owner waits: acme-1 and beta-1 appear unfiltered and no project is adopted.
+- `README.md`, `CHANGELOG.md`, `docs/engine-contract.md`: behaviour and the answer command's project stated as delivered.
+
+Verification:
+- Proven to fail first: with the idle read disabled, the new real-terminal question scenario and the new no-project idle scenario both fail with the reviewer's exact symptom (the terminal holds only the logo, the project row, the release row, the section and the prompt), and the new idle unit test fails.
+- `python3 -m unittest tests.test_idle_session tests.test_project tests.test_questions` — 118 tests, OK.
+- `python3 -m unittest tests.test_release_audit_session -v` — all 14 real-terminal scenarios of the installed client, including the two new ones, ran and passed (83 s). I read the failing and passing terminal output of every scenario.
+- Also ran the adjacent modules (`tests.test_questions`, `tests.test_project`, `tests.test_session_stream`, `tests.test_interactive`, `tests.test_screen`, `tests.test_regions`, `tests.test_display`, `tests.test_retained_text`, `tests.test_live_work`, `tests.test_work_section`, `tests.test_no_daemon`, `tests.test_minimum_engine`, `tests.test_conversation`, `tests.test_extras`, `tests.test_slash`, `tests.test_paste`, `tests.test_input`, `tests.test_redraw_scope`, `tests.test_resize_redraw`, `tests.test_cli`, `tests.test_cli_extra`, `tests.test_engine_confirmation`, `tests.test_stub_contract`, `tests.test_actions`, `tests.test_proposal`) — all green.
+- One transient failure of `test_a_session_in_a_selected_project_resumes_for_that_project` occurred in the first full-module run under load (the client did not exit within the test's 60 s wait); it passed alone and in the two later full-module runs, and it is unrelated to the changed code path (no question there).
 
 ## Files Changed
 
-- none
+- `CHANGELOG.md`
+- `README.md`
+- `docs/engine-contract.md`
+- `forgel_code/interactive.py`
+- `forgel_code/stream.py`
+- `tests/test_idle_session.py`
+- `tests/test_release_audit_session.py`
 
 ## Commands
 
@@ -317,66 +341,189 @@ model call failed: the watchdog stopped the call: The tracked call's transport h
 - `["python3", "-m", "forgel", "--help"]` → exit 0
 - `["python3", "-m", "forgel", "task", "--help"]` → exit 0
 - `["python3", "-c", "import forgel, os; print(getattr(forgel,'__file__',''))"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "--oneline", "-10"]` → exit 0
+- `["wc", "-c", "forgel_code/interactive.py", "forgel_code/screen.py", "forgel_code/stream.py"]` → exit 0
+- `["wc", "-c", "forgel_code/interactive.py"]` → exit 0
+- `["wc", "-c", "forgel_code/interactive.py"]` → exit 0
+- `["wc", "-c", "forgel_code/interactive.py"]` → exit 0
+- `["wc", "-c", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "forgel_code"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "-v"]` → exit 0
+- `["wc", "-c", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once", "tests.test_idle_session.IdleSessionTest.test_a_question_that_arrives_while_the_owner_waits_is_shown_and_answered", "tests.test_idle_session.IdleSessionTest.test_an_idle_session_reads_only_what_the_owner_waits_for"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_project", "tests.test_session_stream", "tests.test_interactive", "tests.test_screen", "tests.test_regions", "tests.test_display", "tests.test_retained_text"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_live_work", "tests.test_work_section", "tests.test_no_daemon", "tests.test_minimum_engine", "tests.test_conversation", "tests.test_extras", "tests.test_slash", "tests.test_paste", "tests.test_input", "tests.test_redraw_scope", "tests.test_resize_redraw", "tests.test_cli", "tests.test_cli_extra", "tests.test_engine_confirmation", "tests.test_stub_contract", "tests.test_actions", "tests.test_proposal"]` → exit 0
+- `["wc", "-c", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_project.MessageModeTest", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_project.MessageModeTest.test_clearing_the_project_shows_the_daemons_report_again"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_project", "tests.test_questions", "tests.test_live_work", "tests.test_session_stream", "tests.test_interactive"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session", "-v"]` → exit 0
+- `["git", "diff", "--", "forgel_code/interactive.py", "forgel_code/stream.py"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "forgel_code", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_project", "tests.test_questions"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_project", "tests.test_questions"]` → exit 0
 
 ## Final Test Output
 
 ```
-not run
+......................................................................................................................
+----------------------------------------------------------------------
+Ran 118 tests in 52.301s
+
+OK
+
 ```
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/code && git status --short | head -40 && wc -l forgel_code/interactive.py forgel_code/screen.py tests/delivery_engine.py tests/test_release_audit_session.py tests/test_project.py tests/test_questions.py — Inspect current working tree state and file sizes.
-- read_file: forgel_code/interactive.py — Start reading the interactive session implementation.
-- search_files: def message_shown|def report_question|def settle_questions|def _question|question @ forgel_code/interactive.py — Locate question handling in the session.
-- search_files: message_shown|def message_source|daemon|project_message @ forgel_code/interactive.py — Locate message filtering logic.
-- read_file: forgel_code/interactive.py — Read the daemon state read and rendering.
-- read_file: forgel_code/interactive.py — Read message filtering and event handling.
-- search_files: def report_question|def settle_questions|def show_question|def ask|QUESTION @ forgel_code/interactive.py — Find how a reported question is displayed.
-- search_files: def .*question|QUESTION|def append_text|class Composition @ forgel_code/screen.py — Find question rendering in the screen module.
-- read_file: forgel_code/interactive.py — Read question reporting and display methods.
-- run: ['git', 'diff', '--stat'] — See the uncommitted change set.
-- read_file: forgel_code/screen.py — Read Composition.set_question and paint interaction.
-- run: ['git', 'log', '--oneline', '-12'] — See the recent commits including the previous attempt.
-- read_file: docs/engine-contract.md — Read the engine contract the client depends on.
-- run: ['git', 'show', '--stat', 'b3e206a'] — See what the latest commit changed.
-- run: ['git', 'show', '--stat', '450641d'] — See what the previous commit changed.
-- run: ['git', 'show', 'b3e206a', '--', 'forgel_code/interactive.py'] — Read the latest product diff.
-- run: ['git', 'show', '450641d', '--', 'forgel_code/screen.py', 'forgel_code/interactive.py'] — Read the earlier product diff.
-- read_file: tests/delivery_engine.py — Read the delivery engine used by the real-terminal proof.
-- search_files: show_question\(\)|def paint|def sync_work|def follow_work|def settle_section @ forgel_code/interactive.py — Trace where the question surface is drawn.
-- read_file: forgel_code/interactive.py — Read paint and sync_work to see how state and questions reach the screen.
-- search_files: e2e|end-to-end @ . *.py — Find the end-to-end harness references in this repository.
-- run: ['git', 'show', '--stat', '392eb4e'] — See the earlier question-surface commit.
-- search_files: unknown state|ready for the next message @ forgel_code — Identify the terminal wording from the QA capture.
-- run: ['git', 'show', '--stat', '57a9d03', '33d7cf4', '2db6483', '4d71f1b'] — See the commits that built the question surface.
-- run: ['git', 'show', '4d71f1b', '--', 'forgel_code/screen.py'] — Read the question-surface screen change.
-- read_file: forgel_code/screen.py — Read question_lines rendering.
-- read_file: forgel_code/stream.py — Read event parsing including project identity and question detection.
-- read_file: forgel_code/screen.py — Read the screen painter to see what a TTY frame contains.
-- read_file: forgel_code/screen.py — Read ScreenPainter and the frame layout.
-- search_files: read_work\(|follow_work\(|sync_work\(|settle_state_questions\( @ forgel_code/interactive.py — Trace when the work state and its questions are re-read.
-- read_file: forgel_code/interactive.py — Read follow_work and the state reading cadence.
-- read_file: forgel_code/interactive.py — Read the wording of state lines, release unknown and idle.
-- search_files: unknown|no project|not selected @ forgel_code/interactive.py — Find the exact wording seen in the terminal capture.
-- read_file: tests/test_release_audit_session.py — Read the real-terminal proof harness.
-- read_file: tests/test_release_audit_installed.py — Check the installed-client proof for an engine source.
-- read_file: forgel_code/project.py — Read how a message's project is extracted.
-- search_files: metaharness|environment e2e|tests/e2e @ . — Find how the environment end-to-end gate is invoked.
-- list_files — List the repository root for any harness scripts.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-v'] — Run the real-terminal proof to see whether questions are drawn against the stand-in engine.
-- run: ['forgel', 'version', '--json'] — Check the installed real engine's version and behaviour.
-- read_file: forgel_code/screen.py — Read Composition initialization and labels.
-- search_files: set_labels|Composition\(|_LABEL_KEYS|def labels_for|self.labels @ forgel_code — Find how label keys reach the composition.
-- list_files — Inspect the engine fixtures directory.
-- list_files — Inspect the stub engine directory.
-- read_file: forgel_code/interactive.py — Read the worker lifecycle after a request ends.
-- read_file: forgel_code/interactive.py — Read the request lifecycle functions.
-- read_file: tests/test_live_work.py — Read the live-work test to see the engine message shapes it assumes.
-- read_file: forgel_code/commands.py — Read how the client builds engine commands.
-- read_file: forgel_code/engine.py — Read how the engine is run and how answers are parsed.
-- run: ['python3', '-c', "import importlib.util as u; print([m for m in ('forgel','forgel_code') if u.find_spec(m)])"] — Check whether the real engine is importable in this sandbox.
-- run: ['python3', '-m', 'forgel', 'version', '--json'] — Ask the real engine for its version through its own command line.
-- run: ['python3', '-m', 'forgel', '--help'] — List the engine's published commands.
-- run: ['python3', '-m', 'forgel', 'task', '--help'] — Check the task command surface.
-- run: ['python3', '-c', "import forgel, os; print(getattr(forgel,'__file__',''))"] — Locate the installed engine package to identify which source it is.
+- bash: cd /Users/okalistratov/Documents/sites/code && git status --short | head -40 && wc -l forgel_code/*.py tests/delivery_engine.py tests/test_release_audit_session.py tests/test_project.py tests/test_questions.py — See current tree state and file sizes before continuing.
+- list_files — Inspect e2e scenario folder contents.
+- run: ['git', 'status', '--short'] — List the working tree changes to see the current attempt's state.
+- run: ['git', 'log', '--oneline', '-10'] — See recent commits for context of completed work.
+- read_file: forgel_code/stream.py — Understand engine event stream and question events.
+- read_file: tests/delivery_engine.py — Understand the real-engine delivery fixture used by the session proof.
+- read_file: forgel_code/interactive.py — Read the session start to understand idle polling.
+- search_files: def |question|Question @ forgel_code/interactive.py — Locate question handling methods.
+- search_files: ^class |^    def  @ forgel_code/interactive.py — Map the session class methods.
+- read_file: forgel_code/interactive.py — Read question handling and answering in the session.
+- search_files: read_keys\(|read_state_beside_input|follow_work\(|refresh\( @ forgel_code/interactive.py — Find where the idle loop reads keys and polls state.
+- read_file: forgel_code/interactive.py — Read the session loop to see idle handling.
+- read_file: forgel_code/interactive.py — Read state reading, daemon messages and section refresh.
+- read_file: forgel_code/interactive.py — Read follow_work, refresh and state reading methods.
+- read_file: forgel_code/interactive.py — Read refresh, state reader and key reading.
+- read_file: forgel_code/interactive.py — Read on_event and message filtering.
+- read_file: forgel_code/interactive.py — Read session constructor state fields.
+- read_file: tests/test_release_audit_session.py — Read the whole-session proof that mirrors the real-terminal gate.
+- recall — Check the result of the earlier full session run.
+- recall — See what earlier search for the environment e2e found.
+- recall — See what the available engine command surface was.
+- search_files: answer(s) wait|wait:|scenario|forgel-code @ tests — Find any harness output matching the reviewer's quoted engine text.
+- read_file: docs/engine-contract.md — Read the recorded engine contract the client relies on.
+- read_file: tests/test_idle_session.py — Check existing expectations about reading while idle.
+- search_files: READ_TIMEOUT|def read\( @ forgel_code/terminal.py — Check the key-read timeout that drives the idle loop.
+- search_files: daemon_messages|daemon_seen|state_question_keys @ forgel_code/interactive.py — See the fields used for daemon messages and state questions.
+- read_file: forgel_code/commands.py — Check how answer arguments are built.
+- search_files: class ScreenPainter|    def paint\(self @ forgel_code/screen.py — Check whether painting an unchanged screen writes nothing.
+- read_file: forgel_code/screen.py — Read ScreenPainter.paint for idempotence.
+- read_file: forgel_code/screen.py — Read LogPainter.paint for idempotence in a captured stream.
+- search_files: self\.active =  @ forgel_code/interactive.py — Check when a request counts as active.
+- read_file: forgel_code/interactive.py — Read question_key and question_input helpers.
+- search_files: data\["questions"\]|event\.data ==|\"multiple\": (True|False), @ tests — Find tests comparing question event data exactly.
+- read_file: tests/test_questions.py — Read the question tests to see what they assert.
+- read_file: tests/stream_engine.py — Check the stand-in engine's question and answer handling.
+- search_files: idle|while the owner @ README.md — Find documentation statements about reading the engine while idle.
+- search_files: idle|while the owner @ docs — Check contract docs for idle-read statements.
+- search_files: question|no project @ README.md — Check the README's description of questions and project modes.
+- read_file: README.md — Read the question behaviour documentation.
+- read_file: README.md — Read the project mode documentation.
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py — Read the state_reader fields to edit them.
+- edit_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py — Read the state-reader methods to extend them.
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- run: ['wc', '-c', 'forgel_code/interactive.py', 'forgel_code/screen.py', 'forgel_code/stream.py'] — Check file sizes against the edit limit.
+- read_file: forgel_code/interactive.py — Read the added methods to compact them.
+- edit_file: forgel_code/interactive.py
+- run: ['wc', '-c', 'forgel_code/interactive.py'] — Check remaining headroom under the edit limit.
+- edit_file: forgel_code/interactive.py
+- run: ['wc', '-c', 'forgel_code/interactive.py'] — Check remaining headroom after the question edit.
+- edit_file: forgel_code/stream.py
+- read_file: forgel_code/interactive.py — Read keep_question to add the question's own project.
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py — Read the state_reader comment to compact it.
+- read_file: forgel_code/interactive.py — Read my added state_reader comment.
+- edit_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py — Read the interval constants area to compact my comment.
+- run: ['wc', '-c', 'forgel_code/interactive.py'] — Check headroom after trimming.
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- run: ['wc', '-c', 'forgel_code/interactive.py'] — Check the file stays under the edit limit.
+- run: ['python3', '-m', 'compileall', '-q', 'forgel_code'] — Check the edits compile.
+- edit_file: tests/test_idle_session.py
+- edit_file: tests/test_idle_session.py
+- search_files: "\\r"|"\\n"|enter|down @ forgel_code/keys.py — Check how Enter and arrow keys are decoded from a pipe.
+- edit_file: tests/test_idle_session.py
+- edit_file: tests/test_idle_session.py
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', '-v'] — Run the idle session tests including the new arrival test.
+- read_file: tests/test_release_audit_session.py — Read the rest of the project-modes test to extend it.
+- edit_file: tests/test_release_audit_session.py
+- search_files: status_line\(\) @ forgel_code/interactive.py — Find where the status line is drawn.
+- read_file: forgel_code/interactive.py — Read sync_work and the section/status drawing.
+- edit_file: forgel_code/interactive.py
+- run: ['wc', '-c', 'forgel_code/interactive.py'] — Check the file is still under the limit.
+- edit_file: tests/test_release_audit_session.py
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once', '-v'] — Run the new real-terminal question scenario.
+- edit_file: forgel_code/interactive.py
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once', 'tests.test_idle_session.IdleSessionTest.test_a_question_that_arrives_while_the_owner_waits_is_shown_and_answered', 'tests.test_idle_session.IdleSessionTest.test_an_idle_session_reads_only_what_the_owner_waits_for'] — Confirm the new tests fail when the idle read is disabled.
+- edit_file: forgel_code/interactive.py
+- edit_file: tests/test_release_audit_session.py
+- edit_file: forgel_code/interactive.py
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — Confirm the real-terminal scenarios fail without the idle read.
+- edit_file: forgel_code/interactive.py
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — Run the two real-terminal scenarios with the fix in place.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-v'] — Run the whole real-terminal proof with the fix.
+- read_file: tests/test_release_audit_session.py — Read the failing resume scenario.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project', '-v'] — Re-run the failing resume scenario alone.
+- search_files: def end_requests @ forgel_code/interactive.py — Read the shutdown wait.
+- read_file: forgel_code/interactive.py — Read end_requests and wait_for_idle.
+- read_file: forgel_code/interactive.py — Read wait_for_idle.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Re-run the whole proof to see whether the failure recurs.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_project', 'tests.test_session_stream', 'tests.test_interactive', 'tests.test_screen', 'tests.test_regions', 'tests.test_display', 'tests.test_retained_text'] — Run the unit modules closest to the changed question and message behaviour.
+- run: ['python3', '-m', 'unittest', 'tests.test_live_work', 'tests.test_work_section', 'tests.test_no_daemon', 'tests.test_minimum_engine', 'tests.test_conversation', 'tests.test_extras', 'tests.test_slash', 'tests.test_paste', 'tests.test_input', 'tests.test_redraw_scope', 'tests.test_resize_redraw', 'tests.test_cli', 'tests.test_cli_extra', 'tests.test_engine_confirmation', 'tests.test_stub_contract', 'tests.test_actions', 'tests.test_proposal'] — Run the other session-level modules that could see the new idle read.
+- edit_file: README.md
+- read_file: README.md — Check the question wording about reading while the owner waits.
+- edit_file: README.md
+- read_file: CHANGELOG.md — Check the changelog's unreleased entry.
+- edit_file: CHANGELOG.md
+- edit_file: CHANGELOG.md
+- read_file: CHANGELOG.md — Check the changelog Fixed section after the edit.
+- search_files: clear the project|switch to  @ tests — See how changing the project mid-session is exercised.
+- read_file: tests/test_project.py — Read the clear-the-project expectations.
+- read_file: tests/test_project.py — Read the message-mode tests including clearing the project.
+- search_files: def clear_project @ forgel_code/interactive.py — Read how clearing the project resets the session state.
+- read_file: forgel_code/interactive.py — Read switch_project and clear_project.
+- read_file: forgel_code/interactive.py — Read the rest of clear_project.
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- run: ['wc', '-c', 'forgel_code/interactive.py'] — Check the file size after the daemon_seen change.
+- read_file: tests/test_project.py — Read the project test harness.
+- search_files: def run_session @ tests/test_project.py — Read the session runner of the project tests.
+- read_file: tests/test_project.py — Read run_session and its helpers.
+- read_file: tests/test_project.py — Read the stub's projects, session and messages answers.
+- search_files: projects|daemon @ tests/test_project.py — Find existing coverage of the daemon's project report.
+- edit_file: tests/test_project.py
+- edit_file: tests/test_project.py
+- run: ['python3', '-m', 'unittest', 'tests.test_project.MessageModeTest', '-v'] — Run the message-mode tests including the new report test.
+- edit_file: forgel_code/interactive.py
+- run: ['python3', '-m', 'unittest', 'tests.test_project.MessageModeTest.test_clearing_the_project_shows_the_daemons_report_again'] — Confirm the new project-mode test fails without the reset.
+- search_files: Display\( @ tests/test_project.py — See how the project tests drive a terminal drawing.
+- read_file: tests/test_project.py — Read the terminal-level project test.
+- edit_file: forgel_code/interactive.py
+- edit_file: tests/test_project.py
+- edit_file: tests/test_project.py
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions', 'tests.test_live_work', 'tests.test_session_stream', 'tests.test_interactive'] — Run the changed and adjacent unit tests after the reverts.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-v'] — Final run of the whole real-terminal proof with the delivered change.
+- run: ['git', 'diff', '--', 'forgel_code/interactive.py', 'forgel_code/stream.py'] — Review the final product diff.
+- edit_file: docs/engine-contract.md
+- read_file: docs/engine-contract.md — Read the answer-command section to add the project statement.
+- edit_file: docs/engine-contract.md
+- read_file: docs/engine-contract.md — Verify the repaired contract section.
+- run: ['git', 'diff', '--stat'] — List the files this attempt changed.
+- run: ['python3', '-m', 'compileall', '-q', 'forgel_code', 'tests'] — Final syntax check of the product and test code.
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions'] — Final run of the task test command.
