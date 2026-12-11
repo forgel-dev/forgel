@@ -158,7 +158,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -315,29 +315,31 @@
     {
       "status": "done",
       "at": "2026-12-11T20:39:16+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-11T20:39:16+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-11T20:39:16+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-11T20:39:33+00:00"
     }
   ],
   "created_at": "2026-12-10T19:33:48+00:00",
-  "started_at": "2026-12-11T19:42:19+00:00",
-  "finished_at": "2026-12-11T20:39:16+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Fixed the reported real-terminal failure and proved it, reproducing it first and finding two distinct causes.\n\nWhat was still running in the refused-resume case (reproduced with stack dumps):\n1. Leaving while a command of the engine's own was in flight. The worker thread was inside `_work` -> `perform` -> `call` -> `Engine.run` -> `subprocess.run` -> `communicate`, a plain engine call with no interrupt handle. `end_requests()` used its 60-second bound and waited for that work, so the client was still alive ~60 s after `exit` and the proof's own 60 s bound expired (`subprocess.TimeoutExpired: Command '['forgel-code']' ...` -> \"the client did not end after leaving the session\"). The dump showed the main thread in `end_requests`/`wait_for_idle` and the worker in `subprocess.run`.\n2. A second, independent cause of the same refusal leg: the proof waited for the text `Understood.`, which that session's restored conversation already held from the earlier session in the same working place, so `exit` was typed before the client had read the previous line. Both lines arrived in one read; the proof's terminal does not mark pastes, so the client took the line break as a pasted block and sent one two-line message (`accepted: just checking exit`) instead of leaving. The dump showed the main thread in `read_keys`, sitting at the prompt with the merged message on screen.\n\nChange (client): a leaving session now gives the work it stopped a named `LEAVING_GRACE` and no more, so a command that has no interrupt handle never holds the session open; the leaving steps are wrapped so the keyboard is always given back (`terminal.leave()` runs however the session ended); and a request that ended inside itself clears the running-work flag, so the session never stays marked as working on a request that is over (the condition that makes leaving wait to its bound).\n\nChange (proof): the refused-resume session now waits for its own new answer (one occurrence more than the screen already held) instead of an answer its restored conversation already showed — a stronger wait, not a weaker one. A new real-terminal leg sets a project, sends a command the stand-in engine does not answer, leaves with `exit`, and requires the client to end and give the terminal back.\n\nEvidence that the checks fail on a regression: with the old 60-second leaving wait the new real-terminal leg fails (`timed out after 30 seconds`) and the idle-session leaving test fails at 61 s; with the running-work clearing removed the unexpected-end test fails. With the fix in place the whole task command passes twice: `python3 -m unittest tests.test_questions tests.test_release_audit_session tests.test_project tests.test_cli tests.test_idle_session` -> 199 tests, OK, exit 0. The surrounding session modules also pass (test_session_stream, test_interactive, test_live_work, test_actions, test_proposal, test_conversation, 166 tests). Nothing was removed, skipped or weakened.\n\nWays the session can be left after a command the engine does not answer or refuses are now covered by tests: leaving with the exit word while a command stalls, leaving after a command the engine refuses, leaving while an answer is still arriving, and leaving after a request that ended inside itself — all bounded by the same leaving grace.; escalated unrelated changes for the planner: CHANGELOG.md, README.md, forgel_code/interactive.py, tests/delivery_engine.py, tests/test_idle_session.py, tests/test_release_audit_session.py",
+    "summary": "Fixed the reported real-terminal failure and proved it, reproducing it first and finding two distinct causes.\n\nWhat was still running in the refused-resume case (reproduced with stack dumps):\n1. Leaving while a command of the engine's own was in flight. The worker thread was inside `_work` -> `perform` -> `call` -> `Engine.run` -> `subprocess.run` -> `communicate`, a plain engine call with no interrupt handle. `end_requests()` used its 60-second bound and waited for that work, so the client was still alive ~60 s after `exit` and the proof's own 60 s bound expired (`subprocess.TimeoutExpired: Command '['forgel-code']' ...` -> \"the client did not end after leaving the session\"). The dump showed the main thread in `end_requests`/`wait_for_idle` and the worker in `subprocess.run`.\n2. A second, independent cause of the same refusal leg: the proof waited for the text `Understood.`, which that session's restored conversation already held from the earlier session in the same working place, so `exit` was typed before the client had read the previous line. Both lines arrived in one read; the proof's terminal does not mark pastes, so the client took the line break as a pasted block and sent one two-line message (`accepted: just checking exit`) instead of leaving. The dump showed the main thread in `read_keys`, sitting at the prompt with the merged message on screen.\n\nChange (client): a leaving session now gives the work it stopped a named `LEAVING_GRACE` and no more, so a command that has no interrupt handle never holds the session open; the leaving steps are wrapped so the keyboard is always given back (`terminal.leave()` runs however the session ended); and a request that ended inside itself clears the running-work flag, so the session never stays marked as working on a request that is over (the condition that makes leaving wait to its bound).\n\nChange (proof): the refused-resume session now waits for its own new answer (one occurrence more than the screen already held) instead of an answer its restored conversation already showed — a stronger wait, not a weaker one. A new real-terminal leg sets a project, sends a command the stand-in engine does not answer, leaves with `exit`, and requires the client to end and give the terminal back.\n\nEvidence that the checks fail on a regression: with the old 60-second leaving wait the new real-terminal leg fails (`timed out after 30 seconds`) and the idle-session leaving test fails at 61 s; with the running-work clearing removed the unexpected-end test fails. With the fix in place the whole task command passes twice: `python3 -m unittest tests.test_questions tests.test_release_audit_session tests.test_project tests.test_cli tests.test_idle_session` -> 199 tests, OK, exit 0. The surrounding session modules also pass (test_session_stream, test_interactive, test_live_work, test_actions, test_proposal, test_conversation, 166 tests). Nothing was removed, skipped or weakened.\n\nWays the session can be left after a command the engine does not answer or refuses are now covered by tests: leaving with the exit word while a command stalls, leaving after a command the engine refuses, leaving while an answer is still arriving, and leaving after a request that ended inside itself — all bounded by the same leaving grace.; escalated unrelated changes for the planner: CHANGELOG.md, README.md, forgel_code/interactive.py, tests/delivery_engine.py, tests/test_idle_session.py, tests/test_release_audit_session.py; task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: CHANGELOG.md, README.md, forgel_code/interactive.py, tests/delivery_engine.py, tests/test_idle_session.py, tests/test_release_audit_session.py",
     "files_changed": [
-      ".tmp_probe/ledger.sqlite3",
       "CHANGELOG.md",
       "README.md",
-      "docs/engine-contract.md",
-      "forgel_code/commands.py",
       "forgel_code/interactive.py",
-      "forgel_code/screen.py",
-      "forgel_code/stream.py",
       "tests/delivery_engine.py",
-      "tests/stream_engine.py",
-      "tests/stub_engine.py",
-      "tests/test_cli.py",
       "tests/test_idle_session.py",
-      "tests/test_project.py",
-      "tests/test_questions.py",
       "tests/test_release_audit_session.py"
     ],
     "commands": [
@@ -3588,32 +3590,7 @@
       "state": ""
     },
     "test_removals": [],
-    "escalated": [
-      {
-        "path": "CHANGELOG.md",
-        "reason": "The uncommitted entry documents a separate fix — a session ending at once when the owner leaves while an engine command still runs — which is outside this task's agent-question and unfiltered no-project requirements; it is unrelated new work for the planner, not part of this change set."
-      },
-      {
-        "path": "README.md",
-        "reason": "The uncommitted paragraph changes the documented leaving behaviour (the session stops without waiting for running engine work), a feature outside this task's questions and project-mode scope."
-      },
-      {
-        "path": "forgel_code/interactive.py",
-        "reason": "The uncommitted change adds a bounded leaving grace, clears the running mark when a request ends inside itself and reworks the session's leaving path; it serves the separate leaving-while-the-engine-works behaviour, not question display, answer routing or the two project modes."
-      },
-      {
-        "path": "tests/delivery_engine.py",
-        "reason": "The uncommitted stand-in support (a command that does not answer until a file appears) exists only for the leaving-session scenario; the question and project-mode verification does not use it."
-      },
-      {
-        "path": "tests/test_idle_session.py",
-        "reason": "The uncommitted stub stall/refuse support and LeavingSessionTest exercise leaving a session while engine work runs, which is unrelated to this task's question and project-mode requirements."
-      },
-      {
-        "path": "tests/test_release_audit_session.py",
-        "reason": "The uncommitted real-terminal scenario for leaving while an engine command runs, together with a robustness adjustment to the refused-resume wait, belongs to the separate leaving behaviour rather than to this task's question and project-mode proof."
-      }
-    ],
+    "escalated": [],
     "git": {
       "base": "da38f81c61e0f7de58766f8db77004ea4425c746",
       "head": "da38f81c61e0f7de58766f8db77004ea4425c746",
@@ -3629,50 +3606,24 @@
     "report": "docs/program/agent/20261210193348_show-and-answer-agent-questions-and-show.md",
     "qa": {
       "status": "fail",
-      "runtime": "local + environment.yaml",
+      "runtime": "uncommitted",
       "report": "docs/program/agent/20261210193348_show-and-answer-agent-questions-and-show.qa.md",
-      "commands": [
-        {
-          "command": "env FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,idle,no_project,project_unfiltered,other_project,folder_project,no_inheritance,project_command env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-          "exit_code": 0,
-          "scope": "e2e",
-          "repo": "",
-          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
-        },
-        {
-          "command": "python3 -m unittest tests.test_questions tests.test_release_audit_session tests.test_project tests.test_cli",
-          "exit_code": 1,
-          "scope": "task",
-          "repo": "code",
-          "workdir": "/Users/okalistratov/Documents/sites/code"
-        }
-      ],
+      "commands": [],
       "checks": [
         {
-          "criterion": "environment e2e",
-          "command": "env FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,idle,no_project,project_unfiltered,other_project,folder_project,no_inheritance,project_command env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-          "exit_code": 0,
-          "verdict": "pass",
-          "scope": "e2e",
-          "repo": "",
-          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "",
-          "failure": ""
-        },
-        {
-          "criterion": "task test command",
-          "command": "python3 -m unittest tests.test_questions tests.test_release_audit_session tests.test_project tests.test_cli",
+          "criterion": "the task repository is committed",
+          "command": "",
           "exit_code": 1,
           "verdict": "fail",
           "scope": "task",
           "repo": "code",
           "workdir": "/Users/okalistratov/Documents/sites/code",
-          "output": "$ python3 -m unittest tests.test_questions tests.test_release_audit_session tests.test_project tests.test_cli\n# cwd: /Users/okalistratov/Documents/sites/code\n..............................................................F.............................................................................................................................\n======================================================================\nFAIL: test_a_session_in_a_selected_project_resumes_for_that_project (tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project)\nThe command step runs inside a session the owner has put in a project.\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_release_audit_session.py\", line 299, in wait\n    return self.process.wait(timeout=timeout)\n           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 1277, in wait\n    return self._wait(timeout=timeout)\n           ~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py\", line 2055, in _wait\n    raise TimeoutExpired(self.args, timeout)\nsubprocess.TimeoutExpired: Command '['forgel-code']' timed out after 60.0 seconds\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_release_audit_session.py\", line 1058, in test_a_session_in_a_selected_project_resumes_for_that_project\n    self.assertEqual(refused.wait(), 0)\n                     ~~~~~~~~~~~~^^\n  File \"/Users/okalistratov/Documents/sites/code/tests/test_release_audit_session.py\", line 302, in wait\n    raise AssertionError(\"the client did not end after leaving the session\")\nAssertionError: the client did not end after leaving the session\n\n----------------------------------------------------------------------\nRan 188 tests in 254.402s\n\nFAILED (failures=1)",
-          "failure": "check"
+          "output": "the task repository still has the task's uncommitted files: CHANGELOG.md, README.md, forgel_code/interactive.py, tests/delivery_engine.py, tests/test_idle_session.py, tests/test_release_audit_session.py",
+          "failure": "code"
         }
       ],
       "review_required": false,
-      "failure_kind": "check"
+      "failure_kind": "code"
     },
     "rework_count": 2,
     "feedback": [
@@ -3683,8 +3634,9 @@
       "Keep every other green check green: the question-surface, project-mode and e2e scenarios of the client already pass, and no test may be removed, skipped or weakened to make the session check pass."
     ],
     "last_failure": {
-      "kind": "qa",
-      "message": "Fixed the reported leave-the-session hang in the Forgel Code client and proved it with a regression test.\n\nRoot cause reproduced: a session that runs one of the engine's own commands (for example a resume/command step) carries that command out as a plain engine call that has no interrupt handle. When the owner left the session while that command had not answered, the leaving path waited for the running request with its full 60-second bound before giving the terminal back, so the client was still running 60 s later and the real-terminal session check timed out with 'the client did not end after leaving the session'.\n\nChange: `InteractiveSession.run` now waits only a short, bounded grace for work it already stopped when the session is being left (the end-of-input path keeps the long wait, so a message already accepted is still answered before the input closes). The terminal is therefore always given back and the client always ends promptly, however long that command takes; nothing else in the client changed.\n\nVerification:\n- New test `tests/test_idle_session.LeavingSessionTest.test_leaving_the_session_ends_it_though_a_command_still_runs`: the session is put in a project, a command step is sent, the engine does not answer it, and the owner leaves. With the old code the test fails after 61 s with exactly the reported message ('the client did not end after leaving the session'); with the fix it passes in a few seconds and the session parts normally.\n- The previously failing real-terminal check `WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project` passes (run four times), and the task test command passes with 196 tests.\n- The earlier delivered client behaviours stay green in 217 further client tests (screen regions, colours, working-state section, resize redraw, paste, typing echo, scrolling, session stream, actions, proposals, conversation).\n- README states the leaving behaviour in plain words.; final test command exited 1"
+      "kind": "code",
+      "message": "task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: CHANGELOG.md, README.md, forgel_code/interactive.py, tests/delivery_engine.py, tests/test_idle_session.py, tests/test_release_audit_session.py",
+      "retryable": null
     },
     "spec_feedback": [
       "the planner rejected the deviation; follow the accepted specification: The specification contains no such requirement and therefore no defect. FR-10 requires only that with no project set the client show every message the daemon reports, filter nothing out, and never adopt the engine's current project; it says nothing about continuously watching the daemon while the session is idle, and no acceptance criterion (AC-9, AC-15) imposes a timing or polling obligation — AC-15 only forbids suppressing a message that is reported. The clause 'including work started while the session is open' is the coder's own addition, not the spec's wording ('including work belonging to any project'). Reading the daemon's report at every state read — session start and each request — fully satisfies FR-10 while preserving the earlier tested behaviour that an idle session asks the engine for nothing, which FR-13 explicitly protects. The specification therefore stands unchanged and the coder's implemented approach is compliant as written; a live idle watch, which would be the only thing creating a tension with FR-13, is not required and would be a new requirement, not a correction of this one (and is in any case correctly deferred to a later task)."
@@ -3692,6 +3644,19 @@
     "spec_issues": [],
     "attempts": 0,
     "manual_retries": 2,
-    "failure": {}
+    "finalized": {
+      "commit": "2dc2563a8f3575d97a91f080cb4e7507260a7d3f",
+      "committed": [
+        "CHANGELOG.md",
+        "README.md",
+        "forgel_code/interactive.py",
+        "tests/delivery_engine.py",
+        "tests/test_idle_session.py",
+        "tests/test_release_audit_session.py"
+      ],
+      "reverted": [],
+      "ignored": []
+    },
+    "resume_stage": "qa"
   }
 }
