@@ -7,9 +7,12 @@ answer. A multi-select question accepts more than one option plus the owner's
 own words. Several pending questions are read as one ordered list, and every
 answer is attached to the question it answers and to the agent that asked it.
 
-The capability is granted per agent: only an agent that holds it can ask.
-Answers and declines are delivered back to the asking agent, keyed by the
-question, so an answer is never applied to another question.
+The capability is granted per agent: only an agent that holds it can ask and
+only it receives an answer. Answers and declines are delivered back to the
+asking agent, keyed by the question, so an answer is never applied to another
+question. The questions an agent waits on together form one delivery: an
+answer is handed over only once every question of it is settled, and an answer
+already handed over is never handed over again.
 """
 
 from __future__ import annotations
@@ -265,19 +268,55 @@ def _read(path: Path) -> Question | None:
     )
 
 
+class Reader:
+    """The questions of one project, re-read only when a record changed."""
+
+    def __init__(self, layout: ProjectLayout) -> None:
+        self.layout = layout
+        self._records: dict[
+            str, tuple[tuple[int, int], Question | None]
+        ] = {}
+
+    def questions(self) -> list[Question]:
+        """Every question of the project, oldest first, in the order asked."""
+
+        directory = questions_dir(self.layout)
+        if not directory.is_dir():
+            self._records.clear()
+            return []
+        result: list[Question] = []
+        seen: set[str] = set()
+        for path in sorted(directory.glob("*.json")):
+            key = str(path)
+            seen.add(key)
+            try:
+                info = path.stat()
+            except OSError:
+                continue
+            signature = (info.st_mtime_ns, info.st_size)
+            cached = self._records.get(key)
+            if cached is not None and cached[0] == signature:
+                question = cached[1]
+            else:
+                question = _read(path)
+                if question is None and cached is not None:
+                    # A record caught being written is not a state of the
+                    # question: the last state read stays in force.
+                    question = cached[1]
+                self._records[key] = (signature, question)
+            if question is not None:
+                result.append(question)
+        for key in list(self._records):
+            if key not in seen:
+                del self._records[key]
+        result.sort(key=lambda item: (item.asked_at, item.id))
+        return result
+
+
 def all_questions(layout: ProjectLayout) -> list[Question]:
     """Every question of the project, oldest first, in the order asked."""
 
-    directory = questions_dir(layout)
-    if not directory.is_dir():
-        return []
-    result: list[Question] = []
-    for path in sorted(directory.glob("*.json")):
-        question = _read(path)
-        if question is not None:
-            result.append(question)
-    result.sort(key=lambda item: (item.asked_at, item.id))
-    return result
+    return Reader(layout).questions()
 
 
 def pending(
@@ -305,16 +344,54 @@ def get(layout: ProjectLayout, question_id: str) -> Question:
 def deliveries(
     layout: ProjectLayout, agent: str, session: str | None = None
 ) -> list[Question]:
-    """Answered and declined questions this agent has not received yet."""
+    """Answered and declined questions this agent has not received yet.
 
-    return [
-        question
-        for question in all_questions(layout)
-        if question.agent == agent
-        and question.status in {ANSWERED, DECLINED}
-        and not (question.answer or {}).get("delivered_at")
-        and (session is None or question.session == session)
-    ]
+    An answer is handed over only once every question pending with it in the
+    same delivery is settled, so a question still waiting holds the delivery of
+    that whole set. Only an agent granted the capability receives an answer
+    through this mechanism, and an answer already handed over is never
+    returned again, however often and however late it is asked for.
+    """
+
+    if not granted(agent):
+        return []
+    known = {question.id: question for question in all_questions(layout)}
+    ready: list[Question] = []
+    for question in known.values():
+        if question.agent != agent:
+            continue
+        if question.status not in {ANSWERED, DECLINED}:
+            continue
+        if (question.answer or {}).get("delivered_at"):
+            continue
+        if session is not None and question.session != session:
+            continue
+        if not _delivery_settled(question, known):
+            continue
+        ready.append(question)
+    return ready
+
+
+def _delivery_settled(
+    question: Question, known: Mapping[str, Question]
+) -> bool:
+    """Whether every question waiting with this answer is settled.
+
+    The questions waiting with an answer are recorded when the answer is
+    taken; a question asked before that change carries its own id alone.
+    """
+
+    recorded = (question.answer or {}).get("delivery")
+    ids = (
+        [str(item) for item in recorded]
+        if isinstance(recorded, list)
+        else [question.id]
+    )
+    for item in ids:
+        other = known.get(item)
+        if other is not None and other.pending:
+            return False
+    return True
 
 
 def deliver(layout: ProjectLayout, questions: Iterable[Question]) -> None:
@@ -361,15 +438,27 @@ def answer(
             raise AnswerError(
                 "a single-select answer needs one option or your own words"
             )
+    delivery = _waiting_together(layout, question.agent)
     question.status = ANSWERED
     question.answer = _record(
         choices=[option.payload() for option in picked],
         text=words,
         declined=False,
         actor=actor,
+        delivery=delivery,
     )
     _save(layout, question)
     return question
+
+
+def _waiting_together(layout: ProjectLayout, agent: str) -> list[str]:
+    """The questions this agent waits on now, in the order they were asked.
+
+    They are answered as one delivery: the answer of one of them is handed to
+    the agent only after every one of them is settled.
+    """
+
+    return [question.id for question in pending(layout, agent)]
 
 
 def decline(
@@ -382,9 +471,14 @@ def decline(
         raise AnswerError(
             f"the question {question.id} already has an answer"
         )
+    delivery = _waiting_together(layout, question.agent)
     question.status = DECLINED
     question.answer = _record(
-        choices=[], text="", declined=True, actor=actor
+        choices=[],
+        text="",
+        declined=True,
+        actor=actor,
+        delivery=delivery,
     )
     _save(layout, question)
     return question
@@ -395,6 +489,7 @@ def _record(
     text: str,
     declined: bool,
     actor: str,
+    delivery: Sequence[str] = (),
 ) -> dict[str, Any]:
     return {
         "choices": [dict(choice) for choice in choices],
@@ -403,6 +498,7 @@ def _record(
         "declined": bool(declined),
         "at": _at(_now()),
         "actor": str(actor or "owner"),
+        "delivery": [str(item) for item in delivery],
     }
 
 

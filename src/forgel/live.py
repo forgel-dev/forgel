@@ -89,6 +89,26 @@ altered by a reader that stops reading, stalls or never reads, and another
 project's work is never part of this session's reports. A session opened for
 all projects follows the work of every project, because that is the only thing
 it carries; its reports state each work's own project.
+
+A session also reports the questions an agent waits on for its scope, so an
+owner sitting at the prompt learns of a question without sending anything:
+
+- ``question`` — a question an agent waits on, in the order the questions were
+  asked. It carries the question's text, its project, whether it takes one
+  answer or several, every option's label and description in the order the
+  agent offered them, and the fact that the owner's own typed answer is
+  available too. A session opened for one project reports only that project's
+  questions; a session opened for every project reports each question with the
+  project it was asked in. The question is reported when the session starts
+  following and again when it starts waiting while the session is open, and
+  never changes what waits;
+- ``question_settled`` — the question stopped waiting because an answer was
+  recorded for it, naming the question and the state it reached.
+
+Reporting a question never answers it and never hands an answer to an agent, and
+an approval or staging gate of the engine is never reported as a question.
+Questions never displace the task and release progress already reported for the
+same project and session: each is its own event on the same stream.
 """
 
 from __future__ import annotations
@@ -123,8 +143,9 @@ from .layout import ProjectLayout
 from .ledger import Ledger
 from .model import ModelClient, build_model_client
 from .outcome import handle_outcome
-from .progress import AllProjectsWatch, ProgressWatch
+from .progress import INTERVAL, AllProjectsWatch, ProgressWatch
 from .projects import resolve_project
+from .questions import Question, Reader
 from .session import ledger_key, set_session_project
 
 REQUEST = "request"
@@ -133,6 +154,10 @@ STEP = "step"
 PROPOSAL = "proposal"
 DECISION = "decision"
 OUTCOME = "outcome"
+QUESTION = "question"
+QUESTION_SETTLED = "question_settled"
+# A question is reported with the same cadence as the work it accompanies.
+QUESTION_INTERVAL = INTERVAL
 
 COMPLETED = "completed"
 FAILED = "failed"
@@ -245,6 +270,7 @@ class LiveSession:
         self._closed = False
         self._worker: threading.Thread | None = None
         self._watch: ProgressWatch | AllProjectsWatch | None = None
+        self._questions: QuestionWatch | None = None
 
     # ------------------------------------------------------------- lifecycle
 
@@ -259,7 +285,9 @@ class LiveSession:
 
         A session opened for one project follows its work when ``progress``
         asks for it. A session opened for all projects always follows every
-        project's work: those reports are what it carries.
+        project's work: those reports are what it carries. Every session also
+        reports the agent questions its scope waits on, so a pending question
+        reaches the owner without a message.
         """
 
         with self._lock:
@@ -278,12 +306,23 @@ class LiveSession:
                     # or with the statement that nothing runs.
                     watch.attach()
                 self._watch = watch
+                asking = QuestionWatch(
+                    [(self.project_id, self.layout)]
+                    if self.layout is not None
+                    else self.projects,
+                    self._emit,
+                )
+                # The questions already waiting follow the work reports, so
+                # they never displace what the session already states.
+                asking.attach()
+                self._questions = asking
                 self._worker = threading.Thread(
                     target=self._work_loop, name="forgel-live", daemon=True
                 )
                 self._worker.start()
                 if watch is not None:
                     watch.start()
+                asking.start()
         return self
 
     @property
@@ -449,6 +488,8 @@ class LiveSession:
             # stream's own end; the stream ends after every queued request.
             if self._watch is not None:
                 self._watch.stop()
+            if self._questions is not None:
+                self._questions.stop()
             self._events.put(None)
 
     def _drain_requests(self) -> None:
@@ -1113,6 +1154,107 @@ def _changes_report(proposals: list[Proposal]) -> str:
         for item in proposals
         if item.paths
     )
+
+
+class QuestionWatch:
+    """Report the agent questions a session's scope waits on.
+
+    A waiting question is reported once when the session starts following and
+    again when it starts waiting while the session is open, so an owner who
+    sends nothing still sees it, and once more when it stops waiting. Reporting
+    reads the question records only: it never answers a question, never hands
+    an answer to an agent and never changes what waits.
+    """
+
+    def __init__(
+        self,
+        projects: Iterable[tuple[str, ProjectLayout]],
+        emit: Callable[[dict[str, Any]], None],
+        interval: float = QUESTION_INTERVAL,
+    ) -> None:
+        self._targets = [
+            (str(project), layout) for project, layout in projects
+        ]
+        self._readers = {
+            project: Reader(layout) for project, layout in self._targets
+        }
+        self._emit = emit
+        self._interval = interval
+        self._waiting: set[str] = set()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    # ------------------------------------------------------------- lifecycle
+
+    def attach(self) -> None:
+        """Report every question that already waits for this scope."""
+
+        self._cycle()
+
+    def start(self) -> None:
+        if self._thread is not None:
+            return
+        self._thread = threading.Thread(
+            target=self._run, name="forgel-questions", daemon=True
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        thread = self._thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=max(1.0, self._interval * 10))
+        self._thread = None
+
+    def _run(self) -> None:
+        while not self._stop.wait(self._interval):
+            try:
+                self._cycle()
+            except Exception:  # noqa: BLE001 - reporting never stops the session
+                continue
+
+    # --------------------------------------------------------------- reports
+
+    def _asked(self) -> list[tuple[str, Question]]:
+        """Every question of this scope, in the order they were asked."""
+
+        items = [
+            (project, question)
+            for project, _layout in self._targets
+            for question in self._readers[project].questions()
+        ]
+        items.sort(key=lambda item: (item[1].asked_at, item[1].id))
+        return items
+
+    def _cycle(self) -> None:
+        """Report each question that started or stopped waiting."""
+
+        waiting: set[str] = set()
+        for project, question in self._asked():
+            if question.pending:
+                waiting.add(question.id)
+                if question.id in self._waiting:
+                    continue
+                self._waiting.add(question.id)
+                event = question.payload()
+                event.update(
+                    {"event": QUESTION, "project": project, "pending": True}
+                )
+                self._emit(event)
+                continue
+            if question.id not in self._waiting:
+                continue
+            self._waiting.discard(question.id)
+            self._emit(
+                {
+                    "event": QUESTION_SETTLED,
+                    "project": project,
+                    "id": question.id,
+                    "status": question.status,
+                }
+            )
+        # A question whose record is gone waits no more.
+        self._waiting &= waiting
 
 
 def open_session(

@@ -851,6 +851,34 @@ answer is never applied to another question, whether the questions come from
 different agents or from the same agent at different times. An agent receives
 only the answers to its own questions.
 
+**A question is reported without a request.** While a client follows a session
+and the owner sends nothing, the reported session state names every question an
+agent waits on for that session's scope, in the order the questions were asked.
+Each reported question states its text, the project it was asked in, whether it
+takes one answer or several, and every offered option with its label and its
+description in the order the agent offered them, and it offers the owner's own
+typed answer besides those options. A session following one project reports that
+project's questions only; a session following every project reports each
+question with the project it was asked in and never attributes a question to
+another project. A question raised while the session is open becomes part of the
+reported state without the owner sending anything and stays reported while it
+waits; once an answer is recorded it no longer waits and no longer appears as
+pending. Reporting a question answers nothing and changes no work, and an
+approval or staging gate of the engine is never reported as an agent question.
+
+**One delivery per set of waiting questions.** The questions an agent waits on
+together are answered as one delivery: an answer is handed to the asking agent
+only once every question of that delivery is settled, so a question still
+waiting holds the whole set, and an answer that does not fit its question is
+recorded nowhere and leaves that question waiting. The handed answer names the
+question it answers and the decision taken, with the chosen options' labels and
+descriptions and the owner's own words as recorded, and only a granted agent
+receives it. Handing happens once: a further read of the session state and a
+session reopened after the answer was recorded never hand it over again. A
+question raised before the owner next follows the session and the answer
+recorded for it both survive, so the waiting question is reported and the
+recorded decision is handed over once.
+
 **A decline.** The owner may decline a question. A declined question is a
 legitimate outcome, not an error: the asking agent is told that no decision was
 given and does not proceed as though an answer existed.
@@ -901,6 +929,13 @@ tests, and is accepted when a reader can confirm each of the following:
 - an agent without the capability cannot put a question and its work continues
   as before, and an agent granted the capability later can ask;
 - a declined question tells the asking agent that no decision was given;
+- a session that sends nothing reports every waiting question of its scope with
+  its text, its project, whether it takes one answer or several and each option's
+  label and description, a question raised while it is open appears without a
+  message, and an answered question stops appearing as pending;
+- an answer reaches the asking agent once, naming the question it answers and the
+  decision recorded, only after every question waiting with it is settled, and
+  neither a later read nor a reopened session hands it over again;
 - every question, answer and decline stays readable in the conversation history
   together with the asking agent.
 
@@ -914,6 +949,8 @@ giving up means and what makes a running call frozen, how a version is computed
 and published, how a session
 request's file changes are proposed, decided and applied, how a session
 delivers an answer, takes input during a run, shows its actions and changes,
-survives interruption and reopening, and stays open on a model failure, and what
-the parameterized command surface returns to a script while a session is open.
+survives interruption and reopening, and stays open on a model failure, how a
+waiting agent question reaches an idle session and when its answer is handed to
+the agent that asked, and what the parameterized command surface returns to a
+script while a session is open.
 No alternative is deferred to a later decision.

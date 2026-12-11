@@ -4,18 +4,22 @@ import io
 import json
 import os
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from forgel import approvals
 from forgel import entry
 from forgel import product
 from forgel import questions
 from forgel import session as session_store
+from forgel import tasks as task_store
 from forgel.config import Settings
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
+from forgel.live import open_session
 from forgel.model import ScriptedModelClient
 from forgel.planner import PlanningError, plan_project
 from forgel.projects import create_project
@@ -52,6 +56,49 @@ class ProjectCase(unittest.TestCase):
         assert project is not None
         self.project = project
         self.layout = ProjectLayout.detect(project["workspace"])
+
+    def other_project(self) -> tuple[str, ProjectLayout]:
+        """A second project of the same engine, with its own questions."""
+
+        project_id = create_project(
+            self.settings, self.ledger, "Other questions", "Another brief."
+        )
+        project = self.ledger.get_project(project_id)
+        assert project is not None
+        return project_id, ProjectLayout.detect(project["workspace"])
+
+    def open_live(self, project_id: str = "") -> Any:
+        """Open a live session and close it with the test."""
+
+        session = open_session(self.settings, self.ledger, project_id)
+        self.addCleanup(self._close_live, session)
+        return session
+
+    def _close_live(self, session: Any) -> None:
+        """Close a live session and wait until its worker has finished."""
+
+        session.close()
+        for _event in session.events():
+            continue
+
+    def wait_for(
+        self, session: Any, match: Any, timeout: float = 10.0
+    ) -> dict[str, Any] | None:
+        """The next event of the session that the predicate accepts."""
+
+        deadline = time.monotonic() + timeout
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return None
+            try:
+                event = session.next_event(timeout=remaining)
+            except TimeoutError:
+                return None
+            if event is None:
+                return None
+            if match(event):
+                return event
 
 
 class QuestionTest(ProjectCase):
@@ -231,18 +278,155 @@ class QuestionTest(ProjectCase):
             [first.id, third.id],
         )
         questions.answer(self.layout, first.id, [], "Next to the app.")
+        # The two product questions wait together, so the first answer is held
+        # until the second is settled as well.
+        self.assertEqual(
+            questions.deliveries(self.layout, questions.PRODUCT), []
+        )
+        questions.answer(self.layout, third.id, ["No storage"])
         product_answers = questions.deliveries(
             self.layout, questions.PRODUCT
         )
-        self.assertEqual([item.id for item in product_answers], [first.id])
+        self.assertEqual(
+            [item.id for item in product_answers], [first.id, third.id]
+        )
         self.assertEqual(
             questions.decision(product_answers[0])["text"], "Next to the app."
         )
-        self.assertNotIn(
-            third.id,
+        self.assertEqual(
+            [
+                item["label"]
+                for item in questions.decision(product_answers[1])["choices"]
+            ],
+            ["No storage"],
+        )
+        self.assertEqual(
             [item.id for item in questions.deliveries(
                 self.layout, questions.PRODUCT
             )],
+            [first.id, third.id],
+        )
+
+    # Handing the answer over once, after its whole delivery is settled.
+
+    def test_an_answer_is_handed_over_once_its_whole_delivery_is_settled(
+        self,
+    ) -> None:
+        first = questions.ask(
+            self.layout, questions.PRODUCT, "First decision?", OPTIONS
+        )
+        second = questions.ask(
+            self.layout, questions.PRODUCT, "Second decision?", OPTIONS
+        )
+        questions.answer(self.layout, first.id, ["Local file"])
+        self.assertEqual(
+            questions.deliveries(self.layout, questions.PRODUCT), []
+        )
+        self.assertEqual(
+            [item.id for item in questions.pending(self.layout)], [second.id]
+        )
+        questions.answer(self.layout, second.id, [], "Both of them.")
+        ready = questions.deliveries(self.layout, questions.PRODUCT)
+        self.assertEqual([item.id for item in ready], [first.id, second.id])
+        self.assertEqual(
+            [item["label"] for item in questions.decision(ready[0])["choices"]],
+            ["Local file"],
+        )
+        self.assertEqual(
+            questions.decision(ready[1])["text"], "Both of them."
+        )
+        questions.deliver(self.layout, ready)
+        self.assertEqual(
+            questions.deliveries(self.layout, questions.PRODUCT), []
+        )
+        # Reading the state and reopening the project hand nothing again.
+        self.assertEqual(
+            [question.status for question in questions.all_questions(self.layout)],
+            [questions.ANSWERED, questions.ANSWERED],
+        )
+        self.assertEqual(
+            questions.deliveries(self.layout, questions.PRODUCT), []
+        )
+
+    def test_a_declined_question_holds_and_then_settles_its_delivery(
+        self,
+    ) -> None:
+        first = questions.ask(
+            self.layout, questions.PRODUCT, "First decision?", OPTIONS
+        )
+        second = questions.ask(
+            self.layout, questions.PRODUCT, "Second decision?", OPTIONS
+        )
+        questions.decline(self.layout, first.id)
+        self.assertEqual(
+            questions.deliveries(self.layout, questions.PRODUCT), []
+        )
+        questions.answer(self.layout, second.id, ["No storage"])
+        ready = questions.deliveries(self.layout, questions.PRODUCT)
+        self.assertEqual([item.id for item in ready], [first.id, second.id])
+        self.assertTrue(questions.decision(ready[0])["declined"])
+        questions.deliver(self.layout, ready)
+        self.assertEqual(
+            questions.deliveries(self.layout, questions.PRODUCT), []
+        )
+
+    def test_only_a_granted_agent_receives_an_answer(self) -> None:
+        asked = questions.ask(
+            self.layout, questions.PRODUCT, "Where does the data live?", OPTIONS
+        )
+        questions.answer(self.layout, asked.id, ["Local file"])
+        self.assertEqual(
+            [item.id for item in questions.deliveries(
+                self.layout, questions.PRODUCT
+            )],
+            [asked.id],
+        )
+        for agent in ("coding", "controller", "qa", "reviewer"):
+            with self.subTest(agent=agent):
+                self.assertEqual(
+                    questions.deliveries(self.layout, agent), []
+                )
+
+    # The answer stays with its own question and in the owner's own words.
+
+    def test_the_owner_typed_words_are_recorded_exactly_as_typed(
+        self,
+    ) -> None:
+        asked = questions.ask(
+            self.layout, questions.PRODUCT, "Where does the data live?", OPTIONS
+        )
+        words = "  Keep it in ./data.db\nand nowhere else.\t"
+        questions.answer(self.layout, asked.id, [], words)
+        decision = questions.decision(
+            questions.get(self.layout, asked.id)
+        )
+        self.assertEqual(decision["text"], words)
+        self.assertTrue(decision["own_text"])
+        self.assertEqual(decision["choices"], [])
+
+    def test_an_answer_is_recorded_against_its_own_question_only(
+        self,
+    ) -> None:
+        first = questions.ask(
+            self.layout, questions.PRODUCT, "First decision?", OPTIONS
+        )
+        second = questions.ask(
+            self.layout, questions.PRODUCT, "Second decision?", OPTIONS
+        )
+        with self.assertRaises(questions.AnswerError):
+            questions.answer(self.layout, first.id, ["Local file"], "Both.")
+        self.assertEqual(
+            [item.id for item in questions.pending(self.layout)],
+            [first.id, second.id],
+        )
+        self.assertIsNone(questions.get(self.layout, first.id).answer)
+        questions.answer(self.layout, second.id, ["No storage"])
+        self.assertIsNone(questions.get(self.layout, first.id).answer)
+        recorded = questions.get(self.layout, second.id)
+        self.assertEqual(recorded.status, questions.ANSWERED)
+        self.assertEqual(
+            [item["label"] for item in questions.decision(recorded)["choices"]],
+            ["No storage"],
         )
 
     # Work package 4: capability, decline and visibility.
@@ -654,6 +838,239 @@ class PlannerQuestionTest(ProjectCase):
             self._blocked_plan(declined)
         self.assertIn("no decision was given", str(caught.exception))
         self.assertEqual(len(declined.requests), 0)
+
+
+class QuestionReportingTest(ProjectCase):
+    """A session that sends nothing still reports the questions it waits on."""
+
+    def test_an_idle_session_reports_the_question_with_its_options(self) -> None:
+        asked = questions.ask(
+            self.layout,
+            questions.PRODUCT,
+            "Where does the data live?",
+            OPTIONS,
+            multi_select=True,
+        )
+        session = self.open_live(self.project_id)
+        event = self.wait_for(
+            session, lambda item: item.get("event") == "question"
+        )
+        self.assertIsNotNone(event, "the session reported no waiting question")
+        assert event is not None
+        self.assertTrue(event["pending"])
+        self.assertEqual(event["id"], asked.id)
+        self.assertEqual(event["project"], self.project_id)
+        self.assertEqual(event["prompt"], "Where does the data live?")
+        self.assertEqual(
+            [option["label"] for option in event["options"]],
+            ["Local file", "Server database", "No storage"],
+        )
+        self.assertEqual(
+            [option["description"] for option in event["options"]],
+            [
+                "One file next to the app",
+                "A database the server owns",
+                "The product keeps nothing",
+            ],
+        )
+        self.assertTrue(event["multi_select"])
+        self.assertTrue(event["free_text"])
+
+    def test_a_question_raised_while_the_session_is_open_appears(self) -> None:
+        session = self.open_live(self.project_id)
+        with self.assertRaises(TimeoutError):
+            session.next_event(timeout=0.5)
+        asked = questions.ask(
+            self.layout, questions.PRODUCT, "Where does the data live?", OPTIONS
+        )
+        event = self.wait_for(
+            session,
+            lambda item: item.get("event") == "question"
+            and item.get("id") == asked.id,
+        )
+        self.assertIsNotNone(
+            event, "the question raised while the session was open never came"
+        )
+        assert event is not None
+        self.assertEqual(event["prompt"], "Where does the data live?")
+        self.assertFalse(event["multi_select"])
+        # It stays reported for as long as it waits: nothing says it settled.
+        with self.assertRaises(TimeoutError):
+            session.next_event(timeout=0.6)
+        self.assertEqual(
+            [item.id for item in questions.pending(self.layout)], [asked.id]
+        )
+
+    def test_an_answered_question_stops_waiting_and_is_no_longer_pending(
+        self,
+    ) -> None:
+        asked = questions.ask(
+            self.layout, questions.PRODUCT, "Where does the data live?", OPTIONS
+        )
+        session = self.open_live(self.project_id)
+        self.assertIsNotNone(
+            self.wait_for(session, lambda item: item.get("event") == "question")
+        )
+        questions.answer(self.layout, asked.id, ["Server database"])
+        settled = self.wait_for(
+            session, lambda item: item.get("event") == "question_settled"
+        )
+        self.assertIsNotNone(
+            settled, "the answered question was never reported as settled"
+        )
+        assert settled is not None
+        self.assertEqual(settled["id"], asked.id)
+        self.assertEqual(settled["project"], self.project_id)
+        self.assertEqual(settled["status"], questions.ANSWERED)
+        self.assertEqual(questions.pending(self.layout), [])
+
+    def test_a_session_following_one_project_reports_only_its_questions(
+        self,
+    ) -> None:
+        other_id, other_layout = self.other_project()
+        theirs = questions.ask(
+            other_layout, questions.PRODUCT, "Theirs?", OPTIONS
+        )
+        mine = questions.ask(self.layout, questions.PRODUCT, "Mine?", OPTIONS)
+        session = self.open_live(self.project_id)
+        event = self.wait_for(
+            session, lambda item: item.get("event") == "question"
+        )
+        self.assertIsNotNone(event)
+        assert event is not None
+        self.assertEqual(event["id"], mine.id)
+        self.assertEqual(event["project"], self.project_id)
+        self.assertNotEqual(event["id"], theirs.id)
+        self.assertNotEqual(event["project"], other_id)
+        with self.assertRaises(TimeoutError):
+            session.next_event(timeout=0.6)
+
+    def test_a_session_following_every_project_reports_each_with_its_project(
+        self,
+    ) -> None:
+        other_id, other_layout = self.other_project()
+        mine = questions.ask(self.layout, questions.PRODUCT, "Mine?", OPTIONS)
+        theirs = questions.ask(
+            other_layout, questions.PRODUCT, "Theirs?", OPTIONS
+        )
+        session = self.open_live()
+        first = self.wait_for(
+            session, lambda item: item.get("event") == "question"
+        )
+        second = self.wait_for(
+            session, lambda item: item.get("event") == "question"
+        )
+        self.assertIsNotNone(first)
+        self.assertIsNotNone(second)
+        assert first is not None and second is not None
+        self.assertEqual(
+            [(first["id"], first["project"]), (second["id"], second["project"])],
+            [(mine.id, self.project_id), (theirs.id, other_id)],
+        )
+        self.assertEqual(first["prompt"], "Mine?")
+        self.assertEqual(second["prompt"], "Theirs?")
+
+    def test_a_question_and_its_answer_survive_following_again(self) -> None:
+        asked = questions.ask(
+            self.layout, questions.PRODUCT, "Where does the data live?", OPTIONS
+        )
+        first = self.open_live(self.project_id)
+        self.assertIsNotNone(
+            self.wait_for(first, lambda item: item.get("event") == "question")
+        )
+        questions.answer(self.layout, asked.id, ["Local file"])
+        ready = questions.deliveries(self.layout, questions.PRODUCT)
+        self.assertEqual([item.id for item in ready], [asked.id])
+        questions.deliver(self.layout, ready)
+        # The owner follows again after the answer was recorded: the question
+        # no longer waits and the decision is never handed over a second time.
+        second = self.open_live(self.project_id)
+        with self.assertRaises(TimeoutError):
+            second.next_event(timeout=0.6)
+        self.assertEqual(
+            questions.deliveries(self.layout, questions.PRODUCT), []
+        )
+
+
+    def test_a_waiting_question_never_displaces_the_reported_work(self) -> None:
+        created = task_store.create_task(
+            self.layout,
+            "A running change",
+            ["The change is made"],
+            ["The change is visible"],
+        )
+        task_store.update_task(
+            self.layout, str(created["id"]), status="running"
+        )
+        asked = questions.ask(
+            self.layout, questions.PRODUCT, "Where does the data live?", OPTIONS
+        )
+        session = open_session(
+            self.settings,
+            self.ledger,
+            self.project_id,
+            progress=True,
+        )
+        self.addCleanup(self._close_live, session)
+        reported: list[dict[str, Any]] = []
+        for _ in range(2):
+            try:
+                reported.append(session.next_event(timeout=10))
+            except TimeoutError:
+                break
+        kinds = [event.get("event") for event in reported]
+        self.assertIn("progress", kinds)
+        self.assertIn("question", kinds)
+        progress_event = reported[kinds.index("progress")]
+        question_event = reported[kinds.index("question")]
+        self.assertEqual(progress_event["id"], created["id"])
+        self.assertEqual(progress_event["stage"], "running")
+        self.assertEqual(question_event["id"], asked.id)
+
+
+class GateQuestionTest(ProjectCase):
+    """An approval gate stays apart from the agent question mechanism."""
+
+    def test_an_approval_gate_is_never_a_question_and_gets_no_answer(
+        self,
+    ) -> None:
+        self.ledger.set_checkpoint(self.project_id, "approval")
+        gate = approvals.record_approval(
+            self.ledger,
+            self.project_id,
+            scope="staging",
+            actor="@owner",
+            notes="ship it",
+        )
+        self.assertEqual(gate["decision"], "approved")
+        self.assertEqual(questions.all_questions(self.layout), [])
+        self.assertEqual(questions.pending(self.layout), [])
+        session = self.open_live(self.project_id)
+        with self.assertRaises(TimeoutError):
+            session.next_event(timeout=0.6)
+
+        asked = questions.ask(
+            self.layout, questions.PRODUCT, "Where does the data live?", OPTIONS
+        )
+        questions.answer(self.layout, asked.id, ["Local file"])
+        decision = questions.decision(
+            questions.get(self.layout, asked.id)
+        )
+        self.assertEqual(
+            [item["label"] for item in decision["choices"]], ["Local file"]
+        )
+        self.assertFalse(decision["declined"])
+        # The gate keeps its own decision: the answer to the question never
+        # becomes a gate decision and the gate never becomes an answer.
+        latest = approvals.latest_approval(
+            self.ledger, self.project_id, "staging"
+        )
+        assert latest is not None
+        self.assertEqual(latest["decision"], "approved")
+        self.assertEqual(
+            [item["seq"] for item in self.ledger.approvals(self.project_id)],
+            [gate["seq"]],
+        )
 
 
 class ClientQuestionCommandTest(ProjectCase):
