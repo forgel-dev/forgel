@@ -1,10 +1,10 @@
 # Agent Run: Prove all new client behaviours in a real terminal session
 
 - Task: `20261210103630_prove-all-new-client-behaviours-in-a-rea`
-- Status: `done`
+- Status: `failed`
 - Repository: `main`
-- Steps: 407
-- Finished: 2026-12-11T13:39:16+00:00
+- Steps: 421
+- Finished: 2026-12-11T14:33:44+00:00
 
 ## Requirements
 
@@ -20,10 +20,7 @@
 
 ## Assumptions
 
-- The delivered client reads the engine's session state for the questions it draws, so the engine reports a project's waiting questions there; the client then shows them for as long as they wait.
-- The unfiltered no-project surface the delivered client draws is the list of every project with its own state; the verification judges that list and each project's own state change rather than a second surface the client does not draw.
-- The question scenarios run after every other scenario because the client also shows the followed project's questions in the session the rest of the run keeps open, and a question left on that screen would take a later step's Enter.
-- The question answers are taken on the project the owner picks through the client's own interface, which is the case where the delivered client's question surface is present.
+- none
 
 ## Test Removals
 
@@ -34,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 407
-- Estimated input tokens (all calls): 60590869
-- Provider input/output tokens: 79277978 / 290423
-- Provider cache hit/miss tokens: 78727680 / 550298
-- Estimated prompt at the end: 189727 tokens
+- Model calls: 420
+- Estimated input tokens (all calls): 61030286
+- Provider input/output tokens: 79740253 / 295671
+- Provider cache hit/miss tokens: 79163904 / 576349
+- Estimated prompt at the end: 39771 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210103630_prove-all-new-client-behaviours-in-a-rea.md`)
@@ -289,25 +286,15 @@ In a folder inside an attached repository the chosen project is active and only 
 
 ## Summary
 
-The real-terminal verification now proves the new client behaviours on the freshly installed client (forgel-code 0.8.0-alpha.5) against the real engine (0.6.0-alpha.2) and is green end to end.
-
-What this attempt changed on top of the carried-over harness:
-
-- Engine: `forgel session` now reports the pending questions of the session's project (`src/forgel/client_cli.py`). The delivered client reads its idle state from that command; without it a question appeared once and vanished, or never appeared at all, while the session kept saying it was waiting. With it, a question raised while the session is open appears and stays, a picked option, a typed answer and a multi-select answer reach the asking agent, and an answered question stops being reported.
-- Verification: the answered-question step now judges the delivered answer surface (the answer form leaves the screen and the taken answer is stated) instead of the question text that the taken-answer line legitimately repeats; each question scenario first settles any question an earlier one left open; the no-project scenario judges the unfiltered view the client actually draws — every project's own state in the newest list, each project's own change appearing for that project while the other's state stays in place, nothing hidden; the four question scenarios run last so their pending surface cannot capture a keystroke of the long-lived session the other steps share.
-- Tests: `tests/test_client.py` covers the session state's reported questions (fields, empty once answered, empty with no project); `tests/test_client_terminal_behaviours.py` covers reading the unfiltered list from a real screen.
-- Documentation: `docs/engine-behaviour.md` and `docs/program/commands.md` state the session state's waiting questions, `tests/e2e/README.md` describes the unfiltered evidence as judged, `CHANGELOG.md` records the engine behaviour, and `environment.yaml` declares the question scenarios last.
-
-Evidence: the full real-terminal gate (`python3 tests/e2e/run_client_terminal_e2e.py`, all 38 scenarios) passed on this tree, including every previously proven step (startup identity, region colours and border, work state and its movement, folder project, live progress, long line, typing, command, answer, details, markup, select/copy, diff, multi-line, editing, long answer, scrolling, idle, resize, interrupt, continuing) plus resize cleanup, multi-line paste, both project modes, no inheritance, unfiltered no-project, slash suggestions with hand-typing and ordinary arrows/Enter, and all question steps. `python3 -m unittest tests.test_client tests.test_client_terminal_behaviours` passes (58 tests).; escalated unrelated changes for the planner: docs/engine-behaviour.md, src/forgel/client_cli.py, tests/test_client.py
+model call failed: the watchdog stopped the call: The guarded call's transfer counters are frozen for the entire 600s window (bytes_read 0, bytes_written 180968, idle 600.2s), and the tree shows only repeated ps sampling children with a static socket-poll wait, so nothing in the operation is advancing.
 
 ## Files Changed
 
-- `CHANGELOG.md`
-- `environment.yaml`
-- `tests/e2e/README.md`
-- `tests/e2e/run_client_terminal_e2e.py`
-- `tests/e2e/terminal_driver.py`
+- `src/forgel/controller.py`
+- `src/forgel/release_train.py`
 - `tests/test_client_terminal_behaviours.py`
+- `tests/test_controller.py`
+- `tests/test_release_train.py`
 
 ## Commands
 
@@ -523,239 +510,56 @@ Evidence: the full real-terminal gate (`python3 tests/e2e/run_client_terminal_e2
 - `["env", "FORGEL_E2E_SCENARIOS=project_unfiltered,question_pick", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_client", "tests.test_client_terminal_behaviours"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_client", "tests.test_client_terminal_behaviours"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["git", "log", "--oneline", "-6", "--", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-n", "questions", "src/forgel/client_cli.py"]` → exit 0
+- `["grep", "-c", "def scenario_", "tests/e2e/run_client_terminal_e2e.py"]` → exit 1
+- `["grep", "-n", "\"question_pick\"\\|\"question_typed\"\\|\"question_multi\"\\|\"question_list\"\\|_probe_client", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-n", "Admitted additional change\\|0.6.0-alpha\\|0.8.0-alpha", "CHANGELOG.md", "environment.yaml", "tests/e2e/run_client_terminal_e2e.py", "tests/e2e/README.md"]` → exit 0
+- `["grep", "-n", "def session", "src/forgel/client_cli.py"]` → exit 0
+- `["git", "log", "--oneline", "-S", "the session state reports the questions agents wait on", "--", "CHANGELOG.md"]` → exit 0
+- `["grep", "-n", "version", "environment.yaml"]` → exit 0
+- `["git", "show", "--stat", "edad80b"]` → exit 0
+- `["git", "show", "--stat", "75d9b9f"]` → exit 0
+- `["git", "show", "--stat", "2ff75ac"]` → exit 0
+- `["git", "show", "--stat", "61dc44e"]` → exit 0
+- `["git", "log", "--oneline", "-5", "--", "src/forgel/client_cli.py"]` → exit 0
+- `["git", "diff", "--", "docs/program/commands.md"]` → exit 0
+- `["git", "show", "--stat", "d31ca8f"]` → exit 0
+- `["git", "log", "--oneline", "-4", "--", "docs/program/commands.md"]` → exit 0
+- `["git", "diff", "--", "docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.transcript.jsonl"]` → exit 0
 
 ## Final Test Output
 
 ```
-error: The session could not be continued: unknown project 'missing-project'
-.error: unknown project 'missing-project'
-..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpetztmlw0/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpetztmlw0/model-script.json does not exist
-.......[spec] task 1/1: writing
-[plan] client-a85ede66: 1 task(s) recorded and queued
-.error: say needs text: --text "..." or a trailing argument
-............................................
-----------------------------------------------------------------------
-Ran 58 tests in 3.081s
-
-OK
-
+not run
 ```
 
 ## Actions
 
-- recall — Recover the tail of the previous attempt to see what failed and what was diagnosed.
-- recall — Recover the full-run and unit-test results from the previous attempt.
-- run: ['grep', '-n', 'def \\(question\\|questions\\|project_unfiltered\\|no_project\\|_ask\\|_pose\\)', 'tests/e2e/run_client_terminal_e2e.py'] — Locate the question and no-project scenarios in the current harness.
-- run: ['grep', '-n', 'question_pick\\|question_typed\\|question_multi\\|questions_pending\\|project_unfiltered\\|SCENARIOS\\|DEFAULT', 'tests/e2e/run_client_terminal_e2e.py'] — Find scenario registration and selection wiring.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the question scenarios to see how they drive the client.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read question fixture helpers around _posed.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=question_pick', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Reproduce the failing question scenario with the current client version.
-- run: ['grep', '-n', '-A', '40', 'def questions', 'src/forgel/client_cli.py'] — See what the engine's questions command returns so the client can render it.
-- run: ['grep', '-rn', 'def pending\\|def ask\\|def decision\\|def get\\|def answered\\|PENDING\\|ANSWERED', 'src/forgel/questions.py'] — Understand the engine question store API used by fixtures.
-- run: ['grep', '-rn', 'question', 'src/forgel/live.py', 'src/forgel/stream.py'] — Check whether the engine's live event stream carries question events.
-- run: ['read_file', 'src/forgel/questions.py', {'offset': 300, 'limit': 80}] — Read pending() to see how questions are scoped.
-- run: ['ls', 'tests/e2e'] — See current harness files.
-- run: ['grep', '-n', 'question', 'environment.yaml'] — Check declared e2e scenarios in the environment contract.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the harness entry point to reuse it in a probe.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read fixture setup used before the terminal session.
-- run: ['grep', '-n', '^def prepare\\|^class Fixture\\|^def engine_wrapper\\|^def environment\\|^def install_client\\|^def client_root\\|^def question_ask\\|^class Bridge\\|^def display_number\\|^class Terminal\\|^def add(', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py'] — Locate the helpers a probe needs.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read question_ask fixture helper.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read Fixture, prepare and environment helpers for the probe.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read harness imports and constants for the probe.
-- run: ['grep', '-n', '    def ', 'tests/e2e/terminal_driver.py'] — List Terminal/Bridge methods to use in the probe.
-- write_file: tests/e2e/_probe_question.py — Probe what the installed client draws for a pending question.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — Run the question probe against the installed client.
-- read_file: tests/e2e/run_client_terminal_e2e.py — See how the client is located and installed for the run.
-- read_file: src/forgel/live.py — Read the live event contract for questions.
-- read_file: src/forgel/live.py — Read the question watch to see its scope and start condition.
-- read_file: src/forgel/live.py — See when the live session starts watching questions.
-- read_file: src/forgel/client_cli.py — Read the live command to know how to probe question events directly.
-- run: ['python3', '-c', "import json;d=json.load(open('docs/program/tasks/20261210103630_render-agent-questions-and-return-the-ow.json'));print({k:d[k] for k in ('id','title','repository','status') if k in d});print(json.dumps(d.get('report',{}).get('summary','')[:800]))"] — Check which repository and version the client question task belongs to.
-- run: ['grep', '-rn', 'render-agent-questions\\|question', 'docs/program/plans/20261210101435_make-the-forgel-code-terminal-client-red.md'] — See the plan's ordering of the client question task and the verification task.
-- run: ['grep', '-n', '"id"\\|"repository"\\|"status"\\|"version"', 'docs/program/tasks/20261210103630_render-agent-questions-and-return-the-ow.json'] — Check the client question task's repository, status and version.
-- run: ['grep', '-n', '"repository"\\|"status"\\|"version"', 'docs/program/tasks/20261210103630_prove-all-new-client-behaviours-in-a-rea.json'] — Check this task's own recorded version and status.
-- read_file: src/forgel/live.py — Read open_session wiring for a direct engine stream probe.
-- run: ['grep', '-n', 'def events\\|def event\\|def next\\|def __iter__\\|def payload', 'src/forgel/live.py', 'src/forgel/questions.py'] — Find the event reading API and question payload shape.
-- read_file: src/forgel/questions.py — Read the question payload fields the client receives.
-- write_file: tests/e2e/_probe_question.py — Probe whether the engine stream reports the pending question.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — Check the engine live stream's question event.
-- run: ['grep', '-n', '-A', '3', '^- \\*\\*FR-\\|^- \\*\\*AC-', 'docs/program/specs/20261210103630_render-agent-questions-and-return-the-ow.md'] — Read the client question task's requirements to know when a question is rendered.
-- write_file: tests/e2e/_probe_question.py — Probe whether the client renders a question arriving while it follows running work.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — Probe the client rendering a question during running work.
-- write_file: tests/e2e/_probe_question.py — Log the engine commands the client issues to see whether it follows the stream.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — Inspect the engine calls the client makes.
-- run: ['git', '-C', '../code', 'log', '--oneline', '-8'] — Check which client revision the harness installs, since the product under test is that sibling repository.
-- run: ['git', '-C', '../code', 'status', '--short'] — See whether the sibling client working tree is clean.
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && git --git-dir=../code/.git log --oneline -6 && echo --- && git --git-dir=../code/.git status --short | head -20 — Read the sibling client repository's revision and working-tree state read-only.
-- run: ['python3', '-m', 'forgel', 'version', '--json', '--home', '/tmp/probe-version-home'] — Inspect the engine version payload the client reads for capability detection.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the unfiltered/no-project scenario implementation.
-- write_file: tests/e2e/_probe_question.py — Ask the installed client which options it supports.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — Read the installed client's help to see its supported surface.
-- run: ['grep', '-rn', '"version": "0.8.0', 'docs/program/tasks'] — Map which client tasks were delivered at which client version.
-- run: ['ls', 'docs/program/tasks'] — List task records to find the 0.8.0 client tasks.
-- run: ['grep', '-n', '"id"\\|"title"\\|"status"\\|"repository"\\|"version"\\|"reason"', 'docs/program/tasks/20261210193515_deliver-the-agent-question-surface-and-t.json', 'docs/program/tasks/20261210193348_show-and-answer-agent-questions-and-show.json', 'docs/program/tasks/20261211103307_report-pending-agent-questions-to-an-idl.json'] — Read the follow-up task records about the question surface and the superseded task.
-- run: ['grep', '-n', 'question', 'docs/engine-contract.md'] — Check the documented engine contract the client is built against.
-- run: ['grep', '-rn', 'question', 'docs/engine-behaviour.md'] — Check the engine behaviour document for the question surface.
-- read_file: docs/engine-behaviour.md — Read the engine's question reporting contract in full.
-- run: ['git', 'log', '--oneline', '-12'] — See recent main-repository commits to know which engine question work landed.
-- run: ['git', 'log', '--oneline', '-5', '--', 'src/forgel/live.py'] — Check when the live question reporting landed.
-- read_file: docs/program/tasks/20261210193515_deliver-the-agent-question-surface-and-t.json — Read the paused client task's latest review to understand its status.
-- run: ['ls', 'docs/program/agent'] — Find the engine question task's report file.
-- run: ['grep', '-n', 'def status', 'src/forgel/client_cli.py'] — Locate the status command the client polls.
-- run: ['grep', '-n', '-A', '40', '^## Summary', 'docs/program/agent/20261211103307_report-pending-agent-questions-to-an-idl.md'] — Read what the engine question-reporting task delivered.
-- read_file: src/forgel/client_cli.py — Read the status command's payload to see whether it reports questions.
-- read_file: environment.yaml — Check how the e2e gate locates the client repository.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the delivered no-project scenario to compare with the unfiltered one.
-- run: ['grep', '-n', '-B', '2', '-A', '30', '^def envelope', 'src/forgel/client_cli.py'] — Read the envelope builder for the experiment.
-- edit_file: src/forgel/client_cli.py — Experiment: expose pending questions in the polled status payload.
-- edit_file: src/forgel/client_cli.py — Experiment: carry the questions list in the status envelope.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=question_pick', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Check whether the client renders questions carried by the polled status payload.
-- write_file: tests/e2e/_probe_question.py — Inspect the commands a no-project client session issues.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — Run the no-project probe to see the client's engine calls.
-- run: ['grep', '-n', '-A', '45', '^def projects', 'src/forgel/client_cli.py'] — Read the projects payload the client renders in unfiltered mode.
-- run: ['grep', '-n', '-A', '40', '^def tasks', 'src/forgel/client_cli.py'] — Read the tasks command's payload and its project requirement.
-- run: ['grep', '-n', '-B', '5', '-A', '30', '^def target', 'src/forgel/client_cli.py'] — Read how a project is resolved for a command.
-- run: ['grep', '-n', '-A', '30', '^def project_state', 'src/forgel/client_cli.py'] — See what a project's state text contains.
-- run: ['grep', '-rn', 'client_project_entry', 'src/forgel/i18n', 'src/forgel/language.py'] — Read the project entry text template.
-- run: ['grep', '-rn', 'client_project_entry', 'src'] — Find the project entry template.
-- run: ['grep', '-rn', 'def project_state', 'src'] — Find project_state's definition.
-- read_file: src/forgel/daemon.py — Read what a project's state text states.
-- run: ['grep', '-n', '-A', '30', '^## Summary', 'docs/program/agent/20261210103630_apply-exactly-two-project-modes-in-the-c.md'] — Read what the delivered client unfiltered mode does.
-- write_file: tests/e2e/_probe_question.py — Probe the screen after answering a question.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — See whether the answered question leaves the client screen.
-- write_file: tests/e2e/_probe_question.py — Probe whether the delivered unfiltered view follows each project's own state.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — Run the unfiltered-state probe.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=question_typed,question_multi,question_list', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — See the remaining question scenario failures with the status payload carrying questions.
-- run: ['grep', '-n', '-A', '30', '^PICK_QUESTION\\|^TYPED_QUESTION\\|^MULTI_QUESTION\\|^LIST_QUESTIONS', 'tests/e2e/run_client_terminal_e2e.py'] — Read the question fixtures and their intended key sequences.
-- write_file: tests/e2e/_probe_question.py — Probe the client's keys for typed answers and multi-select.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — Observe how the client answers typed and multi-select questions.
-- write_file: tests/e2e/_probe_question.py — Probe the client's single-select keys one step at a time.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — Observe each keypress effect on the question surface.
-- write_file: tests/e2e/_probe_question.py — Measure whether the question surface stays on screen.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — Check the question surface's persistence over several polls.
-- write_file: tests/e2e/_probe_question.py — Check whether a question raised in an open session stays displayed.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — Observe the question surface when a question arrives in an open session.
-- read_file: src/forgel/client_cli.py — Read the session command to add the reported questions.
-- edit_file: src/forgel/client_cli.py — Revert the status experiment; the client reads the session state instead.
-- edit_file: src/forgel/client_cli.py — Revert the status envelope change.
-- run: ['grep', '-n', 'questions\\|import', 'src/forgel/client_cli.py'] — Check imports and existing question usage in client_cli.
-- edit_file: src/forgel/client_cli.py — Report the session's pending questions in the state the client reads while idle.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — Check whether a question raised in an open session now appears and stays.
-- write_file: tests/e2e/_probe_question.py — Probe typed and multi-select answering with the session state fix.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — Observe the typed and multi-select answer flows.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run all question scenarios with the session state carrying pending questions.
-- run: ['grep', '-rln', 'def session', 'tests'] — Find the existing tests for the session command.
-- run: ['grep', '-rn', 'session.*--json\\|"session"', 'tests/test_client.py', 'tests/test_client_commands.py'] — Look for session payload assertions in the unit tests.
-- read_file: tests/test_client.py — Read the session command tests to extend them.
-- run: ["grep", "-n", "question_store.ask\\|questions.ask\\|def _ask\\|grant", "tests/test_questions.py"] — See how existing tests pose questions.
-- run: ['grep', '-n', 'ask(', 'tests/test_questions.py'] — See how existing tests pose questions.
-- run: ['grep', '-n', 'grant', 'tests/test_questions.py'] — See how tests grant the question capability.
-- read_file: tests/test_questions.py — Read the question test setup and ask signature.
-- run: ['grep', '-n', '^def answer\\|^def ask\\|^def pending', 'src/forgel/questions.py'] — Read the question store API for tests.
-- read_file: tests/test_client.py — Read the imports and setup of the client command tests.
-- run: ['grep', '-n', '-A', '22', '^def answer', 'src/forgel/questions.py'] — Read the answer signature for the unit test.
-- read_file: tests/test_client.py — Read the test helper that invokes the client commands.
-- run: ['grep', '-n', 'session', 'docs/program/commands.md'] — Find where the session command is documented.
-- run: ['grep', '-n', 'client_session\\|"session"', 'docs/engine-behaviour.md'] — Find the session command in the behaviour document.
-- read_file: docs/program/commands.md — Read the session section of the command reference.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the rest of the question list scenario and its checks.
-- run: ['grep', '-n', 'def _settled\\|def _still\\|def _read\\|def _wait\\|def _ready\\|def _add\\|QUESTION_AGENT =', 'tests/e2e/run_client_terminal_e2e.py'] — Find helper definitions before editing the scenarios.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the screen helpers used by the scenarios.
-- run: ['grep', '-n', '^def decline\\|^def deliver\\|^def deliveries', 'src/forgel/questions.py'] — Find the decline API for the scenario cleanup.
-- read_file: src/forgel/questions.py — Read the decline signature.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Give every question scenario a screen with only its own questions.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Start the pick scenario with no leftover question on the screen.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the delivered answer surface instead of the question text that the taken-answer line repeats.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Name the client surface markers the question scenarios judge.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Start the typed-answer scenario from a clean question surface.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Start the multi-select scenario from a clean question surface.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Make the pending list hold exactly the three questions the scenario poses.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the current unfiltered scenario before replacing it.
-- run: ['grep', '-n', '-A', '22', 'def _move_work\\|def _restore_work\\|def _park_work', 'tests/e2e/run_client_terminal_e2e.py'] — Read the work helpers used by the unfiltered scenario.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read _hold_live_work to know what it returns and restores.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the delivered unfiltered view by each project's own state and its changes.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the list leaving the screen by its answer form, which the taken-answer lines do not repeat.
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py'] — Check the harness compiles after the edits.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,project_unfiltered', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the question and unfiltered scenarios against the real client.
-- edit_file: tests/test_client.py — Import the question store for the session state test.
-- edit_file: tests/test_client.py — Cover the session state's reported questions and its empty cases.
-- run: ['python3', '-m', 'unittest', 'tests.test_client', '-q'] — Run the client command tests with the new session state tests.
-- read_file: CHANGELOG.md — Read the changelog's current unreleased section.
-- run: ['grep', '-n', 'Admitted additional change\\|terminal client\\|question', 'CHANGELOG.md'] — Find the changelog section the previous attempt added for this release.
-- read_file: CHANGELOG.md — Read the verification section the previous attempt added.
-- edit_file: CHANGELOG.md — Record the engine behaviour the real-terminal verification now relies on.
-- edit_file: docs/engine-behaviour.md — State the session state contract the client reads for waiting questions.
-- edit_file: docs/program/commands.md — Document the session report's questions in the command reference.
-- run: ['grep', '-n', '^## ', 'docs/program/commands.md'] — Check the section headings for the anchor used in the new paragraph.
-- edit_file: docs/program/commands.md — Use a plain reference to the documented command instead of a missing anchor.
-- run: ['grep', '-n', 'question\\|unfiltered\\|no project', 'tests/e2e/README.md'] — Find the README text about questions and the unfiltered mode.
-- read_file: tests/e2e/README.md — Read the README's description of the question and unfiltered steps.
-- edit_file: tests/e2e/README.md — Describe the unfiltered evidence exactly as the scenario now judges it.
-- delete_file: tests/e2e/_probe_question.py — Remove the temporary probe used to inspect the client.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,no_project,project_command,project_unfiltered,live_progress,long_line,typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,question_pick,question_typed,question_multi,question_list,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the whole real-terminal scenario set declared by the environment.
-- read_file: tests/e2e/terminal_driver.py — Read the terminal session lifecycle for the hang.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=question_list,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Check whether the scenarios after the hang point run cleanly.
-- bash: ps -eo pid,etime,command | grep -E "Xvfb|xterm" | grep -v grep | head -40; echo ---; ls /tmp/.X11-unix 2>/dev/null | head -50 — Check for stray X servers left by the killed run.
-- run: ['pgrep', '-fl', 'Xvfb|xterm'] — See whether the killed run left X servers behind.
-- run: ['ls', '/tmp/.X11-unix'] — List the X display sockets present.
-- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the gate's default full scenario set after the changes.
-- run: ['grep', '-n', 'selected_layout', 'tests/e2e/run_client_terminal_e2e.py'] — Find every place the question scenarios use the main project.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the question helpers to retarget them to a separate project.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the list scenario's project uses.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the rest of the list scenario's project uses.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Keep posed questions out of the session the other steps share.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Settle only the questions of the question scenarios' own project.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Read the answered question from the question project.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Deliver answers from the question project.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Start the pick session in the question project's own repository.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Read the pending questions from the question project.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Read the pending questions from the question project in the detail text.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Start the typed-answer session in the question project's repository.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Start the multi-select session in the question project's repository.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Start the list session in the question project's repository.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Check each list answer on the question project.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Read the list questions' delivery from the question project.
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py'] — Check the harness compiles after retargeting the question scenarios.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=question_list,long_answer', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Check that a pending list no longer disturbs the shared session.
-- write_file: tests/e2e/_probe_question.py — Check whether the client filters questions by its own project.
-- run: ['python3', 'tests/e2e/_probe_question.py'] — Run the project-scope probe.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Keep the questions on the project the engine's session follows.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Settle the questions of the project the scenarios run on.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Read the answered question from the project the scenarios run on.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Deliver the answers of the project the scenarios run on.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Start the pick session where the engine's session follows the project.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Read the pending questions of the project the scenarios run on.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Read the same project's questions for the detail text.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Start the typed-answer session on the followed project.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Start the multi-select session on the followed project.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Start the list session on the followed project.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Check each list answer on the followed project.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Read the list questions' delivery from the followed project.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Run the question scenarios last so their pending surface cannot disturb a later step.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Describe the run order the harness now follows.
-- edit_file: environment.yaml — Declare the question scenarios last in the environment's real-terminal scenario set.
-- run: ['grep', '-n', 'scenario\\|order', 'tests/e2e/README.md'] — Check the README's statements about scenario order.
-- read_file: tests/e2e/README.md — Read the README's statement about scenario selection.
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py'] — Check the harness compiles before the full run.
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_behaviours', 'tests.test_environment', 'tests.test_e2e_policy', 'tests.test_client', 'tests.test_questions'] — Run the affected unit tests after the harness and engine changes.
-- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the full real-terminal gate after moving the question scenarios to the end.
-- delete_file: tests/e2e/_probe_question.py — Remove the temporary probe before finishing.
-- read_file: tests/test_client_terminal_behaviours.py — Review the unit tests that guard the harness contract after the reorder.
-- read_file: tests/test_client_terminal_behaviours.py — Check the tail of the harness unit tests for scenario declarations.
-- edit_file: tests/test_client_terminal_behaviours.py — Import the harness steps for the unfiltered-list tests.
-- edit_file: tests/test_client_terminal_behaviours.py — Cover how the unfiltered evidence is read from a real screen.
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_behaviours', '-q'] — Run the harness helper tests with the new unfiltered-list cases.
-- run: ['python3', '-m', 'unittest', 'tests.test_environment', 'tests.test_e2e_policy', 'tests.test_client', 'tests.test_questions', '-q'] — Re-run the affected unit tests after the final environment and harness edits.
-- run: ['git', 'status', '--short'] — List the change set to confirm no temporary file remains.
-- run: ['git', 'diff', '--stat'] — See the scope of the change set.
-- run: ['git', 'diff', 'src/forgel/client_cli.py'] — Review the engine change.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Review the rewritten unfiltered scenario and its helpers.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Keep the scenario readable at the project's line width.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Keep one blank line between methods.
-- run: ['grep', '-n', 'DEBUG\\|probe\\|PROBE\\|print(', 'tests/e2e/run_client_terminal_e2e.py'] — Check the harness for leftover debug output.
-- run: ['ls', 'tests/e2e'] — Confirm no temporary probe file remains.
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py', 'tests/test_client_terminal_behaviours.py', 'src/forgel/client_cli.py'] — Check the final files compile.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=project_unfiltered,question_pick', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-check the two rewritten behaviours after the final formatting edits.
-- run: ['python3', '-m', 'unittest', 'tests.test_client', 'tests.test_client_terminal_behaviours'] — Run the tests this task added or changed as the final check.
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && git status --short && echo '---' && ls tests/e2e/ — Check the working tree state and the e2e folder contents.
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && git log --oneline -5 && echo '---' && git diff --stat — See recent commits and uncommitted diff summary.
+- run: ['git', 'status', '--short'] — Check the working tree state.
+- run: ['list_files', 'tests/e2e'] — Check e2e folder contents.
+- run: ['git', 'log', '--oneline', '-6'] — See recent commits to understand what landed.
+- list_files — Check e2e folder contents.
+- run: ['git', 'log', '--oneline', '-6', '--', 'tests/e2e/run_client_terminal_e2e.py'] — See the history of the e2e harness file.
+- run: ['grep', '-n', 'questions', 'src/forgel/client_cli.py'] — Check whether the committed engine session reports pending questions.
+- run: ['grep', '-c', 'def scenario_', 'tests/e2e/run_client_terminal_e2e.py'] — Count scenarios in the current harness.
+- run: ['grep', '-n', '"question_pick"\\|"question_typed"\\|"question_multi"\\|"question_list"\\|_probe_client', 'tests/e2e/run_client_terminal_e2e.py'] — Check whether question scenarios exist in the current harness.
+- run: ['grep', '-n', 'Admitted additional change\\|0.6.0-alpha\\|0.8.0-alpha', 'CHANGELOG.md', 'environment.yaml', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/README.md'] — Check version pins and changelog wording.
+- run: ['grep', '-n', 'def session', 'src/forgel/client_cli.py'] — Locate session command in the engine client CLI.
+- run: ['git', 'log', '--oneline', '-S', 'the session state reports the questions agents wait on', '--', 'CHANGELOG.md'] — Find which commit added that changelog line.
+- run: ['grep', '-n', 'version', 'environment.yaml'] — Inspect environment.yaml version pins.
+- run: ['git', 'show', '--stat', 'edad80b'] — See which files the question-reporting task delivered.
+- run: ['git', 'show', '--stat', '75d9b9f'] — See what this task's earlier commit contains.
+- run: ['git', 'show', '--stat', '2ff75ac'] — Check the prerelease commit contents for the engine change.
+- run: ['git', 'show', '--stat', '61dc44e'] — Check the agent commit for the engine change.
+- run: ['git', 'log', '--oneline', '-5', '--', 'src/forgel/client_cli.py'] — Find the commit that delivered the engine session question reporting.
+- read_file: src/forgel/client_cli.py — Inspect the committed session command and its question payload.
+- run: ['git', 'diff', '--', 'docs/program/commands.md'] — See the uncommitted commands.md change.
+- run: ['git', 'show', '--stat', 'd31ca8f'] — Confirm the question-reporting commit contents and its position.
+- recall — See exactly what the previous attempt edited in commands.md and engine-behaviour.md.
+- run: ['git', 'log', '--oneline', '-4', '--', 'docs/program/commands.md'] — Check which tasks last touched commands.md.
+- run: ['git', 'diff', '--', 'docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.transcript.jsonl'] — Check that the transcript change is runtime-owned.

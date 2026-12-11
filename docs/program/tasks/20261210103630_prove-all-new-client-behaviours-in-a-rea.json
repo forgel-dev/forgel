@@ -146,7 +146,7 @@
       "20261211103307_report-pending-agent-questions-to-an-idl"
     ]
   },
-  "status": "paused",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -203,21 +203,37 @@
     {
       "status": "paused",
       "at": "2026-12-11T13:47:16+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-11T14:22:56+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-11T14:22:56+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-11T14:33:44+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
-  "started_at": "2026-12-11T10:56:21+00:00",
-  "finished_at": "2026-12-11T13:39:16+00:00",
+  "started_at": "2026-12-11T14:22:56+00:00",
+  "finished_at": "2026-12-11T14:33:44+00:00",
   "result": {
-    "summary": "The real-terminal verification now proves the new client behaviours on the freshly installed client (forgel-code 0.8.0-alpha.5) against the real engine (0.6.0-alpha.2) and is green end to end.\n\nWhat this attempt changed on top of the carried-over harness:\n\n- Engine: `forgel session` now reports the pending questions of the session's project (`src/forgel/client_cli.py`). The delivered client reads its idle state from that command; without it a question appeared once and vanished, or never appeared at all, while the session kept saying it was waiting. With it, a question raised while the session is open appears and stays, a picked option, a typed answer and a multi-select answer reach the asking agent, and an answered question stops being reported.\n- Verification: the answered-question step now judges the delivered answer surface (the answer form leaves the screen and the taken answer is stated) instead of the question text that the taken-answer line legitimately repeats; each question scenario first settles any question an earlier one left open; the no-project scenario judges the unfiltered view the client actually draws — every project's own state in the newest list, each project's own change appearing for that project while the other's state stays in place, nothing hidden; the four question scenarios run last so their pending surface cannot capture a keystroke of the long-lived session the other steps share.\n- Tests: `tests/test_client.py` covers the session state's reported questions (fields, empty once answered, empty with no project); `tests/test_client_terminal_behaviours.py` covers reading the unfiltered list from a real screen.\n- Documentation: `docs/engine-behaviour.md` and `docs/program/commands.md` state the session state's waiting questions, `tests/e2e/README.md` describes the unfiltered evidence as judged, `CHANGELOG.md` records the engine behaviour, and `environment.yaml` declares the question scenarios last.\n\nEvidence: the full real-terminal gate (`python3 tests/e2e/run_client_terminal_e2e.py`, all 38 scenarios) passed on this tree, including every previously proven step (startup identity, region colours and border, work state and its movement, folder project, live progress, long line, typing, command, answer, details, markup, select/copy, diff, multi-line, editing, long answer, scrolling, idle, resize, interrupt, continuing) plus resize cleanup, multi-line paste, both project modes, no inheritance, unfiltered no-project, slash suggestions with hand-typing and ordinary arrows/Enter, and all question steps. `python3 -m unittest tests.test_client tests.test_client_terminal_behaviours` passes (58 tests).; escalated unrelated changes for the planner: docs/engine-behaviour.md, src/forgel/client_cli.py, tests/test_client.py; task review failed",
+    "summary": "model call failed: the watchdog stopped the call: The guarded call's transfer counters are frozen for the entire 600s window (bytes_read 0, bytes_written 180968, idle 600.2s), and the tree shows only repeated ps sampling children with a static socket-poll wait, so nothing in the operation is advancing.",
     "files_changed": [
       "CHANGELOG.md",
       "environment.yaml",
+      "src/forgel/controller.py",
+      "src/forgel/release_train.py",
       "tests/e2e/README.md",
       "tests/e2e/_probe_client.py",
       "tests/e2e/run_client_terminal_e2e.py",
       "tests/e2e/terminal_driver.py",
-      "tests/test_client_terminal_behaviours.py"
+      "tests/test_client_terminal_behaviours.py",
+      "tests/test_controller.py",
+      "tests/test_release_train.py"
     ],
     "commands": [
       {
@@ -2237,56 +2253,226 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6",
+          "--",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "questions",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-c",
+          "def scenario_",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"question_pick\"\\|\"question_typed\"\\|\"question_multi\"\\|\"question_list\"\\|_probe_client",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Admitted additional change\\|0.6.0-alpha\\|0.8.0-alpha",
+          "CHANGELOG.md",
+          "environment.yaml",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def session",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-S",
+          "the session state reports the questions agents wait on",
+          "--",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "version",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "edad80b"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "75d9b9f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "2ff75ac"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "61dc44e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "docs/program/commands.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "d31ca8f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-4",
+          "--",
+          "docs/program/commands.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.transcript.jsonl"
+        ],
+        "exit_code": 0
       }
     ],
-    "test_output": "error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpetztmlw0/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpetztmlw0/model-script.json does not exist\n.......[spec] task 1/1: writing\n[plan] client-a85ede66: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n............................................\n----------------------------------------------------------------------\nRan 58 tests in 3.081s\n\nOK\n",
-    "assumptions": [
-      "The delivered client reads the engine's session state for the questions it draws, so the engine reports a project's waiting questions there; the client then shows them for as long as they wait.",
-      "The unfiltered no-project surface the delivered client draws is the list of every project with its own state; the verification judges that list and each project's own state change rather than a second surface the client does not draw.",
-      "The question scenarios run after every other scenario because the client also shows the followed project's questions in the session the rest of the run keeps open, and a question left on that screen would take a later step's Enter.",
-      "The question answers are taken on the project the owner picks through the client's own interface, which is the case where the delivered client's question surface is present."
-    ],
+    "test_output": "",
+    "assumptions": [],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 407,
-      "estimated_input_tokens": 60590869,
-      "provider_input_tokens": 79277978,
-      "provider_output_tokens": 290423,
-      "cache_hit_tokens": 78727680,
-      "cache_miss_tokens": 550298,
-      "estimated_tokens": 189727,
+      "model_calls": 420,
+      "estimated_input_tokens": 61030286,
+      "provider_input_tokens": 79740253,
+      "provider_output_tokens": 295671,
+      "cache_hit_tokens": 79163904,
+      "cache_miss_tokens": 576349,
+      "estimated_tokens": 39771,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "0b7b7fbb9694990d913bbf5a78c8e555a91c933c",
-      "head": "75d9b9f1be74cd8c27cffdd1a7871218a8493daa",
-      "commit": "75d9b9f1be74cd8c27cffdd1a7871218a8493daa",
+      "base": "edad80b0ea69bd0a2d62f5ad973b7dc4c11673aa",
+      "head": "edad80b0ea69bd0a2d62f5ad973b7dc4c11673aa",
+      "commit": "",
       "commits": [
         "75d9b9f1be74cd8c27cffdd1a7871218a8493daa"
       ]
     },
     "report": "docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.md",
     "last_failure": {
-      "kind": "agent",
-      "message": "The extended real-terminal verification in tests/e2e is complete and honest, but two behaviours it must prove cannot become green because the delivered stack does not provide them, and implementing them is an explicit non-goal of this task.\n\nWhat is implemented and green (this task's change set, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py, environment.yaml, tests/test_client_terminal_behaviours.py, tests/e2e/README.md, CHANGELOG.md): the freshly installed client (forgel-code 0.8.0-alpha.5) is driven on a real Xvfb/xterm terminal against the real engine (0.6.0-alpha.2) in its own isolated environment. All previously proven steps still pass (startup identity, region colours, bordered input, work state, movement, other project, folder project, no project, live progress, long line, typing, command, answer, details, markup, select/copy, diff, multi-line, editing, long answer, scrolling, idle, old resize, interrupt, continuing), and the new resize cleanup, multi-line paste, slash suggestions, hand-typed equivalence, ordinary arrows/Enter, project-by-command, folder project and no-inheritance steps pass as well. `python3 -m unittest tests.test_client_terminal_behaviours tests.test_e2e_policy` is green (32 tests).\n\nThe two blocked behaviours (verified twice against the installed client):\n1. Agent questions (AC-6 to AC-9). The engine holds the question (its store reports it pending for the granted planner), but the client never draws it, never asks the engine for it and never answers it. Driving the real client with a logging engine wrapper shows its only engine calls: version, project-for, tasks, status, say (plus daemon --ensure) - it never calls `forgel questions` or `forgel answer`, with a question pending, idle, or during a request.\n2. Unfiltered project mode (AC-12). With no project set the client draws \"project: none (no project is set)\" and \"no project selected\", and messages of several projects never appear. The engine exposes the all-projects stream (`forgel live` with no project, AllProjectsWatch in src/forgel/live.py, documented in docs/engine-behaviour.md), but the client never opens it: no `live` call at all in the engine-call log, with or without FORGEL_CODE_NO_DAEMON.\n\nWhy this cannot be fixed here: both behaviours are client behaviours (the client's own task records say it reads a question event from the request stream and writes the answer on the request's own input, exactly like file-change proposals, and that with no project it shows every daemon message). The engine side of the first one - emitting a question event on the request stream and reading the owner's answer from the request's input, as `settle_changes` already does for proposals - is \"the engine-side structured question mechanism\", and the all-projects message stream is \"the project-scoped message stream\"; both are explicit non-goals of this specification, and the spec assumes them delivered. Proving either through the engine commands directly would be a bypass path and is forbidden by FR-17 and the end-to-end rules.\n\nExact decision needed: reopen the engine task that delivers the structured question mechanism so a request reports a pending agent question on its stream and takes the owner's answer on its input (mirroring file-change proposals), and fix the client (code repository) so its no-project mode consumes the engine's all-projects stream; or explicitly respec this verification task to include those two implementations. Until then the verification is correctly red, the release is blocked, and no step is skipped, softened or turned into a pass. The full run also exceeds the agent harness watchdog (40 minutes) because each unanswerable question step waits its full send timeout before reporting its expected and observed outcome."
-    },
-    "attempts": 0,
-    "rework_count": 0,
-    "manual_retries": 7,
-    "pause_reason": "handed over its work to task 20261211134716_report-pending-agent-questions-in-the-en",
-    "paused_from": "failed",
-    "resume_stage": "developer",
-    "failure": {
       "kind": "review",
       "message": "The commit genuinely extends the real-terminal gate: it keeps the Xvfb+xterm session with real X events, real pointer selections and a real clipboard, keeps every earlier scenario in force, and adds separately named scenarios for resize cleanup, genuine paste, both project modes without engine inheritance, slash suggestions alongside hand-typing and the question flows, with matching CHANGELOG.md and tests/e2e/README.md wording and a small unit test for the gate's screen-reading helpers. The change is nevertheless not self-contained. CHANGELOG.md commits a release behaviour — 'the session state reports the questions agents wait on' — and the question scenarios (question_pick, question_typed, question_multi, question_list) rely on the engine's session report carrying those questions, yet that engine-side reporting exists only as the escalated, uncommitted src/forgel/client_cli.py. On the committed tree the client has no question state to render, so the four question criteria cannot be reproduced or proven, and a documented user-visible behaviour ships without its code. The attributed file tests/e2e/_probe_client.py is also absent from the repository. All other criteria are met by the committed diff.",
       "retryable": false
     },
+    "attempts": 0,
+    "rework_count": 0,
+    "manual_retries": 8,
     "qa": {
       "status": "pass",
       "runtime": "local + environment.yaml",
@@ -2443,6 +2629,10 @@
     "feedback": [
       "CHANGELOG.md commits a release behaviour ('Admitted additional change: the session state reports the questions agents wait on') and the question scenarios (question_pick, question_typed, question_multi, question_list) depend on engine-side session question reporting that exists only as the escalated, uncommitted src/forgel/client_cli.py; on the committed tree the client has no question state to render, so AC-6, AC-7, AC-8 and AC-9 cannot be reproduced or proven, and a documented user-visible behaviour ships without its code.",
       "The attributed file tests/e2e/_probe_client.py is not present in the repository, so the committed change set does not match what it claims to deliver."
-    ]
+    ],
+    "failure": {
+      "kind": "infrastructure",
+      "message": "model call failed: the watchdog stopped the call: The guarded call's transfer counters are frozen for the entire 600s window (bytes_read 0, bytes_written 180968, idle 600.2s), and the tree shows only repeated ps sampling children with a static socket-poll wait, so nothing in the operation is advancing."
+    }
   }
 }
