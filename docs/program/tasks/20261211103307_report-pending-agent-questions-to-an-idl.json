@@ -181,7 +181,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -222,11 +222,15 @@
     {
       "status": "running",
       "at": "2026-12-11T13:47:51+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-11T13:51:16+00:00"
     }
   ],
   "created_at": "2026-12-11T10:33:07+00:00",
   "started_at": "2026-12-11T13:47:51+00:00",
-  "finished_at": "",
+  "finished_at": "2026-12-11T13:51:16+00:00",
   "result": {
     "summary": "Implemented the engine side of the agent question surface: a session that sends nothing reports the questions agents wait on, and the owner's recorded answer reaches the asking agent once, after every question of its delivery is settled.\n\nWhat changed:\n- src/forgel/questions.py\n  - A question record now carries the set of questions its agent was waiting on when the answer was taken. `deliveries` hands an answer over only once every question of that set is settled, so a question still waiting holds the whole delivery; an answer already handed over is never returned again, however often or however late it is read.\n  - Only an agent that holds the question grant can receive an answer through this mechanism.\n  - A `Reader` re-reads a question record only when its file changed, so a session that follows a project for a long time does not re-parse every question on every poll; `all_questions` now goes through it.\n- src/forgel/live.py\n  - Every live session reports the questions of its scope on its own stream: a `question` event when a question starts waiting (when the session starts following, and when one is raised while the session is open) carrying the question's text, its project, whether it takes one answer or several, every option's label and description in the order offered and that the owner's own typed answer is available; and a `question_settled` event naming the question and the state it reached once an answer is recorded.\n  - A session opened for one project reports only that project's questions; a session opened for every project reports each question with the project it was asked in, in the order the questions were asked.\n  - Questions are emitted as separate events after the work reports, so they never displace the task and release progress already reported for the same project and session; reporting reads the question records only and changes nothing.\n- tests/test_questions.py: new `QuestionReportingTest` (idle reporting with text/project/options/descriptions/single-or-several/free text, a question raised while the session is open, an answered question stopping to wait, one-project and all-projects scope, durability across following again, and coexistence with the reported work) and `GateQuestionTest` (an approval gate is never a question and never takes or gives a question's answer), plus tests for the delivery rule (hold until the whole set is settled, once only, declines, grant, exact typed words, no answer crossing to another question).\n- docs/engine-behaviour.md: states the reporting and one-delivery behaviour and its acceptance points.\n\nVerification: `python3 -m unittest tests.test_questions` (31 tests) plus the neighbouring modules tests.test_progress, tests.test_product and tests.test_planner — 98 tests, all passing. The project's compile lint target also passes.\n\nThe existing ordered-list test asserted the old behaviour (an answer handed over while a sibling question of the same agent still waited); that assertion is superseded by the delivery rule and replaced by an assertion that both answers arrive together once the second is settled.; escalated unrelated changes for the planner: CHANGELOG.md, environment.yaml, tests/e2e/README.md, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py, tests/test_client_terminal_behaviours.py; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] typed answer and nothing else [expected the checked options ['overview', 'notes'] together with \"Mention the owner's decision too.\"; the record holds the choices [] and the text ''] FAIL question: the multi-select answer reaches the asking agent [expected the answer to question 'q-669524a75b54' to be waiting for the agent that asked it; 0 answer(s) wait: none] FAIL question: the agent receives the combination the owner gave [expected the handed answer to carry the checked options and \"Mention the owner's decision too.\"; the record holds None] FAIL questions: several pending questions are presented together as one list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 202; task QA failed: the task repository is committed [task main @ /Users/okalistratov/Documents/sites/metaharness]: the task repository still has the task's uncommitted files: docs/engine-behaviour.md",
     "files_changed": [
@@ -840,6 +844,15 @@
         "tag": "v0.6.0-alpha.3"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
