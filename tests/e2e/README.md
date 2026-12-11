@@ -172,6 +172,34 @@ session still usable, and a continued conversation. A step that cannot be
 exercised is reported as a failure, never skipped, and one red step makes the
 gate red.
 
+The same run proves the client behaviours of this release. It resizes the
+session repeatedly, narrower and wider than the starting width and at narrow and
+short sizes, judges the whole visible screen and its bottom for stray frame
+characters, borders or misplaced text, and resizes again while an answer is
+being drawn and while the input window holds text, checking that the input and
+the caret are intact afterwards. It pastes a block of several lines through the
+terminal's own clipboard and paste key, proves the block lands whole in the
+input window with nothing sent, and then presses Enter and proves exactly that
+text with its line breaks reached the engine once. It poses agent questions
+through the engine's own question mechanism: a single-select question answered
+by picking an option, a single-select question answered in the owner's own
+words, a multi-select question answered with checked options and typed text, and
+three questions pending at once shown as one list and answered one after the
+other, with each answer checked against the question that asked it and the
+asking agent's delivery. It proves the two project modes: a project set by the
+owner's command and a project taken from the startup folder each show only that
+project's work, never another project's new work, and attribute what the owner
+sends to it; with no project set, the session states that none is set and shows
+every project's own state unfiltered, a change in each project's work appearing
+for that project while the other's state stays in place; and a session started
+where neither the folder nor a command names a project no longer inherits the
+engine's project.
+It proves the slash suggestion list: a slash opens the engine's commands, a
+prefix narrows them, the arrows move the highlight and Enter runs the highlighted
+command, the same command typed by hand gives the same result, and with no list
+open the arrows stay in the input and Enter sends ordinary text. Each of these
+behaviours is a named scenario of its own.
+
 The working-state steps start sessions of their own: one in which the owner
 selects a project and leaves it open from the first screen through the work
 moving, one on the second project, one started inside a project's repository

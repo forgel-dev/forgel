@@ -16,10 +16,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests" / "e2e"))
 
 from run_client_terminal_e2e import (  # noqa: E402
+    Steps,
+    clean_frame,
     composed_text,
     project_origin,
+    prompt_row_of,
     release_stage,
     says_no_project,
+    suggestion_rows,
     window_lines,
 )
 
@@ -33,7 +37,9 @@ class ProjectOriginTest(unittest.TestCase):
             "folder",
         )
 
-    def test_an_inherited_project_is_recognised(self) -> None:
+    def test_an_engine_source_is_still_read_so_the_gate_can_refuse_it(self) -> None:
+        # The engine no longer decides the session's project, so the gate reads
+        # this wording only to refuse a screen that still presents it.
         self.assertEqual(
             project_origin(
                 "project: terminal-e2e-1a2b (inherited from the engine)"
@@ -42,6 +48,10 @@ class ProjectOriginTest(unittest.TestCase):
         )
 
     def test_the_owner_s_own_selection_is_recognised(self) -> None:
+        self.assertEqual(
+            project_origin("project: terminal-e2e-1a2b (your own selection)"),
+            "selection",
+        )
         self.assertEqual(
             project_origin("project: terminal-e2e-1a2b (your selection)"),
             "selection",
@@ -162,6 +172,153 @@ class WindowLinesTest(unittest.TestCase):
             window_lines(["│ forgel> in two lines                             │"]),
             ["in two lines"],
         )
+
+
+class FrameCleanTest(unittest.TestCase):
+    """A resized screen keeps the input frame in its place and nothing below it."""
+
+    def test_an_intact_frame_with_nothing_below_passes(self) -> None:
+        rows = [
+            "project: acme",
+            "state: ready for the next message",
+            "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
+            "\u2502 forgel>       \u2502",
+            "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+        ]
+        ok, why = clean_frame(rows, 3)
+        self.assertTrue(ok, why)
+
+    def test_a_side_character_below_the_frame_is_stray(self) -> None:
+        rows = [
+            "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
+            "\u2502 forgel>       \u2502",
+            "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+            "\u2502",
+        ]
+        ok, _why = clean_frame(rows, 1)
+        self.assertFalse(ok)
+
+    def test_a_leftover_rule_below_the_frame_is_stray(self) -> None:
+        rows = [
+            "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
+            "\u2502 forgel>       \u2502",
+            "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+            "\u2500\u2500\u2500\u2500",
+        ]
+        ok, _why = clean_frame(rows, 1)
+        self.assertFalse(ok)
+
+    def test_a_labelled_state_rule_is_not_a_frame_fragment(self) -> None:
+        rows = [
+            "0.1 Engine 0.2 \u2500\u2500 state \u2500\u2500\u2500\u2500",
+            "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
+            "\u2502 forgel>       \u2502",
+            "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+        ]
+        ok, why = clean_frame(rows, 2)
+        self.assertTrue(ok, why)
+
+    def test_a_finished_code_block_is_not_a_frame_fragment(self) -> None:
+        rows = [
+            "\u2500\u2500 answer \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
+            "The greeting module:",
+            "\u250c python \u2500\u2500\u2500\u2500\u2500\u2500\u2510",
+            "\u2502 def greet():  \u2502",
+            "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+            "project: acme",
+            "state: ready for the next message",
+            "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
+            "\u2502 forgel>       \u2502",
+            "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+        ]
+        ok, why = clean_frame(rows, 8)
+        self.assertTrue(ok, why)
+
+    def test_a_missing_frame_fails(self) -> None:
+        ok, _why = clean_frame(["forgel> ", ""], 0)
+        self.assertFalse(ok)
+
+
+class SuggestionRowsTest(unittest.TestCase):
+    """The suggestion list is the part above the input frame, not the section."""
+
+    def test_the_list_is_read_without_the_work_rows(self) -> None:
+        rows = [
+            "project: acme",
+            "state: ready for the next message",
+            "in progress: 20260101000101_quill-task quill",
+            "completed 3, last: 20260101000104_tern-task tern",
+            "\u276f pause",
+            "plan",
+            "resume",
+            "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
+            "\u2502 forgel> /     \u2502",
+            "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+        ]
+        self.assertEqual(
+            suggestion_rows(rows, 8), ["\u276f pause", "plan", "resume"]
+        )
+
+    def test_a_narrowed_list_holds_only_its_entry(self) -> None:
+        rows = [
+            "in progress: 20260101000101_quill-task quill",
+            "\u276f resume",
+            "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
+            "\u2502 forgel> /res  \u2502",
+            "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+        ]
+        self.assertEqual(suggestion_rows(rows, 3), ["\u276f resume"])
+
+    def test_the_prompt_row_is_the_row_the_prompt_stands_on(self) -> None:
+        rows = ["state: ready", "forgel> a message", "|"]
+        self.assertEqual(prompt_row_of(rows), 1)
+
+
+class UnfilteredListTest(unittest.TestCase):
+    """The unfiltered list is read from its newest drawing, project by project."""
+
+    PROJECTS = ("terminal-e2e-a", "terminal-e2e-b")
+
+    def _states(self, screen: str) -> tuple[str, str]:
+        block = Steps._unfiltered_block(screen)
+        return (
+            Steps._stated_state(block, self.PROJECTS[0], self.PROJECTS),
+            Steps._stated_state(block, self.PROJECTS[1], self.PROJECTS),
+        )
+
+    def test_every_project_is_read_with_its_own_state(self) -> None:
+        screen = (
+            "Projects: 2 * terminal-e2e-a terminal e2e gen 1 task running "
+            "terminal-e2e-b terminal e2e second gen 1 task running\n"
+            "no project selected\n"
+            "\u250c\u2500\u2500\u2500\u2500\u2510\n"
+            "\u2502 forgel> \u2502\n"
+            "\u2514\u2500\u2500\u2500\u2500\u2518"
+        )
+        self.assertEqual(self._states(screen), ("task running", "task running"))
+
+    def test_a_newer_list_states_where_each_project_stands_now(self) -> None:
+        screen = (
+            "Projects: 2 * terminal-e2e-a terminal e2e gen 1 task running "
+            "terminal-e2e-b terminal e2e second gen 1 task running\n"
+            "no project selected\n"
+            "Projects: 2 * terminal-e2e-a terminal e2e gen 1 task paused "
+            "terminal-e2e-b terminal e2e second gen 1 task running\n"
+            "no project selected\n"
+        )
+        self.assertEqual(self._states(screen), ("task paused", "task running"))
+
+    def test_a_screen_without_a_list_states_no_state(self) -> None:
+        screen = "project: none (no project is set)\nno project selected\n"
+        self.assertEqual(Steps._unfiltered_block(screen), "")
+        self.assertEqual(self._states(screen), ("", ""))
+
+    def test_a_project_that_is_not_listed_states_no_state(self) -> None:
+        screen = (
+            "Projects: 1 * terminal-e2e-a terminal e2e gen 1 task paused\n"
+            "no project selected\n"
+        )
+        self.assertEqual(self._states(screen), ("task paused", ""))
 
 
 if __name__ == "__main__":

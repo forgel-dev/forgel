@@ -154,6 +154,17 @@ the release.
   the description presents the new arrangement and no longer presents the one
   it replaced.
 
+#### Admitted additional change: the session state reports the questions agents wait on
+
+- A client that follows a session learns of the questions without sending
+  anything: the session's own report carries the questions its project's agents
+  wait on, in the order they were asked, each with its text, whether it takes one
+  answer or several, every option's label and description in the order offered
+  and the always-available own-words answer. A question raised while the session
+  is open appears in the report from then on, an answered question stops being
+  reported as waiting, and a session with no project reports none. Reporting a
+  question answers nothing and changes no work.
+
 #### Admitted additional change: what the client's real-terminal verification proves
 
 - The client's real-terminal end-to-end run judges the first screen of the
@@ -188,18 +199,43 @@ the release.
   plainly that none is selected and names no task of any project.
 - The run starts the installed client in a folder inside a repository attached
   to a project while another project is selected for the engine's session, and
-  judges that the folder's project is shown as active and that the screen says
-  the startup folder determined it. It starts the client where no attached
-  repository exists while the engine is working on a release with every task
-  stopped, and judges that this project is shown with the engine named as its
-  source. It starts the client where neither names a project and judges that the
-  screen states plainly that no project is active and names no task. A wrong
-  project, a missing or wrong source, or a task of another project turns those
-  steps red.
-- The engine's answer about the project it is working on names the project whose
-  release it is advancing, preparing for publication or finalizing, so a session
-  started outside every attached repository inherits that project even while no
-  task runs.
+  judges that the folder's project is shown as active, that the screen says the
+  startup folder determined it, that only that project's work appears and that
+  a message sent in the session belongs to it. It starts the client where
+  neither the folder nor a command names a project while the engine is working
+  on a release with every task stopped, and judges that the screen states the
+  unfiltered mode, that the engine's project is not presented as the active one
+  and that no source names the engine. It starts the client with no project set
+  and judges that the messages of several projects appear unfiltered and none is
+  hidden. It names a project with the owner's own command and judges that the
+  project becomes active with the owner named as its source, that only that
+  project's new work appears, that another project's new work never does and
+  that a message sent in the session belongs to it. A wrong project, a missing
+  or wrong source, a message of another project, or a project inherited from the
+  engine turns those steps red.
+- The run resizes the session repeatedly, narrower and wider than the starting
+  width and at narrow and short sizes, and judges the whole visible screen and
+  its bottom for stray frame characters, borders or misplaced text; it also
+  resizes while an answer is being drawn and while the input window holds text,
+  and judges that the screen stays readable with the input content and the caret
+  intact.
+- The run pastes a block of several lines through the terminal's own clipboard
+  and paste key and judges that the block lands whole in the input window with
+  nothing sent; after Enter it judges that exactly that text, line breaks
+  included, reached the engine as one message and only once.
+- The run poses agent questions through the engine's own question mechanism and
+  judges from the screen and the engine's record: a single-select question
+  answered by picking an option delivers exactly that option, a single-select
+  question answered in the owner's own words delivers exactly that text and no
+  option, a multi-select question delivers exactly the checked options together
+  with the typed answer, and three pending questions are shown together as one
+  list, answered one after another and delivered to the asking agent only after
+  all are settled.
+- The run types a slash and judges that the list of the engine's commands opens,
+  that a prefix narrows it to the matching command, that the arrows move the
+  highlight and Enter runs the highlighted command, that the same command typed
+  by hand gives the same engine result, and that with no list open the arrows
+  stay in the input and Enter still sends ordinary text.
 - The run sends a message in a real session and judges that the work in progress
   is named while the engine works, that the same two rows follow that work as it
   moves on, and that the session settles on the answer and stops saying it is

@@ -19,21 +19,28 @@ The scenario drives, as separately reported steps: the startup identity block
 told apart by the colour the terminal draws for each and the border around the
 input window, the compact working-state area of the selected project on the
 first screen, the same area following the work while that session stays open,
-the area of a second project the session is started on, a session started inside
-a project's repository while the engine's session holds another project, a
-session started where no attached repository exists, a session with no project
-selected at all, a sent message whose work and release are followed while the
-engine works, a message longer than one row navigated with Up and Down, typing a
-message, entering a command, selecting text and copying it (over the identity
-block and across a section border), opening the detailed view of the agent's own
-activity and returning from it, reading a change as a diff before it is decided,
-an answer written as markdown and code, a multi-line message, a message
-corrected in place inside one line and inside a message of several lines, an
-answer longer than the window, scrolling through earlier output, idling, resizing
-the window, interrupting a running answer and continuing the conversation. Every
-step states its expected observable outcome and records the screen and clipboard
-evidence it was judged on. A step that cannot be exercised is a failure: nothing
-is skipped here, and one red step makes the gate red.
+the area of a second project the session is started on, a project taken from the
+startup folder, a session started where neither the folder nor a command names a
+project and no project inherited from the engine, a project set by the owner's
+command, every project's messages shown unfiltered with none set, a sent message
+whose work and release are followed while the engine works, a message longer
+than one row navigated with Up and Down, typing a message, entering a command
+through the slash suggestion list with arrows and Enter and the same command
+typed by hand, ordinary arrows and Enter with no list open, selecting text and
+copying it (over the identity block and across a section border), opening the
+detailed view of the agent's own activity and returning from it, reading a
+change as a diff before it is decided, an answer written as markdown and code, a
+multi-line message, a genuine terminal paste that waits for Enter, a message
+corrected in place inside one line and inside a message of several lines,
+an answer longer than the window, scrolling through earlier output, idling,
+resizing the window repeatedly and during an answer, interrupting a running
+answer and continuing the conversation, and then, in sessions of their own,
+single-select questions answered by picking an option and by typing, a
+multi-select question and several pending questions shown as a list. Every step
+states its expected observable outcome
+and records the screen and clipboard evidence it was judged on. A step that
+cannot be exercised is a failure: nothing is skipped here, and one red step
+makes the gate red.
 """
 
 from __future__ import annotations
@@ -62,6 +69,7 @@ from forgel.ledger import Ledger  # noqa: E402
 from forgel.program_manifest import set_entries  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
+from forgel import questions as question_store  # noqa: E402
 from forgel.release_train import (  # noqa: E402
     TERMINAL_RELEASE_STATUSES,
     list_releases,
@@ -109,7 +117,12 @@ from terminal_driver import (  # noqa: E402
     MULTI_EDITED_ANSWER,
     MULTI_LINE,
     MULTI_LINE_ANSWER,
+    ORDINARY_MESSAGE,
     PROMPT,
+    PASTED_ANSWER,
+    PASTED_TEXT,
+    RESIZE_ANSWER,
+    RESIZE_MESSAGE,
     SLOW_MESSAGE,
     SLOW_SECONDS,
     TYPING_BOUND,
@@ -160,6 +173,108 @@ ENGINE_RELEASE_REQUEST = "Advance the work the engine is doing."
 # The character the long wrapped message is edited with. It appears nowhere in
 # the message, so where it lands is where the caret was.
 LONG_MARK = "7"
+
+# The agent that holds the question capability and asks the run's questions.
+# The questions are recorded through the engine's own question store, so the
+# client renders them from what the engine reports and its answers are recorded
+# as the answers to the questions that asked them.
+QUESTION_AGENT = "planner"
+PICK_QUESTION: dict[str, Any] = {
+    "prompt": "Which marker should the fixture summary carry?",
+    "options": (
+        {"label": "amber", "description": "the warm amber marker"},
+        {"label": "basalt", "description": "the cool basalt marker"},
+        {"label": "cedar", "description": "the green cedar marker"},
+    ),
+    "pick": 1,
+}
+TYPED_QUESTION: dict[str, Any] = {
+    "prompt": "How should the summary open, in your own words?",
+    "options": (
+        {
+            "label": "with the identity",
+            "description": "open with the product identity",
+        },
+        {
+            "label": "with the work",
+            "description": "open with the running work",
+        },
+    ),
+    "text": "Open with the sentence the owner typed.",
+}
+MULTI_QUESTION: dict[str, Any] = {
+    "prompt": "Which fixture parts should the summary cover?",
+    "options": (
+        {"label": "overview", "description": "the whole repository"},
+        {"label": "module", "description": "the greeting module"},
+        {"label": "notes", "description": "the fixture notes"},
+    ),
+    "checked": (0, 2),
+    "text": "Mention the owner's decision too.",
+}
+# Several questions pending at once, each with its own answer so an answer can
+# only be attributed to the question it was given for.
+LIST_QUESTIONS: tuple[dict[str, Any], ...] = (
+    {
+        "prompt": "Which order should the first list answer be?",
+        "options": (
+            {"label": "first-alpha", "description": "the alpha order"},
+            {"label": "first-beta", "description": "the beta order"},
+        ),
+        "pick": 0,
+    },
+    {
+        "prompt": "Which order should the second list answer be?",
+        "options": (
+            {"label": "second-alpha", "description": "the alpha order"},
+            {"label": "second-beta", "description": "the beta order"},
+        ),
+        "pick": 0,
+    },
+    {
+        "prompt": "Which order should the third list answer be?",
+        "options": (
+            {"label": "third-alpha", "description": "the alpha order"},
+            {"label": "third-beta", "description": "the beta order"},
+        ),
+        "pick": 0,
+    },
+)
+# What the client draws while a question waits for an answer, and what it
+# states once the answer is taken. The answer form is the part that leaves the
+# screen when the question no longer waits; the statement of the taken answer
+# names the question it belongs to, so it stays.
+QUESTION_FORM = "your own answer"
+ANSWER_TAKEN = "answer taken"
+# The engine commands the client forwards, in the order its list offers them.
+SLASH_COMMANDS = ("pause", "plan", "resume", "status", "task", "tasks", "use")
+# The prefix narrows the list to the one command it begins with.
+SLASH_PREFIX = "res"
+SLASH_COMMAND = "resume"
+# The command typed by hand, without accepting a suggestion.
+HAND_COMMAND = "resume"
+# The text the input window holds while the window is resized.
+RESIZE_TEXT = "This text must survive the resize."
+
+
+def question_ask(
+    layout: ProjectLayout,
+    spec: dict[str, Any],
+    multi_select: bool = False,
+) -> dict[str, Any]:
+    """Pose one question through the engine's own question mechanism."""
+
+    question = question_store.ask(
+        layout,
+        QUESTION_AGENT,
+        spec["prompt"],
+        question_store.option_items(spec["options"]),
+        multi_select=multi_select,
+        session="",
+        actor="terminal e2e",
+    )
+    return question.payload()
+
 
 # The two disposable projects the session is started on, and the work each of
 # them holds: the tasks it finished in the order it finished them, the task it
@@ -244,6 +359,7 @@ FOLDER_ORIGIN_MARKS = (
 )
 SELECTION_ORIGIN_MARKS = (
     "your selection",
+    "your own selection",
     "your choice",
     "you selected",
     "selected by",
@@ -556,6 +672,152 @@ def input_frame(rows: Sequence[str], prompt_row: int) -> tuple[int, ...]:
         if not (row.startswith(INPUT_SIDE) and row.endswith(INPUT_SIDE)):
             return ()
     return tuple(range(top, bottom + 1))
+
+
+def clean_frame(rows: Sequence[str], prompt_row: int) -> tuple[bool, str]:
+    """Whether the live region and the bottom of the screen are clean.
+
+    The input window must be an intact box and nothing may be drawn below it.
+    Around the live region at the bottom, every frame character must belong to
+    a complete box: these are the rows a resize draws again, so an orphan side,
+    corner or rule there is a leftover. A finished code block above the live
+    region is a box of its own and is not a leftover of the frame.
+    """
+
+    frame = input_frame(rows, prompt_row)
+    if not frame:
+        around = [
+            "%d:%r" % (index, rows[index])
+            for index in range(
+                max(0, prompt_row - 3), min(len(rows), prompt_row + 3)
+            )
+        ]
+        return False, (
+            "the input window is not enclosed by an intact frame at prompt "
+            "row %d; the rows around it are %s"
+            % (prompt_row, " | ".join(around))
+        )
+    inside = set(frame)
+    fragments = frozenset(
+        (
+            INPUT_TOP_LEFT,
+            INPUT_TOP_RIGHT,
+            INPUT_BOTTOM_LEFT,
+            INPUT_BOTTOM_RIGHT,
+            INPUT_SIDE,
+        )
+    )
+    boxes = _complete_boxes(rows)
+    bottom = frame[-1]
+    live_start = max(0, frame[0] - 8)
+    stray: list[int] = []
+    for index, row in enumerate(rows):
+        if index in inside or index in boxes:
+            continue
+        text = row.strip()
+        if index < live_start:
+            continue
+        if any(character in fragments for character in text):
+            stray.append(index)
+        elif text and set(text) <= {"\u2500"} and not _section_rule(rows, index):
+            stray.append(index)
+    below = [
+        index for index in range(bottom + 1, len(rows)) if rows[index].strip()
+    ]
+    top = rows[frame[0]].strip()
+    bottom_row = rows[frame[-1]].strip()
+    intact = (
+        top.startswith(INPUT_TOP_LEFT)
+        and top.endswith(INPUT_TOP_RIGHT)
+        and bottom_row.startswith(INPUT_BOTTOM_LEFT)
+        and bottom_row.endswith(INPUT_BOTTOM_RIGHT)
+    )
+    ok = intact and not stray and not below
+    if ok:
+        return True, "the frame stands alone and nothing is drawn below it"
+    return False, (
+        "the frame %s; frame characters stand on row(s) %s outside it; the "
+        "row(s) %s below its bottom edge carry text: %s"
+        % (
+            "is intact" if intact else "is broken",
+            ", ".join(str(index) for index in stray) or "none",
+            ", ".join(str(index) for index in below) or "none",
+            " | ".join(rows[index].strip() for index in below) or "none",
+        )
+    )
+
+
+def _complete_boxes(rows: Sequence[str]) -> set[int]:
+    """The rows of every complete box drawn on the screen, the frame included."""
+
+    inside: set[int] = set()
+    index = 0
+    while index < len(rows):
+        top = rows[index].strip()
+        if not (
+            top.startswith(INPUT_TOP_LEFT) and top.endswith(INPUT_TOP_RIGHT)
+        ):
+            index += 1
+            continue
+        start = index
+        index += 1
+        while index < len(rows):
+            text = rows[index].strip()
+            if text.startswith(INPUT_BOTTOM_LEFT) and text.endswith(
+                INPUT_BOTTOM_RIGHT
+            ):
+                inside.update(range(start, index + 1))
+                index += 1
+                break
+            if not (text.startswith(INPUT_SIDE) and text.endswith(INPUT_SIDE)):
+                index = start + 1
+                break
+            index += 1
+    return inside
+
+
+def _section_rule(rows: Sequence[str], index: int) -> bool:
+    """Whether a rule-only row continues a labelled section heading."""
+
+    for neighbour in (index - 1, index + 1):
+        if not 0 <= neighbour < len(rows):
+            continue
+        text = rows[neighbour].strip()
+        if "\u2500" in text and any(character.isalpha() for character in text):
+            return True
+    return False
+
+
+def suggestion_rows(rows: Sequence[str], prompt_row: int) -> list[str]:
+    """The rows of the suggestion list, drawn directly above the input frame."""
+
+    frame = input_frame(rows, prompt_row)
+    if not frame:
+        return []
+    end = frame[0]
+    start = end
+    while start > 0:
+        text = rows[start - 1]
+        if not text.strip():
+            break
+        if (
+            WORK_ROW.match(text)
+            or PROJECT_ROW.match(text)
+            or TASK_ROW.match(text)
+        ):
+            break
+        start -= 1
+    return [row.strip() for row in rows[start:end] if row.strip()]
+
+
+def prompt_row_of(rows: Sequence[str]) -> int:
+    """The row the session's prompt stands on, or the last row it filled."""
+
+    found = [index for index, row in enumerate(rows) if PROMPT in row]
+    if found:
+        return found[-1]
+    filled = [index for index, row in enumerate(rows) if row.strip()]
+    return filled[-1] if filled else 0
 
 
 def region_rows(
@@ -871,6 +1133,7 @@ class Steps:
         self.work: Terminal | None = None
         self.screen = ""
         self.prompt_row = 0
+        self.slash_answer = ""
         self.selected_tokens = work_tokens(SELECTED_WORK)
         self.other_tokens = work_tokens(OTHER_WORK)
         self.every_token = self.selected_tokens + self.other_tokens
@@ -1042,6 +1305,155 @@ class Steps:
         home = Path(self.values["FORGEL_CODE_HOME"]).parent / name
         home.mkdir(parents=True, exist_ok=True)
         return dict(self.values, FORGEL_CODE_HOME=str(home))
+
+    # -- the agent question surface --------------------------------------
+    def _posed(self, spec: dict[str, Any], multi_select: bool = False) -> dict[str, Any]:
+        """Pose one question through the engine's own mechanism."""
+
+        return question_ask(
+            self.fixture.selected_layout, spec, multi_select=multi_select
+        )
+
+    def _settle_questions(self) -> None:
+        """Leave no question of an earlier scenario waiting for an answer.
+
+        Each question scenario shows the questions it poses, so a question an
+        earlier scenario left open would be drawn beside them and make the
+        screen say something the scenario did not ask for. The engine records
+        the decline itself; the session has nothing to do with it.
+        """
+
+        for item in question_store.pending(self.fixture.selected_layout):
+            question_store.decline(
+                self.fixture.selected_layout, item.id, actor="terminal e2e"
+            )
+
+    def _question_waited(self, terminal: Terminal, specs: Sequence[dict[str, Any]]) -> str:
+        """A session's screen once the given questions are drawn on it."""
+
+        wanted = [spec["prompt"] for spec in specs]
+        for spec in specs:
+            for option in spec["options"]:
+                wanted.extend((option["label"], option["description"]))
+        return terminal.wait_for(
+            lambda value: all(text in value for text in wanted),
+            timeout=SEND_TIMEOUT,
+        )
+
+    def _question_shown(
+        self, name: str, screen: str, specs: Sequence[dict[str, Any]]
+    ) -> None:
+        wanted: list[str] = []
+        for spec in specs:
+            wanted.append(spec["prompt"])
+            for option in spec["options"]:
+                wanted.extend((option["label"], option["description"]))
+        missing = [text for text in wanted if text not in screen]
+        self._add(
+            name,
+            not missing,
+            "expected the screen to show %s; it is missing %s; the screen "
+            "shows: %s"
+            % (
+                ", ".join(repr(text) for text in wanted),
+                ", ".join(repr(text) for text in missing) or "nothing",
+                tail(screen, 900),
+            ),
+        )
+
+    def _answered_question(
+        self, asked: dict[str, Any], timeout: float = 60.0
+    ) -> Any:
+        """The engine's record of a question once the owner has answered it."""
+
+        deadline = time.monotonic() + timeout
+        question = question_store.get(
+            self.fixture.selected_layout, asked["id"]
+        )
+        while (
+            question.status == question_store.PENDING
+            and time.monotonic() < deadline
+        ):
+            time.sleep(0.1)
+            question = question_store.get(
+                self.fixture.selected_layout, asked["id"]
+            )
+        return question
+
+    # -- the suggestion list ---------------------------------------------
+    def _suggestions(self, screen: str) -> list[str]:
+        rows = screen_lines(screen)
+        return suggestion_rows(rows, prompt_row_of(rows))
+
+    def _wait_list(
+        self,
+        terminal: Terminal,
+        predicate: Any,
+        timeout: float = 30.0,
+    ) -> str:
+        return terminal.wait_for(
+            lambda value: predicate(self._suggestions(value)),
+            timeout=timeout,
+        )
+
+    # -- the fixture work a project scope is judged on -------------------
+    def _hold_live_work(self) -> tuple[list[tuple[ProjectLayout, str, str]], str, str]:
+        """Make both fixture projects hold one running task each.
+
+        The task of each project is chosen from the words its own work was
+        recorded with, so a screen can be read for exactly one project's work
+        and never another's.
+        """
+
+        held: list[tuple[ProjectLayout, str, str]] = []
+        titles: list[str] = []
+        for layout, work in (
+            (self.fixture.selected_layout, SELECTED_WORK),
+            (self.fixture.other_layout, OTHER_WORK),
+        ):
+            tasks = list_tasks(layout)
+            chosen = next(
+                (
+                    token
+                    for token in work_tokens(work)
+                    if any(str(task.get("title")) == token for task in tasks)
+                ),
+                "",
+            )
+            if not chosen:
+                raise GateError(
+                    "a fixture project holds no task the work was recorded with"
+                )
+            task = next(
+                item for item in tasks if str(item.get("title")) == chosen
+            )
+            held.append(
+                (layout, str(task["id"]), str(task.get("status") or ""))
+            )
+            update_task(layout, str(task["id"]), status="running")
+            titles.append(chosen)
+        return held, titles[0], titles[1]
+
+    def _move_work(
+        self, layout: ProjectLayout, title: str
+    ) -> tuple[ProjectLayout, str, str]:
+        """Start one named task of a project, so its work reports a new title."""
+
+        task = next(
+            (
+                item
+                for item in list_tasks(layout)
+                if str(item.get("title")) == title
+            ),
+            None,
+        )
+        if task is None:
+            raise GateError(
+                f"the fixture holds no task titled {title!r} to move"
+            )
+        previous = str(task.get("status") or "")
+        update_task(layout, str(task["id"]), status="running")
+        return (layout, str(task["id"]), previous)
 
     @staticmethod
     def _names(row: str, identifiers: Sequence[str]) -> bool:
@@ -1814,62 +2226,130 @@ class Steps:
 
         The engine's own session is held on the other project while the client
         is started in a folder of the selected project, so only the folder can
-        name the selected project. The screen must name it as the active one
-        and say where it came from.
+        name the selected project. The screen must name it as the active one,
+        say where it came from, show only its work, and give everything the
+        owner sends to it.
         """
 
         wanted = (self.fixture.selected, SELECTED_PROJECT)
         unwanted = (self.fixture.other, OTHER_PROJECT)
-        self._select(self.fixture.other, self.work_values)
+        parked = self._park_work()
+        releases = self._park_releases()
+        held: list[tuple[ProjectLayout, str, str]] = []
+        selected_token = ""
+        terminal: Terminal | None = None
         try:
-            screen = self._second_session(
-                self._client_home("by-folder"), self.repo
+            held, selected_token, other_token = self._hold_live_work()
+            self._select(self.fixture.other, self.work_values)
+            terminal = self._session(self._client_home("by-folder"), self.repo)
+            screen = self._still(terminal)
+            rows = self._project_rows(screen)
+            named = [row for row in rows if self._names(row, wanted)]
+            leaked = [row for row in rows if self._names(row, unwanted)]
+            origins = [project_origin(row) for row in named]
+            self._add(
+                "active project: a session started inside a repository attached "
+                "to a project shows that project as active with no manual step",
+                bool(named) and not leaked,
+                "expected %r to be the active project in a session started in "
+                "its own repository, while the engine's session held %r; the "
+                "rows that state a project are: %s"
+                % (
+                    SELECTED_PROJECT,
+                    OTHER_PROJECT,
+                    " | ".join(row.strip() for row in rows) or "no such row",
+                ),
+            )
+            self._add(
+                "active project: the screen says the active project was taken "
+                "from the startup folder",
+                "folder" in origins,
+                "expected the row naming %r to state that the startup folder "
+                "determined it; the rows that state a project, with the source "
+                "each states, are: %s"
+                % (
+                    SELECTED_PROJECT,
+                    " | ".join(
+                        "%s [%s]" % (row.strip(), project_origin(row))
+                        for row in named
+                    )
+                    or "no such row",
+                ),
+            )
+            area = self._area(screen)
+            self._add(
+                "project by folder: only the folder project's work appears and "
+                "no work of another project",
+                selected_token
+                in self._named(area, self.selected_tokens)
+                and not self._named(area, self.other_tokens),
+                "expected the section to name the running task %r of %r and no "
+                "task of %r; it names %s; the rows naming a task are: %s"
+                % (
+                    selected_token,
+                    SELECTED_PROJECT,
+                    OTHER_PROJECT,
+                    ", ".join(
+                        self._named(area, self.selected_tokens + self.other_tokens)
+                    )
+                    or "no task",
+                    self._shown(area) or "no such row",
+                ),
+            )
+            self._add(
+                "project by folder: a message of another project never appears "
+                "in the folder project's session",
+                other_token not in screen,
+                "expected the session of %r to show no work of %r; the task %r "
+                "of the other project %s on the screen: %s"
+                % (
+                    SELECTED_PROJECT,
+                    OTHER_PROJECT,
+                    other_token,
+                    "appears" if other_token in screen else "does not appear",
+                    tail(screen, 700),
+                ),
+            )
+            terminal.type(MESSAGE)
+            terminal.press("Return")
+            answered = terminal.wait_for(
+                lambda value: ANSWER in value, timeout=SEND_TIMEOUT
+            )
+            session = session_project_of(
+                Path(self.values["FORGEL_ENGINE"]), self.values
+            )
+            self._add(
+                "project by folder: everything sent in the session belongs to "
+                "the folder project",
+                ANSWER in answered and session == self.fixture.selected,
+                "expected the sent message to be answered and the engine's "
+                "session to hold %r, not the %r it held before; it holds %r "
+                "and the screen shows: %s"
+                % (
+                    self.fixture.selected,
+                    self.fixture.other,
+                    session or "no project",
+                    tail(answered, 600),
+                ),
             )
         finally:
+            if terminal is not None:
+                terminal.close()
+            self._restore_work(held)
+            self._restore_releases(releases)
+            self._restore_work(parked)
             self._select(self.fixture.selected, self.work_values)
-        rows = self._project_rows(screen)
-        named = [row for row in rows if self._names(row, wanted)]
-        leaked = [row for row in rows if self._names(row, unwanted)]
-        origins = [project_origin(row) for row in named]
-        self._add(
-            "active project: a session started inside a repository attached to "
-            "a project shows that project as active with no manual step",
-            bool(named) and not leaked,
-            "expected %r to be the active project in a session started in its "
-            "own repository, while the engine's session held %r; the rows that "
-            "state a project are: %s"
-            % (
-                SELECTED_PROJECT,
-                OTHER_PROJECT,
-                " | ".join(row.strip() for row in rows) or "no such row",
-            ),
-        )
-        self._add(
-            "active project: the screen says the active project was taken from "
-            "the startup folder",
-            "folder" in origins,
-            "expected the row naming %r to state that the startup folder "
-            "determined it; the rows that state a project, with the source "
-            "each states, are: %s"
-            % (
-                SELECTED_PROJECT,
-                " | ".join(
-                    "%s [%s]" % (row.strip(), project_origin(row))
-                    for row in named
-                )
-                or "no such row",
-            ),
-        )
 
-    # -- the active project inherited from the engine ----------------------
-    def engine_project(self) -> None:
-        """Started where no attached repository exists while release work runs.
+    # -- the project is never inherited from the engine -------------------
+    def no_inheritance(self) -> None:
+        """Started where neither the folder nor a command names a project.
 
         The engine's own session is on the selected project, every fixture task
         is parked and the selected project's release is in progress, so the
-        engine is working on that project without a running task. The client is
-        started in a folder that belongs to none, so only the engine can name a
-        project. The screen must name it and say it was inherited.
+        engine is working on a project. The client is started in a folder that
+        belongs to none and no command names a project, so only the removed
+        inheritance rule could name one. The screen must state the unfiltered
+        mode and must not present the engine's project as its own.
         """
 
         wanted = (self.fixture.selected, SELECTED_PROJECT)
@@ -1877,6 +2357,7 @@ class Steps:
         parked = self._park_work()
         releases = self._park_releases()
         release: dict[str, Any] | None = None
+        terminal: Terminal | None = None
         try:
             release = self._start_engine_release()
             set_session_project(
@@ -1885,17 +2366,20 @@ class Steps:
             engine_active = active_project_of(
                 Path(self.values["FORGEL_ENGINE"]), self.values
             )
-            screen = self._second_session(
-                self._client_home("by-engine"), self.fixture.neutral
+            terminal = self._session(
+                self._client_home("no-inheritance"), self.fixture.neutral
             )
+            screen = self._still(terminal)
         finally:
+            if terminal is not None:
+                terminal.close()
             if release is not None:
                 self._end_release(release)
             self._restore_releases(releases)
             self._restore_work(parked)
         self._add(
-            "active project: the engine reports the project whose release it "
-            "is working on while no task runs",
+            "no inheritance: the engine is working on a project while no "
+            "fixture task runs",
             engine_active == self.fixture.selected,
             "every fixture task was parked and %r's release was in progress; "
             "expected the engine to name %r, it named %r"
@@ -1906,39 +2390,390 @@ class Steps:
             ),
         )
         rows = self._project_rows(screen)
-        named = [row for row in rows if self._names(row, wanted)]
-        leaked = [row for row in rows if self._names(row, unwanted)]
-        origins = [project_origin(row) for row in named]
+        named = [
+            row
+            for row in rows
+            if self._names(row, wanted) or self._names(row, unwanted)
+        ]
+        origins = [project_origin(row) for row in rows]
+        stated = [
+            row for row in screen_lines(screen) if says_no_project(row)
+        ]
         self._add(
-            "active project: a session started where no attached repository "
-            "exists shows the project the engine is working on",
-            bool(named) and not leaked,
-            "expected %r, the project whose release the engine was working on "
-            "with every task parked, in a session started in a folder that "
-            "belongs to none; the rows that state a project are: %s"
+            "no inheritance: a session started where neither the folder nor a "
+            "command names a project states the unfiltered mode and presents "
+            "no project as active",
+            bool(stated) and not named,
+            "expected a plain statement that no project is set and no row "
+            "naming a project; the project rows are: %s; the statements that "
+            "no project is set are: %s; the screen shows: %s"
             % (
-                SELECTED_PROJECT,
                 " | ".join(row.strip() for row in rows) or "no such row",
+                " | ".join(row.strip() for row in stated) or "none",
+                tail(screen, 700),
             ),
         )
         self._add(
-            "active project: the screen says the active project was inherited "
-            "from the engine",
-            "engine" in origins,
-            "expected the row naming %r to state that the engine's current "
-            "project determined it; the rows that state a project, with the "
-            "source each states, are: %s"
+            "no inheritance: the engine's current project is not presented as "
+            "the active project and no source names the engine",
+            not named and "engine" not in origins,
+            "expected no project row to name %r, the project the engine was "
+            "working on, and no row to state an engine source; the rows that "
+            "state a project, with the source each states, are: %s"
             % (
                 SELECTED_PROJECT,
                 " | ".join(
                     "%s [%s]" % (row.strip(), project_origin(row))
-                    for row in named
+                    for row in rows
                 )
                 or "no such row",
             ),
         )
+        shown = any(
+            "release" in row.casefold() and "running" in row.casefold()
+            for row in screen_lines(screen)
+            if WORK_ROW.match(row)
+        )
+        self._add(
+            "no inheritance: the unfiltered session still shows the daemon's "
+            "work while naming no project of its own",
+            shown,
+            "expected the unfiltered stream to show the release the engine was "
+            "running as a work row while no project is set; the work rows are: "
+            "%s; the screen shows: %s"
+            % (
+                " | ".join(
+                    row.strip()
+                    for row in screen_lines(screen)
+                    if WORK_ROW.match(row)
+                )
+                or "no such row",
+                tail(screen, 700),
+            ),
+        )
 
     # -- 6. the work and the release moving while the engine works ---------
+    def _near_prompt(
+        self, screen: str
+    ) -> list[tuple[int, str]]:
+        """The rows naming a task in the live area just above the input."""
+
+        return [
+            (index, row)
+            for index, row in self._area(screen)
+            if 0 <= self.prompt_row - index <= 6
+        ]
+
+    def project_command(self) -> None:
+        """A session with no project, switched to one by the owner's command.
+
+        The session starts outside every attached repository, so neither the
+        folder nor the engine's session names a project. The owner's command
+        names one; from then on only that project's new work appears, another
+        project's new work never does, and a message sent in the session is
+        attributed to the active project.
+        """
+
+        parked = self._park_work()
+        releases = self._park_releases()
+        held: list[tuple[ProjectLayout, str, str]] = []
+        fresh: tuple[ProjectLayout, str, str] | None = None
+        terminal: Terminal | None = None
+        try:
+            held, selected_token, other_token = self._hold_live_work()
+            self._select(self.fixture.other, self.work_values)
+            terminal = self._session(
+                self._client_home("by-command"), self.fixture.neutral
+            )
+            start = self._still(terminal)
+            self.prompt_row = prompt_row_of(screen_lines(start))
+            stated = [
+                row for row in screen_lines(start) if says_no_project(row)
+            ]
+            self._add(
+                "project by command: the session starts with no project, "
+                "outside every attached repository",
+                bool(stated),
+                "expected a plain statement that no project is set before the "
+                "owner names one; the screen shows: %s"
+                % tail(start, 700),
+            )
+            terminal.type("switch to %s" % self.fixture.selected)
+            terminal.press("Return")
+            screen = terminal.wait_for(
+                lambda value: any(
+                    self._names(row, (self.fixture.selected, SELECTED_PROJECT))
+                    and project_origin(row) == "selection"
+                    for row in self._project_rows(value)
+                ),
+                timeout=SEND_TIMEOUT,
+            )
+            self.screen = screen
+            self.prompt_row = prompt_row_of(screen_lines(screen))
+            rows = self._project_rows(screen)
+            chosen = [
+                row
+                for row in rows
+                if self._names(row, (self.fixture.selected, SELECTED_PROJECT))
+            ]
+            self._add(
+                "project by command: the project named by the owner's command "
+                "becomes active and the screen says the owner chose it",
+                bool(chosen) and all(project_origin(row) == "selection" for row in chosen),
+                "expected %r to be the active project, with the screen saying "
+                "it was the owner's own selection; the project rows, with the "
+                "source each states, are: %s"
+                % (
+                    SELECTED_PROJECT,
+                    " | ".join(
+                        "%s [%s]" % (row.strip(), project_origin(row))
+                        for row in rows
+                    )
+                    or "no such row",
+                ),
+            )
+            scoped = terminal.wait_for(
+                lambda value: selected_token in value, timeout=SEND_TIMEOUT
+            )
+            self.screen = scoped
+            self.prompt_row = prompt_row_of(screen_lines(scoped))
+            near = self._near_prompt(scoped)
+            self._add(
+                "project by command: only the active project's work appears "
+                "and no work of another project",
+                selected_token in self._named(near, self.selected_tokens)
+                and not self._named(near, self.other_tokens),
+                "expected the live area to name the running task %r of %r and "
+                "no task of %r; it names %s; the rows naming a task are: %s"
+                % (
+                    selected_token,
+                    SELECTED_PROJECT,
+                    OTHER_PROJECT,
+                    ", ".join(
+                        self._named(near, self.selected_tokens + self.other_tokens)
+                    )
+                    or "no task",
+                    self._shown(near) or "no such row",
+                ),
+            )
+            fresh_title = OTHER_WORK["running"]
+            fresh = self._move_work(self.fixture.other_layout, fresh_title)
+            time.sleep(5.0)
+            after = self._still(terminal)
+            self.prompt_row = prompt_row_of(screen_lines(after))
+            self._add(
+                "project by command: new work of another project never appears "
+                "in the active project's session",
+                fresh_title not in after,
+                "expected the session of %r to show nothing of %r's new work; "
+                "the task %r %s on the screen: %s"
+                % (
+                    SELECTED_PROJECT,
+                    OTHER_PROJECT,
+                    fresh_title,
+                    "appears" if fresh_title in after else "does not appear",
+                    tail(after, 700),
+                ),
+            )
+            terminal.type(MESSAGE)
+            terminal.press("Return")
+            answered = terminal.wait_for(
+                lambda value: ANSWER in value, timeout=SEND_TIMEOUT
+            )
+            session = session_project_of(
+                Path(self.values["FORGEL_ENGINE"]), self.values
+            )
+            self._add(
+                "project by command: a message sent in the session belongs to "
+                "the active project",
+                ANSWER in answered and session == self.fixture.selected,
+                "expected the sent message to be answered and the engine's "
+                "session to hold %r; it holds %r and the screen shows: %s"
+                % (
+                    self.fixture.selected,
+                    session or "no project",
+                    tail(answered, 600),
+                ),
+            )
+        finally:
+            if terminal is not None:
+                terminal.close()
+            if fresh is not None:
+                self._restore_work([fresh])
+            self._restore_work(held)
+            self._restore_releases(releases)
+            self._restore_work(parked)
+            self._select(self.fixture.selected, self.work_values)
+
+    def project_unfiltered(self) -> None:
+        """With no project set, every project's daemon messages appear.
+
+        Both fixture projects hold live work and the session is started where
+        neither the folder nor a command names a project, so no filter applies.
+        Every project's state must be on the screen together, and a change of
+        one project's work must appear for that project while the other's state
+        is left as it was: nothing hidden, nothing dropped.
+        """
+
+        parked = self._park_work()
+        releases = self._park_releases()
+        held: list[tuple[ProjectLayout, str, str]] = []
+        paused: list[tuple[ProjectLayout, str, str]] = []
+        terminal: Terminal | None = None
+        projects = (self.fixture.selected, self.fixture.other)
+        try:
+            held, _selected_title, _other_title = self._hold_live_work()
+            running = {
+                layout: task_id for layout, task_id, _status in held
+            }
+            terminal = self._session(
+                self._client_home("unfiltered"), self.fixture.neutral
+            )
+            states = {project: "task running" for project in projects}
+            screen = self._unfiltered_wait(terminal, states, projects)
+            self.screen = screen
+            self.prompt_row = prompt_row_of(screen_lines(screen))
+            block = self._unfiltered_block(screen)
+            self._add(
+                "no project: every project's own state appears unfiltered while "
+                "the session states that no project is set",
+                all(project in block for project in projects)
+                and all(
+                    self._stated_state(block, project, projects)
+                    == "task running"
+                    for project in projects
+                )
+                and any(says_no_project(row) for row in screen_lines(screen)),
+                "expected the newest unfiltered list to name both projects %r "
+                "and %r, each with its own running work, and the session to "
+                "state that no project is set; the newest list reads %r and the "
+                "screen shows: %s"
+                % (SELECTED_PROJECT, OTHER_PROJECT, block, tail(screen, 900)),
+            )
+
+            selected_task = running[self.fixture.selected_layout]
+            paused.append(
+                (self.fixture.selected_layout, selected_task, "running")
+            )
+            update_task(
+                self.fixture.selected_layout, selected_task, status="paused"
+            )
+            screen = self._unfiltered_wait(
+                terminal,
+                {
+                    self.fixture.selected: "task paused",
+                    self.fixture.other: "task running",
+                },
+                projects,
+            )
+            block = self._unfiltered_block(screen)
+            self._add(
+                "no project: a change of one project's work appears for that "
+                "project and leaves the other project's state in place",
+                self._stated_state(block, self.fixture.selected, projects)
+                == "task paused"
+                and self._stated_state(block, self.fixture.other, projects)
+                == "task running",
+                "expected the unfiltered list to state %r as paused and %r as "
+                "still running; the newest list reads %r and the screen shows: "
+                "%s"
+                % (SELECTED_PROJECT, OTHER_PROJECT, block, tail(screen, 900)),
+            )
+
+            other_task = running[self.fixture.other_layout]
+            paused.append((self.fixture.other_layout, other_task, "running"))
+            update_task(
+                self.fixture.other_layout, other_task, status="paused"
+            )
+            screen = self._unfiltered_wait(
+                terminal,
+                {project: "task paused" for project in projects},
+                projects,
+            )
+            block = self._unfiltered_block(screen)
+            self._add(
+                "no project: the other project's own change appears too, so no "
+                "project's message is hidden or dropped",
+                all(
+                    self._stated_state(block, project, projects) == "task paused"
+                    for project in projects
+                ),
+                "expected the unfiltered list to state both %r and %r as paused "
+                "after each one's own work changed; the newest list reads %r and "
+                "the screen shows: %s"
+                % (SELECTED_PROJECT, OTHER_PROJECT, block, tail(screen, 900)),
+            )
+        finally:
+            if terminal is not None:
+                terminal.close()
+            self._restore_work(paused)
+            self._restore_work(held)
+            self._restore_releases(releases)
+            self._restore_work(parked)
+
+    @staticmethod
+    def _unfiltered_block(screen: str) -> str:
+        """The newest list of every project an unfiltered session draws.
+
+        The session draws the list again when a project's state changes and
+        leaves the earlier drawings above it, so only the newest one states
+        where each project stands now.
+        """
+
+        rows = screen_lines(screen)
+        starts = [
+            index
+            for index, row in enumerate(rows)
+            if row.strip().startswith("Projects:")
+        ]
+        if not starts:
+            return ""
+        block: list[str] = []
+        for row in rows[starts[-1]:]:
+            text = row.strip()
+            if not text:
+                continue
+            if says_no_project(text) or PROMPT in text:
+                break
+            if text[0] in "┌└│":
+                break
+            block.append(text)
+        return " ".join(block)
+
+    @staticmethod
+    def _stated_state(block: str, project: str, projects: Sequence[str]) -> str:
+        """The state the unfiltered list states for one project, or nothing."""
+
+        start = block.find(project)
+        if start < 0:
+            return ""
+        rest = block[start + len(project):]
+        for other in projects:
+            position = rest.find(other)
+            if position >= 0:
+                rest = rest[:position]
+        found = re.search(r"gen \d+ (.+)$", rest.strip())
+        return found.group(1).strip() if found else ""
+
+    def _unfiltered_wait(
+        self,
+        terminal: Terminal,
+        states: dict[str, str],
+        projects: Sequence[str],
+    ) -> str:
+        """A screen whose newest unfiltered list states the given states."""
+
+        return terminal.wait_for(
+            lambda value: all(
+                self._stated_state(
+                    self._unfiltered_block(value), project, projects
+                )
+                == state
+                for project, state in states.items()
+            ),
+            timeout=MOVEMENT_TIMEOUT,
+        )
+
     def _plan_release(self) -> dict[str, Any]:
         """Record the release the project runs, through the release train."""
 
@@ -3039,6 +3874,783 @@ class Steps:
             % (turns, tail(older, 400)),
         )
 
+    # -- the agent question surface --------------------------------------
+    def _delivered(
+        self, asked: dict[str, Any], name: str
+    ) -> Any:
+        """Deliver one answered question and report that the agent got it."""
+
+        layout = self.fixture.selected_layout
+        pending = question_store.deliveries(layout, QUESTION_AGENT)
+        wanted = [item for item in pending if item.id == asked["id"]]
+        self._add(
+            name,
+            len(wanted) == 1,
+            "expected the answer to question %r to be waiting for the agent "
+            "that asked it; %d answer(s) wait: %s"
+            % (
+                asked["id"],
+                len(pending),
+                ", ".join(item.id for item in pending) or "none",
+            ),
+        )
+        question_store.deliver(layout, wanted)
+        question = question_store.get(layout, asked["id"])
+        return question
+
+    def question_pick(self) -> None:
+        """A single-select question answered by picking one of its options."""
+
+        self._settle_questions()
+        asked = self._posed(PICK_QUESTION)
+        terminal = self._session(
+            self._client_home("question-pick"), self.repo
+        )
+        try:
+            self._add(
+                "question: the engine holds the single-select question for the "
+                "asking agent",
+                any(
+                    item.id == asked["id"]
+                    for item in question_store.pending(
+                        self.fixture.selected_layout
+                    )
+                ),
+                "expected the question %r to be pending for %r; the pending "
+                "questions are %s"
+                % (
+                    asked["prompt"],
+                    QUESTION_AGENT,
+                    ", ".join(
+                        item.id
+                        for item in question_store.pending(
+                            self.fixture.selected_layout
+                        )
+                    )
+                    or "none",
+                ),
+            )
+            screen = self._question_waited(terminal, [PICK_QUESTION])
+            self._question_shown(
+                "question: a single-select question shows its text, every "
+                "option's label and description and offers an answer",
+                screen,
+                [PICK_QUESTION],
+            )
+            option = PICK_QUESTION["options"][int(PICK_QUESTION["pick"])]
+            for _ in range(int(PICK_QUESTION["pick"])):
+                terminal.press("Down")
+            terminal.press("Return")
+            question = self._answered_question(asked)
+            decision = question_store.decision(question)
+            choices = [dict(item) for item in decision["choices"]]
+            self._add(
+                "question: picking an option delivers exactly that option, "
+                "with its label and description, to the asking agent",
+                question.status == question_store.ANSWERED
+                and choices == [dict(option)]
+                and not decision["own_text"]
+                and decision["text"] == ""
+                and decision["prompt"] == PICK_QUESTION["prompt"],
+                "expected the answer to %r to be %r; the record holds %r with "
+                "the choices %s and the text %r"
+                % (
+                    PICK_QUESTION["prompt"],
+                    option,
+                    question.status,
+                    choices or "none",
+                    decision["text"],
+                ),
+            )
+            delivered = self._delivered(
+                asked, "question: the picked answer reaches the asking agent"
+            )
+            self._add(
+                "question: the asking agent receives the answer exactly once",
+                bool((delivered.answer or {}).get("delivered_at")),
+                "expected the answer to be handed to the agent; the record "
+                "holds %r"
+                % (delivered.answer,),
+            )
+            gone = terminal.wait_for(
+                lambda value: PROMPT in value
+                and QUESTION_FORM not in value
+                and ANSWER_TAKEN in value,
+                timeout=SEND_TIMEOUT,
+            )
+            self._add(
+                "question: the answered question stops being shown as waiting "
+                "and the session is usable again",
+                PROMPT in gone
+                and QUESTION_FORM not in gone
+                and ANSWER_TAKEN in gone,
+                "expected the question's answer form to leave the screen once "
+                "the question no longer waits, the taken answer to be stated "
+                "and the prompt to be back; the screen shows: %s"
+                % tail(gone, 900),
+            )
+        finally:
+            terminal.close()
+
+    def question_typed(self) -> None:
+        """A single-select question answered in the owner's own words."""
+
+        self._settle_questions()
+        asked = self._posed(TYPED_QUESTION)
+        terminal = self._session(
+            self._client_home("question-typed"), self.repo
+        )
+        try:
+            screen = self._question_waited(terminal, [TYPED_QUESTION])
+            self._question_shown(
+                "question: a single-select question offers a free-text answer "
+                "beside its ready-made options",
+                screen,
+                [TYPED_QUESTION],
+            )
+            text = str(TYPED_QUESTION["text"])
+            terminal.type(text)
+            terminal.press("Return")
+            question = self._answered_question(asked)
+            decision = question_store.decision(question)
+            self._add(
+                "question: typing the owner's own words delivers exactly that "
+                "text and no predefined option",
+                question.status == question_store.ANSWERED
+                and decision["choices"] == []
+                and decision["text"] == text
+                and decision["own_text"]
+                and decision["prompt"] == TYPED_QUESTION["prompt"],
+                "expected the answer to %r to be the typed text %r and no "
+                "option; the record holds the choices %s and the text %r"
+                % (
+                    TYPED_QUESTION["prompt"],
+                    text,
+                    decision["choices"] or "none",
+                    decision["text"],
+                ),
+            )
+            delivered = self._delivered(
+                asked, "question: the typed answer reaches the asking agent"
+            )
+            self._add(
+                "question: the typed answer is the one handed to the agent",
+                (delivered.answer or {}).get("text") == text
+                and bool((delivered.answer or {}).get("delivered_at")),
+                "expected the handed answer to carry %r; the record holds %r"
+                % (text, delivered.answer),
+            )
+        finally:
+            terminal.close()
+
+    def question_multi(self) -> None:
+        """A multi-select question answered with options and typed words."""
+
+        self._settle_questions()
+        asked = self._posed(MULTI_QUESTION, multi_select=True)
+        terminal = self._session(
+            self._client_home("question-multi"), self.repo
+        )
+        try:
+            screen = self._question_waited(terminal, [MULTI_QUESTION])
+            self._question_shown(
+                "question: a multi-select question shows a checkbox option "
+                "with its label and description and its own free-text form",
+                screen,
+                [MULTI_QUESTION],
+            )
+            checked = tuple(int(index) for index in MULTI_QUESTION["checked"])
+            for index in range(len(MULTI_QUESTION["options"])):
+                if index:
+                    terminal.press("Down")
+                if index in checked:
+                    terminal.press("Tab")
+            text = str(MULTI_QUESTION["text"])
+            terminal.type(text)
+            terminal.press("Return")
+            question = self._answered_question(asked)
+            decision = question_store.decision(question)
+            wanted = [
+                dict(MULTI_QUESTION["options"][index]) for index in checked
+            ]
+            self._add(
+                "question: a multi-select answer delivers exactly the checked "
+                "options with the typed answer and nothing else",
+                question.status == question_store.ANSWERED
+                and [dict(item) for item in decision["choices"]] == wanted
+                and decision["text"] == text
+                and decision["own_text"]
+                and decision["multi_select"],
+                "expected the checked options %s together with %r; the record "
+                "holds the choices %s and the text %r"
+                % (
+                    [item["label"] for item in wanted],
+                    text,
+                    [item.get("label") for item in decision["choices"]],
+                    decision["text"],
+                ),
+            )
+            delivered = self._delivered(
+                asked,
+                "question: the multi-select answer reaches the asking agent",
+            )
+            self._add(
+                "question: the agent receives the combination the owner gave",
+                (delivered.answer or {}).get("text") == text
+                and len(delivered.answer.get("choices") or []) == len(wanted),
+                "expected the handed answer to carry the checked options and "
+                "%r; the record holds %r"
+                % (text, delivered.answer),
+            )
+        finally:
+            terminal.close()
+
+    def question_list(self) -> None:
+        """Several pending questions shown together as a list and answered."""
+
+        self._settle_questions()
+        asked = [self._posed(spec) for spec in LIST_QUESTIONS]
+        terminal = self._session(
+            self._client_home("question-list"), self.repo
+        )
+        try:
+            screen = self._question_waited(terminal, LIST_QUESTIONS)
+            self._question_shown(
+                "questions: several pending questions are presented together "
+                "as one list",
+                screen,
+                LIST_QUESTIONS,
+            )
+            marks = (
+                "1 of 3",
+                "1/3",
+                "3 questions",
+                "3 pending",
+                "2 remaining",
+                "2 more",
+            )
+            self._add(
+                "questions: the list marks which question is being answered "
+                "and how many remain after it",
+                any(mark in screen.casefold() for mark in marks),
+                "expected the list to state the position of the question being "
+                "answered and how many wait after it; the screen shows: %s"
+                % tail(screen, 900),
+            )
+            for item in asked:
+                terminal.press("Return")
+                self._answered_question(item)
+            final = terminal.wait_for(
+                lambda value: PROMPT in value
+                and QUESTION_FORM not in value,
+                timeout=SEND_TIMEOUT,
+            )
+            self._add(
+                "questions: every answer is attributed to the question it "
+                "answers and no answer is applied to another question",
+                all(
+                    question_store.decision(
+                        question_store.get(
+                            self.fixture.selected_layout, item["id"]
+                        )
+                    )["prompt"]
+                    == spec["prompt"]
+                    and question_store.decision(
+                        question_store.get(
+                            self.fixture.selected_layout, item["id"]
+                        )
+                    )["choices"]
+                    == [dict(spec["options"][int(spec["pick"])])]
+                    for spec, item in zip(LIST_QUESTIONS, asked)
+                )
+                and PROMPT in final,
+                "expected each of the %d questions to hold its own answer; the "
+                "screen shows: %s"
+                % (len(LIST_QUESTIONS), tail(final, 900)),
+            )
+            layout = self.fixture.selected_layout
+            pending = question_store.pending(layout)
+            waiting = question_store.deliveries(layout, QUESTION_AGENT)
+            wanted_ids = {item["id"] for item in asked}
+            self._add(
+                "questions: the asking agent receives every answer, and only "
+                "after all of them are settled",
+                not pending and {item.id for item in waiting} == wanted_ids,
+                "expected no question to stay pending and the answers %s to "
+                "wait for the agent together; %d question(s) stay pending and "
+                "the waiting answers are %s"
+                % (
+                    ", ".join(sorted(wanted_ids)),
+                    len(pending),
+                    ", ".join(item.id for item in waiting) or "none",
+                ),
+            )
+            question_store.deliver(layout, waiting)
+            received = [
+                question_store.get(layout, item["id"]) for item in asked
+            ]
+            self._add(
+                "questions: the agent's received answers are exactly the "
+                "answers the owner gave",
+                all(
+                    bool((question.answer or {}).get("delivered_at"))
+                    for question in received
+                ),
+                "expected every answer to be handed to the agent; the records "
+                "hold %s"
+                % ", ".join(
+                    "%s=%r" % (question.id, question.answer)
+                    for question in received
+                ),
+            )
+        finally:
+            terminal.close()
+
+    # -- pasting a block without sending it -------------------------------
+    def paste(self) -> None:
+        """A genuine multi-line paste fills the input and sends nothing."""
+
+        self._settled()
+        self.terminal.kill_line()
+        self.terminal.paste(PASTED_TEXT)
+        screen = self._read()
+        self.prompt_row = prompt_row_of(screen_lines(screen))
+        drawn = window_lines(self._frame_rows())
+        self._add(
+            "paste: a pasted multi-line block lands whole in the input window "
+            "and sends nothing",
+            drawn == PASTED_TEXT.split("\n")
+            and PROMPT in screen
+            and "working" not in self._state_row(screen).casefold(),
+            "expected the input window to hold %r and the session to stay "
+            "idle; the window holds %r and the screen shows: %s"
+            % (
+                PASTED_TEXT.split("\n"),
+                drawn,
+                tail(screen, 700),
+            ),
+        )
+        time.sleep(2.0)
+        untouched = self._read()
+        sent = self.bridge.carried(PASTED_TEXT)
+        self._add(
+            "paste: the act of pasting sends no message to the engine",
+            not sent
+            and self.bridge.said(PASTED_TEXT) == []
+            and "working" not in self._state_row(untouched).casefold(),
+            "expected no message to reach the engine from the paste; the model "
+            "service received it %d time(s), the newest state row is %r, and "
+            "the screen shows: %s"
+            % (
+                len(self.bridge.said(PASTED_TEXT)),
+                self._state_row(untouched).strip(),
+                tail(untouched, 700),
+            ),
+        )
+        self.prompt_row = prompt_row_of(screen_lines(untouched))
+        still = window_lines(self._frame_rows())
+        self._add(
+            "paste: the pasted block still waits in the input window after "
+            "the paste",
+            still == PASTED_TEXT.split("\n"),
+            "expected the input window to keep %r; it holds %r"
+            % (PASTED_TEXT.split("\n"), still),
+        )
+        self.terminal.press("Return")
+        answered = self._wait(PASTED_ANSWER, timeout=SEND_TIMEOUT)
+        carried = self.bridge.said(PASTED_TEXT)
+        self._add(
+            "paste: sending the pasted block delivers exactly that text with "
+            "its line breaks and delivers it only once",
+            PASTED_ANSWER in answered
+            and self.bridge.carried(PASTED_TEXT)
+            and len(carried) == 1,
+            "expected exactly one message carrying %r with its line breaks; "
+            "the model service received it %d time(s), the request carried it "
+            "whole: %s, and the screen shows: %s"
+            % (
+                PASTED_TEXT,
+                len(carried),
+                self.bridge.carried(PASTED_TEXT),
+                tail(answered, 700),
+            ),
+        )
+        self._ready()
+
+    # -- slash suggestions and ordinary input ----------------------------
+    def slash(self) -> None:
+        """A slash opens the engine commands and the arrows pick one."""
+
+        self._settled()
+        terminal = self.terminal
+        terminal.kill_line()
+        terminal.type("/")
+        screen = self._wait_list(
+            terminal,
+            lambda rows: all(
+                command in " ".join(rows) for command in SLASH_COMMANDS
+            ),
+            timeout=40.0,
+        )
+        rows = self._suggestions(screen)
+        self._add(
+            "slash: a slash opens a visible list of the engine's commands and "
+            "never offers the free-text entry point",
+            all(command in " ".join(rows) for command in SLASH_COMMANDS)
+            and not re.search(r"\bsay\b", " ".join(rows)),
+            "expected the entries %s and no free-text entry; the list shows: %s"
+            % (
+                ", ".join(SLASH_COMMANDS),
+                " | ".join(rows) or "no row",
+            ),
+        )
+        terminal.type(SLASH_PREFIX)
+        screen = self._wait_list(
+            terminal,
+            lambda value: SLASH_COMMAND in " ".join(value)
+            and not any(
+                command in " ".join(value)
+                for command in SLASH_COMMANDS
+                if command != SLASH_COMMAND
+            ),
+            timeout=40.0,
+        )
+        rows = self._suggestions(screen)
+        self._add(
+            "slash: typing a prefix narrows the list to the command it begins",
+            SLASH_COMMAND in " ".join(rows)
+            and not any(
+                command in " ".join(rows)
+                for command in SLASH_COMMANDS
+                if command != SLASH_COMMAND
+            ),
+            "expected only %r after typing %r; the list shows: %s"
+            % (SLASH_COMMAND, SLASH_PREFIX, " | ".join(rows) or "no row"),
+        )
+        terminal.press("Return")
+        screen = self._wait(COMMAND_ANSWER)
+        self.slash_answer = row_with(screen, COMMAND_ANSWER)
+        self._add(
+            "slash: accepting the highlighted suggestion runs that engine "
+            "command and the owner sees its answer",
+            COMMAND_ANSWER in screen and bool(self.slash_answer),
+            "expected the engine's answer %r after Enter on the suggestion; "
+            "the screen shows: %s"
+            % (COMMAND_ANSWER, tail(screen, 700)),
+        )
+        self._ready()
+        terminal.kill_line()
+        terminal.type("/")
+        self._wait_list(
+            terminal,
+            lambda value: all(
+                command in " ".join(value) for command in SLASH_COMMANDS
+            ),
+            timeout=40.0,
+        )
+        terminal.press("Down")
+        terminal.press("Down")
+        terminal.press("Return")
+        screen = self._wait(COMMAND_ANSWER)
+        self._add(
+            "slash: the arrows move the highlight through the list and Enter "
+            "runs the highlighted entry",
+            COMMAND_ANSWER in screen,
+            "expected two Down presses to move the highlight to %r and Enter "
+            "to run it; the screen shows: %s"
+            % (SLASH_COMMAND, tail(screen, 700)),
+        )
+        self._ready()
+        terminal.kill_line()
+        terminal.type("/")
+        self._wait_list(
+            terminal,
+            lambda value: all(
+                command in " ".join(value) for command in SLASH_COMMANDS
+            ),
+            timeout=40.0,
+        )
+        terminal.type("zzz")
+        screen = self._wait_list(
+            terminal,
+            lambda value: not any(
+                command in " ".join(value) for command in SLASH_COMMANDS
+            ),
+            timeout=40.0,
+        )
+        before = self.bridge.requests
+        terminal.press("Return")
+        time.sleep(1.0)
+        screen = self._read()
+        self._add(
+            "slash: a prefix that matches no command shows no entry and "
+            "Enter sends nothing, leaving the text in the window",
+            not any(
+                command in " ".join(self._suggestions(screen))
+                for command in SLASH_COMMANDS
+            )
+            and self.bridge.requests == before
+            and "/zzz" in screen,
+            "expected no entry, no engine request and the text to stay; the "
+            "engine's requests went from %d to %d and the screen shows: %s"
+            % (before, self.bridge.requests, tail(screen, 700)),
+        )
+        terminal.press("Escape")
+        time.sleep(0.4)
+        screen = self._read()
+        self._add(
+            "slash: dismissing the list keeps what the owner typed and leaves "
+            "no list row behind",
+            "/zzz" in screen and not self._suggestions(screen),
+            "expected %r to stay in the input window and no list row to "
+            "remain; the screen shows: %s" % ("/zzz", tail(screen, 700)),
+        )
+        terminal.kill_line()
+        self._ready()
+
+    def hand_typed(self) -> None:
+        """The same engine command typed by hand gives the same result."""
+
+        self._settled()
+        terminal = self.terminal
+        terminal.kill_line()
+        terminal.type(HAND_COMMAND)
+        typed = self._read()
+        self._add(
+            "hand-typed command: typing the command by hand opens no list",
+            not self._suggestions(typed),
+            "expected no suggestion list while a command is typed by hand; the "
+            "rows above the input are: %s"
+            % (" | ".join(self._suggestions(typed)) or "none"),
+        )
+        terminal.press("Return")
+        screen = self._wait(COMMAND_ANSWER)
+        self.prompt_row = prompt_row_of(screen_lines(screen))
+        answer = row_with(screen, COMMAND_ANSWER)
+        session = session_project_of(
+            Path(self.values["FORGEL_ENGINE"]), self.values
+        )
+        self._add(
+            "hand-typed command: the command typed by hand produces the same "
+            "engine result as the same command accepted from the list",
+            COMMAND_ANSWER in screen
+            and bool(answer)
+            and session == self.fixture.selected,
+            "expected the engine's answer %r with the session holding %r; the "
+            "answer row is %r, the session holds %r, and %s"
+            % (
+                COMMAND_ANSWER,
+                self.fixture.selected,
+                answer.strip(),
+                session or "no project",
+                (
+                    "it matches the answer accepted from the list %r"
+                    % self.slash_answer.strip()
+                    if self.slash_answer
+                    else "the list step reports the same answer"
+                ),
+            ),
+        )
+        self._ready()
+
+    def ordinary_input(self) -> None:
+        """With no list open, the arrows stay in the input and Enter sends."""
+
+        self._settled()
+        terminal = self.terminal
+        terminal.kill_line()
+        terminal.type(LONG_LINE)
+        time.sleep(0.3)
+        screen = self._read()
+        self._add(
+            "ordinary input: typing ordinary text opens no suggestion list",
+            not self._suggestions(screen),
+            "expected no suggestion list for a message that does not start "
+            "with a slash; the rows above the input are: %s"
+            % (" | ".join(self._suggestions(screen)) or "none"),
+        )
+        for _ in range(12):
+            terminal.press("Up")
+        terminal.press(LONG_MARK)
+        screen = self._read()
+        drawn = composed_text(self._frame_rows())
+        self._add(
+            "ordinary input: with no list open the arrows move the caret "
+            "inside the wrapped input",
+            drawn.count(LONG_MARK) == 1 and not drawn.endswith(LONG_MARK),
+            "expected the marker %r inside the message and not at its end; the "
+            "window holds: %s"
+            % (LONG_MARK, tail("".join(self._frame_rows()), 400)),
+        )
+        terminal.kill_line()
+        terminal.type(ORDINARY_MESSAGE)
+        terminal.press("Return")
+        screen = self._wait(ANSWER, timeout=SEND_TIMEOUT)
+        asked = self.bridge.said(ORDINARY_MESSAGE)
+        self._add(
+            "ordinary input: with no list open Enter sends the ordinary text "
+            "to the engine",
+            ANSWER in screen and bool(asked),
+            "the model service received the message %d time(s) and the screen "
+            "shows: %s" % (len(asked), tail(screen, 700)),
+        )
+        self._ready()
+
+    # -- a clean screen at every window size -----------------------------
+    def _resized_clean(
+        self, columns: int, rows: int, timeout: float = 45.0
+    ) -> tuple[str, bool, str]:
+        """Resize the window and wait for a clean, settled screen.
+
+        The terminal reflows what it holds and tells the session the window
+        changed; the session then lays its own live region out again. The
+        screen is read until it has stopped changing with an intact frame, so a
+        redraw that is still under way is not mistaken for a leftover, while a
+        frame that never becomes clean is reported as it stands.
+        """
+
+        self.terminal.resize(columns, rows)
+        deadline = time.monotonic() + timeout
+        screen = ""
+        while time.monotonic() < deadline:
+            screen = self._prompted(self.terminal, settle=1.0)
+            prompt = prompt_row_of(screen_lines(screen))
+            ok, why = clean_frame(screen_lines(screen), prompt)
+            if ok:
+                time.sleep(0.5)
+                again = self._prompted(self.terminal, settle=1.0)
+                if _text(again) == _text(screen):
+                    return screen, True, why
+                screen = again
+            time.sleep(0.2)
+        prompt = prompt_row_of(screen_lines(screen))
+        ok, why = clean_frame(screen_lines(screen), prompt)
+        return screen, ok, why
+
+    def resize_cleanup(self) -> None:
+        """Repeated resizes, and a resize during an answer, leave a clean screen."""
+
+        self._settled()
+        sizes = (
+            (80, 24),
+            (60, 18),
+            (120, 36),
+            (46, 16),
+            (110, 32),
+            (64, 20),
+            (100, 30),
+        )
+        judged: list[tuple[bool, str, str]] = []
+        clean = True
+        final = ""
+        for columns, rows in sizes:
+            screen, ok, why = self._resized_clean(columns, rows)
+            clean = clean and ok
+            judged.append(
+                (ok, "%dx%d: %s" % (columns, rows, why), screen)
+            )
+            final = screen
+        self.screen = final
+        self.prompt_row = prompt_row_of(screen_lines(final))
+        failures = [
+            (text, screen) for ok, text, screen in judged if not ok
+        ]
+        detail = failures[0][0] if failures else "; ".join(
+            text for _ok, text, _screen in judged
+        )
+        if failures:
+            _text_failed, screen_failed = failures[0]
+            drawn = [
+                "%d:%s" % (index, row.strip())
+                for index, row in enumerate(screen_lines(screen_failed))
+                if row.strip()
+                and (
+                    PROMPT in row
+                    or any(
+                        character in BORDER_CHARS for character in row
+                    )
+                )
+            ]
+            detail += "; the rows holding a prompt or a frame character are: " + (
+                " | ".join(drawn) or "none"
+            )
+        self._add(
+            "resize cleanup: repeated resizes, narrower and wider than the "
+            "start, leave no stray frame character or misplaced text",
+            clean,
+            detail,
+        )
+        time.sleep(0.8)
+        after = self._read()
+        self._add(
+            "resize cleanup: the screen settles at the final size and writes "
+            "nothing more",
+            clean
+            and PROMPT in final
+            and _text(after) == _text(final),
+            "the final screen holds the prompt %s and stayed unchanged after "
+            "the last resize: %s; %s"
+            % (
+                PROMPT in final,
+                _text(after) == _text(final),
+                detail,
+            ),
+        )
+        self.terminal.kill_line()
+        self.terminal.type(RESIZE_TEXT)
+        time.sleep(0.3)
+        for columns, rows in ((55, 18), (130, 38), (70, 22), (100, 30)):
+            self.terminal.resize(columns, rows)
+            self._still(self.terminal, timeout=90)
+        screen = self._read()
+        self.prompt_row = prompt_row_of(screen_lines(screen))
+        drawn = window_lines(self._frame_rows())
+        self._add(
+            "resize cleanup: a resize with text in the input window keeps the "
+            "input content whole",
+            "".join(drawn) == RESIZE_TEXT,
+            "expected the input window to keep %r; it holds %r"
+            % (RESIZE_TEXT, "".join(drawn)),
+        )
+        self.terminal.type("!")
+        screen = self._read()
+        self.prompt_row = prompt_row_of(screen_lines(screen))
+        drawn = window_lines(self._frame_rows())
+        self._add(
+            "resize cleanup: the cursor stays where it was in the input after "
+            "the resizes",
+            "".join(drawn) == RESIZE_TEXT + "!",
+            "expected the next typed character %r to land at the end of %r; "
+            "the window holds %r"
+            % ("!", RESIZE_TEXT, "".join(drawn)),
+        )
+        self.terminal.kill_line()
+        self._ask(RESIZE_MESSAGE)
+        self.terminal.wait_for(lambda value: WORKING in value, timeout=90)
+        for columns, rows in ((58, 18), (125, 36), (74, 24), (100, 30)):
+            self.terminal.resize(columns, rows)
+            time.sleep(0.4)
+        screen = self._wait(RESIZE_ANSWER, timeout=SEND_TIMEOUT + 15)
+        screen = self._still(self.terminal, timeout=60)
+        self.prompt_row = prompt_row_of(screen_lines(screen))
+        readable, why = clean_frame(screen_lines(screen), self.prompt_row)
+        self._add(
+            "resize cleanup: a resize while an answer is drawn leaves a "
+            "readable screen with the answer shown once",
+            RESIZE_ANSWER in screen
+            and screen.count(RESIZE_ANSWER) == 1
+            and readable,
+            "expected the answer %r once on a clean screen; it appears %d "
+            "time(s), %s; the screen shows: %s"
+            % (
+                RESIZE_ANSWER,
+                screen.count(RESIZE_ANSWER),
+                why,
+                tail(screen, 800),
+            ),
+        )
+        self._ready()
+
 
 def run_gate(checks: list[tuple[str, bool, str]]) -> None:
     home = Path(tempfile.mkdtemp(prefix="forgel-client-terminal-"))
@@ -3062,6 +4674,7 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
             SLOW_MESSAGE: SLOW_SECONDS,
             ACTIVITY_MESSAGE: DETAILS_HOLD,
             LIVE_MESSAGE: LIVE_HOLD,
+            RESIZE_MESSAGE: 8.0,
         }
         bridge.start()
         engine = engine_wrapper(home)
@@ -3130,26 +4743,37 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
             ("work_movement", steps.work_movement),
             ("other_project", steps.other_project),
             ("folder_project", steps.folder_project),
-            ("engine_project", steps.engine_project),
+            ("no_inheritance", steps.no_inheritance),
             ("no_project", steps.no_project),
+            ("project_command", steps.project_command),
+            ("project_unfiltered", steps.project_unfiltered),
             ("live_progress", steps.live_progress),
             ("long_line", steps.long_line),
             ("typing", steps.typing),
             ("command", steps.command),
+            ("slash", steps.slash),
+            ("hand_typed", steps.hand_typed),
+            ("ordinary_input", steps.ordinary_input),
             ("answer", steps.answer),
             ("details", steps.details),
             ("markup", steps.markup),
             ("select_and_copy", steps.select_and_copy),
             ("diff", steps.diff),
             ("multi_line", steps.multi_line),
+            ("paste", steps.paste),
             ("edit_line", steps.edit_line),
             ("edit_multi_line", steps.edit_multi_line),
             ("long_answer", steps.long_answer),
             ("scrolling", steps.scrolling),
             ("idle", steps.idle),
             ("resize", steps.resize),
+            ("resize_cleanup", steps.resize_cleanup),
             ("interrupt", steps.interrupt),
             ("continuing", steps.continuing),
+            ("question_pick", steps.question_pick),
+            ("question_typed", steps.question_typed),
+            ("question_multi", steps.question_multi),
+            ("question_list", steps.question_list),
         ]
         requested = {
             item.strip()

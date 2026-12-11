@@ -63,6 +63,17 @@ LONG_LINE = (
 # A message whose answer the model service holds, so the session is working
 # while the engine's recorded work moves under it.
 LIVE_MESSAGE = "Describe the fixture while the work moves."
+# A message whose answer the model service holds while the window is resized,
+# so a resize is judged while an answer is being drawn.
+RESIZE_MESSAGE = "Describe the fixture while the window changes size."
+# The block the run pastes into the session as a genuine terminal paste. Every
+# line is short enough to stand on one row of the input window, so the block can
+# be read back exactly as it was pasted.
+PASTED_TEXT = (
+    "First line of the pasted block.\n"
+    "Second line, kept whole.\n"
+    "Third line of the block."
+)
 
 # The action the engine takes for the activity message, and what it reads. The
 # path is longer than one row of the ordinary view, so the whole target is only
@@ -128,6 +139,9 @@ ACTIVITY_AGAIN_ANSWER = "I read the fixture notes once more."
 EDIT_ANSWER = "The whole fixture is described in one line."
 MULTI_EDITED_ANSWER = "Two lines still: the fixture has a readme and a module."
 LIVE_ANSWER = "The fixture kept moving while this answer was written."
+RESIZE_ANSWER = "The fixture is still one repository after the resize."
+PASTED_ANSWER = "The pasted block arrived whole."
+ORDINARY_MESSAGE = "Keep this ordinary message out of the command list."
 
 GREETING_BEFORE = "def greet() -> str:\n    return 'hello'\n"
 GREETING_AFTER = "def greet() -> str:\n    return 'hello there'\n"
@@ -157,6 +171,9 @@ REPLIES: dict[str, dict[str, Any]] = {
     ACTIVITY_AGAIN: {"kind": "answer", "reply": ACTIVITY_AGAIN_ANSWER},
     EDIT_MESSAGE: {"kind": "answer", "reply": EDIT_ANSWER},
     LIVE_MESSAGE: {"kind": "answer", "reply": LIVE_ANSWER},
+    RESIZE_MESSAGE: {"kind": "answer", "reply": RESIZE_ANSWER},
+    PASTED_TEXT: {"kind": "answer", "reply": PASTED_ANSWER},
+    ORDINARY_MESSAGE: {"kind": "answer", "reply": ANSWER},
 }
 
 # A request the model answers with an action of its own first. The engine takes
@@ -510,7 +527,9 @@ class Terminal:
         """The whole visible screen, from the terminal's own selection."""
 
         geometry = self.window.get_geometry()
-        self.last = self.select((2, 2), (geometry.width - 3, geometry.height - 3))
+        self.last = self.select(
+            (1, 1), (geometry.width - 1, geometry.height - 1)
+        )
         return self.last
 
     def band(self, first: int, last: int) -> str:
@@ -570,6 +589,32 @@ class Terminal:
         self.press("c", ctrl=True, shift=True)
         time.sleep(0.4)
         return self.selection("CLIPBOARD")
+
+    def paste(self, text: str) -> None:
+        """Paste ``text`` with the terminal's own paste path.
+
+        The text is put on the display's clipboard and the terminal's paste key
+        is pressed; the terminal itself asks the clipboard for the text and
+        writes it into the session, so the session receives a genuine paste and
+        no keystroke of the block is synthesised.
+        """
+
+        if not self._x.hold_selection("CLIPBOARD", text):
+            raise GateError(
+                "the run could not put the pasted text on the clipboard, so no "
+                "real paste could be delivered"
+            )
+        try:
+            self.press("v", ctrl=True, shift=True)
+            delivered = self._x.serve_selection(text)
+        finally:
+            self._x.release_selection("CLIPBOARD")
+        time.sleep(0.4)
+        if not delivered:
+            raise GateError(
+                "the terminal never asked the clipboard for the text, so the "
+                "paste was not delivered to the session"
+            )
 
     def wait_for(
         self,
@@ -639,11 +684,13 @@ _X11_LIBRARY_DIRS = (
 _X11_LIBRARY_NAMES = ("lib{}.dylib", "lib{}.so.6", "lib{}.so")
 
 # The X11 constants and event shapes the driver reads the display with.
+_SELECTION_REQUEST = 30
 _SELECTION_NOTIFY = 31
 _REVERT_TO_PARENT = 2
 _CURRENT_TIME = 0
 _ZPIXMAP = 2
 _ANY_PROPERTY_TYPE = 0
+_PROP_MODE_REPLACE = 0
 _EVENT_SIZE = 32  # the event union, in longs, is smaller than this
 
 
@@ -714,6 +761,23 @@ class _SelectionEvent(ctypes.Structure):
     ]
 
 
+class _SelectionRequestEvent(ctypes.Structure):
+    """The fields the terminal asks the clipboard's owner for its text with."""
+
+    _fields_ = [
+        ("type", ctypes.c_int),
+        ("serial", ctypes.c_ulong),
+        ("send_event", ctypes.c_int),
+        ("display", ctypes.c_void_p),
+        ("owner", ctypes.c_ulong),
+        ("requestor", ctypes.c_ulong),
+        ("selection", ctypes.c_ulong),
+        ("target", ctypes.c_ulong),
+        ("property", ctypes.c_ulong),
+        ("time", ctypes.c_ulong),
+    ]
+
+
 def _declare(lib: Any, xtst: Any) -> None:
     """Tell ctypes the shape of every call the driver makes on the library."""
 
@@ -773,6 +837,7 @@ def _declare(lib: Any, xtst: Any) -> None:
     lib.XInternAtom.argtypes = [handle, ctypes.c_char_p, ctypes.c_int]
     lib.XGetSelectionOwner.restype = window
     lib.XGetSelectionOwner.argtypes = [handle, atom]
+    lib.XSetSelectionOwner.argtypes = [handle, atom, window, ctypes.c_ulong]
     lib.XConvertSelection.argtypes = [handle, atom, atom, atom, window, ctypes.c_ulong]
     lib.XCreateSimpleWindow.restype = window
     lib.XCreateSimpleWindow.argtypes = [
@@ -788,6 +853,24 @@ def _declare(lib: Any, xtst: Any) -> None:
     ]
     lib.XDestroyWindow.argtypes = [handle, window]
     lib.XResizeWindow.argtypes = [handle, window, ctypes.c_uint, ctypes.c_uint]
+    lib.XChangeProperty.argtypes = [
+        handle,
+        window,
+        atom,
+        atom,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        ctypes.c_int,
+    ]
+    lib.XSendEvent.restype = ctypes.c_int
+    lib.XSendEvent.argtypes = [
+        handle,
+        window,
+        ctypes.c_int,
+        ctypes.c_long,
+        ctypes.c_void_p,
+    ]
     lib.XGetWindowProperty.restype = ctypes.c_int
     lib.XGetWindowProperty.argtypes = [
         handle,
@@ -907,6 +990,7 @@ class _X11:
             raise GateError(f"the display {name} cannot be opened")
         self.screen_number = self.lib.XDefaultScreen(self.display)
         self.root = self.lib.XRootWindow(self.display, self.screen_number)
+        self.selection_window: int | None = None
 
     @staticmethod
     def connectable(name: str) -> bool:
@@ -923,6 +1007,13 @@ class _X11:
     def close(self) -> None:
         if not self.display:
             return
+        if self.selection_window is not None:
+            try:
+                self.lib.XDestroyWindow(self.display, self.selection_window)
+                self.sync()
+            except Exception:  # noqa: BLE001 - the display may already be gone
+                pass
+            self.selection_window = None
         try:
             self.lib.XCloseDisplay(self.display)
         except Exception:  # noqa: BLE001 - closing twice is harmless
@@ -1081,6 +1172,132 @@ class _X11:
         return bool(
             self.lib.XGetSelectionOwner(self.display, self._atom(name))
         )
+
+    def hold_selection(self, name: str, text: str) -> bool:
+        """Make this connection the owner of a selection holding ``text``.
+
+        The terminal asks the owner for the text when the owner pastes, so the
+        text reaches the session through the terminal's own paste path and not
+        through a keystroke the run synthesises.
+        """
+
+        if self.selection_window is None:
+            self.selection_window = self.lib.XCreateSimpleWindow(
+                self.display, self.root, 0, 0, 1, 1, 0, 0, 0
+            )
+        atom = self._atom(name)
+        self.lib.XSetSelectionOwner(
+            self.display, atom, self.selection_window, _CURRENT_TIME
+        )
+        self.sync()
+        return (
+            int(self.lib.XGetSelectionOwner(self.display, atom))
+            == self.selection_window
+        )
+
+    def release_selection(self, name: str) -> None:
+        if self.selection_window is None:
+            return
+        self.lib.XSetSelectionOwner(
+            self.display, self._atom(name), 0, _CURRENT_TIME
+        )
+        self.sync()
+
+    def serve_selection(self, text: str, timeout: float = 10.0) -> int:
+        """Answer the terminal's requests for the held selection's text.
+
+        The terminal first asks which targets the owner offers and then asks
+        for the text itself; every request is answered on this connection while
+        the terminal waits for it. The number of answers that carried the text
+        is returned, so a paste the terminal never asked for is visible.
+        """
+
+        deadline = time.monotonic() + timeout
+        delivered = 0
+        quiet = 0.0
+        while time.monotonic() < deadline:
+            if not self.lib.XPending(self.display):
+                if delivered and quiet > 0.4:
+                    break
+                time.sleep(0.02)
+                quiet += 0.02
+                continue
+            quiet = 0.0
+            event = (ctypes.c_long * _EVENT_SIZE)()
+            self.lib.XNextEvent(self.display, ctypes.byref(event))
+            request = ctypes.cast(
+                ctypes.byref(event), ctypes.POINTER(_SelectionRequestEvent)
+            ).contents
+            if request.type != _SELECTION_REQUEST:
+                continue
+            if self._answer_selection(request, text):
+                delivered += 1
+        return delivered
+
+    def _answer_selection(
+        self, request: _SelectionRequestEvent, text: str
+    ) -> bool:
+        """Answer one selection request; whether it carried the text itself."""
+
+        target = int(request.target)
+        prop = int(request.property) or target
+        utf8 = self._atom("UTF8_STRING")
+        targets = self._atom("TARGETS")
+        if target == targets:
+            values = (ctypes.c_ulong * 3)(
+                utf8, self._atom("STRING"), self._atom("TEXT")
+            )
+            self.lib.XChangeProperty(
+                self.display,
+                request.requestor,
+                prop,
+                self._atom("ATOM"),
+                32,
+                _PROP_MODE_REPLACE,
+                ctypes.cast(values, ctypes.c_void_p),
+                3,
+            )
+            self._notify_selection(request, prop)
+            return False
+        kind = self._atom("STRING") if target == self._atom("STRING") else utf8
+        encoding = "latin-1" if kind == self._atom("STRING") else "utf-8"
+        raw = text.encode(encoding, "replace")
+        buffer = ctypes.create_string_buffer(raw, max(1, len(raw)))
+        self.lib.XChangeProperty(
+            self.display,
+            request.requestor,
+            prop,
+            kind,
+            8,
+            _PROP_MODE_REPLACE,
+            ctypes.cast(buffer, ctypes.c_void_p),
+            len(raw),
+        )
+        self._notify_selection(request, prop)
+        return True
+
+    def _notify_selection(
+        self, request: _SelectionRequestEvent, prop: int
+    ) -> None:
+        answer = _SelectionEvent(
+            _SELECTION_NOTIFY,
+            int(request.serial),
+            1,
+            self.display,
+            int(request.requestor),
+            int(request.selection),
+            int(request.target),
+            int(prop),
+            int(request.time),
+        )
+        self.lib.XSendEvent(
+            self.display,
+            request.requestor,
+            0,
+            0,
+            ctypes.byref(answer),
+        )
+        self.sync()
 
     def image(self, window: Any) -> tuple[bytes, int, int, int]:
         """The window's pixels: the rows, the row stride, the pixel and order."""
