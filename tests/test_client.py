@@ -9,10 +9,12 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from forgel import approvals
 from forgel import entry
 from forgel import questions as question_store
 from forgel import release_train
 from forgel.agent import append_history
+from forgel.artifacts import read_json, write_json
 from forgel.client import maybe_dispatch
 from forgel.config import Settings
 from forgel.layout import ProjectLayout
@@ -140,6 +142,46 @@ class ClientCommandsTest(unittest.TestCase):
             result={"summary": "failed", "failure": {"kind": "agent"}},
         )
         return str(task["id"])
+
+    def _session_questions(self, *argv: str) -> list[dict]:
+        """The questions the session state reports, exactly as a client reads them."""
+
+        code, data, _ = self._call("session", *argv, "--json")
+        self.assertEqual(code, 0)
+        self._assert_envelope(data)
+        return data["questions"]
+
+    def _second_project(self) -> tuple[str, ProjectLayout]:
+        """Another project of the same engine, with its own questions."""
+
+        project_id = create_project(
+            self.settings, self.ledger, "Other client", "Another brief.",
+            mode="brownfield",
+        )
+        project = self.ledger.get_project(project_id)
+        assert project is not None
+        return project_id, ProjectLayout.detect(project["workspace"])
+
+    def _free_text_question(
+        self, prompt: str = "What should it be called?"
+    ) -> str:
+        """Record a question that offers no options.
+
+        The question store reads a record without options as a question the
+        owner answers only in their own words; the reported form must carry it.
+        """
+
+        asked = question_store.ask(
+            self.layout,
+            question_store.PRODUCT,
+            prompt,
+            [{"label": "Placeholder"}],
+        )
+        path = question_store.questions_dir(self.layout) / asked.file
+        record = read_json(path)
+        record["options"] = []
+        write_json(path, record)
+        return asked.id
 
     def test_status_json_returns_a_project_payload(self) -> None:
         code, data, _ = self._call("status", self.project_id, "--json")
@@ -281,11 +323,202 @@ class ClientCommandsTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(data["questions"], [])
 
+    def test_session_json_reports_each_question_with_its_identifier_and_asker(
+        self,
+    ) -> None:
+        asked = question_store.ask(
+            self.layout,
+            question_store.PLANNER,
+            "Which surface do we ship first?",
+            [{"label": "Terminal"}, {"label": "Web"}],
+            multi_select=True,
+        )
+        first = self._session_questions(self.project_id)
+        later = self._session_questions()
+        self.assertEqual([item["id"] for item in first], [asked.id])
+        self.assertEqual([item["id"] for item in later], [asked.id])
+        item = first[0]
+        self.assertEqual(item["agent"], question_store.PLANNER)
+        self.assertEqual(item["prompt"], "Which surface do we ship first?")
+        self.assertTrue(item["multi_select"])
+        self.assertTrue(item["free_text"])
+        self.assertEqual(item["status"], question_store.PENDING)
+
+    def test_session_json_tells_the_answer_forms_apart(self) -> None:
+        free_text = self._free_text_question()
+        single = question_store.ask(
+            self.layout,
+            question_store.PRODUCT,
+            "Where does the data live?",
+            [{"label": "Local file"}],
+        )
+        several = question_store.ask(
+            self.layout,
+            question_store.PLANNER,
+            "Which exports do you need?",
+            [{"label": "CSV"}, {"label": "JSON"}],
+            multi_select=True,
+        )
+        items = {
+            item["id"]: item for item in self._session_questions(self.project_id)
+        }
+        self.assertEqual(
+            sorted(items), sorted([free_text, single.id, several.id])
+        )
+        only_words = items[free_text]
+        self.assertEqual(only_words["options"], [])
+        self.assertTrue(only_words["free_text"])
+        self.assertFalse(only_words["multi_select"])
+        one_or_words = items[single.id]
+        self.assertEqual(
+            [option["label"] for option in one_or_words["options"]],
+            ["Local file"],
+        )
+        self.assertTrue(one_or_words["free_text"])
+        self.assertFalse(one_or_words["multi_select"])
+        many_or_words = items[several.id]
+        self.assertEqual(
+            [option["label"] for option in many_or_words["options"]],
+            ["CSV", "JSON"],
+        )
+        self.assertTrue(many_or_words["free_text"])
+        # A question taking several answers is never reported as taking one.
+        self.assertTrue(many_or_words["multi_select"])
+
+    def test_session_json_reports_options_in_order_with_their_descriptions(
+        self,
+    ) -> None:
+        question_store.ask(
+            self.layout,
+            question_store.PRODUCT,
+            "Where does the data live?",
+            [
+                {"label": "Server database", "description": "Shared"},
+                {"label": "Local file"},
+                {"label": "No storage", "description": "The product keeps nothing"},
+            ],
+        )
+        item = self._session_questions(self.project_id)[0]
+        self.assertEqual(
+            [option["label"] for option in item["options"]],
+            ["Server database", "Local file", "No storage"],
+        )
+        self.assertEqual(
+            [option["description"] for option in item["options"]],
+            ["Shared", "", "The product keeps nothing"],
+        )
+        free_text = self._free_text_question()
+        items = {
+            entry["id"]: entry for entry in self._session_questions()
+        }
+        self.assertEqual(items[free_text]["options"], [])
+
+    def test_session_json_keeps_reporting_a_waiting_question_on_every_look(
+        self,
+    ) -> None:
+        self.assertEqual(self._session_questions(self.project_id), [])
+        asked = question_store.ask(
+            self.layout,
+            question_store.PRODUCT,
+            "Where does the data live?",
+            [{"label": "Local file"}],
+        )
+        # The session sits idle between the looks and progresses nothing: each
+        # look reports the same waiting question with the same identifier.
+        for _ in range(4):
+            items = self._session_questions()
+            self.assertEqual([item["id"] for item in items], [asked.id])
+            self.assertEqual(items[0]["prompt"], "Where does the data live?")
+        self.assertEqual(
+            [item.status for item in question_store.pending(self.layout)],
+            [question_store.PENDING],
+        )
+
+    def test_session_json_drops_an_answered_question_and_keeps_the_others(
+        self,
+    ) -> None:
+        first = question_store.ask(
+            self.layout,
+            question_store.PRODUCT,
+            "First decision?",
+            [{"label": "Local file"}],
+        )
+        second = question_store.ask(
+            self.layout,
+            question_store.PRODUCT,
+            "Second decision?",
+            [{"label": "Server database"}],
+        )
+        self.assertEqual(
+            {item["id"] for item in self._session_questions(self.project_id)},
+            {first.id, second.id},
+        )
+        question_store.answer(self.layout, first.id, text="My own words")
+        items = self._session_questions()
+        self.assertEqual([item["id"] for item in items], [second.id])
+        self.assertEqual(items[0]["prompt"], "Second decision?")
+        question_store.answer(self.layout, second.id, ["Server database"])
+        self.assertEqual(self._session_questions(), [])
+
+    def test_session_json_reports_only_the_selected_projects_questions(
+        self,
+    ) -> None:
+        other_id, other_layout = self._second_project()
+        theirs = question_store.ask(
+            other_layout,
+            question_store.PRODUCT,
+            "Where does the data live?",
+            [{"label": "Theirs"}],
+        )
+        mine = question_store.ask(
+            self.layout,
+            question_store.PRODUCT,
+            "Where does the data live?",
+            [{"label": "Mine"}],
+        )
+        items = self._session_questions(self.project_id)
+        self.assertEqual([item["id"] for item in items], [mine.id])
+        self.assertNotIn(theirs.id, [item["id"] for item in items])
+        other_items = self._session_questions(
+            other_id, "--session", "other"
+        )
+        self.assertEqual([item["id"] for item in other_items], [theirs.id])
+        self.assertNotIn(mine.id, [item["id"] for item in other_items])
+        self.assertEqual(
+            [item["id"] for item in self._session_questions()], [mine.id]
+        )
+
     def test_session_json_reports_no_question_without_a_project(self) -> None:
+        asked = question_store.ask(
+            self.layout,
+            question_store.PRODUCT,
+            "Where does the data live?",
+            [{"label": "Local file"}],
+        )
         code, data, _ = self._call("session", "--release", "--json")
         self.assertEqual(code, 0)
         self._assert_envelope(data)
+        self.assertIsNone(data["project"])
         self.assertEqual(data["questions"], [])
+        # A later look while the question still waits reports none as well.
+        code, data, _ = self._call("session", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(data["questions"], [])
+        self.assertEqual(
+            [item.id for item in question_store.pending(self.layout)],
+            [asked.id],
+        )
+
+    def test_session_json_never_reports_an_approval_as_a_question(self) -> None:
+        self.ledger.set_checkpoint(self.project_id, "approval")
+        approvals.record_approval(
+            self.ledger,
+            self.project_id,
+            scope="staging",
+            actor="@owner",
+            notes="ship it",
+        )
+        self.assertEqual(self._session_questions(self.project_id), [])
 
     def test_history_json_returns_the_recent_conversation(self) -> None:
         self.ledger.set_session(0, self.project_id)

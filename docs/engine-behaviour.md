@@ -890,12 +890,23 @@ owner and the agent.
 The parameterized command surface exposes the mechanism to a client:
 
 - `forgel session` — the session state a client reads while the owner sends
-  nothing. While the session has a project, its report carries the questions
-  that project's agents wait on in an ordered `questions` list, each entry with
-  the same fields the `questions` command returns, and an empty list once no
-  question waits. A question raised while the session is open is part of the
-  state the session reports from then on, and a session with no project reports
-  none. Reading the state answers nothing and changes no work.
+  nothing. While the session has a project, its report carries that project's
+  waiting questions in an ordered `questions` list, and an empty list once none
+  waits. Each entry carries the same fields the `questions` command returns:
+  its `id`, unique within the project and unchanged for as long as the question
+  waits, the asking `agent`, its `prompt`, its answer form and the offered
+  `options`, each with its `label` and, where the agent supplied one, its
+  `description`, in the order the agent offered them. The answer form tells
+  apart a question answered only in the owner's own words, which offers no
+  `options`, a question answered with exactly one of the offered options or in
+  the owner's own words, and a question reported as `multi_select` and answered
+  with any number of the offered options together with the owner's own words.
+  A waiting question stays in the report on every read for as long as no answer
+  is recorded, including while the session is idle, and a question stops being
+  reported once the owner's answer is recorded while the project's other
+  waiting questions remain. A session with no project reports no questions,
+  even while questions wait in projects, and one project's questions are never
+  reported for another. Reading the state answers nothing and changes no work.
 - `forgel questions` — the open questions of a project in the order they were
   asked, as a `questions` list. Each entry carries `id`, `agent`, `session`,
   `prompt`, `options` (each `label` and `description`), `multi_select`,
@@ -935,9 +946,12 @@ tests, and is accepted when a reader can confirm each of the following:
   as before, and an agent granted the capability later can ask;
 - a declined question tells the asking agent that no decision was given;
 - a session that sends nothing reports every waiting question of its scope with
-  its text, its project, whether it takes one answer or several and each option's
-  label and description, a question raised while it is open appears without a
-  message, and an answered question stops appearing as pending;
+  its identifier, the asking agent, its text, its project, whether it takes one
+  answer or several and each option's label and description, a question raised
+  while it is open appears without a message, a waiting question stays reported
+  on every read including while the session is idle, an answered question stops
+  being reported while the others remain, and a session with no project reports
+  none;
 - an answer reaches the asking agent once, naming the question it answers and the
   decision recorded, only after every question waiting with it is settled, and
   neither a later read nor a reopened session hands it over again;
