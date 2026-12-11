@@ -157,7 +157,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -266,11 +266,15 @@
     {
       "status": "failed",
       "at": "2026-12-11T00:38:50+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-11T00:39:42+00:00"
     }
   ],
   "created_at": "2026-12-10T19:33:48+00:00",
-  "started_at": "2026-12-11T00:24:35+00:00",
-  "finished_at": "2026-12-11T00:38:49+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "model call failed: model request failed after 6 attempts: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1028)>",
     "files_changed": [
@@ -2861,24 +2865,22 @@
       "review_required": false,
       "failure_kind": "check"
     },
-    "rework_count": 5,
+    "rework_count": 0,
     "feedback": [
       "The failing real-terminal condition 'no project: messages from several projects all appear unfiltered while the session states that no project is set' (and the sibling condition 'no project: no project's message is hidden or dropped') must be corrected: as written it starts the session, changes the engine's work while the session is at rest, and then requires the resting screen to name the newly started tasks. The accepted specification requires the daemon's report to be read when the session opens and with each request, and requires nothing of the engine while the session is idle, so this expectation cannot be met and must not be asserted.",
       "Make the daemon's report hold both projects' work at the moment the client reads its state — for example by moving both projects' work before the session is opened, or by reading the screen after a request the session itself sends — and then assert on that screen that the work of both projects appears and that the session still plainly states that no project is set. Do not add, and do not assert, any watching of the daemon while the session is idle.",
       "Keep every other assertion of the no-project and project-scope conditions as they are: another project's message must still never appear once a project is set, whether by the folder or by an explicit selection, and nothing in the repository test gate may be removed, skipped or weakened. The question-surface conditions that already pass in the real terminal need no change."
     ],
     "last_failure": {
-      "kind": "check",
-      "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] the active project's session [erminal-e2e-5849830c (your own selection) release: unknown state: ready for the next message in progress: 20260101000101_quill-task quill completed 3, last: 20260101000104_tern-task tern ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] PASS project by command: a message sent in the session belongs to the active project [erminal-e2e-5849830c (your own selection) release: unknown state: ready for the next message in progress: 20260101000101_quill-task quill completed 3, last: 20260101000104_tern-task tern ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL no project: messages from several projects all appear unfiltered while the session states that no project is set [───────────────────────────── Projects: 2 * terminal-e2e-5849830c terminal e2e gen 1 task running terminal-e2e-second-3db49055 ter minal e2e second",
-      "retryable": null
+      "kind": "infrastructure",
+      "message": "model call failed: model request failed after 6 attempts: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1028)>"
     },
     "spec_feedback": [
       "the planner rejected the deviation; follow the accepted specification: The specification contains no such requirement and therefore no defect. FR-10 requires only that with no project set the client show every message the daemon reports, filter nothing out, and never adopt the engine's current project; it says nothing about continuously watching the daemon while the session is idle, and no acceptance criterion (AC-9, AC-15) imposes a timing or polling obligation — AC-15 only forbids suppressing a message that is reported. The clause 'including work started while the session is open' is the coder's own addition, not the spec's wording ('including work belonging to any project'). Reading the daemon's report at every state read — session start and each request — fully satisfies FR-10 while preserving the earlier tested behaviour that an idle session asks the engine for nothing, which FR-13 explicitly protects. The specification therefore stands unchanged and the coder's implemented approach is compliant as written; a live idle watch, which would be the only thing creating a tension with FR-13, is not required and would be a new requirement, not a correction of this one (and is in any case correctly deferred to a later task)."
     ],
     "spec_issues": [],
-    "failure": {
-      "kind": "infrastructure",
-      "message": "model call failed: model request failed after 6 attempts: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1028)>"
-    }
+    "resume_stage": "qa",
+    "attempts": 0,
+    "manual_retries": 1
   }
 }
