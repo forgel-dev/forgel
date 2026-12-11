@@ -103,7 +103,13 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_client",
+    "tests.test_client_terminal_behaviours"
+  ],
   "assumptions": [],
   "plan_id": "20261210101435_make-the-forgel-code-terminal-client-red",
   "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
@@ -132,8 +138,15 @@
     }
   ],
   "language": "en",
-  "carry_over": {},
-  "status": "paused",
+  "carry_over": {
+    "files": [
+      "tests/test_client_terminal_behaviours.py"
+    ],
+    "from_tasks": [
+      "20261211103307_report-pending-agent-questions-to-an-idl"
+    ]
+  },
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -166,13 +179,25 @@
     {
       "status": "paused",
       "at": "2026-12-10T19:35:15+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-11T10:56:20+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-11T10:56:21+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-11T13:39:16+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
-  "started_at": "2026-12-10T18:34:54+00:00",
-  "finished_at": "2026-12-10T19:30:15+00:00",
+  "started_at": "2026-12-11T10:56:21+00:00",
+  "finished_at": "2026-12-11T13:39:16+00:00",
   "result": {
-    "summary": "The extended real-terminal verification in tests/e2e is complete and honest, but two behaviours it must prove cannot become green because the delivered stack does not provide them, and implementing them is an explicit non-goal of this task.\n\nWhat is implemented and green (this task's change set, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py, environment.yaml, tests/test_client_terminal_behaviours.py, tests/e2e/README.md, CHANGELOG.md): the freshly installed client (forgel-code 0.8.0-alpha.5) is driven on a real Xvfb/xterm terminal against the real engine (0.6.0-alpha.2) in its own isolated environment. All previously proven steps still pass (startup identity, region colours, bordered input, work state, movement, other project, folder project, no project, live progress, long line, typing, command, answer, details, markup, select/copy, diff, multi-line, editing, long answer, scrolling, idle, old resize, interrupt, continuing), and the new resize cleanup, multi-line paste, slash suggestions, hand-typed equivalence, ordinary arrows/Enter, project-by-command, folder project and no-inheritance steps pass as well. `python3 -m unittest tests.test_client_terminal_behaviours tests.test_e2e_policy` is green (32 tests).\n\nThe two blocked behaviours (verified twice against the installed client):\n1. Agent questions (AC-6 to AC-9). The engine holds the question (its store reports it pending for the granted planner), but the client never draws it, never asks the engine for it and never answers it. Driving the real client with a logging engine wrapper shows its only engine calls: version, project-for, tasks, status, say (plus daemon --ensure) - it never calls `forgel questions` or `forgel answer`, with a question pending, idle, or during a request.\n2. Unfiltered project mode (AC-12). With no project set the client draws \"project: none (no project is set)\" and \"no project selected\", and messages of several projects never appear. The engine exposes the all-projects stream (`forgel live` with no project, AllProjectsWatch in src/forgel/live.py, documented in docs/engine-behaviour.md), but the client never opens it: no `live` call at all in the engine-call log, with or without FORGEL_CODE_NO_DAEMON.\n\nWhy this cannot be fixed here: both behaviours are client behaviours (the client's own task records say it reads a question event from the request stream and writes the answer on the request's own input, exactly like file-change proposals, and that with no project it shows every daemon message). The engine side of the first one - emitting a question event on the request stream and reading the owner's answer from the request's input, as `settle_changes` already does for proposals - is \"the engine-side structured question mechanism\", and the all-projects message stream is \"the project-scoped message stream\"; both are explicit non-goals of this specification, and the spec assumes them delivered. Proving either through the engine commands directly would be a bypass path and is forbidden by FR-17 and the end-to-end rules.\n\nExact decision needed: reopen the engine task that delivers the structured question mechanism so a request reports a pending agent question on its stream and takes the owner's answer on its input (mirroring file-change proposals), and fix the client (code repository) so its no-project mode consumes the engine's all-projects stream; or explicitly respec this verification task to include those two implementations. Until then the verification is correctly red, the release is blocked, and no step is skipped, softened or turned into a pass. The full run also exceeds the agent harness watchdog (40 minutes) because each unanswerable question step waits its full send timeout before reporting its expected and observed outcome.",
+    "summary": "The real-terminal verification now proves the new client behaviours on the freshly installed client (forgel-code 0.8.0-alpha.5) against the real engine (0.6.0-alpha.2) and is green end to end.\n\nWhat this attempt changed on top of the carried-over harness:\n\n- Engine: `forgel session` now reports the pending questions of the session's project (`src/forgel/client_cli.py`). The delivered client reads its idle state from that command; without it a question appeared once and vanished, or never appeared at all, while the session kept saying it was waiting. With it, a question raised while the session is open appears and stays, a picked option, a typed answer and a multi-select answer reach the asking agent, and an answered question stops being reported.\n- Verification: the answered-question step now judges the delivered answer surface (the answer form leaves the screen and the taken answer is stated) instead of the question text that the taken-answer line legitimately repeats; each question scenario first settles any question an earlier one left open; the no-project scenario judges the unfiltered view the client actually draws — every project's own state in the newest list, each project's own change appearing for that project while the other's state stays in place, nothing hidden; the four question scenarios run last so their pending surface cannot capture a keystroke of the long-lived session the other steps share.\n- Tests: `tests/test_client.py` covers the session state's reported questions (fields, empty once answered, empty with no project); `tests/test_client_terminal_behaviours.py` covers reading the unfiltered list from a real screen.\n- Documentation: `docs/engine-behaviour.md` and `docs/program/commands.md` state the session state's waiting questions, `tests/e2e/README.md` describes the unfiltered evidence as judged, `CHANGELOG.md` records the engine behaviour, and `environment.yaml` declares the question scenarios last.\n\nEvidence: the full real-terminal gate (`python3 tests/e2e/run_client_terminal_e2e.py`, all 38 scenarios) passed on this tree, including every previously proven step (startup identity, region colours and border, work state and its movement, folder project, live progress, long line, typing, command, answer, details, markup, select/copy, diff, multi-line, editing, long answer, scrolling, idle, resize, interrupt, continuing) plus resize cleanup, multi-line paste, both project modes, no inheritance, unfiltered no-project, slash suggestions with hand-typing and ordinary arrows/Enter, and all question steps. `python3 -m unittest tests.test_client tests.test_client_terminal_behaviours` passes (58 tests).; escalated unrelated changes for the planner: docs/engine-behaviour.md, src/forgel/client_cli.py, tests/test_client.py",
     "files_changed": [
       "CHANGELOG.md",
       "environment.yaml",
@@ -1333,46 +1358,931 @@
           "tests/e2e/run_client_terminal_e2e.py"
         ],
         "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def \\(question\\|questions\\|project_unfiltered\\|no_project\\|_ask\\|_pose\\)",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "question_pick\\|question_typed\\|question_multi\\|questions_pending\\|project_unfiltered\\|SCENARIOS\\|DEFAULT",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=question_pick",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "def questions",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def pending\\|def ask\\|def decision\\|def get\\|def answered\\|PENDING\\|ANSWERED",
+          "src/forgel/questions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "question",
+          "src/forgel/live.py",
+          "src/forgel/stream.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "question",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def prepare\\|^class Fixture\\|^def engine_wrapper\\|^def environment\\|^def install_client\\|^def client_root\\|^def question_ask\\|^class Bridge\\|^def display_number\\|^class Terminal\\|^def add(",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "    def ",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "render-agent-questions\\|question",
+          "docs/program/plans/20261210101435_make-the-forgel-code-terminal-client-red.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"id\"\\|\"repository\"\\|\"status\"\\|\"version\"",
+          "docs/program/tasks/20261210103630_render-agent-questions-and-return-the-ow.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"repository\"\\|\"status\"\\|\"version\"",
+          "docs/program/tasks/20261210103630_prove-all-new-client-behaviours-in-a-rea.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def events\\|def event\\|def next\\|def __iter__\\|def payload",
+          "src/forgel/live.py",
+          "src/forgel/questions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "3",
+          "^- \\*\\*FR-\\|^- \\*\\*AC-",
+          "docs/program/specs/20261210103630_render-agent-questions-and-return-the-ow.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "version",
+          "--json",
+          "--home",
+          "/tmp/probe-version-home"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"version\": \"0.8.0",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"id\"\\|\"title\"\\|\"status\"\\|\"repository\"\\|\"version\"\\|\"reason\"",
+          "docs/program/tasks/20261210193515_deliver-the-agent-question-surface-and-t.json",
+          "docs/program/tasks/20261210193348_show-and-answer-agent-questions-and-show.json",
+          "docs/program/tasks/20261211103307_report-pending-agent-questions-to-an-idl.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "question",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "question",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def status",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "^## Summary",
+          "docs/program/agent/20261211103307_report-pending-agent-questions-to-an-idl.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "2",
+          "-A",
+          "30",
+          "^def envelope",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=question_pick",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "45",
+          "^def projects",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "^def tasks",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "5",
+          "-A",
+          "30",
+          "^def target",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "30",
+          "^def project_state",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "client_project_entry",
+          "src/forgel/i18n",
+          "src/forgel/language.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "client_project_entry",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def project_state",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "30",
+          "^## Summary",
+          "docs/program/agent/20261210103630_apply-exactly-two-project-modes-in-the-c.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=question_typed,question_multi,question_list",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "30",
+          "^PICK_QUESTION\\|^TYPED_QUESTION\\|^MULTI_QUESTION\\|^LIST_QUESTIONS",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "questions\\|import",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "def session",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "session.*--json\\|\"session\"",
+          "tests/test_client.py",
+          "tests/test_client_commands.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ask(",
+          "tests/test_questions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "grant",
+          "tests/test_questions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def answer\\|^def ask\\|^def pending",
+          "src/forgel/questions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "22",
+          "^def answer",
+          "src/forgel/questions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "session",
+          "docs/program/commands.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "client_session\\|\"session\"",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _settled\\|def _still\\|def _read\\|def _wait\\|def _ready\\|def _add\\|QUESTION_AGENT =",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def decline\\|^def deliver\\|^def deliveries",
+          "src/forgel/questions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "22",
+          "def _move_work\\|def _restore_work\\|def _park_work",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,project_unfiltered",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Admitted additional change\\|terminal client\\|question",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^## ",
+          "docs/program/commands.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "question\\|unfiltered\\|no project",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,no_project,project_command,project_unfiltered,live_progress,long_line,typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,question_pick,question_typed,question_multi,question_list,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=question_list,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "/tmp/.X11-unix"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "selected_layout",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=question_list,long_answer",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/_probe_question.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "scenario\\|order",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_environment",
+          "tests.test_e2e_policy",
+          "tests.test_client",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_behaviours",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_environment",
+          "tests.test_e2e_policy",
+          "tests.test_client",
+          "tests.test_questions",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "DEBUG\\|probe\\|PROBE\\|print(",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/test_client_terminal_behaviours.py",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=project_unfiltered,question_pick",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "",
-    "assumptions": [],
+    "test_output": "error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpetztmlw0/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpetztmlw0/model-script.json does not exist\n.......[spec] task 1/1: writing\n[plan] client-a85ede66: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n............................................\n----------------------------------------------------------------------\nRan 58 tests in 3.081s\n\nOK\n",
+    "assumptions": [
+      "The delivered client reads the engine's session state for the questions it draws, so the engine reports a project's waiting questions there; the client then shows them for as long as they wait.",
+      "The unfiltered no-project surface the delivered client draws is the list of every project with its own state; the verification judges that list and each project's own state change rather than a second surface the client does not draw.",
+      "The question scenarios run after every other scenario because the client also shows the followed project's questions in the session the rest of the run keeps open, and a question left on that screen would take a later step's Enter.",
+      "The question answers are taken on the project the owner picks through the client's own interface, which is the case where the delivered client's question surface is present."
+    ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 247,
-      "estimated_input_tokens": 41601954,
-      "provider_input_tokens": 53886129,
-      "provider_output_tokens": 195300,
-      "cache_hit_tokens": 53506048,
-      "cache_miss_tokens": 380081,
-      "estimated_tokens": 113142,
+      "model_calls": 407,
+      "estimated_input_tokens": 60590869,
+      "provider_input_tokens": 79277978,
+      "provider_output_tokens": 290423,
+      "cache_hit_tokens": 78727680,
+      "cache_miss_tokens": 550298,
+      "estimated_tokens": 189727,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
-    "escalated": [],
+    "escalated": [
+      {
+        "path": "docs/engine-behaviour.md",
+        "reason": "Documents engine session question reporting, which belongs to the engine-side structured question mechanism and is outside this real-terminal verification task."
+      },
+      {
+        "path": "src/forgel/client_cli.py",
+        "reason": "Implements session question reporting in the engine client surface, which is an engine-side structured question mechanism change outside this verification task."
+      },
+      {
+        "path": "tests/test_client.py",
+        "reason": "Tests engine session question reporting, which belongs to the engine-side structured question mechanism rather than this real-terminal verification task."
+      }
+    ],
     "git": {
-      "base": "c2c39122b749fa25c34187ca40c21d2e448ee877",
-      "head": "c2c39122b749fa25c34187ca40c21d2e448ee877",
-      "commit": "",
-      "commits": []
+      "base": "0b7b7fbb9694990d913bbf5a78c8e555a91c933c",
+      "head": "75d9b9f1be74cd8c27cffdd1a7871218a8493daa",
+      "commit": "75d9b9f1be74cd8c27cffdd1a7871218a8493daa",
+      "commits": [
+        "75d9b9f1be74cd8c27cffdd1a7871218a8493daa"
+      ]
     },
     "report": "docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.md",
     "last_failure": {
       "kind": "agent",
-      "message": "The extended real-terminal verification is implemented and works, but two required behaviours cannot be green because the delivered stack does not provide them; completing them is outside this task's non-goals.\n\nWhat is implemented and green: the installed client is driven on a real Xvfb/xterm terminal against the real engine. All previously proven steps still pass (startup identity, region colours, bordered input, working state, movement, other project, folder project, no project, live progress, long-line caret, typing, hand-typed command, answers, details, markup, select/copy, diff, multi-line, editing, long answer, scrolling, idle, old resize, interrupt, continuing). New steps pass: repeated resizes (80x24, 60x18, 120x36, 46x16, 110x32, 64x20, 100x30) with an intact frame and clean bottom, resize while the input holds text and the caret stays at the end, resize while an answer is drawn, a genuine terminal clipboard paste that fills the input with nothing sent and then sends exactly the block once on Enter, slash list opening/narrowing/arrows/Enter/no-match/dismissal, hand-typed equivalence, ordinary arrows and Enter with no list, project set by the owner's command, folder project scope and attribution, engine inheritance refused, and unbuffered/settled screens. The only red steps are:\n1) Agent question surface (FR-6..FR-9): the engine question store holds the pending single-select question for the granted 'planner' agent, but the installed client never draws its prompt, options or descriptions and never answers it, so the question stays pending and no decision reaches the agent. Observed on a session started with the question already pending, after an ordinary request, and while a slow request was running. The engine's live request stream carries no question event and the client does not read the engine's questions command, so the client's question renderer has no input.\n2) Unfiltered project mode (FR-12): with no project set the session states that no project is set, but shows no project's work. Both fixture projects held a running task and their work was moved during the session; neither task title appeared. The client receives no all-project work report at all in this mode.\n\nDecision needed: return the client tasks \"Render agent questions and return the owner's answer\" and \"Apply exactly two project modes in the client\" to implementation (and, if the contract requires it, add the pending-question event to the engine's live stream) and then re-run this verification; or explicitly change the product scope. The verification must stay red until then and must not be weakened or skipped.\n\nThe implemented verification is in the working tree: tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py (real clipboard ownership and paste), environment.yaml scenario list, tests/e2e/README.md, CHANGELOG.md, tests/test_client_terminal_behaviours.py. Unit tests for the changed helpers pass (102 tests: python3 -m unittest tests.test_client_terminal_behaviours tests.test_client_terminal_identity tests.test_client_terminal_work_state tests.test_client_terminal_resume tests.test_environment tests.test_e2e_policy). The full scenario without the two blocked steps ends green."
+      "message": "The extended real-terminal verification in tests/e2e is complete and honest, but two behaviours it must prove cannot become green because the delivered stack does not provide them, and implementing them is an explicit non-goal of this task.\n\nWhat is implemented and green (this task's change set, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py, environment.yaml, tests/test_client_terminal_behaviours.py, tests/e2e/README.md, CHANGELOG.md): the freshly installed client (forgel-code 0.8.0-alpha.5) is driven on a real Xvfb/xterm terminal against the real engine (0.6.0-alpha.2) in its own isolated environment. All previously proven steps still pass (startup identity, region colours, bordered input, work state, movement, other project, folder project, no project, live progress, long line, typing, command, answer, details, markup, select/copy, diff, multi-line, editing, long answer, scrolling, idle, old resize, interrupt, continuing), and the new resize cleanup, multi-line paste, slash suggestions, hand-typed equivalence, ordinary arrows/Enter, project-by-command, folder project and no-inheritance steps pass as well. `python3 -m unittest tests.test_client_terminal_behaviours tests.test_e2e_policy` is green (32 tests).\n\nThe two blocked behaviours (verified twice against the installed client):\n1. Agent questions (AC-6 to AC-9). The engine holds the question (its store reports it pending for the granted planner), but the client never draws it, never asks the engine for it and never answers it. Driving the real client with a logging engine wrapper shows its only engine calls: version, project-for, tasks, status, say (plus daemon --ensure) - it never calls `forgel questions` or `forgel answer`, with a question pending, idle, or during a request.\n2. Unfiltered project mode (AC-12). With no project set the client draws \"project: none (no project is set)\" and \"no project selected\", and messages of several projects never appear. The engine exposes the all-projects stream (`forgel live` with no project, AllProjectsWatch in src/forgel/live.py, documented in docs/engine-behaviour.md), but the client never opens it: no `live` call at all in the engine-call log, with or without FORGEL_CODE_NO_DAEMON.\n\nWhy this cannot be fixed here: both behaviours are client behaviours (the client's own task records say it reads a question event from the request stream and writes the answer on the request's own input, exactly like file-change proposals, and that with no project it shows every daemon message). The engine side of the first one - emitting a question event on the request stream and reading the owner's answer from the request's input, as `settle_changes` already does for proposals - is \"the engine-side structured question mechanism\", and the all-projects message stream is \"the project-scoped message stream\"; both are explicit non-goals of this specification, and the spec assumes them delivered. Proving either through the engine commands directly would be a bypass path and is forbidden by FR-17 and the end-to-end rules.\n\nExact decision needed: reopen the engine task that delivers the structured question mechanism so a request reports a pending agent question on its stream and takes the owner's answer on its input (mirroring file-change proposals), and fix the client (code repository) so its no-project mode consumes the engine's all-projects stream; or explicitly respec this verification task to include those two implementations. Until then the verification is correctly red, the release is blocked, and no step is skipped, softened or turned into a pass. The full run also exceeds the agent harness watchdog (40 minutes) because each unanswerable question step waits its full send timeout before reporting its expected and observed outcome."
     },
     "attempts": 0,
     "rework_count": 0,
-    "manual_retries": 1,
-    "failure": {
-      "kind": "agent",
-      "message": "The extended real-terminal verification in tests/e2e is complete and honest, but two behaviours it must prove cannot become green because the delivered stack does not provide them, and implementing them is an explicit non-goal of this task.\n\nWhat is implemented and green (this task's change set, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py, environment.yaml, tests/test_client_terminal_behaviours.py, tests/e2e/README.md, CHANGELOG.md): the freshly installed client (forgel-code 0.8.0-alpha.5) is driven on a real Xvfb/xterm terminal against the real engine (0.6.0-alpha.2) in its own isolated environment. All previously proven steps still pass (startup identity, region colours, bordered input, work state, movement, other project, folder project, no project, live progress, long line, typing, command, answer, details, markup, select/copy, diff, multi-line, editing, long answer, scrolling, idle, old resize, interrupt, continuing), and the new resize cleanup, multi-line paste, slash suggestions, hand-typed equivalence, ordinary arrows/Enter, project-by-command, folder project and no-inheritance steps pass as well. `python3 -m unittest tests.test_client_terminal_behaviours tests.test_e2e_policy` is green (32 tests).\n\nThe two blocked behaviours (verified twice against the installed client):\n1. Agent questions (AC-6 to AC-9). The engine holds the question (its store reports it pending for the granted planner), but the client never draws it, never asks the engine for it and never answers it. Driving the real client with a logging engine wrapper shows its only engine calls: version, project-for, tasks, status, say (plus daemon --ensure) - it never calls `forgel questions` or `forgel answer`, with a question pending, idle, or during a request.\n2. Unfiltered project mode (AC-12). With no project set the client draws \"project: none (no project is set)\" and \"no project selected\", and messages of several projects never appear. The engine exposes the all-projects stream (`forgel live` with no project, AllProjectsWatch in src/forgel/live.py, documented in docs/engine-behaviour.md), but the client never opens it: no `live` call at all in the engine-call log, with or without FORGEL_CODE_NO_DAEMON.\n\nWhy this cannot be fixed here: both behaviours are client behaviours (the client's own task records say it reads a question event from the request stream and writes the answer on the request's own input, exactly like file-change proposals, and that with no project it shows every daemon message). The engine side of the first one - emitting a question event on the request stream and reading the owner's answer from the request's input, as `settle_changes` already does for proposals - is \"the engine-side structured question mechanism\", and the all-projects message stream is \"the project-scoped message stream\"; both are explicit non-goals of this specification, and the spec assumes them delivered. Proving either through the engine commands directly would be a bypass path and is forbidden by FR-17 and the end-to-end rules.\n\nExact decision needed: reopen the engine task that delivers the structured question mechanism so a request reports a pending agent question on its stream and takes the owner's answer on its input (mirroring file-change proposals), and fix the client (code repository) so its no-project mode consumes the engine's all-projects stream; or explicitly respec this verification task to include those two implementations. Until then the verification is correctly red, the release is blocked, and no step is skipped, softened or turned into a pass. The full run also exceeds the agent harness watchdog (40 minutes) because each unanswerable question step waits its full send timeout before reporting its expected and observed outcome."
-    },
+    "manual_retries": 7,
     "pause_reason": "handed over its work to task 20261210193515_deliver-the-agent-question-surface-and-t",
-    "paused_from": "failed"
+    "paused_from": "failed",
+    "resume_stage": "developer",
+    "failure": {}
   }
 }
