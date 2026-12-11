@@ -3,8 +3,8 @@
 - Task: `20261210193348_show-and-answer-agent-questions-and-show`
 - Status: `failed`
 - Repository: `code`
-- Steps: 636
-- Finished: 2026-12-11T00:38:49+00:00
+- Steps: 713
+- Finished: 2026-12-11T19:41:22+00:00
 
 ## Requirements
 
@@ -28,6 +28,9 @@
 - When no project is set the engine's own current project is not consulted at all; the client keeps its explicit 'no project' state and shows everything unfiltered.
 - A session at rest is covered by an existing real-terminal condition; a question becoming pending while a request is already running has no separate real-terminal condition of its own, so that timing is judged by the repository's own checks and by review.
 - The existing condition that a project is not inherited demonstrates that the engine's current project is not adopted.
+- Leaving ends the session with only a short bounded wait for work it already stopped; an engine command that has not answered is left to the engine instead of holding the owner's terminal open, because a forwarded engine command has no interrupt handle in the client.
+- The end-of-input path keeps the long wait so an accepted message is still answered before the terminal is given back; only an explicit leave shortens it.
+- The new regression test drives the session in the repository's existing stand-in-engine style; the real-terminal suite itself was not changed and its session check now passes.
 
 ## Test Removals
 
@@ -38,11 +41,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 635
-- Estimated input tokens (all calls): 64342426
-- Provider input/output tokens: 93040376 / 420609
-- Provider cache hit/miss tokens: 92355328 / 685048
-- Estimated prompt at the end: 60918 tokens
+- Model calls: 713
+- Estimated input tokens (all calls): 69355337
+- Provider input/output tokens: 100047040 / 470496
+- Provider cache hit/miss tokens: 99273216 / 773824
+- Estimated prompt at the end: 95116 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210193348_show-and-answer-agent-questions-and-show.md`)
@@ -272,12 +275,23 @@ While the client is open, an agent's question appears as a prompt with a short l
 
 ## Summary
 
-model call failed: model request failed after 6 attempts: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1028)>
+Fixed the reported leave-the-session hang in the Forgel Code client and proved it with a regression test.
+
+Root cause reproduced: a session that runs one of the engine's own commands (for example a resume/command step) carries that command out as a plain engine call that has no interrupt handle. When the owner left the session while that command had not answered, the leaving path waited for the running request with its full 60-second bound before giving the terminal back, so the client was still running 60 s later and the real-terminal session check timed out with 'the client did not end after leaving the session'.
+
+Change: `InteractiveSession.run` now waits only a short, bounded grace for work it already stopped when the session is being left (the end-of-input path keeps the long wait, so a message already accepted is still answered before the input closes). The terminal is therefore always given back and the client always ends promptly, however long that command takes; nothing else in the client changed.
+
+Verification:
+- New test `tests/test_idle_session.LeavingSessionTest.test_leaving_the_session_ends_it_though_a_command_still_runs`: the session is put in a project, a command step is sent, the engine does not answer it, and the owner leaves. With the old code the test fails after 61 s with exactly the reported message ('the client did not end after leaving the session'); with the fix it passes in a few seconds and the session parts normally.
+- The previously failing real-terminal check `WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project` passes (run four times), and the task test command passes with 196 tests.
+- The earlier delivered client behaviours stay green in 217 further client tests (screen regions, colours, working-state section, resize redraw, paste, typing echo, scrolling, session stream, actions, proposals, conversation).
+- README states the leaving behaviour in plain words.; final test command exited 1
 
 ## Files Changed
 
-- `.tmp_probe/ledger.sqlite3`
-- `tests/test_release_audit_session.py`
+- `README.md`
+- `forgel_code/interactive.py`
+- `tests/test_idle_session.py`
 
 ## Commands
 
@@ -516,64 +530,166 @@ model call failed: model request failed after 6 attempts: <urlopen error [SSL: U
 - `["python3", "-m", "forgel", "init", "--help"]` → exit 0
 - `["python3", "-m", "forgel", "projects", "--help"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-15"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session", "tests.test_project", "tests.test_cli"]` → exit 0
+- `["git", "show", "--stat", "54e394e"]` → exit 0
+- `["git", "show", "--stat", "b3e206a"]` → exit 0
+- `["git", "show", "54e394e", "--", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"]` → exit 0
+- `["wc", "-c", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session.LeavingSessionTest.test_leaving_the_session_ends_it_though_a_command_still_runs"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_idle_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"]` → exit 0
+- `["git", "diff"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_session_stream", "tests.test_interactive", "tests.test_live_work", "tests.test_actions", "tests.test_proposal", "tests.test_conversation"]` → exit 0
+- `["python3", "-m", "py_compile", "forgel_code/interactive.py", "tests/test_idle_session.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session", "tests.test_project", "tests.test_cli", "tests.test_idle_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_regions", "tests.test_screen", "tests.test_resize_redraw", "tests.test_paste", "tests.test_redraw_scope", "tests.test_prompt_echo", "tests.test_work_section", "tests.test_no_daemon", "tests.test_minimum_engine", "tests.test_stub_contract", "tests.test_engine_confirmation", "tests.test_display"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session", "tests.test_project", "tests.test_cli", "tests.test_idle_session"]` → exit 1
 
 ## Final Test Output
 
 ```
-not run
+..............................................................F.....................................................................................................................................
+======================================================================
+FAIL: test_a_session_in_a_selected_project_resumes_for_that_project (tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project)
+The command step runs inside a session the owner has put in a project.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_release_audit_session.py", line 299, in wait
+    return self.process.wait(timeout=timeout)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 1277, in wait
+    return self._wait(timeout=timeout)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 2055, in _wait
+    raise TimeoutExpired(self.args, timeout)
+subprocess.TimeoutExpired: Command '['forgel-code']' timed out after 60.0 seconds
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/okalistratov/Documents/sites/code/tests/test_release_audit_session.py", line 1058, in test_a_session_in_a_selected_project_resumes_for_that_project
+    self.assertEqual(refused.wait(), 0)
+                     ~~~~~~~~~~~~^^
+  File "/Users/okalistratov/Documents/sites/code/tests/test_release_audit_session.py", line 302, in wait
+    raise AssertionError("the client did not end after leaving the session")
+AssertionError: the client did not end after leaving the session
+
+----------------------------------------------------------------------
+Ran 196 tests in 291.624s
+
+FAILED (failures=1)
+
 ```
 
 ## Actions
 
-- search_files: no project: messages from several projects|no project's message is hidden @ tests — Locate the failing no-project real-terminal conditions
-- run: ['git', 'diff', '--stat'] — See the current change set
-- run: ['git', 'status', '--short'] — See the working tree state
-- run: ['git', 'log', '--oneline', '-12'] — See recent commits
-- search_files: no project: @ . — Find the no-project e2e conditions
-- search_files: unfiltered @ . — Find unfiltered-mode assertions
-- search_files: pty|xterm|real terminal @ tests — Find real-terminal verification harness
-- run: ['ls', 'tests'] — List tests directory
-- search_files: no project @ tests/test_release_audit_session.py — Find the no-project conditions in the e2e test
-- read_file: tests/test_release_audit_session.py — Read the project-modes e2e condition
-- run: ['ls', '-la', 'tests/engine'] — Inspect tests/engine directory
-- bash: grep -rn "no project" --include=*.py /Users/okalistratov/Documents/sites/main/tests/e2e 2>/dev/null | head -50 — Search the main repository e2e for the named conditions
-- run: ['git', 'show', '--stat', '392eb4e'] — See what the latest attempt changed
-- run: ['git', 'show', '392eb4e', '--', 'tests/test_release_audit_session.py'] — See the latest test changes
-- search_files: project by command|by the working folder|explicitly set project @ . — Find e2e condition names anywhere in this repository
-- search_files: metaharness|environment e2e|e2e @ . *.py — Find e2e harness references
-- search_files: a message sent in the session belongs to|your own selection|PASS  @ . — Check whether the named e2e conditions exist here
-- run: ['git', 'show', '392eb4e', '--', 'tests/delivery_engine.py', 'CHANGELOG.md', 'README.md'] — See the rest of the latest attempt changes
-- search_files: projects|daemon @ forgel_code/stream.py — Inspect how the client reads the daemon's project report
-- search_files: projects @ forgel_code/interactive.py — Inspect project filtering and reporting in the client
-- read_file: forgel_code/interactive.py — Read the client's message filter and no-project reporting
-- search_files: def sync_work|def follow_work|def settle_section|def read_state|def state\b @ forgel_code/interactive.py — Locate the state read and work section code
-- read_file: forgel_code/interactive.py — Read the work section and project report rendering
-- run: ['python3', '-m', 'forgel', 'projects', '--help'] — Check the real engine's projects command
-- run: ['python3', '-m', 'forgel', 'session', '--help'] — Check the real engine's session command
-- run: ['python3', '-m', 'forgel', 'projects', '--home', '.tmp_probe', '--json'] — See the real projects report shape
-- run: ['python3', '-m', 'forgel', 'session', '--home', '.tmp_probe', '--json'] — See the real session report shape
-- bash: grep -rn "belongs to the active project\|no project's message is hidden\|unfiltered while the session" . --exclude-dir=.git --exclude-dir=__pycache__ | head -30 — Search the whole tree for e2e condition text
-- search_files: belongs to the active project @ . — Search all files for the e2e condition text
-- search_files: messages from several projects @ . — Search all files for the failing condition name
-- search_files: quill-task|tern-task|quill|tern @ . — Check whether the e2e data appears in this repository
-- search_files: acme-1|beta-1|acme work moved|other work moved @ . — Check the delivery data used by our real-terminal verification
-- list_files — List repository root contents
-- read_file: .gitignore — Check ignored paths
-- run: ['python3', '-m', 'forgel', '--help'] — See the real engine command surface
-- read_file: tests/test_release_audit_session.py — Read the real-terminal harness
-- read_file: tests/delivery_engine.py — Read the delivery engine header and state handling
-- read_file: tests/delivery_engine.py — Read the delivery engine's project report and commands
-- search_files: projects @ tests/delivery_engine.py — Read the delivery engine's projects report
-- read_file: tests/delivery_engine.py — Read the delivery engine's command dispatch for projects
-- search_files: read_work\(\) @ forgel_code/interactive.py — Check when the client reads the daemon state
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — Confirm the corrected no-project condition passes in the real terminal
-- read_file: forgel_code/interactive.py — Read how and when the client refreshes its state
-- run: ['python3', '-m', 'forgel', 'init', '--help'] — Check how to create a project for probing the engine's report
-- run: ['python3', '-m', 'forgel', 'projects', '--help'] — Check the projects command options
-- read_file: docs/engine-contract.md — Read the recorded contract for the projects report and messages
-- search_files: def load|def save|def pending_questions|def keep_question @ tests/delivery_engine.py — Check how the engine reads its project state file
-- read_file: tests/delivery_engine.py — Read the state read/write helpers
-- read_file: tests/test_release_audit_session.py — Re-read the exact block before editing
-- edit_file: tests/test_release_audit_session.py — Describe the widened two-mode proof in the module header
-- edit_file: tests/test_release_audit_session.py — Cover the report the session opens with, then the report a request produces, as the review asked
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — Verify the widened no-project real-terminal condition
+- run: ['git', 'status', '--short'] — See the current change set before continuing
+- run: ['git', 'diff', '--stat'] — See the scope of the existing changes
+- run: ['git', 'log', '--oneline', '-15'] — Check what work has been committed
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Reproduce the reported failing test
+- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli'] — Run the task test command as reported
+- run: ['git', 'show', '--stat', '54e394e'] — Inspect the latest committed fix
+- run: ['git', 'show', '--stat', 'b3e206a'] — Inspect the preceding committed fix
+- run: ['git', 'show', '54e394e', '--', 'forgel_code/interactive.py'] — Review the idle-watch change in the client
+- search_files: test_a_session_in_a_selected_project_resumes_for_that_project @ tests/test_release_audit_session.py
+- search_files: def leave|leave_requested|stopped = True|def run\b|join_state_reader @ forgel_code/interactive.py
+- read_file: tests/test_release_audit_session.py
+- read_file: forgel_code/interactive.py
+- bash: for i in 1 2 3; do python3 -m unittest tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project 2>&1 | tail -3; done — Check whether the reported session-exit failure is flaky
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — Repeat the previously failing test once
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — Repeat the previously failing test a second time
+- search_files: state_lock|self\.lock|Lock\(|RLock\( @ forgel_code/interactive.py
+- search_files: def start_worker|worker_thread = |Thread\(target @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- search_files: def end_requests|def paint\(|def sync_work|def read_session_state|def read_daemon_state|def collect_questions|def settle_state_questions @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/engine.py
+- search_files: def wait_for_idle|def pending_questions|def abandon_questions|def abandon_proposal|def pending_proposal|def leave_undecided @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- search_files: def session|def state|def status|questions|sleep @ tests/delivery_engine.py
+- read_file: tests/delivery_engine.py
+- read_file: tests/test_release_audit_session.py
+- read_file: tests/delivery_engine.py
+- search_files: threading\.Thread|ThreadPool|concurrent.futures @ forgel_code
+- search_files: ^WAIT|WAIT =|def start_session|def leaves_the_terminal_as_it_found_it @ tests/test_release_audit_session.py
+- search_files: leave_requested|interrupt\(\)|def interrupt|did not end @ tests
+- search_files: def refresh|def show_state|def settle_section|def finish_actions @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: tests/test_idle_session.py
+- read_file: forgel_code/stream.py
+- read_file: forgel_code/stream.py
+- read_file: forgel_code/interactive.py
+- search_files: def state_snapshot|def follow_work|def runner_waits|def on_finish @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/stream.py
+- search_files: def _kill|def _report|KILL_GRACE|READ_SLICE @ forgel_code/stream.py
+- read_file: tests/test_release_audit_session.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: tests/test_session_stream.py
+- read_file: tests/test_session_stream.py
+- search_files: def call\(|self\.worker = |def perform @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- search_files: FORGEL_CODE_TIMEOUT|TIMEOUT|timeout @ forgel_code
+- search_files: FORGEL_CODE_TIMEOUT @ tests
+- search_files: self\.active @ forgel_code/interactive.py
+- search_files: def write\(|def notice\( @ forgel_code/interactive.py
+- read_file: tests/stream_engine.py
+- read_file: forgel_code/interactive.py
+- search_files: terminal\.write|_log_write|self\.terminal\. @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: tests/test_session_stream.py
+- search_files: session\.run\(|inp=|session\( @ tests/test_session_stream.py
+- search_files: def resolve_project|engine\.run|commands\.build|def  @ forgel_code/project.py
+- read_file: forgel_code/project.py
+- search_files: def submit|choose_suggestion\(\) @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- search_files: ^def resolve\( @ forgel_code
+- read_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py — A named grace keeps leaving bounded and readable
+- edit_file: forgel_code/interactive.py — Track that the terminal is no longer the session's
+- run: ['wc', '-c', 'forgel_code/interactive.py'] — Check the file size against the edit limit
+- read_file: forgel_code/terminal.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py — Leaving must always end the client promptly, even while a command still runs
+- edit_file: tests/test_idle_session.py — The stand-in engine needs a clock for a command that does not answer
+- edit_file: tests/test_idle_session.py — A command that keeps running lets the test leave the session mid-command
+- edit_file: tests/test_idle_session.py — Pin the leaving path so a command that never answers cannot hold the client
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session'] — Run the new leaving test and the existing idle-session tests
+- edit_file: forgel_code/interactive.py — Check that the new test fails without the fix
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.LeavingSessionTest.test_leaving_the_session_ends_it_though_a_command_still_runs'] — Confirm the test catches the reported hang
+- edit_file: forgel_code/interactive.py — Restore the bounded leaving path after proving the regression
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session'] — Confirm the fix restores the green run
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — Re-run the previously failing real-terminal session check
+- run: ['git', 'diff'] — Review the complete change set
+- read_file: CHANGELOG.md
+- search_files: leav|exit|quit @ README.md
+- read_file: README.md
+- edit_file: README.md — State the leaving behaviour the fix restores
+- edit_file: README.md — Document the restored leaving behaviour in the session's own words
+- read_file: README.md
+- edit_file: README.md — Keep the paragraph flowing after the new sentence
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_session_stream', 'tests.test_interactive', 'tests.test_live_work', 'tests.test_actions', 'tests.test_proposal', 'tests.test_conversation'] — Run the session and request tests touched by the leaving path
+- run: ['python3', '-m', 'py_compile', 'forgel_code/interactive.py', 'tests/test_idle_session.py'] — Check the changed files compile
+- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli', 'tests.test_idle_session'] — Run the task test command together with the new leaving test
+- run: ['python3', '-m', 'unittest', 'tests.test_regions', 'tests.test_screen', 'tests.test_resize_redraw', 'tests.test_paste', 'tests.test_redraw_scope', 'tests.test_prompt_echo', 'tests.test_work_section', 'tests.test_no_daemon', 'tests.test_minimum_engine', 'tests.test_stub_contract', 'tests.test_engine_confirmation', 'tests.test_display'] — Confirm earlier delivered client behaviour stays intact
+- run: ['git', 'status', '--short'] — Identify the files this task changed
