@@ -158,7 +158,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -331,11 +331,15 @@
     {
       "status": "running",
       "at": "2026-12-11T20:39:40+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-11T20:46:51+00:00"
     }
   ],
   "created_at": "2026-12-10T19:33:48+00:00",
   "started_at": "2026-12-11T20:39:40+00:00",
-  "finished_at": "",
+  "finished_at": "2026-12-11T20:46:51+00:00",
   "result": {
     "summary": "Fixed the reported real-terminal failure and proved it, reproducing it first and finding two distinct causes.\n\nWhat was still running in the refused-resume case (reproduced with stack dumps):\n1. Leaving while a command of the engine's own was in flight. The worker thread was inside `_work` -> `perform` -> `call` -> `Engine.run` -> `subprocess.run` -> `communicate`, a plain engine call with no interrupt handle. `end_requests()` used its 60-second bound and waited for that work, so the client was still alive ~60 s after `exit` and the proof's own 60 s bound expired (`subprocess.TimeoutExpired: Command '['forgel-code']' ...` -> \"the client did not end after leaving the session\"). The dump showed the main thread in `end_requests`/`wait_for_idle` and the worker in `subprocess.run`.\n2. A second, independent cause of the same refusal leg: the proof waited for the text `Understood.`, which that session's restored conversation already held from the earlier session in the same working place, so `exit` was typed before the client had read the previous line. Both lines arrived in one read; the proof's terminal does not mark pastes, so the client took the line break as a pasted block and sent one two-line message (`accepted: just checking exit`) instead of leaving. The dump showed the main thread in `read_keys`, sitting at the prompt with the merged message on screen.\n\nChange (client): a leaving session now gives the work it stopped a named `LEAVING_GRACE` and no more, so a command that has no interrupt handle never holds the session open; the leaving steps are wrapped so the keyboard is always given back (`terminal.leave()` runs however the session ended); and a request that ended inside itself clears the running-work flag, so the session never stays marked as working on a request that is over (the condition that makes leaving wait to its bound).\n\nChange (proof): the refused-resume session now waits for its own new answer (one occurrence more than the screen already held) instead of an answer its restored conversation already showed — a stronger wait, not a weaker one. A new real-terminal leg sets a project, sends a command the stand-in engine does not answer, leaves with `exit`, and requires the client to end and give the terminal back.\n\nEvidence that the checks fail on a regression: with the old 60-second leaving wait the new real-terminal leg fails (`timed out after 30 seconds`) and the idle-session leaving test fails at 61 s; with the running-work clearing removed the unexpected-end test fails. With the fix in place the whole task command passes twice: `python3 -m unittest tests.test_questions tests.test_release_audit_session tests.test_project tests.test_cli tests.test_idle_session` -> 199 tests, OK, exit 0. The surrounding session modules also pass (test_session_stream, test_interactive, test_live_work, test_actions, test_proposal, test_conversation, 166 tests). Nothing was removed, skipped or weakened.\n\nWays the session can be left after a command the engine does not answer or refuses are now covered by tests: leaving with the exit word while a command stalls, leaving after a command the engine refuses, leaving while an answer is still arriving, and leaving after a request that ended inside itself — all bounded by the same leaving grace.; escalated unrelated changes for the planner: CHANGELOG.md, README.md, forgel_code/interactive.py, tests/delivery_engine.py, tests/test_idle_session.py, tests/test_release_audit_session.py; task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: CHANGELOG.md, README.md, forgel_code/interactive.py, tests/delivery_engine.py, tests/test_idle_session.py, tests/test_release_audit_session.py",
     "files_changed": [
