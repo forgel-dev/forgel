@@ -160,7 +160,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -181,17 +181,28 @@
     {
       "status": "pending",
       "at": "2026-12-11T04:33:41+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-11T04:33:47+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-11T05:01:31+00:00"
     }
   ],
   "created_at": "2026-12-10T19:35:15+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-11T04:33:47+00:00",
+  "finished_at": "2026-12-11T05:01:31+00:00",
   "result": {
-    "summary": "Delivered the remaining gap of this task: the unfiltered no-project mode now shows every daemon message visibly attributable to the project that reported it, and the multi-answer question form is proven to deliver typed text alone.\n\nWhat the client does now:\n- With no project set, every text message the daemon reports is written under the name of its own project (`[acme] …`), in arrival order, whether the message names its project as a key or as a project object. Messages of different projects never join into one row, while the pieces of one project's answer still join under a single name, so streaming stays readable.\n- A message that names no project keeps being shown exactly as the engine gave it (engine contract: an unplaced message is shown as given).\n- With a project set, the shown messages belong to that project, so none is labelled; messages of another project remain hidden and everything the owner sends keeps carrying the active project key.\n- This is presentation only: reading a message's project still selects nothing, changes nothing and never becomes the session's project.\n\nAlready present and verified unchanged by this attempt (prior work in this release): the question surface with options, free-text entry, single-answer delivery, checkbox multi-select delivering selections plus typed text, the ordered list of pending questions, per-question delivery to the asking agent, project resolution from the folder with no inheritance from the engine, strict filtering in project mode and the unfiltered state read.\n\nTesting:\n- Added unit tests for the attribution behaviour at session level (messages of two projects, project-object form, active-project suppression, unlabelled message, attribution after clearing the project), at composition level and on the incremental terminal painter, plus a test that a multi-answer question with no option ticked delivers only the typed text.\n- Ran `python3 -m unittest tests.test_project tests.test_questions` (111 tests, OK) and, for regression on the touched rendering paths, tests.test_screen, tests.test_regions, tests.test_display, tests.test_conversation, tests.test_retained_text, tests.test_session_stream, tests.test_interactive, tests.test_slash, tests.test_paste, tests.test_work_section, tests.test_live_work, tests.test_idle_session, tests.test_redraw_scope — all OK. The real-terminal end-to-end session named by the specification lives outside this repository (End-to-end Scope is empty for this task); no end-to-end command was added to the task test command.\n- README's Active project section now states the visible attribution of the unfiltered mode.; reverted temporary files: .tmp_probe/ledger.sqlite3",
+    "summary": "Reworked the client so project mode shows only messages identified as belonging to the active project, closing the reviewer's finding.\n\nWhat changed in this attempt:\n- `InteractiveSession.message_shown` now hides every daemon message that does not name the active project, including one that names no project at all; with no project set nothing is filtered. A question, an action or a proposal is not a project message, so a missing project identity never hides it.\n- `README.md` no longer says a message naming no project is shown as given while a project is active; the no-project sentence is scoped to that mode. `docs/engine-contract.md` records that an unplaced message is delivered but is never shown while a project is set.\n- `tests/test_project.py`: the test that asserted an unplaced message is shown \"in either mode\" now asserts it is shown only with no project set, and starts the project-mode session with a fresh kept conversation so a restored turn cannot be mistaken for what this session shows. The no-project rendering test was renamed to say which mode it covers.\n- `tests/test_release_audit_session.py`: the real-terminal proof now fails when, with a project set by the owner or taken from the startup folder, a message naming no project appears on screen; its module description states the same.\n- `tests/delivery_engine.py` and `tests/test_live_work.py`: the engine stand-ins now name the project on the messages a project-scoped request reports, so the agent's own answer still appears in project mode (two real-terminal and two live-work sessions failed otherwise); the daemon message that deliberately names no project keeps naming none.\n\nVerified: `python3 -m unittest tests.test_project tests.test_questions` (111 tests, green), `python3 -m unittest tests.test_release_audit_session` (13 real-terminal proofs, green), plus `tests.test_live_work`, `tests.test_conversation`, `tests.test_session_stream`, `tests.test_interactive`, `tests.test_cli`, `tests.test_screen`, `tests.test_regions`, `tests.test_display`, `tests.test_retained_text`, `tests.test_actions`, `tests.test_proposal`, `tests.test_paste`, `tests.test_prompt_echo`, `tests.test_minimum_engine`, `tests.test_extras`, `tests.test_no_daemon`, `tests.test_idle_session`, `tests.test_input`, `tests.test_slash`, `tests.test_redraw_scope`, `tests.test_resize_redraw`, `tests.test_cli_extra`, `tests.test_engine_confirmation`, `tests.test_stub_contract`, `tests.test_work_section` — all green.",
     "files_changed": [
       "README.md",
+      "docs/engine-contract.md",
       "forgel_code/interactive.py",
       "forgel_code/screen.py",
+      "tests/delivery_engine.py",
+      "tests/test_live_work.py",
       "tests/test_project.py",
       "tests/test_questions.py",
       "tests/test_release_audit_session.py"
@@ -317,9 +328,208 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "tests.test_questions",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project.MessageModeTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "tests.test_session_stream",
+          "tests.test_interactive",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_display",
+          "tests.test_retained_text"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work",
+          "tests.test_stream_engine",
+          "tests.test_work_section"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_actions",
+          "tests.test_proposal",
+          "tests.test_paste",
+          "tests.test_prompt_echo",
+          "tests.test_minimum_engine",
+          "tests.test_conversation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli",
+          "tests.test_interactive"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_extras",
+          "tests.test_no_daemon",
+          "tests.test_idle_session",
+          "tests.test_input",
+          "tests.test_slash",
+          "tests.test_redraw_scope",
+          "tests.test_resize_redraw",
+          "tests.test_cli_extra",
+          "tests.test_engine_confirmation",
+          "tests.test_stub_contract"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "tests.test_questions",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "tests.test_questions"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "...............................................................................................................\n----------------------------------------------------------------------\nRan 111 tests in 231.613s\n\nOK\n",
+    "test_output": "...............................................................................................................\n----------------------------------------------------------------------\nRan 111 tests in 52.735s\n\nOK\n",
     "assumptions": [
       "In a single-answer question, choosing a predefined option replaces a typed answer and submitting typed text replaces the option choice, so exactly one decision is delivered.",
       "In a question that accepts several answers, a typed answer coexists with the selected options and the submission carries both.",
@@ -331,34 +541,46 @@
       "The no-project mode is reached by starting where no project is determined by the folder and by clearing an explicitly chosen project in the session.",
       "In the unfiltered mode each message visibly identifies its own project so the owner can tell projects apart.",
       "An agent needing a decision already reaches the session as a pending question and daemon messages already identify their project; only the client's presentation, answering and filtering are in this task.",
-      "Only text messages are attributed to their project; action entries, proposals and questions keep their existing presentation, which the requirements do not ask to label.",
-      "In project mode no label is added, because every message shown there belongs to the active project or is unplaced.",
-      "A message that names no project is still shown as the engine gave it, following the recorded engine contract, rather than being hidden.",
-      "The label uses the first project name the engine gives (its key), which is how the session already names a project in its header.",
-      "A message keeps the exact identity the engine reported; attribution adds no field to any message and is not written back to the engine."
+      "In project mode a daemon message that names no project is treated as foreign and is not displayed, so exactly two display modes remain: one set project or none.",
+      "With no project set every message is displayed unfiltered, in arrival order, each written under the project that reported it; a message that names no project belongs to none and is shown as the engine gave it in that mode only.",
+      "A question, an action or a proposal is not a project message, so a missing project identity never hides it; only text messages are filtered by project.",
+      "The engine stand-ins used by the client's real-terminal and live-work sessions name the project on the messages a project-scoped request reports, so the agent's answer still appears in project mode; a message deliberately reported with no project stays unplaced and is hidden there.",
+      "The kept conversation of a working place is restored on the next start, so a project-mode assertion starts from a session with no earlier kept turns."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 69,
-      "estimated_input_tokens": 5107488,
-      "provider_input_tokens": 6368195,
-      "provider_output_tokens": 32841,
-      "cache_hit_tokens": 6273536,
-      "cache_miss_tokens": 94659,
-      "estimated_tokens": 96336,
+      "model_calls": 150,
+      "estimated_input_tokens": 10353043,
+      "provider_input_tokens": 13258782,
+      "provider_output_tokens": 73518,
+      "cache_hit_tokens": 13078016,
+      "cache_miss_tokens": 180766,
+      "estimated_tokens": 94276,
       "state": ""
     },
-    "test_removals": [],
+    "test_removals": [
+      {
+        "test": "tests.test_project.MessageModeTest.test_a_message_naming_no_project_is_shown_in_either_mode",
+        "reason": "replaced",
+        "replacement": "tests.test_project.MessageModeTest.test_a_message_naming_no_project_is_shown_only_with_no_project"
+      },
+      {
+        "test": "tests.test_project.MessageModeTest.test_a_message_that_names_no_project_is_shown_as_it_was_given",
+        "reason": "replaced",
+        "replacement": "tests.test_project.MessageModeTest.test_a_message_that_names_no_project_shows_with_no_project_set"
+      }
+    ],
     "escalated": [],
     "git": {
-      "base": "392eb4ea7acddfdb1d8a1373ea66487a8f683453",
-      "head": "450641d7d0b59148b6be0353b67bfae67fecca97",
-      "commit": "450641d7d0b59148b6be0353b67bfae67fecca97",
+      "base": "450641d7d0b59148b6be0353b67bfae67fecca97",
+      "head": "b3e206a301401d06c1fd6e9adf754cc29f80ee9f",
+      "commit": "b3e206a301401d06c1fd6e9adf754cc29f80ee9f",
       "commits": [
-        "450641d7d0b59148b6be0353b67bfae67fecca97"
+        "450641d7d0b59148b6be0353b67bfae67fecca97",
+        "b3e206a301401d06c1fd6e9adf754cc29f80ee9f"
       ]
     },
     "report": "docs/program/agent/20261210193515_deliver-the-agent-question-surface-and-t.md",
@@ -378,6 +600,8 @@
       "kind": "spec",
       "message": "the planner rejected the deviation; follow the accepted specification: The coder's deviation is not justified. The spec's assumption is internally consistent with FR-9 ('only that project's messages are displayed' and 'a message that does not belong to the active project never appears') and with the documented risk that a message may not identify its project; it is the deliberate choice to keep exactly two project modes (D-047/D-052). The engine contract's statement that an unplaced message is 'shown as it was given' describes the engine's message delivery, not a mandate that the client display it while a project is active; the client can receive it and still filter it out in project mode. The coder's proposal would let a message that does not belong to the active project appear, directly contradicting FR-9/AC-8 as written, and would introduce a third display mode (project plus untagged). Existing behaviour and tests are precisely what this task changes; they are not a basis for deviating from the accepted specification.",
       "retryable": false
-    }
+    },
+    "spec_issues": [],
+    "failure": {}
   }
 }
