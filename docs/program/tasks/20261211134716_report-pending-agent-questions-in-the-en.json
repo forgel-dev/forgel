@@ -113,7 +113,7 @@
     ],
     "diff": "diff --git a/src/forgel/client_cli.py b/src/forgel/client_cli.py\nindex 4f50277..eb49536 100644\n--- a/src/forgel/client_cli.py\n+++ b/src/forgel/client_cli.py\n@@ -620,7 +620,27 @@ def session(settings: Settings, ledger: Ledger, args: Any) -> int:\n         text = _say(\n             args, \"client_session_none\", session=key\n         )\n-    emit(args, envelope(True, \"session\", text, session=key, project=record))\n+    questions: list[dict[str, Any]] = []\n+    if record is not None:\n+        chosen = ledger.get_project(record[\"id\"])\n+        if chosen is not None:\n+            questions = [\n+                item.payload()\n+                for item in question_store.pending(\n+                    ProjectLayout.detect(chosen[\"workspace\"])\n+                )\n+            ]\n+    emit(\n+        args,\n+        envelope(\n+            True,\n+            \"session\",\n+            text,\n+            session=key,\n+            project=record,\n+            questions=questions,\n+        ),\n+    )\n     return 0\n \n \n\n\ndiff --git a/docs/engine-behaviour.md b/docs/engine-behaviour.md\nindex 7925af1..aff3c52 100644\n--- a/docs/engine-behaviour.md\n+++ b/docs/engine-behaviour.md\n@@ -891,6 +891,13 @@ owner and the agent.\n \n The parameterized command surface exposes the mechanism to a client:\n \n+- `forgel session` — the session state a client reads while the owner sends\n+  nothing. While the session has a project, its report carries the questions\n+  that project's agents wait on in an ordered `questions` list, each entry with\n+  the same fields the `questions` command returns, and an empty list once no\n+  question waits. A question raised while the session is open is part of the\n+  state the session reports from then on, and a session with no project reports\n+  none. Reading the state answers nothing and changes no work.\n - `forgel questions` — the open questions of a project in the order they were\n   asked, as a `questions` list. Each entry carries `id`, `agent`, `session`,\n   `prompt`, `options` (each `label` and `description`), `multi_select`,\n\n\ndiff --git a/tests/test_client.py b/tests/test_client.py\nindex 7611d78..6f6197c 100644\n--- a/tests/test_client.py\n+++ b/tests/test_client.py\n@@ -10,6 +10,7 @@ from pathlib import Path\n from unittest.mock import patch\n \n from forgel import entry\n+from forgel import questions as question_store\n from forgel import release_train\n from forgel.agent import append_history\n from forgel.client import maybe_dispatch\n@@ -248,6 +249,44 @@ class ClientCommandsTest(unittest.TestCase):\n         self.assertEqual(code, 0)\n         self.assertEqual(data[\"session\"], \"other\")\n \n+    def test_session_json_reports_the_questions_its_project_waits_on(self) -> None:\n+        asked = question_store.ask(\n+            self.layout,\n+            question_store.PRODUCT,\n+            \"Where does the data live?\",\n+            [\n+                {\"label\": \"Local file\", \"description\": \"One machine\"},\n+                {\"label\": \"Server database\", \"description\": \"Shared\"},\n+            ],\n+        )\n+        code, data, _ = self._call(\"session\", self.project_id, \"--json\")\n+        self.assertEqual(code, 0)\n+        self._assert_envelope(data)\n+        self.assertEqual([item[\"id\"] for item in data[\"questions\"]], [asked.id])\n+        item = data[\"questions\"][0]\n+        self.assertEqual(item[\"prompt\"], \"Where does the data live?\")\n+        self.assertEqual(\n+            [option[\"label\"] for option in item[\"options\"]],\n+            [\"Local file\", \"Server database\"],\n+        )\n+        self.assertEqual(\n+            [option[\"description\"] for option in item[\"options\"]],\n+            [\"One machine\", \"Shared\"],\n+        )\n+        self.assertFalse(item[\"multi_select\"])\n+        self.assertTrue(item[\"free_text\"])\n+\n+        question_store.answer(self.layout, asked.id, text=\"In a local file\")\n+        code, data, _ = self._call(\"session\", \"--json\")\n+        self.assertEqual(code, 0)\n+        self.assertEqual(data[\"questions\"], [])\n+\n+    def test_session_json_reports_no_question_without_a_project(self) -> None:\n+        code, data, _ = self._call(\"session\", \"--release\", \"--json\")\n+        self.assertEqual(code, 0)\n+        self._assert_envelope(data)\n+        self.assertEqual(data[\"questions\"], [])\n+\n     def test_history_json_returns_the_recent_conversation(self) -> None:\n         self.ledger.set_session(0, self.project_id)\n         append_history(self.layout, \"user\", \"hello\", \"local\", session=\"0\")\n"
   },
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -138,11 +138,15 @@
     {
       "status": "running",
       "at": "2026-12-11T14:19:30+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-11T14:21:47+00:00"
     }
   ],
   "created_at": "2026-12-11T13:47:16+00:00",
   "started_at": "2026-12-11T14:14:42+00:00",
-  "finished_at": "2026-12-11T14:19:30+00:00",
+  "finished_at": "2026-12-11T14:21:47+00:00",
   "result": {
     "resume_count": 1,
     "resumed_at": "2026-12-11T14:14:42+00:00",
@@ -564,6 +568,15 @@
         "tag": "v0.6.0-alpha.4"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
