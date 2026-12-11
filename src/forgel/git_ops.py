@@ -36,6 +36,7 @@ def _run(
             cwd=str(repo),
             capture_output=True,
             text=True,
+            errors="replace",
             env=merged,
             timeout=timeout,
             check=False,

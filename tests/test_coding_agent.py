@@ -209,6 +209,36 @@ class CodingAgentTest(unittest.TestCase):
             "",
         )
 
+    def test_the_forced_finalizer_survives_a_non_utf8_file(self) -> None:
+        task = create_task(
+            self.layout, "Finalize non-utf8", ["A"], ["B"], repo_id="main"
+        )
+        update_task(
+            self.layout,
+            task["id"],
+            status="failed",
+            result={"files_changed": ["README.md"]},
+        )
+        (self.repo / "README.md").write_bytes(b"changed \x99 bytes\n")
+        decision = json.dumps(
+            {
+                "commit": ["README.md"],
+                "revert": [],
+                "ignore": [],
+                "escalate": [],
+            }
+        )
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([decision])
+        )
+        # The preview of a file that is not valid UTF-8 must not break the
+        # finalizer: git output is decoded leniently.
+        result = agent.finalize(
+            self.project, task, lambda _m: None
+        )
+        self.assertEqual(result["committed"], ["README.md"])
+        self.assertTrue(result["commit"])
+
     def test_the_release_finalizer_has_no_escalate_outcome(self) -> None:
         task = create_task(
             self.layout, "Finalize release", ["A"], ["B"], repo_id="main"

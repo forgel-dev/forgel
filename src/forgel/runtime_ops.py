@@ -414,7 +414,8 @@ def run_operation(
                     completed = subprocess.run(
                         ["git", "-C", str(repo), "diff", "--no-color",
                          "--", path],
-                        capture_output=True, text=True, timeout=30,
+                        capture_output=True, text=True, errors="replace",
+                        timeout=30,
                     )
                     diffs.append(completed.stdout)
                 except (OSError, subprocess.SubprocessError):
@@ -778,7 +779,8 @@ def _release_replan(
                 status = subprocess.run(
                     ["git", "-C", str(repo), "status", "--porcelain",
                      "--untracked-files=all"],
-                    capture_output=True, text=True, timeout=30,
+                    capture_output=True, text=True, errors="replace",
+                    timeout=30,
                 )
                 dirty = [
                     line[3:].strip().strip('"')
@@ -790,7 +792,8 @@ def _release_replan(
                     diff_run = subprocess.run(
                         ["git", "-C", str(repo), "diff", "--no-color",
                          "--", *files],
-                        capture_output=True, text=True, timeout=30,
+                        capture_output=True, text=True, errors="replace",
+                        timeout=30,
                     )
                     diff = diff_run.stdout
             except (OSError, subprocess.SubprocessError):

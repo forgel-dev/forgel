@@ -432,8 +432,8 @@ class ControllerTest(unittest.TestCase):
 
         text = " ".join(PERMISSIONS.split())
         self.assertIn(
-            "a rework after a review rejection carries the reviewer's "
-            "blocking findings",
+            "A rework after a review rejection carries the reviewer's "
+            "blocking findings in its feedback",
             text,
         )
 

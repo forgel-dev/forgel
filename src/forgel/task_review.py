@@ -183,7 +183,9 @@ def _commit_series(
 
 def _reference_text(path: Path) -> str:
     try:
-        text = path.read_text(encoding="utf-8")
+        # A source file may hold bytes that are not valid UTF-8; the
+        # reference text must still be readable for the review.
+        text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
     return _cap(text, MAX_FILE_CHARS)
@@ -247,6 +249,7 @@ def _git_output(
             cwd=str(repo),
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=3_600.0,
             check=False,
         )
@@ -262,6 +265,7 @@ def _git_ok(repo: Path, args: list[str]) -> bool:
             cwd=str(repo),
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=3_600.0,
             check=False,
         )
