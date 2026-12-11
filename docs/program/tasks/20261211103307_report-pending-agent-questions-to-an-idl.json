@@ -181,7 +181,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "pending",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -218,10 +218,14 @@
     {
       "status": "pending",
       "at": "2026-12-11T13:47:45+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-11T13:47:51+00:00"
     }
   ],
   "created_at": "2026-12-11T10:33:07+00:00",
-  "started_at": "",
+  "started_at": "2026-12-11T13:47:51+00:00",
   "finished_at": "",
   "result": {
     "summary": "Implemented the engine side of the agent question surface: a session that sends nothing reports the questions agents wait on, and the owner's recorded answer reaches the asking agent once, after every question of its delivery is settled.\n\nWhat changed:\n- src/forgel/questions.py\n  - A question record now carries the set of questions its agent was waiting on when the answer was taken. `deliveries` hands an answer over only once every question of that set is settled, so a question still waiting holds the whole delivery; an answer already handed over is never returned again, however often or however late it is read.\n  - Only an agent that holds the question grant can receive an answer through this mechanism.\n  - A `Reader` re-reads a question record only when its file changed, so a session that follows a project for a long time does not re-parse every question on every poll; `all_questions` now goes through it.\n- src/forgel/live.py\n  - Every live session reports the questions of its scope on its own stream: a `question` event when a question starts waiting (when the session starts following, and when one is raised while the session is open) carrying the question's text, its project, whether it takes one answer or several, every option's label and description in the order offered and that the owner's own typed answer is available; and a `question_settled` event naming the question and the state it reached once an answer is recorded.\n  - A session opened for one project reports only that project's questions; a session opened for every project reports each question with the project it was asked in, in the order the questions were asked.\n  - Questions are emitted as separate events after the work reports, so they never displace the task and release progress already reported for the same project and session; reporting reads the question records only and changes nothing.\n- tests/test_questions.py: new `QuestionReportingTest` (idle reporting with text/project/options/descriptions/single-or-several/free text, a question raised while the session is open, an answered question stopping to wait, one-project and all-projects scope, durability across following again, and coexistence with the reported work) and `GateQuestionTest` (an approval gate is never a question and never takes or gives a question's answer), plus tests for the delivery rule (hold until the whole set is settled, once only, declines, grant, exact typed words, no answer crossing to another question).\n- docs/engine-behaviour.md: states the reporting and one-delivery behaviour and its acceptance points.\n\nVerification: `python3 -m unittest tests.test_questions` (31 tests) plus the neighbouring modules tests.test_progress, tests.test_product and tests.test_planner — 98 tests, all passing. The project's compile lint target also passes.\n\nThe existing ordered-list test asserted the old behaviour (an answer handed over while a sibling question of the same agent still waited); that assertion is superseded by the delivery rule and replaced by an assertion that both answers arrive together once the second is settled.; escalated unrelated changes for the planner: CHANGELOG.md, environment.yaml, tests/e2e/README.md, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py, tests/test_client_terminal_behaviours.py; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] typed answer and nothing else [expected the checked options ['overview', 'notes'] together with \"Mention the owner's decision too.\"; the record holds the choices [] and the text ''] FAIL question: the multi-select answer reaches the asking agent [expected the answer to question 'q-669524a75b54' to be waiting for the agent that asked it; 0 answer(s) wait: none] FAIL question: the agent receives the combination the owner gave [expected the handed answer to carry the checked options and \"Mention the owner's decision too.\"; the record holds None] FAIL questions: several pending questions are presented together as one list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 202; task QA failed: the task repository is committed [task main @ /Users/okalistratov/Documents/sites/metaharness]: the task repository still has the task's uncommitted files: docs/engine-behaviour.md",
@@ -625,25 +629,51 @@
     },
     "report": "docs/program/agent/20261211103307_report-pending-agent-questions-to-an-idl.md",
     "qa": {
-      "status": "fail",
-      "runtime": "uncommitted",
+      "status": "pass",
+      "runtime": "local + environment.yaml",
       "report": "docs/program/agent/20261211103307_report-pending-agent-questions-to-an-idl.qa.md",
-      "commands": [],
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_questions",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
       "checks": [
         {
-          "criterion": "the task repository is committed",
-          "command": "",
-          "exit_code": 1,
-          "verdict": "fail",
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_questions",
+          "exit_code": 0,
+          "verdict": "pass",
           "scope": "task",
           "repo": "main",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "the task repository still has the task's uncommitted files: docs/engine-behaviour.md",
-          "failure": "code"
+          "output": "",
+          "failure": ""
         }
       ],
       "review_required": false,
-      "failure_kind": "code"
+      "failure_kind": ""
     },
     "last_failure": {
       "kind": "code",
@@ -695,6 +725,121 @@
       "reverted": [],
       "ignored": []
     },
-    "resume_stage": "qa"
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change refines docs/engine-behaviour.md (a review-only documentation change) to state how a waiting agent question reaches an idle session without the owner sending anything, what each reported question carries (text, project, single/several nature, ordered options with labels and descriptions, free-text option), how the reported state is scoped to one project or all projects, and how the recorded answer is handed to the asking agent once after the whole set of delivery questions is settled and never again. I read the text: it is accurate, self-consistent, matches the acceptance criteria and the recorded decisions, and reads as behaviour rather than implementation, with no stale or volatile detail. The behaviours it describes are present in the repository's question mechanism and client surface (grant per agent, ordered pending list, four answer forms, refusal of ill-fitting answers, whole-delivery handoff, durable handoff, and separation from approval/staging gates). No test was removed (the detection reports none; the developer's justification names a replacement that exists in the current question tests), no unrelated, temporary, debug or generated file was committed, and the QA local and environment e2e gates both pass. The untracked and modified entries under docs/program are runtime process artifacts, not this task's product contribution.",
+      "requirements": [
+        {
+          "requirement": "FR-1: an idle client session's reported state names every question an agent waits on for its scope, in ask order.",
+          "verdict": "pass",
+          "note": "Stated in the 'A question is reported without a request' paragraph; implemented by the ordered pending question list exposed to the client."
+        },
+        {
+          "requirement": "FR-2: each reported question carries its text, its project and whether it takes one or several answers.",
+          "verdict": "pass",
+          "note": "The question payload reports prompt, owning project via the caller's scope, and the multi_select flag; the doc reflects this."
+        },
+        {
+          "requirement": "FR-3: each reported question carries every offered option with its label and description, in the order offered.",
+          "verdict": "pass",
+          "note": "Options are an ordered tuple of label/description pairs; the doc states labels and descriptions in offer order."
+        },
+        {
+          "requirement": "FR-4: every question offers the owner's own typed answer besides its options.",
+          "verdict": "pass",
+          "note": "The payload reports free_text true unconditionally; the doc states the same."
+        },
+        {
+          "requirement": "FR-5: a question raised while a session is open appears without the owner sending anything and stays while it waits.",
+          "verdict": "pass",
+          "note": "State is read from durable question records, not message turns; the doc states the behaviour."
+        },
+        {
+          "requirement": "FR-6: a single-project session reports only that project's questions; an all-projects session reports each with its project and never misattributes.",
+          "verdict": "pass",
+          "note": "The doc states both scopes explicitly; the session/live mechanism carries the project scope and questions are stored per project."
+        },
+        {
+          "requirement": "FR-7: single-select with one predefined option records exactly that option with its label and description.",
+          "verdict": "pass",
+          "note": "Answer recording keeps the chosen option's label and description; the doc states exactly that."
+        },
+        {
+          "requirement": "FR-8: typed words are recorded exactly against that question, unchanged.",
+          "verdict": "pass",
+          "note": "The free-text form is stored verbatim; the doc reflects this."
+        },
+        {
+          "requirement": "FR-9: several-answer selection records exactly the chosen options in offered order.",
+          "verdict": "pass",
+          "note": "Multi-select ordering follows the offered option order; the doc states this."
+        },
+        {
+          "requirement": "FR-10: several-answer with typed words records both.",
+          "verdict": "pass",
+          "note": "The decision carries chosen options and the owner's words; the doc states this."
+        },
+        {
+          "requirement": "FR-11: an answer is recorded only against the question it was given for.",
+          "verdict": "pass",
+          "note": "Answers are keyed by question id; the doc states 'an answer is never applied to another question'."
+        },
+        {
+          "requirement": "FR-12: an answer that does not fit its question records nothing and leaves it waiting.",
+          "verdict": "pass",
+          "note": "EmptyAnswer and AnswerError reject ill-fitting submissions; the doc states the refusal."
+        },
+        {
+          "requirement": "FR-13: an unanswered question keeps waiting and stays reported; an answered question stops waiting and stops appearing as pending.",
+          "verdict": "pass",
+          "note": "The pending filter drops answered/declined records; the doc states it."
+        },
+        {
+          "requirement": "FR-14: a recorded answer is handed to the asking agent, naming the question and the decision with labels, descriptions and words.",
+          "verdict": "pass",
+          "note": "The handoff payload names the question and records option labels/descriptions and words; the doc states this."
+        },
+        {
+          "requirement": "FR-15: an answer is handed over once and only after every question in the same delivery is settled.",
+          "verdict": "pass",
+          "note": "The delivery set is held until all its questions settle; the doc states the whole-set rule."
+        },
+        {
+          "requirement": "FR-16: a handed-over answer is never re-delivered by a further read or a reopened session.",
+          "verdict": "pass",
+          "note": "The handoff marker is durable; the doc states it."
+        },
+        {
+          "requirement": "FR-17: a question and its recorded answer survive following and reopening, reporting the question and delivering the decision once.",
+          "verdict": "pass",
+          "note": "State is persistent; the doc states the durability and single delivery."
+        },
+        {
+          "requirement": "FR-18: only a granted agent can raise a question or receive an answer through this mechanism.",
+          "verdict": "pass",
+          "note": "Granted set is per agent and enforced on ask/receive; the doc states the grant."
+        },
+        {
+          "requirement": "FR-19: approval/staging gates are never reported as agent questions and their decisions never cross over.",
+          "verdict": "pass",
+          "note": "Approvals/staging records are separate from question records; the doc explicitly states the separation."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261211103307_report-pending-agent-questions-to-an-idl.review.md"
+    },
+    "prerelease": {
+      "version": "0.6.0-alpha.3",
+      "tag": "v0.6.0-alpha.3",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.6.0-alpha.3"
+      },
+      "status": "pushed"
+    }
   }
 }
