@@ -325,6 +325,8 @@ class ControllerTest(unittest.TestCase):
         )
 
     def test_a_stopped_release_carries_every_task_spec(self) -> None:
+        from forgel.tasks import update_task
+
         first = create_task(
             self.layout,
             "Blocked installer",
@@ -332,6 +334,7 @@ class ControllerTest(unittest.TestCase):
             ["The installer runs"],
             spec="docs/program/specs/blocked.md",
         )
+        update_task(self.layout, str(first["id"]), status="blocked")
         write_text(
             self.layout.artifact("docs/program/specs/blocked.md"),
             "SPEC-MARKER-BLOCKED",
@@ -343,6 +346,7 @@ class ControllerTest(unittest.TestCase):
             ["The startup check runs"],
             spec="docs/program/specs/failed.md",
         )
+        update_task(self.layout, str(second["id"]), status="failed")
         write_text(
             self.layout.artifact("docs/program/specs/failed.md"),
             "SPEC-MARKER-FAILED",
@@ -372,6 +376,7 @@ class ControllerTest(unittest.TestCase):
                     "task": first["id"],
                     "message": "LAST-ERROR-MARKER",
                 },
+                "stopped": [first["id"]],
             },
             client,
             log=lambda _m: None,
@@ -383,6 +388,15 @@ class ControllerTest(unittest.TestCase):
         self.assertIn(f"specification:{first['id']}", prompt)
         self.assertIn(f"specification:{second['id']}", prompt)
         self.assertIn("LAST-ERROR-MARKER", prompt)
+        # The acted-on task is named up front, before the long task list.
+        self.assertIn("the tasks that stopped the release", prompt)
+        self.assertIn(
+            f"- {first['id']}: blocked — Blocked installer", prompt
+        )
+        self.assertLess(
+            prompt.index("the tasks that stopped the release"),
+            prompt.index("the release's inactive tasks"),
+        )
 
     def test_tool_markup_is_asked_again(self) -> None:
         client = ScriptedModelClient(

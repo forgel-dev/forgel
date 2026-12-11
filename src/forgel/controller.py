@@ -768,12 +768,33 @@ def _window(
                 indent=1,
             ),
         ),
+    ]
+    stopped_ids = context.get("stopped")
+    if isinstance(stopped_ids, list) and stopped_ids:
+        lines = []
+        for entry_id in stopped_ids:
+            found = tasks.get_task(layout, str(entry_id))
+            if found is None:
+                continue
+            lines.append(
+                f"- {found.get('id')}: {found.get('status')} — "
+                f"{found.get('title')}"
+            )
+        if lines:
+            items.append(
+                Item(
+                    "stopped_tasks",
+                    "the tasks that stopped the release",
+                    "\n".join(lines),
+                )
+            )
+    items.append(
         Item(
             "situation",
             "the stage context",
             json.dumps(dict(context), ensure_ascii=False, indent=1),
-        ),
-    ]
+        )
+    )
     last_error = context.get("last_error")
     if isinstance(last_error, Mapping) and last_error:
         items.append(

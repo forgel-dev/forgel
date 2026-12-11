@@ -2367,6 +2367,111 @@ class ReleaseTrainTest(unittest.TestCase):
         assert stored_release is not None
         self.assertEqual(stored_release["status"], "blocked")
 
+    def test_the_release_context_separates_stopped_from_done_tasks(
+        self,
+    ) -> None:
+        release_id = "20261125120000_context-split"
+        done = create_task(
+            self.layout,
+            "Finished work",
+            ["Ship it"],
+            ["It runs"],
+            repo_id="web",
+            spec="docs/program/specs/done-split.md",
+            release_id=release_id,
+            release_class="minor",
+        )
+        write_text(
+            self.layout.artifact("docs/program/specs/done-split.md"),
+            "DONE-SPLIT",
+        )
+        update_task(
+            self.layout,
+            str(done["id"]),
+            status="done",
+            result={
+                "acceptance": {
+                    "status": "accepted",
+                    "actor": "auto",
+                    "at": "2026-11-25T00:00:00+00:00",
+                    "notes": "",
+                },
+                "last_failure": {
+                    "kind": "spec",
+                    "message": "STALE-DONE-FAILURE",
+                },
+            },
+        )
+        stopped_task = create_task(
+            self.layout,
+            "Stopped work",
+            ["Fit it"],
+            ["It is fitted"],
+            repo_id="web",
+            spec="docs/program/specs/stopped-split.md",
+            release_id=release_id,
+            release_class="minor",
+        )
+        write_text(
+            self.layout.artifact("docs/program/specs/stopped-split.md"),
+            "STOPPED-SPLIT",
+        )
+        update_task(
+            self.layout,
+            str(stopped_task["id"]),
+            status="failed",
+            result={
+                "summary": "red",
+                "failure": {
+                    "kind": "qa",
+                    "message": "ACTIVE-FAILURE",
+                },
+            },
+        )
+        done_stored = get_task(self.layout, str(done["id"]))
+        stopped_stored = get_task(
+            self.layout, str(stopped_task["id"])
+        )
+        assert done_stored is not None and stopped_stored is not None
+        plan_release(
+            self.layout,
+            self.project,
+            release_id,
+            title="Context split",
+            request="Context split",
+            release_class="minor",
+            task_items=[done_stored, stopped_stored],
+            ledger=self.ledger,
+            settings=self.settings,
+        )
+        decision = Decision(operation="stop", reason="seen")
+        with patch(
+            "forgel.controller.decide", return_value=decision
+        ) as decide:
+            process_releases(
+                self.settings,
+                self.ledger,
+                self.project,
+                self.layout,
+                ScriptedModelClient([]),
+                log=lambda _m: None,
+            )
+        decide.assert_called_once()
+        context = decide.call_args.args[5]
+        self.assertEqual(
+            context["stopped"], [str(stopped_task["id"])]
+        )
+        entries = {
+            str(entry["id"]): entry for entry in context["tasks"]
+        }
+        # A finished task's historical failure is not presented as the
+        # failure the release acts on.
+        self.assertNotIn("failure", entries[str(done["id"])])
+        self.assertEqual(
+            entries[str(stopped_task["id"])]["failure"]["message"],
+            "ACTIVE-FAILURE",
+        )
+
     def test_a_respec_decision_rewrites_and_requeues_the_task(
         self,
     ) -> None:

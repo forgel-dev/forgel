@@ -2954,6 +2954,9 @@ def process_releases(
                 or _review_error(task)
                 or _escalated_hold(layout, task)
             ]
+            stopped_ids = {
+                str(task.get("id") or "") for task in stopped
+            }
             decision = None
             controller_error = ""
             if ledger is not None and client is not None and stopped:
@@ -2986,6 +2989,10 @@ def process_releases(
                                 ),
                             },
                             "last_error": release.get("last_error") or {},
+                            "stopped": [
+                                str(task.get("id") or "")
+                                for task in stopped
+                            ],
                             "tasks": [
                                 {
                                     "id": task.get("id"),
@@ -2997,21 +3004,27 @@ def process_releases(
                                         )
                                         or ""
                                     ),
-                                    "failure": (
-                                        (task.get("result") or {}).get(
-                                            "failure"
-                                        )
-                                        or (task.get("result") or {}).get(
-                                            "last_failure"
-                                        )
-                                        or {}
+                                    # A finished task keeps a historical
+                                    # failure; only a stopped task carries
+                                    # the failure the release acts on.
+                                    **(
+                                        {
+                                            "failure": (
+                                                (task.get("result") or {}).get(
+                                                    "failure"
+                                                )
+                                                or (task.get("result") or {}).get(
+                                                    "last_failure"
+                                                )
+                                                or {}
+                                            )
+                                        }
+                                        if str(task.get("id") or "")
+                                        in stopped_ids
+                                        else {}
                                     ),
                                 }
                                 for task in inactive
-                            ],
-                            "stopped": [
-                                str(task.get("id") or "")
-                                for task in stopped
                             ],
                         },
                         client,
