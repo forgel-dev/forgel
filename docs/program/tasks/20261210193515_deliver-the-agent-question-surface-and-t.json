@@ -161,7 +161,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "paused",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -250,10 +250,18 @@
     {
       "status": "paused",
       "at": "2026-12-11T13:58:16+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-11T13:58:22+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-11T13:58:22+00:00"
     }
   ],
   "created_at": "2026-12-10T19:35:15+00:00",
-  "started_at": "2026-12-11T13:51:25+00:00",
+  "started_at": "2026-12-11T13:58:22+00:00",
   "finished_at": "",
   "result": {
     "summary": "Delivered the missing half of the task: the session now reads what the engine reports while the owner is sitting at the prompt, so a pending question and the daemon's messages reach the screen as they arrive instead of only after a request of the owner's own.\n\nWhat this attempt changed:\n- `forgel_code/interactive.py`: added a background read of the engine's reported state in the idle loop (`read_reported_beside_input`, `read_reported_state`, `_read_reported_once`, `IDLE_STATE_INTERVAL`). It reads the questions the engine's session state still waits for and, with no project set, the daemon's report of every project; it never reads the task/release state (that stays with the owner's requests, so nothing on screen is repeated while nothing is new) and it never overlaps a read or a request. A question that arrives this way is drawn with its options, its free-text form and the ordered list of all pending questions, and the status line names how many wait. A question now carries the project it belongs to: `report_question`/`take_question`/`keep_question` record it, so the engine's own answer command is issued for that project.\n- `forgel_code/stream.py`: a question read from the engine's state keeps the project it names (`project`), so its answer reaches the work waiting for it.\n- `tests/test_idle_session.py`: a question that arrives while the owner waits is drawn with every option and the free-text entry without any request of the owner's, and the picked answer is recorded against exactly that question (`answer --question … --option …`, no `--text`). The old \"an idle session asks the engine for nothing\" expectation was replaced: the session now reads the waiting questions and the daemon report beside the input, still reads no work state and still writes nothing of its own when nothing is new.\n- `tests/test_release_audit_session.py` (real terminal, installed client on a pseudo-terminal): a new scenario leaves two questions waiting in the engine while the owner sends nothing — they are drawn at once as one ordered list (1 of 2 · 1 still waiting, the current question marked, the status naming two waiting) and answered one by one, the pick and then the typed words each recorded against their own question, with no `say` request sent by the session. The project-modes scenario gained a no-project session where the daemon takes on two projects' work while the owner waits: acme-1 and beta-1 appear unfiltered and no project is adopted.\n- `README.md`, `CHANGELOG.md`, `docs/engine-contract.md`: behaviour and the answer command's project stated as delivered.\n\nVerification:\n- Proven to fail first: with the idle read disabled, the new real-terminal question scenario and the new no-project idle scenario both fail with the reviewer's exact symptom (the terminal holds only the logo, the project row, the release row, the section and the prompt), and the new idle unit test fails.\n- `python3 -m unittest tests.test_idle_session tests.test_project tests.test_questions` — 118 tests, OK.\n- `python3 -m unittest tests.test_release_audit_session -v` — all 14 real-terminal scenarios of the installed client, including the two new ones, ran and passed (83 s). I read the failing and passing terminal output of every scenario.\n- Also ran the adjacent modules (`tests.test_questions`, `tests.test_project`, `tests.test_session_stream`, `tests.test_interactive`, `tests.test_screen`, `tests.test_regions`, `tests.test_display`, `tests.test_retained_text`, `tests.test_live_work`, `tests.test_work_section`, `tests.test_no_daemon`, `tests.test_minimum_engine`, `tests.test_conversation`, `tests.test_extras`, `tests.test_slash`, `tests.test_paste`, `tests.test_input`, `tests.test_redraw_scope`, `tests.test_resize_redraw`, `tests.test_cli`, `tests.test_cli_extra`, `tests.test_engine_confirmation`, `tests.test_stub_contract`, `tests.test_actions`, `tests.test_proposal`) — all green.\n- One transient failure of `test_a_session_in_a_selected_project_resumes_for_that_project` occurred in the first full-module run under load (the client did not exit within the test's 60 s wait); it passed alone and in the two later full-module runs, and it is unrelated to the changed code path (no question there).; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] : the multi-select answer reaches the asking agent [expected the answer to question 'q-876c7b6f42f6' to be waiting for the agent that asked it; 0 answer(s) wait: none] FAIL question: the agent receives the combination the owner gave [expected the handed answer to carry the checked options and \"Mention the owner's decision too.\"; the record holds None] FAIL questions: several pending questions are presented together as one list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e greeting module [ ] notes — the fixture notes your own answer: (type it here) ↑/↓ move · tab check · enter confirm · esc leave it unanswered ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] PASS question: a multi-select answer delivers exactly the checked options with the typed answer and nothing else [expected the checked options ['overview', 'notes'] together with \"Mention the owner's decision too.\"; the record holds the choices ['overview', 'notes'] and the text \"Mention the owner's decision too.\"] PASS question: the multi-select answer reaches the asking agent [expected the answer to question 'q-2338ce94971e' to be waiting for the agent that asked it; 1 answer(s) wait: q-2338ce94971e] PASS question: the agent receives the combination the owner gave [e owner's decision too.\"; the record holds {'choices': [{'label': 'overview', 'description': 'the whole repository'}, {'label': 'notes', 'description': 'the fixture notes'}], 'text': \"Mention the owner's decision too.\", 'own_text': True, 'declined': Fals",
@@ -1109,18 +1117,18 @@
     ],
     "last_failure": {
       "kind": "check",
-      "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] : the multi-select answer reaches the asking agent [expected the answer to question 'q-876c7b6f42f6' to be waiting for the agent that asked it; 0 answer(s) wait: none] FAIL question: the agent receives the combination the owner gave [expected the handed answer to carry the checked options and \"Mention the owner's decision too.\"; the record holds None] FAIL questions: several pending questions are presented together as one list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────",
+      "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e greeting module [ ] notes — the fixture notes your own answer: (type it here) ↑/↓ move · tab check · enter confirm · esc leave it unanswered ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] PASS question: a multi-select answer delivers exactly the checked options with the typed answer and nothing else [expected the checked options ['overview', 'notes'] together with \"Mention the owner's decision too.\"; the record holds the choices ['overview', 'notes'] and the text \"Mention the owner's decision too.\"] PASS question: the multi-select answer reaches the asking agent [expected the answer to question 'q-2338ce94971e' to be waiting for the agent that asked it; 1 answer(s) wait: q-2338ce94971e] PASS question: the agent receives the combination the owner gave [e owner's decision too.\"; the record holds {'choices': [{'label': 'overview', 'description': 'the whole repository'}, {'label': 'notes', 'description': 'the fixture notes'}], 'text': \"Mention the owner's decision too.\", 'own_text': True, 'declined': Fals",
       "retryable": null
     },
     "spec_issues": [],
     "qa": {
-      "status": "fail",
+      "status": "pass",
       "runtime": "local + environment.yaml",
       "report": "docs/program/agent/20261210193515_deliver-the-agent-question-surface-and-t.qa.md",
       "commands": [
         {
           "command": "env FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,no_project,project_command,project_unfiltered env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-          "exit_code": 1,
+          "exit_code": 0,
           "scope": "e2e",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness"
@@ -1137,13 +1145,13 @@
         {
           "criterion": "environment e2e",
           "command": "env FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,no_project,project_command,project_unfiltered env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-          "exit_code": 1,
-          "verdict": "fail",
+          "exit_code": 0,
+          "verdict": "pass",
           "scope": "e2e",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "… [truncated]\ne greeting module [ ] notes — the fixture notes your own answer: (type it here) ↑/↓ move · tab check · enter confirm · esc leave it unanswered ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS question: a multi-select answer delivers exactly the checked options with the typed answer and nothing else [expected the checked options ['overview', 'notes'] together with \"Mention the owner's decision too.\"; the record holds the choices ['overview', 'notes'] and the text \"Mention the owner's decision too.\"]\nPASS question: the multi-select answer reaches the asking agent [expected the answer to question 'q-2338ce94971e' to be waiting for the agent that asked it; 1 answer(s) wait: q-2338ce94971e]\nPASS question: the agent receives the combination the owner gave [e owner's decision too.\"; the record holds {'choices': [{'label': 'overview', 'description': 'the whole repository'}, {'label': 'notes', 'description': 'the fixture notes'}], 'text': \"Mention the owner's decision too.\", 'own_text': True, 'declined': False, 'at': '2026-12-11T13:56:37.148598+00:00', 'actor': 'owner', 'delivery': ['q-2338ce94971e'], 'delivered_at': '2026-12-11T13:56:37.157639+00:00'}]\nPASS questions: several pending questions are presented together as one list [ta — the beta order your own answer: (type it here) Which order should the third list answer be? third-alpha — the alpha order third-beta — the beta order your own answer: (type it here) ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS questions: the list marks which question is being answered and how many remain after it [ta — the beta order your own answer: (type it here) Which order should the third list answer be? third-alpha — the alpha order third-beta — the beta order your own answer: (type it here) ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS questions: every answer is attributed to the question it answers and no answer is applied to another question [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS questions: the asking agent receives every answer, and only after all of them are settled [expected no question to stay pending and the answers q-d3977da16160, q-fa7991496e80, q-fcf58f905896 to wait for the agent together; 0 question(s) stay pending and the waiting answers are q-fa7991496e80, q-d3977da16160, q-fcf58f905896]\nPASS questions: the agent's received answers are exactly the answers the owner gave [tor': 'owner', 'delivery': ['q-d3977da16160', 'q-fcf58f905896'], 'delivered_at': '2026-12-11T13:56:39.706631+00:00'}, q-fcf58f905896={'choices': [{'label': 'third-alpha', 'description': 'the alpha order'}], 'text': '', 'own_text': False, 'declined': False, 'at': '2026-12-11T13:56:39.551281+00:00', 'actor': 'owner', 'delivery': ['q-fcf58f905896'], 'delivered_at': '2026-12-11T13:56:39.706631+00:00'}]\nFAIL client terminal e2e is red: no project: every project's own state appears unfiltered while the session states that no project is set, no project: a change of one project's work appears for that project and leaves the other project's state in place, no project: the other project's own change appears too, so no project's message is hidden or dropped",
-          "failure": "check"
+          "output": "",
+          "failure": ""
         },
         {
           "criterion": "task test command",
@@ -1158,16 +1166,125 @@
         }
       ],
       "review_required": false,
-      "failure_kind": "check"
+      "failure_kind": ""
     },
     "attempts": 0,
-    "manual_retries": 1,
-    "failure": {
-      "kind": "check",
-      "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e greeting module [ ] notes — the fixture notes your own answer: (type it here) ↑/↓ move · tab check · enter confirm · esc leave it unanswered ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] PASS question: a multi-select answer delivers exactly the checked options with the typed answer and nothing else [expected the checked options ['overview', 'notes'] together with \"Mention the owner's decision too.\"; the record holds the choices ['overview', 'notes'] and the text \"Mention the owner's decision too.\"] PASS question: the multi-select answer reaches the asking agent [expected the answer to question 'q-2338ce94971e' to be waiting for the agent that asked it; 1 answer(s) wait: q-2338ce94971e] PASS question: the agent receives the combination the owner gave [e owner's decision too.\"; the record holds {'choices': [{'label': 'overview', 'description': 'the whole repository'}, {'label': 'notes', 'description': 'the fixture notes'}], 'text': \"Mention the owner's decision too.\", 'own_text': True, 'declined': Fals",
-      "retryable": null
+    "manual_retries": 2,
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change delivers the pending-question surface and the unfiltered no-project mode in the Forgel Code client as one coherent change. A question the engine keeps waiting for is now read from the state the engine reports while the owner waits at the prompt, drawn with its prompt, every predefined option with label and description, a distinct free-text entry, a checkbox form for multi-answer questions and an ordered list for several pending questions; each answer is recorded against exactly the question it was given for through the engine's own answer command, so the asking agent continues with that decision. With a project set only that project's messages appear and everything the owner sends belongs to it; with no project set every daemon message appears unfiltered, in arrival order, and is now prefixed with the name of the project that reported it, so messages stay visibly attributable and the engine's current project is never adopted. The real-terminal whole-session proof was extended to leave questions waiting with no request in flight, answer them one by one, mark several entries with typed words and start the work of two projects in a no-project session, and the documented behaviour (README, CHANGELOG, docs/engine-contract.md) is updated consistently with the code. The three test removals are justified as replacements whose behaviour changed (a message naming no project is now shown only with no project set; idle reads are now restricted to what the owner waits for), the replacement scenarios are present, and the change stays a thin UI over the engine with no unrelated files.",
+      "requirements": [
+        {
+          "requirement": "FR-1 A permitted agent's pending question is shown with every predefined option it offers.",
+          "verdict": "pass",
+          "note": "Questions read from the engine's reported state render the question text and each option with label and description (screen QUESTION_* marks, interactive question model); covered by tests/test_questions.py and the idle-session and whole-session proofs."
+        },
+        {
+          "requirement": "FR-2 A single-answer question offers a distinct free-text entry.",
+          "verdict": "pass",
+          "note": "The question surface draws the options and a separate typed entry; documented in README and exercised in tests."
+        },
+        {
+          "requirement": "FR-3 Choosing a predefined option delivers exactly that option.",
+          "verdict": "pass",
+          "note": "Answer recorded against the question that asked it with the engine's answer command; single-answer test asserts only that option travels."
+        },
+        {
+          "requirement": "FR-4 Typed text to a single-answer question delivers exactly that text.",
+          "verdict": "pass",
+          "note": "Typed text replaces the option choice for single answers; covered by tests and the real-terminal session."
+        },
+        {
+          "requirement": "FR-5 Multi-answer questions present individually selectable controls.",
+          "verdict": "pass",
+          "note": "Checkbox marks ([x]/[ ]) distinguish ticked states without colour; several may be ticked at once."
+        },
+        {
+          "requirement": "FR-6 Multi-answer question offers free-text and one submission delivers selected options plus typed answer.",
+          "verdict": "pass",
+          "note": "Confirmed by MultipleAnswerTest, including the added test that typed text with nothing ticked is delivered alone."
+        },
+        {
+          "requirement": "FR-7 Several pending questions are shown together as an ordered list, each leaving once answered.",
+          "verdict": "pass",
+          "note": "One ordered list that marks the question being answered and counts the rest; answered questions leave, remaining ones keep order."
+        },
+        {
+          "requirement": "FR-8 The decision reaches the asking agent in the same session; a surface appears only for a posed question.",
+          "verdict": "pass",
+          "note": "Only engine-reported pending questions are drawn; delivery happens through the engine's own answer input/command, and approvals are not turned into agent questions."
+        },
+        {
+          "requirement": "FR-9 With a project set only that project's messages appear.",
+          "verdict": "pass",
+          "note": "message_shown filters foreign messages in project mode; a message that names no project is now shown only without a project, matching AC-8 wording."
+        },
+        {
+          "requirement": "FR-10 With a project set everything the owner sends belongs to it.",
+          "verdict": "pass",
+          "note": "Existing project attribution retained and exercised by test_project."
+        },
+        {
+          "requirement": "FR-11 With no project set every daemon message appears unfiltered, in arrival order, visibly attributable.",
+          "verdict": "pass",
+          "note": "message_source prefixes each message with its project name; Composition.append_text joins only same-project text so order and per-project rows are preserved. Covered by the new MessageModeTest and MessageSurfaceTest cases."
+        },
+        {
+          "requirement": "FR-12 The session never adopts the engine's current project.",
+          "verdict": "pass",
+          "note": "Unchanged no-inheritance behaviour kept; covered by existing resolution tests and the real-terminal session."
+        },
+        {
+          "requirement": "FR-13 Changing the project state affects subsequent messages.",
+          "verdict": "pass",
+          "note": "Clearing the project re-shows all messages under their projects (new test test_clearing_the_project_shows_every_message_under_its_project)."
+        },
+        {
+          "requirement": "FR-14 Every behaviour observable in a real terminal session of the installed client against the engine, failing on regression.",
+          "verdict": "pass",
+          "note": "The project's real-terminal whole-session proof (installed client on a pty, driven by keystrokes, observed only through the terminal) was extended to the waiting-question list, multi-select with typed words and the two project modes; the project's recorded engine contract and its stand-in remain the only engine channel, consistent with the specification's statement that everything is achievable inside the client repository alone."
+        },
+        {
+          "requirement": "AC-7 Output not posed as a question is never presented as a question surface.",
+          "verdict": "pass",
+          "note": "Only question-kind events and engine-reported pending questions create a question surface."
+        },
+        {
+          "requirement": "AC-9 Starting in an attached folder or choosing the project explicitly restricts messages to that project.",
+          "verdict": "pass",
+          "note": "Folder resolution and explicit selection retained; a later foreign message does not appear."
+        },
+        {
+          "requirement": "Constraints: thin UI over the engine, no self-decided answers, no approval gates as questions, delivered look preserved, no documentation-reading tests, no other surfaces reworked.",
+          "verdict": "pass",
+          "note": "The change only reads engine state and forwards answers; colours, logo, working-state section and framing are untouched; no test reads documentation text; paste, resize and slash work remain separate."
+        },
+        {
+          "requirement": "Documentation states behaviour accurately and consistently.",
+          "verdict": "pass",
+          "note": "README project-mode and question sections, the CHANGELOG entries and docs/engine-contract.md are updated to describe the waiting-question state, the answer command, the project report and the per-message project name."
+        },
+        {
+          "requirement": "Test removals carry an allowed justification and the named replacements exist.",
+          "verdict": "pass",
+          "note": "The three removals are 'replaced' because the behaviour changed (un-named messages shown only with no project; idle reads narrowed to questions and the daemon report), and the replacement scenarios are present in the attributed change."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261210193515_deliver-the-agent-question-surface-and-t.review.md"
     },
-    "pause_reason": "",
-    "paused_from": "failed"
+    "prerelease": {
+      "version": "0.8.0-alpha.6",
+      "tag": "v0.8.0-alpha.6",
+      "files": [
+        "forgel_code/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.8.0-alpha.6"
+      },
+      "status": "pushed"
+    }
   }
 }
