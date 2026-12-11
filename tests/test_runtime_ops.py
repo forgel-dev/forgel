@@ -246,6 +246,70 @@ class RuntimeOpsTest(unittest.TestCase):
             self.layout.artifact(created[0]["spec"]).is_file()
         )
 
+    def test_handover_from_a_failed_source_pauses_it_without_asking(
+        self,
+    ) -> None:
+        set_entries(
+            self.layout,
+            [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        task = self._task(status="failed")
+        spec = json.dumps(
+            {
+                "problem": "The installer check is flaky.",
+                "outcome": "The installer check is stable.",
+                "scope": ["the installer check"],
+                "non_goals": [],
+                "requirements": ["Make the installer check stable"],
+                "acceptance": ["The installer check passes repeatedly"],
+                "constraints": [],
+                "assumptions": [],
+                "risks": [],
+                "goals": ["The installer check is stable"],
+                "user_decisions": [],
+                "user_stories": [],
+                "open_questions": [],
+                "related_documents": [],
+                "revision_history": [],
+                "external_dependencies": [],
+            }
+        )
+        text = run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "task_handover",
+            {
+                "task_id": task["id"],
+                "title": "Stabilize the installer check",
+                "request": "Make the installer check stable.",
+            },
+            ScriptedModelClient([spec]),
+            log=lambda _m: None,
+        )
+        # A failed source is held by the handover itself, so the failure
+        # handler does not ask the controller again and no duplicate task
+        # is created.
+        self.assertIn("is paused until it lands", text)
+        source = get_task(self.layout, task["id"])
+        assert source is not None
+        self.assertEqual(source["status"], "paused")
+        created = [
+            item
+            for item in listed_tasks(self.layout)
+            if item.get("title") == "Stabilize the installer check"
+        ]
+        self.assertEqual(len(created), 1)
+        self.assertEqual(created[0]["status"], "pending")
+
     def test_handover_carries_uncommitted_files_to_the_new_task(self) -> None:
         set_entries(
             self.layout,

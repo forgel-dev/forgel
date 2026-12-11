@@ -459,7 +459,9 @@ class TasksTest(unittest.TestCase):
         self.assertEqual(retried["status"], "pending")
         self.assertNotIn("resume_stage", retried["result"])
 
-    def test_an_accepted_handover_resumes_its_paused_source(self) -> None:
+    def test_an_accepted_handover_does_not_lift_the_paused_source(
+        self,
+    ) -> None:
         source = tasks.create_task(
             self.layout, "Blocked work", ["A"], ["B"], repo_id="main"
         )
@@ -484,14 +486,15 @@ class TasksTest(unittest.TestCase):
         tasks.update_task(
             self.layout, handover["id"], status="done"
         )
-        resumed = tasks.resume_handed_over(self.layout)
-        self.assertEqual(
-            [item["id"] for item in resumed], [source["id"]]
-        )
+        # Only an explicit retry lifts a pause. The accepted handover
+        # leaves the source as it is, so the controller decides when it
+        # runs again.
         stored = tasks.get_task(self.layout, source["id"])
         assert stored is not None
-        self.assertEqual(stored["status"], "pending")
-        self.assertEqual(stored["result"]["resume_stage"], "qa")
+        self.assertEqual(stored["status"], "paused")
+        retried = tasks.retry_task(self.layout, source["id"])
+        self.assertEqual(retried["status"], "pending")
+        self.assertEqual(retried["result"]["resume_stage"], "qa")
 
     def test_a_paused_task_is_not_runnable_and_is_reported(self) -> None:
         task = tasks.create_task(
@@ -781,7 +784,6 @@ class TasksTest(unittest.TestCase):
         tasks.pause_task(self.layout, task["id"], "waiting")
         self.assertIsNone(tasks.next_pending_task(self.layout))
         self.assertIsNone(eligible_pending_task(self.layout))
-        self.assertEqual(tasks.resume_handed_over(self.layout), [])
         stored = tasks.get_task(self.layout, task["id"])
         assert stored is not None
         self.assertEqual(stored["status"], "paused")
@@ -790,97 +792,6 @@ class TasksTest(unittest.TestCase):
         retried = tasks.retry_task(self.layout, task["id"])
         self.assertEqual(retried["status"], "pending")
         self.assertEqual(retried["result"]["resume_stage"], "qa")
-
-    def test_a_paused_source_waits_for_its_handover_acceptance(self) -> None:
-        source = tasks.create_task(
-            self.layout, "Blocked work", ["a"], ["b"], repo_id="main",
-            task_id="20260101000000_source",
-        )
-        tasks.update_task(
-            self.layout,
-            source["id"],
-            status="failed",
-            result={
-                "qa": {"status": "fail"},
-                "failure": {"kind": "check", "message": "red"},
-            },
-        )
-        tasks.pause_task(self.layout, source["id"], "handed over")
-        handover = tasks.create_task(
-            self.layout,
-            "Fix the blocker",
-            ["a"],
-            ["b"],
-            repo_id="main",
-            carry_over={"from_tasks": [source["id"]], "files": []},
-            task_id="20260101000001_handover",
-        )
-        # While the handed-over task is not accepted, its source stays paused.
-        self.assertEqual(tasks.resume_handed_over(self.layout), [])
-        stored = tasks.get_task(self.layout, source["id"])
-        assert stored is not None
-        self.assertEqual(stored["status"], "paused")
-
-        tasks.update_task(self.layout, handover["id"], status="done")
-        resumed = tasks.resume_handed_over(self.layout)
-        self.assertEqual(
-            [item["id"] for item in resumed], [source["id"]]
-        )
-        stored = tasks.get_task(self.layout, source["id"])
-        assert stored is not None
-        self.assertEqual(stored["status"], "pending")
-        self.assertEqual(stored["result"]["resume_stage"], "qa")
-
-    def test_an_acceptance_leaves_a_resumed_or_cancelled_source_alone(
-        self,
-    ) -> None:
-        resumed_by_hand = tasks.create_task(
-            self.layout, "Resumed by hand", ["a"], ["b"], repo_id="main",
-            task_id="20260101000000_resumed",
-        )
-        cancelled = tasks.create_task(
-            self.layout, "Cancelled source", ["a"], ["b"], repo_id="main",
-            task_id="20260101000001_cancelled",
-        )
-        for source in (resumed_by_hand, cancelled):
-            tasks.update_task(
-                self.layout,
-                source["id"],
-                status="failed",
-                result={
-                    "qa": {"status": "fail"},
-                    "failure": {"kind": "check", "message": "red"},
-                },
-            )
-            tasks.pause_task(self.layout, source["id"], "handed over")
-        handovers = []
-        for index, source in enumerate((resumed_by_hand, cancelled)):
-            handovers.append(
-                tasks.create_task(
-                    self.layout,
-                    f"Fix {source['id']}",
-                    ["a"],
-                    ["b"],
-                    repo_id="main",
-                    carry_over={"from_tasks": [source["id"]], "files": []},
-                    task_id=f"2026010100001{index}_handover",
-                )
-            )
-        # The owner lifts one pause by hand and cancels the other source
-        # before either handed-over task is accepted.
-        tasks.retry_task(self.layout, resumed_by_hand["id"])
-        tasks.cancel_task(self.layout, cancelled["id"])
-        for handover in handovers:
-            tasks.update_task(self.layout, handover["id"], status="done")
-        self.assertEqual(tasks.resume_handed_over(self.layout), [])
-        resumed = tasks.get_task(self.layout, resumed_by_hand["id"])
-        assert resumed is not None
-        self.assertEqual(resumed["status"], "pending")
-        self.assertEqual(resumed["result"]["resume_stage"], "qa")
-        self.assertEqual(resumed["result"]["manual_retries"], 1)
-        stopped = tasks.get_task(self.layout, cancelled["id"])
-        assert stopped is not None
-        self.assertEqual(stopped["status"], "cancelled")
 
     def test_pending_tasks_follow_the_plan_order(self) -> None:
         later = tasks.create_task(

@@ -373,9 +373,18 @@ def run_operation(
             raise ValueError(
                 "no model is configured for the requirements writer"
             )
+        pause_source = bool(args.get("pause"))
         if (
             source is not None
-            and args.get("pause")
+            and str(source.get("status") or "") == "failed"
+        ):
+            # A handover is the outcome of a failure: hold the source now.
+            # Leaving it failed makes the failure handler ask the controller
+            # again and can create a second, duplicate handover task.
+            pause_source = True
+        if (
+            source is not None
+            and pause_source
             and str(source.get("status") or "") == "done"
         ):
             raise ValueError(
@@ -488,7 +497,7 @@ def run_operation(
                 tasks.update_task(
                     layout, str(source["id"]), result=source_data
                 )
-        if source is not None and args.get("pause"):
+        if source is not None and pause_source:
             tasks.pause_task(
                 layout,
                 str(source["id"]),
@@ -512,7 +521,7 @@ def run_operation(
             f"document; {len(paths)} uncommitted file(s) were handed over."
             + (
                 f" Task {source['id']} is paused until it lands."
-                if source is not None and args.get("pause")
+                if source is not None and pause_source
                 else ""
             )
         )

@@ -158,11 +158,10 @@ that task alone: the project's other queued tasks keep running and are reported
 as they are without a pause, and the project's state reports the paused task as
 paused instead of describing the project as blocked, idle or waiting for a
 decision. Only an explicit retry, rework or restart lifts the pause by hand, and
-the task then continues from the stage the pause recorded; the completion of the
-handed-over task is the one automatic way a pause is lifted. When the task a
-handover produced is accepted, the source task paused pending that handover
-leaves the pause and continues from the stage the pause recorded, while a source
-whose handed-over task is not yet accepted stays paused. A release that still
+the task then continues from the stage the pause recorded; the runtime never
+lifts a pause on its own. A source task paused pending a handover stays paused
+even after that handover is accepted, and runs again only when it is retried
+explicitly. A release that still
 holds a paused task is handed to the agent that controls the run for a decision
 instead of waiting silently, and stays unaudited until the task is resumed or
 the release is stopped.
@@ -177,8 +176,7 @@ state is not changed.
 **Retries.** A task that failed is retried on its own schedule, and each later
 attempt waits longer than the one before. The time of the next attempt is
 visible in the task's own record. The schedule is not a way out of a pause: a
-paused task waits for an explicit retry, a rework or a restart, and the
-completion of the task it was handed over to.
+paused task waits for an explicit retry, a rework or a restart.
 
 **A decision without an answer.** A decision asked of the controlling agent
 ends either with the operation the model service returned or, when no readable
@@ -248,8 +246,8 @@ confirm each of the following from the text above:
   stands, the project's other queued work keeps running and is reported as it is
   without a pause, the project's state reports the paused task as paused and
   never the project as blocked, idle or waiting because of it, only an explicit
-  retry, rework or restart lifts it by hand, an accepted handover returns its
-  paused source from the stage the pause recorded, and a release that still
+  retry, rework or restart lifts it by hand, an accepted handover leaves its
+  paused source paused until an explicit retry, and a release that still
   holds it is handed to the controlling agent and stays unaudited until the task
   is resumed or the release is stopped;
 - held paid work states its reason, the time the window closes and how to

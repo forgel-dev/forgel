@@ -924,7 +924,9 @@ class DaemonTest(unittest.TestCase):
                 "task paused",
             )
 
-    def test_an_accepted_handover_returns_its_paused_source(self) -> None:
+    def test_an_accepted_handover_does_not_start_its_paused_source(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             settings = self._settings(tmp)
             ledger = Ledger(settings.db_path)
@@ -988,12 +990,18 @@ class DaemonTest(unittest.TestCase):
             ) as run_task:
                 run_once(settings, ledger, log=logs.append)
 
-            # The acceptance alone returns the source to work at its
-            # recorded stage, and the engine takes it.
+            # The acceptance alone does not return the source to work:
+            # the pause stays until the controller retries it explicitly.
             stored_source = get_task(layout, str(source["id"]))
             assert stored_source is not None
-            self.assertEqual(stored_source["status"], "pending")
-            self.assertEqual(stored_source["result"]["resume_stage"], "qa")
+            self.assertEqual(stored_source["status"], "paused")
+            run_task.assert_not_called()
+
+            tasks.retry_task(layout, str(source["id"]))
+            with patch(
+                "forgel.daemon._run_task", return_value=False
+            ) as run_task:
+                run_once(settings, ledger, log=logs.append)
             self.assertEqual(
                 run_task.call_args.args[4]["id"], source["id"]
             )
