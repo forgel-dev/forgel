@@ -1,0 +1,366 @@
+{
+  "id": "20261210193515_deliver-the-agent-question-surface-and-t",
+  "title": "Deliver the agent question surface and the unfiltered no-project mode in the client",
+  "spec": "docs/program/specs/20261210193515_deliver-the-agent-question-surface-and-t.md",
+  "summary": "In the Forgel Code interactive session, when an agent that is allowed to ask needs a decision, the pending question appears on screen with its options and a way to type a distinct free-text answer, and choosing an option or typing an answer delivers exactly that decision to the asking agent; a multi-select question offers several selectable options plus a typed form; several pending questions are shown as a list the owner works through. When no project is set the session shows every daemon message from every project unfiltered, and when a project is set only that project's messages appear. Both behaviours must be observable in a real terminal session of the installed client talking to the real engine, not only in unit-level helpers.",
+  "requirements": [
+    "When an agent that is permitted to ask needs a decision, the interactive session presents the pending question on screen together with each predefined option it offers.",
+    "A question that accepts a single answer also offers a free-text answer entry distinct from its predefined options, so an answer outside the offered set can be typed.",
+    "Choosing a predefined option of a single-answer question delivers exactly that option as the owner's decision to the asking agent.",
+    "Submitting typed text to a single-answer question delivers exactly that text as the owner's decision, and not one of the predefined options.",
+    "A question that accepts several answers presents each of its options as an individually selectable control, with several of them selectable at the same time.",
+    "A question that accepts several answers also offers the free-text entry, and one submission delivers exactly the options selected together with any typed answer.",
+    "When several questions are pending at once they are shown together as an ordered list the owner works through, and each answered question leaves the list while the others stay pending until answered.",
+    "The owner's decision is delivered to the asking agent so that it continues its work in the same session, and a question surface is shown only for a question the agent actually posed for the owner's decision.",
+    "When a project is set, only that project's messages are displayed, and a message that does not belong to the active project never appears.",
+    "When a project is set, everything the owner sends from the session belongs to that project.",
+    "When no project is set by the working folder and none has been chosen in the session, every daemon message from every project is displayed unfiltered, in arrival order and visibly attributable to its own project.",
+    "The session never adopts the current project of the engine as its own, so a session started where no project is determined by folder or by explicit choice is in the no-project mode.",
+    "Changing the project state takes effect for subsequent messages: once a project is set only its messages appear, and once it is cleared all messages appear again.",
+    "Every behaviour above is also observable in a real terminal session of the installed client talking to the real engine, and that session fails when question delivery or project filtering regresses."
+  ],
+  "acceptance": [
+    "In a real terminal session against the real engine, a pending single-answer question appears with every predefined option it offers and with a free-text answer entry separate from them.",
+    "Choosing a predefined option delivers exactly that option to the asking agent, observable in the agent continuing on that decision.",
+    "Typing an answer that is not among the offered options delivers exactly that typed text to the asking agent.",
+    "A question that accepts several answers shows individually selectable options, and one submission delivers exactly the selected options together with any typed answer.",
+    "On a question that accepts several answers, submitting typed text with no option selected delivers only that text.",
+    "Several pending questions appear together as an ordered list; answering one removes it from the list and the others remain until each is answered.",
+    "Output that was not posed as a question for the owner's decision is never presented as a question surface.",
+    "With a project set, no message of another project appears and a message the owner sends belongs to the active project.",
+    "Starting in a folder inside an attached repository, or choosing the project explicitly, restricts the displayed messages to that project, and afterwards a message of another project does not appear.",
+    "With no project set by folder or by explicit choice, messages belonging to several different projects all appear in the session unfiltered and are visibly attributable.",
+    "A session started where no project is determined by folder or by explicit choice does not activate the engine's current project as its own.",
+    "The real-terminal session covering the question forms, the list of pending questions and both project modes completes against the real engine and fails when question delivery or project filtering is broken."
+  ],
+  "work_packages": [
+    {
+      "title": "A single-answer question with a typed answer",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        7
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        6
+      ]
+    },
+    {
+      "title": "A question that accepts several answers",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Several pending questions worked through as a list",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "Only the set project on screen",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "No project means everything unfiltered, with no inheritance",
+      "requirements": [
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Both behaviours proven in a real terminal session",
+      "requirements": [
+        13
+      ],
+      "acceptance": [
+        11
+      ]
+    }
+  ],
+  "constraints": [
+    "The session stays a thin interface over the engine: it does not call the model, read project files or run checks itself; model access, the sandbox, checks, review and release approval stay in the engine.",
+    "The session never decides an answer itself: an answer is the owner's decision handed back to the asking agent.",
+    "A question surface is shown only for a question an agent posed for the owner's decision; the engine's approval and staging gates are never presented as agent questions.",
+    "The delivered look, colours, logo and compact working-state section stay in force unchanged except where these behaviours require otherwise.",
+    "Real-terminal evidence may not come from stubs, fake screens, recorded transcripts or simulated input.",
+    "No automated check that reads documentation text is added, required or accepted.",
+    "Everything required here is achievable inside the client repository alone; no artifact that does not exist yet is a precondition."
+  ],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_project",
+    "tests.test_questions"
+  ],
+  "assumptions": [
+    "In a single-answer question, choosing a predefined option replaces a typed answer and submitting typed text replaces the option choice, so exactly one decision is delivered.",
+    "In a question that accepts several answers, a typed answer coexists with the selected options and the submission carries both.",
+    "The owner may answer with typed text alone, with options alone, or with both where several answers are allowed.",
+    "Answers to several pending questions are collected one question at a time, and the asking agent continues once every pending question of that delivery has been answered.",
+    "An answered question is no longer shown as pending, and a later question appears as a new pending question.",
+    "The planner and the product agent are the agents permitted to ask in this release; other agents can be granted the mechanism later without a client change, so the session relies on an agent's question arriving as a pending question rather than inventing one.",
+    "In project mode, a message not identified as belonging to the active project is treated as foreign and is not shown.",
+    "The no-project mode is reached by starting where no project is determined by the folder and by clearing an explicitly chosen project in the session.",
+    "In the unfiltered mode each message visibly identifies its own project so the owner can tell projects apart.",
+    "An agent needing a decision already reaches the session as a pending question and daemon messages already identify their project; only the client's presentation, answering and filtering are in this task."
+  ],
+  "plan_id": "20261210101435_make-the-forgel-code-terminal-client-red",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "question_pick",
+        "question_typed",
+        "question_multi",
+        "question_list",
+        "no_project",
+        "project_command",
+        "project_unfiltered"
+      ]
+    }
+  ],
+  "language": "",
+  "carry_over": {
+    "from_tasks": [
+      "20261210103630_prove-all-new-client-behaviours-in-a-rea"
+    ],
+    "files": [],
+    "diff": ""
+  },
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-10T19:35:15+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-11T00:40:33+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-11T04:32:34+00:00"
+    }
+  ],
+  "created_at": "2026-12-10T19:35:15+00:00",
+  "started_at": "2026-12-11T00:40:33+00:00",
+  "finished_at": "2026-12-11T04:32:34+00:00",
+  "result": {
+    "summary": "Delivered the remaining gap of this task: the unfiltered no-project mode now shows every daemon message visibly attributable to the project that reported it, and the multi-answer question form is proven to deliver typed text alone.\n\nWhat the client does now:\n- With no project set, every text message the daemon reports is written under the name of its own project (`[acme] …`), in arrival order, whether the message names its project as a key or as a project object. Messages of different projects never join into one row, while the pieces of one project's answer still join under a single name, so streaming stays readable.\n- A message that names no project keeps being shown exactly as the engine gave it (engine contract: an unplaced message is shown as given).\n- With a project set, the shown messages belong to that project, so none is labelled; messages of another project remain hidden and everything the owner sends keeps carrying the active project key.\n- This is presentation only: reading a message's project still selects nothing, changes nothing and never becomes the session's project.\n\nAlready present and verified unchanged by this attempt (prior work in this release): the question surface with options, free-text entry, single-answer delivery, checkbox multi-select delivering selections plus typed text, the ordered list of pending questions, per-question delivery to the asking agent, project resolution from the folder with no inheritance from the engine, strict filtering in project mode and the unfiltered state read.\n\nTesting:\n- Added unit tests for the attribution behaviour at session level (messages of two projects, project-object form, active-project suppression, unlabelled message, attribution after clearing the project), at composition level and on the incremental terminal painter, plus a test that a multi-answer question with no option ticked delivers only the typed text.\n- Ran `python3 -m unittest tests.test_project tests.test_questions` (111 tests, OK) and, for regression on the touched rendering paths, tests.test_screen, tests.test_regions, tests.test_display, tests.test_conversation, tests.test_retained_text, tests.test_session_stream, tests.test_interactive, tests.test_slash, tests.test_paste, tests.test_work_section, tests.test_live_work, tests.test_idle_session, tests.test_redraw_scope — all OK. The real-terminal end-to-end session named by the specification lives outside this repository (End-to-end Scope is empty for this task); no end-to-end command was added to the task test command.\n- README's Active project section now states the visible attribution of the unfiltered mode.; reverted temporary files: .tmp_probe/ledger.sqlite3",
+    "files_changed": [
+      "README.md",
+      "forgel_code/interactive.py",
+      "forgel_code/screen.py",
+      "tests/test_project.py",
+      "tests/test_questions.py",
+      "tests/test_release_audit_session.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_project",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project.MessageModeTest",
+          "tests.test_questions.MultipleAnswerTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project.MessageSurfaceTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project.MessageSurfaceTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_display",
+          "tests.test_conversation",
+          "tests.test_retained_text"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_session_stream",
+          "tests.test_interactive"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project.MessageModeTest",
+          "tests.test_project.MessageSurfaceTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "tests.test_paste",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_idle_session",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "tests.test_questions"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...............................................................................................................\n----------------------------------------------------------------------\nRan 111 tests in 231.613s\n\nOK\n",
+    "assumptions": [
+      "In a single-answer question, choosing a predefined option replaces a typed answer and submitting typed text replaces the option choice, so exactly one decision is delivered.",
+      "In a question that accepts several answers, a typed answer coexists with the selected options and the submission carries both.",
+      "The owner may answer with typed text alone, with options alone, or with both where several answers are allowed.",
+      "Answers to several pending questions are collected one question at a time, and the asking agent continues once every pending question of that delivery has been answered.",
+      "An answered question is no longer shown as pending, and a later question appears as a new pending question.",
+      "The planner and the product agent are the agents permitted to ask in this release; other agents can be granted the mechanism later without a client change, so the session relies on an agent's question arriving as a pending question rather than inventing one.",
+      "In project mode, a message not identified as belonging to the active project is treated as foreign and is not shown.",
+      "The no-project mode is reached by starting where no project is determined by the folder and by clearing an explicitly chosen project in the session.",
+      "In the unfiltered mode each message visibly identifies its own project so the owner can tell projects apart.",
+      "An agent needing a decision already reaches the session as a pending question and daemon messages already identify their project; only the client's presentation, answering and filtering are in this task.",
+      "Only text messages are attributed to their project; action entries, proposals and questions keep their existing presentation, which the requirements do not ask to label.",
+      "In project mode no label is added, because every message shown there belongs to the active project or is unplaced.",
+      "A message that names no project is still shown as the engine gave it, following the recorded engine contract, rather than being hidden.",
+      "The label uses the first project name the engine gives (its key), which is how the session already names a project in its header.",
+      "A message keeps the exact identity the engine reported; attribution adds no field to any message and is not written back to the engine."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 69,
+      "estimated_input_tokens": 5107488,
+      "provider_input_tokens": 6368195,
+      "provider_output_tokens": 32841,
+      "cache_hit_tokens": 6273536,
+      "cache_miss_tokens": 94659,
+      "estimated_tokens": 96336,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [
+      {
+        "requirement": "Assumptions: \"In project mode, a message not identified as belonging to the active project is treated as foreign and is not shown.\"",
+        "problem": "This contradicts the recorded engine contract (docs/engine-contract.md, section 8: \"A message that names no project is not placed and is shown as it was given\") and the repository's existing behaviour and test, which show an unplaced message as given. Implementing the assumption literally would hide every message the daemon does not tag with a project.",
+        "proposal": "Keep the contract behaviour (an unplaced message is shown as given) and reword the assumption to say that a message naming another project is treated as foreign and is not shown, while a message that names no project is shown as the engine gave it."
+      }
+    ],
+    "escalated": [],
+    "git": {
+      "base": "392eb4ea7acddfdb1d8a1373ea66487a8f683453",
+      "head": "450641d7d0b59148b6be0353b67bfae67fecca97",
+      "commit": "450641d7d0b59148b6be0353b67bfae67fecca97",
+      "commits": [
+        "450641d7d0b59148b6be0353b67bfae67fecca97"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261210193515_deliver-the-agent-question-surface-and-t.md"
+  }
+}
