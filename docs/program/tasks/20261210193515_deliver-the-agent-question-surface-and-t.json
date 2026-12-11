@@ -160,7 +160,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -173,11 +173,19 @@
     {
       "status": "done",
       "at": "2026-12-11T04:32:34+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-11T04:33:29+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-11T04:33:41+00:00"
     }
   ],
   "created_at": "2026-12-10T19:35:15+00:00",
-  "started_at": "2026-12-11T00:40:33+00:00",
-  "finished_at": "2026-12-11T04:32:34+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Delivered the remaining gap of this task: the unfiltered no-project mode now shows every daemon message visibly attributable to the project that reported it, and the multi-answer question form is proven to deliver typed text alone.\n\nWhat the client does now:\n- With no project set, every text message the daemon reports is written under the name of its own project (`[acme] …`), in arrival order, whether the message names its project as a key or as a project object. Messages of different projects never join into one row, while the pieces of one project's answer still join under a single name, so streaming stays readable.\n- A message that names no project keeps being shown exactly as the engine gave it (engine contract: an unplaced message is shown as given).\n- With a project set, the shown messages belong to that project, so none is labelled; messages of another project remain hidden and everything the owner sends keeps carrying the active project key.\n- This is presentation only: reading a message's project still selects nothing, changes nothing and never becomes the session's project.\n\nAlready present and verified unchanged by this attempt (prior work in this release): the question surface with options, free-text entry, single-answer delivery, checkbox multi-select delivering selections plus typed text, the ordered list of pending questions, per-question delivery to the asking agent, project resolution from the folder with no inheritance from the engine, strict filtering in project mode and the unfiltered state read.\n\nTesting:\n- Added unit tests for the attribution behaviour at session level (messages of two projects, project-object form, active-project suppression, unlabelled message, attribution after clearing the project), at composition level and on the incremental terminal painter, plus a test that a multi-answer question with no option ticked delivers only the typed text.\n- Ran `python3 -m unittest tests.test_project tests.test_questions` (111 tests, OK) and, for regression on the touched rendering paths, tests.test_screen, tests.test_regions, tests.test_display, tests.test_conversation, tests.test_retained_text, tests.test_session_stream, tests.test_interactive, tests.test_slash, tests.test_paste, tests.test_work_section, tests.test_live_work, tests.test_idle_session, tests.test_redraw_scope — all OK. The real-terminal end-to-end session named by the specification lives outside this repository (End-to-end Scope is empty for this task); no end-to-end command was added to the task test command.\n- README's Active project section now states the visible attribution of the unfiltered mode.; reverted temporary files: .tmp_probe/ledger.sqlite3",
     "files_changed": [
@@ -344,13 +352,6 @@
       "state": ""
     },
     "test_removals": [],
-    "spec_issues": [
-      {
-        "requirement": "Assumptions: \"In project mode, a message not identified as belonging to the active project is treated as foreign and is not shown.\"",
-        "problem": "This contradicts the recorded engine contract (docs/engine-contract.md, section 8: \"A message that names no project is not placed and is shown as it was given\") and the repository's existing behaviour and test, which show an unplaced message as given. Implementing the assumption literally would hide every message the daemon does not tag with a project.",
-        "proposal": "Keep the contract behaviour (an unplaced message is shown as given) and reword the assumption to say that a message naming another project is treated as foreign and is not shown, while a message that names no project is shown as the engine gave it."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "392eb4ea7acddfdb1d8a1373ea66487a8f683453",
@@ -360,7 +361,23 @@
         "450641d7d0b59148b6be0353b67bfae67fecca97"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261210193515_deliver-the-agent-question-surface-and-t.md"
+    "report": "docs/program/agent/20261210193515_deliver-the-agent-question-surface-and-t.md",
+    "spec_feedback": [
+      "the planner rejected the deviation; follow the accepted specification: The coder's deviation is not justified. The spec's assumption is internally consistent with FR-9 ('only that project's messages are displayed' and 'a message that does not belong to the active project never appears') and with the documented risk that a message may not identify its project; it is the deliberate choice to keep exactly two project modes (D-047/D-052). The engine contract's statement that an unplaced message is 'shown as it was given' describes the engine's message delivery, not a mandate that the client display it while a project is active; the client can receive it and still filter it out in project mode. The coder's proposal would let a message that does not belong to the active project appear, directly contradicting FR-9/AC-8 as written, and would introduce a third display mode (project plus untagged). Existing behaviour and tests are precisely what this task changes; they are not a basis for deviating from the accepted specification."
+    ],
+    "rework_count": 1,
+    "feedback": [
+      "In project mode (project set by the working folder or chosen explicitly), display only messages identified as belonging to the active project. A message that names another project and a message that names no project at all must not appear on screen.",
+      "Remove the present behaviour — and the README wording and the automated tests that assert it — where a message naming no project is shown 'as the engine gave it' while a project is active. The engine delivering an unplaced message does not require the client to display it in project mode.",
+      "Do not add a third display mode of 'project plus untagged messages': exactly two modes remain, one explicitly set project or none.",
+      "Keep the no-project mode as delivered: every daemon message from every project appears unfiltered, in arrival order, each visibly attributable to the project that reported it.",
+      "Update the task's assumption/report statements so they no longer claim that a message naming no project is shown while a project is active, and make sure no automated check encodes the rejected behaviour.",
+      "Keep the real-terminal end-to-end verification in force and have it fail when, with a project set, a message of another project or an unplaced message appears on screen; do not weaken the question-surface evidence already obtained."
+    ],
+    "last_failure": {
+      "kind": "spec",
+      "message": "the planner rejected the deviation; follow the accepted specification: The coder's deviation is not justified. The spec's assumption is internally consistent with FR-9 ('only that project's messages are displayed' and 'a message that does not belong to the active project never appears') and with the documented risk that a message may not identify its project; it is the deliberate choice to keep exactly two project modes (D-047/D-052). The engine contract's statement that an unplaced message is 'shown as it was given' describes the engine's message delivery, not a mandate that the client display it while a project is active; the client can receive it and still filter it out in project mode. The coder's proposal would let a message that does not belong to the active project appear, directly contradicting FR-9/AC-8 as written, and would introduce a third display mode (project plus untagged). Existing behaviour and tests are precisely what this task changes; they are not a basis for deviating from the accepted specification.",
+      "retryable": false
+    }
   }
 }
