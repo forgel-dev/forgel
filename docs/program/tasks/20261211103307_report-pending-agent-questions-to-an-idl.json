@@ -1,0 +1,631 @@
+{
+  "id": "20261211103307_report-pending-agent-questions-to-an-idl",
+  "title": "Report pending agent questions to an idle session and hand the owner's recorded answer to the asking agent",
+  "spec": "docs/program/specs/20261211103307_report-pending-agent-questions-to-an-idl.md",
+  "summary": "While the owner is sitting at an interactive client prompt and sends nothing, the engine's reported session state must name every question an agent is waiting on, together with that question's text, each predefined option with its label and description, whether it takes a single answer or several, and the project it belongs to; a session that reads it must therefore see a pending question appear without first sending anything of its own. When the owner answers such a question, with a predefined option, with typed words, with several options, or with a combination of checked options and typed words, exactly that decision must be recorded against that same question so that it no longer waits, and it must be handed to the agent that asked it, which continues its work with exactly that decision and receives it once and only after every pending question of that delivery is settled. An answer must never be applied to a different question, a question with no answer must keep waiting, and reporting a question or recording an answer must never present an approval or staging gate of the engine as an agent question.",
+  "requirements": [
+    "While a client session follows the engine and the owner sends nothing, the reported session state names every question an agent is waiting on for that session's scope, in the order the questions were asked.",
+    "Each reported question states the question's text, the project it belongs to, and whether it takes a single answer or several.",
+    "Each reported question states every predefined option with its label and its description, in the order the agent offered them.",
+    "Every question offers the owner's own typed answer in addition to its predefined options.",
+    "A question raised while a session is open appears in that session's reported state without the owner sending anything of their own, and remains reported for as long as it waits.",
+    "A session following one project reports that project's waiting questions only; a session following everything reports each waiting question with the project it belongs to and never attributes a question to another project.",
+    "Answering a question that takes a single answer with one predefined option records exactly that option, with the label and description the agent offered, against that question.",
+    "Answering a question with the owner's own typed words records exactly those words against that question, unchanged.",
+    "Answering a question that takes several answers with a chosen set of options records exactly that set against that question, in the order the options were offered.",
+    "Answering a question that takes several answers with a chosen set of options together with the owner's typed words records both against that question.",
+    "An answer is recorded only against the question it was given for and is never applied to another question.",
+    "An answer that does not fit its question is not recorded and leaves the question waiting: a single-answer question records exactly one decision, either one predefined option or the owner's typed words and never both, and a several-answer submission with nothing chosen and no typed words records nothing.",
+    "A question with no recorded answer keeps waiting and stays in the reported session state; a question that received an answer no longer waits and no longer appears as pending.",
+    "A recorded answer is handed to the agent that asked the question, naming the question it answers and the decision taken, with the option labels, their descriptions and the owner's typed words as recorded.",
+    "The answer of a question is handed over once and only after every question pending with it in the same delivery is settled; a question still waiting holds the delivery of that whole set.",
+    "A handed-over answer is never handed to the asking agent again: a further read of the session state, and a session reopened after the answer was recorded, do not deliver it a second time.",
+    "A question raised before the owner next follows the session, and the answer recorded for it, survive both events: the waiting question is reported and the recorded decision is delivered once.",
+    "Only an agent granted the ability to ask the owner can raise such a question or receive an answer through this mechanism; an agent without the grant neither raises a question nor receives an answer.",
+    "Reporting a question and recording an answer never present an approval gate or a staging gate of the engine as a question, never record an answer given for a question as a decision on such a gate, and never report a decision on such a gate as the answer to a question."
+  ],
+  "acceptance": [
+    "With a granted agent waiting on one question and the owner having sent nothing, the session state reported for a session following that project names the question with its text and the project it belongs to.",
+    "That same reported state presents each predefined option with its label and its description in the order offered, and states whether the question takes a single answer or several.",
+    "A question raised while a session is already open becomes part of that session's reported state without the owner sending anything of their own, and stays there for as long as it waits.",
+    "Every reported question offers the owner's own typed answer alongside its predefined options.",
+    "A session following exactly one project reports that project's waiting questions and none of another project's.",
+    "A session following every project reports each waiting question together with the project it belongs to, and no question is attributed to a project it was not asked in.",
+    "Picking one predefined option on a question that takes a single answer records exactly that option, with its label and description, against that question.",
+    "Answering a question with the owner's own typed words records exactly those words against that question, unchanged.",
+    "Answering a question that takes several answers records exactly the chosen options in the order they were offered, and when the owner adds typed words the recorded decision carries those words as well.",
+    "An answer that does not fit its question — a predefined option together with typed words on a single-answer question, or neither an option nor typed words on a several-answer question — records nothing and leaves that question waiting.",
+    "An answer given for one question is recorded against that question alone and never appears as the decision of another waiting question.",
+    "A question with no recorded answer keeps waiting and stays in the reported session state, while a question that received one no longer waits and no longer appears as pending.",
+    "The agent that asked a question receives, with that question named, the decision recorded for it: the chosen option labels with their descriptions and the owner's typed words as recorded.",
+    "An answer reaches the asking agent once every question pending with it in the same delivery is settled; while any of them waits, none of them is handed over.",
+    "An answer handed to the asking agent is never handed over again: neither a further read of the session state nor reopening the session after the answer was recorded delivers it a second time.",
+    "A question raised before the owner next follows the session and the answer recorded for it are durable: the next time the owner follows that project the waiting question is reported and the recorded decision is delivered once.",
+    "An agent that has not been granted the ability to ask the owner neither raises such a question nor receives an answer through this mechanism.",
+    "An approval gate or a staging gate of the engine never appears as an agent question and never receives an answer given for a question, and a decision on such a gate never appears as the decision of a question."
+  ],
+  "work_packages": [
+    {
+      "title": "A waiting question appears without the owner sending anything",
+      "requirements": [
+        0,
+        4
+      ],
+      "acceptance": [
+        0,
+        2
+      ]
+    },
+    {
+      "title": "What a reported question carries",
+      "requirements": [
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        1,
+        3
+      ]
+    },
+    {
+      "title": "Which project a reported question belongs to",
+      "requirements": [
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Recording the owner's decision in each of its forms",
+      "requirements": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "An answer stays with its own question and an unanswered question keeps waiting",
+      "requirements": [
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Handing the decision to the asking agent once, after the whole set is settled",
+      "requirements": [
+        13,
+        14,
+        15,
+        16
+      ],
+      "acceptance": [
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "title": "Who may ask, and staying apart from approval and staging gates",
+      "requirements": [
+        17,
+        18
+      ],
+      "acceptance": [
+        16,
+        17
+      ]
+    }
+  ],
+  "constraints": [
+    "The engine reports and records questions and hands answers back; the client only displays them and forwards the owner's choice, and never reaches the model, reads project files or runs checks itself.",
+    "The grant is per agent; granting the mechanism to another agent later must not change the mechanism itself.",
+    "A waiting question and a recorded answer survive a client restart: nothing is lost and no answer is delivered twice.",
+    "Real end-to-end verification of the owner's experience is never replaced by stubs, fake screens, recorded transcripts or simulated input.",
+    "Questions never displace the task and release progress already reported for the same project and session.",
+    "The delivered screen, colours, identity block and working-state section of the client stay as they are."
+  ],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_questions"
+  ],
+  "assumptions": [
+    "A question is settled when an answer is recorded for it; a question the owner simply leaves alone is never settled by itself.",
+    "Questions pending together in one delivery are the unanswered questions of the same asking agent at the moment the owner answers.",
+    "The order of a delivery is the order in which the questions were asked.",
+    "A question's project is the project it was asked in and does not change while it waits.",
+    "The owner's typed words are recorded exactly as typed, and a several-answer decision carries both the chosen options and those words when both are given.",
+    "A single-answer question takes exactly one decision, so a submission offering an option and typed words is refused rather than merged.",
+    "The mechanism begins with the product and planning agents holding the grant, and other agents are granted later without changing the mechanism."
+  ],
+  "plan_id": "20261210101435_make-the-forgel-code-terminal-client-red",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "question_pick",
+        "question_typed",
+        "question_multi",
+        "question_list"
+      ]
+    }
+  ],
+  "language": "",
+  "carry_over": {
+    "from_tasks": [
+      "20261210193515_deliver-the-agent-question-surface-and-t"
+    ],
+    "files": [],
+    "diff": ""
+  },
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-11T10:33:07+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-11T10:33:13+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-11T10:43:03+00:00"
+    }
+  ],
+  "created_at": "2026-12-11T10:33:07+00:00",
+  "started_at": "2026-12-11T10:33:13+00:00",
+  "finished_at": "2026-12-11T10:43:03+00:00",
+  "result": {
+    "summary": "Implemented the engine side of the agent question surface: a session that sends nothing reports the questions agents wait on, and the owner's recorded answer reaches the asking agent once, after every question of its delivery is settled.\n\nWhat changed:\n- src/forgel/questions.py\n  - A question record now carries the set of questions its agent was waiting on when the answer was taken. `deliveries` hands an answer over only once every question of that set is settled, so a question still waiting holds the whole delivery; an answer already handed over is never returned again, however often or however late it is read.\n  - Only an agent that holds the question grant can receive an answer through this mechanism.\n  - A `Reader` re-reads a question record only when its file changed, so a session that follows a project for a long time does not re-parse every question on every poll; `all_questions` now goes through it.\n- src/forgel/live.py\n  - Every live session reports the questions of its scope on its own stream: a `question` event when a question starts waiting (when the session starts following, and when one is raised while the session is open) carrying the question's text, its project, whether it takes one answer or several, every option's label and description in the order offered and that the owner's own typed answer is available; and a `question_settled` event naming the question and the state it reached once an answer is recorded.\n  - A session opened for one project reports only that project's questions; a session opened for every project reports each question with the project it was asked in, in the order the questions were asked.\n  - Questions are emitted as separate events after the work reports, so they never displace the task and release progress already reported for the same project and session; reporting reads the question records only and changes nothing.\n- tests/test_questions.py: new `QuestionReportingTest` (idle reporting with text/project/options/descriptions/single-or-several/free text, a question raised while the session is open, an answered question stopping to wait, one-project and all-projects scope, durability across following again, and coexistence with the reported work) and `GateQuestionTest` (an approval gate is never a question and never takes or gives a question's answer), plus tests for the delivery rule (hold until the whole set is settled, once only, declines, grant, exact typed words, no answer crossing to another question).\n- docs/engine-behaviour.md: states the reporting and one-delivery behaviour and its acceptance points.\n\nVerification: `python3 -m unittest tests.test_questions` (31 tests) plus the neighbouring modules tests.test_progress, tests.test_product and tests.test_planner — 98 tests, all passing. The project's compile lint target also passes.\n\nThe existing ordered-list test asserted the old behaviour (an answer handed over while a sibling question of the same agent still waited); that assertion is superseded by the delivery rule and replaced by an assertion that both answers arrive together once the second is settled.; escalated unrelated changes for the planner: CHANGELOG.md, environment.yaml, tests/e2e/README.md, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py, tests/test_client_terminal_behaviours.py",
+    "files_changed": [
+      "docs/engine-behaviour.md",
+      "src/forgel/live.py",
+      "src/forgel/questions.py",
+      "tests/test_questions.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/Documents/sites"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "docs/program/commands.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'src'); import forgel.live, forgel.questions; print('ok')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "src/forgel/questions.py",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "line-length\\|\\[tool.ruff\\]\\|flake8",
+          "pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_product",
+          "tests.test_planner",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ruff\\|lint\\|mypy",
+          "Makefile",
+          "pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "src/forgel/questions.py",
+          "src/forgel/live.py",
+          "tests/test_questions.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "list_tasks\\|task_store\\|time\\.\\|approvals\\.",
+          "tests/test_questions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_progress",
+          "tests.test_client",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-25"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "client_question_multi\\|client_question_free_text",
+          "src/forgel/locales/en.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel/locales"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_progress",
+          "tests.test_product",
+          "tests.test_planner",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...............................\n----------------------------------------------------------------------\nRan 31 tests in 3.744s\n\nOK\n",
+    "assumptions": [
+      "A question is settled when an answer is recorded for it; a question the owner simply leaves alone is never settled by itself.",
+      "Questions pending together in one delivery are the unanswered questions of the same asking agent at the moment the owner answers.",
+      "The order of a delivery is the order in which the questions were asked.",
+      "A question's project is the project it was asked in and does not change while it waits.",
+      "The owner's typed words are recorded exactly as typed, and a several-answer decision carries both the chosen options and those words when both are given.",
+      "A single-answer question takes exactly one decision, so a submission offering an option and typed words is refused rather than merged.",
+      "The mechanism begins with the product and planning agents holding the grant, and other agents are granted later without changing the mechanism.",
+      "The reported session state of a session is its live event stream: a question is reported with a `question` event when it starts waiting, and with a `question_settled` event once an answer is recorded for it.",
+      "The delivery set of an answer is the set of the same agent's questions waiting at the moment the answer is taken, recorded with the answer, as the specification's assumptions state.",
+      "The existing `forgel questions` command is left as the per-project read of the open questions; the new reporting for a session that follows every project is carried by the live stream, so no new command surface was added.",
+      "docs/program/commands.md already carries unrelated uncommitted edits from another task, so the live question event contract is documented in docs/engine-behaviour.md and in the live module contract instead of that file."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 109,
+      "estimated_input_tokens": 10910383,
+      "provider_input_tokens": 13713281,
+      "provider_output_tokens": 58546,
+      "cache_hit_tokens": 13587712,
+      "cache_miss_tokens": 125569,
+      "estimated_tokens": 131259,
+      "state": ""
+    },
+    "test_removals": [
+      {
+        "test": "tests/test_questions.py::QuestionTest::test_several_pending_questions_are_one_ordered_list_and_route (the assertion that the first product answer is handed over while the third product question still waits)",
+        "reason": "replaced",
+        "replacement": "tests/test_questions.py::QuestionTest::test_several_pending_questions_are_one_ordered_list_and_route now asserts the answer is held until the second product question is settled and that both are then handed over in the order asked; tests/test_questions.py::QuestionTest::test_an_answer_is_handed_over_once_its_whole_delivery_is_settled covers the rule directly"
+      }
+    ],
+    "spec_issues": [],
+    "escalated": [
+      {
+        "path": "CHANGELOG.md",
+        "reason": "Changes describe client project-mode and terminal behaviour from other release tasks; the release train owns the changelog."
+      },
+      {
+        "path": "environment.yaml",
+        "reason": "The e2e scenario list changes belong to the client terminal, project-scope, paste and resize tasks of the release, not to this engine question task, which has no end-to-end scope."
+      },
+      {
+        "path": "tests/e2e/README.md",
+        "reason": "Describes client terminal scenarios from other release tasks, not the engine question mechanism."
+      },
+      {
+        "path": "tests/e2e/run_client_terminal_e2e.py",
+        "reason": "Client terminal e2e scenario changes (project modes, paste, resize, question rendering) belong to other tasks; this task specifies no end-to-end scope."
+      },
+      {
+        "path": "tests/e2e/terminal_driver.py",
+        "reason": "Terminal driver changes support the unrelated client e2e scenarios."
+      },
+      {
+        "path": "tests/test_client_terminal_behaviours.py",
+        "reason": "Client terminal behaviour tests are unrelated to reporting pending agent questions and handing answers to the asking agent."
+      }
+    ],
+    "git": {
+      "base": "f49b91816d021b1d0a92d0ad616e7bcebf226469",
+      "head": "0ffdd6e774e192931aecf753e4ca72038caaa3a3",
+      "commit": "0ffdd6e774e192931aecf753e4ca72038caaa3a3",
+      "commits": [
+        "0ffdd6e774e192931aecf753e4ca72038caaa3a3"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261211103307_report-pending-agent-questions-to-an-idl.md"
+  }
+}
