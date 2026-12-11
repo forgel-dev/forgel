@@ -1,0 +1,450 @@
+{
+  "id": "20261211134716_report-pending-agent-questions-in-the-en",
+  "title": "Report pending agent questions in the engine session state",
+  "spec": "docs/program/specs/20261211134716_report-pending-agent-questions-in-the-en.md",
+  "summary": "The engine's session state reports the questions a project's agents are waiting on, so a client reading that state can show them and answer them. Each reported question carries its identifier, the asking agent, the question text and its answer form (free text only, one option to choose or free text, or several options to choose). The questions of the session's project are reported for as long as they wait, including while the session is idle, and a question stops being reported once the owner's answer is recorded. With no project selected the session state reports no questions. Documentation of the session command states this behaviour and stays consistent with what the engine actually reports.",
+  "requirements": [
+    "Every question of the session's project that is waiting for the owner's decision appears in the state reported for that session, each with an identifier unique within the project and stable for as long as the question waits, the agent that asked it, the question text and its answer form.",
+    "The reported answer form tells three cases apart: free text only; exactly one of the offered options or a free-text answer; and any number of the offered options together with a free-text answer.",
+    "When the answer form offers options, the reported question carries them, each with its label and, where the asking agent supplied one, its description, in the order the asking agent offered them.",
+    "A waiting question stays reported on every later look for as long as no answer is recorded for it, including looks taken while the session sits idle and makes no progress.",
+    "Once the owner's answer for a question is recorded, that question is no longer reported, while other waiting questions of the same project continue to be reported.",
+    "A question waiting in another project is never reported in the state of this session's project, whatever its identifier, its text or its asking agent.",
+    "When no project is selected for the session, the reported state carries no questions at all, even while questions wait in projects.",
+    "The user-facing documentation that covers the session state says that the state reports the session project's waiting questions with their identifier, asking agent, question text, answer form and offered options; that they are reported while they wait, including while the session is idle; that a question stops being reported once the owner's answer is recorded; and that no selected project means no questions; and the text agrees with what the engine really reports."
+  ],
+  "acceptance": [
+    "With one question waiting in the session's project, a look at the reported state shows that question with an identifier, the asking agent, the question text and its answer form, and the identifier is unchanged on a later look while the question still waits. Judged by the repository checks.",
+    "A free-text-only question, a question offering one option or free text, and a question offering several options are reported distinguishably, and a question accepting several answers is never reported as accepting one. Judged by the repository checks.",
+    "A question offering options reports each of them with its label in the offered order, shows a description only where one was supplied, and a free-text-only question reports no options. Judged by the repository checks.",
+    "Repeated looks at the reported state, including looks taken while the session sits idle and progresses nothing, keep reporting the same waiting question until an answer is recorded. Judged by the repository checks.",
+    "After the owner's answer for one of two waiting questions is recorded, the next look reports the second question and no longer reports the answered one. Judged by the repository checks.",
+    "While questions wait in two different projects, a look at the session of one of them reports only that project's questions. Judged by the repository checks.",
+    "With no project selected, the reported state carries no questions while questions wait in projects. Judged by the repository checks.",
+    "The documentation covering the session state sets out the reported questions, their answer forms and offered options, that they persist while waiting, that they disappear once answered, and that no selected project means none; a reader comparing the text with a real look at the reported state finds them consistent. Judged by review."
+  ],
+  "work_packages": [
+    {
+      "title": "A waiting question and its content become visible to a client",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Questions persist while waiting and disappear once answered",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Questions belong to one project or to none",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Documentation states what the engine really reports",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        7
+      ]
+    }
+  ],
+  "constraints": [
+    "The work is confined to the engine; the interactive client's behaviour is untouched by this task.",
+    "Reporting the questions never requires the session to be active, running or making progress.",
+    "Deployment, staging and compliance approvals keep their own surfaces and are never presented as agent questions.",
+    "No automated check of any kind may read documentation text; documentation correctness is judged by review.",
+    "Only agents already granted the question mechanism take part; nothing new is granted here."
+  ],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_client"
+  ],
+  "assumptions": [
+    "The engine already keeps a record of the questions its agents pose and of the owner's answers; this task reports that record rather than creating it.",
+    "A question that offers one choice also accepts the owner's own typed answer, so its reported form is 'one option or free text', not 'one option only'.",
+    "A question that accepts several choices also accepts the owner's own typed answer alongside the selected options.",
+    "A free-text-only question offers no options at all.",
+    "The order in which waiting questions are listed is not prescribed; only their presence and content are.",
+    "The session already knows whether a project is selected; this task adds the questions, not the project selection.",
+    "An answer counts as recorded when the engine records it, whichever surface the owner used to give it.",
+    "Question text is reported as the asking agent wrote it, without translation or rewriting.",
+    "The full-stack proof of the product's user experience is produced once for the whole change set; this task's own proof is the repository checks plus a reading of the documentation text."
+  ],
+  "plan_id": "20261210101435_make-the-forgel-code-terminal-client-red",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {
+    "from_tasks": [
+      "20261210103630_prove-all-new-client-behaviours-in-a-rea"
+    ],
+    "files": [
+      "src/forgel/client_cli.py",
+      "docs/engine-behaviour.md",
+      "tests/test_client.py"
+    ],
+    "diff": "diff --git a/src/forgel/client_cli.py b/src/forgel/client_cli.py\nindex 4f50277..eb49536 100644\n--- a/src/forgel/client_cli.py\n+++ b/src/forgel/client_cli.py\n@@ -620,7 +620,27 @@ def session(settings: Settings, ledger: Ledger, args: Any) -> int:\n         text = _say(\n             args, \"client_session_none\", session=key\n         )\n-    emit(args, envelope(True, \"session\", text, session=key, project=record))\n+    questions: list[dict[str, Any]] = []\n+    if record is not None:\n+        chosen = ledger.get_project(record[\"id\"])\n+        if chosen is not None:\n+            questions = [\n+                item.payload()\n+                for item in question_store.pending(\n+                    ProjectLayout.detect(chosen[\"workspace\"])\n+                )\n+            ]\n+    emit(\n+        args,\n+        envelope(\n+            True,\n+            \"session\",\n+            text,\n+            session=key,\n+            project=record,\n+            questions=questions,\n+        ),\n+    )\n     return 0\n \n \n\n\ndiff --git a/docs/engine-behaviour.md b/docs/engine-behaviour.md\nindex 7925af1..aff3c52 100644\n--- a/docs/engine-behaviour.md\n+++ b/docs/engine-behaviour.md\n@@ -891,6 +891,13 @@ owner and the agent.\n \n The parameterized command surface exposes the mechanism to a client:\n \n+- `forgel session` — the session state a client reads while the owner sends\n+  nothing. While the session has a project, its report carries the questions\n+  that project's agents wait on in an ordered `questions` list, each entry with\n+  the same fields the `questions` command returns, and an empty list once no\n+  question waits. A question raised while the session is open is part of the\n+  state the session reports from then on, and a session with no project reports\n+  none. Reading the state answers nothing and changes no work.\n - `forgel questions` — the open questions of a project in the order they were\n   asked, as a `questions` list. Each entry carries `id`, `agent`, `session`,\n   `prompt`, `options` (each `label` and `description`), `multi_select`,\n\n\ndiff --git a/tests/test_client.py b/tests/test_client.py\nindex 7611d78..6f6197c 100644\n--- a/tests/test_client.py\n+++ b/tests/test_client.py\n@@ -10,6 +10,7 @@ from pathlib import Path\n from unittest.mock import patch\n \n from forgel import entry\n+from forgel import questions as question_store\n from forgel import release_train\n from forgel.agent import append_history\n from forgel.client import maybe_dispatch\n@@ -248,6 +249,44 @@ class ClientCommandsTest(unittest.TestCase):\n         self.assertEqual(code, 0)\n         self.assertEqual(data[\"session\"], \"other\")\n \n+    def test_session_json_reports_the_questions_its_project_waits_on(self) -> None:\n+        asked = question_store.ask(\n+            self.layout,\n+            question_store.PRODUCT,\n+            \"Where does the data live?\",\n+            [\n+                {\"label\": \"Local file\", \"description\": \"One machine\"},\n+                {\"label\": \"Server database\", \"description\": \"Shared\"},\n+            ],\n+        )\n+        code, data, _ = self._call(\"session\", self.project_id, \"--json\")\n+        self.assertEqual(code, 0)\n+        self._assert_envelope(data)\n+        self.assertEqual([item[\"id\"] for item in data[\"questions\"]], [asked.id])\n+        item = data[\"questions\"][0]\n+        self.assertEqual(item[\"prompt\"], \"Where does the data live?\")\n+        self.assertEqual(\n+            [option[\"label\"] for option in item[\"options\"]],\n+            [\"Local file\", \"Server database\"],\n+        )\n+        self.assertEqual(\n+            [option[\"description\"] for option in item[\"options\"]],\n+            [\"One machine\", \"Shared\"],\n+        )\n+        self.assertFalse(item[\"multi_select\"])\n+        self.assertTrue(item[\"free_text\"])\n+\n+        question_store.answer(self.layout, asked.id, text=\"In a local file\")\n+        code, data, _ = self._call(\"session\", \"--json\")\n+        self.assertEqual(code, 0)\n+        self.assertEqual(data[\"questions\"], [])\n+\n+    def test_session_json_reports_no_question_without_a_project(self) -> None:\n+        code, data, _ = self._call(\"session\", \"--release\", \"--json\")\n+        self.assertEqual(code, 0)\n+        self._assert_envelope(data)\n+        self.assertEqual(data[\"questions\"], [])\n+\n     def test_history_json_returns_the_recent_conversation(self) -> None:\n         self.ledger.set_session(0, self.project_id)\n         append_history(self.layout, \"user\", \"hello\", \"local\", session=\"0\")\n"
+  },
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-11T13:47:16+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-11T14:09:02+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-11T14:14:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-11T14:14:42+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-11T14:19:30+00:00"
+    }
+  ],
+  "created_at": "2026-12-11T13:47:16+00:00",
+  "started_at": "2026-12-11T14:14:42+00:00",
+  "finished_at": "2026-12-11T14:19:30+00:00",
+  "result": {
+    "resume_count": 1,
+    "resumed_at": "2026-12-11T14:14:42+00:00",
+    "summary": "The engine's session state now reports the session project's waiting agent questions, and the session-state documentation says exactly that.\n\nImplementation (continuing the carried-over change): `forgel session` looks up the project selected for the session, reads that project's pending questions, and adds them to the reported state as a `questions` list. Each entry is the question store's own payload: stable `id`, asking `agent`, `prompt`, offered `options` in the order asked (label plus description where supplied), and the answer form via `options`/`multi_select`/`free_text` — so free-text-only, one-option-or-free-text and multi-select are distinguishable and a multi-select question is never reported as single. The read is stateless: a waiting question stays reported on every look for as long as no answer is recorded, an answered one disappears while the project's other waiting questions remain, another project's questions are never reported, and no selected project yields no questions. The same read never presents an approval as a question. No client behaviour and no question-asking or answer-recording path was changed.\n\nDocumentation: the `forgel session` section of `docs/engine-behaviour.md` now states the reported identifier, asking agent, question text, answer form and offered options with their order, the three answer forms, persistence while waiting including an idle session, removal once the owner's answer is recorded, no questions without a selected project, and that one project's questions are never reported for another. The section's acceptance list states the same.\n\nTests: `tests/test_client.py` gained checks for each acceptance criterion — identifier and asker with a stable id on a later look, the three answer forms told apart, option order and descriptions (empty where not supplied, no options for free-text-only), repeated idle looks keeping the same question, answering one of two dropping only the answered one, two-project isolation, no selected project while questions wait, and approvals staying out of the reported questions. All changed and directly related modules pass: `python3 -m unittest tests.test_client tests.test_questions` (65 tests), and the changed module alone (34 tests).",
+    "files_changed": [
+      "docs/engine-behaviour.md",
+      "tests/test_client.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def session",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "questions",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "free-text only\\|free text only\\|free-text-only\\|free_text_only",
+          "docs/program/specs",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "answer form\\|answer_form\\|\"form\"\\|'form'",
+          "docs/program/specs/20261210193348_show-and-answer-agent-questions-and-show.md",
+          "docs/program/specs/20261210193515_deliver-the-agent-question-surface-and-t.md",
+          "docs/program/specs/20261210103630_render-agent-questions-and-return-the-ow.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "report-pending-agent-questions\\|free-text\\|free text",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "question_store\\.ask\\|questions\\.ask\\|from .questions import\\|ask(",
+          "src/forgel",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def get_project",
+          "src/forgel/ledger.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "questions_dir\\|question_store\\._save\\|questions\\._save\\|write_json",
+          "tests/test_questions.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "free_text",
+          "src/forgel",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client.ClientCommandsTest.test_session_json_reports_the_questions_its_project_waits_on",
+          "tests.test_client.ClientCommandsTest.test_session_json_reports_no_question_without_a_project",
+          "tests.test_questions.QuestionReportingTest",
+          "tests.test_questions.ClientQuestionCommandTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "session\\|question",
+          "docs/engine-behaviour-audit.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "forgel session\\|session state\\|reported session state",
+          "docs",
+          "README.md",
+          "PLAN.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client.ClientCommandsTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def record_approval",
+          "-A",
+          "40",
+          "src/forgel/approvals.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client.ClientCommandsTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ruff\\|flake8\\|black\\|line-length\\|line_length",
+          "pyproject.toml",
+          "Makefile",
+          "setup.cfg",
+          "tox.ini"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "awk",
+          "length > 88 {print FILENAME\":\"FNR\": \"length}",
+          "tests/test_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "tests/test_client.py",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client.ClientCommandsTest.test_session_json_reports_each_question_with_its_identifier_and_asker",
+          "tests.test_client.ClientCommandsTest.test_session_json_tells_the_answer_forms_apart",
+          "tests.test_client.ClientCommandsTest.test_session_json_reports_options_in_order_with_their_descriptions",
+          "tests.test_client.ClientCommandsTest.test_session_json_keeps_reporting_a_waiting_question_on_every_look",
+          "tests.test_client.ClientCommandsTest.test_session_json_drops_an_answered_question_and_keeps_the_others",
+          "tests.test_client.ClientCommandsTest.test_session_json_reports_only_the_selected_projects_questions",
+          "tests.test_client.ClientCommandsTest.test_session_json_reports_no_question_without_a_project",
+          "tests.test_client.ClientCommandsTest.test_session_json_never_reports_an_approval_as_a_question"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmprf8iew1z/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmprf8iew1z/model-script.json does not exist\n.......[spec] task 1/1: writing\n[plan] client-6cf7495f: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n....................\n----------------------------------------------------------------------\nRan 34 tests in 3.103s\n\nOK\n",
+    "assumptions": [
+      "The engine already keeps a record of the questions its agents pose and of the owner's answers; this task reports that record rather than creating it.",
+      "A question that offers one choice also accepts the owner's own typed answer, so its reported form is 'one option or free text', not 'one option only'.",
+      "A question that accepts several choices also accepts the owner's own typed answer alongside the selected options.",
+      "A free-text-only question offers no options at all.",
+      "The order in which waiting questions are listed is not prescribed; only their presence and content are.",
+      "The session already knows whether a project is selected; this task adds the questions, not the project selection.",
+      "An answer counts as recorded when the engine records it, whichever surface the owner used to give it.",
+      "Question text is reported as the asking agent wrote it, without translation or rewriting.",
+      "The full-stack proof of the product's user experience is produced once for the whole change set; this task's own proof is the repository checks plus a reading of the documentation text.",
+      "The answer form is reported through the existing question payload fields (offered options, multi_select, free_text); no new field was introduced, and a question with no options is the free-text-only form.",
+      "The free-text-only check stores such a question record directly, because the engine's ask path requires at least one option and changing how agents pose questions is out of scope; the check exercises the real question store reader and the real session command.",
+      "Repeated 'looks' at the session state are repeated `forgel session --json` calls, which do no work; question order follows the order they were asked, which the requirements leave open."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 46,
+      "estimated_input_tokens": 3441087,
+      "provider_input_tokens": 4251737,
+      "provider_output_tokens": 34005,
+      "cache_hit_tokens": 4172288,
+      "cache_miss_tokens": 79449,
+      "estimated_tokens": 98573,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "c4ead519848813f28683e4bef0e13f9b03eb4d15",
+      "head": "61dc44ec5a8c5f371ecafe30852b18b195595891",
+      "commit": "61dc44ec5a8c5f371ecafe30852b18b195595891",
+      "commits": [
+        "61dc44ec5a8c5f371ecafe30852b18b195595891"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261211134716_report-pending-agent-questions-in-the-en.md"
+  }
+}
