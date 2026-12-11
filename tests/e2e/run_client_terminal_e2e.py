@@ -462,6 +462,13 @@ TASK_ROW = re.compile(
     re.IGNORECASE,
 )
 WORK_ROW = re.compile(r"^\s*(?:release\s*:|state\s*:)", re.IGNORECASE)
+# The work area a session draws above its input window, and the list an
+# unfiltered session draws of every project. A first screen carrying neither is
+# not finished: the client fills them from the engine's answers.
+WORK_AREA_ROW = re.compile(
+    r"^\s*(?:in progress\s*:|completed\b|queued\b|no task in progress)",
+    re.IGNORECASE,
+)
 # The characters a text-art logo is drawn from. A row of ordinary words has
 # fewer of them than letters and is not accepted as the logo.
 ART_CHARS = frozenset("./\\_|()[]{}<>-=+*#~^:,'`\"")
@@ -818,6 +825,21 @@ def prompt_row_of(rows: Sequence[str]) -> int:
         return found[-1]
     filled = [index for index, row in enumerate(rows) if row.strip()]
     return filled[-1] if filled else 0
+
+
+def first_frame_drawn(screen: str) -> bool:
+    """Whether the client has drawn the work its first screen reports.
+
+    The client fills its first screen from the engine's answers, so a screen
+    that names the session's project but carries neither the work area of that
+    project nor, with no project, the list of every project is not the first
+    screen the session rests on: the client is still drawing it.
+    """
+
+    rows = screen_lines(screen)
+    return any(WORK_AREA_ROW.match(row) for row in rows) or any(
+        row.strip().startswith("Projects:") for row in rows
+    )
 
 
 def region_rows(
@@ -1280,7 +1302,10 @@ class Steps:
         terminal = Terminal(
             [str(self.launcher)], cwd or self.repo, values, display, 100, 30
         )
-        terminal.wait_for(lambda value: PROMPT in value, timeout=120)
+        terminal.wait_for(
+            lambda value: PROMPT in value and first_frame_drawn(value),
+            timeout=30,
+        )
         return terminal
 
     def _second_session(
@@ -1642,7 +1667,7 @@ class Steps:
                 + _text(screen),
             )
             return
-        before = _text(screen)
+        before = _text(self._still(self.terminal))
         width = self.terminal.window.get_geometry().width - 3
         selected = self.terminal.select(
             (2, self.terminal.row_y(identity.first_row)),
@@ -2369,6 +2394,8 @@ class Steps:
             terminal = self._session(
                 self._client_home("no-inheritance"), self.fixture.neutral
             )
+            # The session is handed over once the list of every project is
+            # drawn, so the screen is read without being asked for anything.
             screen = self._still(terminal)
         finally:
             if terminal is not None:
@@ -2429,26 +2456,24 @@ class Steps:
                 or "no such row",
             ),
         )
-        shown = any(
-            "release" in row.casefold() and "running" in row.casefold()
-            for row in screen_lines(screen)
-            if WORK_ROW.match(row)
-        )
+        block = self._unfiltered_block(screen)
         self._add(
             "no inheritance: the unfiltered session still shows the daemon's "
             "work while naming no project of its own",
-            shown,
-            "expected the unfiltered stream to show the release the engine was "
-            "running as a work row while no project is set; the work rows are: "
-            "%s; the screen shows: %s"
+            all(
+                project in block
+                for project in (self.fixture.selected, self.fixture.other)
+            )
+            and any(says_no_project(row) for row in screen_lines(screen)),
+            "expected the unfiltered session to show the daemon's report of "
+            "both %r and %r while stating that no project is set and "
+            "presenting none of them as its own; the newest unfiltered list "
+            "reads %r and the screen shows: %s"
             % (
-                " | ".join(
-                    row.strip()
-                    for row in screen_lines(screen)
-                    if WORK_ROW.match(row)
-                )
-                or "no such row",
-                tail(screen, 700),
+                SELECTED_PROJECT,
+                OTHER_PROJECT,
+                block,
+                tail(screen, 900),
             ),
         )
 
@@ -2639,8 +2664,10 @@ class Steps:
                 "the session states that no project is set",
                 all(project in block for project in projects)
                 and all(
-                    self._stated_state(block, project, projects)
-                    == "task running"
+                    self._same_state(
+                        self._stated_state(block, project, projects),
+                        "task running",
+                    )
                     for project in projects
                 )
                 and any(says_no_project(row) for row in screen_lines(screen)),
@@ -2670,10 +2697,14 @@ class Steps:
             self._add(
                 "no project: a change of one project's work appears for that "
                 "project and leaves the other project's state in place",
-                self._stated_state(block, self.fixture.selected, projects)
-                == "task paused"
-                and self._stated_state(block, self.fixture.other, projects)
-                == "task running",
+                self._same_state(
+                    self._stated_state(block, self.fixture.selected, projects),
+                    "task paused",
+                )
+                and self._same_state(
+                    self._stated_state(block, self.fixture.other, projects),
+                    "task running",
+                ),
                 "expected the unfiltered list to state %r as paused and %r as "
                 "still running; the newest list reads %r and the screen shows: "
                 "%s"
@@ -2695,7 +2726,10 @@ class Steps:
                 "no project: the other project's own change appears too, so no "
                 "project's message is hidden or dropped",
                 all(
-                    self._stated_state(block, project, projects) == "task paused"
+                    self._same_state(
+                        self._stated_state(block, project, projects),
+                        "task paused",
+                    )
                     for project in projects
                 ),
                 "expected the unfiltered list to state both %r and %r as paused "
@@ -2738,7 +2772,10 @@ class Steps:
             if text[0] in "┌└│":
                 break
             block.append(text)
-        return " ".join(block)
+        # The list wraps at the terminal's width, so the rows are the segments
+        # of one line: joining them without a separator restores an identifier
+        # the wrap split in two.
+        return "".join(block)
 
     @staticmethod
     def _stated_state(block: str, project: str, projects: Sequence[str]) -> str:
@@ -2755,6 +2792,18 @@ class Steps:
         found = re.search(r"gen \d+ (.+)$", rest.strip())
         return found.group(1).strip() if found else ""
 
+    @staticmethod
+    def _same_state(stated: str, wanted: str) -> bool:
+        """Whether a state read off the wrapped list is the wanted state.
+
+        A wrap may fall on the space between two words, so the words are
+        compared without the whitespace the terminal put at the wrap.
+        """
+
+        return "".join(stated.split()).casefold() == "".join(
+            wanted.split()
+        ).casefold()
+
     def _unfiltered_wait(
         self,
         terminal: Terminal,
@@ -2765,10 +2814,12 @@ class Steps:
 
         return terminal.wait_for(
             lambda value: all(
-                self._stated_state(
-                    self._unfiltered_block(value), project, projects
+                self._same_state(
+                    self._stated_state(
+                        self._unfiltered_block(value), project, projects
+                    ),
+                    state,
                 )
-                == state
                 for project, state in states.items()
             ),
             timeout=MOVEMENT_TIMEOUT,

@@ -19,6 +19,7 @@ from run_client_terminal_e2e import (  # noqa: E402
     Steps,
     clean_frame,
     composed_text,
+    first_frame_drawn,
     project_origin,
     prompt_row_of,
     release_stage,
@@ -274,6 +275,61 @@ class SuggestionRowsTest(unittest.TestCase):
         self.assertEqual(prompt_row_of(rows), 1)
 
 
+class FirstFrameTest(unittest.TestCase):
+    """A session's first screen is read once the client has drawn its work."""
+
+    def test_a_first_screen_that_names_the_work_area_is_drawn(self) -> None:
+        screen = "\n".join(
+            [
+                "project: acme",
+                "release: unknown",
+                "state: ready for the next message",
+                "in progress: 20260101000104_tern-task tern",
+                "completed 3, last: 20260101000103_wren-task wren",
+                "\u250c\u2500\u2500\u2500\u2510",
+                "\u2502 forgel> \u2502",
+                "\u2514\u2500\u2500\u2500\u2518",
+            ]
+        )
+        self.assertTrue(first_frame_drawn(screen))
+
+    def test_a_first_screen_that_names_every_project_is_drawn(self) -> None:
+        screen = "\n".join(
+            [
+                "Projects: 2 * terminal-e2e-a terminal e2e gen 1 task done "
+                "terminal-e2e-b terminal e2e second gen 1 task done",
+                "no project selected",
+                "\u250c\u2500\u2500\u2500\u2510",
+                "\u2502 forgel> \u2502",
+                "\u2514\u2500\u2500\u2500\u2518",
+            ]
+        )
+        self.assertTrue(first_frame_drawn(screen))
+
+    def test_a_screen_before_the_work_is_drawn_is_not_the_first_screen(
+        self,
+    ) -> None:
+        screen = "\n".join(
+            [
+                "project: acme",
+                "release: unknown",
+                "state: ready for the next message",
+                "\u250c\u2500\u2500\u2500\u2510",
+                "\u2502 forgel> \u2502",
+                "\u2514\u2500\u2500\u2500\u2518",
+            ]
+        )
+        self.assertFalse(first_frame_drawn(screen))
+
+    def test_a_statement_that_no_project_is_set_alone_is_not_drawn(
+        self,
+    ) -> None:
+        # The list of every project comes after that statement, so the
+        # statement on its own still means the client is drawing.
+        screen = "project: none (no project is set)\nno project selected\n"
+        self.assertFalse(first_frame_drawn(screen))
+
+
 class UnfilteredListTest(unittest.TestCase):
     """The unfiltered list is read from its newest drawing, project by project."""
 
@@ -319,6 +375,20 @@ class UnfilteredListTest(unittest.TestCase):
             "no project selected\n"
         )
         self.assertEqual(self._states(screen), ("task paused", ""))
+
+    def test_a_project_the_wrap_split_is_read_back_whole(self) -> None:
+        screen = (
+            "Projects: 2 * terminal-e2e-a terminal e2e gen 1 task running "
+            "terminal-e2e-b termi\n"
+            "nal e2e second gen 1 task running\n"
+            "no project selected\n"
+        )
+        self.assertEqual(self._states(screen), ("task running", "task running"))
+
+    def test_a_state_the_wrap_split_is_the_state_that_was_written(self) -> None:
+        self.assertTrue(Steps._same_state("taskrunning", "task running"))
+        self.assertTrue(Steps._same_state("task running", "task running"))
+        self.assertFalse(Steps._same_state("task paused", "task running"))
 
 
 if __name__ == "__main__":
