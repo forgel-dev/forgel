@@ -160,7 +160,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -209,11 +209,15 @@
     {
       "status": "failed",
       "at": "2026-12-11T05:49:57+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-11T05:51:05+00:00"
     }
   ],
   "created_at": "2026-12-10T19:35:15+00:00",
-  "started_at": "2026-12-11T05:17:36+00:00",
-  "finished_at": "2026-12-11T05:49:57+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "model call failed: the watchdog stopped the call: The tracked call's transport has written its request but read 0 bytes and stayed idle for the entire 600 s window, its only wait being an SSL socket read (poll) with no incoming data, so the call is frozen and cannot finish on its own.",
     "files_changed": [
@@ -744,19 +748,17 @@
     "spec_feedback": [
       "the planner rejected the deviation; follow the accepted specification: The coder's deviation is not justified. The spec's assumption is internally consistent with FR-9 ('only that project's messages are displayed' and 'a message that does not belong to the active project never appears') and with the documented risk that a message may not identify its project; it is the deliberate choice to keep exactly two project modes (D-047/D-052). The engine contract's statement that an unplaced message is 'shown as it was given' describes the engine's message delivery, not a mandate that the client display it while a project is active; the client can receive it and still filter it out in project mode. The coder's proposal would let a message that does not belong to the active project appear, directly contradicting FR-9/AC-8 as written, and would introduce a third display mode (project plus untagged). Existing behaviour and tests are precisely what this task changes; they are not a basis for deviating from the accepted specification."
     ],
-    "rework_count": 2,
+    "rework_count": 3,
     "feedback": [
-      "The real-terminal session of the installed client against the real engine no longer shows a pending question at all. In the single-answer scenarios the terminal holds only the project row, the task rows and the prompt (\"ready for the next message ... forgel>\") with none of the question's text or option labels; the question must appear on screen with its prompt, every option's label and description and its free-text entry.",
-      "Because the question is never drawn, the owner's pick and the owner's typed words never reach the asking agent: the engine's record for the question stays pending and no answer waits for the agent (\"0 answer(s) wait: none\"). Picking an option and typing an answer must each record exactly that decision for the asking agent.",
-      "The multi-select scenario is red in the same way: the checkbox options and the free-text form are not drawn, and the record of the handed answer holds nothing instead of the checked options plus the typed text. One submission must deliver exactly the checked options together with what was typed.",
-      "The scenario with several pending questions is red: the questions are not presented together as an ordered list, no question is marked as the one being answered, the remaining count is absent, and all of them stay pending with none of their answers handed over. Several pending questions must be drawn as one ordered list, each answered question leaving it while the others stay.",
-      "The no-project and project-scope steps of the same real-terminal session are red as well: with no project set the messages of the different projects are not shown unfiltered as attributable output, and the project-set sessions do not show their own project's messages as expected. Whatever change hid the question surface also affected these steps, so restore them without giving up the filtering rule that a message not belonging to the set project is never displayed.",
-      "Before reporting done, run the same environment real-terminal scenario set the gate runs (the question and project scenarios of the client terminal end-to-end run) and read the terminal yourself; the client's unit tests and the code repository's own terminal proofs passing is not evidence for this gate."
+      "In the real-terminal session the pending question still never appears: the terminal holds only the project row, the task rows and the prompt, with none of the question's text or its options. A question that an agent poses while the owner is sitting at the prompt must be drawn as it is posed, without the owner having to send a message first — today the session shows nothing new until a request of the owner's own goes to the engine, which is why the question is invisible.",
+      "The same holds for daemon messages: with no project set, messages of the different projects that arrive while the owner does nothing must appear unfiltered and attributable to their own project, in arrival order, and in a session with a project set only that project's messages may appear. Currently these steps show the wrong content because that output is also only read after an owner request.",
+      "Once the surface is drawn, the owner's pick and the owner's typed words must each record exactly that decision for the asking agent so the agent continues: today the engine's record for the question stays pending and no answer waits for it ('0 answer(s) wait: none'). A multi-select answer must hand over exactly the checked options together with the typed text, and typed text with nothing checked must hand over only that text.",
+      "Several pending questions must be presented together as one ordered list with each question's options, the one being answered marked, and the number still remaining; answering one removes it while the others stay pending until each is answered.",
+      "Before reporting done, run the environment's own real-terminal scenario set for the question and project scenarios of the client terminal end-to-end run exactly as the gate runs it, and read the terminal output of every scenario yourself. Passing unit tests and probing the engine command line is not evidence for this gate; a green report requires the scenario run to be green."
     ],
     "last_failure": {
-      "kind": "check",
-      "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] : the multi-select answer reaches the asking agent [expected the answer to question 'q-c4952e88a2cf' to be waiting for the agent that asked it; 0 answer(s) wait: none] FAIL question: the agent receives the combination the owner gave [expected the handed answer to carry the checked options and \"Mention the owner's decision too.\"; the record holds None] FAIL questions: several pending questions are presented together as one list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────",
-      "retryable": null
+      "kind": "infrastructure",
+      "message": "model call failed: the watchdog stopped the call: The tracked call's transport has written its request but read 0 bytes and stayed idle for the entire 600 s window, its only wait being an SSL socket read (poll) with no incoming data, so the call is frozen and cannot finish on its own."
     },
     "spec_issues": [],
     "qa": {
@@ -805,10 +807,6 @@
       ],
       "review_required": false,
       "failure_kind": "check"
-    },
-    "failure": {
-      "kind": "infrastructure",
-      "message": "model call failed: the watchdog stopped the call: The tracked call's transport has written its request but read 0 bytes and stayed idle for the entire 600 s window, its only wait being an SSL socket read (poll) with no incoming data, so the call is frozen and cannot finish on its own."
     }
   }
 }
