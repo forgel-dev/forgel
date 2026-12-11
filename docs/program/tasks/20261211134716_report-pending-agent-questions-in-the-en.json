@@ -113,7 +113,7 @@
     ],
     "diff": "diff --git a/src/forgel/client_cli.py b/src/forgel/client_cli.py\nindex 4f50277..eb49536 100644\n--- a/src/forgel/client_cli.py\n+++ b/src/forgel/client_cli.py\n@@ -620,7 +620,27 @@ def session(settings: Settings, ledger: Ledger, args: Any) -> int:\n         text = _say(\n             args, \"client_session_none\", session=key\n         )\n-    emit(args, envelope(True, \"session\", text, session=key, project=record))\n+    questions: list[dict[str, Any]] = []\n+    if record is not None:\n+        chosen = ledger.get_project(record[\"id\"])\n+        if chosen is not None:\n+            questions = [\n+                item.payload()\n+                for item in question_store.pending(\n+                    ProjectLayout.detect(chosen[\"workspace\"])\n+                )\n+            ]\n+    emit(\n+        args,\n+        envelope(\n+            True,\n+            \"session\",\n+            text,\n+            session=key,\n+            project=record,\n+            questions=questions,\n+        ),\n+    )\n     return 0\n \n \n\n\ndiff --git a/docs/engine-behaviour.md b/docs/engine-behaviour.md\nindex 7925af1..aff3c52 100644\n--- a/docs/engine-behaviour.md\n+++ b/docs/engine-behaviour.md\n@@ -891,6 +891,13 @@ owner and the agent.\n \n The parameterized command surface exposes the mechanism to a client:\n \n+- `forgel session` — the session state a client reads while the owner sends\n+  nothing. While the session has a project, its report carries the questions\n+  that project's agents wait on in an ordered `questions` list, each entry with\n+  the same fields the `questions` command returns, and an empty list once no\n+  question waits. A question raised while the session is open is part of the\n+  state the session reports from then on, and a session with no project reports\n+  none. Reading the state answers nothing and changes no work.\n - `forgel questions` — the open questions of a project in the order they were\n   asked, as a `questions` list. Each entry carries `id`, `agent`, `session`,\n   `prompt`, `options` (each `label` and `description`), `multi_select`,\n\n\ndiff --git a/tests/test_client.py b/tests/test_client.py\nindex 7611d78..6f6197c 100644\n--- a/tests/test_client.py\n+++ b/tests/test_client.py\n@@ -10,6 +10,7 @@ from pathlib import Path\n from unittest.mock import patch\n \n from forgel import entry\n+from forgel import questions as question_store\n from forgel import release_train\n from forgel.agent import append_history\n from forgel.client import maybe_dispatch\n@@ -248,6 +249,44 @@ class ClientCommandsTest(unittest.TestCase):\n         self.assertEqual(code, 0)\n         self.assertEqual(data[\"session\"], \"other\")\n \n+    def test_session_json_reports_the_questions_its_project_waits_on(self) -> None:\n+        asked = question_store.ask(\n+            self.layout,\n+            question_store.PRODUCT,\n+            \"Where does the data live?\",\n+            [\n+                {\"label\": \"Local file\", \"description\": \"One machine\"},\n+                {\"label\": \"Server database\", \"description\": \"Shared\"},\n+            ],\n+        )\n+        code, data, _ = self._call(\"session\", self.project_id, \"--json\")\n+        self.assertEqual(code, 0)\n+        self._assert_envelope(data)\n+        self.assertEqual([item[\"id\"] for item in data[\"questions\"]], [asked.id])\n+        item = data[\"questions\"][0]\n+        self.assertEqual(item[\"prompt\"], \"Where does the data live?\")\n+        self.assertEqual(\n+            [option[\"label\"] for option in item[\"options\"]],\n+            [\"Local file\", \"Server database\"],\n+        )\n+        self.assertEqual(\n+            [option[\"description\"] for option in item[\"options\"]],\n+            [\"One machine\", \"Shared\"],\n+        )\n+        self.assertFalse(item[\"multi_select\"])\n+        self.assertTrue(item[\"free_text\"])\n+\n+        question_store.answer(self.layout, asked.id, text=\"In a local file\")\n+        code, data, _ = self._call(\"session\", \"--json\")\n+        self.assertEqual(code, 0)\n+        self.assertEqual(data[\"questions\"], [])\n+\n+    def test_session_json_reports_no_question_without_a_project(self) -> None:\n+        code, data, _ = self._call(\"session\", \"--release\", \"--json\")\n+        self.assertEqual(code, 0)\n+        self._assert_envelope(data)\n+        self.assertEqual(data[\"questions\"], [])\n+\n     def test_history_json_returns_the_recent_conversation(self) -> None:\n         self.ledger.set_session(0, self.project_id)\n         append_history(self.layout, \"user\", \"hello\", \"local\", session=\"0\")\n"
   },
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -133,6 +133,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-11T14:19:30+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-11T14:19:30+00:00"
     }
   ],
@@ -445,6 +449,121 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261211134716_report-pending-agent-questions-in-the-en.md"
+    "report": "docs/program/agent/20261211134716_report-pending-agent-questions-in-the-en.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261211134716_report-pending-agent-questions-in-the-en.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_client",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_client",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change updates the user-facing behaviour documentation that covers the session state and strengthens the engine's own client-command tests; the session reporting itself already existed in the repository and is exercised through the real `forgel session --json` command path rather than a stub. The new tests cover the identifier and asker of a waiting question, the three answer forms (free text only, one option or free text, several options), option labels with descriptions in the offered order, persistence across repeated and idle looks, removal once an answer is recorded while the other question remains, isolation from another project's questions, the no-project case, and that recorded approvals never surface as agent questions. The documentation now states identifiers, asking agent, question text, answer form and offered options, that waiting questions stay reported including while the session is idle, that an answered question stops being reported, and that no selected project means no questions, which matches the fields the engine returns. Only the two relevant files are in the commit, no test was deleted or weakened, and no automated check reads documentation. QA reported the repository and environment gates green, and the diff contains no implementation or client rendering change that would contradict the non-goals.",
+      "requirements": [
+        {
+          "requirement": "FR-1: Each waiting question of the session's project appears in the reported state with an identifier unique within the project and stable while it waits, the asking agent, the question text and its answer form.",
+          "verdict": "pass",
+          "note": "test_session_json_reports_each_question_with_its_identifier_and_asker reads the state twice through the real session command and finds the same id, the asking agent, the prompt and the form fields; the reporting path already existed and is unchanged in behaviour."
+        },
+        {
+          "requirement": "FR-2: The reported answer form tells free-text-only, one-option-or-free-text and several-options apart, and a multi-answer question is never reported as single-answer.",
+          "verdict": "pass",
+          "note": "test_session_json_tells_the_answer_forms_apart asserts empty options with free text, one offered option with free text and multi_select false, and several options with multi_select true; a free-text-only record is constructed from the store's own record shape (see note in summary context), and the reported payload distinguishes it by its empty options."
+        },
+        {
+          "requirement": "FR-3: Offered options are reported with label and, where supplied, description, in the offered order, and a free-text-only question reports no options.",
+          "verdict": "pass",
+          "note": "test_session_json_reports_options_in_order_with_their_descriptions checks label order, supplied descriptions and the absent case (empty description), plus empty options for the free-text-only question."
+        },
+        {
+          "requirement": "FR-4: A waiting question stays reported on every later look, including while the session sits idle.",
+          "verdict": "pass",
+          "note": "test_session_json_keeps_reporting_a_waiting_question_on_every_look takes four consecutive looks without any work between them and always sees the same question with the same identifier, and confirms the record is still pending."
+        },
+        {
+          "requirement": "FR-5: After the owner's answer is recorded, that question is no longer reported while the project's other waiting questions remain.",
+          "verdict": "pass",
+          "note": "test_session_json_drops_an_answered_question_and_keeps_the_others answers first one question then the other through the question store and checks the reported set shrinks accordingly."
+        },
+        {
+          "requirement": "FR-6: A question waiting in another project is never reported in this session's state.",
+          "verdict": "pass",
+          "note": "test_session_json_reports_only_the_selected_projects_questions creates a second project with its own question and checks each session reports only its own project's question."
+        },
+        {
+          "requirement": "FR-7: With no project selected, the reported state carries no questions even while questions wait in projects.",
+          "verdict": "pass",
+          "note": "The reworked no-project test asks a real question in a project, reads the state without a project (project is null) and gets an empty list on repeated looks while the question is confirmed still pending."
+        },
+        {
+          "requirement": "FR-8 / AC-8 (review-only): The user-facing documentation covering the session state states identifiers, asking agent, question text, answer form and offered options, persistence including while idle, removal once answered, and no questions without a selected project, and agrees with what the engine reports.",
+          "verdict": "pass",
+          "note": "Read at docs/engine-behaviour.md (session section and its acceptance list): the text names the ordered questions list, the id stable while waiting, the agent, the prompt, the options with label and optional description in offer order, the three answer forms, persistence on every read including idle, removal after the recorded answer with the others remaining, project isolation and no questions without a project. These match the fields the session payload carries and the behaviour the tests exercise; no automated check reads this text."
+        },
+        {
+          "requirement": "Constraint: reporting never requires the session to be active, running or making progress.",
+          "verdict": "pass",
+          "note": "The idle-look test performs no work between reads and still sees the question; the reading path only resolves the session's project and its waiting question records."
+        },
+        {
+          "requirement": "Constraint: deployment, staging and compliance approvals are never presented as agent questions.",
+          "verdict": "pass",
+          "note": "test_session_json_never_reports_an_approval_as_a_question records a staging approval and confirms the reported question list stays empty."
+        },
+        {
+          "requirement": "Constraint: no automated check of any kind may read documentation text.",
+          "verdict": "pass",
+          "note": "The added tests import engine modules and read JSON state only; none reads a documentation file."
+        },
+        {
+          "requirement": "Constraint: the work stays in the engine and leaves the interactive client's behaviour untouched.",
+          "verdict": "pass",
+          "note": "The commit touches only the engine behaviour documentation and the engine's client-command tests; no client code or rendering is modified."
+        },
+        {
+          "requirement": "Rules: include every needed file, exclude unrelated, temporary, debug or generated files, and do not delete tests without justification.",
+          "verdict": "pass",
+          "note": "The attributed commit contains exactly the documentation change and the test additions; no test was removed and no unrelated or generated file is attributed to the task."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261211134716_report-pending-agent-questions-in-the-en.review.md"
+    },
+    "prerelease": {
+      "version": "0.6.0-alpha.4",
+      "tag": "v0.6.0-alpha.4",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.6.0-alpha.4"
+      },
+      "status": "pushed"
+    }
   }
 }
