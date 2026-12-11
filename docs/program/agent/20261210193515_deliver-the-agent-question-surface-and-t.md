@@ -1,10 +1,10 @@
 # Agent Run: Deliver the agent question surface and the unfiltered no-project mode in the client
 
 - Task: `20261210193515_deliver-the-agent-question-surface-and-t`
-- Status: `done`
+- Status: `failed`
 - Repository: `code`
-- Steps: 150
-- Finished: 2026-12-11T05:01:31+00:00
+- Steps: 186
+- Finished: 2026-12-11T05:49:57+00:00
 
 ## Requirements
 
@@ -30,27 +30,21 @@
 - The no-project mode is reached by starting where no project is determined by the folder and by clearing an explicitly chosen project in the session.
 - In the unfiltered mode each message visibly identifies its own project so the owner can tell projects apart.
 - An agent needing a decision already reaches the session as a pending question and daemon messages already identify their project; only the client's presentation, answering and filtering are in this task.
-- In project mode a daemon message that names no project is treated as foreign and is not displayed, so exactly two display modes remain: one set project or none.
-- With no project set every message is displayed unfiltered, in arrival order, each written under the project that reported it; a message that names no project belongs to none and is shown as the engine gave it in that mode only.
-- A question, an action or a proposal is not a project message, so a missing project identity never hides it; only text messages are filtered by project.
-- The engine stand-ins used by the client's real-terminal and live-work sessions name the project on the messages a project-scoped request reports, so the agent's answer still appears in project mode; a message deliberately reported with no project stays unplaced and is hidden there.
-- The kept conversation of a working place is restored on the next start, so a project-mode assertion starts from a session with no earlier kept turns.
 
 ## Test Removals
 
-- tests.test_project.MessageModeTest.test_a_message_naming_no_project_is_shown_in_either_mode: replaced -> tests.test_project.MessageModeTest.test_a_message_naming_no_project_is_shown_only_with_no_project
-- tests.test_project.MessageModeTest.test_a_message_that_names_no_project_is_shown_as_it_was_given: replaced -> tests.test_project.MessageModeTest.test_a_message_that_names_no_project_shows_with_no_project_set
+- none
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 150
-- Estimated input tokens (all calls): 10353043
-- Provider input/output tokens: 13258782 / 73518
-- Provider cache hit/miss tokens: 13078016 / 180766
-- Estimated prompt at the end: 94276 tokens
+- Model calls: 185
+- Estimated input tokens (all calls): 12892657
+- Provider input/output tokens: 16162940 / 101043
+- Provider cache hit/miss tokens: 15878016 / 284924
+- Estimated prompt at the end: 110419 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210193515_deliver-the-agent-question-surface-and-t.md`)
@@ -271,26 +265,11 @@ The owner is working in the session when an agent needs a decision: the question
 
 ## Summary
 
-Reworked the client so project mode shows only messages identified as belonging to the active project, closing the reviewer's finding.
-
-What changed in this attempt:
-- `InteractiveSession.message_shown` now hides every daemon message that does not name the active project, including one that names no project at all; with no project set nothing is filtered. A question, an action or a proposal is not a project message, so a missing project identity never hides it.
-- `README.md` no longer says a message naming no project is shown as given while a project is active; the no-project sentence is scoped to that mode. `docs/engine-contract.md` records that an unplaced message is delivered but is never shown while a project is set.
-- `tests/test_project.py`: the test that asserted an unplaced message is shown "in either mode" now asserts it is shown only with no project set, and starts the project-mode session with a fresh kept conversation so a restored turn cannot be mistaken for what this session shows. The no-project rendering test was renamed to say which mode it covers.
-- `tests/test_release_audit_session.py`: the real-terminal proof now fails when, with a project set by the owner or taken from the startup folder, a message naming no project appears on screen; its module description states the same.
-- `tests/delivery_engine.py` and `tests/test_live_work.py`: the engine stand-ins now name the project on the messages a project-scoped request reports, so the agent's own answer still appears in project mode (two real-terminal and two live-work sessions failed otherwise); the daemon message that deliberately names no project keeps naming none.
-
-Verified: `python3 -m unittest tests.test_project tests.test_questions` (111 tests, green), `python3 -m unittest tests.test_release_audit_session` (13 real-terminal proofs, green), plus `tests.test_live_work`, `tests.test_conversation`, `tests.test_session_stream`, `tests.test_interactive`, `tests.test_cli`, `tests.test_screen`, `tests.test_regions`, `tests.test_display`, `tests.test_retained_text`, `tests.test_actions`, `tests.test_proposal`, `tests.test_paste`, `tests.test_prompt_echo`, `tests.test_minimum_engine`, `tests.test_extras`, `tests.test_no_daemon`, `tests.test_idle_session`, `tests.test_input`, `tests.test_slash`, `tests.test_redraw_scope`, `tests.test_resize_redraw`, `tests.test_cli_extra`, `tests.test_engine_confirmation`, `tests.test_stub_contract`, `tests.test_work_section` — all green.
+model call failed: the watchdog stopped the call: The tracked call's transport has written its request but read 0 bytes and stayed idle for the entire 600 s window, its only wait being an SSL socket read (poll) with no incoming data, so the call is frozen and cannot finish on its own.
 
 ## Files Changed
 
-- `README.md`
-- `docs/engine-contract.md`
-- `forgel_code/interactive.py`
-- `tests/delivery_engine.py`
-- `tests/test_live_work.py`
-- `tests/test_project.py`
-- `tests/test_release_audit_session.py`
+- none
 
 ## Commands
 
@@ -323,124 +302,81 @@ Verified: `python3 -m unittest tests.test_project tests.test_questions` (111 tes
 - `["python3", "-m", "unittest", "tests.test_project", "tests.test_questions", "tests.test_live_work"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_project", "tests.test_questions"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-12"]` → exit 0
+- `["git", "show", "--stat", "b3e206a"]` → exit 0
+- `["git", "show", "--stat", "450641d"]` → exit 0
+- `["git", "show", "b3e206a", "--", "forgel_code/interactive.py"]` → exit 0
+- `["git", "show", "450641d", "--", "forgel_code/screen.py", "forgel_code/interactive.py"]` → exit 0
+- `["git", "show", "--stat", "392eb4e"]` → exit 0
+- `["git", "show", "--stat", "57a9d03", "33d7cf4", "2db6483", "4d71f1b"]` → exit 0
+- `["git", "show", "4d71f1b", "--", "forgel_code/screen.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session", "-v"]` → exit 0
+- `["python3", "-c", "import importlib.util as u; print([m for m in ('forgel','forgel_code') if u.find_spec(m)])"]` → exit 0
+- `["python3", "-m", "forgel", "version", "--json"]` → exit 0
+- `["python3", "-m", "forgel", "--help"]` → exit 0
+- `["python3", "-m", "forgel", "task", "--help"]` → exit 0
+- `["python3", "-c", "import forgel, os; print(getattr(forgel,'__file__',''))"]` → exit 0
 
 ## Final Test Output
 
 ```
-...............................................................................................................
-----------------------------------------------------------------------
-Ran 111 tests in 52.735s
-
-OK
-
+not run
 ```
 
 ## Actions
 
-- bash: grep -n "project" forgel_code/interactive.py | head -80 — locate the message filtering logic to change
-- bash: grep -rn "as the engine gave it\|unplaced\|as given" README.md forgel_code tests | head -40 — find wording and tests asserting the rejected behaviour
-- search_files: project @ forgel_code/interactive.py — locate the message filtering logic
-- search_files: as the engine gave it|unplaced|as given @ . — find wording and tests asserting the rejected behaviour
-- read_file: forgel_code/interactive.py — read the daemon message handling in project mode
-- read_file: forgel_code/screen.py — read the message item handling in the screen
-- read_file: README.md — read the README wording about unplaced messages
-- read_file: docs/engine-contract.md — read the engine contract statement about unplaced messages
-- search_files: message_shown|message_source|unplaced|no project|names no project|as_given|engine gave @ tests — find tests asserting the rejected project-mode behaviour
-- read_file: tests/test_project.py — read the message-mode tests in project mode
-- read_file: tests/test_release_audit_session.py — read the real-terminal project-mode checks
-- search_files: projects|QUESTION|class Event @ forgel_code/stream.py — see how project identity is read from events
-- search_files: question|project @ tests/delivery_engine.py — see whether the delivery engine places question events
-- read_file: tests/delivery_engine.py — check whether question events carry a project
-- read_file: docs/engine-contract.md — read the contract for questions and project identity
-- search_files: def report_question|def settle_questions|question_projects|def awaiting|question.*project|project.*question @ forgel_code/interactive.py — see how waiting questions are filtered or placed
-- read_file: forgel_code/interactive.py — read question reporting and its project association
-- search_files: message_shown|message_source @ . — find all callers of the filter before changing it
-- search_files: of no project|no project\" @ tests — list all tests involving an unplaced message
-- edit_file: forgel_code/interactive.py
-- edit_file: forgel_code/interactive.py
-- edit_file: forgel_code/interactive.py
-- edit_file: tests/test_project.py
-- edit_file: tests/test_project.py
-- read_file: tests/test_release_audit_session.py — read the surrounding project-mode assertions
-- edit_file: tests/test_release_audit_session.py
-- edit_file: tests/test_release_audit_session.py
-- read_file: tests/test_release_audit_session.py — check the test module docstring for stale claims
-- read_file: README.md — read the no-project README bullet before editing
-- edit_file: README.md
-- read_file: docs/engine-contract.md — prepare the engine contract wording fix
-- edit_file: docs/engine-contract.md
-- edit_file: tests/test_release_audit_session.py
-- run: ['python3', '-m', 'unittest', 'tests.test_project', 'tests.test_questions', '-v'] — run the task test command after the filtering change
-- search_files: messages @ tests/stub_engine.py — see how the stub reports daemon messages
-- search_files: project_names|def _project|PROJECT @ forgel_code/stream.py — check how event projects are derived
-- read_file: tests/test_project.py — read the test setup to see which engine stub emits messages
-- search_files: messages|project @ tests/stream_engine.py — find the message emission in the stream stub
-- read_file: tests/test_project.py — read the stub's say command and message emission
-- search_files: "messages"|daemon_messages|\.messages @ forgel_code — find other paths that display daemon messages
-- search_files: def project_names @ forgel_code/project.py — read how project names are derived from a payload
-- read_file: forgel_code/stream.py — read event construction and project assignment
-- read_file: forgel_code/interactive.py — read how daemon messages are read from state
-- search_files: append_text @ forgel_code/interactive.py — find every path that appends answer text
-- read_file: forgel_code/interactive.py — read the finish handler that appends the answer text
-- read_file: forgel_code/interactive.py — read show_daemon_messages
-- read_file: forgel_code/interactive.py — read the caller of show_daemon_messages
-- read_file: forgel_code/project.py — read project_names derivation
-- read_file: forgel_code/stream.py — read the text event classification
-- read_file: tests/test_project.py — read run_session to see which session path the test drives
-- search_files: on_event|stream.Runner|class InteractiveSession|class .*Session @ forgel_code/interactive.py — confirm which class and callbacks handle events
-- read_file: forgel_code/interactive.py — verify the edited filter body
-- search_files: retained|journal|restore @ forgel_code/interactive.py — check whether a session restores a previous conversation
-- read_file: forgel_code/transcript.py — check whether the session restores a prior conversation into the screen
-- search_files: Transcript\( @ forgel_code/interactive.py — find where the transcript directory comes from
-- read_file: tests/test_project.py — read the test to add the conversation reset
-- edit_file: tests/test_project.py
-- run: ['python3', '-m', 'unittest', 'tests.test_project.MessageModeTest', '-v'] — verify the project-mode message filtering tests
-- run: ['python3', '-m', 'unittest', 'tests.test_questions'] — verify the question surface still works after the filtering change
-- run: ['python3', '-m', 'unittest', 'tests.test_conversation', 'tests.test_session_stream', 'tests.test_interactive', 'tests.test_screen', 'tests.test_regions', 'tests.test_display', 'tests.test_retained_text'] — check neighbouring presentation tests for regressions
-- search_files: ^class |    def test_the_project_modes @ tests/test_release_audit_session.py — find the real-terminal test class name
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-v'] — run the real-terminal project-mode proof against the real terminal and engine
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-v'] — run the whole real-terminal proof suite after the filtering change
-- read_file: tests/test_release_audit_session.py — read the failing resume test expectations
-- read_file: tests/test_release_audit_session.py — read the failing live work test expectations
-- read_file: tests/delivery_engine.py — read the delivery engine's session state and emit helper
-- read_file: tests/delivery_engine.py — read the delivery engine's request dispatch and session handling
-- read_file: tests/delivery_engine.py — read the resume response and how it is placed
-- read_file: tests/delivery_engine.py — read the daemon message flow to keep one message unplaced
-- edit_file: tests/delivery_engine.py
-- edit_file: tests/delivery_engine.py
-- edit_file: tests/delivery_engine.py
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-v'] — verify the real-terminal sessions that place their answer text in a project
-- search_files: delivery_engine|delivery-engine @ tests — find every test module using the delivery engine I changed
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — confirm the whole real-terminal proof still passes
-- read_file: docs/engine-contract.md — check the neighbouring contract text for consistency
-- read_file: README.md — refine the no-project wording
-- search_files: no project|names no @ CHANGELOG.md — check the changelog for stale claims about unplaced messages
-- edit_file: README.md
-- read_file: CHANGELOG.md — read the exact changelog fragment to update
-- edit_file: CHANGELOG.md
-- run: ['python3', '-m', 'unittest', 'tests.test_project', 'tests.test_questions'] — run the task test command for the final state
-- search_files: daemon message|message.*project|project.*message @ README.md — check remaining README statements about project messages
-- read_file: tests/test_project.py — review the final test hunks
-- read_file: tests/test_project.py — review the renamed no-project test
-- edit_file: tests/test_project.py
-- edit_file: tests/test_project.py
-- run: ['python3', '-m', 'unittest', 'tests.test_project', 'tests.test_questions'] — re-run the task tests after reordering the helper
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work', 'tests.test_stream_engine', 'tests.test_work_section'] — check the work-section and stream modules for regressions
-- search_files: PLACE_STUB|project-for|--project|attach\(|DELIVERY_FOLDER_PROJECT|select_project @ tests — find test modules that put a session in a project
-- read_file: tests/test_live_work.py — read the live-work stub engine
-- read_file: tests/test_live_work.py — read the live-work stub emit and say entry
-- read_file: tests/test_interactive.py — read the interactive stub's project handling
-- search_files: SESSION_STUB_PROJECT @ tests — find tests that set a project in the interactive stub
-- search_files: "kind": "text"|project_of @ tests/stub_engine.py — check the shared stub's streamed text and project handling
-- edit_file: tests/test_live_work.py
-- edit_file: tests/test_live_work.py
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work'] — verify the live-work sessions show their answers in a project
-- search_files: "kind": "text" @ tests — find every inline stub that streams text events
-- search_files: stream_engine @ tests — find users of the streaming stub
-- run: ['python3', '-m', 'unittest', 'tests.test_actions', 'tests.test_proposal', 'tests.test_paste', 'tests.test_prompt_echo', 'tests.test_minimum_engine', 'tests.test_conversation'] — check the streaming-stub sessions for regressions
-- search_files: acme @ tests — spot every test module naming a concrete project
-- run: ['python3', '-m', 'unittest', 'tests.test_cli', 'tests.test_interactive'] — check the CLI and interactive modules for regressions
-- run: ['python3', '-m', 'unittest', 'tests.test_extras', 'tests.test_no_daemon', 'tests.test_idle_session', 'tests.test_input', 'tests.test_slash', 'tests.test_redraw_scope', 'tests.test_resize_redraw', 'tests.test_cli_extra', 'tests.test_engine_confirmation', 'tests.test_stub_contract'] — check the remaining interactive modules for regressions
-- edit_file: CHANGELOG.md
-- run: ['python3', '-m', 'unittest', 'tests.test_project', 'tests.test_questions', 'tests.test_live_work'] — final run of the task tests and the live-work sessions
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — final run of the real-terminal proof
+- bash: cd /Users/okalistratov/Documents/sites/code && git status --short | head -40 && wc -l forgel_code/interactive.py forgel_code/screen.py tests/delivery_engine.py tests/test_release_audit_session.py tests/test_project.py tests/test_questions.py — Inspect current working tree state and file sizes.
+- read_file: forgel_code/interactive.py — Start reading the interactive session implementation.
+- search_files: def message_shown|def report_question|def settle_questions|def _question|question @ forgel_code/interactive.py — Locate question handling in the session.
+- search_files: message_shown|def message_source|daemon|project_message @ forgel_code/interactive.py — Locate message filtering logic.
+- read_file: forgel_code/interactive.py — Read the daemon state read and rendering.
+- read_file: forgel_code/interactive.py — Read message filtering and event handling.
+- search_files: def report_question|def settle_questions|def show_question|def ask|QUESTION @ forgel_code/interactive.py — Find how a reported question is displayed.
+- search_files: def .*question|QUESTION|def append_text|class Composition @ forgel_code/screen.py — Find question rendering in the screen module.
+- read_file: forgel_code/interactive.py — Read question reporting and display methods.
+- run: ['git', 'diff', '--stat'] — See the uncommitted change set.
+- read_file: forgel_code/screen.py — Read Composition.set_question and paint interaction.
+- run: ['git', 'log', '--oneline', '-12'] — See the recent commits including the previous attempt.
+- read_file: docs/engine-contract.md — Read the engine contract the client depends on.
+- run: ['git', 'show', '--stat', 'b3e206a'] — See what the latest commit changed.
+- run: ['git', 'show', '--stat', '450641d'] — See what the previous commit changed.
+- run: ['git', 'show', 'b3e206a', '--', 'forgel_code/interactive.py'] — Read the latest product diff.
+- run: ['git', 'show', '450641d', '--', 'forgel_code/screen.py', 'forgel_code/interactive.py'] — Read the earlier product diff.
+- read_file: tests/delivery_engine.py — Read the delivery engine used by the real-terminal proof.
+- search_files: show_question\(\)|def paint|def sync_work|def follow_work|def settle_section @ forgel_code/interactive.py — Trace where the question surface is drawn.
+- read_file: forgel_code/interactive.py — Read paint and sync_work to see how state and questions reach the screen.
+- search_files: e2e|end-to-end @ . *.py — Find the end-to-end harness references in this repository.
+- run: ['git', 'show', '--stat', '392eb4e'] — See the earlier question-surface commit.
+- search_files: unknown state|ready for the next message @ forgel_code — Identify the terminal wording from the QA capture.
+- run: ['git', 'show', '--stat', '57a9d03', '33d7cf4', '2db6483', '4d71f1b'] — See the commits that built the question surface.
+- run: ['git', 'show', '4d71f1b', '--', 'forgel_code/screen.py'] — Read the question-surface screen change.
+- read_file: forgel_code/screen.py — Read question_lines rendering.
+- read_file: forgel_code/stream.py — Read event parsing including project identity and question detection.
+- read_file: forgel_code/screen.py — Read the screen painter to see what a TTY frame contains.
+- read_file: forgel_code/screen.py — Read ScreenPainter and the frame layout.
+- search_files: read_work\(|follow_work\(|sync_work\(|settle_state_questions\( @ forgel_code/interactive.py — Trace when the work state and its questions are re-read.
+- read_file: forgel_code/interactive.py — Read follow_work and the state reading cadence.
+- read_file: forgel_code/interactive.py — Read the wording of state lines, release unknown and idle.
+- search_files: unknown|no project|not selected @ forgel_code/interactive.py — Find the exact wording seen in the terminal capture.
+- read_file: tests/test_release_audit_session.py — Read the real-terminal proof harness.
+- read_file: tests/test_release_audit_installed.py — Check the installed-client proof for an engine source.
+- read_file: forgel_code/project.py — Read how a message's project is extracted.
+- search_files: metaharness|environment e2e|tests/e2e @ . — Find how the environment end-to-end gate is invoked.
+- list_files — List the repository root for any harness scripts.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-v'] — Run the real-terminal proof to see whether questions are drawn against the stand-in engine.
+- run: ['forgel', 'version', '--json'] — Check the installed real engine's version and behaviour.
+- read_file: forgel_code/screen.py — Read Composition initialization and labels.
+- search_files: set_labels|Composition\(|_LABEL_KEYS|def labels_for|self.labels @ forgel_code — Find how label keys reach the composition.
+- list_files — Inspect the engine fixtures directory.
+- list_files — Inspect the stub engine directory.
+- read_file: forgel_code/interactive.py — Read the worker lifecycle after a request ends.
+- read_file: forgel_code/interactive.py — Read the request lifecycle functions.
+- read_file: tests/test_live_work.py — Read the live-work test to see the engine message shapes it assumes.
+- read_file: forgel_code/commands.py — Read how the client builds engine commands.
+- read_file: forgel_code/engine.py — Read how the engine is run and how answers are parsed.
+- run: ['python3', '-c', "import importlib.util as u; print([m for m in ('forgel','forgel_code') if u.find_spec(m)])"] — Check whether the real engine is importable in this sandbox.
+- run: ['python3', '-m', 'forgel', 'version', '--json'] — Ask the real engine for its version through its own command line.
+- run: ['python3', '-m', 'forgel', '--help'] — List the engine's published commands.
+- run: ['python3', '-m', 'forgel', 'task', '--help'] — Check the task command surface.
+- run: ['python3', '-c', "import forgel, os; print(getattr(forgel,'__file__',''))"] — Locate the installed engine package to identify which source it is.
