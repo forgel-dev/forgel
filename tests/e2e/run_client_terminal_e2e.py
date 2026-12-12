@@ -36,8 +36,10 @@ an answer longer than the window, scrolling through earlier output, idling,
 resizing the window repeatedly and during an answer, interrupting a running
 answer and continuing the conversation, and then, in sessions of their own,
 single-select questions answered by picking an option and by typing, a
-multi-select question and several pending questions shown as a list. Every step
-states its expected observable outcome
+multi-select question and several pending questions shown as a list, and the
+owner's decisions to accept a finished task and to send a task back with a
+stated reason, each carried by the installed client to the engine in a terminal
+of its own. Every step states its expected observable outcome
 and records the screen and clipboard evidence it was judged on. A step that
 cannot be exercised is a failure: nothing is skipped here, and one red step
 makes the gate red.
@@ -64,6 +66,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from forgel.artifacts import write_text  # noqa: E402
 from forgel.config import Settings  # noqa: E402
+from forgel.i18n import t as translate  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
 from forgel.ledger import Ledger  # noqa: E402
 from forgel.program_manifest import set_entries  # noqa: E402
@@ -80,7 +83,12 @@ from forgel.session import (  # noqa: E402
     clear_session_project,
     set_session_project,
 )
-from forgel.tasks import create_task, list_tasks, update_task  # noqa: E402
+from forgel.tasks import (  # noqa: E402
+    create_task,
+    get_task,
+    list_tasks,
+    update_task,
+)
 from gate_report import add, tail  # noqa: E402
 from terminal_driver import (  # noqa: E402
     ACTION_TARGET_LABEL,
@@ -255,6 +263,23 @@ SLASH_COMMAND = "resume"
 HAND_COMMAND = "resume"
 # The text the input window holds while the window is resized.
 RESIZE_TEXT = "This text must survive the resize."
+
+# The owner's two decisions: a finished task accepted, and a finished task sent
+# back to implementation with the reason the owner states. Each is carried by
+# the installed client to the engine in a terminal of its own, and the step
+# reads what that terminal shows.
+ACCEPT_TOKEN = "sundial"
+ACCEPT_TASK_ID = "202601010101_sundial-decision"
+SEND_BACK_TOKEN = "harbor"
+SEND_BACK_TASK_ID = "202601010102_harbor-decision"
+SEND_BACK_REASON = "The greeting still answers with the plain hello."
+# The language the engine reports its own outcome in; the run's environment
+# sets none, so the product's default applies.
+DECISION_LANG = "en"
+# How long one carried decision may take, and how long its terminal stays open
+# after it, so the screen the client drew can be read back from the terminal.
+DECISION_TIMEOUT = 120.0
+DECISION_HOLD = 40
 
 
 def question_ask(
@@ -579,6 +604,62 @@ def answered_as_invalid_request(screen: str) -> bool:
 
     value = screen.casefold()
     return any(mark in value for mark in INVALID_REQUEST_MARKS)
+
+
+# What an answer that does not know the request says, with the spaces dropped so
+# a word the terminal wrapped over two rows is still read whole. The owner's
+# decisions must never be answered this way, so the decision steps read the
+# terminal for these words as well as for the engine's own outcome.
+UNKNOWN_REQUEST_MARKS = (
+    "invalidarguments",
+    "invalidchoice",
+    "invalidrequest",
+    "unrecognizedarguments",
+    "unknownaction",
+    "unknowncommand",
+    "unsupported",
+    "noenginecommand",
+    "usageerror",
+)
+
+
+def refused_as_unknown(screen: str) -> bool:
+    """Whether the terminal shows the request refused as one nobody knows."""
+
+    value = drawn_text(screen).casefold()
+    return any(mark in value for mark in UNKNOWN_REQUEST_MARKS)
+
+
+def drawn_text(screen: str) -> str:
+    """A screen's text with every space and line break dropped.
+
+    The terminal wraps long output over several rows and leaves the blank space
+    at a break out of the selection, so one report is read back as one run of
+    text whatever width the terminal had.
+    """
+
+    return "".join(screen.split())
+
+
+def decision_reported(screen: str, outcome: str, status: str = "") -> bool:
+    """Whether the terminal reports the owner's decision as the engine's outcome.
+
+    The client prints the engine's own answer for a carried decision, so the
+    screen is read for that answer: the request succeeded, the answer is the
+    engine's task outcome, it states the outcome this decision has and the
+    state the task is left in, and the client ended successfully. A refusal of
+    the request as unknown is never a reported outcome.
+    """
+
+    drawn = drawn_text(screen)
+    return (
+        '"ok":true' in drawn
+        and '"kind":"task"' in drawn
+        and drawn_text(outcome) in drawn
+        and (not status or '"status":"%s"' % status in drawn)
+        and "decisionexit0" in drawn
+        and not refused_as_unknown(screen)
+    )
 
 
 def row_with(screen: str, needle: str) -> str:
@@ -4702,6 +4783,182 @@ class Steps:
         )
         self._ready()
 
+    # -- the owner's accept and send-back decisions -----------------------
+    def _finished_task(self, token: str, task_id: str) -> dict[str, Any]:
+        """A finished task of the selected project that the owner decides on.
+
+        It is written through the engine's own task store and finished the way
+        a passing review finishes a task: done, with the moment it finished.
+        """
+
+        created = create_task(
+            self.fixture.selected_layout,
+            title=f"the {token} decision",
+            requirements=[f"The fixture states the {token} requirement."],
+            acceptance=[f"The fixture states the {token} acceptance."],
+            task_id=task_id,
+            repo_id="main",
+        )
+        moment = "2026-01-01T01:00:00+00:00"
+        return update_task(
+            self.fixture.selected_layout,
+            created["id"],
+            status="done",
+            started_at=moment,
+            finished_at=moment,
+        )
+
+    def _decision_screen(self, argv: Sequence[str]) -> str:
+        """Carry one client command out in a real terminal, and read its screen.
+
+        The installed client is started the way the owner starts a command in a
+        terminal of the run's own display. The terminal stays open after the
+        command, so the screen the client drew is read back from the terminal
+        itself rather than from the command's own output pipes.
+        """
+
+        self._sessions += 1
+        display = ":%d" % (int(self.display.lstrip(":")) + self._sessions)
+        script = " ".join(shlex.quote(item) for item in argv) + (
+            "; status=$?; echo \"decision exit $status\"; sleep %d"
+            % DECISION_HOLD
+        )
+        terminal = Terminal(
+            ["sh", "-c", script], self.repo, self.values, display, 160, 40
+        )
+        try:
+            deadline = time.monotonic() + DECISION_TIMEOUT
+            last = ""
+            screen = terminal.screen()
+            while time.monotonic() < deadline:
+                screen = terminal.screen()
+                if "decision exit" in screen and _text(screen) == _text(last):
+                    break
+                last = screen
+                time.sleep(0.8)
+            return terminal.screen()
+        finally:
+            terminal.close()
+
+    def task_accept(self) -> None:
+        """The owner accepts a finished task from the client on a real terminal.
+
+        The installed client carries the decision to the engine, and the screen
+        must report the engine's outcome: the task is complete and the owner's
+        confirmation is recorded. The request must never come back as one the
+        engine does not know. The engine's own task store then shows the task
+        exactly as finished as before — same status, same finish, same state
+        history, no acceptance stage added — with the confirmation recorded.
+        """
+
+        task = self._finished_task(ACCEPT_TOKEN, ACCEPT_TASK_ID)
+        task_id = str(task["id"])
+        before = {
+            "status": str(task.get("status") or ""),
+            "finished_at": str(task.get("finished_at") or ""),
+            "state_history": list(task.get("state_history") or []),
+        }
+        outcome = translate(
+            DECISION_LANG, "client_task_accepted", task=task_id
+        )
+        screen = self._decision_screen(
+            [str(self.launcher), "accept", task_id, "--json"]
+        )
+        self._add(
+            "task accept: the client carries the owner's acceptance of a "
+            "finished task to the engine and reports its outcome",
+            decision_reported(screen, outcome, "done"),
+            "expected the terminal to report the engine's outcome %r for the "
+            "finished task %r, in the state it is left in, and never to refuse "
+            "the request as unknown; the terminal shows: %s"
+            % (outcome, task_id, tail(screen, 1000)),
+        )
+        after = get_task(self.fixture.selected_layout, task_id) or {}
+        recorded = dict(dict(after.get("result") or {}).get("acceptance") or {})
+        unchanged = (
+            str(after.get("status") or "") == before["status"] == "done"
+            and str(after.get("finished_at") or "") == before["finished_at"]
+            and list(after.get("state_history") or []) == before["state_history"]
+        )
+        self._add(
+            "task accept: the accepted task stays as finished as it was, with "
+            "the owner's confirmation recorded and no acceptance stage",
+            unchanged
+            and str(recorded.get("status") or "") == "accepted"
+            and bool(str(recorded.get("actor") or "")),
+            "expected the task to keep the status %r, the finish %r and its "
+            "state history %s, with the owner's confirmation recorded; it "
+            "shows the status %r, the finish %r, the state history %s and the "
+            "confirmation %s"
+            % (
+                before["status"],
+                before["finished_at"],
+                before["state_history"],
+                str(after.get("status") or ""),
+                str(after.get("finished_at") or ""),
+                list(after.get("state_history") or []),
+                recorded or "none",
+            ),
+        )
+
+    def task_send_back(self) -> None:
+        """The owner sends a task back with a reason from the client.
+
+        The installed client carries the decision and the owner's stated reason
+        to the engine, and the screen must report the engine's outcome: the
+        task is sent back to implementation with that reason. The request must
+        never come back as one the engine does not know. The engine's own task
+        store then shows the task waiting for implementation again with the
+        stated reason readable as the reason for the return.
+        """
+
+        task = self._finished_task(SEND_BACK_TOKEN, SEND_BACK_TASK_ID)
+        task_id = str(task["id"])
+        outcome = translate(
+            DECISION_LANG,
+            "client_task_sent_back",
+            task=task_id,
+            reason=SEND_BACK_REASON,
+        )
+        screen = self._decision_screen(
+            [
+                str(self.launcher),
+                "rework",
+                task_id,
+                SEND_BACK_REASON,
+                "--json",
+            ]
+        )
+        self._add(
+            "task send back: the client carries the owner's decision and its "
+            "reason to the engine and reports the engine's outcome",
+            decision_reported(screen, outcome, "pending"),
+            "expected the terminal to report the engine's outcome %r for the "
+            "task %r, in the state it is left in, and never to refuse the "
+            "request as unknown; the terminal shows: %s"
+            % (outcome, task_id, tail(screen, 1000)),
+        )
+        after = get_task(self.fixture.selected_layout, task_id) or {}
+        feedback = [
+            str(item)
+            for item in (after.get("result") or {}).get("feedback") or []
+        ]
+        self._add(
+            "task send back: the task waits for implementation again and the "
+            "stated reason is readable as the reason for the return",
+            str(after.get("status") or "") == "pending"
+            and str(after.get("finished_at") or "") == ""
+            and SEND_BACK_REASON in feedback,
+            "expected the task to wait for implementation with the stated "
+            "reason readable afterwards; it shows the status %r, the finish "
+            "%r and the recorded reason %r"
+            % (
+                str(after.get("status") or ""),
+                str(after.get("finished_at") or ""),
+                "; ".join(feedback) or "no reason",
+            ),
+        )
+
 
 def run_gate(checks: list[tuple[str, bool, str]]) -> None:
     home = Path(tempfile.mkdtemp(prefix="forgel-client-terminal-"))
@@ -4825,6 +5082,8 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
             ("question_typed", steps.question_typed),
             ("question_multi", steps.question_multi),
             ("question_list", steps.question_list),
+            ("task_accept", steps.task_accept),
+            ("task_send_back", steps.task_send_back),
         ]
         requested = {
             item.strip()
