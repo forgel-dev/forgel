@@ -917,6 +917,60 @@ def task(settings: Settings, ledger: Ledger, args: Any) -> int:
             "task",
             _say(args, "client_task_requires", action=action),
         )
+    if action in {"accept", "reject"}:
+        from .task_review import confirm_complete
+
+        stored = task_store.get_task(layout, task_id)
+        if stored is None:
+            return fail(
+                args,
+                "task",
+                _say(args, "client_unknown_task", task=task_id),
+            )
+        actor = str(getattr(args, "actor", "") or "owner")
+        notes = str(getattr(args, "notes", "") or "").strip()
+        try:
+            if action == "accept":
+                updated = confirm_complete(
+                    ledger,
+                    project,
+                    stored,
+                    actor=actor,
+                    notes=notes,
+                )
+                message = _say(
+                    args, "client_task_accepted", task=updated["id"]
+                )
+                commit_message = (
+                    f"Confirm task {updated['id']} complete"
+                )
+            else:
+                if not notes:
+                    return fail(
+                        args,
+                        "task",
+                        _say(
+                            args,
+                            "client_task_reason_required",
+                            task=task_id,
+                        ),
+                    )
+                updated = task_store.rework_task(
+                    layout, task_id, [notes]
+                )
+                message = _say(
+                    args,
+                    "client_task_sent_back",
+                    task=updated["id"],
+                    reason=notes,
+                )
+                commit_message = (
+                    f"Send task {updated['id']} back to implementation"
+                )
+        except ValueError as exc:
+            return fail(args, "task", str(exc))
+        task_store.commit_task(layout, updated["id"], commit_message)
+        return _finish_task(args, project, updated, message)
     if action == "review":
         from .model import build_model_client
         from .task_review import rerun_review

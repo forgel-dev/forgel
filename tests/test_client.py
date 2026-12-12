@@ -22,7 +22,13 @@ from forgel.ledger import Ledger
 from forgel.program_manifest import set_entries
 from forgel.project_config import load_project_config
 from forgel.projects import create_project
-from forgel.tasks import create_task, get_task, list_tasks, update_task
+from forgel.tasks import (
+    create_task,
+    get_task,
+    list_tasks,
+    task_stage,
+    update_task,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ENVELOPE = {"ok", "kind", "text", "error"}
@@ -126,6 +132,23 @@ class ClientCommandsTest(unittest.TestCase):
         release["status"] = status
         release_train.save_release(self.layout, release)
         return release
+
+    def _finished_task(self, summary: str = "implemented") -> str:
+        task = create_task(
+            self.layout,
+            "Add a health endpoint",
+            ["Expose /health"],
+            ["GET /health returns 200"],
+            repo_id="main",
+        )
+        update_task(
+            self.layout,
+            str(task["id"]),
+            status="done",
+            finished_at="2026-01-01T00:00:00+00:00",
+            result={"summary": summary},
+        )
+        return str(task["id"])
 
     def _failed_task(self) -> str:
         task = create_task(
@@ -243,6 +266,103 @@ class ClientCommandsTest(unittest.TestCase):
         self._assert_envelope(data)
         self.assertEqual(data["task"]["id"], task_id)
         self.assertEqual(data["task"]["status"], "pending")
+
+    def test_task_accept_json_confirms_a_finished_task(self) -> None:
+        task_id = self._finished_task()
+        before = get_task(self.layout, task_id)
+        assert before is not None
+        code, data, _ = self._call(
+            "task",
+            "accept",
+            "--task",
+            task_id,
+            "--project",
+            self.project_id,
+            "--json",
+        )
+        self.assertEqual(code, 0)
+        self._assert_envelope(data)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["kind"], "task")
+        self.assertIn("complete", data["text"])
+        self.assertEqual(data["task"]["status"], "done")
+        stored = get_task(self.layout, task_id)
+        assert stored is not None
+        self.assertEqual(stored["status"], "done")
+        self.assertEqual(stored["finished_at"], before["finished_at"])
+        self.assertEqual(
+            stored.get("state_history") or [],
+            before.get("state_history") or [],
+        )
+        self.assertEqual(
+            stored["result"]["acceptance"]["status"], "accepted"
+        )
+        self.assertEqual(stored["result"]["acceptance"]["actor"], "owner")
+
+    def test_task_accept_json_does_not_finish_unfinished_work(self) -> None:
+        task_id = self._failed_task()
+        code, data, _ = self._call(
+            "task",
+            "accept",
+            "--task",
+            task_id,
+            "--project",
+            self.project_id,
+            "--json",
+        )
+        self._assert_envelope(data)
+        self.assertEqual(data["kind"], "task")
+        self.assertFalse(data["ok"])
+        self.assertEqual(code, 1)
+        stored = get_task(self.layout, task_id)
+        assert stored is not None
+        self.assertEqual(stored["status"], "failed")
+
+    def test_task_reject_json_returns_the_reason_with_the_task(self) -> None:
+        task_id = self._finished_task()
+        reason = "The greeting is already produced elsewhere."
+        code, data, _ = self._call(
+            "task",
+            "reject",
+            "--task",
+            task_id,
+            "--notes",
+            reason,
+            "--project",
+            self.project_id,
+            "--json",
+        )
+        self.assertEqual(code, 0)
+        self._assert_envelope(data)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["kind"], "task")
+        self.assertEqual(data["task"]["status"], "pending")
+        self.assertIn(reason, data["text"])
+        stored = get_task(self.layout, task_id)
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertEqual(stored["finished_at"], "")
+        self.assertEqual(task_stage(stored), "developer")
+        self.assertEqual(stored["result"]["feedback"], [reason])
+
+    def test_task_reject_json_requires_the_stated_reason(self) -> None:
+        task_id = self._finished_task()
+        code, data, _ = self._call(
+            "task",
+            "reject",
+            "--task",
+            task_id,
+            "--project",
+            self.project_id,
+            "--json",
+        )
+        self._assert_envelope(data)
+        self.assertEqual(data["kind"], "task")
+        self.assertFalse(data["ok"])
+        self.assertEqual(code, 1)
+        stored = get_task(self.layout, task_id)
+        assert stored is not None
+        self.assertEqual(stored["status"], "done")
 
     def test_plan_status_json_returns_the_milestone(self) -> None:
         task = create_task(

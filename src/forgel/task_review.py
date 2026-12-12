@@ -1160,6 +1160,63 @@ def accept_task(
     return updated
 
 
+def confirm_complete(
+    ledger: Ledger,
+    project: Mapping[str, Any],
+    task: Mapping[str, Any],
+    actor: str = "owner",
+    notes: str = "",
+) -> dict[str, Any]:
+    """Record the owner's confirmation that a finished task is complete.
+
+    Review is the last stage, so a finished task stays exactly as it is: the
+    confirmation is a record of the owner's decision, never a new state or a
+    gate the task must pass.
+    """
+
+    layout = ProjectLayout.detect(str(project["workspace"]))
+    current = get_task(layout, str(task["id"])) or dict(task)
+    task_id = str(current["id"])
+    if str(current.get("status") or "") == "cancelled" or specs.cancelled(
+        layout, current
+    ):
+        raise ValueError(f"task {task_id} is cancelled")
+    status = str(current.get("status") or "")
+    if status != "done":
+        raise ValueError(
+            f"task {task_id} is not complete ({status or 'unknown status'}); "
+            "its state is unchanged"
+        )
+    result = dict(current.get("result") or {})
+    result["acceptance"] = {
+        "status": "accepted",
+        "actor": actor,
+        "at": _now(),
+        "notes": notes.strip(),
+    }
+    updated = update_task(layout, task_id, result=result)
+    ledger.append_event(
+        str(project["id"]),
+        "task_accept",
+        status="completed",
+        idempotency_key=(
+            f"{project['id']}:accept:{task_id}:accepted:{actor}:"
+            f"r{attempt_number(current)}"
+        ),
+        artifact_refs=[],
+        payload={
+            "task": task_id,
+            "status": "accepted",
+            "actor": actor,
+            "notes": notes.strip(),
+            "confirmation": True,
+            "rework": attempt_number(current),
+        },
+        generation=ledger.current_generation(str(project["id"])),
+    )
+    return updated
+
+
 def finish_reviewed(
     settings: Settings,
     ledger: Ledger,
