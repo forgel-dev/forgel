@@ -14,6 +14,14 @@ The project-level `FORGEL.md` and `AGENTS.md` apply to every repository. A
 repository may add its own `FORGEL.md` and `AGENTS.md`; those rules are more
 specific and take precedence on conflict. Forgel reads both layers.
 
+## Owner Decisions
+
+Every decision recorded in this file is the owner's decision. Agents accept
+it as a binding instruction: they never ignore it, weaken it or roll it back.
+An agent never edits this file on its own initiative and never reverts an
+edit already made to it; this file changes only on the owner's direct
+instruction.
+
 ## Language
 
 All project documents and artifacts are English, regardless of the chat
