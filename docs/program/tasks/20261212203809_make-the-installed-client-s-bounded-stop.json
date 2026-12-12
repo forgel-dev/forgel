@@ -155,13 +155,25 @@
     {
       "status": "done",
       "at": "2026-12-12T23:41:53+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-12T23:42:13+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-12T23:42:13+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-12T23:44:15+00:00"
     }
   ],
   "created_at": "2026-12-12T20:38:09+00:00",
-  "started_at": "2026-12-12T23:34:26+00:00",
-  "finished_at": "2026-12-12T23:41:53+00:00",
+  "started_at": "2026-12-12T23:42:13+00:00",
+  "finished_at": "2026-12-12T23:44:15+00:00",
   "result": {
-    "summary": "No new code was needed in this attempt: the repository already contains the bounded-stop rework of the installer's fresh-login-shell proof step (committed as \"Agent: Make the installed client's bounded stop reliable\"), and the stop that ended the previous attempt was external — the release train stopped while the task itself was done with no failure recorded.\n\nWhat is in the committed change set and was re-verified now:\n- The proof step runs in its own process group under a watchdog; what must be stopped is taken from the way the step began (the recorded group and child identity), never from a record the probed session may have failed to write, so a session leaving no usable record is still stopped and its answer still judged.\n- When the declared limit elapses the step is ended with a stop the session cannot refuse (the group plus everything it leads is signalled), so the run is over at its limit; the release path force-stops the watchdog with a fallback and restores permissions on the step's private directory before removing it, so no process and no working area survive on any outcome.\n- The verdict comes from the installer's own millisecond measurement: a measured duration at or past the limit is a failure that names the limit and what the new session failed to show, a step inside the limit keeps its own status including a nonzero one, and a record written inside the run is used only as a witness on a host without a usable clock — never as proof that an overrun step stayed inside its limit.\n- README states the limit covers the whole check, that reaching it ends the check at once, and that nothing the checked shell started outlives it.\n\nTesting in this attempt: the task's focused suite (install bounded stop, timeout verdict, check cleanup, fresh shell answer) ran green — 17 tests, 47.6s — covering the session that refuses an ordinary stop but answers inside the limit, the never-answering refusing session that ends at its limit and names it, a session leaving no usable trace, an unsuccessful answer, the overrun/at-limit/just-past-limit verdicts, and, on every path, no leftover process and no leftover working area. The client repository's own whole-suite two-consecutive-runs evidence for the suite-green requirement is the earlier attempt's record; that suite belongs to the release audit and was not re-run here.\n\nLeft untouched on purpose: the two uncommitted test-harness adjustments recorded by earlier attempts (tests/test_slash.py session teardown, tests/test_release_audit_session.py question-state wait). They repair a teardown race in the question-surface feature's sessions, belong to that feature's change set rather than this task's, and stay as escalated.; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py",
+    "summary": "No new code was needed in this retry. The bounded-stop rework of the installer's fresh-login-shell proof step is already committed as \"Agent: Make the installed client's bounded stop reliable\" (2b37c21), and I re-verified it against the specification instead of repeating the implementation.\n\nWhat the committed change set does, re-confirmed by reading install.sh now:\n- The proof step runs in its own process group under a watchdog, and what must be stopped is taken from the way the step began (the recorded group, its child identity and the descendants still traced to it), never from a record the probed session may have failed to write. A session that leaves no usable record, or whose record is unusable, is still stopped and its answer still judged.\n- When the declared limit elapses the step is ended with a stop the session cannot refuse (the group plus its members signalled), so the run is over at its limit and not a grace period after it.\n- Cleanup releases the watchdog with a forced fallback, restores permissions on the step's private directory and removes it, so no process and no working area survive on any outcome.\n- The verdict comes from the installer's own millisecond measurement: a measured duration at or past the limit is a failure that names the limit and what the new session failed to show; a step inside the limit keeps its own status, including a nonzero one; a record written inside the run is consulted only as a witness on a host with no usable clock and never as proof that an overrun step stayed inside its limit.\n- A successful run reports that a newly started login session finds the client together with the engine version in place and how it was obtained; a failed run reports the change made, where the client was placed and the next step for a wrong finding, an unsuccessful answer and a reached limit alike.\n- README states that the limit covers the whole check, that reaching it ends the check at once, and that nothing the checked shell started outlives it.\n\nVerification in this retry: the task's focused suite ran green — 17 tests in 47.4s — covering the session that refuses an ordinary stop but answers inside the limit, the never-answering refusing session that ends at its limit and names it, a session leaving no usable trace, an unsuccessful answer, the overrun / exactly-at-limit / just-past-limit verdicts, and, on every path, no leftover process and no leftover working area. The client repository's own suite-green requirement was already satisfied earlier in this attempt line by two consecutive green runs of the whole suite (1015 tests each); that suite belongs to the release audit and was not re-run here.\n\nWhy the attempt previously stopped: the release train stopped while this task was already done with no recorded failure, last_error or blocking verdict. The reviewer confirmed nothing needs rework, finalize or handover — the train itself must be resumed to audit and advance the release, which is a runtime action outside the coding agent's boundary. The two uncommitted test-harness adjustments for the question-surface sessions (tests/test_slash.py teardown, tests/test_release_audit_session.py question-state wait) are unrelated to this task's change set and stay escalated for the planner; they are not listed here.; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py",
     "files_changed": [
       "README.md",
       "install.sh",
@@ -1056,26 +1068,60 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_bounded_stop",
+          "tests.test_install_timeout_verdict",
+          "tests.test_check_cleanup",
+          "tests.test_install_fresh_shell_answer"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-4"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_bounded_stop",
+          "tests.test_install_timeout_verdict",
+          "tests.test_check_cleanup",
+          "tests.test_install_fresh_shell_answer"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".................\n----------------------------------------------------------------------\nRan 17 tests in 47.248s\n\nOK\n",
+    "test_output": ".................\n----------------------------------------------------------------------\nRan 17 tests in 47.903s\n\nOK\n",
     "assumptions": [
-      "The failing stop that triggered this retry was external (the release train stopped while the task was already done with an empty failure item), so this attempt verified the committed change instead of rewriting it.",
-      "The two uncommitted changes in tests/test_slash.py and tests/test_release_audit_session.py are not attributed to this task: they fix a session-teardown race of the question-surface feature and stay escalated for the controlling agent.",
-      "The two-consecutive-runs evidence for the client's own check suite comes from the earlier attempt's two green whole-suite runs; the repository-wide suite is owned by the release audit and was not re-run in this attempt."
+      "The previous attempt's committed change set already satisfied the specification, so this retry re-verified it rather than rewriting code.",
+      "The declared limit remains the one the installer already ships, with FORGEL_CODE_TIMEOUT as the owner override, as the specification assumes.",
+      "The two client test-harness teardown adjustments recorded by earlier attempts belong to the question-surface feature's change set and remain escalated untouched, not part of this task."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 169,
-      "estimated_input_tokens": 16946136,
-      "provider_input_tokens": 24760941,
-      "provider_output_tokens": 121914,
-      "cache_hit_tokens": 24593920,
-      "cache_miss_tokens": 167021,
-      "estimated_tokens": 32375,
+      "model_calls": 175,
+      "estimated_input_tokens": 17124595,
+      "provider_input_tokens": 24962361,
+      "provider_output_tokens": 126654,
+      "cache_hit_tokens": 24775040,
+      "cache_miss_tokens": 187321,
+      "estimated_tokens": 33927,
       "state": ""
     },
     "test_removals": [],
@@ -1083,7 +1129,7 @@
     "escalated": [
       {
         "path": "tests/test_release_audit_session.py",
-        "reason": "Changes question-state waiting in the release-audit session test, which belongs to the client question-surface work; the question surface is an explicit non-goal of this bounded-stop task, so the file stays uncommitted for its owning task."
+        "reason": "Changes how the release-audit session test waits for question state, which belongs to the client question-surface work; the question surface is an explicit non-goal of this bounded-stop task, so the file stays uncommitted for its owning task."
       },
       {
         "path": "tests/test_slash.py",
@@ -1091,8 +1137,8 @@
       }
     ],
     "git": {
-      "base": "102b7e174785ca039299f61d7d1c1b200854b8a5",
-      "head": "102b7e174785ca039299f61d7d1c1b200854b8a5",
+      "base": "402d1f2a2107499d68750ff7ca57513c8a4fb2e2",
+      "head": "402d1f2a2107499d68750ff7ca57513c8a4fb2e2",
       "commit": "",
       "commits": [
         "2b37c210370bb58708d049b9d5b2b6b197002f1a"
@@ -1227,7 +1273,7 @@
       "message": "the release stopped"
     },
     "feedback": [
-      "The release train stopped on task 20261212203809_make-the-installed-client-s-bounded-stop, and that task is now done with no failure recorded (the failure item is empty). No other task is named as stopping the release, so the blocker is cleared and the release train can continue auditing and advancing the change set."
+      "The release is still running and its only stopped task (20261212203809_make-the-installed-client-s-bounded-stop) is already done, with no recorded failure, last_error or blocking verdict. Nothing needs rework, finalize or handover: the hold is simply that the release train is not advancing, so the train must be resumed to audit and advance the release."
     ],
     "failure": {}
   },
