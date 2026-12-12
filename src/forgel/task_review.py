@@ -1322,7 +1322,7 @@ def retry_failed_pushes(
     ledger: Ledger,
     project: Mapping[str, Any],
 ) -> list[str]:
-    """Retry publication of accepted tasks whose push failed and is due."""
+    """Retry publication of finished tasks whose push failed and is due."""
 
     layout = ProjectLayout.detect(str(project["workspace"]))
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -1331,9 +1331,6 @@ def retry_failed_pushes(
         if str(task.get("status") or "") != "done":
             continue
         result = task.get("result") or {}
-        acceptance = result.get("acceptance") or {}
-        if str(acceptance.get("status") or "") != "accepted":
-            continue
         push = result.get("push") or {}
         if str(push.get("status") or "") != "failed":
             continue
