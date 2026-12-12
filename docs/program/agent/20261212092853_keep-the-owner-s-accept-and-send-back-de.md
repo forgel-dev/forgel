@@ -3,8 +3,8 @@
 - Task: `20261212092853_keep-the-owner-s-accept-and-send-back-de`
 - Status: `done`
 - Repository: `main`
-- Steps: 71
-- Finished: 2026-12-12T14:25:30+00:00
+- Steps: 192
+- Finished: 2026-12-12T14:37:51+00:00
 
 ## Requirements
 
@@ -20,10 +20,9 @@
 
 ## Assumptions
 
-- Accept is treated as confirmation of a finished (done) task; a task whose work is not finished is reported as not complete and left unchanged, which keeps review as the last stage and adds no acceptance gate.
-- Send-back is implemented through the engine's existing rework path so the task is queued for implementation and the stated reason is carried as the implementation feedback used by the next attempt.
-- The client contract maps accept to the engine task action `accept` and send-back to `reject` with the reason in `--notes`; only the JSON client command path the installed client invokes was changed.
-- The specification's End-to-end Scope is empty, so this change is verified by repository unit tests only.
+- The real-terminal proof uses the installed client's own decision commands (`accept`, and `rework` with the stated reason), which is the client surface that forwards the decisions to the engine; the client repository is not modified, and how the client renders its screens is untouched.
+- The expected outcome wording is taken from the engine's own English locale table (the run's environment sets no language), so the check states the outcome in the engine's words rather than in a copied sentence.
+- The two scenarios are appended after the existing steps and create their own finished tasks, so no earlier scenario's expected work state is affected.
 
 ## Test Removals
 
@@ -34,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 71
-- Estimated input tokens (all calls): 5026641
-- Provider input/output tokens: 6233651 / 35168
-- Provider cache hit/miss tokens: 6130432 / 103219
-- Estimated prompt at the end: 108753 tokens
+- Model calls: 192
+- Estimated input tokens (all calls): 16006985
+- Provider input/output tokens: 20303901 / 87526
+- Provider cache hit/miss tokens: 20081024 / 222877
+- Estimated prompt at the end: 126549 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261212092853_keep-the-owner-s-accept-and-send-back-de.md`)
@@ -189,16 +188,24 @@ In a live Forgel Code session the owner asks to accept a finished task and sees 
 
 ## Summary
 
-Accepted and send-back decisions forwarded by Forgel Code are now supported engine task decisions. The JSON client task command accepts the `accept` and `reject` actions the installed client sends, so they no longer fail argument parsing and are never classified by the client as unknown or unsupported. Accepting a finished (done) task records the owner's confirmation in the task and ledger while leaving the task's status, finished_at and state history untouched and introducing no new stage; accepting work that is not finished reports that it is not complete and changes nothing. Sending a task back with a non-empty stated reason uses the engine's rework path: the task returns to the implementation queue, finished_at is cleared, and the reason is stored as the task's implementation feedback, readable afterwards. Missing reason or unknown task produce a defined error envelope rather than an unrecognised request. Tests cover both actions through the same engine command surface the client invokes, including the finished-state preservation, the no-stage behaviour and the recorded reason.
+Closed the missing real-terminal proof for the owner's accept and send-back decisions, keeping the engine-side fix already delivered by the earlier attempt.
+
+Added two named scenarios, `task_accept` and `task_send_back`, to the client real-terminal gate (`tests/e2e/run_client_terminal_e2e.py`). Each creates a finished task in the gate's own selected project through the engine's task store, then carries the owner's decision with the installed client of the run's environment (the real `forgel-code` binary) against the real engine, inside a terminal emulator on the run's own private display. The screen the client draws is read back from the terminal itself, and the decision is judged with `decision_reported`: the answer must be the engine's own task outcome for that task, in the state the decision leaves it, the client must end successfully, and the terminal must never show a report that the request is unknown or unsupported. Afterwards the engine's task store is read: accepting leaves the task exactly as finished as it was — same status, same finish moment, same state history, no acceptance stage added — with the owner's confirmation recorded; sending back leaves the task waiting for implementation again with the stated reason readable as the reason for the return. Both scenarios are named in `environment.yaml`'s `e2e_scenarios` list and described in `tests/e2e/README.md`.
+
+Verification in this session:
+- `python3 -m unittest tests.test_client_terminal_decisions tests.test_client` — 47 tests green.
+- Ran only the two new scenarios against the real installed client (0.8.0-alpha.8) and the real engine (0.6.0-alpha.6) on a real X terminal (Xvfb + xterm): all checks green, including the engine-side finished-state/reason checks.
+- Regression proof: with the engine's `task accept` action temporarily removed, the `task_accept` scenario turned the gate red ("the engine reports no engine command for this action"); the action was restored and the tests re-run green.
+- `make lint` green.
+
+New unit tests (`tests/test_client_terminal_decisions.py`) cover the judgement itself (wrapped outcomes recognised, refusal never a pass, wrong state rejected, failed answer rejected) and drive the real engine through its own client command surface to prove the gate reads the outcome the engine actually reports; they also check both scenarios are declared in the environment contract.
 
 ## Files Changed
 
-- `src/forgel/client.py`
-- `src/forgel/client_cli.py`
-- `src/forgel/locales/en.json`
-- `src/forgel/locales/ru.json`
-- `src/forgel/task_review.py`
-- `tests/test_client.py`
+- `environment.yaml`
+- `tests/e2e/README.md`
+- `tests/e2e/run_client_terminal_e2e.py`
+- `tests/test_client_terminal_decisions.py`
 
 ## Commands
 
@@ -212,23 +219,43 @@ Accepted and send-back decisions forwarded by Forgel Code are now supported engi
 - `["python3", "-m", "unittest", "tests.test_client"]` → exit 0
 - `["make", "lint"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_client"]` → exit 0
+- `["ls", "tests", "tests/e2e"]` → exit 0
+- `["ls", ".venv/lib/python3.14/site-packages/forgel_code"]` → exit 0
+- `["ls", "/Users/okalistratov/Documents/sites", "-la"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_client_terminal_decisions", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_client_terminal_decisions", "-v"]` → exit 0
+- `["ls", "src/forgel"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client_terminal_decisions", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client_terminal_decisions", "tests.test_client"]` → exit 0
+- `["make", "lint"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "tests/e2e/run_client_terminal_e2e.py", "tests/test_client_terminal_decisions.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_environment", "tests.test_e2e_policy", "tests.test_client_terminal_work_state", "tests.test_e2e"]` → exit 0
+- `["which", "xterm"]` → exit 0
+- `["which", "Xvfb"]` → exit 0
+- `["env", "PYTHONPATH=src", "FORGEL_E2E_SCENARIOS=task_accept,task_send_back", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["env", "PYTHONPATH=src", "FORGEL_E2E_SCENARIOS=task_accept", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_client_terminal_decisions", "tests.test_client"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client_terminal_decisions", "tests.test_client"]` → exit 0
+- `["make", "lint"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client_terminal_decisions", "tests.test_client"]` → exit 0
 
 ## Final Test Output
 
 ```
-error: The session could not be continued: unknown project 'missing-project'
+.........error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3ap0f9g0/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3ap0f9g0/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpkyh7vdmr/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpkyh7vdmr/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-8df2f932: 1 task(s) recorded and queued
+[plan] client-177cbe5d: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-.................error: task 20261212142407_broken-change is not complete (failed); its state is unchanged
-.error: task 20261212142407_add-a-health-endpoint needs --notes with the reason it is sent back
+.................error: task 20261212143744_broken-change is not complete (failed); its state is unchanged
+.error: task 20261212143744_add-a-health-endpoint needs --notes with the reason it is sent back
 ......
 ----------------------------------------------------------------------
-Ran 38 tests in 4.429s
+Ran 47 tests in 3.489s
 
 OK
 
@@ -236,110 +263,122 @@ OK
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && git status --porcelain | head -50 && echo "---" && git log --oneline -5 — Check the working tree state and recent history before implementing
-- search_files: send.?back|send_back|accept @ src/forgel *.py — Locate accept and send-back decision handling in the engine
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && grep -rn "unknown\|unsupported" src/forgel/client.py src/forgel/client_cli.py | head -40 — Find where the client reports unknown/unsupported requests
-- list_files — List engine modules to locate the task decision surface
-- search_files: send back|send_back|sendback @ src/forgel — Find engine handling of send-back decisions
-- search_files: unknown request|unsupported request|unknown_command|unsupported @ src/forgel — Find where the engine reports unknown or unsupported requests
-- read_file: src/forgel/client.py — Inspect the engine client command surface
-- read_file: src/forgel/client_cli.py — Inspect the interactive client CLI forwarding logic
-- read_file: src/forgel/client.py — Read the rest of the engine client command parser
-- search_files: def say|handle_outcome|def task\( @ src/forgel/client_cli.py — Find the say handler and task handler in the client CLI
-- search_files: def _task|task_retry|task_cancel|task_review|action ==|"retry"|"review" @ src/forgel/chat.py — Inspect the command router's task decision handling
-- search_files: def handle_outcome|def route|class CommandRouter|DECISIONS @ src/forgel — Find the outcome router entry points
-- read_file: src/forgel/outcome.py — Read the outcome router that handles free text from the client
-- read_file: src/forgel/chat.py — Read task decision handling in the command router
-- search_files: send back|send-back|sendback|send_back @ . — Find existing vocabulary for send-back in docs, tests and code
-- search_files: task accept|accept task|accept_task|task_accept @ . — Find existing vocabulary for accepting a task
-- read_file: .venv/lib/python3.14/site-packages/forgel_code/cli.py — Read the installed client's command mapping contract
-- read_file: .venv/lib/python3.14/site-packages/forgel_code/cli.py — Read how the client invokes accept and reject on the engine
-- read_file: src/forgel/task_review.py — Read accept_task and reject_task semantics
-- search_files: reject|accept @ src/forgel/cli.py — Find the legacy task command handling for accept/reject
-- search_files: reject_task|accept_task\( @ src/forgel — Find where accept_task and reject_task are called
-- read_file: src/forgel/cli.py — Read the legacy task subcommand argument surface
-- read_file: src/forgel/task_review.py — Read reject_task semantics and reason storage
-- read_file: src/forgel/task_review.py — Read the start of _set_acceptance for validation and actors
-- read_file: src/forgel/client_cli.py — Read the client_cli task handler
-- search_files: task_retry|task_reject|task_accept|def test_task @ tests/test_client.py — Inspect existing client task tests
-- search_files: def update_task|def retry_task|def get_task @ src/forgel/tasks.py — Read task update and retry helpers
-- search_files: client_task|client_queued|client_review_no_model @ src/forgel/locales/en.json — Inspect client locale keys for task outcomes
-- read_file: src/forgel/tasks.py — Read update_task and get_task
-- read_file: src/forgel/locales/en.json — Read exact client task locale strings
-- read_file: src/forgel/locales/ru.json — Read Russian client task strings for parity
-- read_file: tests/test_client.py — Read the client test harness and task tests
-- search_files: def task_view|def fail\(|def target\( @ src/forgel/client_cli.py — Read task_view and failure helpers
-- read_file: src/forgel/client_cli.py — Read task_view, fail and target helpers
-- search_files: status.*failed|failed.*status|_next_task|pending @ src/forgel/daemon.py — Confirm failed tasks return to implementation pickup
-- search_files: def eligible_pending_task|def next_pending_task|def retry_task @ src/forgel/tasks.py — Read how failed tasks return to implementation
-- read_file: src/forgel/tasks.py — Read retry_task implementation
-- search_files: def eligible_pending_task @ . — Find the definition of eligible_pending_task
-- read_file: src/forgel/release_train.py — Read how a failed task is picked up for implementation
-- search_files: retry_task\(|status.*pending.*failed|failed.*pending|failed_tasks @ src/forgel — Find the automatic retry that returns failed tasks to implementation
-- read_file: src/forgel/release_train.py — Read automatic retry of failed tasks in the release train
-- search_files: task accept|task reject|`task`|task retry @ docs — Find client-facing documentation of the task command
-- search_files: task accept|task reject @ tests — Check whether tests already cover accept/reject through the client
-- search_files: task|client @ docs/engine-behaviour.md — Inspect the engine behavior doc for the client task command
-- read_file: src/forgel/cli.py — Read cmd_task to see legacy /task accept-reject handling
-- read_file: docs/engine-behaviour.md — Read the documented parameterized client command surface
-- read_file: docs/engine-behaviour.md — Read the client confirmation behavior documentation
-- read_file: docs/engine-behaviour.md — Read the full documented command list
-- search_files: forgel task|`task` command|Decide or queue @ docs — Check if the task decision command is documented
-- read_file: src/forgel/task_review.py — Read the push side of accept_task to know test impact
-- read_file: src/forgel/tasks.py — Read task_stage to check the effect of a rejected acceptance record on retry
-- search_files: accept|send back|reject @ CHANGELOG.md — Check the changelog for the intended accept/send-back client behavior
-- search_files: send back|task reject|accept a task|task accept @ PLAN.md — Check the plan for task accept/reject decisions
-- search_files: --json|engine_arguments|def run_engine @ .venv/lib/python3.14/site-packages/forgel_code/cli.py — Confirm the client passes --json to the engine task command
-- read_file: .venv/lib/python3.14/site-packages/forgel_code/cli.py — Read how the client builds the engine invocation
-- read_file: .venv/lib/python3.14/site-packages/forgel_code/cli.py — Read the client Engine invocation to confirm JSON flag
-- search_files: class Engine @ .venv/lib/python3.14/site-packages/forgel_code/cli.py — Read the Engine.run contract
-- search_files: class Engine|def run\( @ .venv/lib/python3.14/site-packages/forgel_code — Read the installed client's engine invocation contract
-- read_file: .venv/lib/python3.14/site-packages/forgel_code/engine.py — Read the client's engine command builder
-- search_files: return_reason|send_back|rework_reason|notes.*reason|reason.*notes @ src/forgel — Find any existing concept of a return reason
-- search_files: review_note|rework|last_failure @ src/forgel/daemon.py — Check how the reason reaches the next implementation attempt
-- read_file: src/forgel/runtime_ops.py — Read runtime accept/reject operations
-- read_file: src/forgel/runtime_ops.py — Read runtime task rejection with reason
-- search_files: task_reject|task_accept @ src/forgel/runtime_ops.py — Check for runtime accept/reject operations
-- read_file: src/forgel/daemon.py — Read how the daemon records a rejection reason
-- search_files: TASK_DECISIONS|def append_event @ src/forgel/ledger.py — Read ledger task decision mapping
-- search_files: from \.tasks import|def attempt_number|def _now @ src/forgel/task_review.py — Check task_review imports for the new helper
-- read_file: src/forgel/task_review.py — Read task_review imports
-- read_file: src/forgel/task_review.py — Read tasks imports and _now helper
-- edit_file: src/forgel/client.py — Accept and reject are supported task decisions the client sends
-- edit_file: src/forgel/task_review.py — Add a confirmation record that keeps a finished task complete without an acceptance stage
-- edit_file: src/forgel/client_cli.py — Handle accept and reject in the engine-side client task command
-- edit_file: src/forgel/locales/en.json — Report the accept and send-back outcomes to the client
-- edit_file: src/forgel/locales/ru.json — Keep the Russian locale in parity for the new outcomes
-- edit_file: tests/test_client.py — Import task_stage for the send-back assertion
-- edit_file: tests/test_client.py — Add a helper for a task whose work is already finished
-- edit_file: tests/test_client.py — Cover accept, send-back with a reason and the unfinished refusal through the client command surface
-- run: ['python3', '-m', 'unittest', 'tests.test_client.ClientCommandsTest.test_task_accept_json_confirms_a_finished_task', 'tests.test_client.ClientCommandsTest.test_task_accept_json_does_not_finish_unfinished_work', 'tests.test_client.ClientCommandsTest.test_task_reject_json_returns_the_reason_with_the_task', 'tests.test_client.ClientCommandsTest.test_task_reject_json_requires_the_stated_reason', '-v'] — Run the new client accept and send-back tests
-- run: ['python3', '-m', 'unittest', 'tests.test_client', '-v'] — Check the client test module for regressions
-- run: ['python3', '-m', 'compileall', '-q', 'src/forgel/client.py', 'src/forgel/client_cli.py', 'src/forgel/task_review.py', 'tests/test_client.py'] — Check the edited modules compile
-- run: ['python3', '-m', 'json.tool', 'src/forgel/locales/en.json'] — Validate the English locale JSON
-- run: ['make', 'lint'] — Run the repository's lint gate for the edited files
-- read_file: src/forgel/agent.py — Inspect the agent action vocabulary for accept
-- search_files: action.*accept|accept.*action|"accept" @ src/forgel — Find where the agent's accept action is applied
-- list_files — Check the e2e scenario set the specification mentions
-- search_files: SCENARIOS|scenario|accept|rework|send @ tests/e2e — Inspect the fixed real-terminal scenario set
-- read_file: src/forgel/daemon.py — Confirm a rejected failed task is retried into implementation
-- search_files: def rework_task @ src/forgel/tasks.py — Read rework_task to compare with reject
-- search_files: task_rework|def _handle_failure|handle_failure @ src/forgel/daemon.py — See how a failed task is returned to implementation
-- read_file: src/forgel/tasks.py — Read rework_task implementation
-- read_file: src/forgel/daemon.py — Read how a rework operation queues a task
-- search_files: result.get\("feedback"\)|"feedback"|feedback @ src/forgel — Confirm the send-back reason reaches the implementation prompt
-- read_file: src/forgel/runtime_ops.py — See the engine's rework operation semantics
-- search_files: def _workable @ src/forgel/runtime_ops.py — Check whether rework refuses a finished task
-- read_file: src/forgel/runtime_ops.py — Read the workable guard
-- edit_file: src/forgel/client_cli.py — The send-back path returns the task to implementation through rework_task
-- edit_file: src/forgel/client_cli.py — Queue the task back at implementation with the owner's stated reason
-- edit_file: tests/test_client.py — Assert the send-back queues the task at implementation with the stated reason
-- run: ['python3', '-m', 'unittest', 'tests.test_client.ClientCommandsTest.test_task_accept_json_confirms_a_finished_task', 'tests.test_client.ClientCommandsTest.test_task_accept_json_does_not_finish_unfinished_work', 'tests.test_client.ClientCommandsTest.test_task_reject_json_returns_the_reason_with_the_task', 'tests.test_client.ClientCommandsTest.test_task_reject_json_requires_the_stated_reason', '-v'] — Re-run the accept and send-back tests after the rework change
-- run: ['python3', '-m', 'unittest', 'tests.test_client'] — Verify the client test module after both behavior changes
-- read_file: src/forgel/client_cli.py — Review the final accept and reject branch
-- read_file: src/forgel/task_review.py — Review the confirmation helper
-- edit_file: src/forgel/task_review.py — Drop the unused settings parameter from the confirmation helper
-- edit_file: src/forgel/client_cli.py — Call the confirmation helper without the removed parameter
-- run: ['python3', '-m', 'unittest', 'tests.test_client'] — Verify the client tests after simplifying the confirmation helper
-- run: ['make', 'lint'] — Re-run the lint gate after the edits
-- search_files: accept|rework|reject @ tests/e2e/run_client_e2e.py — Check whether the cross-process client e2e already exercises accept or send-back
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && ls tests/e2e && echo "---" && git status --porcelain | head -30 — Inspect the e2e folder and current working tree state.
+- list_files — List the end-to-end test folder.
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && ls tests && echo "--- e2e:" && ls tests/e2e 2>/dev/null || echo "no tests/e2e" — Check whether tests/e2e exists and what it contains.
+- run: ['ls', 'tests', 'tests/e2e'] — Check whether tests/e2e exists.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the client terminal e2e driver to see where accept/send-back scenarios belong.
+- bash: grep -n "def main\|report\|gate_report\|STEPS\|steps = \|Steps(" tests/e2e/run_client_terminal_e2e.py | head -60 — Find the driver's main entry and step registration.
+- search_files: ^def main|^    steps|^STEPS|def run\(|gate_report|add\(checks @ tests/e2e/run_client_terminal_e2e.py — Find the driver main function and step registration.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the driver's scenario orchestration and main.
+- read_file: environment.yaml — Read the environment contract that declares the e2e gates.
+- search_files: SLASH|slash|commands|\"task\"|def command @ .venv/lib/python3.14/site-packages/forgel_code — Check how the installed client forwards slash commands to the engine.
+- read_file: .venv/lib/python3.14/site-packages/forgel_code/cli.py — Read the client's command definitions and engine argument mapping.
+- read_file: .venv/lib/python3.14/site-packages/forgel_code/cli.py — Read the rest of the client CLI: JSON output and unknown-request classification.
+- search_files: rework|accept|SLASH|slash_commands|COMMANDS @ .venv/lib/python3.14/site-packages/forgel_code — Find how the interactive client handles accept/rework slash commands.
+- run: ['ls', '.venv/lib/python3.14/site-packages/forgel_code'] — List the installed client modules.
+- run: ['ls', '/Users/okalistratov/Documents/sites', '-la'] — Check whether the sibling client repository is available.
+- read_file: tests/e2e/run_client_e2e.py — Read the cross-repository client e2e driver to see where accept/send-back belong.
+- read_file: tests/e2e/run_client_e2e.py — Read the rest of the cross-repository client e2e driver.
+- search_files: accept|rework|task reject @ docs/engine-behaviour.md — Check documented engine contract for accept and send-back commands.
+- search_files: def command|def slash|def hand_typed|def project_command @ tests/e2e/run_client_terminal_e2e.py — Locate the slash/command steps to see the owner path.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the command step to see how the owner enters engine commands in the session.
+- search_files: ^COMMAND|^COMMAND_ANSWER|^PROMPT @ tests/e2e/terminal_driver.py — Read the command/prompt constants used by the terminal driver.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the slash and hand-typed steps to learn the exact command entry path.
+- read_file: tests/test_client_terminal_work_state.py — Check what the main repo's client terminal tests cover.
+- read_file: tests/e2e/terminal_driver.py — Read the terminal driver API to design the accept/send-back terminal steps.
+- search_files: ^class Terminal|^    def  @ tests/e2e/terminal_driver.py — Read the Terminal class API.
+- read_file: tests/e2e/terminal_driver.py — Read the Terminal constructor and wait_for semantics.
+- search_files: accept|reject @ src/forgel/client_cli.py — Read the engine's task accept/reject JSON outcome shape.
+- read_file: src/forgel/client_cli.py — Read the engine's task command implementation for accept and reject.
+- search_files: client_task_accepted|client_task_sent_back|client_task_reason_required|client_unknown_task @ src/forgel/locales/en.json — Read the exact reported outcome strings for accept and send-back.
+- search_files: def _finish_task @ src/forgel/client_cli.py — Read the JSON envelope the client receives for a task decision.
+- read_file: src/forgel/client_cli.py — Read the outcome envelope used by the client task command.
+- read_file: src/forgel/client_cli.py — Read _finish_task body.
+- read_file: src/forgel/client_cli.py — Read _finish_task definition.
+- search_files: def |LANG|language @ src/forgel/i18n.py — Check the engine's localization API for rendering expected outcome text.
+- search_files: ^def envelope|^def emit|^def task_view @ src/forgel/client_cli.py — Read the engine's JSON envelope and task view shape.
+- read_file: src/forgel/client_cli.py — Read envelope, emit and task_view.
+- search_files: def confirm_complete @ src/forgel/task_review.py — Read what accepting a finished task records.
+- read_file: src/forgel/task_review.py — Read confirm_complete.
+- search_files: def rework_task @ src/forgel/tasks.py — Read what sending a task back records.
+- read_file: src/forgel/tasks.py — Read rework_task.
+- read_file: src/forgel/i18n.py — Read the i18n translate helper signature.
+- search_files: e2e_scenarios|FORGEL_E2E_SCENARIOS @ tests — Check tests that validate e2e scenario declarations.
+- read_file: tests/e2e/README.md — Read the e2e README section on naming scenarios.
+- search_files: ^def get_task|^def update_task|history|stages @ src/forgel/tasks.py — Check task fields the accept check can compare.
+- read_file: tests/e2e/terminal_driver.py — Read screen/band/colour helpers to use them correctly.
+- search_files: def commit_task @ src/forgel/tasks.py — Check that committing a task decision works in the fixture repository.
+- read_file: src/forgel/tasks.py — Read commit_task.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the docstring tail for an exact edit.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Describe the two decision scenarios in the driver docstring.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Import the task store reader the decision steps judge the engine's record with.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the import block to place the i18n import.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Import the engine's own wording so the gate states the expected outcome in the engine's words.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Add the decision fixture constants.
+- search_files: def answered_as_invalid_request @ tests/e2e/run_client_terminal_e2e.py — Locate the invalid-request helper to add the decision helpers next to it.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the helper region to place the new helpers.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Add the decision judging helpers.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the end of the Steps class to insert the new steps.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Add the accept and send-back terminal steps.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Register the two new named scenarios.
+- edit_file: environment.yaml — Name the two new scenarios in the environment's e2e scenario list.
+- read_file: environment.yaml — Check the environment comment so it mentions the new decision scenarios.
+- edit_file: environment.yaml — State that the client terminal gate covers the two decisions.
+- read_file: tests/test_environment.py — Check how tests read the environment contract.
+- search_files: e2e_scenarios @ src/forgel/environment.py — Check the environment field for named e2e scenarios.
+- search_files: def load_environment @ src/forgel/environment.py — Check load_environment signature.
+- search_files: load_environment\( @ tests — See how tests load the repository's own environment contract.
+- write_file: tests/test_client_terminal_decisions.py — Add unit tests for the decision judgement and the declared scenarios.
+- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_decisions', '-v'] — Run the new unit tests.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Read refusal marks from the unwrapped text so a broken word is still caught.
+- edit_file: tests/test_client_terminal_decisions.py — Compare the stated reason the way the gate reads a wrapped screen.
+- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_decisions', '-v'] — Re-run the new unit tests.
+- search_files: def test_task_accept_json_confirms_a_finished_task @ tests/test_client.py — See how the existing client tests exercise the accept action.
+- read_file: tests/test_client.py — Read the client test fixture and accept test.
+- read_file: tests/test_client.py — Read the client test's call helper and fixture setup.
+- read_file: tests/test_client.py — Read the client test imports and fixture setup.
+- read_file: tests/test_client.py — Read the existing accept and reject client tests.
+- read_file: tests/test_client_terminal_decisions.py — Read the test file before extending it with a contract test.
+- edit_file: tests/test_client_terminal_decisions.py — Import the engine entry the contract test drives.
+- search_files: unknown_action|invalid choice|usage @ src/forgel/cli.py — Check what the engine prints for an unknown task action.
+- search_files: unknown_action @ src/forgel — Find the engine's unknown-action report.
+- search_files: invalid_choice @ src/forgel — Find the engine's structured usage error for an invalid action.
+- search_files: ArgumentParser|parse_args|error\(|SystemExit @ src/forgel/entry.py — See how the engine entry reports argument errors, especially with --json.
+- run: ['ls', 'src/forgel'] — List the engine modules.
+- search_files: json|error|usage @ src/forgel/entry.py — Read the engine entry's error handling.
+- read_file: src/forgel/entry.py — Read the engine entry module.
+- read_file: src/forgel/client.py — Read the client dispatch that parses task actions and reports usage errors.
+- edit_file: tests/test_client_terminal_decisions.py — Add a contract test that judges the engine's real outcome.
+- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_decisions', '-v'] — Run the extended unit tests.
+- edit_file: tests/test_client_terminal_decisions.py — Keep the usage message out of the test output.
+- edit_file: tests/test_client_terminal_decisions.py — Import the stderr redirect.
+- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_decisions', 'tests.test_client'] — Run the new tests plus the client tests.
+- run: ['make', 'lint'] — Check the repository's lint gate for the changed files.
+- read_file: .venv/lib/python3.14/site-packages/forgel_code/__init__.py — Check the version of the client copy the assumptions came from.
+- search_files: forgel-code (accept|rework|task)|accept\s*&lt;|rework\s*&lt; @ docs — Look for the client's documented accept/rework command surface.
+- search_files: forgel-code accept|forgel-code rework|`accept`|`rework` @ docs — Search the project record for the client's accept and rework commands.
+- search_files: accept|rework|forgel-code @ README.md — Check the public README for the client's command surface.
+- search_files: forgel-code (accept|rework|task)|client .*accept|accept.*client @ docs/program — Search the program record for the client's accept path.
+- search_files: accept|rework|reject @ CHANGELOG.md — Check the changelog for the client's decision commands.
+- search_files: accept|rework|command @ docs/install.md — Check the install documentation for the client's command list.
+- read_file: tests/e2e/README.md — Read the client terminal gate description to document the new scenarios.
+- edit_file: tests/e2e/README.md — Anchor the README insertion point.
+- edit_file: tests/e2e/README.md — Document the two decision scenarios in the e2e README.
+- read_file: tests/e2e/README.md — Check the inserted README paragraph reads correctly.
+- run: ['python3', '-m', 'compileall', '-q', 'tests/e2e/run_client_terminal_e2e.py', 'tests/test_client_terminal_decisions.py'] — Compile the changed Python modules.
+- search_files: def task_accept|def task_send_back|def _decision_screen|def _finished_task @ tests/e2e/run_client_terminal_e2e.py — Locate the new steps for a full read-through.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the new steps to verify them.
+- read_file: src/forgel/client_cli.py — Check how the client CLI picks the language for its reported text.
+- run: ['python3', '-m', 'unittest', 'tests.test_environment', 'tests.test_e2e_policy', 'tests.test_client_terminal_work_state', 'tests.test_e2e'] — Check the environment contract and e2e policy tests still pass.
+- run: ['sh', '-c', 'command -v Xvfb xterm || echo missing'] — Check whether a real terminal run is possible in this sandbox.
+- run: ['which', 'xterm'] — Check for the terminal emulator the gate needs.
+- run: ['which', 'Xvfb'] — Check for the virtual display the gate needs.
+- run: ['env', 'PYTHONPATH=src', 'FORGEL_E2E_SCENARIOS=task_accept,task_send_back', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run only the two new named scenarios through the real client and engine on a real terminal.
+- edit_file: src/forgel/client.py — Temporarily regress the accept action to prove the new gate turns red.
+- run: ['env', 'PYTHONPATH=src', 'FORGEL_E2E_SCENARIOS=task_accept', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm the gate turns red when the accept decision is refused again.
+- edit_file: src/forgel/client.py — Restore the accept action after the regression experiment.
+- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_decisions', 'tests.test_client'] — Re-run the tests after restoring the accept action.
+- run: ['git', 'status', '--porcelain'] — Confirm which files this task changed, to list them accurately.
+- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_decisions', 'tests.test_client'] — Confirm the exact test command reported at completion is green.
+- run: ['make', 'lint'] — Final lint check of the changed Python files.

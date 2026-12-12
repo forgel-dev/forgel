@@ -38,6 +38,7 @@
     "python3",
     "-m",
     "unittest",
+    "tests.test_client_terminal_decisions",
     "tests.test_client"
   ],
   "assumptions": [],
@@ -50,7 +51,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -87,13 +88,21 @@
     {
       "status": "pending",
       "at": "2026-12-12T14:28:58+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-12T14:29:05+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-12T14:37:51+00:00"
     }
   ],
   "created_at": "2026-12-12T09:28:53+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-12T14:29:05+00:00",
+  "finished_at": "2026-12-12T14:37:51+00:00",
   "result": {
-    "summary": "Accepted and send-back decisions forwarded by Forgel Code are now supported engine task decisions. The JSON client task command accepts the `accept` and `reject` actions the installed client sends, so they no longer fail argument parsing and are never classified by the client as unknown or unsupported. Accepting a finished (done) task records the owner's confirmation in the task and ledger while leaving the task's status, finished_at and state history untouched and introducing no new stage; accepting work that is not finished reports that it is not complete and changes nothing. Sending a task back with a non-empty stated reason uses the engine's rework path: the task returns to the implementation queue, finished_at is cleared, and the reason is stored as the task's implementation feedback, readable afterwards. Missing reason or unknown task produce a defined error envelope rather than an unrecognised request. Tests cover both actions through the same engine command surface the client invokes, including the finished-state preservation, the no-stage behaviour and the recorded reason.; task review failed",
+    "summary": "Closed the missing real-terminal proof for the owner's accept and send-back decisions, keeping the engine-side fix already delivered by the earlier attempt.\n\nAdded two named scenarios, `task_accept` and `task_send_back`, to the client real-terminal gate (`tests/e2e/run_client_terminal_e2e.py`). Each creates a finished task in the gate's own selected project through the engine's task store, then carries the owner's decision with the installed client of the run's environment (the real `forgel-code` binary) against the real engine, inside a terminal emulator on the run's own private display. The screen the client draws is read back from the terminal itself, and the decision is judged with `decision_reported`: the answer must be the engine's own task outcome for that task, in the state the decision leaves it, the client must end successfully, and the terminal must never show a report that the request is unknown or unsupported. Afterwards the engine's task store is read: accepting leaves the task exactly as finished as it was — same status, same finish moment, same state history, no acceptance stage added — with the owner's confirmation recorded; sending back leaves the task waiting for implementation again with the stated reason readable as the reason for the return. Both scenarios are named in `environment.yaml`'s `e2e_scenarios` list and described in `tests/e2e/README.md`.\n\nVerification in this session:\n- `python3 -m unittest tests.test_client_terminal_decisions tests.test_client` — 47 tests green.\n- Ran only the two new scenarios against the real installed client (0.8.0-alpha.8) and the real engine (0.6.0-alpha.6) on a real X terminal (Xvfb + xterm): all checks green, including the engine-side finished-state/reason checks.\n- Regression proof: with the engine's `task accept` action temporarily removed, the `task_accept` scenario turned the gate red (\"the engine reports no engine command for this action\"); the action was restored and the tests re-run green.\n- `make lint` green.\n\nNew unit tests (`tests/test_client_terminal_decisions.py`) cover the judgement itself (wrapped outcomes recognised, refusal never a pass, wrong state rejected, failed answer rejected) and drive the real engine through its own client command surface to prove the gate reads the outcome the engine actually reports; they also check both scenarios are declared in the environment contract.",
     "last_failure": {
       "kind": "review",
       "message": "The engine-side fix is coherent and correct for the four functional requirements: `task accept` and `task reject --notes` are now accepted parser actions, accept records the owner's confirmation on a finished task without touching its status, finished_at or state history and without opening any acceptance stage, and send-back returns the task to pending at the developer stage with the reason stored as readable feedback. Both locale files carry the new strings and the four new unit tests (accept of a finished task, accept of unfinished work, send-back with reason, send-back without reason) are added without removing or weakening anything. The gap is verification: the specification puts in scope, and its assumptions state, a real-terminal proof driven through the real installed client against the real engine that accept and send-back each yield a defined reported outcome and never an unknown-request report. The attributed commit touches no end-to-end driver, no terminal driver, no environment contract and no named terminal scenario, and the existing client terminal gate enumerates its steps without any accept or send-back step, so the exact regression this task fixes (the engine rejecting `task accept`/`task reject` as an invalid request) is not exercised through the real client on a real terminal anywhere. Per the project rules a skipped end-to-end check is never a pass.",
@@ -103,12 +112,16 @@
     "rework_count": 1,
     "manual_retries": 1,
     "files_changed": [
+      "environment.yaml",
       "src/forgel/client.py",
       "src/forgel/client_cli.py",
       "src/forgel/locales/en.json",
       "src/forgel/locales/ru.json",
       "src/forgel/task_review.py",
-      "tests/test_client.py"
+      "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/test_client.py",
+      "tests/test_client_terminal_decisions.py"
     ],
     "commands": [
       {
@@ -210,38 +223,218 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "ls",
+          "tests",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          ".venv/lib/python3.14/site-packages/forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/Documents/sites",
+          "-la"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_decisions",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_decisions",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_decisions",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "make",
+          "lint"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/test_client_terminal_decisions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_environment",
+          "tests.test_e2e_policy",
+          "tests.test_client_terminal_work_state",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "xterm"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "Xvfb"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=task_accept,task_send_back",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=task_accept",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "make",
+          "lint"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3ap0f9g0/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3ap0f9g0/model-script.json does not exist\n.......[spec] task 1/1: writing\n[plan] client-8df2f932: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n.................error: task 20261212142407_broken-change is not complete (failed); its state is unchanged\n.error: task 20261212142407_add-a-health-endpoint needs --notes with the reason it is sent back\n......\n----------------------------------------------------------------------\nRan 38 tests in 4.429s\n\nOK\n",
+    "test_output": ".........error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpkyh7vdmr/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpkyh7vdmr/model-script.json does not exist\n.......[spec] task 1/1: writing\n[plan] client-177cbe5d: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n.................error: task 20261212143744_broken-change is not complete (failed); its state is unchanged\n.error: task 20261212143744_add-a-health-endpoint needs --notes with the reason it is sent back\n......\n----------------------------------------------------------------------\nRan 47 tests in 3.489s\n\nOK\n",
     "assumptions": [
-      "Accept is treated as confirmation of a finished (done) task; a task whose work is not finished is reported as not complete and left unchanged, which keeps review as the last stage and adds no acceptance gate.",
-      "Send-back is implemented through the engine's existing rework path so the task is queued for implementation and the stated reason is carried as the implementation feedback used by the next attempt.",
-      "The client contract maps accept to the engine task action `accept` and send-back to `reject` with the reason in `--notes`; only the JSON client command path the installed client invokes was changed.",
-      "The specification's End-to-end Scope is empty, so this change is verified by repository unit tests only."
+      "The real-terminal proof uses the installed client's own decision commands (`accept`, and `rework` with the stated reason), which is the client surface that forwards the decisions to the engine; the client repository is not modified, and how the client renders its screens is untouched.",
+      "The expected outcome wording is taken from the engine's own English locale table (the run's environment sets no language), so the check states the outcome in the engine's words rather than in a copied sentence.",
+      "The two scenarios are appended after the existing steps and create their own finished tasks, so no earlier scenario's expected work state is affected."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 71,
-      "estimated_input_tokens": 5026641,
-      "provider_input_tokens": 6233651,
-      "provider_output_tokens": 35168,
-      "cache_hit_tokens": 6130432,
-      "cache_miss_tokens": 103219,
-      "estimated_tokens": 108753,
+      "model_calls": 192,
+      "estimated_input_tokens": 16006985,
+      "provider_input_tokens": 20303901,
+      "provider_output_tokens": 87526,
+      "cache_hit_tokens": 20081024,
+      "cache_miss_tokens": 222877,
+      "estimated_tokens": 126549,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "2d5a56bc53c0d29832dcbff1072f131c469341b2",
-      "head": "2feed568d8a2a4c7baf554f7f53067b03a16f99a",
-      "commit": "2feed568d8a2a4c7baf554f7f53067b03a16f99a",
+      "base": "4bef06c26f15278854be80f4e9387587611a1af4",
+      "head": "8f139740382fdb1dc440154f9fb904bb27be5e08",
+      "commit": "8f139740382fdb1dc440154f9fb904bb27be5e08",
       "commits": [
-        "2feed568d8a2a4c7baf554f7f53067b03a16f99a"
+        "2feed568d8a2a4c7baf554f7f53067b03a16f99a",
+        "8f139740382fdb1dc440154f9fb904bb27be5e08"
       ]
     },
     "report": "docs/program/agent/20261212092853_keep-the-owner-s-accept-and-send-back-de.md",
@@ -351,7 +544,8 @@
     },
     "feedback": [
       "The in-scope real-terminal end-to-end proof for accept and send-back is missing: no terminal/end-to-end driver, named scenario or environment change exercises `task accept` or `task reject` through the real installed client against the real engine, so the regression this task fixes would not be caught and the required e2e evidence does not exist."
-    ]
+    ],
+    "failure": {}
   },
   "request": ""
 }
