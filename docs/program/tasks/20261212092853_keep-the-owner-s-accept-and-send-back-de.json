@@ -1,16 +1,37 @@
 {
   "id": "20261212092853_keep-the-owner-s-accept-and-send-back-de",
   "title": "Keep the owner's accept and send-back decisions working from the client",
-  "spec": "",
+  "spec": "docs/program/specs/20261212092853_keep-the-owner-s-accept-and-send-back-de.md",
   "summary": "A task decision the owner gives in Forgel Code must not fail as an unknown engine request: accepting a finished task or sending a task back with a reason must produce a stated, defined outcome in the session.",
   "requirements": [
-    "A task decision the owner gives in Forgel Code must not fail as an unknown engine request: accepting a finished task or sending a task back with a reason must produce a stated, defined outcome in the session."
+    "Requesting through the client to accept a task is a supported engine task decision: the engine returns a reported outcome for it and never reports the request as unknown or unsupported.",
+    "Requesting through the client to send a task back with a stated reason is a supported engine task decision: the engine returns a reported outcome for it and never reports the request as unknown or unsupported.",
+    "Accepting a task whose work is already finished reports that the task is complete and records the owner's confirmation without introducing an acceptance stage or changing the task's finished state.",
+    "Sending back a task with a stated reason returns it to implementation, and the stated reason is carried with the task and readable afterwards as the reason for the return."
   ],
   "acceptance": [
-    "Asking to accept a finished task in Forgel Code produces an outcome the session reports, never an unknown-action failure.",
-    "Sending a task back with a reason produces an outcome the session reports and the reason is carried with it."
+    "Asking to accept a task produces an outcome the session reports, and that outcome is never an unknown-request or unsupported-request report.",
+    "Asking to send a task back with a stated reason produces an outcome the session reports, and that outcome is never an unknown-request or unsupported-request report.",
+    "Accepting a finished task reports it complete, leaves its finished state unchanged, and introduces no acceptance stage.",
+    "Sending back a task with a stated reason returns it to implementation, and the reason is readable afterwards as the reason for the return."
   ],
-  "work_packages": [],
+  "work_packages": [
+    {
+      "title": "All requirements",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
   "constraints": [],
   "repo_id": "main",
   "test_command": [],
@@ -24,7 +45,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "failed",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -37,17 +58,29 @@
     {
       "status": "failed",
       "at": "2026-12-12T13:48:17+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-12T13:55:08+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-12T14:17:49+00:00"
     }
   ],
   "created_at": "2026-12-12T09:28:53+00:00",
-  "started_at": "2026-12-12T13:48:17+00:00",
-  "finished_at": "2026-12-12T13:48:17+00:00",
+  "started_at": "2026-12-12T14:17:49+00:00",
+  "finished_at": "",
   "result": {
     "summary": "the controlling agent stopped: no model is configured for the controlling agent; try again later",
-    "failure": {
+    "last_failure": {
       "kind": "external",
       "message": "no model is configured for the controlling agent; try again later",
       "retryable": true
-    }
-  }
+    },
+    "attempts": 0,
+    "rework_count": 0,
+    "manual_retries": 1
+  },
+  "request": ""
 }
