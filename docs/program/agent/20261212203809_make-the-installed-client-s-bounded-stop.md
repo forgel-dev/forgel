@@ -3,8 +3,8 @@
 - Task: `20261212203809_make-the-installed-client-s-bounded-stop`
 - Status: `done`
 - Repository: `code`
-- Steps: 179
-- Finished: 2026-12-12T23:47:56+00:00
+- Steps: 184
+- Finished: 2026-12-12T23:54:42+00:00
 
 ## Requirements
 
@@ -20,7 +20,8 @@
 
 ## Assumptions
 
-- none
+- The retry carried no new defect: the review feedback states the release hold is lifted because the owning task is done, so this session verified the existing implementation instead of changing it.
+- The uncommitted edits in tests/test_slash.py and tests/test_release_audit_session.py belong to unrelated question-surface work and stay out of this task's change set.
 
 ## Test Removals
 
@@ -31,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 179
-- Estimated input tokens (all calls): 17254268
-- Provider input/output tokens: 25107742 / 129647
-- Provider cache hit/miss tokens: 24898048 / 209694
-- Estimated prompt at the end: 35458 tokens
+- Model calls: 184
+- Estimated input tokens (all calls): 17385011
+- Provider input/output tokens: 25257288 / 133674
+- Provider cache hit/miss tokens: 25033472 / 223816
+- Estimated prompt at the end: 27657 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261212203809_make-the-installed-client-s-bounded-stop.md`)
@@ -224,18 +225,17 @@ The owner runs the installation. Whether the newly started session answers at on
 
 ## Summary
 
-No new code was needed in this retry: the bounded-stop rework of the installer's fresh-login-shell proof step is already committed in this attempt line as "Agent: Make the installed client's bounded stop reliable" (2b37c21) and remains intact in the current tree. I re-confirmed it instead of repeating the implementation.
+No new code was required in this retry. The bounded-stop rework of the installer's fresh-login-shell proof step is already committed in this attempt line and intact in the current tree; this session re-confirmed it rather than repeating the implementation.
 
-What is in place (verified by reading install.sh, README.md and the committed tests):
-- The proof step runs in its own process group under a watchdog, and what must be stopped comes from the way the step began (the recorded group, the process identity and everything still descending from it), never from a record the probed session may have failed to write; a session leaving no usable record, an unusable one, or one naming an ended session neither blocks the stop nor fails the installation.
-- When the declared limit elapses the group and its members are signalled, so the step is over at its limit rather than a grace period after it.
-- Cleanup releases the watchdog with a forced fallback, restores permissions on the step's private directory and removes it, so no process and no working area survive on any outcome.
-- The verdict comes from the installer's own millisecond measurement: a measured duration at or past the limit is a failure naming the limit and what the new session failed to show; a step inside the limit keeps its own status, including a nonzero one; a record written inside the run is consulted only when the host has no usable clock and never as proof that an overrun step stayed inside its limit.
-- Reporting: a successful run states that a newly started login session finds the client together with the engine version in place and how it was obtained; a failed run states the change made, where the client was placed and the next step for a wrong finding, an unsuccessful answer and a reached limit alike.
+What is in place and re-confirmed now:
+- The proof step runs in its own process group under a watchdog, and what must be stopped derives from the way the step began (recorded group, process identity, descendants), never from a record the probed session may have failed to write. A missing record, an unusable one, or one naming an ended session neither blocks the stop nor fails the installation.
+- When the declared limit elapses the group and its members are signalled (forced ending), so the step ends at its limit; cleanup releases the watchdog with a forced fallback, restores permissions on the step's private directory and removes it, so no process and no working area survive on any outcome.
+- The verdict follows the installer's own duration measurement: a measured duration at or past the limit fails the run naming the limit and what the new session failed to show; a step inside the limit keeps its own status, including a nonzero one; an in-run record is consulted only when the host has no usable clock, never as proof an overrun step stayed inside its limit.
+- Reporting: a successful run states that a newly started login session finds the client with the engine version in place and how it was obtained; a failed run states the change made, where the client was placed and the next step for a wrong finding, an unsuccessful answer and a reached limit alike.
 
-Evidence in this session: the focused suite (17 tests) ran green in 47.7s — covering the session that refuses an ordinary stop but answers inside the limit, the never-answering refusing session that ends at its limit and names it, a session leaving no usable trace, an unsuccessful answer, the overrun / exactly-at-limit / just-past-limit verdicts, and, on every path, no leftover process and no leftover working area — and install.sh passes a shell syntax check. The earlier sessions of this attempt line also recorded two consecutive green runs of the whole repository suite and green runs of the affected question-surface and installation suites.
+Evidence in this session: the focused suite (17 tests) ran green in 47.8s, covering a session that refuses an ordinary stop but answers inside the limit, a never-answering refusing session that ends at its limit and names it, a session leaving no usable trace, an unsuccessful answer, the overrun / exactly-at-limit / just-past-limit verdicts, and no leftover process or working area on every path; the installer passes a shell syntax check and the bounded-stop mechanisms (limit handling, own process group, watchdog, forced ending, limited-timeout traps) are present in it.
 
-Why it stopped before: the release train stopped while this task was already done with no recorded failure, error or blocking verdict; nothing in the code needed rework. The two uncommitted test-harness adjustments (tests/test_slash.py teardown, tests/test_release_audit_session.py question-state wait) are not part of this task's change set and stay escalated for the planner; I did not touch them.; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py
+Two uncommitted test-harness edits (tests/test_slash.py teardown, tests/test_release_audit_session.py question-state wait) are unrelated to this task's change set and remain for the planner; they are not part of this task and were not touched here.; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py
 
 ## Files Changed
 
@@ -338,13 +338,20 @@ Why it stopped before: the release train stopped while this task was already don
 - `["python3", "-m", "unittest", "tests.test_install_bounded_stop", "tests.test_install_timeout_verdict", "tests.test_check_cleanup", "tests.test_install_fresh_shell_answer"]` → exit 0
 - `["sh", "-n", "install.sh"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_install_bounded_stop", "tests.test_install_timeout_verdict", "tests.test_check_cleanup", "tests.test_install_fresh_shell_answer"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_bounded_stop", "tests.test_install_timeout_verdict", "tests.test_check_cleanup", "tests.test_install_fresh_shell_answer"]` → exit 0
+- `["sh", "-n", "install.sh"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "--oneline", "-5"]` → exit 0
+- `["git", "diff", "tests/test_slash.py", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-n", "FORGEL_CODE_TIMEOUT\\|setsid\\|killpg\\|SIGKILL\\|watchdog\\|mktemp\\|trap ", "install.sh"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_bounded_stop", "tests.test_install_timeout_verdict", "tests.test_check_cleanup", "tests.test_install_fresh_shell_answer"]` → exit 0
 
 ## Final Test Output
 
 ```
 .................
 ----------------------------------------------------------------------
-Ran 17 tests in 47.505s
+Ran 17 tests in 47.454s
 
 OK
 
@@ -352,7 +359,9 @@ OK
 
 ## Actions
 
-- recall — See the tail of the previous attempt to know what remains.
-- run: ['git', 'log', '--oneline', '-6'] — Confirm the committed bounded-stop change is present.
-- run: ['python3', '-m', 'unittest', 'tests.test_install_bounded_stop', 'tests.test_install_timeout_verdict', 'tests.test_check_cleanup', 'tests.test_install_fresh_shell_answer'] — Confirm the committed bounded-stop work is still green in the current tree.
-- run: ['sh', '-n', 'install.sh'] — Validate the installer script that carries the bounded-stop change.
+- run: ['python3', '-m', 'unittest', 'tests.test_install_bounded_stop', 'tests.test_install_timeout_verdict', 'tests.test_check_cleanup', 'tests.test_install_fresh_shell_answer'] — Confirm the committed bounded-stop work still passes on the current tree.
+- run: ['sh', '-n', 'install.sh'] — Check the installer script syntax stays valid.
+- run: ['git', 'status', '--short'] — Identify what remains uncommitted so I can confirm nothing of this task is outstanding.
+- run: ['git', 'log', '--oneline', '-5'] — Confirm the bounded-stop commit is still the head of the task change.
+- run: ['git', 'diff', 'tests/test_slash.py', 'tests/test_release_audit_session.py'] — Confirm the remaining uncommitted edits are unrelated test-harness changes I should keep escalated.
+- run: ['grep', '-n', 'FORGEL_CODE_TIMEOUT\\|setsid\\|killpg\\|SIGKILL\\|watchdog\\|mktemp\\|trap ', 'install.sh'] — Confirm the bounded-stop mechanism still present in the installer for this session's report.
