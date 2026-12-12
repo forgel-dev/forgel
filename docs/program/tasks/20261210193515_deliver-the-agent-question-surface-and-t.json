@@ -161,7 +161,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -286,13 +286,21 @@
     {
       "status": "pending",
       "at": "2026-12-12T12:49:35+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-12T12:49:41+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-12T13:25:39+00:00"
     }
   ],
   "created_at": "2026-12-10T19:35:15+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-12T12:49:41+00:00",
+  "finished_at": "2026-12-12T13:25:39+00:00",
   "result": {
-    "summary": "Addressed the reviewer's remaining defects in the client's no-project mode and the question delivery, continuing the existing work instead of restarting it.\n\nWhat this attempt changed:\n- No-project daemon report (`forgel_code/interactive.py`): the daemon's projects answer is now read as one message per project, naming the project (`acme (acme-1): task pending`) beside the daemon's own text. Each project's message keeps its own place in the report, so a change of one project's work replaces only that project's message; every other project's message and the earlier report stay where they were, and the session keeps stating `project: none (no project is set)` and `no project selected`. The shown message is remembered per project, so a report that says the same is not repeated while a project whose work moved back is written again. The new messages of one read are written as one notice, in arrival order. The daemon's questions are collected with the project their entry or the listing names, and the report bookkeeping is cleared when a project is set or cleared.\n- A state read that fails no longer empties the question list: the last questions the session's state and the daemon's report named are kept (`state_question_keys`, `daemon_question_keys`), so a question the owner never answered is not dropped because one read could not answer, and it can still be answered. A question reported again with a project after one report without it now records that project.\n- A question the engine's session reports is answered on the project that session names (`session_project`), so the decision reaches the work waiting for it even when the session itself is on no project; the session does not adopt that project.\n- The session's short engine commands (tasks, status, session, projects, answer, use/resume and the forwarded commands) now go through `engine_read`, serialized by an engine lock, so an answer is never recorded while the state it belongs to is being read.\n- Docs: README (the unfiltered report keeps every project's message; the session's project for a question; retained questions; serialized commands), the engine contract's answer-command project rule, and the changelog.\n\nVerification:\n- New unit tests in `tests/test_idle_session.py`: a question keeps its place and stays answerable when every state read fails; a question the session reports is answered with `--project <the session's project>` while the session stays on no project; a change of one project's work keeps the other project's message and the earlier report, with the state still naming no project; an answer never runs beside a read of the state (a stand-in engine records any command that starts while another runs). The tests were proven to fail first: with the engine lock removed the overlap test reports the concurrent `answer`; with the fallbacks removed the retention test loses the question.\n- New real-terminal scenario in `tests/test_release_audit_session.py` with a `move one project's work` step in `tests/delivery_engine.py`: in a session with no project set, one of two projects' work moves; the moved work appears for that project while the other project's message and the earlier report stay on screen, and no project is adopted.\n- `python3 -m unittest tests.test_idle_session tests.test_project tests.test_questions` — 126 tests, OK (task test command).\n- `python3 -m unittest tests.test_release_audit_session` — all 14 real-terminal scenarios of the installed client on a pseudo-terminal ran and passed (119 s), including the new no-project step.\n- Adjacent suites also run green: live_work, session_stream, no_daemon, extras, cli, cli_extra, interactive, screen, regions, display, retained_text, work_section, actions, proposal, slash, paste, input, redraw_scope, resize_redraw, engine_confirmation, stub_contract, conversation, minimum_engine, version_report, localization, check_cleanup (666 tests in total across these runs).\n\nThe environment e2e of the project lives outside this repository and was not run here; the repository's own real-terminal proof is the evidence inside this repository.; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e greeting module [ ] notes — the fixture notes your own answer: (type it here) ↑/↓ move · tab check · enter confirm · esc leave it unanswered ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] PASS question: a multi-select answer delivers exactly the checked options with the typed answer and nothing else [expected the checked options ['overview', 'notes'] together with \"Mention the owner's decision too.\"; the record holds the choices ['overview', 'notes'] and the text \"Mention the owner's decision too.\"] PASS question: the multi-select answer reaches the asking agent [expected the answer to question 'q-58920411c8e2' to be waiting for the agent that asked it; 1 answer(s) wait: q-58920411c8e2] PASS question: the agent receives the combination the owner gave [e owner's decision too.\"; the record holds {'choices': [{'label': 'overview', 'description': 'the whole repository'}, {'label': 'notes', 'description': 'the fixture notes'}], 'text': \"Mention the owner's decision too.\", 'own_text': True, 'declined': Fals",
+    "summary": "Fixed the remaining no-project defect: the session derived each project's state from a field it only assumed the daemon's `projects` report carried, so a report that merely names the projects it holds left every project's work off the screen. The session now reads each project the report names on that project's own key (the engine's documented project-scoped task read), so every project's own state appears unfiltered under its own name in the report's order, a change of one project's work replaces only that project's message while the other projects' messages and the earlier report stay where they were, and no project's state is taken from another project or from the engine's current one. A project the report names by a bare key is handled too, and work the report states itself is still shown in the engine's own words. The client's real-terminal proof and its stand-in engine were corrected to the same model: the daemon's listing names only the projects it holds and each project's work is answered per project, including a run where the work of one project moves while the owner waits and no request is sent; live work of a running request reaches only the project that request names.\n\nEvidence: the new and corrected no-project tests in tests/test_idle_session.py (proven to fail first — with the per-project read disabled the two project messages never appeared), and the whole real-terminal session module (14 scenarios on a pseudo-terminal: agent questions, the two project modes, live progress, resize, paste, slash, conversation restore) green. The task test command (tests.test_idle_session, tests.test_project, tests.test_questions — 129 tests) passes; the adjacent suites (live_work, session_stream, no_daemon, extras, cli, interactive, screen, regions, display, retained_text, work_section — 244 tests) also pass. Working tree started clean; the earlier delivery of this task was already committed, so only this attempt's delta is listed.",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -2456,9 +2464,810 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/e2e"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "daemon",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "tests/engine",
+          "tests/stub_engine"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"projects\"",
+          "tests",
+          "--include=*.py",
+          "-l"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "projects",
+          "docs",
+          "README.md",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "kind.*projects",
+          "--include=*.py",
+          "--include=*.md",
+          "--include=*.json",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-S",
+          "forgel projects --json",
+          "--oneline",
+          "--",
+          "docs/engine-contract.md",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "80a838e:docs/engine-contract.md"
+        ],
+        "exit_code": 128
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-S",
+          "forgel projects --json",
+          "--oneline",
+          "--all"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "d73fb58",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "daemon",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "daemon",
+          "docs/engine-contract.md",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-a"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "projects",
+          "HEAD~40",
+          "--",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--all",
+          "--",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "projects",
+          "-A",
+          "40",
+          "tests/test_stub_contract.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "project modes\\|no project\\|move one project",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "MINIMUM\\|minimum",
+          "forgel_code/compat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "name\\|version",
+          "pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "MIN_ENGINE_VERSION",
+          "forgel_code/compat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pip",
+          "index",
+          "versions",
+          "forgel"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--all",
+          "--oneline",
+          "-S",
+          "real engine",
+          "--",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--all",
+          "--oneline",
+          "-S",
+          "daemon_profile",
+          "--",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "projects",
+          "tests/stream_engine.py",
+          "tests/stub_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-6",
+          "--format=%H%n%B%n----"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "forgel projects",
+          "releases",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "unfiltered",
+          "releases"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-L",
+          "205,220:docs/engine-contract.md",
+          "--oneline"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "session\\|message\\|project",
+          "tests/stream_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "metaharness\\|FORGEL_E2E\\|e2e",
+          "--include=*.py",
+          "--include=*.toml",
+          "--include=*.sh",
+          "--include=*.md",
+          "."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "no_project_is_stated_plainly",
+          "-A",
+          "30",
+          "tests/test_project.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"tasks\"\\|\\[.tasks",
+          "tests/test_idle_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def sync_work",
+          "-A",
+          "30",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "TASKS_OF\\|^PROJECTS\\|PROJECTS =\\|^TASKS\\|^LIVE\\|^QUESTIONS\\|^RELEASE",
+          "tests/delivery_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "DAEMON_TWO\\|daemon\\|projects",
+          "tests/test_idle_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/fix1.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/fix1.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/edit.py",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/edit2.py",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "project_report\\|project_work_report\\|project_label",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session.IdleSessionTest.test_a_change_of_one_projects_work_keeps_the_other_projects_message",
+          "tests.test_idle_session.IdleSessionTest.test_every_project_the_daemon_holds_is_shown_with_its_own_work",
+          "tests.test_idle_session.IdleSessionTest.test_projects_the_daemon_holds_are_shown_from_their_own_keys"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/prove.py",
+          "off"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session.IdleSessionTest.test_every_project_the_daemon_holds_is_shown_with_its_own_work",
+          "tests.test_idle_session.IdleSessionTest.test_a_change_of_one_projects_work_keeps_the_other_projects_message"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/prove.py",
+          "on"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def value_of",
+          "-A",
+          "12",
+          "tests/delivery_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work",
+          "tests.test_session_stream",
+          "tests.test_no_daemon",
+          "tests.test_extras",
+          "tests.test_cli",
+          "tests.test_interactive",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_display",
+          "tests.test_retained_text",
+          "tests.test_work_section"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^### \\|^## ",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "tests.test_live_work",
+          "tests.test_session_stream",
+          "tests.test_no_daemon"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "IDLE_STATE_INTERVAL =",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "projects\\\"",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "delivery_engine",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session.IdleSessionTest.test_a_report_that_states_a_projects_work_is_shown_as_it_gave_it"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          ".tmp_probe"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "tests/delivery_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "print('ok')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^.\\{89,\\}",
+          "forgel_code/interactive.py",
+          "tests/test_idle_session.py",
+          "tests/delivery_engine.py",
+          "tests/test_release_audit_session.py",
+          "docs/engine-contract.md",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "tests/test_idle_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "CHANGELOG.md",
+          "README.md",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "black\\|flake8\\|ruff\\|line-length",
+          "pyproject.toml"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_questions"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "..............................................................................................................................\n----------------------------------------------------------------------\nRan 126 tests in 117.101s\n\nOK\n",
+    "test_output": ".................................................................................................................................\n----------------------------------------------------------------------\nRan 129 tests in 158.897s\n\nOK\n",
     "assumptions": [
       "In a single-answer question, choosing a predefined option replaces a typed answer and submitting typed text replaces the option choice, so exactly one decision is delivered.",
       "In a question that accepts several answers, a typed answer coexists with the selected options and the submission carries both.",
@@ -2470,23 +3279,22 @@
       "The no-project mode is reached by starting where no project is determined by the folder and by clearing an explicitly chosen project in the session.",
       "In the unfiltered mode each message visibly identifies its own project so the owner can tell projects apart.",
       "An agent needing a decision already reaches the session as a pending question and daemon messages already identify their project; only the client's presentation, answering and filtering are in this task.",
-      "With no project set, the daemon's report shows one message per project, naming the project and the work it is in, keyed by the project key the report names first; a project whose work changes takes its own place in the report and the other projects' messages stay where they were.",
-      "A question the engine's session reports belongs to the project that session names; that project is used for the answer command and is never adopted as the session's own project.",
-      "A state read that fails keeps the questions it last reported rather than settling on an empty report.",
-      "The session's short engine commands are serialized with one lock so no two of them run at the same time; the long streaming request keeps its own process."
+      "The recorded engine contract guarantees only the key and the name of each project in the daemon's report, so each project's work is read with the documented project-scoped task command rather than from a field inside that report; a state the report states itself is still shown as the engine gave it.",
+      "A project whose own work cannot be read is left without a message instead of being given another project's state, so no project's work is ever reported as another's.",
+      "The existing unscoped state read of a session with no project is left as delivered; this change only decides what each project of the daemon's report shows."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 628,
-      "estimated_input_tokens": 83013795,
-      "provider_input_tokens": 115597352,
-      "provider_output_tokens": 320886,
-      "cache_hit_tokens": 114909824,
-      "cache_miss_tokens": 687528,
-      "estimated_tokens": 230090,
+      "model_calls": 764,
+      "estimated_input_tokens": 98627152,
+      "provider_input_tokens": 136394955,
+      "provider_output_tokens": 397086,
+      "cache_hit_tokens": 135565184,
+      "cache_miss_tokens": 829771,
+      "estimated_tokens": 156463,
       "state": ""
     },
     "test_removals": [
@@ -2508,14 +3316,15 @@
     ],
     "escalated": [],
     "git": {
-      "base": "0453d939e8be7a698e9bec4d0f0f237debf9c893",
-      "head": "613c469f8adf83fc9263c1569e3e3bd58c959220",
-      "commit": "613c469f8adf83fc9263c1569e3e3bd58c959220",
+      "base": "613c469f8adf83fc9263c1569e3e3bd58c959220",
+      "head": "4d819220c7c5a665f33205b23e69f7002b59f165",
+      "commit": "4d819220c7c5a665f33205b23e69f7002b59f165",
       "commits": [
         "450641d7d0b59148b6be0353b67bfae67fecca97",
         "b3e206a301401d06c1fd6e9adf754cc29f80ee9f",
         "54e394e6889d07f3120d840c786d782a5b19105f",
-        "613c469f8adf83fc9263c1569e3e3bd58c959220"
+        "613c469f8adf83fc9263c1569e3e3bd58c959220",
+        "4d819220c7c5a665f33205b23e69f7002b59f165"
       ]
     },
     "report": "docs/program/agent/20261210193515_deliver-the-agent-question-surface-and-t.md",
@@ -2699,6 +3508,7 @@
         "tag": "v0.8.0-alpha.6"
       },
       "status": "pushed"
-    }
+    },
+    "failure": {}
   }
 }

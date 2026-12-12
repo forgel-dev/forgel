@@ -3,8 +3,8 @@
 - Task: `20261210193515_deliver-the-agent-question-surface-and-t`
 - Status: `done`
 - Repository: `code`
-- Steps: 628
-- Finished: 2026-12-12T12:42:05+00:00
+- Steps: 764
+- Finished: 2026-12-12T13:25:39+00:00
 
 ## Requirements
 
@@ -30,10 +30,9 @@
 - The no-project mode is reached by starting where no project is determined by the folder and by clearing an explicitly chosen project in the session.
 - In the unfiltered mode each message visibly identifies its own project so the owner can tell projects apart.
 - An agent needing a decision already reaches the session as a pending question and daemon messages already identify their project; only the client's presentation, answering and filtering are in this task.
-- With no project set, the daemon's report shows one message per project, naming the project and the work it is in, keyed by the project key the report names first; a project whose work changes takes its own place in the report and the other projects' messages stay where they were.
-- A question the engine's session reports belongs to the project that session names; that project is used for the answer command and is never adopted as the session's own project.
-- A state read that fails keeps the questions it last reported rather than settling on an empty report.
-- The session's short engine commands are serialized with one lock so no two of them run at the same time; the long streaming request keeps its own process.
+- The recorded engine contract guarantees only the key and the name of each project in the daemon's report, so each project's work is read with the documented project-scoped task command rather than from a field inside that report; a state the report states itself is still shown as the engine gave it.
+- A project whose own work cannot be read is left without a message instead of being given another project's state, so no project's work is ever reported as another's.
+- The existing unscoped state read of a session with no project is left as delivered; this change only decides what each project of the daemon's report shows.
 
 ## Test Removals
 
@@ -44,11 +43,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 628
-- Estimated input tokens (all calls): 83013795
-- Provider input/output tokens: 115597352 / 320886
-- Provider cache hit/miss tokens: 114909824 / 687528
-- Estimated prompt at the end: 230090 tokens
+- Model calls: 764
+- Estimated input tokens (all calls): 98627152
+- Provider input/output tokens: 136394955 / 397086
+- Provider cache hit/miss tokens: 135565184 / 829771
+- Estimated prompt at the end: 156463 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210193515_deliver-the-agent-question-surface-and-t.md`)
@@ -269,23 +268,9 @@ The owner is working in the session when an agent needs a decision: the question
 
 ## Summary
 
-Addressed the reviewer's remaining defects in the client's no-project mode and the question delivery, continuing the existing work instead of restarting it.
+Fixed the remaining no-project defect: the session derived each project's state from a field it only assumed the daemon's `projects` report carried, so a report that merely names the projects it holds left every project's work off the screen. The session now reads each project the report names on that project's own key (the engine's documented project-scoped task read), so every project's own state appears unfiltered under its own name in the report's order, a change of one project's work replaces only that project's message while the other projects' messages and the earlier report stay where they were, and no project's state is taken from another project or from the engine's current one. A project the report names by a bare key is handled too, and work the report states itself is still shown in the engine's own words. The client's real-terminal proof and its stand-in engine were corrected to the same model: the daemon's listing names only the projects it holds and each project's work is answered per project, including a run where the work of one project moves while the owner waits and no request is sent; live work of a running request reaches only the project that request names.
 
-What this attempt changed:
-- No-project daemon report (`forgel_code/interactive.py`): the daemon's projects answer is now read as one message per project, naming the project (`acme (acme-1): task pending`) beside the daemon's own text. Each project's message keeps its own place in the report, so a change of one project's work replaces only that project's message; every other project's message and the earlier report stay where they were, and the session keeps stating `project: none (no project is set)` and `no project selected`. The shown message is remembered per project, so a report that says the same is not repeated while a project whose work moved back is written again. The new messages of one read are written as one notice, in arrival order. The daemon's questions are collected with the project their entry or the listing names, and the report bookkeeping is cleared when a project is set or cleared.
-- A state read that fails no longer empties the question list: the last questions the session's state and the daemon's report named are kept (`state_question_keys`, `daemon_question_keys`), so a question the owner never answered is not dropped because one read could not answer, and it can still be answered. A question reported again with a project after one report without it now records that project.
-- A question the engine's session reports is answered on the project that session names (`session_project`), so the decision reaches the work waiting for it even when the session itself is on no project; the session does not adopt that project.
-- The session's short engine commands (tasks, status, session, projects, answer, use/resume and the forwarded commands) now go through `engine_read`, serialized by an engine lock, so an answer is never recorded while the state it belongs to is being read.
-- Docs: README (the unfiltered report keeps every project's message; the session's project for a question; retained questions; serialized commands), the engine contract's answer-command project rule, and the changelog.
-
-Verification:
-- New unit tests in `tests/test_idle_session.py`: a question keeps its place and stays answerable when every state read fails; a question the session reports is answered with `--project <the session's project>` while the session stays on no project; a change of one project's work keeps the other project's message and the earlier report, with the state still naming no project; an answer never runs beside a read of the state (a stand-in engine records any command that starts while another runs). The tests were proven to fail first: with the engine lock removed the overlap test reports the concurrent `answer`; with the fallbacks removed the retention test loses the question.
-- New real-terminal scenario in `tests/test_release_audit_session.py` with a `move one project's work` step in `tests/delivery_engine.py`: in a session with no project set, one of two projects' work moves; the moved work appears for that project while the other project's message and the earlier report stay on screen, and no project is adopted.
-- `python3 -m unittest tests.test_idle_session tests.test_project tests.test_questions` — 126 tests, OK (task test command).
-- `python3 -m unittest tests.test_release_audit_session` — all 14 real-terminal scenarios of the installed client on a pseudo-terminal ran and passed (119 s), including the new no-project step.
-- Adjacent suites also run green: live_work, session_stream, no_daemon, extras, cli, cli_extra, interactive, screen, regions, display, retained_text, work_section, actions, proposal, slash, paste, input, redraw_scope, resize_redraw, engine_confirmation, stub_contract, conversation, minimum_engine, version_report, localization, check_cleanup (666 tests in total across these runs).
-
-The environment e2e of the project lives outside this repository and was not run here; the repository's own real-terminal proof is the evidence inside this repository.
+Evidence: the new and corrected no-project tests in tests/test_idle_session.py (proven to fail first — with the per-project read disabled the two project messages never appeared), and the whole real-terminal session module (14 scenarios on a pseudo-terminal: agent questions, the two project modes, live progress, resize, paste, slash, conversation restore) green. The task test command (tests.test_idle_session, tests.test_project, tests.test_questions — 129 tests) passes; the adjacent suites (live_work, session_stream, no_daemon, extras, cli, interactive, screen, regions, display, retained_text, work_section — 244 tests) also pass. Working tree started clean; the earlier delivery of this task was already committed, so only this attempt's delta is listed.
 
 ## Files Changed
 
@@ -519,13 +504,95 @@ The environment e2e of the project lives outside this repository and was not run
 - `["git", "status", "--short"]` → exit 0
 - `["python3", "-m", "compileall", "-q", "forgel_code", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_project", "tests.test_questions"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-12"]` → exit 0
+- `["ls", "tests/e2e"]` → exit 1
+- `["grep", "-n", "daemon", "forgel_code/interactive.py"]` → exit 0
+- `["ls", "-la", "tests/engine", "tests/stub_engine"]` → exit 0
+- `["grep", "-rn", "\"projects\"", "tests", "--include=*.py", "-l"]` → exit 0
+- `["grep", "-rn", "projects", "docs", "README.md", "CHANGELOG.md"]` → exit 0
+- `["grep", "-rn", "kind.*projects", "--include=*.py", "--include=*.md", "--include=*.json", "."]` → exit 0
+- `["git", "log", "-S", "forgel projects --json", "--oneline", "--", "docs/engine-contract.md", "README.md"]` → exit 0
+- `["git", "show", "80a838e:docs/engine-contract.md"]` → exit 128
+- `["git", "log", "-S", "forgel projects --json", "--oneline", "--all"]` → exit 0
+- `["git", "show", "d73fb58", "--stat"]` → exit 0
+- `["grep", "-rn", "daemon", "forgel_code"]` → exit 0
+- `["grep", "-rn", "daemon", "docs/engine-contract.md", "README.md"]` → exit 0
+- `["ls", "-a"]` → exit 0
+- `["git", "grep", "-n", "projects", "HEAD~40", "--", "tests"]` → exit 0
+- `["git", "log", "--oneline", "--all", "--", "docs/engine-contract.md"]` → exit 0
+- `["grep", "-n", "projects", "-A", "40", "tests/test_stub_contract.py"]` → exit 0
+- `["grep", "-n", "project modes\\|no project\\|move one project", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-rn", "MINIMUM\\|minimum", "forgel_code/compat.py"]` → exit 0
+- `["grep", "-n", "name\\|version", "pyproject.toml"]` → exit 0
+- `["grep", "-n", "MIN_ENGINE_VERSION", "forgel_code/compat.py"]` → exit 0
+- `["python3", "-m", "pip", "index", "versions", "forgel"]` → exit 1
+- `["git", "log", "--all", "--oneline", "-S", "real engine", "--", "."]` → exit 0
+- `["git", "log", "--all", "--oneline", "-S", "daemon_profile", "--", "."]` → exit 0
+- `["grep", "-n", "projects", "tests/stream_engine.py", "tests/stub_engine.py"]` → exit 0
+- `["git", "log", "-6", "--format=%H%n%B%n----"]` → exit 0
+- `["grep", "-rn", "forgel projects", "releases", "docs"]` → exit 0
+- `["grep", "-rn", "unfiltered", "releases"]` → exit 1
+- `["git", "log", "-L", "205,220:docs/engine-contract.md", "--oneline"]` → exit 0
+- `["grep", "-n", "session\\|message\\|project", "tests/stream_engine.py"]` → exit 0
+- `["grep", "-rn", "metaharness\\|FORGEL_E2E\\|e2e", "--include=*.py", "--include=*.toml", "--include=*.sh", "--include=*.md", "."]` → exit 0
+- `["grep", "-n", "no_project_is_stated_plainly", "-A", "30", "tests/test_project.py"]` → exit 0
+- `["grep", "-rn", "\"tasks\"\\|\\[.tasks", "tests/test_idle_session.py"]` → exit 0
+- `["grep", "-n", "def sync_work", "-A", "30", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "TASKS_OF\\|^PROJECTS\\|PROJECTS =\\|^TASKS\\|^LIVE\\|^QUESTIONS\\|^RELEASE", "tests/delivery_engine.py"]` → exit 0
+- `["grep", "-n", "DAEMON_TWO\\|daemon\\|projects", "tests/test_idle_session.py"]` → exit 0
+- `["patch", "-p1", "-i", ".tmp_probe/fix1.patch"]` → exit 2
+- `["patch", "-p1", "-i", ".tmp_probe/fix1.patch"]` → exit 1
+- `["python3", ".tmp_probe/edit.py", "forgel_code/interactive.py"]` → exit 0
+- `["python3", ".tmp_probe/edit2.py", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "forgel_code"]` → exit 0
+- `["grep", "-n", "project_report\\|project_work_report\\|project_label", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session.IdleSessionTest.test_a_change_of_one_projects_work_keeps_the_other_projects_message", "tests.test_idle_session.IdleSessionTest.test_every_project_the_daemon_holds_is_shown_with_its_own_work", "tests.test_idle_session.IdleSessionTest.test_projects_the_daemon_holds_are_shown_from_their_own_keys"]` → exit 0
+- `["python3", ".tmp_probe/prove.py", "off"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session.IdleSessionTest.test_every_project_the_daemon_holds_is_shown_with_its_own_work", "tests.test_idle_session.IdleSessionTest.test_a_change_of_one_projects_work_keeps_the_other_projects_message"]` → exit 1
+- `["python3", ".tmp_probe/prove.py", "on"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live", "-v"]` → exit 1
+- `["grep", "-n", "def value_of", "-A", "12", "tests/delivery_engine.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_project", "tests.test_questions"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_live_work", "tests.test_session_stream", "tests.test_no_daemon", "tests.test_extras", "tests.test_cli", "tests.test_interactive", "tests.test_screen", "tests.test_regions", "tests.test_display", "tests.test_retained_text", "tests.test_work_section"]` → exit 0
+- `["grep", "-n", "^### \\|^## ", "CHANGELOG.md"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session", "tests.test_live_work", "tests.test_session_stream", "tests.test_no_daemon"]` → exit 0
+- `["grep", "-n", "IDLE_STATE_INTERVAL =", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-rn", "projects\\\"", "tests"]` → exit 0
+- `["grep", "-rln", "delivery_engine", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session.IdleSessionTest.test_a_report_that_states_a_projects_work_is_shown_as_it_gave_it"]` → exit 0
+- `["git", "diff", "--", "forgel_code/interactive.py"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["ls", ".tmp_probe"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_project", "tests.test_questions"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
+- `["git", "diff", "--", "tests/delivery_engine.py"]` → exit 0
+- `["git", "diff", "--", "tests/test_release_audit_session.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "-v"]` → exit 0
+- `["python3", "-c", "print('ok')"]` → exit 0
+- `["grep", "-n", "^.\\{89,\\}", "forgel_code/interactive.py", "tests/test_idle_session.py", "tests/delivery_engine.py", "tests/test_release_audit_session.py", "docs/engine-contract.md", "README.md"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_project", "tests.test_questions"]` → exit 0
+- `["git", "diff", "--", "tests/test_idle_session.py"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--", "CHANGELOG.md", "README.md", "docs/engine-contract.md"]` → exit 0
+- `["grep", "-n", "black\\|flake8\\|ruff\\|line-length", "pyproject.toml"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_project", "tests.test_questions"]` → exit 0
 
 ## Final Test Output
 
 ```
-..............................................................................................................................
+.................................................................................................................................
 ----------------------------------------------------------------------
-Ran 126 tests in 117.101s
+Ran 129 tests in 158.897s
 
 OK
 
@@ -533,439 +600,163 @@ OK
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/code && git status --short && git log --oneline -6 && wc -l forgel_code/*.py tests/delivery_engine.py tests/test_release_audit_session.py tests/test_project.py tests/test_questions.py tests/test_idle_session.py — Inspect repository state and file sizes before continuing.
-- search_files: unknown state|ready for the next message @ . — Locate the state strings the e2e failure mentions.
-- run: ['git', 'status', '--short'] — See the uncommitted change set of this task.
-- run: ['git', 'log', '--oneline', '-8'] — See what was already committed.
-- search_files: no_project|no project|unfiltered|daemon_message|daemon_messages|project_message @ forgel_code/interactive.py — Find the no-project mode and daemon message handling in the client.
-- run: ['wc', '-l', 'forgel_code/interactive.py', 'forgel_code/screen.py', 'forgel_code/stream.py', 'forgel_code/project.py', 'tests/delivery_engine.py'] — Know the sizes of the relevant modules.
-- read_file: forgel_code/interactive.py — Read the work-state reading and daemon message handling.
-- read_file: forgel_code/interactive.py — Read the idle reported-state reading.
-- read_file: docs/engine-contract.md — Read the documented engine contract for projects/daemon messages and questions.
-- search_files: def settle_state_questions|def collect_questions|def report_question|def take_question|def keep_question|def pending_questions|def answer_question|IDLE_STATE_INTERVAL @ forgel_code/interactive.py — Locate question bookkeeping and idle interval constants.
-- read_file: forgel_code/interactive.py — Read question bookkeeping and state settlement.
-- search_files: read_reported_beside_input|read_state_beside_input|def run\(|def loop|select|poll|read_keys @ forgel_code/interactive.py — Find the main session loop and where background reads are started.
-- read_file: forgel_code/interactive.py — Read the main loop that alternates key reading and idle reads.
-- read_file: forgel_code/interactive.py — Read read_keys and key dispatch path.
-- search_files: def paint|def sync_work|def join_state_reader|def show_state|def notice @ forgel_code/interactive.py — Find paint/sync_work and their thread assumptions.
-- read_file: forgel_code/interactive.py — Read paint and sync_work to judge thread safety and composition use.
-- read_file: forgel_code/interactive.py — Read notice, which writes conversation lines.
-- search_files: the multi-select answer reaches|several pending questions are presented|the list marks which question|reaches the asking agent|unknown state @ . — Check whether the failing QA scenario names exist in this repository.
-- read_file: tests/test_release_audit_installed.py — Read the installed-client real-terminal test to understand the e2e shape available here.
-- recall — Review earlier investigation of the e2e and the project modes.
-- read_file: tests/test_release_audit_session.py — Read the local real-terminal project-modes scenario to see what it asserts.
-- list_files — Check the test tree for an e2e folder or scenario files.
-- list_files — Check top-level entries including hidden ones.
-- read_file: forgel_code/engine.py — Read how engine commands are invoked, to judge concurrent reads.
-- read_file: forgel_code/interactive.py — Read the answer submission and engine answer command.
-- read_file: forgel_code/interactive.py — Read the event-to-display filtering and project attribution.
-- search_files: daemon_messages|Projects:|projects_report|daemon report|daemon's report|daemon message @ tests — Find existing expectations about the daemon report text.
-- read_file: tests/test_project.py — Read the daemon message mode tests.
-- read_file: tests/test_idle_session.py — Read the idle-session tests that cover reported state and daemon messages.
-- search_files: daemon_messages|daemon_seen|read_daemon_state|state_question_keys|state_lock @ forgel_code/interactive.py — See every use of the daemon message bookkeeping and state lock.
-- read_file: forgel_code/interactive.py — Read clear_questions and surroundings that reset state question keys.
-- read_file: forgel_code/interactive.py — Read the other state_lock use near the worker.
-- read_file: forgel_code/interactive.py — Read submit and accept to see when main-thread engine calls run relative to a request.
-- read_file: forgel_code/interactive.py — Read imports and module constants.
-- search_files: answer @ forgel_code/commands.py — Check how the answer command is built.
-- read_file: forgel_code/commands.py — Read command building around answer and scoping.
-- search_files: ^def |^_MESSAGES|^LANG|^def task_entries @ forgel_code/interactive.py — Find module-level helper functions and their neighbourhood.
-- read_file: forgel_code/interactive.py — Read the task helpers to place a project report helper consistently.
-- read_file: forgel_code/interactive.py — Read the session constructor state to add the engine lock and daemon index.
-- edit_file: forgel_code/interactive.py — Add a lock that serializes the session's short engine commands.
-- edit_file: forgel_code/interactive.py — Add the engine lock to the session state.
-- bash: pwd — Check whether the shell tool is usable for precise file surgery.
-- run: ['python3', '-c', "import io,sys\np='forgel_code/interactive.py'\ns=open(p,encoding='utf-8').read()\nold='''        # A read of the state and a request that changes what it reports never\n        # overlap, so the state shown is never one the session already left.\n        self.state_lock = threading.RLock()\n        self.queue_lock = threading.Lock()\n'''\nnew='''        # A read of the state and a request that changes what it reports never\n        # overlap, so the state shown is never one the session already left.\n        self.state_lock = threading.RLock()\n        # The short engine commands never overlap each other either: a read\n        # made beside the input and an answer the owner gives are separate\n        # processes of one engine, and the engine's own session is shared.\n        self.engine_lock = threading.RLock()\n        self.queue_lock = threading.Lock()\n'''\nassert s.count(old)==1, s.count(old)\nopen(p,'w',encoding='utf-8').write(s.replace(old,new))\nprint('ok')"] — Add the engine lock to the session constructor.
-- run: ['wc', '-c', 'forgel_code/interactive.py', 'forgel_code/screen.py', 'forgel_code/stream.py', 'tests/test_idle_session.py', 'tests/test_release_audit_session.py', 'tests/delivery_engine.py'] — Compare file sizes against the edit tool's limit.
-- run: ['git', 'apply', '--stat'] — Check whether a patch utility is available for editing a large file.
-- run: ['patch', '--version'] — Check whether the patch utility is available in the sandbox.
-- write_file: .tmp_probe/edit1.patch — Prepare the exact edit as a patch because the file exceeds the edit tool limit.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit1.patch'] — Apply the prepared edit to the large module.
-- read_file: forgel_code/interactive.py — Verify the engine lock edit applied cleanly.
-- delete_file: .tmp_probe/edit1.patch — Remove the temporary patch once applied.
-- write_file: .tmp_probe/edit2.patch — Prepare the daemon message bookkeeping edit.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit2.patch'] — Apply the daemon bookkeeping edit.
-- write_file: .tmp_probe/edit2.patch — Prepare a correctly counted patch for the daemon bookkeeping.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit2.patch'] — Apply the daemon bookkeeping patch.
-- read_file: forgel_code/interactive.py — See the current daemon bookkeeping lines after the failed patch.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file patch created.
-- write_file: .tmp_probe/edit2.patch — Retry the patch with the current line numbers.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit2.patch'] — Apply the daemon bookkeeping patch with current line numbers.
-- read_file: forgel_code/interactive.py.rej — See why the patch did not match.
-- search_files: The messages the daemon reported about every project @ forgel_code/interactive.py — Check the exact comment text for the patch.
-- run: ['patch', '-p1', '-l', '-i', '.tmp_probe/edit2.patch'] — Apply the patch while ignoring whitespace differences.
-- write_file: .tmp_probe/edit2.patch — Retry the patch with more context around the change.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit2.patch'] — Apply the patch with fuller context.
-- read_file: forgel_code/interactive.py — Verify the daemon index edit.
-- delete_file: forgel_code/interactive.py.rej — Remove the earlier reject file.
-- read_file: forgel_code/interactive.py — Read the current read_work and read_daemon_state for patching.
-- write_file: .tmp_probe/edit3.patch — Rewrite read_work so a failed state read never drops a question and the daemon's report is kept per project.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit3.patch'] — Apply the read_work rewrite.
-- write_file: .tmp_probe/edit3.patch — Prepare the read_work rewrite as three small hunks.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit3.patch'] — Apply the read_work rewrite.
-- write_file: .tmp_probe/edit3.patch — Retry the read_work patch with correct hunk counts.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit3.patch'] — Apply the corrected read_work patch.
-- write_file: .tmp_probe/edit3.patch — Retry with the corrected second hunk count.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit3.patch'] — Apply the read_work patch.
-- read_file: forgel_code/interactive.py.rej — See which hunk failed.
-- read_file: forgel_code/interactive.py — See the current state of read_work after the partial patch.
-- write_file: .tmp_probe/edit4.patch — Apply the remaining first hunk of the read_work rewrite on its own.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit4.patch'] — Apply the remaining read_work hunk.
-- write_file: .tmp_probe/edit5.patch — Apply the declaration change separately to isolate the failing hunk.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit5.patch'] — Apply the declaration part of the rewrite.
-- write_file: .tmp_probe/edit6.patch — Replace the project-mode reads and reset in read_work.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit6.patch'] — Apply the project-mode read replacement.
-- read_file: forgel_code/interactive.py — Verify the read_work rewrite is complete and coherent.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file from the failed hunk.
-- read_file: forgel_code/interactive.py — Read the current session/daemon readers to replace them.
-- write_file: .tmp_probe/edit7.patch — Serialize the session read and add the session project helper.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit7.patch'] — Apply the session read and helper patch.
-- write_file: .tmp_probe/edit7.patch — Retry the helper patch with correct counts.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit7.patch'] — Apply the corrected helper patch.
-- read_file: forgel_code/interactive.py — Locate exact lines for the helper insertion.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- write_file: .tmp_probe/edit8.patch — Insert the session project helper, keeping the hunk free of blank context lines.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit8.patch'] — Apply the session helper insertion.
-- write_file: .tmp_probe/edit8.patch — Retry the helper insertion with the right new-line count.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit8.patch'] — Apply the corrected helper insertion.
-- read_file: forgel_code/interactive.py — Read the current daemon reader and message writer for replacement.
-- write_file: .tmp_probe/edit9.patch — Replace the daemon reader with one that reports every project and keeps questions' projects.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit9.patch'] — Apply the daemon reader replacement.
-- write_file: .tmp_probe/edit10.patch — Add the methods that keep each project's latest message in place.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit10.patch'] — Apply the new message bookkeeping methods.
-- write_file: .tmp_probe/edit11.patch — Add the helpers that read one project's reported state as its own message.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit11.patch'] — Apply the project report helpers.
-- read_file: forgel_code/interactive.py — See the exact blank lines before work_section.
-- read_file: forgel_code/interactive.py — Read the exact end of task_name and start of work_section.
-- write_file: .tmp_probe/edit11.patch — Insert the helpers with blank lines expressed as additions.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit11.patch'] — Apply the helper insertion.
-- write_file: .tmp_probe/edit11.patch — Retry the helper insertion with correct hunk counts.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit11.patch'] — Apply the corrected helper insertion.
-- write_file: .tmp_probe/edit12.patch — Import the project key reader the session now uses.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit12.patch'] — Apply the import.
-- read_file: forgel_code/interactive.py — Read the current idle reported-state read for replacement.
-- write_file: .tmp_probe/edit13.patch — Rewrite the idle reported-state read consistently with read_work.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit13.patch'] — Apply the idle read rewrite.
-- write_file: .tmp_probe/edit13.patch — Retry the idle read rewrite with correct counts.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit13.patch'] — Apply the corrected idle read rewrite.
-- read_file: forgel_code/interactive.py — Read the call helper to add the serialized engine read.
-- search_files: def follow_work|def answer_in_engine @ forgel_code/interactive.py — Locate the two other short engine call sites.
-- read_file: forgel_code/interactive.py — Find the engine call section that holds call().
-- read_file: forgel_code/interactive.py — Read answer_in_engine for the serialized read.
-- read_file: forgel_code/interactive.py — Read follow_work for the serialized read.
-- read_file: forgel_code/interactive.py — Read the call helper.
-- read_file: forgel_code/interactive.py — Read call and command helpers.
-- write_file: .tmp_probe/edit14.patch — Serialize short engine commands and add the engine_read helper.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit14.patch'] — Apply the engine read helper.
-- write_file: .tmp_probe/edit15.patch — Serialize the answer command and the live work read with the idle read.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit15.patch'] — Apply the answer and live work serialization.
-- delete_file: Oops.rej — Remove the reject file.
-- search_files: payload = self.engine.run\(argv\) @ forgel_code/interactive.py — Locate the answer engine call for a one-hunk patch.
-- search_files: tasks = self.engine.run\(self.command\("tasks"\)\) @ forgel_code/interactive.py — Locate the remaining live work reads.
-- read_file: forgel_code/interactive.py — Check whether the answer call was already serialized.
-- read_file: forgel_code/interactive.py — See the exact live work read lines.
-- write_file: .tmp_probe/edit16.patch — Serialize the live work read with the idle read.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit16.patch'] — Apply the live work serialization.
-- write_file: .tmp_probe/edit16.patch — Retry the live work serialization with correct counts.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit16.patch'] — Apply the corrected live work patch.
-- search_files: def switch_project|def clear_project @ forgel_code/interactive.py — Locate project changes to reset the daemon report bookkeeping.
-- read_file: forgel_code/interactive.py — Read both project transitions.
-- write_file: .tmp_probe/edit17.patch — Reset the daemon report on every project change so the new mode starts clean.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit17.patch'] — Apply the project transition resets.
-- write_file: .tmp_probe/edit17.patch — Retry the project transition resets without blank context lines.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit17.patch'] — Apply the corrected project transition resets.
-- run: ['python3', '-m', 'compileall', '-q', 'forgel_code'] — Catch syntax errors from the patched edits.
-- run: ['git', 'diff', '--stat'] — See the change set so far.
-- run: ['git', 'diff', '--', 'forgel_code/interactive.py'] — Review the full change for consistency.
-- read_file: forgel_code/__init__.py — Check the declared minimum engine version to know whether projects is guaranteed.
-- read_file: forgel_code/interactive.py — Read keep_question to update a question's project when it is reported again.
-- read_file: forgel_code/interactive.py — Read the current read_work block for the settlement refinement.
-- write_file: .tmp_probe/edit18.patch — Keep last-known questions when a read fails instead of skipping settlement entirely.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit18.patch'] — Apply the settlement refinement.
-- write_file: .tmp_probe/edit18.patch — Retry the settlement refinement with correct counts.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit18.patch'] — Apply the corrected settlement refinement.
-- read_file: forgel_code/interactive.py — See which hunk failed and the current state.
-- read_file: forgel_code/interactive.py.rej — See the rejected hunk.
-- write_file: .tmp_probe/edit19.patch — Apply the remaining session-failure hunk on its own.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit19.patch'] — Apply the session-failure hunk.
-- run: ['grep', '-nP', '\\t', 'forgel_code/interactive.py'] — Check whether the source uses tabs where the patch expects spaces.
-- run: ['grep', '-n', 'readable', 'forgel_code/interactive.py'] — Find where readable remains.
-- run: ['sed', '-n', '4522,4528p', 'forgel_code/interactive.py'] — Print the exact lines the hunk targets.
-- run: ['grep', '-n', '\t', 'forgel_code/interactive.py'] — Look for tab-indented lines.
-- write_file: .tmp_probe/edit20.patch — Isolate the failing line replacement with wider context.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit20.patch'] — Apply the isolated line replacement.
-- write_file: .tmp_probe/edit21.patch — Add the failure comment and settle unconditionally.
-- write_file: .tmp_probe/edit21.patch — Retry with correct hunk counts and no blank context lines.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit21.patch'] — Apply the comment and settlement change.
-- read_file: forgel_code/interactive.py — See what applied and what remains.
-- read_file: forgel_code/interactive.py.rej — See the rejected hunk.
-- write_file: .tmp_probe/edit22.patch — Apply the unconditional settlement on its own.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit22.patch'] — Apply the settlement change.
-- run: ['grep', '-bn', 'if readable:', 'forgel_code/interactive.py'] — Find the byte offsets of the lines involved.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- run: ['od', '-c', '-j', '157900', '-N', '420', 'forgel_code/interactive.py'] — Inspect the raw bytes of the lines the patch targets.
-- run: ['grep', '-n', ' $', 'forgel_code/interactive.py'] — Find lines with trailing whitespace near the patch target.
-- run: ['sed', '-n', '4528,4531l', 'forgel_code/interactive.py'] — Print the lines with unprintable characters visible.
-- write_file: .tmp_probe/probe.patch — Probe whether a patch in this exact area applies at all.
-- run: ['patch', '-p1', '-i', '.tmp_probe/probe.patch'] — Test a single-line patch in this area.
-- write_file: .tmp_probe/probe.patch — Retry the probe without a blank context line.
-- run: ['patch', '-p1', '-i', '.tmp_probe/probe.patch'] — Apply the probe patch.
-- write_file: .tmp_probe/edit23.patch — Settle on every read now that a failed source keeps its last questions.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit23.patch'] — Apply the unconditional settlement.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- write_file: .tmp_probe/edit24.patch — Adjust the settle call so the following structural edit is unambiguous.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit24.patch'] — Apply the settle call adjustment.
-- read_file: forgel_code/interactive.py — Confirm the current lines after the probe.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- write_file: .tmp_probe/probe2.patch — Restore the condition text after the probe.
-- run: ['patch', '-p1', '-i', '.tmp_probe/probe2.patch'] — Apply the condition text restore.
-- write_file: .tmp_probe/edit25.patch — Make the settlement unconditional with a comment instead of a dedent-only change.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit25.patch'] — Apply the unconditional settlement with a comment.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- write_file: .tmp_probe/edit26.patch — Apply the unconditional settlement with a trailing context line.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit26.patch'] — Apply the settlement change with trailing context.
-- write_file: .tmp_probe/edit26.patch — Retry the settlement change with correct counts.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit26.patch'] — Apply the corrected settlement change.
-- read_file: forgel_code/interactive.py — Read the idle read block for the same settlement treatment.
-- write_file: .tmp_probe/edit27.patch — Apply the same settlement rule to the idle read.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit27.patch'] — Apply the idle read settlement change.
-- write_file: .tmp_probe/edit28.patch — Track the daemon's last reported questions and clear them with its messages.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit28.patch'] — Apply the daemon question bookkeeping.
-- write_file: .tmp_probe/edit28.patch — Retry the daemon question bookkeeping with correct counts.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit28.patch'] — Apply the corrected daemon question bookkeeping.
-- read_file: forgel_code/interactive.py.rej — See the failing hunk.
-- run: ['grep', '-n', 'daemon_index', 'forgel_code/interactive.py'] — Locate both daemon_index occurrences.
-- read_file: forgel_code/interactive.py — Get the exact forget_daemon_messages lines.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- write_file: .tmp_probe/edit29.patch — Clear the daemon questions with its messages.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit29.patch'] — Apply the daemon question reset.
-- read_file: forgel_code/interactive.py — Read keep_question to keep a question's project up to date.
-- write_file: .tmp_probe/edit30.patch — Keep a question's project once any report names it.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit30.patch'] — Apply the question project update.
-- run: ['python3', '-m', 'compileall', '-q', 'forgel_code'] — Check the module still compiles after the patches.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions'] — Run the task's declared test modules to see current failures.
-- read_file: tests/test_idle_session.py — Read the stub template to extend it with the new test knobs.
-- edit_file: tests/test_idle_session.py — Extend the stand-in engine with the read failure, overlap detection and a slow command.
-- edit_file: tests/test_idle_session.py — Release the busy marker once the command answers.
-- read_file: tests/test_idle_session.py — Read the state constants to add the new fixtures.
-- read_file: tests/test_idle_session.py — Read the end of the question fixture.
-- edit_file: tests/test_idle_session.py — Add the session question and daemon report fixtures.
-- read_file: tests/test_idle_session.py — Read the IdleCase setUp to add the read-failure marker.
-- edit_file: tests/test_idle_session.py — Point the tests at the read-failure marker.
-- read_file: tests/test_idle_session.py — Find the insertion point for the new idle-session tests.
-- edit_file: tests/test_idle_session.py — Add the regression tests for question retention, the session's project, per-project daemon messages and serialized engine commands.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', '-v'] — Run the idle-session tests with the new cases.
-- edit_file: tests/test_idle_session.py — Drop the terminal-only section assertion from the captured-stream test.
-- edit_file: tests/test_idle_session.py — Report a detected overlap without failing on a missing file.
-- edit_file: tests/test_idle_session.py — Report a detected overlap without failing on a missing file.
-- write_file: .tmp_probe/edit31.patch — Write a new daemon report as one message holding every project's line.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit31.patch'] — Apply the daemon message writer change.
-- write_file: .tmp_probe/edit31.patch — Retry the daemon message writer change with correct counts.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit31.patch'] — Apply the corrected daemon message writer change.
-- run: ['grep', '-n', 'show_daemon_messages', 'forgel_code/interactive.py'] — Find the exact method line.
-- read_file: forgel_code/interactive.py.rej — See the rejected hunk.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- write_file: .tmp_probe/edit31.patch — Retry the daemon message writer at its current line.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit31.patch'] — Apply the daemon message writer change.
-- run: ['sed', '-n', '4639,4646l', 'forgel_code/interactive.py'] — Print the current method lines with invisible characters shown.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- write_file: .tmp_probe/probe3.patch — Probe whether a one-line change in this method applies.
-- run: ['patch', '-p1', '-i', '.tmp_probe/probe3.patch'] — Apply the one-line probe.
-- write_file: .tmp_probe/edit32.patch — Write the new daemon messages as one notice without adding blank lines.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit32.patch'] — Apply the daemon message writer change.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- write_file: .tmp_probe/edit32.patch — Retry without a backslash escape in the added code.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit32.patch'] — Apply the daemon message writer change.
-- run: ['sed', '-n', '4639,4647l', 'forgel_code/interactive.py'] — Print the current method after the probe.
-- read_file: forgel_code/interactive.py.rej — See the rejected hunk.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- write_file: .tmp_probe/edit33.patch — Rewrite the writer body with removals before additions.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit33.patch'] — Apply the rewritten message writer.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- write_file: .tmp_probe/edit34.patch — Apply the writer change with trailing context.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit34.patch'] — Apply the writer change with trailing context.
-- write_file: .tmp_probe/edit34.patch — Retry with the correct count.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit34.patch'] — Apply the corrected writer change.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', '-v'] — Re-run the idle-session tests.
-- write_file: .tmp_probe/prove1.patch — Temporarily disable the engine lock to prove the overlap test fails without it.
-- run: ['patch', '-p1', '-i', '.tmp_probe/prove1.patch'] — Apply the temporary lock removal.
-- run: ['grep', '-n', 'engine_lock', 'forgel_code/interactive.py'] — Locate the engine lock uses.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- write_file: .tmp_probe/prove1.patch — Apply the temporary lock removal at its real line.
-- run: ['patch', '-p1', '-i', '.tmp_probe/prove1.patch'] — Apply the temporary lock removal.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- write_file: .tmp_probe/prove1.patch — Apply the temporary lock removal with a single-line hunk.
-- run: ['patch', '-p1', '-i', '.tmp_probe/prove1.patch'] — Apply the temporary lock removal.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_an_answer_never_runs_beside_a_read_of_the_state'] — Prove the overlap test fails when the engine lock is absent.
-- read_file: tests/test_idle_session.py — Read the serialization test to make the overlap deterministic.
-- edit_file: tests/test_idle_session.py — Make the overlap deterministic by answering while a slow state read runs.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_an_answer_never_runs_beside_a_read_of_the_state'] — Prove the deterministic overlap test fails without the engine lock.
-- write_file: .tmp_probe/restore1.patch — Restore the engine lock now that the test proves its need.
-- run: ['patch', '-p1', '-i', '.tmp_probe/restore1.patch'] — Restore the engine lock.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_an_answer_never_runs_beside_a_read_of_the_state', 'tests.test_idle_session.IdleSessionTest.test_a_question_keeps_its_place_when_the_state_cannot_be_read', 'tests.test_idle_session.IdleSessionTest.test_a_change_of_one_projects_work_keeps_the_other_projects_message', 'tests.test_idle_session.IdleSessionTest.test_a_question_the_session_reports_is_answered_on_its_project'] — Confirm the new tests pass with the fixed behaviour.
-- run: ['grep', '-n', 'found |= self.state_question_keys', 'forgel_code/interactive.py'] — Locate the fallback lines before the temporary proof.
-- write_file: .tmp_probe/prove2.patch — Temporarily disable the question fallback to prove the retention test fails without it.
-- run: ['patch', '-p1', '-i', '.tmp_probe/prove2.patch'] — Apply the temporary fallback removal.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_a_question_keeps_its_place_when_the_state_cannot_be_read'] — Prove the retention test fails without the fallback.
-- write_file: .tmp_probe/prove3.patch — Disable the idle read's fallback as well for the proof.
-- run: ['patch', '-p1', '-i', '.tmp_probe/prove3.patch'] — Apply the second temporary fallback removal.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_a_question_keeps_its_place_when_the_state_cannot_be_read'] — Prove the retention test fails with neither fallback in place.
-- run: ['grep', '-n', 'disabled for this proof', 'forgel_code/interactive.py'] — Confirm both fallbacks are disabled.
-- run: ['sed', '-n', '60,90p', 'tests/test_idle_session.py'] — Check the stub's fail-read guard text.
-- edit_file: tests/test_idle_session.py — Make the read failure cover every state command so the question comes only from earlier reads.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_a_question_keeps_its_place_when_the_state_cannot_be_read'] — Prove the retention test fails with the fallbacks disabled.
-- run: ['grep', '-n', 'daemon_question_keys', 'forgel_code/interactive.py'] — Locate the daemon fallback lines for the proof.
-- write_file: .tmp_probe/prove4.patch — Disable the daemon fallbacks as well for the proof.
-- run: ['patch', '-p1', '-i', '.tmp_probe/prove4.patch'] — Apply the temporary daemon fallback removal.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_a_question_keeps_its_place_when_the_state_cannot_be_read'] — Prove the retention test fails with every fallback disabled.
-- run: ['sed', '-n', '4508,4540p', 'forgel_code/interactive.py'] — Read the proof-disabled read_work lines for restoration.
-- run: ['sed', '-n', '4850,4875p', 'forgel_code/interactive.py'] — Read the proof-disabled idle read lines for restoration.
-- write_file: .tmp_probe/restore2.patch — Restore every question fallback now that the tests prove their need.
-- run: ['patch', '-p1', '-i', '.tmp_probe/restore2.patch'] — Restore the question fallbacks.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- delete_file: Oops.rej — Remove the second reject file.
-- write_file: .tmp_probe/r1.patch — Restore the read_work daemon fallback.
-- run: ['patch', '-p1', '-i', '.tmp_probe/r1.patch'] — Apply the first restoration.
-- write_file: .tmp_probe/r2.patch — Restore the read_work session fallback.
-- run: ['patch', '-p1', '-i', '.tmp_probe/r2.patch'] — Apply the second restoration.
-- write_file: .tmp_probe/r3.patch — Restore the idle read daemon fallback.
-- run: ['patch', '-p1', '-i', '.tmp_probe/r3.patch'] — Apply the third restoration.
-- write_file: .tmp_probe/r4.patch — Restore the idle read session fallback.
-- run: ['patch', '-p1', '-i', '.tmp_probe/r4.patch'] — Apply the fourth restoration.
-- run: ['grep', '-n', 'disabled for this proof', 'forgel_code/interactive.py'] — Confirm no proof leftovers remain.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session'] — Confirm the idle suite passes with everything restored.
-- run: ['grep', '-n', 'A session nobody is asking anything of reads nothing', 'forgel_code/interactive.py'] — Find the stale refresh docstring.
-- run: ['sed', '-n', '4820,4840p', 'forgel_code/interactive.py'] — Read the refresh docstring.
-- run: ['grep', '-n', 'def refresh', 'forgel_code/interactive.py'] — Find the refresh method.
-- run: ['sed', '-n', '4794,4810p', 'forgel_code/interactive.py'] — Read the refresh method text.
-- write_file: .tmp_probe/edit35.patch — Correct the refresh docstring for the reads made beside the input.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit35.patch'] — Apply the docstring correction.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Run the real-terminal proof suite against the installed client.
-- read_file: tests/test_release_audit_session.py — Read the start of the project-modes real-terminal scenario.
-- read_file: tests/display.py — Understand the emulated screen and whether scrollback is retained.
-- read_file: tests/delivery_engine.py — Read start_the_new_work to extend it with project states.
-- read_file: tests/delivery_engine.py — Read the projects answer to state each project's work.
-- edit_file: tests/delivery_engine.py — Add a request that moves one project's work and leaves the other's.
-- edit_file: tests/delivery_engine.py — State every project's work in the daemon's own report, as the contract says.
-- search_files: start the new work @ tests/delivery_engine.py — Find the dispatch branch to extend.
-- read_file: tests/delivery_engine.py — Read the branch lines.
-- edit_file: tests/delivery_engine.py — Dispatch the new request in the stand-in engine.
-- read_file: tests/test_release_audit_session.py — Find the insertion point for the one-project-moves scenario.
-- edit_file: tests/test_release_audit_session.py — Prove in a real terminal that one project's change leaves the other project's message in place.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-v'] — Run the project-modes real-terminal scenario with the new step.
-- search_files: no project|question|daemon @ README.md — Find the README behavior text to update.
-- read_file: CHANGELOG.md — Read the changelog head for the entry.
-- read_file: README.md — Read the README question section.
-- read_file: README.md — Read the README project mode section.
-- edit_file: README.md — Document that each project keeps its own message in the unfiltered report.
-- edit_file: README.md — Document the session project, the retained questions and the serialized engine commands.
-- edit_file: CHANGELOG.md — Record the fixes of this attempt in the changelog.
-- edit_file: CHANGELOG.md — Record the fixes of this attempt at the head of the Fixed section.
-- edit_file: docs/engine-contract.md — Record that a question reported by a session is answered on the project that session names.
-- edit_file: tests/test_idle_session.py — Assert the session does not adopt the project its questions belong to.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions', 'tests.test_live_work', 'tests.test_session_stream', 'tests.test_interactive'] — Run the adjacent unit suites after the changes.
-- edit_file: tests/test_idle_session.py — Keep the idle sessions on no project regardless of the state fixture.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', '-v'] — Re-run the idle sessions with the stub no longer owning a project.
-- run: ['python3', '-m', 'unittest', 'tests.test_project', 'tests.test_questions', 'tests.test_live_work', 'tests.test_session_stream', 'tests.test_interactive', 'tests.test_screen', 'tests.test_regions', 'tests.test_display', 'tests.test_retained_text'] — Run the related unit suites.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', '-v'] — Run the whole real-terminal proof suite with the new no-project step.
-- list_files — List the temporary patch files to clean up.
-- run: ['git', 'status', '--short'] — See the working tree change set.
-- delete_file: Oops.rej.orig — Remove a patch backup file created during editing.
-- delete_file: forgel_code/interactive.py.orig — Remove the patch backup of the module.
-- delete_file: forgel_code/interactive.py.rej.orig — Remove the patch backup of the reject file.
-- delete_file: .tmp_probe/edit2.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit3.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit4.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit5.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit6.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit7.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit8.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit9.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit10.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit11.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit12.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit13.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit14.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit15.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit16.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit17.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit18.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit19.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit20.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit21.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit22.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit23.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit24.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit25.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit26.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit27.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit28.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit29.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit30.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit31.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit32.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit33.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit34.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/edit35.patch — Remove a temporary patch file.
-- delete_file: .tmp_probe/probe.patch — Remove a temporary probe patch.
-- delete_file: .tmp_probe/probe2.patch — Remove a temporary probe patch.
-- delete_file: .tmp_probe/probe3.patch — Remove a temporary probe patch.
-- delete_file: .tmp_probe/prove1.patch — Remove a temporary proof patch.
-- delete_file: .tmp_probe/prove2.patch — Remove a temporary proof patch.
-- delete_file: .tmp_probe/prove3.patch — Remove a temporary proof patch.
-- delete_file: .tmp_probe/prove4.patch — Remove a temporary proof patch.
-- delete_file: .tmp_probe/r1.patch — Remove a temporary restore patch.
-- delete_file: .tmp_probe/r2.patch — Remove a temporary restore patch.
-- delete_file: .tmp_probe/r3.patch — Remove a temporary restore patch.
-- delete_file: .tmp_probe/r4.patch — Remove a temporary restore patch.
-- delete_file: .tmp_probe/restore1.patch — Remove a temporary restore patch.
-- delete_file: .tmp_probe/restore2.patch — Remove a temporary restore patch.
-- run: ['git', 'status', '--short'] — Confirm only the intended change set remains.
-- run: ['git', 'diff', '--stat'] — Summarize the final change set.
-- read_file: forgel_code/render.py — Check render_human's return type before relying on it.
-- run: ['git', 'diff', '--', 'forgel_code/interactive.py', 'docs/engine-contract.md'] — Review the final module and contract diff.
-- run: ['grep', '-n', 'chr(10).join', 'forgel_code/interactive.py'] — Locate the temporary chr(10) join.
-- write_file: .tmp_join.patch — Write the newline join in the clearest form.
-- run: ['patch', '-p1', '-i', '.tmp_join.patch'] — Apply the newline join change.
-- delete_file: .tmp_join.patch — Remove the temporary patch file.
-- run: ['python3', '-m', 'compileall', '-q', 'forgel_code', 'tests'] — Compile the sources and tests after all edits.
-- run: ['grep', '-n', 'daemon_seen', 'forgel_code/interactive.py', 'tests'] — Check every use of the daemon_seen set before replacing it.
-- write_file: .tmp_probe/edit36.patch — Track the message shown per project instead of a global set of texts.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit36.patch'] — Apply the per-project shown bookkeeping.
-- read_file: forgel_code/interactive.py — Read the writer to replace the set-based dedupe.
-- write_file: .tmp_probe/edit37.patch — Write a project's message again when it changes back.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit37.patch'] — Apply the per-project message display.
-- read_file: forgel_code/interactive.py — See what applied before the failure.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- write_file: .tmp_probe/edit38.patch — Track the shown message per project and write a changed-back message again.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit38.patch'] — Apply the per-project display bookkeeping.
-- read_file: forgel_code/interactive.py.rej — See which hunk failed.
-- read_file: forgel_code/interactive.py — See the current method state.
-- delete_file: forgel_code/interactive.py.rej — Remove the reject file.
-- write_file: .tmp_probe/edit39.patch — Apply the per-project message display with correct counts.
-- run: ['patch', '-p1', '-i', '.tmp_probe/edit39.patch'] — Apply the corrected per-project display change.
-- run: ['grep', '-n', 'daemon_seen\\|daemon_shown', 'forgel_code/interactive.py'] — Check the daemon display bookkeeping fields.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session'] — Run the idle suite after the display bookkeeping change.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message'] — Re-run the project modes real-terminal scenario.
-- run: ['grep', '-n', '^.\\{89,\\}', 'forgel_code/interactive.py'] — Check for over-long lines in the module.
-- run: ['grep', '-n', '^.\\{89,\\}', 'tests/test_idle_session.py'] — Check for over-long lines in the new tests.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions', 'tests.test_live_work', 'tests.test_session_stream', 'tests.test_no_daemon', 'tests.test_extras', 'tests.test_cli', 'tests.test_interactive', 'tests.test_screen', 'tests.test_regions', 'tests.test_display', 'tests.test_retained_text', 'tests.test_work_section'] — Run the declared task tests and the adjacent suites.
-- edit_file: tests/test_idle_session.py — State the guarantees the idle-session tests now cover.
-- edit_file: tests/test_release_audit_session.py — State what the project-modes proof now covers.
-- read_file: tests/test_idle_session.py — Get the current file digest for the docstring edit.
-- read_file: tests/test_release_audit_session.py — Get the current file digest for the module docstring edit.
-- edit_file: tests/test_idle_session.py — State the guarantees the idle-session tests now cover.
-- edit_file: tests/test_release_audit_session.py — State what the project-modes proof now covers.
-- run: ['python3', '-m', 'unittest', 'tests.test_actions', 'tests.test_proposal', 'tests.test_cli_extra', 'tests.test_slash', 'tests.test_paste', 'tests.test_input', 'tests.test_redraw_scope', 'tests.test_resize_redraw', 'tests.test_engine_confirmation', 'tests.test_stub_contract', 'tests.test_conversation', 'tests.test_minimum_engine', 'tests.test_version_report', 'tests.test_localization', 'tests.test_check_cleanup'] — Run the remaining fast suites that exercise the session.
-- run: ['git', 'diff', '--', 'tests/delivery_engine.py', 'tests/test_release_audit_session.py'] — Review the real-terminal proof changes.
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions'] — Run the task's declared test command as the final gate.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Final run of the real-terminal proof suite after every change.
-- run: ['git', 'status', '--short'] — Confirm the final change set contains only the task's files.
-- list_files — List the remaining temporary files.
-- delete_file: forgel_code/interactive.py.orig — Remove the patch backup file.
-- delete_file: .tmp_probe/edit36.patch — Remove the remaining temporary patch.
-- delete_file: .tmp_probe/edit37.patch — Remove the remaining temporary patch.
-- delete_file: .tmp_probe/edit38.patch — Remove the remaining temporary patch.
-- delete_file: .tmp_probe/edit39.patch — Remove the remaining temporary patch.
-- run: ['git', 'status', '--short'] — Confirm the tree holds only the task's change set.
-- run: ['python3', '-m', 'compileall', '-q', 'forgel_code', 'tests'] — Final compile check.
+- run: ['git', 'status', '--short'] — see the current working tree state before continuing
+- run: ['git', 'diff', '--stat'] — see the scope of the existing changes
+- run: ['git', 'log', '--oneline', '-12'] — see recent commits including the previous attempt
+- run: ['ls', 'tests/e2e'] — check the declared e2e folder location
+- run: ['grep', '-n', 'daemon', 'forgel_code/interactive.py'] — find the daemon report handling in the session
+- read_file: forgel_code/interactive.py — read the project message builder
+- read_file: forgel_code/interactive.py — read the daemon report reading and remembering
+- run: ['ls', '-la', 'tests/engine', 'tests/stub_engine'] — inspect engine fixtures and stand-in engine layout
+- read_file: docs/engine-contract.md — read the engine contract for the projects and messages answers
+- run: ['grep', '-rn', '"projects"', 'tests', '--include=*.py', '-l'] — find tests that exercise the projects answer
+- run: ['grep', '-rn', 'projects', 'docs', 'README.md', 'CHANGELOG.md'] — see documented projects answer shape
+- run: ['grep', '-rn', 'kind.*projects', '--include=*.py', '--include=*.md', '--include=*.json', '.'] — find recorded projects answer samples
+- read_file: README.md — read the documented no-project behaviour
+- read_file: tests/delivery_engine.py — read the stand-in delivery engine's projects answer and no-project scenarios
+- recall — check the first steps of the session for the full QA e2e failure output
+- bash: command -v forgel; forgel version --json 2>&1 | head -5 — see whether the real engine is available to derive its projects answer
+- run: ['sh', '-c', 'command -v forgel; forgel version --json 2>&1 | head -5'] — check whether the real engine is installed in the sandbox
+- run: ['forgel', 'version', '--json'] — check whether the real engine is installed in the sandbox
+- bash: cd "$(git rev-parse --show-toplevel)" && git log -S 'forgel projects --json' --oneline -- docs/engine-contract.md README.md | head -20 — find when the projects answer was recorded in the contract
+- run: ['git', 'log', '-S', 'forgel projects --json', '--oneline', '--', 'docs/engine-contract.md', 'README.md'] — find when the projects answer was recorded in the contract
+- run: ['git', 'show', '80a838e:docs/engine-contract.md'] — read the original recorded projects contract
+- run: ['git', 'log', '-S', 'forgel projects --json', '--oneline', '--all'] — find all commits touching the projects contract
+- run: ['git', 'show', 'd73fb58', '--stat'] — see which files the early commit changed
+- run: ['grep', '-rn', 'daemon', 'forgel_code'] — see which engine commands the client uses for the daemon
+- run: ['grep', '-rn', 'daemon', 'docs/engine-contract.md', 'README.md'] — see documented daemon interface
+- read_file: tests/test_release_audit_installed.py — see what the installed-client audit test exercises
+- read_file: .gitignore — see ignored paths that might hold e2e material
+- run: ['ls', '-a'] — see the working tree root
+- run: ['git', 'grep', '-n', 'projects', 'HEAD~40', '--', 'tests'] — look for older recorded projects answers in test history
+- run: ['git', 'log', '--oneline', '--all', '--', 'docs/engine-contract.md'] — see the contract's history
+- read_file: forgel_code/interactive.py — read the state read and polling loop
+- read_file: forgel_code/interactive.py — read notice and project_line
+- read_file: forgel_code/interactive.py — read the message-mode filter
+- run: ['grep', '-n', 'projects', '-A', '40', 'tests/test_stub_contract.py'] — see the stand-in contract test for the projects answer
+- run: ['grep', '-n', 'project modes\\|no project\\|move one project', 'tests/test_release_audit_session.py'] — locate the no-project real-terminal scenario
+- read_file: tests/test_release_audit_session.py — read the test's header and setup
+- run: ['grep', '-rn', 'MINIMUM\\|minimum', 'forgel_code/compat.py'] — see the declared engine minimum version
+- run: ['grep', '-n', 'name\\|version', 'pyproject.toml'] — see package metadata and engine dependency
+- run: ['grep', '-n', 'MIN_ENGINE_VERSION', 'forgel_code/compat.py'] — see the minimum engine version constant
+- read_file: forgel_code/__init__.py — read version and engine minimum
+- run: ['python3', '-m', 'pip', 'index', 'versions', 'forgel'] — check whether the real engine is published and reachable
+- run: ['git', 'log', '--all', '--oneline', '-S', 'real engine', '--', '.'] — find commits mentioning the real engine answer
+- run: ['git', 'log', '--all', '--oneline', '-S', 'daemon_profile', '--', '.'] — look for related field names in history
+- run: ['grep', '-n', 'projects', 'tests/stream_engine.py', 'tests/stub_engine.py'] — see other stand-ins' projects answers
+- read_file: forgel_code/render.py — see how an answer object is rendered into text
+- read_file: README.md — read the engine command table and projects usage
+- read_file: README.md — read the engine calls section
+- read_file: forgel_code/engine.py — see how answers and failures are judged
+- run: ['git', 'log', '-6', '--format=%H%n%B%n----'] — read full commit messages of the recent attempts for real-engine observations
+- run: ['grep', '-rn', 'forgel projects', 'releases', 'docs'] — find any recorded projects interface in release docs
+- run: ['grep', '-rn', 'unfiltered', 'releases'] — find release plans describing the no-project report
+- run: ['git', 'log', '-L', '205,220:docs/engine-contract.md', '--oneline'] — see the history of the projects paragraph for an original real sample
+- run: ['grep', '-n', 'session\\|message\\|project', 'tests/stream_engine.py'] — see what the older stand-in reports for the session and messages
+- read_file: forgel_code/interactive.py — read the command builder for the project key
+- read_file: forgel_code/interactive.py — read show_state and sync_work
+- run: ['grep', '-rn', 'metaharness\\|FORGEL_E2E\\|e2e', '--include=*.py', '--include=*.toml', '--include=*.sh', '--include=*.md', '.'] — look for any reference to the environment e2e project in this repository
+- read_file: forgel_code/commands.py — read the command builder signature and project option
+- run: ['grep', '-n', 'no_project_is_stated_plainly', '-A', '30', 'tests/test_project.py'] — read the no-project screen test
+- run: ['grep', '-rn', '"tasks"\\|\\[.tasks', 'tests/test_idle_session.py'] — see how idle-session tests model the tasks command
+- read_file: tests/test_idle_session.py — read the idle-session stand-in engine and its no-project tests
+- bash: grep -n "def sync_work" -A 30 forgel_code/interactive.py — read how the journal and section reach the screen
+- run: ['grep', '-n', 'def sync_work', '-A', '30', 'forgel_code/interactive.py'] — read how the journal and section reach the screen
+- read_file: tests/delivery_engine.py — read the delivery engine's project store and state helpers
+- run: ['grep', '-n', 'TASKS_OF\\|^PROJECTS\\|PROJECTS =\\|^TASKS\\|^LIVE\\|^QUESTIONS\\|^RELEASE', 'tests/delivery_engine.py'] — locate the delivery engine's state definitions
+- read_file: tests/delivery_engine.py — read the delivery engine's task and project defaults
+- read_file: tests/test_release_audit_session.py — read the no-project real-terminal assertions
+- run: ['grep', '-n', 'DAEMON_TWO\\|daemon\\|projects', 'tests/test_idle_session.py'] — find the no-project tests in the idle-session suite
+- read_file: tests/test_idle_session.py — read the no-project tests and their harness
+- read_file: tests/test_idle_session.py — read the no-project message tests
+- read_file: tests/delivery_engine.py — read the rest of the delivery engine's main
+- read_file: forgel_code/interactive.py — re-read the exact project_report block before editing
+- edit_file: forgel_code/interactive.py — let the project report name the project and say whether it carries its work
+- write_file: .tmp_probe/fix1.patch — apply the project report change through patch since edit_file refuses the large file
+- run: ['patch', '-p1', '-i', '.tmp_probe/fix1.patch'] — apply the project report change
+- write_file: .tmp_probe/fix1.patch — rewrite the patch with the correct hunk counts
+- read_file: .tmp_probe/fix1.patch — verify the patch content and size
+- run: ['patch', '-p1', '-i', '.tmp_probe/fix1.patch'] — apply the corrected patch
+- read_file: forgel_code/interactive.py.rej — see why the hunk did not apply
+- write_file: .tmp_probe/edit.py — apply the change with an exact replacement script since patch context is unreliable
+- run: ['python3', '.tmp_probe/edit.py', 'forgel_code/interactive.py'] — apply the project report replacement
+- read_file: forgel_code/interactive.py — read the exact daemon read block to replace
+- write_file: .tmp_probe/edit2.py — prepare the per-project work read in the daemon report
+- run: ['python3', '.tmp_probe/edit2.py', 'forgel_code/interactive.py'] — apply the per-project work read
+- run: ['python3', '-m', 'compileall', '-q', 'forgel_code'] — check the module still compiles
+- run: ['grep', '-n', 'project_report\\|project_work_report\\|project_label', 'forgel_code/interactive.py'] — check every use of the changed helpers
+- read_file: tests/test_idle_session.py — read the idle-session harness helpers
+- read_file: forgel_code/interactive.py — see how a notice is written in a captured stream and on a terminal
+- read_file: tests/test_idle_session.py — read the stub's payload selection to replace
+- edit_file: tests/test_idle_session.py — let the idle stand-in answer the projects listing and each project's own work
+- edit_file: tests/test_idle_session.py — model the daemon's listing without inventing a state field on it
+- edit_file: tests/test_idle_session.py — prove each project's own state is read on its own key and kept in place
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_a_change_of_one_projects_work_keeps_the_other_projects_message', 'tests.test_idle_session.IdleSessionTest.test_every_project_the_daemon_holds_is_shown_with_its_own_work', 'tests.test_idle_session.IdleSessionTest.test_projects_the_daemon_holds_are_shown_from_their_own_keys'] — run the new no-project report tests
+- write_file: .tmp_probe/prove.py — prepare a proof that the new tests fail without the per-project read
+- run: ['python3', '.tmp_probe/prove.py', 'off'] — disable the per-project work read for the proof
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_every_project_the_daemon_holds_is_shown_with_its_own_work', 'tests.test_idle_session.IdleSessionTest.test_a_change_of_one_projects_work_keeps_the_other_projects_message'] — check the new tests fail without the per-project work read
+- run: ['python3', '.tmp_probe/prove.py', 'on'] — restore the per-project work read
+- edit_file: tests/delivery_engine.py — give the stand-in each project's own work, read on its own key
+- edit_file: tests/delivery_engine.py — answer a project's tasks from that project's own work
+- edit_file: tests/delivery_engine.py — let the daemon's listing name only the projects it holds
+- edit_file: tests/delivery_engine.py — store each project's own work instead of an invented state on the listing
+- edit_file: tests/test_release_audit_session.py — give the daemon's held projects their own work
+- edit_file: tests/test_release_audit_session.py — give the projects that arrive late their own work
+- edit_file: tests/test_release_audit_session.py — assert each project's own work as the engine reports it
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session'] — run the idle-session suite after the change
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-v'] — run the real-terminal project-mode scenario
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — run every real-terminal scenario of the client
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', '-v'] — rerun the live-progress scenario alone to see whether the change broke it
+- run: ['grep', '-n', 'def value_of', '-A', '12', 'tests/delivery_engine.py'] — check how the stand-in reads an option value
+- edit_file: tests/delivery_engine.py — name the project the published live work belongs to
+- edit_file: tests/delivery_engine.py — report the live work only to a read of the project it belongs to
+- edit_file: tests/delivery_engine.py — report the live release stage only to the project it belongs to
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', '-v'] — check the live progress scenario after scoping the published state
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — run every real-terminal scenario again
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions'] — run the task test command
+- run: ['python3', '-m', 'unittest', 'tests.test_live_work', 'tests.test_session_stream', 'tests.test_no_daemon', 'tests.test_extras', 'tests.test_cli', 'tests.test_interactive', 'tests.test_screen', 'tests.test_regions', 'tests.test_display', 'tests.test_retained_text', 'tests.test_work_section'] — run the adjacent suites that render the session state
+- read_file: CHANGELOG.md — read the unreleased section to add the change
+- read_file: docs/engine-contract.md — read the exact projects paragraph to correct
+- edit_file: docs/engine-contract.md — record the projects report as the engine gives it and how each project's own work is read
+- read_file: docs/engine-contract.md — verify the corrected projects paragraph
+- edit_file: README.md — state how each project's own work is read
+- read_file: README.md — verify the README paragraph reads correctly
+- run: ['grep', '-n', '^### \\|^## ', 'CHANGELOG.md'] — see the changelog section layout
+- read_file: CHANGELOG.md — read the fixed section head
+- edit_file: CHANGELOG.md — record this correction in the changelog
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', 'tests.test_live_work', 'tests.test_session_stream', 'tests.test_no_daemon'] — rerun the real-terminal and live-work suites after the stand-in scoping change
+- run: ['grep', '-n', 'IDLE_STATE_INTERVAL =', 'forgel_code/interactive.py'] — check how often the daemon report is read while idle
+- run: ['grep', '-rn', 'projects\\"', 'tests'] — find other fixtures of the projects answer
+- run: ['grep', '-rln', 'delivery_engine', 'tests'] — find every suite that uses the delivery engine stand-in
+- edit_file: tests/test_idle_session.py — keep the engine-stated work path covered
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_a_report_that_states_a_projects_work_is_shown_as_it_gave_it'] — run the new test for work the daemon states itself
+- run: ['git', 'diff', '--', 'forgel_code/interactive.py'] — review the client change as a whole
+- run: ['git', 'status', '--short'] — see the files this attempt changed
+- run: ['git', 'diff', '--stat'] — see the size of the change
+- delete_file: forgel_code/interactive.py.orig — remove a temporary artifact of this session's patching
+- delete_file: forgel_code/interactive.py.rej — remove a temporary artifact of this session's patching
+- run: ['ls', '.tmp_probe'] — list the temporary probe files to remove
+- delete_file: .tmp_probe/edit.py — remove the temporary editing helper
+- delete_file: .tmp_probe/edit2.py — remove the temporary editing helper
+- delete_file: .tmp_probe/fix1.patch — remove the temporary patch
+- delete_file: .tmp_probe/prove.py — remove the temporary proof helper
+- run: ['git', 'status', '--short'] — confirm only the intended files remain changed
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions'] — final run of the task test command
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — final run of the real-terminal session proof
+- read_file: tests/test_idle_session.py — check the module docstring still describes the behaviour
+- run: ['git', 'diff', '--', 'tests/delivery_engine.py'] — review the stand-in engine change
+- run: ['git', 'diff', '--', 'tests/test_release_audit_session.py'] — review the real-terminal proof change
+- edit_file: tests/test_release_audit_session.py — prove a change of one project's work arrives for that project while the owner waits
+- read_file: tests/test_release_audit_session.py — read the exact moving-step assertions to extend
+- edit_file: tests/test_release_audit_session.py — add the idle-change step to the real-terminal proof
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message', '-v'] — run the extended project-mode scenario
+- run: ['python3', '-c', "print('ok')"] — check whether a short python snippet may be run directly
+- run: ['python3', '-c', 'import pathlib\np = pathlib.Path(\'forgel_code/interactive.py\')\nt = p.read_text()\nold = \'                report = self.project_work_report(held, name)\'\nnew = "                report = \'\'  # proof"\nassert t.count(old) == 1, t.count(old)\np.write_text(t.replace(old, new))\nprint(\'off\')'] — disable the per-project work read to prove the real-terminal proof fails
+- run: ['grep', '-n', '^.\\{89,\\}', 'forgel_code/interactive.py', 'tests/test_idle_session.py', 'tests/delivery_engine.py', 'tests/test_release_audit_session.py', 'docs/engine-contract.md', 'README.md'] — check for over-long lines in the changed files
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — final full run of the real-terminal proof
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions'] — final task test command run
+- run: ['git', 'diff', '--', 'tests/test_idle_session.py'] — review the idle-session test change
+- run: ['git', 'status', '--short'] — final check of the changed files
+- run: ['git', 'diff', '--', 'CHANGELOG.md', 'README.md', 'docs/engine-contract.md'] — review the documentation changes
+- edit_file: README.md — keep the README paragraph readable
+- run: ['grep', '-n', 'black\\|flake8\\|ruff\\|line-length', 'pyproject.toml'] — see whether the project declares a formatter
