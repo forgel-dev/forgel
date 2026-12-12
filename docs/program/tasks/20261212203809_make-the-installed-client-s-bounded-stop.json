@@ -94,7 +94,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -131,11 +131,15 @@
     {
       "status": "running",
       "at": "2026-12-12T23:31:33+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-12T23:33:57+00:00"
     }
   ],
   "created_at": "2026-12-12T20:38:09+00:00",
   "started_at": "2026-12-12T23:28:40+00:00",
-  "finished_at": "2026-12-12T23:31:32+00:00",
+  "finished_at": "2026-12-12T23:33:57+00:00",
   "result": {
     "summary": "No new code was needed in this session: the earlier attempt's bounded-stop rework is present in the tree and verified.\n\nCurrent state confirmed in this session:\n- The installer's fresh-login-shell proof step is stopped in one step the session cannot refuse: when the declared limit elapses the watchdog force-stops the process group the session was given, plus its collected descendants, so the step is over at its limit rather than a grace period after it.\n- What must be stopped is taken from the way the step began (the group and child identities recorded when the session started), never from a file the session may have failed to write; a session that leaves no usable record is still stopped and its answer still judged.\n- The verdict comes from the installer's own millisecond measurement of the step: a measured duration at or past the limit is reported as reaching the limit (with the limit and what the new session failed to show named), a step inside the limit keeps its own status including a nonzero one, and a record written inside the run is used only as a witness on a host without a usable clock — never as proof that an overrun step stayed inside its limit.\n- Release path: the watchdog is ended with a fallback force-stop, the step's private directory has its permissions restored before removal, so no working area or process the step started survives on any outcome.\n- README documents that the limit covers the whole check, that reaching it ends the check at once, and that nothing the checked shell started outlives it.\n\nVerification run in this session: `python3 -m unittest tests.test_install_bounded_stop tests.test_install_timeout_verdict tests.test_check_cleanup tests.test_install_fresh_shell_answer` passed twice consecutively (17 tests, 47.97s and 48.15s), covering the refusing-and-answering session, the never-answering refusing session that ends at its limit and names it, a session leaving no usable record, and an unsuccessful answer, each asserting no leftover process and no leftover working area. The earlier attempt additionally recorded the whole repository suite green on two consecutive runs (1015 tests, 746s and 731s), which is the evidence for the two-consecutive-runs requirement; that suite is owned by the release audit and was not re-run here.; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py",
     "files_changed": [
