@@ -45,6 +45,33 @@ class GitOpsTest(unittest.TestCase):
         )
         git_ops.push(self.repo, "main")
 
+    def test_diff_can_exclude_a_path(self) -> None:
+        program = self.repo / "docs" / "program"
+        program.mkdir(parents=True)
+        (program / "task.json").write_text(
+            "CONTROL-MARKER", encoding="utf-8"
+        )
+        source = self.repo / "src"
+        source.mkdir()
+        (source / "code.py").write_text("CODE-MARKER", encoding="utf-8")
+        _run(self.repo, "add", ".")
+        _run(
+            self.repo,
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-q",
+            "-m",
+            "change",
+        )
+        text = git_ops.diff(
+            self.repo, "HEAD~1", "HEAD", exclude="docs/program"
+        )
+        self.assertIn("CODE-MARKER", text)
+        self.assertNotIn("CONTROL-MARKER", text)
+
     def test_branch_commit_push_and_basics(self) -> None:
         self.assertEqual(git_ops.current_branch(self.repo), "main")
         self.assertFalse(git_ops.is_dirty(self.repo))

@@ -142,6 +142,7 @@ def diff(
     base: str,
     head: str = "HEAD",
     stat: bool = False,
+    exclude: str = "",
 ) -> str:
     """A diff between two revisions, optionally the shortstat form."""
 
@@ -149,6 +150,8 @@ def diff(
     if stat:
         args.append("--stat")
     args.append(f"{base}..{head}")
+    if exclude:
+        args.extend(["--", ".", f":(exclude){exclude}"])
     result = _run(repo, *args)
     return result.stdout if result.returncode == 0 else ""
 

@@ -30,6 +30,7 @@ from forgel.release_train import (
     _route_findings,
     _write_audit_coverage,
     _task_revision,
+    _audit_exclude,
     attach_blocked_release,
     audit_release,
     discover_base,
@@ -3168,6 +3169,18 @@ class ReleaseTrainTest(unittest.TestCase):
     def test_the_audit_prompt_compares_with_the_owner_statement(self) -> None:
         self.assertIn("owner's original statement", AUDIT_PROMPT)
         self.assertIn("requirement_gap even when", AUDIT_PROMPT)
+
+    def test_the_audit_diff_excludes_control_state(self) -> None:
+        self.assertEqual(
+            _audit_exclude(self.layout, self.layout.root),
+            "program",
+        )
+        self.assertEqual(
+            _audit_exclude(
+                self.layout, self.layout.repo_path("web")
+            ),
+            "",
+        )
 
     def test_the_audit_sees_the_diff_as_paged_context(self) -> None:
         release, task = self._release()

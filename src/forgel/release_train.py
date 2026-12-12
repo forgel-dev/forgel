@@ -1129,6 +1129,30 @@ def resume_release(
 
 
 
+def _audit_exclude(layout: ProjectLayout, repo: Path) -> str:
+    """The control-state path the audit must not read as product code.
+
+    Task records, transcripts, specs and release records are control
+    bookkeeping: the auditor already receives the tasks directly in its
+    observation, so the path is not part of the product change set.
+    """
+
+    resolved = repo.resolve()
+    if layout.is_combined and resolved == layout.root.resolve():
+        relative = str(layout.paths().get("control") or "")
+    else:
+        try:
+            relative = layout.control.resolve().relative_to(
+                resolved
+            ).as_posix()
+        except ValueError:
+            return ""
+    relative = relative.strip("/")
+    if relative in {"", "."}:
+        return ""
+    return relative
+
+
 def _repo_diff(
     layout: ProjectLayout,
     release: Mapping[str, Any],
@@ -1167,8 +1191,9 @@ def _repo_diff(
         head = git_ops.head_sha(repo)
     except git_ops.GitOperationError as exc:
         return f"(cannot read HEAD: {exc})"
-    stat = git_ops.diff(repo, base, head, stat=True)
-    diff = git_ops.diff(repo, base, head)
+    exclude = _audit_exclude(layout, repo)
+    stat = git_ops.diff(repo, base, head, stat=True, exclude=exclude)
+    diff = git_ops.diff(repo, base, head, exclude=exclude)
     return f"base {base}..{head}\n\nStat:\n{stat or '(empty)'}\n\nDiff:\n{diff or '(empty)'}"
 
 
