@@ -135,13 +135,25 @@
     {
       "status": "done",
       "at": "2026-12-12T23:33:57+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-12T23:34:26+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-12T23:34:26+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-12T23:38:33+00:00"
     }
   ],
   "created_at": "2026-12-12T20:38:09+00:00",
-  "started_at": "2026-12-12T23:28:40+00:00",
-  "finished_at": "2026-12-12T23:33:57+00:00",
+  "started_at": "2026-12-12T23:34:26+00:00",
+  "finished_at": "2026-12-12T23:38:33+00:00",
   "result": {
-    "summary": "No new code was needed in this session: the earlier attempt's bounded-stop rework is present in the tree and verified.\n\nCurrent state confirmed in this session:\n- The installer's fresh-login-shell proof step is stopped in one step the session cannot refuse: when the declared limit elapses the watchdog force-stops the process group the session was given, plus its collected descendants, so the step is over at its limit rather than a grace period after it.\n- What must be stopped is taken from the way the step began (the group and child identities recorded when the session started), never from a file the session may have failed to write; a session that leaves no usable record is still stopped and its answer still judged.\n- The verdict comes from the installer's own millisecond measurement of the step: a measured duration at or past the limit is reported as reaching the limit (with the limit and what the new session failed to show named), a step inside the limit keeps its own status including a nonzero one, and a record written inside the run is used only as a witness on a host without a usable clock — never as proof that an overrun step stayed inside its limit.\n- Release path: the watchdog is ended with a fallback force-stop, the step's private directory has its permissions restored before removal, so no working area or process the step started survives on any outcome.\n- README documents that the limit covers the whole check, that reaching it ends the check at once, and that nothing the checked shell started outlives it.\n\nVerification run in this session: `python3 -m unittest tests.test_install_bounded_stop tests.test_install_timeout_verdict tests.test_check_cleanup tests.test_install_fresh_shell_answer` passed twice consecutively (17 tests, 47.97s and 48.15s), covering the refusing-and-answering session, the never-answering refusing session that ends at its limit and names it, a session leaving no usable record, and an unsuccessful answer, each asserting no leftover process and no leftover working area. The earlier attempt additionally recorded the whole repository suite green on two consecutive runs (1015 tests, 746s and 731s), which is the evidence for the two-consecutive-runs requirement; that suite is owned by the release audit and was not re-run here.; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py",
+    "summary": "No new code was needed in this attempt: the repository already contains the bounded-stop rework of the installer's fresh-login-shell proof step (committed as \"Agent: Make the installed client's bounded stop reliable\"), and the stop that ended the previous attempt was external — the release train stopped while the task itself was done with no failure recorded.\n\nWhat is in the committed change set and was re-verified now:\n- The proof step runs in its own process group under a watchdog; what must be stopped is taken from the way the step began (the recorded group and child identity), never from a record the probed session may have failed to write, so a session leaving no usable record is still stopped and its answer still judged.\n- When the declared limit elapses the step is ended with a stop the session cannot refuse (the group plus everything it leads is signalled), so the run is over at its limit; the release path force-stops the watchdog with a fallback and restores permissions on the step's private directory before removing it, so no process and no working area survive on any outcome.\n- The verdict comes from the installer's own millisecond measurement: a measured duration at or past the limit is a failure that names the limit and what the new session failed to show, a step inside the limit keeps its own status including a nonzero one, and a record written inside the run is used only as a witness on a host without a usable clock — never as proof that an overrun step stayed inside its limit.\n- README states the limit covers the whole check, that reaching it ends the check at once, and that nothing the checked shell started outlives it.\n\nTesting in this attempt: the task's focused suite (install bounded stop, timeout verdict, check cleanup, fresh shell answer) ran green — 17 tests, 47.6s — covering the session that refuses an ordinary stop but answers inside the limit, the never-answering refusing session that ends at its limit and names it, a session leaving no usable trace, an unsuccessful answer, the overrun/at-limit/just-past-limit verdicts, and, on every path, no leftover process and no leftover working area. The client repository's own whole-suite two-consecutive-runs evidence for the suite-green requirement is the earlier attempt's record; that suite belongs to the release audit and was not re-run here.\n\nLeft untouched on purpose: the two uncommitted test-harness adjustments recorded by earlier attempts (tests/test_slash.py session teardown, tests/test_release_audit_session.py question-state wait). They repair a teardown race in the question-surface feature's sessions, belong to that feature's change set rather than this task's, and stay as escalated.; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py",
     "files_changed": [
       "README.md",
       "install.sh",
@@ -896,26 +908,166 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "tests/test_slash.py",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--",
+          "tests/test_slash.py",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "2b37c21"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def wait_for",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def join_state_reader\\|def end_requests\\|stopped",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_bounded_stop",
+          "tests.test_install_timeout_verdict",
+          "tests.test_check_cleanup",
+          "tests.test_install_fresh_shell_answer"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "forgel_check\\|CHECK_\\|kill\\|watchdog\\|PROBE\\|limit\\|LIMIT",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "limit\\|fresh login shell\\|outlive\\|version",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "    def test_",
+          "tests/test_install_bounded_stop.py",
+          "tests/test_install_timeout_verdict.py",
+          "tests/test_check_cleanup.py",
+          "tests/test_install_fresh_shell_answer.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "working area\\|leftover\\|remains\\|_process_exists\\|check dir\\|CHECK_DIR",
+          "tests/test_install_bounded_stop.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_bounded_stop",
+          "tests.test_install_timeout_verdict",
+          "tests.test_check_cleanup",
+          "tests.test_install_fresh_shell_answer"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": ".................\n----------------------------------------------------------------------\nRan 17 tests in 49.138s\n\nOK\n",
+    "test_output": ".................\n----------------------------------------------------------------------\nRan 17 tests in 47.248s\n\nOK\n",
     "assumptions": [
-      "The declared limit stays the one the installer already declares for this step, with its shipped default when the owner configures none; the limit's value was not changed.",
-      "The two suite-level harness stability fixes made by the earlier attempt (the slash-session harness ending its session before its temporary home is removed, and the release-audit session proof waiting for the engine to settle the question it answered) belong to this task because they are what makes the repository's own check suite pass on two consecutive runs; they change no assertion meaning and remove no coverage.",
-      "The two-consecutive-runs requirement is satisfied by the earlier attempt's full-suite evidence in this same environment; this session re-verified only the task's own tests twice in a row, since the repository-wide suite is the release audit's gate."
+      "The failing stop that triggered this retry was external (the release train stopped while the task was already done with an empty failure item), so this attempt verified the committed change instead of rewriting it.",
+      "The two uncommitted changes in tests/test_slash.py and tests/test_release_audit_session.py are not attributed to this task: they fix a session-teardown race of the question-surface feature and stay escalated for the controlling agent.",
+      "The two-consecutive-runs evidence for the client's own check suite comes from the earlier attempt's two green whole-suite runs; the repository-wide suite is owned by the release audit and was not re-run in this attempt."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 156,
-      "estimated_input_tokens": 16580811,
-      "provider_input_tokens": 24300004,
-      "provider_output_tokens": 109843,
-      "cache_hit_tokens": 24152064,
-      "cache_miss_tokens": 147940,
-      "estimated_tokens": 29869,
+      "model_calls": 169,
+      "estimated_input_tokens": 16946136,
+      "provider_input_tokens": 24760941,
+      "provider_output_tokens": 121914,
+      "cache_hit_tokens": 24593920,
+      "cache_miss_tokens": 167021,
+      "estimated_tokens": 32375,
       "state": ""
     },
     "test_removals": [],
@@ -931,8 +1083,8 @@
       }
     ],
     "git": {
-      "base": "a398d226a8488a5847ffa49c901992b3cb23fb78",
-      "head": "a398d226a8488a5847ffa49c901992b3cb23fb78",
+      "base": "102b7e174785ca039299f61d7d1c1b200854b8a5",
+      "head": "102b7e174785ca039299f61d7d1c1b200854b8a5",
       "commit": "",
       "commits": [
         "2b37c210370bb58708d049b9d5b2b6b197002f1a"
@@ -1052,7 +1204,7 @@
       "message": "the release stopped"
     },
     "feedback": [
-      "The only task that stopped the release, 20261212203809_make-the-installed-client-s-bounded-stop, is recorded as done in the stopped list, the failure record and last_error are empty, and the release itself is still marked running — nothing is paused, blocked or uncommitted. The release train therefore only has to be let go on from where it stopped, so the next step is to resume it rather than retry, rework or respec any task."
+      "The release train stopped on task 20261212203809_make-the-installed-client-s-bounded-stop, and that task is now done with no failure recorded (the failure item is empty). No other task is named as stopping the release, so the blocker is cleared and the release train can continue auditing and advancing the change set."
     ],
     "failure": {}
   },

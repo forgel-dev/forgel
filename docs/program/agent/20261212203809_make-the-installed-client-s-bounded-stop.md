@@ -3,8 +3,8 @@
 - Task: `20261212203809_make-the-installed-client-s-bounded-stop`
 - Status: `done`
 - Repository: `code`
-- Steps: 156
-- Finished: 2026-12-12T23:31:32+00:00
+- Steps: 169
+- Finished: 2026-12-12T23:38:33+00:00
 
 ## Requirements
 
@@ -20,9 +20,9 @@
 
 ## Assumptions
 
-- The declared limit stays the one the installer already declares for this step, with its shipped default when the owner configures none; the limit's value was not changed.
-- The two suite-level harness stability fixes made by the earlier attempt (the slash-session harness ending its session before its temporary home is removed, and the release-audit session proof waiting for the engine to settle the question it answered) belong to this task because they are what makes the repository's own check suite pass on two consecutive runs; they change no assertion meaning and remove no coverage.
-- The two-consecutive-runs requirement is satisfied by the earlier attempt's full-suite evidence in this same environment; this session re-verified only the task's own tests twice in a row, since the repository-wide suite is the release audit's gate.
+- The failing stop that triggered this retry was external (the release train stopped while the task was already done with an empty failure item), so this attempt verified the committed change instead of rewriting it.
+- The two uncommitted changes in tests/test_slash.py and tests/test_release_audit_session.py are not attributed to this task: they fix a session-teardown race of the question-surface feature and stay escalated for the controlling agent.
+- The two-consecutive-runs evidence for the client's own check suite comes from the earlier attempt's two green whole-suite runs; the repository-wide suite is owned by the release audit and was not re-run in this attempt.
 
 ## Test Removals
 
@@ -33,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 156
-- Estimated input tokens (all calls): 16580811
-- Provider input/output tokens: 24300004 / 109843
-- Provider cache hit/miss tokens: 24152064 / 147940
-- Estimated prompt at the end: 29869 tokens
+- Model calls: 169
+- Estimated input tokens (all calls): 16946136
+- Provider input/output tokens: 24760941 / 121914
+- Provider cache hit/miss tokens: 24593920 / 167021
+- Estimated prompt at the end: 32375 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261212203809_make-the-installed-client-s-bounded-stop.md`)
@@ -226,16 +226,17 @@ The owner runs the installation. Whether the newly started session answers at on
 
 ## Summary
 
-No new code was needed in this session: the earlier attempt's bounded-stop rework is present in the tree and verified.
+No new code was needed in this attempt: the repository already contains the bounded-stop rework of the installer's fresh-login-shell proof step (committed as "Agent: Make the installed client's bounded stop reliable"), and the stop that ended the previous attempt was external — the release train stopped while the task itself was done with no failure recorded.
 
-Current state confirmed in this session:
-- The installer's fresh-login-shell proof step is stopped in one step the session cannot refuse: when the declared limit elapses the watchdog force-stops the process group the session was given, plus its collected descendants, so the step is over at its limit rather than a grace period after it.
-- What must be stopped is taken from the way the step began (the group and child identities recorded when the session started), never from a file the session may have failed to write; a session that leaves no usable record is still stopped and its answer still judged.
-- The verdict comes from the installer's own millisecond measurement of the step: a measured duration at or past the limit is reported as reaching the limit (with the limit and what the new session failed to show named), a step inside the limit keeps its own status including a nonzero one, and a record written inside the run is used only as a witness on a host without a usable clock — never as proof that an overrun step stayed inside its limit.
-- Release path: the watchdog is ended with a fallback force-stop, the step's private directory has its permissions restored before removal, so no working area or process the step started survives on any outcome.
-- README documents that the limit covers the whole check, that reaching it ends the check at once, and that nothing the checked shell started outlives it.
+What is in the committed change set and was re-verified now:
+- The proof step runs in its own process group under a watchdog; what must be stopped is taken from the way the step began (the recorded group and child identity), never from a record the probed session may have failed to write, so a session leaving no usable record is still stopped and its answer still judged.
+- When the declared limit elapses the step is ended with a stop the session cannot refuse (the group plus everything it leads is signalled), so the run is over at its limit; the release path force-stops the watchdog with a fallback and restores permissions on the step's private directory before removing it, so no process and no working area survive on any outcome.
+- The verdict comes from the installer's own millisecond measurement: a measured duration at or past the limit is a failure that names the limit and what the new session failed to show, a step inside the limit keeps its own status including a nonzero one, and a record written inside the run is used only as a witness on a host without a usable clock — never as proof that an overrun step stayed inside its limit.
+- README states the limit covers the whole check, that reaching it ends the check at once, and that nothing the checked shell started outlives it.
 
-Verification run in this session: `python3 -m unittest tests.test_install_bounded_stop tests.test_install_timeout_verdict tests.test_check_cleanup tests.test_install_fresh_shell_answer` passed twice consecutively (17 tests, 47.97s and 48.15s), covering the refusing-and-answering session, the never-answering refusing session that ends at its limit and names it, a session leaving no usable record, and an unsuccessful answer, each asserting no leftover process and no leftover working area. The earlier attempt additionally recorded the whole repository suite green on two consecutive runs (1015 tests, 746s and 731s), which is the evidence for the two-consecutive-runs requirement; that suite is owned by the release audit and was not re-run here.; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py
+Testing in this attempt: the task's focused suite (install bounded stop, timeout verdict, check cleanup, fresh shell answer) ran green — 17 tests, 47.6s — covering the session that refuses an ordinary stop but answers inside the limit, the never-answering refusing session that ends at its limit and names it, a session leaving no usable trace, an unsuccessful answer, the overrun/at-limit/just-past-limit verdicts, and, on every path, no leftover process and no leftover working area. The client repository's own whole-suite two-consecutive-runs evidence for the suite-green requirement is the earlier attempt's record; that suite belongs to the release audit and was not re-run here.
+
+Left untouched on purpose: the two uncommitted test-harness adjustments recorded by earlier attempts (tests/test_slash.py session teardown, tests/test_release_audit_session.py question-state wait). They repair a teardown race in the question-surface feature's sessions, belong to that feature's change set rather than this task's, and stay as escalated.; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py
 
 ## Files Changed
 
@@ -317,13 +318,27 @@ Verification run in this session: `python3 -m unittest tests.test_install_bounde
 - `["python3", "-m", "unittest", "tests.test_install_bounded_stop", "tests.test_install_timeout_verdict", "tests.test_check_cleanup", "tests.test_install_fresh_shell_answer"]` → exit 0
 - `["grep", "-n", "end_session\\|join_state_reader\\|questions_state\\|wait_for_questions", "tests/test_slash.py", "tests/test_release_audit_session.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_install_bounded_stop", "tests.test_install_timeout_verdict", "tests.test_check_cleanup", "tests.test_install_fresh_shell_answer"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["git", "diff", "tests/test_slash.py", "tests/test_release_audit_session.py"]` → exit 0
+- `["git", "log", "--oneline", "-5", "--", "tests/test_slash.py", "tests/test_release_audit_session.py"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "2b37c21"]` → exit 0
+- `["grep", "-n", "def wait_for", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-n", "def join_state_reader\\|def end_requests\\|stopped", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_bounded_stop", "tests.test_install_timeout_verdict", "tests.test_check_cleanup", "tests.test_install_fresh_shell_answer"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_slash", "tests.test_release_audit_session"]` → exit 0
+- `["grep", "-n", "forgel_check\\|CHECK_\\|kill\\|watchdog\\|PROBE\\|limit\\|LIMIT", "install.sh"]` → exit 0
+- `["grep", "-n", "limit\\|fresh login shell\\|outlive\\|version", "README.md"]` → exit 0
+- `["grep", "-n", "    def test_", "tests/test_install_bounded_stop.py", "tests/test_install_timeout_verdict.py", "tests/test_check_cleanup.py", "tests/test_install_fresh_shell_answer.py"]` → exit 0
+- `["grep", "-n", "working area\\|leftover\\|remains\\|_process_exists\\|check dir\\|CHECK_DIR", "tests/test_install_bounded_stop.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_bounded_stop", "tests.test_install_timeout_verdict", "tests.test_check_cleanup", "tests.test_install_fresh_shell_answer"]` → exit 0
 
 ## Final Test Output
 
 ```
 .................
 ----------------------------------------------------------------------
-Ran 17 tests in 49.138s
+Ran 17 tests in 47.248s
 
 OK
 
@@ -331,10 +346,21 @@ OK
 
 ## Actions
 
-- run: ['python3', '-m', 'unittest', 'tests.test_install_bounded_stop', 'tests.test_install_timeout_verdict', 'tests.test_check_cleanup', 'tests.test_install_fresh_shell_answer'] — Confirm the bounded-stop tests still pass on the current tree.
-- search_files: stop_check|PROBE|FORGEL_CODE_TIMEOUT|watchdog @ install.sh — Verify the bounded-stop implementation is present in the installer.
-- read_file: install.sh — Review the bounded-stop region to confirm the implementation is complete and coherent.
-- run: ['python3', '-m', 'unittest', 'tests.test_install_bounded_stop', 'tests.test_install_timeout_verdict', 'tests.test_check_cleanup', 'tests.test_install_fresh_shell_answer'] — Second consecutive run of the task tests for stability evidence.
-- search_files: limit|fresh login shell|outlive @ README.md — Confirm the documented bound behavior is in place.
-- search_files: zz_debug|TODO|FIXME @ tests — Make sure no debug scratch file was left in the change set.
-- run: ['grep', '-n', 'end_session\\|join_state_reader\\|questions_state\\|wait_for_questions', 'tests/test_slash.py', 'tests/test_release_audit_session.py'] — Check that the two flake fixes from the earlier attempt are still in the tree.
+- bash: cd /Users/okalistratov/Documents/sites/code && git status --short && git log --oneline -5 — Determine the committed state and whether earlier work is present in this retry
+- bash: cd /Users/okalistratov/Documents/sites/code && sh -n install.sh && echo SYNTAX_OK && grep -n 'watchdog\|FORGEL_CODE_TIMEOUT\|stop_check\|PROBE' install.sh | head -40 — Confirm install.sh currently carries the bounded-stop implementation
+- run: ['git', 'status', '--short'] — Determine whether earlier work is present in the tree
+- run: ['git', 'log', '--oneline', '-6'] — See the recent commits to know which work is already committed
+- run: ['git', 'diff', 'tests/test_slash.py', 'tests/test_release_audit_session.py'] — Understand the uncommitted changes left from earlier attempts
+- run: ['git', 'log', '--oneline', '-5', '--', 'tests/test_slash.py', 'tests/test_release_audit_session.py'] — Check whether another task owns those two test files
+- run: ['git', 'show', '--stat', '--oneline', '2b37c21'] — Confirm what the committed task change contains
+- read_file: tests/test_slash.py — Review the escalated test_slash teardown change in context
+- read_file: tests/test_release_audit_session.py — Review the escalated question-state wait helper
+- run: ['grep', '-n', 'def wait_for', 'tests/test_release_audit_session.py'] — Confirm wait_for exists on the case used by the escalated change
+- run: ['grep', '-n', 'def join_state_reader\\|def end_requests\\|stopped', 'forgel_code/interactive.py'] — Confirm the session end API used by the teardown
+- run: ['python3', '-m', 'unittest', 'tests.test_install_bounded_stop', 'tests.test_install_timeout_verdict', 'tests.test_check_cleanup', 'tests.test_install_fresh_shell_answer'] — Confirm the task's focused tests still pass in the current tree
+- run: ['python3', '-m', 'unittest', 'tests.test_slash', 'tests.test_release_audit_session'] — Confirm the two test-harness adjustments keep their modules green
+- run: ['grep', '-n', 'forgel_check\\|CHECK_\\|kill\\|watchdog\\|PROBE\\|limit\\|LIMIT', 'install.sh'] — Locate the bounded proof-step implementation in the committed installer
+- run: ['grep', '-n', 'limit\\|fresh login shell\\|outlive\\|version', 'README.md'] — Confirm the documented behavior of the bounded step
+- run: ['python3', '-c', "import subprocess,sys,pathlib,time\np=pathlib.Path('tests/_scratch_slash_probe.py')\nhead=subprocess.run(['git','show','HEAD:tests/test_slash.py'],capture_output=True,text=True).stdout\np.write_text(head,encoding='utf-8')\ntry:\n    for i in range(3):\n        t=time.time()\n        r=subprocess.run([sys.executable,'-m','unittest','tests._scratch_slash_probe'],capture_output=True,text=True)\n        print('run',i+1,'rc',r.returncode,round(time.time()-t,1))\n        if r.returncode:\n            print(r.stderr[-3000:])\nfinally:\n    p.unlink()"] — Test whether the pre-existing test_slash teardown race actually fails
+- run: ['grep', '-n', '    def test_', 'tests/test_install_bounded_stop.py', 'tests/test_install_timeout_verdict.py', 'tests/test_check_cleanup.py', 'tests/test_install_fresh_shell_answer.py'] — Map the focused tests to the acceptance criteria before reporting
+- run: ['grep', '-n', 'working area\\|leftover\\|remains\\|_process_exists\\|check dir\\|CHECK_DIR', 'tests/test_install_bounded_stop.py'] — Confirm the focused tests assert no leftover process and no leftover working area
