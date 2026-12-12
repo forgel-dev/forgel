@@ -1,0 +1,36 @@
+# Task Review: Make the installed client's bounded stop reliable
+
+- Task: `20261212203809_make-the-installed-client-s-bounded-stop`
+- Project: `forgel-1d2bf685`
+- Verdict: **PASS**
+- Finished: 2026-12-12T23:28:10+00:00
+
+## Summary
+
+The attributed change reworks the installer's fresh-login-shell proof step exactly as the specification asks. The step's verdict now comes from the installer's own start/end measurement (`measured -ge limit*1000` → exit 124), with the watchdog's `timed-out` record used only as a fallback when the host cannot time at all, so a limit recorded inside the run is never read as proof the step stayed inside it (FR-5). At the limit the watchdog now ends the check with an unrefusable `KILL` instead of a grace-period TERM-then-KILL, so the step ends at its bound rather than a grace period after it (FR-3, AC-1, AC-5); a step that answers inside the bound keeps its own status, a nonzero one included (FR-4, AC-6). The stop no longer depends on any record the check may not have written: the process group is fixed when the check starts and is guarded against the installer's own group, descendants are snapshotted before any signal is sent, and the stop runs on every path, success included (FR-1, FR-2, FR-8). Cleanup restores directory permissions before removing the private directory and force-stops a watchdog that ignores TERM, so no working area or started process survives on any outcome. Reporting on the passing and failing paths is unchanged in substance and the README paragraph is updated to state the new user-visible behaviour (bounded end, nothing left running) without carrying a volatile detail such as a concrete limit, grace period or polling interval. The commit contains only the files the task needs — `install.sh`, `README.md` and the installer's test modules, including a rewritten timeout-verdict module that forces the measured duration through a clock stand-in and still asserts no leftover working area — and no test was removed or weakened; the unrelated `tests/test_release_audit_session.py` and `tests/test_slash.py` edits were correctly left uncommitted and escalated. QA's environment gate and the task test command both pass, and the change touches no repository surface that would require a new declared e2e scenario beyond the real `install.sh` runs the tests already perform.
+
+## Requirements
+
+- FR-1: The installation stops everything the proof step started, including a session that will not stop on an ordinary request, on every outcome.: pass — `stop_check` is called from `cleanup_check` on every exit path and now signals the group, the pre-snapshotted descendants and the child itself; `tests/test_check_cleanup.py` and `tests/test_install_bounded_stop.py` run the real installer with a TERM-ignoring background loop and assert it is gone.
+- FR-2: What must be stopped is known from how the step began; a missing, unusable or stale trace never prevents the stop and never fails the installation.: pass — `CHECK_GROUP` is recorded at `start_check` and `check_processes`/`group_members` derive the target from it with numeric validation, an own-group guard and `|| true` on every signal; the `finished` marker and `await_decision` dependence were removed, and the no-usable-trace scenario (chmod 500 of the private directory) is exercised.
+- FR-3: When the declared limit elapses the step is ended unrefusably and reported as a failure naming the limit and what the session failed to show.: pass — The watchdog now goes straight to `stop_check KILL` at the bound (the TERM-then-grace sequence and `VERIFY_GRACE` are gone) and the main path sets `CHECK_STATUS=124` on the measured overrun; the timeout tests assert exit 124 and the limit in the report.
+- FR-4: A session that answers inside the limit keeps its own outcome and its leftovers are still stopped.: pass — The `wait`ed child status is only overwritten on a measured overrun; `cleanup_check` then stops the group regardless of outcome, covered by the answering-but-TERM-ignoring scenario.
+- FR-5: The verdict follows the installer's own measurement; a recorded limit never substitutes for it.: pass — The verdict is `measured >= limit*1000`; `timed-out` is consulted only in the branch where `started` or `ended` is unusable, which is explicitly commented and matches the shipped clock behaviour; `tests/test_install_timeout_verdict.py` forces in-bound, exactly-at-limit and past-limit distances through a clock stand-in.
+- FR-6/AC-7: A successful installation reports that a new login session finds the client plus the engine version in place and how it was obtained.: pass — The success report is unchanged in substance and the README keeps both the fresh-session statement and the engine version/derivation statement; the change does not touch that reporting path.
+- FR-7/AC-8: A failed installation reports the change made, where the client was placed and the next step, for wrong-resolution, unsuccessful answer and elapsed limit.: pass — The three failure messages remain distinct and are exercised by the installer test modules (`test_install.py`, `test_install_fresh_shell_answer.py`, `test_install_timeout_verdict.py`).
+- FR-8/AC-3/AC-4: On every outcome no working area of the step and no process it started remain.: pass — `cleanup_check` force-stops an unresponsive watchdog, restores permissions (`chmod -R u+rwX`) before `rm -rf` of the private directory, and the tests assert both process disappearance and an empty temporary area on passing, failing, timed-out and untraceable paths.
+- FR-9/AC-9: The client repository's own check suite passes twice in a row in the same environment.: pass — Deterministic gate is QA's: the QA verdict records a pass of the declared commands in the same environment, and the attributed tests are deterministic (bounded self-terminating background loops, forced clock).
+- AC-5/AC-6: Past-limit, exactly-at-limit and far-past-limit steps fail naming the limit; in-limit steps, including unsuccessful ones, are never reported as reaching it.: pass — `>=` comparison makes exactly-at-limit a timeout; the rewritten verdict test covers all three overrun distances plus an in-bound unsuccessful answer.
+- No weakened, skipped or deleted tests; no automated check that reads documentation.: pass — No test removals were detected; the rewritten `test_install_timeout_verdict.py` still asserts the verdict and the absence of a leftover check directory while making the measured duration deterministic, and no new check reads a documentation file.
+- Documentation is accurate, states behaviour and stable interfaces only, and is judged by reading it.: pass — The README paragraph added states the user-visible outcome (run ends at its limit, nothing left running, no working area left) without a concrete limit value, grace period, polling interval or internal structure; the installer's header comment was updated consistently.
+- The change is coherent and contains only the files it needs; unrelated, temporary or generated files are excluded.: pass — Only `install.sh`, `README.md` and the installer test modules are committed; the `tests/test_release_audit_session.py` and `tests/test_slash.py` worktree edits belong to other tasks and were correctly escalated rather than committed.
+
+## Blocking
+
+- none
+
+## Test Removals
+
+- none
+
+
