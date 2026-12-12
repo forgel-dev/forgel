@@ -5,7 +5,7 @@
 - Runtime: local + environment.yaml
 - Verdict: **PASS**
 - Exit code: 0
-- Finished: 2026-12-12T14:25:36+00:00
+- Finished: 2026-12-12T14:37:55+00:00
 
 ## Checks
 
@@ -14,21 +14,21 @@
 ## Output
 
 ```
-$ python3 -m unittest tests.test_client
+$ python3 -m unittest tests.test_client_terminal_decisions tests.test_client
 # cwd: /Users/okalistratov/Documents/sites/metaharness
-error: The session could not be continued: unknown project 'missing-project'
+.........error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpr7te6m7x/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpr7te6m7x/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpfa1fbo3w/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpfa1fbo3w/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-6eb8542b: 1 task(s) recorded and queued
+[plan] client-954162b2: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-.................error: task 20261212142536_broken-change is not complete (failed); its state is unchanged
-.error: task 20261212142536_add-a-health-endpoint needs --notes with the reason it is sent back
+.................error: task 20261212143754_broken-change is not complete (failed); its state is unchanged
+.error: task 20261212143754_add-a-health-endpoint needs --notes with the reason it is sent back
 ......
 ----------------------------------------------------------------------
-Ran 38 tests in 5.760s
+Ran 47 tests in 3.727s
 
 OK
 
