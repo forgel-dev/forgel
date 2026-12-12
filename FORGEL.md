@@ -220,6 +220,10 @@ the release policy changes.
 - **A failed publication never changes a task (D-126):** a task stays done
   when publishing its commit fails. Publication is retried automatically and
   the failure never changes the task's state or asks for it to be reworked.
+- **The daemon lock survives long calls (D-127):** a failed heartbeat
+  renewal is retried instead of stopping the heartbeat, and a watched long
+  call renews the lock before asking the liveness judge, so the lock never
+  depends on the model answering. The stale window is twenty minutes.
 - All committed project artifacts are English; local working notes outside
   the repository may be Russian.
 

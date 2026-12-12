@@ -182,6 +182,33 @@ class WatchedCommandTest(unittest.TestCase):
             lines,
         )
 
+    def test_the_lock_is_renewed_before_the_judge(self) -> None:
+        order: list[str] = []
+        watchdog.set_lock_renewer(lambda: order.append("renew"))
+        self.addCleanup(watchdog.set_lock_renewer, None)
+        judge = FakeJudge(
+            [Verdict(hung=False, reason="working")],
+            on_call=lambda: order.append("judge"),
+        )
+        code, output = self.run_watched(
+            _python("import time; time.sleep(0.6); print('done')"),
+            judge=judge,
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("renew", order)
+        self.assertIn("judge", order)
+        self.assertLess(order.index("renew"), order.index("judge"))
+
+    def test_the_lock_is_renewed_without_a_judge(self) -> None:
+        calls: list[int] = []
+        watchdog.set_lock_renewer(lambda: calls.append(1))
+        self.addCleanup(watchdog.set_lock_renewer, None)
+        code, output = self.run_watched(
+            _python("print('ok')"), judge=None
+        )
+        self.assertEqual(code, 0)
+        self.assertTrue(calls)
+
     def test_the_judge_sees_the_busiest_process_stack(self) -> None:
         judge = FakeJudge([Verdict(hung=True, reason="spinning")])
         with mock.patch.object(

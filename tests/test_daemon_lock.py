@@ -4,11 +4,19 @@ import os
 import socket
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from forgel.config import Settings
-from forgel.daemon import ensure_daemon, run_daemon
+from forgel.daemon import (
+    DAEMON_STALE_SECONDS,
+    acquire_daemon,
+    ensure_daemon,
+    release_daemon,
+    run_daemon,
+)
 from forgel.ledger import Ledger
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -78,6 +86,36 @@ class DaemonLockTest(unittest.TestCase):
         thread.start()
         thread.join(5)
         self.assertEqual(renewed, [True])
+
+    def test_a_heartbeat_failure_retries_instead_of_stopping(self) -> None:
+        real = self.ledger.heartbeat_daemon_lock
+        calls: list[int] = []
+
+        def flaky(pid: int, host: str) -> bool:
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("database is locked")
+            return real(pid, host)
+
+        with mock.patch.dict(
+            os.environ, {"FORGEL_DAEMON_HEARTBEAT": "0.02"}
+        ):
+            with mock.patch.object(
+                self.ledger, "heartbeat_daemon_lock", side_effect=flaky
+            ):
+                lease = acquire_daemon(
+                    self.ledger, log=lambda _m: None
+                )
+                assert lease is not None
+                time.sleep(0.2)
+                _pid, _host, _stop, lost, thread = lease
+                self.assertFalse(lost.is_set())
+                self.assertTrue(thread.is_alive())
+                release_daemon(self.ledger, lease)
+        self.assertGreaterEqual(len(calls), 2)
+
+    def test_the_stale_window_is_twenty_minutes(self) -> None:
+        self.assertEqual(DAEMON_STALE_SECONDS, 1_200.0)
 
     def test_the_daemon_does_not_run_while_a_live_lock_exists(self) -> None:
         self.assertTrue(

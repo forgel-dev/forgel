@@ -1737,7 +1737,7 @@ def next_retry_wait(ledger: Ledger) -> float | None:
 
 
 DAEMON_HEARTBEAT_SECONDS = 300.0
-DAEMON_STALE_SECONDS = 600.0
+DAEMON_STALE_SECONDS = 1_200.0
 
 
 def _daemon_seconds(name: str, default: float) -> float:
@@ -1786,9 +1786,13 @@ def acquire_daemon(
             try:
                 renewed = ledger.heartbeat_daemon_lock(pid, host)
             except Exception as exc:  # noqa: BLE001 - the lock decides
-                log(f"[daemon] heartbeat failed: {exc}")
-                lost.set()
-                return
+                # A transient database failure must not kill the heartbeat;
+                # retry on the next interval instead of losing the lock.
+                log(
+                    f"[daemon] heartbeat failed: {exc}; retrying "
+                    f"in {interval:g}s"
+                )
+                continue
             if not renewed:
                 lost.set()
                 log("[daemon] the lock was taken over; stopping")
@@ -1796,6 +1800,12 @@ def acquire_daemon(
 
     thread = threading.Thread(target=beat, daemon=True)
     thread.start()
+    from . import watchdog
+
+    def renew() -> None:
+        ledger.heartbeat_daemon_lock(pid, host)
+
+    watchdog.set_lock_renewer(renew)
     return pid, host, stop, lost, thread
 
 
@@ -1804,6 +1814,9 @@ def release_daemon(
     lease: tuple[int, str, threading.Event, threading.Event, threading.Thread],
 ) -> None:
     pid, host, stop, _lost, thread = lease
+    from . import watchdog
+
+    watchdog.set_lock_renewer(None)
     stop.set()
     thread.join(5)
     try:

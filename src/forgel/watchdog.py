@@ -79,6 +79,33 @@ def no_verdict_checks() -> int:
     return value if value > 0 else NO_VERDICT_CHECKS
 
 
+_LOCK_RENEW: Callable[[], Any] | None = None
+
+
+def set_lock_renewer(renewer: Callable[[], Any] | None) -> None:
+    """Register the runtime lock renewal for long watched calls.
+
+    The daemon registers it when it takes the lock; a watched call renews the
+    lock before asking the judge, so the renewal does not depend on the model
+    answering.
+    """
+
+    global _LOCK_RENEW
+    _LOCK_RENEW = renewer
+
+
+def renew_lock() -> None:
+    """Renew the runtime lock; a failure never breaks the watch."""
+
+    renewer = _LOCK_RENEW
+    if renewer is None:
+        return
+    try:
+        renewer()
+    except Exception:  # noqa: BLE001 - the heartbeat thread owns failures
+        pass
+
+
 @dataclass
 class CallProgress:
     """The transfer counters of one guarded call.
@@ -1114,6 +1141,7 @@ def watch_process(
     reader.start()
     observer = ProcessObserver(proc.pid, capture)
     observer.start()
+    renew_lock()
     started = time.monotonic()
     after = after_seconds()
     interval = interval_seconds()
@@ -1148,6 +1176,7 @@ def watch_process(
             evidence.update(process_state(proc.pid))
             evidence.update(_busy_process(observer))
             check_started = now
+            renew_lock()
             verdict = diagnoser(context, evidence)
             previous_size = size
             previous_at = now
@@ -1263,6 +1292,7 @@ def guard_call(
     worker.start()
     observer = ProcessObserver(os.getpid())
     observer.start()
+    renew_lock()
     started = time.monotonic()
     after = after_seconds()
     interval = interval_seconds()
@@ -1294,6 +1324,7 @@ def guard_call(
             }
             evidence.update(_busy_process(observer))
             check_started = now
+            renew_lock()
             verdict = diagnoser(context, evidence)
             if verdict is not None and renew is not None:
                 # A working judge renews the call's own budget: the model call
