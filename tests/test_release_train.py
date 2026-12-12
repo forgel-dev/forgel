@@ -15,7 +15,7 @@ from forgel.controller import Decision, OPERATIONS
 from forgel.daemon import next_retry_wait, run_once
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
-from forgel.model import ScriptedModelClient
+from forgel.model import ModelError, ScriptedModelClient
 from forgel.program_manifest import set_entries, write_program
 from forgel.projects import create_project
 from forgel.providers.github import GithubProvider
@@ -112,6 +112,13 @@ MINOR_AUDIT = json.dumps(
         ],
     }
 )
+
+
+class _BrokenClient:
+    """A model client whose transport fails, for the resume test."""
+
+    def complete(self, messages, model=None):  # noqa: ANN001
+        raise ModelError("model unavailable")
 
 
 def _run(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -3191,6 +3198,126 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertNotIn("DIFF-BODY-MARKER", observation)
         self.assertIn('"diff_chars"', observation)
         self.assertIn('"diff_pages"', observation)
+
+    def test_the_audit_asks_again_when_a_reply_has_no_verdict(self) -> None:
+        release, task = self._release()
+        client = ScriptedModelClient(
+            ["I need more context.", PASS_AUDIT]
+        )
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 2)
+        self.assertIn(
+            "no audit verdict", client.requests[1][-1].content
+        )
+
+    def test_the_audit_reads_a_page_request_without_an_action(self) -> None:
+        release, task = self._release()
+        client = ScriptedModelClient(
+            [
+                json.dumps({"key": "observation", "page": 1}),
+                PASS_AUDIT,
+            ]
+        )
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+        self.assertTrue(passed)
+        self.assertIn(
+            "observation", client.requests[1][-1].content
+        )
+
+    def test_the_audit_retries_a_bad_reply_until_a_verdict(self) -> None:
+        release, task = self._release()
+        client = ScriptedModelClient(
+            ["no verdict", "still no verdict", PASS_AUDIT]
+        )
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+        self.assertTrue(passed)
+        self.assertEqual(len(client.requests), 3)
+
+    def test_the_audit_resumes_the_model_with_stored_runs(self) -> None:
+        release, task = self._release()
+        units = patch(
+            "forgel.release_train._run_program_units",
+            return_value=("units-done", []),
+        )
+        e2e = patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("e2e-done", []),
+        )
+        with units as unit_mock, e2e as e2e_mock:
+            failed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                _BrokenClient(),
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+            self.assertFalse(failed)
+            self.assertEqual(release["audit"]["phase"], "model")
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                ScriptedModelClient([PASS_AUDIT]),
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+        self.assertTrue(passed)
+        self.assertEqual(unit_mock.call_count, 1)
+        self.assertEqual(e2e_mock.call_count, 1)
 
     def test_the_audit_reads_a_paged_context_page(self) -> None:
         release, task = self._release()

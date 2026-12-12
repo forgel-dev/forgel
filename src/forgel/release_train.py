@@ -64,8 +64,6 @@ RELEASE_RETRY_SECONDS = 60
 UNRESOLVED_RELEASE_DETAIL = (
     "the release has a failed or cancelled task"
 )
-MAX_DIFF_CHARS = 60_000
-MAX_STAT_CHARS = 8_000
 RELEASE_CLASSES = {"patch", "minor", "major"}
 CHANGELOG_SECTION = re.compile(
     r"^##\s+\[?v?(\d+\.\d+\.\d+(?:[-+][^\]]*)?)\]?", re.MULTILINE
@@ -1307,6 +1305,30 @@ def _audit_observation(
     )
 
 
+def _page_request(raw: str) -> tuple[str, int] | None:
+    """A context-page request in any reasonable shape the model returns."""
+
+    for item in reversed(json_objects(raw)):
+        if not isinstance(item, dict):
+            continue
+        action = str(item.get("action") or "").strip().lower()
+        key = item.get("key") or item.get("item") or item.get("context")
+        page = item.get("page")
+        if action in {"context_page", "read_page", "page"}:
+            try:
+                number = int(page or 1)
+            except (TypeError, ValueError):
+                number = 0
+            return str(key or ""), number
+        if key is not None and page is not None and not action:
+            try:
+                number = int(page)
+            except (TypeError, ValueError):
+                continue
+            return str(key), number
+    return None
+
+
 def _parse_audit(raw: str) -> dict[str, Any]:
     for item in reversed(json_objects(raw)):
         if "verdict" in item:
@@ -1461,10 +1483,10 @@ def _run_program_e2e(
     lines: list[str] = []
     failures: list[tuple[str, int, str]] = []
     for check, code, text in results:
-        tail = text.strip()[-4_000:]
-        lines.append(f"$ {check['command']}\nexit {code}\n" + tail)
+        output = text.strip()
+        lines.append(f"$ {check['command']}\nexit {code}\n" + output)
         if code != 0:
-            failures.append((str(check["command"]), code, tail))
+            failures.append((str(check["command"]), code, output))
     return "\n\n".join(lines), failures
 
 
@@ -1510,11 +1532,37 @@ def _run_program_units(
     lines: list[str] = []
     failures: list[tuple[str, int, str]] = []
     for check, code, text in results:
-        tail = text.strip()[-4_000:]
-        lines.append(f"$ {check['command']}\nexit {code}\n" + tail)
+        output = text.strip()
+        lines.append(f"$ {check['command']}\nexit {code}\n" + output)
         if code != 0:
-            failures.append((str(check["command"]), code, tail))
+            failures.append((str(check["command"]), code, output))
     return "\n\n".join(lines), failures
+
+
+def _audit_run_path(
+    layout: ProjectLayout, release: Mapping[str, Any], name: str
+) -> Path:
+    return release_path(layout, str(release["id"]), f"audit-{name}.txt")
+
+
+def _read_audit_run(
+    layout: ProjectLayout, release: Mapping[str, Any], name: str
+) -> str | None:
+    try:
+        return _audit_run_path(layout, release, name).read_text(
+            encoding="utf-8"
+        )
+    except OSError:
+        return None
+
+
+def _write_audit_run(
+    layout: ProjectLayout,
+    release: Mapping[str, Any],
+    name: str,
+    text: str,
+) -> None:
+    write_text(_audit_run_path(layout, release, name), text)
 
 
 def audit_release(
@@ -1529,11 +1577,15 @@ def audit_release(
 ) -> bool:
     """Run the whole-change-set audit. Returns True when the release passes."""
 
-    audit = dict(release.get("audit") or {})
-    audit["task_ids"] = [str(task["id"]) for task in items]
-    audit["revisions"] = {
+    previous = dict(release.get("audit") or {})
+    audit = dict(previous)
+    current_revisions = {
         str(task["id"]): _task_revision(task) for task in items
     }
+    same_change = previous.get("revisions") == current_revisions
+    stored_phase = str(previous.get("phase") or "")
+    audit["task_ids"] = [str(task["id"]) for task in items]
+    audit["revisions"] = current_revisions
     audit["at"] = _now()
     if client is None:
         audit["verdict"] = "skipped"
@@ -1547,8 +1599,34 @@ def audit_release(
         save_release(layout, release)
         log(f"[release] {release['id']}: audit requires a model")
         return False
-    unit_text, _unit_failures = _run_program_units(layout, client, log)
-    e2e_text, _e2e_failures = _run_program_e2e(layout, client, log)
+    unit_text: str | None = None
+    e2e_text: str | None = None
+    if same_change and stored_phase in {"model", "done"}:
+        unit_text = _read_audit_run(layout, release, "units")
+        e2e_text = _read_audit_run(layout, release, "e2e")
+    if unit_text is None:
+        if same_change and stored_phase in {"e2e", "model", "done"}:
+            unit_text = _read_audit_run(layout, release, "units")
+        if unit_text is None:
+            unit_text, _unit_failures = _run_program_units(
+                layout, client, log
+            )
+            _write_audit_run(layout, release, "units", unit_text)
+        audit["phase"] = "e2e"
+        release["audit"] = audit
+        save_release(layout, release)
+        e2e_text, _e2e_failures = _run_program_e2e(
+            layout, client, log
+        )
+        _write_audit_run(layout, release, "e2e", e2e_text)
+    elif e2e_text is None:
+        e2e_text, _e2e_failures = _run_program_e2e(
+            layout, client, log
+        )
+        _write_audit_run(layout, release, "e2e", e2e_text)
+    audit["phase"] = "model"
+    release["audit"] = audit
+    save_release(layout, release)
     diffs = {
         repo_id: _repo_diff(layout, release, repo_id)
         for repo_id in _repo_tasks(release, items)
@@ -1587,38 +1665,50 @@ def audit_release(
         ),
     ]
     try:
+        corrections = 0
         while True:
             raw = client.complete(
                 messages,
                 model=project_model_name(layout.control),
             )
-            objects = json_objects(raw)
-            last = objects[-1] if objects else None
-            if (
-                isinstance(last, dict)
-                and str(last.get("action") or "") == "context_page"
-            ):
-                key = str(last.get("key") or "").strip()
-                try:
-                    page = int(last.get("page") or 1)
-                except (TypeError, ValueError):
-                    page = 0
-                try:
-                    text = window.read(key, page)
-                except (KeyError, ValueError) as exc:
-                    text = f"cannot read that context: {exc}"
+            try:
+                parsed = _parse_audit(raw)
+                break
+            except ValueError:
+                request = _page_request(raw)
+                if request is not None:
+                    key, page = request
+                    try:
+                        text = window.read(key, page)
+                    except (KeyError, ValueError) as exc:
+                        text = f"cannot read that context: {exc}"
+                    messages.append(ModelMessage("assistant", raw))
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            text
+                            + "\n\nReturn the audit JSON now, or request "
+                            "another page.",
+                        )
+                    )
+                    continue
+                corrections += 1
+                log(
+                    f"[release] {release['id']}: the auditor reply had no "
+                    f"verdict; asking again ({corrections})"
+                )
+                log(f"[release] {release['id']}: auditor reply:\n{raw}")
                 messages.append(ModelMessage("assistant", raw))
                 messages.append(
                     ModelMessage(
                         "user",
-                        text
-                        + "\n\nReturn the audit JSON now, or request "
-                        "another page.",
+                        "Your previous message contained no audit verdict. "
+                        "Return exactly one JSON object with \"verdict\" set "
+                        "to \"pass\" or \"fail\", plus \"summary\", "
+                        "\"findings\" and \"coverage\". To read a page "
+                        "instead, return only " + CONTEXT_ACTION + ".",
                     )
                 )
-                continue
-            parsed = _parse_audit(raw)
-            break
     except (ModelError, ValueError) as exc:
         # An infrastructure error says nothing about the change set: it does
         # not consume an audit round and does not stop the release.
@@ -1632,6 +1722,7 @@ def audit_release(
     audit["rounds"] = int(audit.get("rounds") or 0) + 1
     audit["errors"] = 0
     audit.update(parsed)
+    audit["phase"] = "done"
     audit["at"] = _now()
     _write_audit_coverage(layout, release, audit)
     report = f"{RELEASES_DIR}/{release['id']}/audit.md"
