@@ -94,7 +94,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -111,11 +111,15 @@
     {
       "status": "running",
       "at": "2026-12-12T23:25:59+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-12T23:28:16+00:00"
     }
   ],
   "created_at": "2026-12-12T20:38:09+00:00",
   "started_at": "2026-12-12T20:38:09+00:00",
-  "finished_at": "2026-12-12T23:25:59+00:00",
+  "finished_at": "2026-12-12T23:28:16+00:00",
   "result": {
     "summary": "Reworked the installer's fresh-login-shell proof step so it is always stopped inside the limit it declares, keeps the answer of a session that answered inside that limit, decides the verdict from its own measurement, and leaves nothing running or behind.\n\nWhat changed in `install.sh`:\n- The step is stopped in one unrefusable step. When the declared limit elapses the watchdog ends the whole check at once with a forceful stop of the process group the session was given, instead of a graceful request followed by a two-second grace and a second stop, so the step is over at its limit and not a grace period after it.\n- The verdict is the installer's own measurement of the step's duration: a measured time at or past the limit fails with the limit named; a step inside the limit keeps its own status, nonzero included. The watchdog's record is now only a witness for a host whose clock cannot time the step at all, never proof that an overran step stayed inside its limit.\n- What to stop comes from the way the step began (the group recorded when the session was started), never from a file the session may have failed to write: a session that leaves no usable record is still stopped, and its answer is still judged by the installer's measurement.\n- `stop_check` now collects the group members and the descendant tree before signalling anything, so a process that is reparented the moment its parent is stopped is still reached; the installer's own group is never signalled.\n- The watchdog itself is released with a fallback forceful stop, and the step's private directory has its permissions restored before removal, so a session that made its own working area unwritable no longer leaves it behind.\n- Removed the now unused grace period, decision wait and decision-record path.\n\nAlso documented in `README.md` that the limit covers the whole check, that reaching it ends the check at once, and that nothing the checked shell started outlives it.\n\nTests: added `tests/test_install_bounded_stop.py` with four scenarios against the real `install.sh` (a session that refuses an ordinary stop and answers; one that never answers and refuses the stop, proving the step ends at its limit and names it; one that leaves no usable record of the step; one whose own answer is unsuccessful), each proving no process the step started survives and no working area remains. Two existing suite flakes were fixed: the slash-session harness now ends its session before its temporary home is removed, and the release-audit session proof waits for the engine to settle the question it answered instead of reading the record immediately. The existing bounded-check tests that need the probed session to act inside its limit now configure a three-second bound (their one-second bound measured the interpreter that starts the session, not the session), with their clock distances expressed against that bound and their assertions unchanged.\n\nThe client repository's own check suite ran twice in a row on the final state with every check green (1015 tests, 746s and 731s).; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py",
     "files_changed": [
