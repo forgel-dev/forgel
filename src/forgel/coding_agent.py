@@ -2286,6 +2286,7 @@ class CodingAgent:
                             touched,
                             runner,
                             environment.env_map if environment else None,
+                            log=log,
                         )
                     action_summary = self._action_summary(action)
                     reason = str(action.get("reason") or "").strip()
@@ -2392,6 +2393,7 @@ class CodingAgent:
                     final_command,
                     runner=runner,
                     extra_env=environment.env_map if environment else None,
+                    log=log,
                 )
                 test_output += output
                 commands.append(
@@ -2909,6 +2911,7 @@ Files:
         touched: set[str],
         runner: CommandRunner | None = None,
         extra_env: Mapping[str, str] | None = None,
+        log: Callable[[str], None] | None = None,
     ) -> tuple[str, dict[str, Any] | None]:
         kind = str(action.get("action"))
         try:
@@ -2933,6 +2936,7 @@ Files:
                         touched,
                         runner,
                         extra_env,
+                        log=log,
                     )
                     blocks.append(
                         f"--- {sub.get('path') or ''} ---\n{observation}"
@@ -3115,6 +3119,7 @@ Files:
                     command,
                     runner=runner,
                     extra_env=extra_env,
+                    log=log,
                 )
                 return (
                     f"exit code {code}\n{_cap(output)}",
@@ -3145,6 +3150,7 @@ Files:
                     ["sh", "-c", command],
                     runner=runner,
                     extra_env=extra_env,
+                    log=log,
                 )
                 return (
                     f"exit code {code}\n{_cap(output)}",
@@ -3405,6 +3411,7 @@ Files:
         command: Sequence[str],
         runner: CommandRunner | None = None,
         extra_env: Mapping[str, str] | None = None,
+        log: Callable[[str], None] | None = None,
     ) -> tuple[int, str]:
         if runner is not None:
             try:
@@ -3428,6 +3435,7 @@ Files:
                 cwd=str(repo),
             ),
             diagnoser=watchdog.diagnoser_from(self.client),
+            log=log,
         )
         return code, _cap(output)
 

@@ -58,7 +58,7 @@ class WatchedCommandTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.cwd = Path(self.tmp.name)
 
-    def run_watched(self, argv, judge):
+    def run_watched(self, argv, judge, log=None):
         with mock.patch.dict(
             os.environ,
             {
@@ -77,6 +77,7 @@ class WatchedCommandTest(unittest.TestCase):
                     cwd=str(self.cwd),
                 ),
                 diagnoser=judge,
+                log=log,
             )
 
     def test_a_fast_command_runs_without_the_judge(self) -> None:
@@ -162,6 +163,24 @@ class WatchedCommandTest(unittest.TestCase):
         self.assertIn("the watchdog stopped the command", output)
         self.assertIn("did not answer", output)
         self.assertLess(time.monotonic() - started, 10.0)
+
+    def test_a_verdict_is_written_to_the_log(self) -> None:
+        judge = FakeJudge([Verdict(hung=False, reason="still working")])
+        lines: list[str] = []
+        code, output = self.run_watched(
+            _python("import time; time.sleep(0.6); print('done')"),
+            judge=judge,
+            log=lines.append,
+        )
+        self.assertEqual(code, 0)
+        self.assertTrue(
+            any(
+                "[watchdog] alive" in line
+                and "still working" in line
+                for line in lines
+            ),
+            lines,
+        )
 
     def test_the_judge_sees_the_busiest_process_stack(self) -> None:
         judge = FakeJudge([Verdict(hung=True, reason="spinning")])
