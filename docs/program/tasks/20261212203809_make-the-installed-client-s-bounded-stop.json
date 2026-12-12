@@ -1,0 +1,105 @@
+{
+  "id": "20261212203809_make-the-installed-client-s-bounded-stop",
+  "title": "Make the installed client's bounded stop reliable",
+  "spec": "docs/program/specs/20261212203809_make-the-installed-client-s-bounded-stop.md",
+  "summary": "An installation of the client must always be able to stop a running client within its declared bound, including a client that ignores a graceful stop, and must report the successful stop rather than failing on a missing record of the running process.",
+  "requirements": [
+    "The installation stops everything the proof step started, including a session that will not stop on an ordinary request and anything that session left running, on every outcome of the step.",
+    "The installation can always tell what it must stop from the way it began the step; a session that leaves no usable trace, an unusable trace or a trace naming a session already ended never prevents that stop and never fails the installation.",
+    "When the declared limit elapses, the step is ended in a way the session cannot refuse, and the run is reported as a failure that names the limit and what the new session failed to show.",
+    "When the step answers inside the declared limit, the installation keeps that answer's own outcome and still stops whatever the step left running.",
+    "The outcome of the step follows the installation's own measurement of how long the step took; a limit recorded inside the run but never confirmed by that measurement is never read as proof that the step stayed inside it.",
+    "A successful installation reports that a newly started login session finds the installed client, together with the engine version in place and how it was obtained.",
+    "A failed installation reports the change it made, where the client was placed and the next step the owner can take, for a session that found the wrong thing, for a session that answered unsuccessfully and for a session that reached the limit.",
+    "On every outcome — success, unsuccessful answer, elapsed limit and missing trace — the installation leaves no working area of the step and no process it started behind.",
+    "The client repository's own check suite completes with every check passing on two consecutive runs in the same environment."
+  ],
+  "acceptance": [
+    "An installation whose probed session never answers and will not stop on an ordinary request ends inside the declared limit, fails with a report naming that limit, and leaves neither the session nor anything it started running.",
+    "An installation whose probed session will not stop on an ordinary request but answers inside the limit ends inside the limit, keeps that answer's own outcome, and leaves nothing the step started running.",
+    "An installation whose probed session leaves no usable trace of what it started still stops everything it started and ends on that session's real outcome, never failing for want of the trace.",
+    "No process started by the step survives the run on the passing path or on any failing path, and no working area created for the step remains.",
+    "A step that runs past the declared limit but ends on its own before any internal limit is confirmed is reported as a failure naming the limit, and the same holds when the step ends exactly at the limit and well past it.",
+    "A step that finishes inside the declared limit keeps its own outcome, including an unsuccessful one, and is never reported as having reached the limit.",
+    "A successful installation reports that a newly started login session finds the installed client, together with the engine version in place.",
+    "A failed installation reports the change it made, where the client was placed and the next step, for a session that found the wrong thing, for a session that answered unsuccessfully and for a session that reached the limit.",
+    "The client repository's own check suite passes with every check green on one run and again on the immediately following run in the same environment."
+  ],
+  "work_packages": [
+    {
+      "title": "A stop that cannot be refused and never depends on a trace",
+      "requirements": [
+        0,
+        1,
+        2,
+        7
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "An outcome drawn from the installation's own measurement",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Honest reporting of success and of failure",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "The client's own check suite green twice in a row",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-12T20:38:09+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-12T20:38:09+00:00"
+    }
+  ],
+  "created_at": "2026-12-12T20:38:09+00:00",
+  "started_at": "2026-12-12T20:38:09+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
