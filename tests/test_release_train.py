@@ -31,6 +31,7 @@ from forgel.release_train import (
     _write_audit_coverage,
     _task_revision,
     attach_blocked_release,
+    audit_release,
     discover_base,
     eligible_pending_task,
     finalize_release,
@@ -3167,6 +3168,54 @@ class ReleaseTrainTest(unittest.TestCase):
     def test_the_audit_prompt_compares_with_the_owner_statement(self) -> None:
         self.assertIn("owner's original statement", AUDIT_PROMPT)
         self.assertIn("requirement_gap even when", AUDIT_PROMPT)
+
+    def test_the_audit_sees_the_diff_as_paged_context(self) -> None:
+        release, task = self._release()
+        diffs = {"web": "DIFF-BODY-MARKER\n" * 1_000}
+        observation = _audit_observation(
+            self.layout, self.project, release, [task], diffs
+        )
+        self.assertNotIn("DIFF-BODY-MARKER", observation)
+        self.assertIn('"diff_chars"', observation)
+        self.assertIn('"diff_pages"', observation)
+
+    def test_the_audit_reads_a_paged_context_page(self) -> None:
+        release, task = self._release()
+        items = [task]
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "action": "context_page",
+                        "key": "observation",
+                        "page": 1,
+                    }
+                ),
+                PASS_AUDIT,
+            ]
+        )
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                items,
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+        self.assertTrue(passed)
+        self.assertGreaterEqual(len(client.requests), 2)
+        self.assertIn(
+            "observation", client.requests[1][-1].content
+        )
 
     def test_the_audit_keeps_third_party_changes_by_default(self) -> None:
         text = " ".join(AUDIT_PROMPT.split())

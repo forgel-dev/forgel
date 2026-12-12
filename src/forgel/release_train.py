@@ -29,6 +29,7 @@ from typing import Any, Callable, Mapping
 from . import git_ops, prerelease, tasks, versions
 from .artifacts import write_json, write_text
 from .config import Settings
+from .context_window import CONTEXT_ACTION, ContextWindow, Item, PAGE_CHARS
 from .instructions import instruction_context
 from .layout import ProjectLayout
 from .ledger import Ledger
@@ -1200,6 +1201,7 @@ def _audit_observation(
     project: Mapping[str, Any],
     release: Mapping[str, Any],
     items: list[dict[str, Any]],
+    diffs: Mapping[str, str] | None = None,
 ) -> str:
     # The spec module imports the runtime model, which imports this module;
     # the local import avoids the cycle at load time.
@@ -1214,6 +1216,22 @@ def _audit_observation(
     except OSError:
         coverage_text = ""
     grouped = _repo_tasks(release, items)
+    if diffs is None:
+        diffs = {
+            repo_id: _repo_diff(layout, release, repo_id)
+            for repo_id in grouped
+        }
+    repositories = {
+        repo_id: {
+            "diff_chars": len(diffs.get(repo_id) or ""),
+            "diff_pages": max(
+                1,
+                (len(diffs.get(repo_id) or "") + PAGE_CHARS - 1)
+                // PAGE_CHARS,
+            ),
+        }
+        for repo_id in grouped
+    }
     task_rows = []
     for index, task in enumerate(items):
         result = task.get("result") or {}
@@ -1255,10 +1273,7 @@ def _audit_observation(
             "owner_statement": owner,
             "coverage": coverage_text,
             "tasks": task_rows,
-            "repositories": {
-                repo_id: _repo_diff(layout, release, repo_id)
-                for repo_id in grouped
-            },
+            "repositories": repositories,
             "instructions": instruction_context(layout),
             "process": _audit_process(layout, project),
         },
@@ -1509,26 +1524,76 @@ def audit_release(
         return False
     unit_text, _unit_failures = _run_program_units(layout, client, log)
     e2e_text, _e2e_failures = _run_program_e2e(layout, client, log)
+    diffs = {
+        repo_id: _repo_diff(layout, release, repo_id)
+        for repo_id in _repo_tasks(release, items)
+    }
+    window = ContextWindow(
+        [
+            Item(
+                "observation",
+                "the release record",
+                _audit_observation(
+                    layout, project, release, items, diffs
+                ),
+            ),
+            Item("units", "the unit suite results", unit_text),
+            Item("e2e", "the program e2e results", e2e_text),
+            *[
+                Item(
+                    f"diff:{repo_id}",
+                    f"the full diff of {repo_id}",
+                    text,
+                )
+                for repo_id, text in diffs.items()
+            ],
+        ]
+    )
     messages = [
         ModelMessage("system", AUDIT_PROMPT),
         ModelMessage(
             "user",
-            _audit_observation(layout, project, release, items)
-            + "\n\nUnit suite results (run once by the runtime for this "
-            "audit):\n"
-            + unit_text
-            + "\n\nProgram e2e results (run once by the runtime for this "
-            "audit):\n"
-            + e2e_text
-            + "\n\nReturn the audit JSON now.",
+            window.render()
+            + "\n\nThe full diffs are paged context items (diff:<repo>). "
+            "To read a page, return only "
+            + CONTEXT_ACTION
+            + " as one JSON object and nothing else. Otherwise return the "
+            "audit JSON now.",
         ),
     ]
     try:
-        raw = client.complete(
-            messages,
-            model=project_model_name(layout.control),
-        )
-        parsed = _parse_audit(raw)
+        while True:
+            raw = client.complete(
+                messages,
+                model=project_model_name(layout.control),
+            )
+            objects = json_objects(raw)
+            last = objects[-1] if objects else None
+            if (
+                isinstance(last, dict)
+                and str(last.get("action") or "") == "context_page"
+            ):
+                key = str(last.get("key") or "").strip()
+                try:
+                    page = int(last.get("page") or 1)
+                except (TypeError, ValueError):
+                    page = 0
+                try:
+                    text = window.read(key, page)
+                except (KeyError, ValueError) as exc:
+                    text = f"cannot read that context: {exc}"
+                messages.append(ModelMessage("assistant", raw))
+                messages.append(
+                    ModelMessage(
+                        "user",
+                        text
+                        + "\n\nReturn the audit JSON now, or request "
+                        "another page.",
+                    )
+                )
+                continue
+            parsed = _parse_audit(raw)
+            break
     except (ModelError, ValueError) as exc:
         # An infrastructure error says nothing about the change set: it does
         # not consume an audit round and does not stop the release.
