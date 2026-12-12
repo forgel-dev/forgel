@@ -101,6 +101,20 @@ class InstructionFilesTest(unittest.TestCase):
         self.assertIn("on your own initiative", context)
         self.assertIn("the owner's direct instruction", context)
 
+    def test_a_long_instruction_file_is_delivered_in_full(self) -> None:
+        body = "A" * 12_000 + "\nTAIL-MARKER-DECISION\n"
+        (self.layout.control / "FORGEL.md").write_text(
+            body, encoding="utf-8"
+        )
+        context = instruction_context(self.layout)
+        self.assertIn("TAIL-MARKER-DECISION", context)
+
+    def test_the_repository_decisions_reach_the_prompt(self) -> None:
+        layout = ProjectLayout.detect(REPO_ROOT)
+        context = instruction_context(layout, ["main"])
+        self.assertIn("D-127", context)
+        self.assertIn("D-121", context)
+
 
 if __name__ == "__main__":
     unittest.main()

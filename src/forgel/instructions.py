@@ -16,8 +16,6 @@ from .layout import ProjectLayout
 from .program_manifest import entries
 
 INSTRUCTION_FILES = ("FORGEL.md", "AGENTS.md")
-MAX_FILE_CHARS = 6_000
-MAX_TOTAL_CHARS = 16_000
 
 
 def _read(path: Path) -> str:
@@ -44,9 +42,7 @@ def _files(
         seen.add(key)
         text = _read(path)
         if text:
-            items.append(
-                (f"{label}: {name}", text[:MAX_FILE_CHARS])
-            )
+            items.append((f"{label}: {name}", text))
     return items
 
 
@@ -54,7 +50,7 @@ def instruction_context(
     layout: ProjectLayout,
     repo_ids: Sequence[str] | None = None,
 ) -> str:
-    """The project and repository instruction layers, labeled and bounded."""
+    """The project and repository instruction layers, labeled, in full."""
 
     seen: set[Path] = set()
     items = _files(layout.control, "Project", seen)
@@ -79,14 +75,6 @@ def instruction_context(
         "instruction."
     )
     parts = [header]
-    used = len(header)
     for label, text in items:
-        if used >= MAX_TOTAL_CHARS:
-            break
-        block = f"### {label}\n{text}"
-        remaining = MAX_TOTAL_CHARS - used
-        if len(block) > remaining:
-            block = block[:remaining] + "\n... [truncated]"
-        parts.append(block)
-        used += len(block)
+        parts.append(f"### {label}\n{text}")
     return "\n\n".join(parts)
