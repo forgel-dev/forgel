@@ -148,6 +148,21 @@ class WatchedCommandTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("done", output)
 
+    def test_a_judge_that_never_answers_stops_the_command(self) -> None:
+        judge = FakeJudge([])
+        started = time.monotonic()
+        with mock.patch.dict(
+            os.environ, {"FORGEL_WATCHDOG_NO_VERDICT": "2"}
+        ):
+            code, output = self.run_watched(
+                _python("import time; time.sleep(30.0)"),
+                judge=judge,
+            )
+        self.assertEqual(code, 137)
+        self.assertIn("the watchdog stopped the command", output)
+        self.assertIn("did not answer", output)
+        self.assertLess(time.monotonic() - started, 10.0)
+
     def test_the_judge_sees_the_busiest_process_stack(self) -> None:
         judge = FakeJudge([Verdict(hung=True, reason="spinning")])
         with mock.patch.object(

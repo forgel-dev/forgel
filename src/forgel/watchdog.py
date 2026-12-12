@@ -29,6 +29,10 @@ from typing import Any, Callable, Mapping, Sequence
 
 AFTER_SECONDS = 600.0
 INTERVAL_SECONDS = 600.0
+# A command cannot be judged when the model that judges it is unavailable.
+# After this many consecutive checks without a verdict the command stops, the
+# same way a model call stops when its whole budget passes without one.
+NO_VERDICT_CHECKS = 5
 MAX_OUTPUT = 262_144
 MAX_LOG_BYTES = 8_000_000
 EVIDENCE_TAIL = 8_000
@@ -63,6 +67,16 @@ def diagnosis_seconds() -> float:
     """The longest the judge's own call may run: one interval."""
 
     return interval_seconds()
+
+
+def no_verdict_checks() -> int:
+    """How many checks without a verdict a command may survive."""
+
+    try:
+        value = int(os.environ.get("FORGEL_WATCHDOG_NO_VERDICT", ""))
+    except (TypeError, ValueError):
+        return NO_VERDICT_CHECKS
+    return value if value > 0 else NO_VERDICT_CHECKS
 
 
 @dataclass
@@ -1104,6 +1118,8 @@ def watch_process(
     after = after_seconds()
     interval = interval_seconds()
     next_check = started + after
+    no_verdict_limit = no_verdict_checks()
+    no_verdict = 0
     previous_size = 0
     previous_at = started
     code: int
@@ -1135,6 +1151,43 @@ def watch_process(
             verdict = diagnoser(context, evidence)
             previous_size = size
             previous_at = now
+            if verdict is None:
+                no_verdict += 1
+                if no_verdict >= no_verdict_limit:
+                    _stop(proc)
+                    reader.join(timeout=5)
+                    reason = (
+                        "the judge did not answer for "
+                        f"{no_verdict} consecutive checks; the model was "
+                        "unavailable, so the command could not be judged"
+                    )
+                    if log is not None:
+                        log(
+                            "[watchdog] stopped after %s checks without a "
+                            "verdict: %s" % (no_verdict, reason)
+                        )
+                    diagnostic = {
+                        "reason": reason,
+                        "elapsed_seconds": evidence.get(
+                            "elapsed_seconds"
+                        ),
+                        "pids": evidence.get("pids"),
+                        "busy_process": evidence.get("busy_process"),
+                        "process_tree": evidence.get("process_tree"),
+                        "checks_without_verdict": no_verdict,
+                    }
+                    return 137, (
+                        "the watchdog stopped the command: "
+                        + reason
+                        + "\n\nDiagnostics:\n"
+                        + json.dumps(
+                            diagnostic, ensure_ascii=False, indent=1
+                        )[:24_000]
+                        + "\n\n"
+                        + capture.text()
+                    )
+            else:
+                no_verdict = 0
             if verdict is not None and log is not None:
                 log(
                     "[watchdog] %s after %ss: %s"
