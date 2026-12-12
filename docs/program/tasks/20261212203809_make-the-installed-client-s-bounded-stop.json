@@ -94,7 +94,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -211,11 +211,15 @@
     {
       "status": "running",
       "at": "2026-12-12T23:54:42+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-12T23:57:49+00:00"
     }
   ],
   "created_at": "2026-12-12T20:38:09+00:00",
   "started_at": "2026-12-12T23:52:37+00:00",
-  "finished_at": "2026-12-12T23:54:42+00:00",
+  "finished_at": "2026-12-12T23:57:49+00:00",
   "result": {
     "summary": "No new code was required in this retry. The bounded-stop rework of the installer's fresh-login-shell proof step is already committed in this attempt line and intact in the current tree; this session re-confirmed it rather than repeating the implementation.\n\nWhat is in place and re-confirmed now:\n- The proof step runs in its own process group under a watchdog, and what must be stopped derives from the way the step began (recorded group, process identity, descendants), never from a record the probed session may have failed to write. A missing record, an unusable one, or one naming an ended session neither blocks the stop nor fails the installation.\n- When the declared limit elapses the group and its members are signalled (forced ending), so the step ends at its limit; cleanup releases the watchdog with a forced fallback, restores permissions on the step's private directory and removes it, so no process and no working area survive on any outcome.\n- The verdict follows the installer's own duration measurement: a measured duration at or past the limit fails the run naming the limit and what the new session failed to show; a step inside the limit keeps its own status, including a nonzero one; an in-run record is consulted only when the host has no usable clock, never as proof an overrun step stayed inside its limit.\n- Reporting: a successful run states that a newly started login session finds the client with the engine version in place and how it was obtained; a failed run states the change made, where the client was placed and the next step for a wrong finding, an unsuccessful answer and a reached limit alike.\n\nEvidence in this session: the focused suite (17 tests) ran green in 47.8s, covering a session that refuses an ordinary stop but answers inside the limit, a never-answering refusing session that ends at its limit and names it, a session leaving no usable trace, an unsuccessful answer, the overrun / exactly-at-limit / just-past-limit verdicts, and no leftover process or working area on every path; the installer passes a shell syntax check and the bounded-stop mechanisms (limit handling, own process group, watchdog, forced ending, limited-timeout traps) are present in it.\n\nTwo uncommitted test-harness edits (tests/test_slash.py teardown, tests/test_release_audit_session.py question-state wait) are unrelated to this task's change set and remain for the planner; they are not part of this task and were not touched here.; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py",
     "files_changed": [
