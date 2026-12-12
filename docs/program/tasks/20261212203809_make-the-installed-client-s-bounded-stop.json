@@ -94,7 +94,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -206,6 +206,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-12T23:54:42+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-12T23:54:42+00:00"
     }
   ],
@@ -1325,72 +1329,87 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The attributed change reworks the installer's bounded fresh-shell proof step exactly along the task's contract: the checked session is started in its own process group and that identity, not any file the session may fail to write, is what the stop acts on; the moment the bound elapses the watchdog ends the whole check with a forceful stop instead of a graceful stop plus grace period; the verdict is taken from the installer's own millisecond measurement (with the recorded marker demoted to a fallback that can only produce a timeout, never a pass); cleanup releases the watchdog, restores directory permissions before removing the private check directory, and sweeps the group and the descendants that were captured before signalling. The new tests drive the real install.sh with real shells that refuse an ordinary stop (answering, never answering, leaving no usable trace, answering unsuccessfully) and assert the limit, the kept answer, the missing working area and the absence of surviving processes; the timeout-verdict test forces the duration with a clock stub that mirrors the recorded `date +%s%N` interface. README and the installer header describe the new user-visible behavior without adding volatile internals, no existing check was deleted or weakened (no test removals detected), and the two unrelated test harness files were correctly left uncommitted and escalated.",
+      "summary": "The attributed change meets the specification. install.sh now records the checked shell's process group and its live descendant tree at start/stop time (own_group/group_members/check_processes) so what must be stopped is known from how the step began rather than from a file the shell may never write; the watchdog ends the check with an unconditional KILL the moment the declared limit elapses (no grace period, no trusted 'finished' marker), the verdict comes solely from the installer's own start/end measurement with the recorded overrun used only as a fallback on a host whose clock cannot time the step, the watchdog is reliably reaped, and the private check directory is permission-restored and removed on every path. README wording was updated to match the behaviour without volatile implementation detail, tests/test_install.py, tests/test_install_timeout_verdict.py, tests/test_check_cleanup.py and tests/test_install_fresh_shell_answer.py were adjusted to the new behaviour, and a new tests/test_install_bounded_stop.py exercises the real install.sh against refusing/unanswering/traceless/unsuccessful sessions on both the success and the limit path. No unrelated or generated file entered the commit; the two unrelated worktree files were escalated, not committed; no test was deleted or weakened without justification, and no documentation-reading check was added. QA's deterministic gate (local + environment.yaml, task test command exit 0) is authoritative for the two-consecutive-runs criterion.",
       "requirements": [
         {
-          "requirement": "FR-1: The installation stops everything the proof step started, including a session that will not stop on an ordinary request and anything that session left running, on every outcome of the step.",
+          "requirement": "FR-1: the installation stops everything the proof step started, including a session that refuses an ordinary stop and whatever it left running, on every outcome.",
           "verdict": "pass",
-          "note": "stop_check now captures the group members and the checked command's descendants before signalling, signals the dedicated group, then each captured pid and the command itself; it runs from the watchdog on the limit path and from cleanup_check on the success and limit paths."
+          "note": "install.sh records the checked command's own process group and its live descendants before signalling and stops both the group and each captured pid on the limit path (watchdog stop_check KILL) and on every cleanup path; tests/test_install_bounded_stop.py and test_check_cleanup.py drive a real install.sh against a shell that traps TERM and background children that trap TERM."
         },
         {
-          "requirement": "FR-2: What must be stopped is known from the way the step began; a missing, unusable or stale trace never prevents the stop and never fails the installation.",
+          "requirement": "FR-2: what must be stopped follows from how the step began; a missing, unusable or already-ended trace never prevents the stop nor fails the installation.",
           "verdict": "pass",
-          "note": "The identity is the process group recorded at start_check plus CHECK_CHILD; the `finished`/`timed-out` marker is no longer needed to decide the stop, and D-118-style untraceable sessions are covered by the untraceable-shell scenario."
+          "note": "The awaited-decision/'finished' machinery was removed; CHECK_GROUP and CHECK_CHILD are the identity the check was given at start, and the untraceable-session test deliberately makes the private directory unwritable yet expects the stop and the session's real outcome."
         },
         {
-          "requirement": "FR-3: When the declared limit elapses the step is ended in a way the session cannot refuse and the run fails naming the limit and what the new session failed to show.",
+          "requirement": "FR-3: when the limit elapses the step is ended in a way the session cannot refuse and the run fails naming the limit and what the session failed to show.",
           "verdict": "pass",
-          "note": "The watchdog records the overrun and immediately calls stop_check KILL, and CHECK_STATUS=124 drives the existing failure report that states the shell did not answer; the fresh-shell-answer tests assert the reported outcome."
+          "note": "The watchdog records the overrun only for a clock-unusable host and immediately issues stop_check KILL; measured duration >= limit sets CHECK_STATUS=124 and the existing failure report names the shell, PATH, resolution and next step."
         },
         {
-          "requirement": "FR-4: When the step answers inside the limit the installation keeps that answer's own outcome and still stops whatever the step left running.",
+          "requirement": "FR-4: an answer inside the limit keeps its own outcome while whatever the step left running is still stopped.",
           "verdict": "pass",
-          "note": "A session that exits before the bound leaves the watchdog exiting without a kill, CHECK_STATUS keeps the command's own status, and cleanup still sweeps the group; the answered-session scenario asserts both."
+          "note": "wait child captures the command's own status; if measured < limit the status is unchanged, and cleanup then stops the group and captured descendants on that path too (covered by the answering-but-refusing test and by test_check_cleanup's success case)."
         },
         {
-          "requirement": "FR-5: The outcome follows the installation's own measurement of the step's duration; a recorded limit never counts as proof the step stayed inside it.",
+          "requirement": "FR-5: the outcome follows the installation's own measurement; a recorded limit never proves the step stayed inside it.",
           "verdict": "pass",
-          "note": "The verdict branch is now `measured >= limit*1000`, with the recorded marker only reachable in a broken-clock fallback that can only add a timeout; the timeout-verdict test forces the duration through a clock stub so a limit ending exactly at, just after and well past the bound all fail."
+          "note": "The verdict is 'measured >= limit*1000'; the timed-out record is consulted only when the host clock yields no usable timestamps, and only to force a timeout, never to force a success. test_install_timeout_verdict.py forces the outcome with a deterministic clock stub."
         },
         {
-          "requirement": "FR-6: A successful installation reports that a newly started login session finds the installed client, together with the engine version in place and how it was obtained.",
+          "requirement": "FR-6 / AC-7: a successful installation reports that a new login session finds the installed client, with the engine version in place and how it was obtained.",
           "verdict": "pass",
-          "note": "Preserved: the fresh-shell check still prints the resolved location and the success statement, and the engine part still states version and how it was obtained; the fresh-shell-answer tests keep asserting these lines."
+          "note": "The success path still prints the resolved launcher and the engine version with its provenance (installed/kept/replaced); unchanged by this diff and asserted by the fresh-shell-answer and engine tests."
         },
         {
-          "requirement": "FR-7: A failed installation reports the change it made, where the client was placed and the next step, for a mismatching session, an unsuccessful answer and a session that reached the limit.",
+          "requirement": "FR-7 / AC-8: a failed installation reports the change made, where the client was placed and the next step, for a wrong find, an unsuccessful answer and an elapsed limit.",
           "verdict": "pass",
-          "note": "The failure report path is unchanged and the added bounded-stop scenarios drive the mismatched, unsuccessful and limit-failure outcomes through the same report."
+          "note": "The failure report path is untouched by the change; the limit path now always reaches it through CHECK_STATUS=124 with the same configuration change, placement and next-step text."
         },
         {
-          "requirement": "FR-8: On every outcome the installation leaves no working area of the step and no process it started behind.",
+          "requirement": "FR-8 / AC-4: no working area created for the step and no process it started survives on any outcome.",
           "verdict": "pass",
-          "note": "cleanup_check stops the watchdog (with a forceful fallback), re-sweeps group and command, and now restores permissions with `chmod -R u+rwX` before `rm -rf`, so a session that stripped write permission from the check directory still leaves no directory; the cleanup and bounded-stop tests assert the private directory and the started processes are gone."
+          "note": "cleanup_check restores permissions (chmod -R u+rwX) before removing the private directory, reaps the watchdog (KILL if it will not answer) and re-stops the group and descendants; the bounded-stop and cleanup tests assert no CHECK_PREFIX entry and no recorded pid survives."
         },
         {
-          "requirement": "FR-9: The client repository's own check suite completes with every check passing on two consecutive runs in the same environment.",
+          "requirement": "FR-9 / AC-9: the client repository's own check suite passes on two consecutive runs in the same environment.",
           "verdict": "pass",
-          "note": "QA reported pass for the local gate and the declared task test command exits 0; the added tests reuse the shared installation fixture so both runs exercise the same environment."
+          "note": "QA reported pass on the local and environment.yaml gates and the task test command exited 0; the deterministic gate is authoritative and the diff adds no flaky real-time dependence beyond bounded waits with self-limited stub processes."
         },
         {
-          "requirement": "Change-set hygiene: every needed file is present, no unrelated/temporary/generated file is committed, and no test is removed or weakened.",
+          "requirement": "AC-5: a step that overruns and ends on its own before any internal limit is confirmed is reported as a failure, including exactly at and well past the limit.",
           "verdict": "pass",
-          "note": "The commit touches README.md, install.sh and five installer test modules, all required by the task; the two unrelated harness files remain uncommitted and are documented as escalated to their owning tasks; no test removals were detected and the assertions were added rather than relaxed."
+          "note": "tests/test_install_timeout_verdict.py forces just-over, at-limit and three-times-limit durations with the clock stub against the real installer and expects the timeout verdict."
+        },
+        {
+          "requirement": "AC-6: a step that finishes inside the limit keeps its own outcome, including an unsuccessful one, and is never reported as having reached the limit.",
+          "verdict": "pass",
+          "note": "The in-bound clock case and the shell that answers inside the limit are both asserted to keep their own status and to report no timeout."
+        },
+        {
+          "requirement": "Scope and cleanliness: no unrelated, temporary, debug or generated file committed; every file the task needs is present; no test deleted or weakened without justification; no check that reads documentation.",
+          "verdict": "pass",
+          "note": "The commit contains install.sh, README.md and the five installer test files; the two unrelated worktree files were escalated and left uncommitted, the empty .tmp_probe directory is untracked, no test removal was recorded, and the README change is prose only with no test reading it."
+        },
+        {
+          "requirement": "Documentation accuracy: README states behaviour and stable interfaces without volatile implementation detail.",
+          "verdict": "pass",
+          "note": "The new paragraph says the check ends at its limit rather than after it, that nothing the checked shell started outlives it, and that no working area is left; it names no timings, structure or environment specifics, and matches the implemented behaviour."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261212203809_make-the-installed-client-s-bounded-stop.review.md"
     },
     "prerelease": {
-      "version": "0.8.0-alpha.13",
-      "tag": "v0.8.0-alpha.13",
+      "version": "0.8.0-alpha.14",
+      "tag": "v0.8.0-alpha.14",
       "files": [
         "forgel_code/__init__.py"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.8.0-alpha.13"
+        "tag": "v0.8.0-alpha.14"
       },
       "status": "pushed"
     },
