@@ -3,8 +3,8 @@
 - Task: `20261212092853_make-the-engine-s-unit-suite-pass-again`
 - Status: `failed`
 - Repository: `main`
-- Steps: 89
-- Finished: 2026-12-12T15:24:51+00:00
+- Steps: 177
+- Finished: 2026-12-12T16:01:54+00:00
 
 ## Requirements
 
@@ -31,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 88
-- Estimated input tokens (all calls): 4545499
-- Provider input/output tokens: 5468253 / 41552
-- Provider cache hit/miss tokens: 5349504 / 118749
-- Estimated prompt at the end: 50655 tokens
+- Model calls: 176
+- Estimated input tokens (all calls): 12205921
+- Provider input/output tokens: 15444345 / 99802
+- Provider cache hit/miss tokens: 15212160 / 232185
+- Estimated prompt at the end: 122209 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261212092853_make-the-engine-s-unit-suite-pass-again.md`)
@@ -200,13 +200,14 @@ The owner sees the engine's own verification finish successfully instead of an u
 
 ## Summary
 
-model call failed: the watchdog stopped the call: The guarded model call sent its request but its transport has read zero bytes for the entire 600-second window (idle 600.3s), and the process tree only shows the daemon idle in poll/SSL read waits with no growth in I/O, output, or network deltas.
+model call failed: model request failed after 1 attempt(s): HTTP 400
 
 ## Files Changed
 
 - `src/forgel/console.py`
 - `tests/test_console.py`
 - `tests/test_proposed_changes.py`
+- `tests/test_zz_debug.py`
 
 ## Commands
 
@@ -247,6 +248,59 @@ model call failed: the watchdog stopped the call: The guarded model call sent it
 - `["git", "log", "--oneline", "-6", "--", "tests/test_proposed_changes.py"]` → exit 0
 - `["git", "show", "a11c178", "--stat"]` → exit 0
 - `["git", "log", "--oneline", "-8", "-S", "product.needs_refresh", "--", "src/forgel/planner.py"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--", "src/forgel/console.py", "tests/test_console.py", "tests/test_proposed_changes.py"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "diff", "--", "docs/program/commands.md"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 1
+- `["git", "log", "--oneline", "-6", "-S", "_task_is_accepted", "--", "src/forgel/console.py"]` → exit 0
+- `["git", "log", "--oneline", "-10"]` → exit 0
+- `["git", "log", "--oneline", "-6", "--", "tests/test_proposed_changes.py"]` → exit 0
+- `["git", "show", "--stat", "ac48666"]` → exit 0
+- `["git", "show", "--stat", "d2e1dfc"]` → exit 0
+- `["python3", "-m", "unittest", "-v", "tests.test_zz_debug.DebugTest.test_debug"]` → exit 0
+- `["git", "log", "--oneline", "-5", "-S", "settings.product_agent", "--", "src/forgel/planner.py"]` → exit 0
+- `["git", "log", "--oneline", "-5", "--", "src/forgel/planner.py"]` → exit 0
+- `["git", "show", "a11c178", "--stat"]` → exit 0
+- `["git", "show", "a11c178", "--", "src/forgel/planner.py", "src/forgel/product.py"]` → exit 0
+- `["git", "log", "--oneline", "-5", "-S", "test_a_scripted_command_keeps_its_previous_outcome", "--", "tests/test_proposed_changes.py"]` → exit 0
+- `["git", "show", "f136517", "--stat"]` → exit 0
+- `["git", "show", "21022c3", "--stat"]` → exit 0
+- `["git", "show", "21022c3", "--", "tests/test_proposed_changes.py"]` → exit 0
+- `["git", "log", "--oneline", "a11c178..HEAD", "--", "src/forgel/product.py"]` → exit 0
+- `["git", "log", "--oneline", "a11c178..HEAD", "--", "src/forgel/specs.py", "src/forgel/planner.py"]` → exit 0
+- `["git", "log", "--oneline", "-8", "--", "src/forgel/model.py"]` → exit 0
+- `["git", "show", "b06edb3", "--", "src/forgel/product.py"]` → exit 0
+- `["git", "show", "f136517", "--", "tests/test_proposed_changes.py"]` → exit 0
+- `["git", "log", "--oneline", "-4", "-S", "json.dumps(critic)", "--", "tests/test_proposed_changes.py"]` → exit 0
+- `["git", "log", "-1", "--format=%H %ad %s", "df47d14"]` → exit 0
+- `["git", "show", "df47d14", "--", "tests/test_proposed_changes.py"]` → exit 0
+- `["git", "show", "5806489", "--", "src/forgel/console.py", "tests/test_console.py"]` → exit 0
+- `["git", "log", "--oneline", "-5", "-S", "acceptance.get(\"status\") or \"\") == \"accepted\"", "--", "src/forgel/console.py"]` → exit 0
+- `["git", "log", "--oneline", "-6", "-p", "-S", "_task_is_accepted", "--", "src/forgel/console.py"]` → exit 0
+- `["git", "show", "a11c178", "--", ".env.example", ".env.deploy.example", "src/forgel/config.py", "tests/test_product.py"]` → exit 0
+- `["git", "log", "--oneline", "-12", "--reverse", "af142da~1..HEAD", "--", "src/forgel/product.py", "docs/engine-behaviour.md"]` → exit 0
+- `["git", "show", "af142da", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-6", "--", "docs/program/tasks", "docs/program/requests"]` → exit 0
+- `["git", "show", "d56f897", "--", "src/forgel/product.py"]` → exit 0
+- `["python3", "-m", "unittest", "-v", "tests.test_zz_debug.DebugTest.test_debug"]` → exit 0
+- `["python3", "-m", "unittest", "-v", "tests.test_zz_debug.DebugTest.test_debug"]` → exit 0
+- `["git", "show", "a11c178", "--name-only"]` → exit 0
+- `["git", "show", "af142da", "--name-only"]` → exit 0
+- `["git", "log", "--oneline", "-8", "af142da", "--", "docs/program/requests"]` → exit 0
+- `["git", "grep", "-n", "PRODUCT", "--", "src/forgel/templates/env.local.example"]` → exit 1
+- `["python3", "-m", "unittest", "-v", "tests.test_zz_debug.DebugTest.test_debug"]` → exit 0
+- `["python3", "-m", "unittest", "-v", "tests.test_zz_debug.DebugTest.test_debug"]` → exit 0
+- `["python3", "-m", "unittest", "-v", "tests.test_console.ConsoleTest.test_a_release_task_is_reported_only_when_accepted", "tests.test_console.ConsoleTest.test_an_accepted_task_in_a_release_is_reported", "tests.test_console.ConsoleTest.test_a_review_stage_in_a_release_is_not_reported"]` → exit 0
+- `["python3", "-m", "unittest", "-v", "tests.test_proposed_changes.ScriptedCommandTest"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--", "src/forgel/console.py", "tests/test_proposed_changes.py", "tests/test_console.py"]` → exit 0
 
 ## Final Test Output
 
@@ -256,37 +310,129 @@ not run
 
 ## Actions
 
-- run: ['git', 'status', '--short'] — see what the previous attempt left uncommitted
-- run: ['git', 'diff', '--', 'src/forgel/console.py', 'tests/test_console.py', 'tests/test_proposed_changes.py'] — inspect the previous attempt's edits
-- recall — see which checks failed on the original tree
-- read_file: src/forgel/console.py — read the reporting logic that the failing console check guards
-- search_files: _task_is_accepted @ . — find every caller of the acceptance helper before changing it
-- run: ['git', 'log', '--oneline', '-6', '-S', '_task_is_accepted', '--', 'src/forgel/console.py'] — find which change introduced the done-status shortcut
-- run: ['git', 'log', '-p', '-3', '-S', 'return str(task.get("status") or "") == "done" or str(', '--', 'src/forgel/console.py'] — see when and why the done-status shortcut appeared
-- run: ['python3', '-m', 'unittest', '-v', 'tests.test_proposed_changes.ScriptedCommandTest.test_a_scripted_command_keeps_its_previous_outcome'] — reproduce the scripted-command failure in the current tree
-- read_file: src/forgel/chat.py — look at the chat/plan flow that consumes scripted model answers
-- edit_file: tests/test_proposed_changes.py — restore the scenario's original scripted sequence
-- read_file: tests/test_proposed_changes.py — read the exact current text of the modified scenario
-- edit_file: tests/test_proposed_changes.py — restore the scenario's original scripted sequence
-- edit_file: tests/test_console.py — restore the assertion the check was written with
-- run: ['python3', '-m', 'unittest', '-v', 'tests.test_proposed_changes.ScriptedCommandTest.test_a_scripted_command_keeps_its_previous_outcome'] — observe the real failure on the original scripted sequence
-- recall — see what the flow actually does on the original scripted answers
-- search_files: product_agent|refresh_product|ensure_product|ProductAgent @ src/forgel — find where the product agent runs before planning
-- read_file: src/forgel/product.py — understand the product agent module contract
-- read_file: src/forgel/planner.py — read where the planner runs the product agent
-- recall — read the debug findings of the previous attempt
-- run: ['git', 'log', '--oneline', '-5', '-S', 'settings.product_agent', '--', 'src/forgel/planner.py'] — find the commit that added the product agent call before planning
-- run: ['git', 'log', '--oneline', '-6', '--', 'tests/test_proposed_changes.py'] — see when the failing scenario was last touched
-- read_file: src/forgel/product.py — read the digest and seed logic
-- read_file: src/forgel/product.py — read the rest of refresh and its digest bookkeeping
-- search_files: product\.seed @ src/forgel — see who seeds the product and with which goal
-- read_file: src/forgel/projects.py — see what the seeded product records
-- run: ['git', 'show', 'a11c178', '--stat'] — see the change that made every project carry a product artifact
-- search_files: FORGEL_PRODUCT_AGENT|product_agent @ tests — see how other tests deal with the product agent
-- search_files: FORGEL_ @ tests/test_proposed_changes.py — see the environment the scripted command tests use
-- read_file: tests/test_proposed_changes.py — understand how the scripted scenario sets up its project
-- read_file: src/forgel/config.py — read the product agent setting and its default
-- run: ['git', 'log', '--oneline', '-8', '-S', 'product.needs_refresh', '--', 'src/forgel/planner.py'] — find the history of the product refresh in planning
-- search_files: def _latest_conversation @ src/forgel/specs.py — see what the product digest covers as conversation
-- read_file: src/forgel/specs.py — read the conversation lookup used by the product digest
-- search_files: product agent @ docs — find the delivered contract for when the product agent runs
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && git status --short | head -60 — See the working tree state left by the previous attempt.
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && git diff -- src/forgel/console.py tests/test_console.py tests/test_proposed_changes.py — Read the previous attempt's changes to judge them against the reviewer feedback.
+- run: ['git', 'status', '--short'] — See the working tree state left by the previous attempt.
+- run: ['git', 'diff', '--', 'src/forgel/console.py', 'tests/test_console.py', 'tests/test_proposed_changes.py'] — Read the previous attempt's changes to judge them against the reviewer feedback.
+- run: ['git', 'diff', '--stat'] — Check overall change extent of the previous attempt.
+- read_file: src/forgel/console.py
+- search_files: def _task_is_accepted @ src/forgel/console.py — Locate the acceptance predicate the previous attempt changed.
+- read_file: tests/test_console.py
+- read_file: src/forgel/console.py
+- run: ['git', 'diff', '--', 'docs/program/commands.md'] — Understand what the documentation diff is about (possibly unrelated generated content).
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Establish the current failing state before changing anything.
+- read_file: tests/test_proposed_changes.py
+- run: ['git', 'log', '--oneline', '-6', '-S', '_task_is_accepted', '--', 'src/forgel/console.py'] — Find which commit introduced the acceptance predicate.
+- run: ['git', 'log', '--oneline', '-10'] — Understand the recent commits, including whether the previous attempt was committed.
+- run: ['git', 'log', '--oneline', '-6', '--', 'tests/test_proposed_changes.py'] — Check the history of the failing scripted-command test.
+- run: ['git', 'show', '--stat', 'ac48666'] — See what the previous attempt committed.
+- run: ['git', 'show', '--stat', 'd2e1dfc'] — See the earlier attempt commit contents.
+- search_files: product\.needs_refresh|needs_refresh\(|refresh\( @ src/forgel — Find where a product refresh model call is made before planning.
+- read_file: src/forgel/product.py
+- read_file: src/forgel/planner.py
+- read_file: src/forgel/proposed_changes.py
+- read_file: src/forgel/chat.py
+- search_files: product_agent @ src/forgel — Check the default of the product agent setting.
+- read_file: tests/test_proposed_changes.py
+- write_file: tests/test_zz_debug.py — Temporary harness to observe why the plan action records no task.
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_zz_debug.DebugTest.test_debug'] — Run the harness to see the model consumption and resulting tasks.
+- run: ['git', 'log', '--oneline', '-5', '-S', 'settings.product_agent', '--', 'src/forgel/planner.py'] — Find when the product refresh gate entered the plan flow.
+- run: ['git', 'log', '--oneline', '-5', '--', 'src/forgel/planner.py'] — See recent planner history.
+- run: ['git', 'show', 'a11c178', '--stat'] — Inspect the commit that introduced seeding and the refresh gate.
+- run: ['git', 'show', 'a11c178', '--', 'src/forgel/planner.py', 'src/forgel/product.py'] — Read the change that introduced the product refresh into planning.
+- search_files: product_agent|needs_refresh|product\.refresh|refresh\( @ tests — Find tests that depend on the product refresh during planning.
+- search_files: FORGEL_PRODUCT_AGENT @ tests — Check whether any test enables the product agent through the environment.
+- search_files: \[product\] @ tests — Find tests that observe the product agent running inside planning.
+- search_files: product\.seed @ src/forgel/projects.py — See how the product is seeded at project creation.
+- search_files: product\.seed @ src/forgel/adopt.py — See how the product is seeded at adoption.
+- read_file: src/forgel/projects.py
+- read_file: src/forgel/adopt.py
+- run: ['git', 'log', '--oneline', '-5', '-S', 'test_a_scripted_command_keeps_its_previous_outcome', '--', 'tests/test_proposed_changes.py'] — Find the origin of the failing check.
+- run: ['git', 'show', 'f136517', '--stat'] — Look at the last commit before the failing state for this test file.
+- run: ['git', 'show', '21022c3', '--stat'] — See when the check was added and what the product layer state was then.
+- run: ['git', 'show', '21022c3', '--', 'tests/test_proposed_changes.py'] — Read the check as first written.
+- run: ['git', 'log', '--oneline', 'a11c178..HEAD', '--', 'src/forgel/product.py'] — See what changed in the product layer after seeding was introduced.
+- run: ['git', 'log', '--oneline', 'a11c178..HEAD', '--', 'src/forgel/specs.py', 'src/forgel/planner.py'] — See what changed in the planner and spec conversation since then.
+- run: ['git', 'log', '--oneline', '-8', '--', 'src/forgel/model.py'] — Check recent changes to the scripted model client.
+- search_files: class ScriptedModelClient @ src/forgel/model.py — Read how the scripted client behaves when the script is exhausted.
+- read_file: src/forgel/model.py
+- run: ['git', 'show', 'b06edb3', '--', 'src/forgel/product.py'] — See the product-layer change made by the agent-question commit.
+- read_file: src/forgel/config.py
+- search_files: Settings\(|from_env @ src/forgel/entry.py — See how the CLI builds settings, which decides whether the product agent runs.
+- search_files: Settings\.from_env @ src/forgel — Find where the CLI resolves settings from the environment.
+- run: ['git', 'show', 'f136517', '--', 'tests/test_proposed_changes.py'] — See the last change to the failing test file.
+- run: ['git', 'log', '--oneline', '-4', '-S', 'json.dumps(critic)', '--', 'tests/test_proposed_changes.py'] — Find when the 5-response plan script entered the test.
+- run: ['git', 'log', '-1', '--format=%H %ad %s', 'df47d14'] — Get the commit date for comparison with the product-seeding commit.
+- run: ['git', 'show', 'df47d14', '--', 'tests/test_proposed_changes.py'] — Read the test rewrite that introduced the scripted plan sequence.
+- run: ['git', 'show', '5806489', '--', 'src/forgel/console.py', 'tests/test_console.py'] — Find the change that made a done task count as accepted.
+- run: ['git', 'log', '--oneline', '-5', '-S', 'acceptance.get("status") or "") == "accepted"', '--', 'src/forgel/console.py'] — Find commits that changed the acceptance predicate.
+- run: ['git', 'log', '--oneline', '-6', '-p', '-S', '_task_is_accepted', '--', 'src/forgel/console.py'] — See the history of the acceptance predicate definition.
+- search_files: product agent @ docs — Read the documented behaviour of when the product agent runs.
+- read_file: docs/engine-behaviour.md
+- run: ['git', 'show', 'a11c178', '--', '.env.example', '.env.deploy.example', 'src/forgel/config.py', 'tests/test_product.py'] — Read the documented meaning of the product agent setting and the test added with it.
+- read_file: src/forgel/release_train.py
+- read_file: src/forgel/planner.py
+- search_files: product agent @ docs/program — Read the recorded requirements for the product agent's trigger.
+- run: ['git', 'log', '--oneline', '-12', '--reverse', 'af142da~1..HEAD', '--', 'src/forgel/product.py', 'docs/engine-behaviour.md'] — Trace the product layer commits and the behaviour doc edits.
+- run: ['git', 'show', 'af142da', '--stat'] — See the original product layer commit scope.
+- search_files: planning|planner @ docs/engine-behaviour.md — Read the documented planning flow and its model steps.
+- search_files: backlog|one or more tasks @ docs/engine-behaviour.md — Find the documented planning behaviour.
+- search_files: request becomes|product request|specification @ docs/engine-behaviour.md — Find the documented product-request pipeline.
+- run: ['git', 'log', '--oneline', '-6', '--', 'docs/program/tasks', 'docs/program/requests'] — Find the task/request documents related to the product layer.
+- search_files: before planning @ docs/program — Search the recorded requirements for the product agent trigger.
+- run: ['git', 'show', 'd56f897', '--', 'src/forgel/product.py'] — Check whether the peak-queue commit changed the refresh condition.
+- write_file: tests/test_zz_debug.py — Measure the seeded product and conversation that trigger the refresh.
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_zz_debug.DebugTest.test_debug'] — Observe the product state and conversation at a fresh project.
+- write_file: tests/test_zz_debug.py — Observe the refresh inputs during the real say flow.
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_zz_debug.DebugTest.test_debug'] — Observe the refresh decision inside planning.
+- search_files: product @ src/forgel/release_train.py — Check whether the release train runs the product agent before planning.
+- run: ['git', 'show', 'a11c178', '--name-only'] — List all files touched by the seeding commit.
+- search_files: product description|product agent @ docs/program/requests — Find the owner request that introduced the product layer.
+- read_file: tests/test_client.py
+- read_file: tests/test_client_terminal_decisions.py
+- search_files: dotenv|\.env\b @ src/forgel — Confirm a deployment's env file supplies FORGEL_PRODUCT_AGENT to the engine process.
+- read_file: src/forgel/cli.py
+- search_files: def load|os.environ @ src/forgel/local_env.py — See how the CLI merges local .env files into the process environment.
+- search_files: FORGEL_PRODUCT_AGENT @ .env.local — Check whether the developer env file sets the product agent flag (name only).
+- run: ['git', 'show', 'af142da', '--name-only'] — List files touched by the product layer commit to find its request document.
+- run: ['git', 'log', '--oneline', '-8', 'af142da', '--', 'docs/program/requests'] — Find the request documents the product layer came from.
+- search_files: D-119 @ FORGEL.md — Read the binding decision about the product agent.
+- search_files: product_intent @ src/forgel/agent.py — Read how the agent's plan action describes product intent.
+- search_files: product @ src/forgel/daemon.py — Check whether the daemon runs the product step outside the planner.
+- search_files: product agent @ src/forgel/runtime_model.py — Read the runtime process model's statement about the product stage.
+- search_files: plan @ docs/engine-behaviour.md — Read every documented mention of planning.
+- search_files: plan_project\( @ . — See every caller of the planner to understand which flows pass a release id.
+- read_file: src/forgel/runtime_ops.py
+- search_files: FORGEL_TASK_QA|TEMPLATE|template @ src/forgel/local_env.py — See what the generated local env file enables for a local user.
+- run: ['git', 'grep', '-n', 'PRODUCT', '--', 'src/forgel/templates/env.local.example'] — Check the local env template for the product agent setting.
+- search_files: request_digest|needs_refresh|refresh\( @ tests — Find existing expectations about when the product agent refreshes.
+- recall — Read what the previous attempt changed in the scripted-command test.
+- write_file: tests/test_zz_debug.py — Trace the order of model calls in the plan flow.
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_zz_debug.DebugTest.test_debug'] — See which roles consume the answers and where the flow stops.
+- edit_file: tests/test_zz_debug.py — Fix the spy signature so the flow can run.
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_zz_debug.DebugTest.test_debug'] — Trace the call order with the product answer inserted.
+- search_files: FORGEL_PRODUCT_AGENT @ . — Check every place the product agent's enablement is documented.
+- read_file: src/forgel/runtime_model.py
+- read_file: src/forgel/runtime_model.py
+- read_file: src/forgel/templates/env.local.example — Read the local env template before keeping the product agent enabled for local runs.
+- edit_file: tests/test_console.py — Restore the assertion the check was written with.
+- edit_file: src/forgel/console.py — Separate the acceptance record from the finished-task shorthand.
+- edit_file: src/forgel/console.py — Report a release task only when its outcome was accepted.
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_console.ConsoleTest.test_a_release_task_is_reported_only_when_accepted', 'tests.test_console.ConsoleTest.test_an_accepted_task_in_a_release_is_reported', 'tests.test_console.ConsoleTest.test_a_review_stage_in_a_release_is_not_reported'] — Verify the restored console behaviour against the checks that guard it.
+- search_files: Product description @ . — Check whether any test observes the product agent running inside planning.
+- search_files: has_product @ tests — Check tests that depend on the product artifact being seeded.
+- read_file: src/forgel/config.py — Read the exact line to change for the product agent's default.
+- edit_file: tests/test_proposed_changes.py — Make the scripted plan check declare the configuration its model sequence describes.
+- edit_file: tests/test_proposed_changes.py — Make the scripted plan check declare the configuration its model sequence describes.
+- read_file: tests/test_proposed_changes.py — Read the exact helper text to edit.
+- edit_file: tests/test_proposed_changes.py — Pin the product stage off in the scripted plan check.
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_proposed_changes.ScriptedCommandTest'] — Verify the scripted plan check passes on its original sequence.
+- delete_file: tests/test_zz_debug.py — Remove the temporary harness used to observe the flow.
+- run: ['git', 'status', '--short'] — Record the tree state before the full runs.
+- run: ['git', 'diff', '--stat'] — Snapshot the changed-file sizes before the full runs.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — First full run of the engine's own check suite.
+- run: ['git', 'status', '--short'] — Check that the run left the tree as it was.
+- run: ['git', 'diff', '--stat'] — Confirm the run rewrote no delivered content.
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Second consecutive full run to prove the result repeats.
+- run: ['git', 'status', '--short'] — Confirm the second run also left the tree unchanged.
+- run: ['git', 'diff', '--', 'src/forgel/console.py', 'tests/test_proposed_changes.py', 'tests/test_console.py'] — Review the final change before finishing.
