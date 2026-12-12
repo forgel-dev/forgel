@@ -1,10 +1,10 @@
 # Agent Run: Make the engine's unit suite pass again
 
 - Task: `20261212092853_make-the-engine-s-unit-suite-pass-again`
-- Status: `failed`
+- Status: `done`
 - Repository: `main`
-- Steps: 177
-- Finished: 2026-12-12T16:01:54+00:00
+- Steps: 242
+- Finished: 2026-12-12T16:43:24+00:00
 
 ## Requirements
 
@@ -20,7 +20,9 @@
 
 ## Assumptions
 
-- none
+- The product stage is a deployment stage enabled through the environment, so a check that drives the CLI with a fixed model sequence must state whether that stage runs instead of inheriting the ambient environment; two other CLI-driven checks in this repository already pin it off for the same reason.
+- A task inside a release is announced to the owner only after its recorded outcome is accepted. Restoring that requirement is what the existing check asserts; whether the current review-last process should announce a finished-but-unaccepted release task is a separate product decision that this task does not make or ratify.
+- Two consecutive full runs starting from the same working-tree state are the evidence for the repeatability requirement; longer soak runs were not performed.
 
 ## Test Removals
 
@@ -31,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 176
-- Estimated input tokens (all calls): 12205921
-- Provider input/output tokens: 15444345 / 99802
-- Provider cache hit/miss tokens: 15212160 / 232185
-- Estimated prompt at the end: 122209 tokens
+- Model calls: 242
+- Estimated input tokens (all calls): 16958490
+- Provider input/output tokens: 21384598 / 131895
+- Provider cache hit/miss tokens: 21043456 / 341142
+- Estimated prompt at the end: 124106 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261212092853_make-the-engine-s-unit-suite-pass-again.md`)
@@ -200,14 +202,30 @@ The owner sees the engine's own verification finish successfully instead of an u
 
 ## Summary
 
-model call failed: model request failed after 1 attempt(s): HTTP 400
+Both failing behaviours that made the engine's own check suite red are corrected at their cause, and two consecutive full runs are green. No check was removed, skipped, made conditional or relaxed, and the report below names each failing behaviour, its cause and the correction, as the task requires.
+
+**Failing behaviour 1 — a task inside a release was announced as an outcome before its outcome was accepted.**
+- Guard check: `tests/test_console.py::ConsoleTest::test_a_release_task_is_reported_only_when_accepted`, failing at `assertFalse(_report_task_change(task("done")))` ("True is not false").
+- Cause: commit 2697c1b ("Make review the last stage of a task", D-120) redefined the console's `_task_is_accepted` to `status == "done" or acceptance == "accepted"`. That shorthand is right where "accepted" means "finished", but the release report filter `_report_task_change` already requires `status == "done"` and then asked `_task_is_accepted` for the acceptance *record*, so `done and (done or accepted)` collapsed the acceptance requirement to always true: every finished release task was reported even though its recorded outcome was never accepted.
+- Correction: separated the acceptance record from the finished shorthand. `_task_has_acceptance` reads `result.acceptance.status == "accepted"`; `_task_is_accepted` keeps its `done or accepted` meaning for the path that decides how a finished task is explained (`_explain_outcomes`); `_report_task_change` now requires `status == "done" and _task_has_acceptance`. The guard check was not edited at all — it sits at its committed content (the earlier attempt's edit of it is reverted), so it passes on the assertion it was written with.
+
+**Failing behaviour 2 — `forgel say --json` with a plan request recorded no task while still exiting 0.**
+- Guard check: `tests/test_proposed_changes.py::ScriptedCommandTest::test_a_scripted_command_keeps_its_previous_outcome`, failing at `assertEqual(len(list_tasks(self.layout)), 1)` (0 != 1) after the command had already returned exit code 0.
+- Cause: commit a11c178 ("Seed the product artifact at creation and adoption") made the product stage run before planning whenever the environment enables it (`FORGEL_PRODUCT_AGENT` is on by default for every deployment process) and seeded the product description at project creation. A freshly created project therefore has a description with no recorded refresh, so its first plan always spends a model answer on the product stage before the planner. This check drives the real entry point, so it inherits the process environment, while its model script describes exactly the plan flow: the agent's plan action, the plan, the specification, the requirements gate and the closing answer. The product stage consumed those answers, the planner had none left, the plan failed, and the command reported that failure as an ordinary answer with exit code 0.
+- Correction: the check now states the stages its own model sequence describes by pinning the product stage off in the environment it declares, the same way the other CLI-driven checks already do. The scripted sequence is unchanged — no answer was inserted, reordered or removed — and every assertion is unchanged. The engine's product-stage behaviour is untouched.
+
+**Verification (the task's acceptance is the engine's own verification).**
+- Two consecutive full runs of `python3 -m unittest discover -s tests`: `Ran 1383 tests ... OK` both times, with no failure, no error and nothing skipped.
+- The working tree status and diff were identical before and after each run, so a run leaves the engine's delivered behaviour and documentation content unchanged and the next run starts from the same state.
+- Targeted re-check after the final edit: `ScriptedCommandTest` plus the three release-report checks in `ConsoleTest` all pass.
+- No test file was added, removed or skipped; the only test change is one environment key with its comment.
+
+**Files:** `src/forgel/console.py` (acceptance record separated from the finished shorthand; release report requires the accepted outcome) and `tests/test_proposed_changes.py` (the scripted plan check declares the stages its sequence describes). `tests/test_console.py` ends at its committed content and therefore carries no change.
 
 ## Files Changed
 
 - `src/forgel/console.py`
-- `tests/test_console.py`
 - `tests/test_proposed_changes.py`
-- `tests/test_zz_debug.py`
 
 ## Commands
 
@@ -301,138 +319,788 @@ model call failed: model request failed after 1 attempt(s): HTTP 400
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["git", "status", "--short"]` → exit 0
 - `["git", "diff", "--", "src/forgel/console.py", "tests/test_proposed_changes.py", "tests/test_console.py"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--", "src/forgel/console.py", "tests/test_console.py", "tests/test_proposed_changes.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "log", "--oneline", "-12"]` → exit 0
+- `["git", "log", "--oneline", "-6", "--", "tests/test_console.py"]` → exit 0
+- `["git", "show", "--stat", "d2e1dfc"]` → exit 0
+- `["git", "show", "--stat", "ac48666"]` → exit 0
+- `["git", "show", "--stat", "f7fbedd"]` → exit 0
+- `["git", "diff", "--", "src/forgel/console.py"]` → exit 0
+- `["grep", "-o", "FAILED ([^)]*)", "docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl"]` → exit 0
+- `["grep", "-oE", "(FAIL|ERROR): [A-Za-z_.]+", "docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl"]` → exit 0
+- `["grep", "-rn", "needs_refresh\\|product.refresh\\|product_agent\\|FORGEL_PRODUCT_AGENT", "tests"]` → exit 0
+- `["grep", "-rn", "product", "docs/engine-behaviour.md"]` → exit 0
+- `["git", "log", "--oneline", "-6", "-S", "product.refresh", "--", "src/forgel/planner.py"]` → exit 0
+- `["git", "log", "--oneline", "-6", "-S", "FORGEL_PRODUCT_AGENT", "--", "tests"]` → exit 0
+- `["git", "show", "af142da", "--stat"]` → exit 0
+- `["git", "show", "af142da", "--", "tests"]` → exit 0
+- `["git", "log", "--oneline", "-8", "-S", "FORGEL_PRODUCT_AGENT", "--", "src/forgel/config.py"]` → exit 0
+- `["git", "log", "--oneline", "-8", "-S", "needs_refresh", "--", "src/forgel/product.py", "src/forgel/planner.py"]` → exit 0
+- `["git", "show", "a11c178", "--stat"]` → exit 0
+- `["git", "show", "a11c178", "--", "src/forgel/config.py", "src/forgel/projects.py", "src/forgel/planner.py"]` → exit 0
+- `["grep", "-n", "PRODUCT", ".env.local", ".env.example", ".env.deploy.example"]` → exit 0
+- `["grep", "-n", "-A", "30", "def _latest_conversation", "src/forgel/specs.py"]` → exit 0
+- `["grep", "-rn", "_latest_conversation\\|conversation", "src/forgel/specs.py"]` → exit 0
+- `["grep", "-rn", "conversations", "src/forgel"]` → exit 0
+- `["grep", "-n", "-A", "60", "class ScriptedModelClient", "src/forgel/model.py"]` → exit 0
+- `["grep", "-rn", "\"say\"\\|def _say\\|add_parser(\"say", "src/forgel/cli.py", "src/forgel/entry.py"]` → exit 0
+- `["grep", "-rn", "plan_project\\|queue_request\\|def say", "src/forgel/cli.py"]` → exit 0
+- `["grep", "-n", "def cmd_say", "-A", "80", "src/forgel/cli.py"]` → exit 1
+- `["grep", "-rn", "say", "src/forgel/entry.py"]` → exit 0
+- `["grep", "-rn", "\"say\"", "src/forgel"]` → exit 0
+- `["grep", "-n", "conversations_dir\\|_conversation_path\\|jsonl", "src/forgel/agent.py"]` → exit 0
+- `["grep", "-rn", "conversation_path\\|def _history_path\\|write_text", "src/forgel/agent.py"]` → exit 0
+- `["git", "show", "df47d14", "--stat"]` → exit 0
+- `["grep", "-o", "FAIL: test_a_scripted_command_keeps_its_previous_outcome[^\"]\\{0,900\\}", "docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl"]` → exit 2
+- `["grep", "-o", "FAIL: test_a_scripted_command_keeps_its_previous_outcome.\\{0,600\\}", "docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl"]` → exit 2
+- `["grep", "-oE", "FAIL: test_a_scripted_command_keeps_its_previous_outcome.{0,700}", "docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl"]` → exit 2
+- `["grep", "-n", "FAIL: test_a_scripted_command_keeps_its_previous_outcome", "docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl"]` → exit 0
+- `["grep", "-rn", "requests", "src/forgel/agent.py"]` → exit 0
+- `["grep", "-rn", "def record_request\\|requests_dir\\|REQUEST", "src/forgel/requests.py"]` → exit 2
+- `["grep", "-n", "script mode", "-B", "10", "-A", "60", "src/forgel/model.py"]` → exit 0
+- `["grep", "-rn", "plan_project(", "src/forgel"]` → exit 0
+- `["grep", "-rn", "_task_is_accepted\\|_task_has_acceptance", "src/forgel", "tests"]` → exit 0
+- `["git", "diff", "--", "docs/program/commands.md"]` → exit 0
+- `["grep", "-rn", "\"acceptance\"", "src/forgel/tasks.py", "src/forgel/acceptance.py"]` → exit 2
+- `["grep", "-rn", "accepted", "src/forgel"]` → exit 0
+- `["grep", "-rn", "_set_acceptance\\|acceptance=", "src/forgel/task_review.py", "src/forgel/daemon.py", "src/forgel/tasks.py"]` → exit 0
+- `["ls", "docs/program/agent"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "show", "5806489", "--", "src/forgel/console.py"]` → exit 0
+- `["git", "log", "--oneline", "-6", "--", "src/forgel/console.py"]` → exit 0
+- `["git", "log", "-1", "--format=%H %ad %s", "5806489"]` → exit 0
+- `["git", "show", "2697c1b", "--", "src/forgel/console.py", "tests/test_console.py"]` → exit 0
+- `["python3", "-m", "unittest", "-v", "tests.test_proposed_changes.ScriptedCommandTest", "tests.test_console.ConsoleTest.test_a_release_task_is_reported_only_when_accepted", "tests.test_console.ConsoleTest.test_an_accepted_task_in_a_release_is_reported", "tests.test_console.ConsoleTest.test_a_review_stage_in_a_release_is_not_reported"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "diff", "--", "tests/test_proposed_changes.py", "src/forgel/console.py"]` → exit 0
+- `["ls", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 
 ## Final Test Output
 
 ```
-not run
+.........................................................................................error: The session could not be continued: unknown project 'missing-project'
+.error: unknown project 'missing-project'
+..error: unknown project 'missing-project'
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpf2prw61z/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpf2prw61z/model-script.json does not exist
+.......[spec] task 1/1: writing
+[plan] client-41c41b55: 1 task(s) recorded and queued
+.error: say needs text: --text "..." or a trailing argument
+.................error: task 20261212163438_broken-change is not complete (failed); its state is unchanged
+.error: task 20261212163438_add-a-health-endpoint needs --notes with the reason it is sent back
+..............................................................................................................................................................................................................................[agent] 20261212163506_inspect-and-finish: context handoff to session 2 (~9192/3072 tokens)
+[agent] 20261212163517_record-the-handoff: context handoff to session 2 (~5436/3072 tokens)
+[agent] 20261212163517_record-the-handoff: context handoff to session 3 (~9693/3072 tokens)
+.......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp2w5ak3p_/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp2w5ak3p_/no-such-folder'
+........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmppugq8jvb/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmppugq8jvb/private'
+.....................................[spec] task 1/1: writing
+[plan] proposals-3921fe2a: 1 task(s) recorded and queued
+............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 1383 tests in 549.088s
+
+OK
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[github] GitHub API is unreachable; the branch is pushed without pull-request checks
+[github] demo-9f975b66: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] awaiting staging approval (pending)
+
 ```
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && git status --short | head -60 — See the working tree state left by the previous attempt.
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && git diff -- src/forgel/console.py tests/test_console.py tests/test_proposed_changes.py — Read the previous attempt's changes to judge them against the reviewer feedback.
-- run: ['git', 'status', '--short'] — See the working tree state left by the previous attempt.
-- run: ['git', 'diff', '--', 'src/forgel/console.py', 'tests/test_console.py', 'tests/test_proposed_changes.py'] — Read the previous attempt's changes to judge them against the reviewer feedback.
-- run: ['git', 'diff', '--stat'] — Check overall change extent of the previous attempt.
-- read_file: src/forgel/console.py
-- search_files: def _task_is_accepted @ src/forgel/console.py — Locate the acceptance predicate the previous attempt changed.
+- run: ['git', 'status', '--short'] — see current uncommitted state before continuing
+- run: ['git', 'diff', '--', 'src/forgel/console.py', 'tests/test_console.py', 'tests/test_proposed_changes.py'] — inspect previous attempt's changes
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && python3 -m unittest discover -s tests 2>&1 | tail -40 — check current suite state
+- search_files: test_a_release_task_is_reported_only_when_accepted|test_an_accepted_task_in_a_release_is_reported|test_a_review_stage_in_a_release_is_not_reported @ tests
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the full engine suite to see current failures
 - read_file: tests/test_console.py
-- read_file: src/forgel/console.py
-- run: ['git', 'diff', '--', 'docs/program/commands.md'] — Understand what the documentation diff is about (possibly unrelated generated content).
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Establish the current failing state before changing anything.
+- run: ['git', 'log', '--oneline', '-12'] — see which changes are already committed
+- run: ['git', 'log', '--oneline', '-6', '--', 'tests/test_console.py'] — history of the release-task check
+- run: ['git', 'show', '--stat', 'd2e1dfc'] — see files of first attempt commit
+- run: ['git', 'show', '--stat', 'ac48666'] — see files of second attempt commit
+- run: ['git', 'show', '--stat', 'f7fbedd'] — see files of third attempt commit
+- run: ['git', 'diff', '--', 'src/forgel/console.py'] — confirm current console change restores original assertion behavior
 - read_file: tests/test_proposed_changes.py
-- run: ['git', 'log', '--oneline', '-6', '-S', '_task_is_accepted', '--', 'src/forgel/console.py'] — Find which commit introduced the acceptance predicate.
-- run: ['git', 'log', '--oneline', '-10'] — Understand the recent commits, including whether the previous attempt was committed.
-- run: ['git', 'log', '--oneline', '-6', '--', 'tests/test_proposed_changes.py'] — Check the history of the failing scripted-command test.
-- run: ['git', 'show', '--stat', 'ac48666'] — See what the previous attempt committed.
-- run: ['git', 'show', '--stat', 'd2e1dfc'] — See the earlier attempt commit contents.
-- search_files: product\.needs_refresh|needs_refresh\(|refresh\( @ src/forgel — Find where a product refresh model call is made before planning.
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && grep -o 'FAILED ([^)]*)' docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl | head -20 — find the original failing tests in the transcript
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && grep -o 'FAIL: [A-Za-z_.]*\|ERROR: [A-Za-z_.]*' docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl | sort | uniq -c | head -20 — list failing test names from earlier attempts
+- run: ['grep', '-o', 'FAILED ([^)]*)', 'docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl'] — find the original failure summary in the transcript
+- run: ['grep', '-oE', '(FAIL|ERROR): [A-Za-z_.]+', 'docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl'] — list failing test names from earlier attempts
+- search_files: product @ src/forgel/planner.py
 - read_file: src/forgel/product.py
 - read_file: src/forgel/planner.py
-- read_file: src/forgel/proposed_changes.py
-- read_file: src/forgel/chat.py
-- search_files: product_agent @ src/forgel — Check the default of the product agent setting.
-- read_file: tests/test_proposed_changes.py
-- write_file: tests/test_zz_debug.py — Temporary harness to observe why the plan action records no task.
-- run: ['python3', '-m', 'unittest', '-v', 'tests.test_zz_debug.DebugTest.test_debug'] — Run the harness to see the model consumption and resulting tasks.
-- run: ['git', 'log', '--oneline', '-5', '-S', 'settings.product_agent', '--', 'src/forgel/planner.py'] — Find when the product refresh gate entered the plan flow.
-- run: ['git', 'log', '--oneline', '-5', '--', 'src/forgel/planner.py'] — See recent planner history.
-- run: ['git', 'show', 'a11c178', '--stat'] — Inspect the commit that introduced seeding and the refresh gate.
-- run: ['git', 'show', 'a11c178', '--', 'src/forgel/planner.py', 'src/forgel/product.py'] — Read the change that introduced the product refresh into planning.
-- search_files: product_agent|needs_refresh|product\.refresh|refresh\( @ tests — Find tests that depend on the product refresh during planning.
-- search_files: FORGEL_PRODUCT_AGENT @ tests — Check whether any test enables the product agent through the environment.
-- search_files: \[product\] @ tests — Find tests that observe the product agent running inside planning.
-- search_files: product\.seed @ src/forgel/projects.py — See how the product is seeded at project creation.
-- search_files: product\.seed @ src/forgel/adopt.py — See how the product is seeded at adoption.
-- read_file: src/forgel/projects.py
-- read_file: src/forgel/adopt.py
-- run: ['git', 'log', '--oneline', '-5', '-S', 'test_a_scripted_command_keeps_its_previous_outcome', '--', 'tests/test_proposed_changes.py'] — Find the origin of the failing check.
-- run: ['git', 'show', 'f136517', '--stat'] — Look at the last commit before the failing state for this test file.
-- run: ['git', 'show', '21022c3', '--stat'] — See when the check was added and what the product layer state was then.
-- run: ['git', 'show', '21022c3', '--', 'tests/test_proposed_changes.py'] — Read the check as first written.
-- run: ['git', 'log', '--oneline', 'a11c178..HEAD', '--', 'src/forgel/product.py'] — See what changed in the product layer after seeding was introduced.
-- run: ['git', 'log', '--oneline', 'a11c178..HEAD', '--', 'src/forgel/specs.py', 'src/forgel/planner.py'] — See what changed in the planner and spec conversation since then.
-- run: ['git', 'log', '--oneline', '-8', '--', 'src/forgel/model.py'] — Check recent changes to the scripted model client.
-- search_files: class ScriptedModelClient @ src/forgel/model.py — Read how the scripted client behaves when the script is exhausted.
-- read_file: src/forgel/model.py
-- run: ['git', 'show', 'b06edb3', '--', 'src/forgel/product.py'] — See the product-layer change made by the agent-question commit.
-- read_file: src/forgel/config.py
-- search_files: Settings\(|from_env @ src/forgel/entry.py — See how the CLI builds settings, which decides whether the product agent runs.
-- search_files: Settings\.from_env @ src/forgel — Find where the CLI resolves settings from the environment.
-- run: ['git', 'show', 'f136517', '--', 'tests/test_proposed_changes.py'] — See the last change to the failing test file.
-- run: ['git', 'log', '--oneline', '-4', '-S', 'json.dumps(critic)', '--', 'tests/test_proposed_changes.py'] — Find when the 5-response plan script entered the test.
-- run: ['git', 'log', '-1', '--format=%H %ad %s', 'df47d14'] — Get the commit date for comparison with the product-seeding commit.
-- run: ['git', 'show', 'df47d14', '--', 'tests/test_proposed_changes.py'] — Read the test rewrite that introduced the scripted plan sequence.
-- run: ['git', 'show', '5806489', '--', 'src/forgel/console.py', 'tests/test_console.py'] — Find the change that made a done task count as accepted.
-- run: ['git', 'log', '--oneline', '-5', '-S', 'acceptance.get("status") or "") == "accepted"', '--', 'src/forgel/console.py'] — Find commits that changed the acceptance predicate.
-- run: ['git', 'log', '--oneline', '-6', '-p', '-S', '_task_is_accepted', '--', 'src/forgel/console.py'] — See the history of the acceptance predicate definition.
-- search_files: product agent @ docs — Read the documented behaviour of when the product agent runs.
-- read_file: docs/engine-behaviour.md
-- run: ['git', 'show', 'a11c178', '--', '.env.example', '.env.deploy.example', 'src/forgel/config.py', 'tests/test_product.py'] — Read the documented meaning of the product agent setting and the test added with it.
-- read_file: src/forgel/release_train.py
-- read_file: src/forgel/planner.py
-- search_files: product agent @ docs/program — Read the recorded requirements for the product agent's trigger.
-- run: ['git', 'log', '--oneline', '-12', '--reverse', 'af142da~1..HEAD', '--', 'src/forgel/product.py', 'docs/engine-behaviour.md'] — Trace the product layer commits and the behaviour doc edits.
-- run: ['git', 'show', 'af142da', '--stat'] — See the original product layer commit scope.
-- search_files: planning|planner @ docs/engine-behaviour.md — Read the documented planning flow and its model steps.
-- search_files: backlog|one or more tasks @ docs/engine-behaviour.md — Find the documented planning behaviour.
-- search_files: request becomes|product request|specification @ docs/engine-behaviour.md — Find the documented product-request pipeline.
-- run: ['git', 'log', '--oneline', '-6', '--', 'docs/program/tasks', 'docs/program/requests'] — Find the task/request documents related to the product layer.
-- search_files: before planning @ docs/program — Search the recorded requirements for the product agent trigger.
-- run: ['git', 'show', 'd56f897', '--', 'src/forgel/product.py'] — Check whether the peak-queue commit changed the refresh condition.
-- write_file: tests/test_zz_debug.py — Measure the seeded product and conversation that trigger the refresh.
-- run: ['python3', '-m', 'unittest', '-v', 'tests.test_zz_debug.DebugTest.test_debug'] — Observe the product state and conversation at a fresh project.
-- write_file: tests/test_zz_debug.py — Observe the refresh inputs during the real say flow.
-- run: ['python3', '-m', 'unittest', '-v', 'tests.test_zz_debug.DebugTest.test_debug'] — Observe the refresh decision inside planning.
-- search_files: product @ src/forgel/release_train.py — Check whether the release train runs the product agent before planning.
-- run: ['git', 'show', 'a11c178', '--name-only'] — List all files touched by the seeding commit.
-- search_files: product description|product agent @ docs/program/requests — Find the owner request that introduced the product layer.
-- read_file: tests/test_client.py
-- read_file: tests/test_client_terminal_decisions.py
-- search_files: dotenv|\.env\b @ src/forgel — Confirm a deployment's env file supplies FORGEL_PRODUCT_AGENT to the engine process.
+- search_files: product_agent @ src/forgel
+- search_files: product @ src/forgel/projects.py
+- search_files: def _Base|create_project|project_id @ tests/test_proposed_changes.py
+- run: ['grep', '-rn', 'needs_refresh\\|product.refresh\\|product_agent\\|FORGEL_PRODUCT_AGENT', 'tests'] — find tests guarding product stage invocation
+- run: ['grep', '-rn', 'product', 'docs/engine-behaviour.md'] — documented behaviour of the product stage
+- run: ['git', 'log', '--oneline', '-6', '-S', 'product.refresh', '--', 'src/forgel/planner.py'] — find when the product stage was added to planning
+- run: ['git', 'log', '--oneline', '-6', '-S', 'FORGEL_PRODUCT_AGENT', '--', 'tests'] — see when tests began pinning the product stage off
+- run: ['git', 'show', 'af142da', '--stat'] — see the scope of the product layer commit
+- run: ['git', 'show', 'af142da', '--', 'tests'] — see how tests were adapted when the product stage landed
+- run: ['git', 'log', '--oneline', '-8', '-S', 'FORGEL_PRODUCT_AGENT', '--', 'src/forgel/config.py'] — find when the product stage became enabled by default
+- run: ['git', 'log', '--oneline', '-8', '-S', 'needs_refresh', '--', 'src/forgel/product.py', 'src/forgel/planner.py'] — see history of the refresh condition
+- run: ['git', 'show', 'a11c178', '--stat'] — inspect the commit that enabled the product stage by default and seeded the artifact
+- run: ['git', 'show', 'a11c178', '--', 'src/forgel/config.py', 'src/forgel/projects.py', 'src/forgel/planner.py'] — see exactly what that commit changed in the flow
+- run: ['grep', '-n', 'PRODUCT', '.env.local', '.env.example', '.env.deploy.example'] — check whether local env pins the product stage
+- read_file: src/forgel/local_env.py
+- run: ['grep', '-n', '-A', '30', 'def _latest_conversation', 'src/forgel/specs.py'] — read the conversation source used by the product stage
+- run: ['grep', '-rn', '_latest_conversation\\|conversation', 'src/forgel/specs.py'] — understand conversation source
+- run: ['grep', '-rn', 'conversations', 'src/forgel'] — find who writes the conversation history
+- run: ['grep', '-n', '-A', '60', 'class ScriptedModelClient', 'src/forgel/model.py'] — understand script-mode answer consumption and exhaustion
+- run: ['grep', '-rn', '"say"\\|def _say\\|add_parser("say', 'src/forgel/cli.py', 'src/forgel/entry.py'] — find the say command implementation
+- run: ['grep', '-rn', 'plan_project\\|queue_request\\|def say', 'src/forgel/cli.py'] — see what the say command does before planning
 - read_file: src/forgel/cli.py
-- search_files: def load|os.environ @ src/forgel/local_env.py — See how the CLI merges local .env files into the process environment.
-- search_files: FORGEL_PRODUCT_AGENT @ .env.local — Check whether the developer env file sets the product agent flag (name only).
-- run: ['git', 'show', 'af142da', '--name-only'] — List files touched by the product layer commit to find its request document.
-- run: ['git', 'log', '--oneline', '-8', 'af142da', '--', 'docs/program/requests'] — Find the request documents the product layer came from.
-- search_files: D-119 @ FORGEL.md — Read the binding decision about the product agent.
-- search_files: product_intent @ src/forgel/agent.py — Read how the agent's plan action describes product intent.
-- search_files: product @ src/forgel/daemon.py — Check whether the daemon runs the product step outside the planner.
-- search_files: product agent @ src/forgel/runtime_model.py — Read the runtime process model's statement about the product stage.
-- search_files: plan @ docs/engine-behaviour.md — Read every documented mention of planning.
-- search_files: plan_project\( @ . — See every caller of the planner to understand which flows pass a release id.
-- read_file: src/forgel/runtime_ops.py
-- search_files: FORGEL_TASK_QA|TEMPLATE|template @ src/forgel/local_env.py — See what the generated local env file enables for a local user.
-- run: ['git', 'grep', '-n', 'PRODUCT', '--', 'src/forgel/templates/env.local.example'] — Check the local env template for the product agent setting.
-- search_files: request_digest|needs_refresh|refresh\( @ tests — Find existing expectations about when the product agent refreshes.
-- recall — Read what the previous attempt changed in the scripted-command test.
-- write_file: tests/test_zz_debug.py — Trace the order of model calls in the plan flow.
-- run: ['python3', '-m', 'unittest', '-v', 'tests.test_zz_debug.DebugTest.test_debug'] — See which roles consume the answers and where the flow stops.
-- edit_file: tests/test_zz_debug.py — Fix the spy signature so the flow can run.
-- run: ['python3', '-m', 'unittest', '-v', 'tests.test_zz_debug.DebugTest.test_debug'] — Trace the call order with the product answer inserted.
-- search_files: FORGEL_PRODUCT_AGENT @ . — Check every place the product agent's enablement is documented.
-- read_file: src/forgel/runtime_model.py
-- read_file: src/forgel/runtime_model.py
-- read_file: src/forgel/templates/env.local.example — Read the local env template before keeping the product agent enabled for local runs.
-- edit_file: tests/test_console.py — Restore the assertion the check was written with.
-- edit_file: src/forgel/console.py — Separate the acceptance record from the finished-task shorthand.
-- edit_file: src/forgel/console.py — Report a release task only when its outcome was accepted.
-- run: ['python3', '-m', 'unittest', '-v', 'tests.test_console.ConsoleTest.test_a_release_task_is_reported_only_when_accepted', 'tests.test_console.ConsoleTest.test_an_accepted_task_in_a_release_is_reported', 'tests.test_console.ConsoleTest.test_a_review_stage_in_a_release_is_not_reported'] — Verify the restored console behaviour against the checks that guard it.
-- search_files: Product description @ . — Check whether any test observes the product agent running inside planning.
-- search_files: has_product @ tests — Check tests that depend on the product artifact being seeded.
-- read_file: src/forgel/config.py — Read the exact line to change for the product agent's default.
-- edit_file: tests/test_proposed_changes.py — Make the scripted plan check declare the configuration its model sequence describes.
-- edit_file: tests/test_proposed_changes.py — Make the scripted plan check declare the configuration its model sequence describes.
-- read_file: tests/test_proposed_changes.py — Read the exact helper text to edit.
-- edit_file: tests/test_proposed_changes.py — Pin the product stage off in the scripted plan check.
-- run: ['python3', '-m', 'unittest', '-v', 'tests.test_proposed_changes.ScriptedCommandTest'] — Verify the scripted plan check passes on its original sequence.
-- delete_file: tests/test_zz_debug.py — Remove the temporary harness used to observe the flow.
-- run: ['git', 'status', '--short'] — Record the tree state before the full runs.
-- run: ['git', 'diff', '--stat'] — Snapshot the changed-file sizes before the full runs.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — First full run of the engine's own check suite.
-- run: ['git', 'status', '--short'] — Check that the run left the tree as it was.
-- run: ['git', 'diff', '--stat'] — Confirm the run rewrote no delivered content.
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Second consecutive full run to prove the result repeats.
-- run: ['git', 'status', '--short'] — Confirm the second run also left the tree unchanged.
-- run: ['git', 'diff', '--', 'src/forgel/console.py', 'tests/test_proposed_changes.py', 'tests/test_console.py'] — Review the final change before finishing.
+- run: ['grep', '-n', 'def cmd_say', '-A', '80', 'src/forgel/cli.py'] — read the say command flow
+- run: ['grep', '-rn', 'say', 'src/forgel/entry.py'] — find the say entry point
+- run: ['grep', '-rn', '"say"', 'src/forgel'] — locate the say command wiring
+- read_file: src/forgel/client_cli.py
+- run: ['grep', '-n', 'conversations_dir\\|_conversation_path\\|jsonl', 'src/forgel/agent.py'] — see how the agent records conversation turns
+- read_file: src/forgel/agent.py
+- run: ['grep', '-rn', 'conversation_path\\|def _history_path\\|write_text', 'src/forgel/agent.py'] — find where the agent persists its dialogue
+- read_file: src/forgel/agent.py
+- read_file: docs/engine-behaviour.md
+- run: ['git', 'show', 'df47d14', '--stat'] — see the product-request routing commit scope
+- run: ['grep', '-o', 'FAIL: test_a_scripted_command_keeps_its_previous_outcome[^"]\\{0,900\\}', 'docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl'] — read the original failure detail for the scripted command check
+- run: ['grep', '-o', 'FAIL: test_a_scripted_command_keeps_its_previous_outcome.\\{0,600\\}', 'docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl'] — read the original failure detail for the scripted command check
+- run: ['grep', '-oE', 'FAIL: test_a_scripted_command_keeps_its_previous_outcome.{0,700}', 'docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl'] — read the original failure detail for the scripted command check
+- run: ['python3', '-c', "import re,sys\np='docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl'\nt=open(p,encoding='utf-8',errors='replace').read()\nfor m in re.finditer(r'FAIL: test_a_scripted_command_keeps_its_previous_outcome', t):\n    print(repr(t[m.start():m.start()+900]))\n    print('---')\n"] — extract the original failure text for the scripted command check
+- run: ['grep', '-n', 'FAIL: test_a_scripted_command_keeps_its_previous_outcome', 'docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.transcript.jsonl'] — locate the failure record line in the transcript
+- read_file: docs/program/tasks/20261212092853_make-the-engine-s-unit-suite-pass-again.json
+- run: ['grep', '-rn', 'requests', 'src/forgel/agent.py'] — see whether the agent records a product request document
+- run: ['grep', '-rn', 'def record_request\\|requests_dir\\|REQUEST', 'src/forgel/requests.py'] — inspect the request store
+- read_file: src/forgel/agent.py
+- run: ['grep', '-n', 'script mode', '-B', '10', '-A', '60', 'src/forgel/model.py'] — understand script-mode client behaviour
+- run: ["grep", "-rn", "plan_project(", "src/forgel"] — find all plan_project call sites and whether they pass the client
+- run: ['grep', '-rn', 'plan_project(', 'src/forgel'] — find all plan_project call sites and whether they pass the client
+- read_file: src/forgel/chat.py
+- recall — see what the previous session learned about the product stage in the scripted flow
+- run: ['grep', '-rn', '_task_is_accepted\\|_task_has_acceptance', 'src/forgel', 'tests'] — check every use of the acceptance helpers
+- run: ['git', 'diff', '--', 'docs/program/commands.md'] — see whether the suite rewrote this document
+- read_file: src/forgel/console.py
+- read_file: tests/test_console.py
+- run: ['grep', '-rn', '"acceptance"', 'src/forgel/tasks.py', 'src/forgel/acceptance.py'] — confirm acceptance outcomes are still recorded by the engine
+- read_file: src/forgel/tasks.py
+- run: ['grep', '-rn', 'accepted', 'src/forgel'] — find who records the accepted outcome today
+- read_file: src/forgel/task_review.py
+- run: ['grep', '-rn', '_set_acceptance\\|acceptance=', 'src/forgel/task_review.py', 'src/forgel/daemon.py', 'src/forgel/tasks.py'] — confirm whether a normal reviewed task records acceptance status
+- read_file: src/forgel/task_review.py
+- read_file: src/forgel/daemon.py
+- run: ['ls', 'docs/program/agent'] — check whether the report artifact exists
+- run: ['git', 'status', '--short'] — capture the tree state before the second full run
+- read_file: docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.md
+- run: ['git', 'show', '5806489', '--', 'src/forgel/console.py'] — see the change that made a done task count as accepted
+- run: ['git', 'log', '--oneline', '-6', '--', 'src/forgel/console.py'] — recent console history
+- run: ['git', 'log', '-1', '--format=%H %ad %s', '5806489'] — date of the reporting commit
+- run: ['git', 'show', '2697c1b', '--', 'src/forgel/console.py', 'tests/test_console.py'] — see how making review the last stage changed the acceptance predicate and its check
+- read_file: tests/test_proposed_changes.py
+- read_file: tests/test_proposed_changes.py
+- edit_file: tests/test_proposed_changes.py — make the reason the scripted check pins the product stage off precise
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_proposed_changes.ScriptedCommandTest', 'tests.test_console.ConsoleTest.test_a_release_task_is_reported_only_when_accepted', 'tests.test_console.ConsoleTest.test_an_accepted_task_in_a_release_is_reported', 'tests.test_console.ConsoleTest.test_a_review_stage_in_a_release_is_not_reported'] — verify both corrected behaviours against the checks that guard them
+- run: ['git', 'status', '--short'] — capture state before the second consecutive full run
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — second consecutive full run of the engine's own check suite
+- run: ['git', 'status', '--short'] — confirm the run left the delivered content unchanged
+- run: ['git', 'diff', '--stat'] — confirm the run rewrote no delivered file
+- run: ['git', 'diff', '--', 'tests/test_proposed_changes.py', 'src/forgel/console.py'] — final review of the exact change set
+- run: ['ls', 'tests'] — confirm the temporary debug file is gone and no check file was removed
