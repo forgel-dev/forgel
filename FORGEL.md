@@ -199,6 +199,27 @@ the release policy changes.
   e2e step is skipped and the process works without it. The rules are in
   `AGENTS.md` **End-to-End Verification Rules** and in
   `src/forgel/runtime_model.py`.
+- **A failed handover holds its source (D-121):** when a task hands its work
+  over while failed, the source task is held at once. The same failure is
+  never handed over twice and no duplicate task is created.
+- **A pause is lifted only by an explicit decision (D-122):** the runtime
+  never lifts a pause on its own. An accepted handover leaves its paused
+  source paused; only an explicit retry, rework or restart resumes it.
+- **The controlling agent owns task order (D-123):** the runtime has no task
+  dependency or ordering graph. The controlling agent decides which task runs
+  when, and the runtime never waits one task on another or reorders the queue
+  by a declared dependency.
+- **A silent judge stops the command (D-124):** a command the liveness judge
+  cannot judge, because the model is unavailable, stops after five
+  consecutive checks without a verdict. Every verdict on a command is written
+  to the run log.
+- **Unit tests belong to the repository gate (D-125):** the environment
+  contract declares build, setup and end-to-end gates only. Unit tests
+  belong to each repository's own gate, and the release audit runs each
+  repository's unit suite once.
+- **A failed publication never changes a task (D-126):** a task stays done
+  when publishing its commit fails. Publication is retried automatically and
+  the failure never changes the task's state or asks for it to be reworked.
 - All committed project artifacts are English; local working notes outside
   the repository may be Russian.
 
