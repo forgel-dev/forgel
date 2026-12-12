@@ -34,7 +34,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_client"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
@@ -45,7 +50,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -66,13 +71,17 @@
     {
       "status": "running",
       "at": "2026-12-12T14:17:49+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-12T14:25:30+00:00"
     }
   ],
   "created_at": "2026-12-12T09:28:53+00:00",
   "started_at": "2026-12-12T14:17:49+00:00",
-  "finished_at": "",
+  "finished_at": "2026-12-12T14:25:30+00:00",
   "result": {
-    "summary": "the controlling agent stopped: no model is configured for the controlling agent; try again later",
+    "summary": "Accepted and send-back decisions forwarded by Forgel Code are now supported engine task decisions. The JSON client task command accepts the `accept` and `reject` actions the installed client sends, so they no longer fail argument parsing and are never classified by the client as unknown or unsupported. Accepting a finished (done) task records the owner's confirmation in the task and ledger while leaving the task's status, finished_at and state history untouched and introducing no new stage; accepting work that is not finished reports that it is not complete and changes nothing. Sending a task back with a non-empty stated reason uses the engine's rework path: the task returns to the implementation queue, finished_at is cleared, and the reason is stored as the task's implementation feedback, readable afterwards. Missing reason or unknown task produce a defined error envelope rather than an unrecognised request. Tests cover both actions through the same engine command surface the client invokes, including the finished-state preservation, the no-stage behaviour and the recorded reason.",
     "last_failure": {
       "kind": "external",
       "message": "no model is configured for the controlling agent; try again later",
@@ -80,7 +89,151 @@
     },
     "attempts": 0,
     "rework_count": 0,
-    "manual_retries": 1
+    "manual_retries": 1,
+    "files_changed": [
+      "src/forgel/client.py",
+      "src/forgel/client_cli.py",
+      "src/forgel/locales/en.json",
+      "src/forgel/locales/ru.json",
+      "src/forgel/task_review.py",
+      "tests/test_client.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client.ClientCommandsTest.test_task_accept_json_confirms_a_finished_task",
+          "tests.test_client.ClientCommandsTest.test_task_accept_json_does_not_finish_unfinished_work",
+          "tests.test_client.ClientCommandsTest.test_task_reject_json_returns_the_reason_with_the_task",
+          "tests.test_client.ClientCommandsTest.test_task_reject_json_requires_the_stated_reason",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel/client.py",
+          "src/forgel/client_cli.py",
+          "src/forgel/task_review.py",
+          "tests/test_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "json.tool",
+          "src/forgel/locales/en.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "make",
+          "lint"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client.ClientCommandsTest.test_task_accept_json_confirms_a_finished_task",
+          "tests.test_client.ClientCommandsTest.test_task_accept_json_does_not_finish_unfinished_work",
+          "tests.test_client.ClientCommandsTest.test_task_reject_json_returns_the_reason_with_the_task",
+          "tests.test_client.ClientCommandsTest.test_task_reject_json_requires_the_stated_reason",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "make",
+          "lint"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3ap0f9g0/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp3ap0f9g0/model-script.json does not exist\n.......[spec] task 1/1: writing\n[plan] client-8df2f932: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n.................error: task 20261212142407_broken-change is not complete (failed); its state is unchanged\n.error: task 20261212142407_add-a-health-endpoint needs --notes with the reason it is sent back\n......\n----------------------------------------------------------------------\nRan 38 tests in 4.429s\n\nOK\n",
+    "assumptions": [
+      "Accept is treated as confirmation of a finished (done) task; a task whose work is not finished is reported as not complete and left unchanged, which keeps review as the last stage and adds no acceptance gate.",
+      "Send-back is implemented through the engine's existing rework path so the task is queued for implementation and the stated reason is carried as the implementation feedback used by the next attempt.",
+      "The client contract maps accept to the engine task action `accept` and send-back to `reject` with the reason in `--notes`; only the JSON client command path the installed client invokes was changed.",
+      "The specification's End-to-end Scope is empty, so this change is verified by repository unit tests only."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 71,
+      "estimated_input_tokens": 5026641,
+      "provider_input_tokens": 6233651,
+      "provider_output_tokens": 35168,
+      "cache_hit_tokens": 6130432,
+      "cache_miss_tokens": 103219,
+      "estimated_tokens": 108753,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "2d5a56bc53c0d29832dcbff1072f131c469341b2",
+      "head": "2feed568d8a2a4c7baf554f7f53067b03a16f99a",
+      "commit": "2feed568d8a2a4c7baf554f7f53067b03a16f99a",
+      "commits": [
+        "2feed568d8a2a4c7baf554f7f53067b03a16f99a"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261212092853_keep-the-owner-s-accept-and-send-back-de.md"
   },
   "request": ""
 }
