@@ -72,7 +72,11 @@ def instruction_context(
     header = (
         "Project and repository instructions. Project rules apply to every "
         "repository; repository rules are more specific and take precedence "
-        "on conflict."
+        "on conflict. FORGEL.md is a direct instruction from the owner: every "
+        "decision it records is binding and is never ignored, weakened or "
+        "rolled back. Never edit FORGEL.md or revert an edit already made to "
+        "it on your own initiative; change it only on the owner's direct "
+        "instruction."
     )
     parts = [header]
     used = len(header)

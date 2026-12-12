@@ -92,6 +92,15 @@ class InstructionFilesTest(unittest.TestCase):
         self.assertIn("CODE-MARKER", context)
         self.assertNotIn("MAIN-MARKER", context)
 
+    def test_owner_decisions_are_a_direct_instruction(self) -> None:
+        context = instruction_context(self.layout)
+        self.assertIn("FORGEL.md is a direct instruction", context)
+        self.assertIn(
+            "is never ignored, weakened or rolled back", context
+        )
+        self.assertIn("on your own initiative", context)
+        self.assertIn("the owner's direct instruction", context)
+
 
 if __name__ == "__main__":
     unittest.main()
