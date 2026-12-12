@@ -58,7 +58,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -83,20 +83,23 @@
     {
       "status": "failed",
       "at": "2026-12-12T15:12:37+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-12T15:13:09+00:00"
     }
   ],
   "created_at": "2026-12-12T09:28:53+00:00",
-  "started_at": "2026-12-12T14:39:52+00:00",
-  "finished_at": "2026-12-12T15:12:37+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "model call failed: model request failed after 1 attempt(s): HTTP 400",
     "last_failure": {
-      "kind": "external",
-      "message": "no model is configured for the controlling agent; try again later",
-      "retryable": true
+      "kind": "infrastructure",
+      "message": "model call failed: model request failed after 1 attempt(s): HTTP 400"
     },
     "attempts": 0,
-    "rework_count": 0,
+    "rework_count": 1,
     "manual_retries": 1,
     "files_changed": [
       "src/forgel/console.py",
@@ -397,11 +400,12 @@
       "commit": "",
       "commits": []
     },
-    "failure": {
-      "kind": "infrastructure",
-      "message": "model call failed: model request failed after 1 attempt(s): HTTP 400"
-    },
-    "report": "docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.md"
+    "report": "docs/program/agent/20261212092853_make-the-engine-s-unit-suite-pass-again.md",
+    "feedback": [
+      "The full run is now green only because an existing check was changed: the check that a task inside a release is reported only when its outcome is accepted now expects the opposite, and its comment rationalises the new expectation. Restore the behaviour that check guards so it passes on the assertion it was written with; if the current no-acceptance outcome is really correct, that is a product decision belonging to a different, separately reviewed piece of work, and it must not be ratified by relaxing this check inside this task.",
+      "The scripted-command check was made to pass by inserting an additional scripted answer at the front of an existing scenario's model sequence, so the check no longer exercises the scenario it was written for. The flow must succeed on the sequence that check originally scripted; correcting the flow, not extending its script, is the fix.",
+      "The report must name the failing behaviour and its cause and say what was corrected, so a reviewer can judge that the checks guarding it were left intact and still assert what they asserted before."
+    ]
   },
   "request": ""
 }
