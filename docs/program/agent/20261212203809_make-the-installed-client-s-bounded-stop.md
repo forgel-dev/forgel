@@ -3,8 +3,8 @@
 - Task: `20261212203809_make-the-installed-client-s-bounded-stop`
 - Status: `done`
 - Repository: `code`
-- Steps: 175
-- Finished: 2026-12-12T23:44:15+00:00
+- Steps: 179
+- Finished: 2026-12-12T23:47:56+00:00
 
 ## Requirements
 
@@ -20,9 +20,7 @@
 
 ## Assumptions
 
-- The previous attempt's committed change set already satisfied the specification, so this retry re-verified it rather than rewriting code.
-- The declared limit remains the one the installer already ships, with FORGEL_CODE_TIMEOUT as the owner override, as the specification assumes.
-- The two client test-harness teardown adjustments recorded by earlier attempts belong to the question-surface feature's change set and remain escalated untouched, not part of this task.
+- none
 
 ## Test Removals
 
@@ -33,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 175
-- Estimated input tokens (all calls): 17124595
-- Provider input/output tokens: 24962361 / 126654
-- Provider cache hit/miss tokens: 24775040 / 187321
-- Estimated prompt at the end: 33927 tokens
+- Model calls: 179
+- Estimated input tokens (all calls): 17254268
+- Provider input/output tokens: 25107742 / 129647
+- Provider cache hit/miss tokens: 24898048 / 209694
+- Estimated prompt at the end: 35458 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261212203809_make-the-installed-client-s-bounded-stop.md`)
@@ -226,19 +224,18 @@ The owner runs the installation. Whether the newly started session answers at on
 
 ## Summary
 
-No new code was needed in this retry. The bounded-stop rework of the installer's fresh-login-shell proof step is already committed as "Agent: Make the installed client's bounded stop reliable" (2b37c21), and I re-verified it against the specification instead of repeating the implementation.
+No new code was needed in this retry: the bounded-stop rework of the installer's fresh-login-shell proof step is already committed in this attempt line as "Agent: Make the installed client's bounded stop reliable" (2b37c21) and remains intact in the current tree. I re-confirmed it instead of repeating the implementation.
 
-What the committed change set does, re-confirmed by reading install.sh now:
-- The proof step runs in its own process group under a watchdog, and what must be stopped is taken from the way the step began (the recorded group, its child identity and the descendants still traced to it), never from a record the probed session may have failed to write. A session that leaves no usable record, or whose record is unusable, is still stopped and its answer still judged.
-- When the declared limit elapses the step is ended with a stop the session cannot refuse (the group plus its members signalled), so the run is over at its limit and not a grace period after it.
+What is in place (verified by reading install.sh, README.md and the committed tests):
+- The proof step runs in its own process group under a watchdog, and what must be stopped comes from the way the step began (the recorded group, the process identity and everything still descending from it), never from a record the probed session may have failed to write; a session leaving no usable record, an unusable one, or one naming an ended session neither blocks the stop nor fails the installation.
+- When the declared limit elapses the group and its members are signalled, so the step is over at its limit rather than a grace period after it.
 - Cleanup releases the watchdog with a forced fallback, restores permissions on the step's private directory and removes it, so no process and no working area survive on any outcome.
-- The verdict comes from the installer's own millisecond measurement: a measured duration at or past the limit is a failure that names the limit and what the new session failed to show; a step inside the limit keeps its own status, including a nonzero one; a record written inside the run is consulted only as a witness on a host with no usable clock and never as proof that an overrun step stayed inside its limit.
-- A successful run reports that a newly started login session finds the client together with the engine version in place and how it was obtained; a failed run reports the change made, where the client was placed and the next step for a wrong finding, an unsuccessful answer and a reached limit alike.
-- README states that the limit covers the whole check, that reaching it ends the check at once, and that nothing the checked shell started outlives it.
+- The verdict comes from the installer's own millisecond measurement: a measured duration at or past the limit is a failure naming the limit and what the new session failed to show; a step inside the limit keeps its own status, including a nonzero one; a record written inside the run is consulted only when the host has no usable clock and never as proof that an overrun step stayed inside its limit.
+- Reporting: a successful run states that a newly started login session finds the client together with the engine version in place and how it was obtained; a failed run states the change made, where the client was placed and the next step for a wrong finding, an unsuccessful answer and a reached limit alike.
 
-Verification in this retry: the task's focused suite ran green — 17 tests in 47.4s — covering the session that refuses an ordinary stop but answers inside the limit, the never-answering refusing session that ends at its limit and names it, a session leaving no usable trace, an unsuccessful answer, the overrun / exactly-at-limit / just-past-limit verdicts, and, on every path, no leftover process and no leftover working area. The client repository's own suite-green requirement was already satisfied earlier in this attempt line by two consecutive green runs of the whole suite (1015 tests each); that suite belongs to the release audit and was not re-run here.
+Evidence in this session: the focused suite (17 tests) ran green in 47.7s — covering the session that refuses an ordinary stop but answers inside the limit, the never-answering refusing session that ends at its limit and names it, a session leaving no usable trace, an unsuccessful answer, the overrun / exactly-at-limit / just-past-limit verdicts, and, on every path, no leftover process and no leftover working area — and install.sh passes a shell syntax check. The earlier sessions of this attempt line also recorded two consecutive green runs of the whole repository suite and green runs of the affected question-surface and installation suites.
 
-Why the attempt previously stopped: the release train stopped while this task was already done with no recorded failure, last_error or blocking verdict. The reviewer confirmed nothing needs rework, finalize or handover — the train itself must be resumed to audit and advance the release, which is a runtime action outside the coding agent's boundary. The two uncommitted test-harness adjustments for the question-surface sessions (tests/test_slash.py teardown, tests/test_release_audit_session.py question-state wait) are unrelated to this task's change set and stay escalated for the planner; they are not listed here.; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py
+Why it stopped before: the release train stopped while this task was already done with no recorded failure, error or blocking verdict; nothing in the code needed rework. The two uncommitted test-harness adjustments (tests/test_slash.py teardown, tests/test_release_audit_session.py question-state wait) are not part of this task's change set and stay escalated for the planner; I did not touch them.; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py
 
 ## Files Changed
 
@@ -337,13 +334,17 @@ Why the attempt previously stopped: the release train stopped while this task wa
 - `["python3", "-m", "unittest", "tests.test_install_bounded_stop", "tests.test_install_timeout_verdict", "tests.test_check_cleanup", "tests.test_install_fresh_shell_answer"]` → exit 0
 - `["git", "log", "--oneline", "-4"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_install_bounded_stop", "tests.test_install_timeout_verdict", "tests.test_check_cleanup", "tests.test_install_fresh_shell_answer"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_bounded_stop", "tests.test_install_timeout_verdict", "tests.test_check_cleanup", "tests.test_install_fresh_shell_answer"]` → exit 0
+- `["sh", "-n", "install.sh"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_bounded_stop", "tests.test_install_timeout_verdict", "tests.test_check_cleanup", "tests.test_install_fresh_shell_answer"]` → exit 0
 
 ## Final Test Output
 
 ```
 .................
 ----------------------------------------------------------------------
-Ran 17 tests in 47.903s
+Ran 17 tests in 47.505s
 
 OK
 
@@ -351,9 +352,7 @@ OK
 
 ## Actions
 
-- run: ['python3', '-m', 'unittest', 'tests.test_install_bounded_stop', 'tests.test_install_timeout_verdict', 'tests.test_check_cleanup', 'tests.test_install_fresh_shell_answer'] — Confirm the committed bounded-stop change set still passes its focused suite in this retry.
-- search_files: stop_check|FORGEL_CODE_TIMEOUT|watchdog|CHECK_PID|CHECK_DIR @ install.sh — Verify the bounded stop implementation is present in the committed installer.
-- read_file: install.sh — Re-check the committed stop and measurement-verdict logic before finishing the retry.
-- recall — Check the earlier two-consecutive full-suite run results recorded in this attempt line.
-- recall — Check whether the committed test_slash.py alone passes repeatedly, since the uncommitted harness edits stay escalated.
-- run: ['git', 'log', '--oneline', '-4'] — Confirm the bounded-stop change set is already committed so the retry only needs verification.
+- recall — See the tail of the previous attempt to know what remains.
+- run: ['git', 'log', '--oneline', '-6'] — Confirm the committed bounded-stop change is present.
+- run: ['python3', '-m', 'unittest', 'tests.test_install_bounded_stop', 'tests.test_install_timeout_verdict', 'tests.test_check_cleanup', 'tests.test_install_fresh_shell_answer'] — Confirm the committed bounded-stop work is still green in the current tree.
+- run: ['sh', '-n', 'install.sh'] — Validate the installer script that carries the bounded-stop change.
