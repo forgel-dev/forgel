@@ -80,7 +80,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -137,11 +137,15 @@
     {
       "status": "running",
       "at": "2026-12-12T11:46:43+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-12T11:52:00+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
   "started_at": "2026-12-12T11:38:31+00:00",
-  "finished_at": "2026-12-12T11:46:43+00:00",
+  "finished_at": "2026-12-12T11:52:00+00:00",
   "result": {
     "summary": "The task's message stream now carries an explicit project scope, and this attempt finishes it without touching the parallel work the reviewer asked to keep.\n\nKept and verified intact (not reverted): the pause/handover rules, the liveness watchdog (silent-judge stop and lock renewal) and the acceptance-stage pipeline. The working tree matches HEAD for every source and test file; `tests.test_watchdog`, `tests.test_controller`, `tests.test_tasks`, `tests.test_release_train`, `tests.test_daemon`, `tests.test_runtime_ops`, `tests.test_escalation_routing` and `tests.test_task_review` pass together (189 tests), and the client surfaces that read the stream (`tests.test_client_terminal_work_state`, `tests.test_client_terminal_identity`, `tests.test_client_terminal_behaviours`, `tests.test_questions`) pass (88 tests).\n\nThe message-stream scope itself (already part of this task's change set): a reader opens the stream for exactly the project it names, or for every project when it names none; the old fallback to the session's remembered project is gone, so no scope is ever taken from the engine's current or active project. Every event states its project in `project`; an all-projects stream delivers every project's work in one order, each report labelled with its own project, and its \"nothing runs\" statement carries an empty project. An unknown project is reported as one JSON error with a non-zero exit and writes no event. Reading changes nothing: the active project, the session's recorded project and every task record are untouched, and no ledger or conversation is opened. The single-project stream is unchanged in content and order; its work reports stay opt-in through `--progress` exactly as before, while an all-projects stream always follows work.\n\nWhat this attempt ships on top of that: the command-reference contract in `docs/program/commands.md`, which still described the stream as bound to a single project. It now states the two honest scopes, the absence of any engine-side fill-in, the unknown-project error, the `project` field on every event, and the `progress` and `idle` events with their meaning for a one-project and an all-projects reader. The document's pre-existing paragraph on the session report's waiting-questions list, which documents already-committed engine behaviour, was kept rather than reverted.\n\nEvidence: `python3 -m unittest tests.test_progress tests.test_live tests.test_proposed_changes.ProposalTest tests.test_i18n` — 82 tests, OK.\n\nOne test outside this task's modules still fails: `tests.test_proposed_changes.ScriptedCommandTest.test_a_scripted_command_keeps_its_previous_outcome`. It exercises the `forgel say` planning flow, which now calls the product agent before planning (`planner.py` → `product.refresh`), so the script's five model responses are consumed shifted and no task is recorded. That breakage predates this task, is not on the message-stream path, and is owned by the pending task \"Make the engine's unit suite pass again\"; it was left untouched.",
     "files_changed": [
@@ -1167,12 +1171,6 @@
       },
       "status": "pushed"
     },
-    "acceptance": {
-      "status": "accepted",
-      "actor": "auto",
-      "at": "2026-12-10T11:21:09+00:00",
-      "notes": "the escalated files were routed to their owner"
-    },
     "escalation_routes": [
       {
         "path": "src/forgel/release_train.py",
@@ -1186,7 +1184,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
