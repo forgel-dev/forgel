@@ -161,7 +161,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -338,11 +338,15 @@
     {
       "status": "running",
       "at": "2026-12-12T14:14:22+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-12T14:17:37+00:00"
     }
   ],
   "created_at": "2026-12-10T19:35:15+00:00",
   "started_at": "2026-12-12T13:55:14+00:00",
-  "finished_at": "2026-12-12T14:14:22+00:00",
+  "finished_at": "2026-12-12T14:17:37+00:00",
   "result": {
     "summary": "Finished the client work of this task where the previous attempt stopped.\n\nThe client's unfiltered no-project mode showed the daemon's own list of every project and then appended a second, synthesized row per project (\"acme (acme-1): task running\"). With two projects on screen that second row made each project's state unreadable in order: every project after the first picked up the following project's name and state, so a real terminal session could not tell where any project stood. The client now treats the daemon's report as the whole listing when that report itself names each project by its key and states the work that project is in; then it shows that listing once, reads no project's work again, and keeps each project in its own place. A report that only names its projects is unchanged: the work of each is still read on that project's own key.\n\nThe loop that made the real-terminal run red was reproduced first: with the skip disabled, the new test fails on the duplicate rows exactly as the terminal did; with the fix it passes. The README description of the unfiltered mode was corrected to the behaviour that now holds (documentation is judged by review; no test reads it).\n\nVerified: the task's unit tests (130) pass; the whole-session project-mode proof (tests.test_release_audit_session, 14 tests) passes; and against the real engine in a real terminal the named scenarios no_project, project_unfiltered, question_pick, question_typed, question_multi, question_list, project_command, folder_project and no_inheritance all pass with the installed client (0.8.0-alpha.7) and the engine (0.6.0-alpha.6). The real-terminal run is the specification's named scenario set, not part of the task test command.",
     "last_failure": {
