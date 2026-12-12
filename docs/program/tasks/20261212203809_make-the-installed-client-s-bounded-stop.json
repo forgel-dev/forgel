@@ -94,7 +94,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -151,11 +151,15 @@
     {
       "status": "running",
       "at": "2026-12-12T23:38:33+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-12T23:41:53+00:00"
     }
   ],
   "created_at": "2026-12-12T20:38:09+00:00",
   "started_at": "2026-12-12T23:34:26+00:00",
-  "finished_at": "2026-12-12T23:38:33+00:00",
+  "finished_at": "2026-12-12T23:41:53+00:00",
   "result": {
     "summary": "No new code was needed in this attempt: the repository already contains the bounded-stop rework of the installer's fresh-login-shell proof step (committed as \"Agent: Make the installed client's bounded stop reliable\"), and the stop that ended the previous attempt was external — the release train stopped while the task itself was done with no failure recorded.\n\nWhat is in the committed change set and was re-verified now:\n- The proof step runs in its own process group under a watchdog; what must be stopped is taken from the way the step began (the recorded group and child identity), never from a record the probed session may have failed to write, so a session leaving no usable record is still stopped and its answer still judged.\n- When the declared limit elapses the step is ended with a stop the session cannot refuse (the group plus everything it leads is signalled), so the run is over at its limit; the release path force-stops the watchdog with a fallback and restores permissions on the step's private directory before removing it, so no process and no working area survive on any outcome.\n- The verdict comes from the installer's own millisecond measurement: a measured duration at or past the limit is a failure that names the limit and what the new session failed to show, a step inside the limit keeps its own status including a nonzero one, and a record written inside the run is used only as a witness on a host without a usable clock — never as proof that an overrun step stayed inside its limit.\n- README states the limit covers the whole check, that reaching it ends the check at once, and that nothing the checked shell started outlives it.\n\nTesting in this attempt: the task's focused suite (install bounded stop, timeout verdict, check cleanup, fresh shell answer) ran green — 17 tests, 47.6s — covering the session that refuses an ordinary stop but answers inside the limit, the never-answering refusing session that ends at its limit and names it, a session leaving no usable trace, an unsuccessful answer, the overrun/at-limit/just-past-limit verdicts, and, on every path, no leftover process and no leftover working area. The client repository's own whole-suite two-consecutive-runs evidence for the suite-green requirement is the earlier attempt's record; that suite belongs to the release audit and was not re-run here.\n\nLeft untouched on purpose: the two uncommitted test-harness adjustments recorded by earlier attempts (tests/test_slash.py session teardown, tests/test_release_audit_session.py question-state wait). They repair a teardown race in the question-surface feature's sessions, belong to that feature's change set rather than this task's, and stay as escalated.; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py",
     "files_changed": [
