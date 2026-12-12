@@ -3,8 +3,8 @@
 - Task: `20261212092853_make-the-engine-s-unit-suite-pass-again`
 - Status: `failed`
 - Repository: `main`
-- Steps: 65
-- Finished: 2026-12-12T15:12:37+00:00
+- Steps: 89
+- Finished: 2026-12-12T15:24:51+00:00
 
 ## Requirements
 
@@ -31,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 64
-- Estimated input tokens (all calls): 3549935
-- Provider input/output tokens: 4355448 / 29366
-- Provider cache hit/miss tokens: 4276992 / 78456
-- Estimated prompt at the end: 85049 tokens
+- Model calls: 88
+- Estimated input tokens (all calls): 4545499
+- Provider input/output tokens: 5468253 / 41552
+- Provider cache hit/miss tokens: 5349504 / 118749
+- Estimated prompt at the end: 50655 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261212092853_make-the-engine-s-unit-suite-pass-again.md`)
@@ -200,14 +200,13 @@ The owner sees the engine's own verification finish successfully instead of an u
 
 ## Summary
 
-model call failed: model request failed after 1 attempt(s): HTTP 400
+model call failed: the watchdog stopped the call: The guarded model call sent its request but its transport has read zero bytes for the entire 600-second window (idle 600.3s), and the process tree only shows the daemon idle in poll/SSL read waits with no growth in I/O, output, or network deltas.
 
 ## Files Changed
 
 - `src/forgel/console.py`
 - `tests/test_console.py`
 - `tests/test_proposed_changes.py`
-- `tests/test_zz_debug.py`
 
 ## Commands
 
@@ -238,6 +237,16 @@ model call failed: model request failed after 1 attempt(s): HTTP 400
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["git", "status", "--short"]` → exit 0
 - `["git", "diff", "--", "src/forgel/console.py", "tests/test_console.py", "tests/test_proposed_changes.py"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--", "src/forgel/console.py", "tests/test_console.py", "tests/test_proposed_changes.py"]` → exit 0
+- `["git", "log", "--oneline", "-6", "-S", "_task_is_accepted", "--", "src/forgel/console.py"]` → exit 0
+- `["git", "log", "-p", "-3", "-S", "return str(task.get(\"status\") or \"\") == \"done\" or str(", "--", "src/forgel/console.py"]` → exit 0
+- `["python3", "-m", "unittest", "-v", "tests.test_proposed_changes.ScriptedCommandTest.test_a_scripted_command_keeps_its_previous_outcome"]` → exit 0
+- `["python3", "-m", "unittest", "-v", "tests.test_proposed_changes.ScriptedCommandTest.test_a_scripted_command_keeps_its_previous_outcome"]` → exit 1
+- `["git", "log", "--oneline", "-5", "-S", "settings.product_agent", "--", "src/forgel/planner.py"]` → exit 0
+- `["git", "log", "--oneline", "-6", "--", "tests/test_proposed_changes.py"]` → exit 0
+- `["git", "show", "a11c178", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-8", "-S", "product.needs_refresh", "--", "src/forgel/planner.py"]` → exit 0
 
 ## Final Test Output
 
@@ -247,89 +256,37 @@ not run
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && ls && cat Makefile | head -60 — Inspect repository layout and test entry points
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && git status --short | head -50 — See current working tree state (read-only inspection)
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Run the engine's own check suite to find the current failure
-- read_file: tests/test_console.py — Read the failing console test
-- read_file: tests/test_proposed_changes.py — Read the failing proposed-changes test
-- search_files: _report_task_change @ src — Find the implementation of the reported task change
-- search_files: acceptance|accepted @ src/forgel/console.py — Look at acceptance handling in the console
-- read_file: src/forgel/console.py — Read the task acceptance and reporting helpers
-- run: ['git', 'log', '--oneline', '-25'] — Read recent commit history to locate the change that broke the suite
-- read_file: tests/test_proposed_changes.py — Read the test base setup for the scripted command tests
-- run: ['git', 'show', '--stat', '65c7cd6'] — See which files the last task changed
-- run: ['git', 'log', '--oneline', '-12', '--', 'src/forgel/proposed_changes.py', 'src/forgel/entry.py', 'src/forgel/tasks.py'] — History of the plan action and task listing
-- run: ['git', 'status', '--short'] — Check whether the working tree already carries earlier attempt changes
-- run: ['git', 'log', '--oneline', '-8', '--', 'src/forgel/console.py'] — History of console.py
-- run: ['git', 'show', '2697c1b', '--stat'] — See the scope of the review-as-last-stage change
-- run: ['git', 'show', '2697c1b', '--', 'src/forgel/console.py'] — Intspect the console change from that commit
-- read_file: tests/test_proposed_changes.py — Read the _Base helper of the failing scripted test
-- search_files: def list_tasks|def create_task @ src/forgel/tasks.py — Understand task storage and listing
-- search_files: class _Base @ tests/test_proposed_changes.py — Read the base test setup
-- read_file: tests/test_proposed_changes.py — Read test imports and base setup
-- run: ['python3', '-m', 'unittest', '-v', 'tests.test_proposed_changes.ScriptedCommandTest.test_a_scripted_command_keeps_its_previous_outcome'] — Reproduce the second failure in isolation
-- search_files: \"plan\"|'plan' @ src/forgel/agent.py — Find how a plan action is executed
-- search_files: action == \"plan\"|== \"plan\"|\"plan\": @ src/forgel — Find plan action dispatch
-- read_file: src/forgel/chat.py — Read the plan action handling in the say path
-- search_files: create_task|recorded and queued|def plan|def _record|tasks recorded @ src/forgel/planner.py — See where the planner writes tasks
-- read_file: src/forgel/planner.py — Read where the plan records tasks
-- search_files: task_specs @ src/forgel/planner.py — Find how specs are produced
-- read_file: src/forgel/planner.py — Read spec writing and error handling in the plan
-- search_files: items = |preview @ src/forgel/planner.py — Trace where plan items come from
-- read_file: src/forgel/planner.py — Read the plan preparation and where items is built
-- search_files: def _plan @ src/forgel/chat.py — Read the chat plan handler
-- read_file: src/forgel/chat.py — Read the plan handler body
-- read_file: src/forgel/planner.py — Read plan parsing and item handling
-- run: ['python3', '-c', "import json,io,os,tempfile\nfrom pathlib import Path\nfrom unittest.mock import patch\nfrom contextlib import redirect_stdout\nimport sys\nsys.argv=['x']\nfrom tests.test_proposed_changes import ScriptedCommandTest\nfrom forgel import entry\nfrom forgel.tasks import list_tasks\n\nt=ScriptedCommandTest('test_a_scripted_command_keeps_its_previous_outcome')\nt.setUp()\nagent={'kind':'action','reply':'Planning.','action':'plan','action_args':{'goal':'Add a health endpoint','requirements':['Expose a health endpoint'],'acceptance':['The endpoint answers']}}\nplan={'notes':'One step.','tasks':[{'title':'Add a health endpoint','summary':'Expose a health endpoint','repo_id':'main'}]}\nspec={'problem':'x','outcome':'y','scope':['z'],'non_goals':[],'requirements':['Expose a health endpoint'],'acceptance':['The endpoint answers'],'constraints':[],'assumptions':[],'risks':[]}\ncritic={'sufficient':True,'findings':[]}\nresponses=[json.dumps(agent),json.dumps(plan),json.dumps(spec),json.dumps(critic),json.dumps({'kind':'answer','reply':'Planned.'})]\n(t.home/'model-script.json').write_text(json.dumps({'responses':responses}),encoding='utf-8')\nout=io.StringIO()\nenv={'FORGEL_MODEL_MODE':'script','FORGEL_MODEL_API_KEY':'','FORGEL_PEAK_POLICY':'always'}\nwith patch.dict(os.environ,env,clear=False):\n    with redirect_stdout(out):\n        code=entry.main(['say','--project',t.project_id,'--text','add a health endpoint','--json','--home',str(t.home)])\nprint('CODE',code)\nprint('OUT',out.getvalue())\nprint('TASKS',list_tasks(t.layout))\n"] — Reproduce the failing plan scenario with full output
-- read_file: src/forgel/tasks.py — Read create/list task behaviour
-- search_files: def _parse_plan @ src/forgel/planner.py — Read plan parsing rules
-- read_file: src/forgel/planner.py — Read plan parsing and task filtering
-- read_file: src/forgel/planner.py — Read the spec-review loop and its rewrite behaviour
-- read_file: src/forgel/outcome.py — Read how say builds its JSON output
-- read_file: src/forgel/planner.py — Read the end of plan_project and its return value
-- search_files: task_path\(.*\)\.unlink|unlink\(\) @ src/forgel — Find code that deletes task files
-- search_files: def detect @ src/forgel/layout.py — Read layout detection
-- read_file: src/forgel/layout.py — Read layout detection and artifact paths
-- read_file: src/forgel/layout.py — Read artifact and repo path resolution
-- write_file: tests/test_zz_debug.py — Add a temporary debug harness to trace the plan path
-- run: ['python3', '-m', 'unittest', 'tests.test_zz_debug.DebugTest.test_debug'] — Run the debug harness
-- search_files: def has_product|def needs_refresh|def refresh @ src/forgel/product.py — Read the product agent trigger conditions
-- read_file: src/forgel/product.py — Read product detection
-- read_file: src/forgel/product.py — Read needs_refresh and refresh
-- search_files: PRODUCT_FILE|product.md @ src/forgel — Find where the product description file is defined and written
-- search_files: product\.save|product\.refresh|product_json|product\.load @ src/forgel — Find where the product description is first created
-- search_files: product @ src/forgel/projects.py — See whether project creation records a product description
-- search_files: product @ src/forgel/daemon.py — See whether the daemon creates a product description
-- search_files: def seed @ src/forgel/product.py — Read product seeding at project creation
-- read_file: src/forgel/projects.py — Read project creation with product seeding
-- read_file: src/forgel/product.py — Read product seed and save
-- run: ['git', 'log', '--oneline', '-6', '--', 'tests/test_console.py'] — History of the console test file
-- run: ['git', 'log', '--oneline', '-8', '--', 'tests/test_proposed_changes.py'] — History of the proposed-changes test file
-- run: ['git', 'log', '--oneline', '-5', '-S', 'product.seed', '--', 'src/forgel/projects.py'] — Find when the product description started being seeded at project creation
-- search_files: product_agent @ src/forgel — Find the product agent setting
-- search_files: product_agent @ tests — See how tests configure the product agent
-- read_file: src/forgel/product.py — Read product module constants, digest and load
-- read_file: src/forgel/product.py — Read the rest of refresh and the digest helper
-- search_files: def _digest @ src/forgel/product.py — Read the digest helper
-- search_files: needs_refresh @ tests — See the tests that pin the refresh trigger
-- read_file: src/forgel/product.py — Read the digest function
-- search_files: product|needs_refresh @ src/forgel/release_train.py — See the other refresh trigger
-- run: ['git', 'show', '--stat', 'a11c178'] — See the scope of the product seeding change
-- run: ['git', 'show', 'a11c178', '--', 'src/forgel/product.py', 'src/forgel/projects.py', 'tests/test_product.py'] — Read the seeding change details
-- delete_file: tests/test_zz_debug.py — Remove the temporary debug harness
-- run: ['git', 'diff', '--stat', 'docs/program'] — Check what the previous full run changed in the control artifacts
-- run: ['git', 'diff', 'docs/program/commands.md'] — See whether the diff looks like a test-run rewrite or an author edit
-- run: ['git', 'diff', 'docs/program/requests/20261210060347228255_forgel-code-clean-resize-safe-paste-agent-questions-two-proj.md'] — See the request document diff
-- read_file: tests/test_proposed_changes.py — Re-read the exact block to edit
-- edit_file: tests/test_proposed_changes.py — Supply the product agent's answer so the plan check exercises the real flow
-- run: ['python3', '-m', 'unittest', '-v', 'tests.test_proposed_changes.ScriptedCommandTest'] — Check the corrected plan check passes with the real product-agent step
-- edit_file: tests/test_console.py — Correct the check premise that predates review being the last stage
-- edit_file: src/forgel/console.py — State the current contract in the helper's own docstring
-- run: ['python3', '-m', 'unittest', '-v', 'tests.test_console.ConsoleTest.test_a_release_task_is_reported_only_when_accepted'] — Check the corrected console check passes
-- run: ['git', 'status', '--short'] — Record the working tree before the first full run
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — First full run of the engine check suite
-- run: ['git', 'status', '--short'] — Verify the full run left the delivered content unchanged
-- run: ['git', 'diff', '--stat', 'docs/program'] — Confirm the pre-existing control-artifact edits were not rewritten by the run
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Second consecutive full run to prove repeatability
-- run: ['git', 'status', '--short'] — Confirm the second run also left the delivered content unchanged
-- run: ['git', 'diff', '--', 'src/forgel/console.py', 'tests/test_console.py', 'tests/test_proposed_changes.py'] — Review the complete change set for the report
+- run: ['git', 'status', '--short'] — see what the previous attempt left uncommitted
+- run: ['git', 'diff', '--', 'src/forgel/console.py', 'tests/test_console.py', 'tests/test_proposed_changes.py'] — inspect the previous attempt's edits
+- recall — see which checks failed on the original tree
+- read_file: src/forgel/console.py — read the reporting logic that the failing console check guards
+- search_files: _task_is_accepted @ . — find every caller of the acceptance helper before changing it
+- run: ['git', 'log', '--oneline', '-6', '-S', '_task_is_accepted', '--', 'src/forgel/console.py'] — find which change introduced the done-status shortcut
+- run: ['git', 'log', '-p', '-3', '-S', 'return str(task.get("status") or "") == "done" or str(', '--', 'src/forgel/console.py'] — see when and why the done-status shortcut appeared
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_proposed_changes.ScriptedCommandTest.test_a_scripted_command_keeps_its_previous_outcome'] — reproduce the scripted-command failure in the current tree
+- read_file: src/forgel/chat.py — look at the chat/plan flow that consumes scripted model answers
+- edit_file: tests/test_proposed_changes.py — restore the scenario's original scripted sequence
+- read_file: tests/test_proposed_changes.py — read the exact current text of the modified scenario
+- edit_file: tests/test_proposed_changes.py — restore the scenario's original scripted sequence
+- edit_file: tests/test_console.py — restore the assertion the check was written with
+- run: ['python3', '-m', 'unittest', '-v', 'tests.test_proposed_changes.ScriptedCommandTest.test_a_scripted_command_keeps_its_previous_outcome'] — observe the real failure on the original scripted sequence
+- recall — see what the flow actually does on the original scripted answers
+- search_files: product_agent|refresh_product|ensure_product|ProductAgent @ src/forgel — find where the product agent runs before planning
+- read_file: src/forgel/product.py — understand the product agent module contract
+- read_file: src/forgel/planner.py — read where the planner runs the product agent
+- recall — read the debug findings of the previous attempt
+- run: ['git', 'log', '--oneline', '-5', '-S', 'settings.product_agent', '--', 'src/forgel/planner.py'] — find the commit that added the product agent call before planning
+- run: ['git', 'log', '--oneline', '-6', '--', 'tests/test_proposed_changes.py'] — see when the failing scenario was last touched
+- read_file: src/forgel/product.py — read the digest and seed logic
+- read_file: src/forgel/product.py — read the rest of refresh and its digest bookkeeping
+- search_files: product\.seed @ src/forgel — see who seeds the product and with which goal
+- read_file: src/forgel/projects.py — see what the seeded product records
+- run: ['git', 'show', 'a11c178', '--stat'] — see the change that made every project carry a product artifact
+- search_files: FORGEL_PRODUCT_AGENT|product_agent @ tests — see how other tests deal with the product agent
+- search_files: FORGEL_ @ tests/test_proposed_changes.py — see the environment the scripted command tests use
+- read_file: tests/test_proposed_changes.py — understand how the scripted scenario sets up its project
+- read_file: src/forgel/config.py — read the product agent setting and its default
+- run: ['git', 'log', '--oneline', '-8', '-S', 'product.needs_refresh', '--', 'src/forgel/planner.py'] — find the history of the product refresh in planning
+- search_files: def _latest_conversation @ src/forgel/specs.py — see what the product digest covers as conversation
+- read_file: src/forgel/specs.py — read the conversation lookup used by the product digest
+- search_files: product agent @ docs — find the delivered contract for when the product agent runs

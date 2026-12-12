@@ -58,7 +58,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -87,13 +87,21 @@
     {
       "status": "pending",
       "at": "2026-12-12T15:13:09+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-12T15:13:15+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-12T15:24:51+00:00"
     }
   ],
   "created_at": "2026-12-12T09:28:53+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-12T15:13:15+00:00",
+  "finished_at": "2026-12-12T15:24:51+00:00",
   "result": {
-    "summary": "model call failed: model request failed after 1 attempt(s): HTTP 400",
+    "summary": "model call failed: the watchdog stopped the call: The guarded model call sent its request but its transport has read zero bytes for the entire 600-second window (idle 600.3s), and the process tree only shows the daemon idle in poll/SSL read waits with no growth in I/O, output, or network deltas.",
     "last_failure": {
       "kind": "infrastructure",
       "message": "model call failed: model request failed after 1 attempt(s): HTTP 400"
@@ -373,6 +381,117 @@
           "tests/test_proposed_changes.py"
         ],
         "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/console.py",
+          "tests/test_console.py",
+          "tests/test_proposed_changes.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6",
+          "-S",
+          "_task_is_accepted",
+          "--",
+          "src/forgel/console.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-p",
+          "-3",
+          "-S",
+          "return str(task.get(\"status\") or \"\") == \"done\" or str(",
+          "--",
+          "src/forgel/console.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_proposed_changes.ScriptedCommandTest.test_a_scripted_command_keeps_its_previous_outcome"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_proposed_changes.ScriptedCommandTest.test_a_scripted_command_keeps_its_previous_outcome"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "-S",
+          "settings.product_agent",
+          "--",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6",
+          "--",
+          "tests/test_proposed_changes.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "a11c178",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8",
+          "-S",
+          "product.needs_refresh",
+          "--",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
       }
     ],
     "test_output": "",
@@ -382,21 +501,21 @@
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 64,
-      "estimated_input_tokens": 3549935,
-      "provider_input_tokens": 4355448,
-      "provider_output_tokens": 29366,
-      "cache_hit_tokens": 4276992,
-      "cache_miss_tokens": 78456,
-      "estimated_tokens": 85049,
+      "model_calls": 88,
+      "estimated_input_tokens": 4545499,
+      "provider_input_tokens": 5468253,
+      "provider_output_tokens": 41552,
+      "cache_hit_tokens": 5349504,
+      "cache_miss_tokens": 118749,
+      "estimated_tokens": 50655,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "394d8216f7396fd8f181f34ccb467fda30053147",
-      "head": "394d8216f7396fd8f181f34ccb467fda30053147",
+      "base": "d2e1dfc63724add960a788d1586afa49c6e3b767",
+      "head": "d2e1dfc63724add960a788d1586afa49c6e3b767",
       "commit": "",
       "commits": []
     },
@@ -405,7 +524,11 @@
       "The full run is now green only because an existing check was changed: the check that a task inside a release is reported only when its outcome is accepted now expects the opposite, and its comment rationalises the new expectation. Restore the behaviour that check guards so it passes on the assertion it was written with; if the current no-acceptance outcome is really correct, that is a product decision belonging to a different, separately reviewed piece of work, and it must not be ratified by relaxing this check inside this task.",
       "The scripted-command check was made to pass by inserting an additional scripted answer at the front of an existing scenario's model sequence, so the check no longer exercises the scenario it was written for. The flow must succeed on the sequence that check originally scripted; correcting the flow, not extending its script, is the fix.",
       "The report must name the failing behaviour and its cause and say what was corrected, so a reviewer can judge that the checks guarding it were left intact and still assert what they asserted before."
-    ]
+    ],
+    "failure": {
+      "kind": "infrastructure",
+      "message": "model call failed: the watchdog stopped the call: The guarded model call sent its request but its transport has read zero bytes for the entire 600-second window (idle 600.3s), and the process tree only shows the daemon idle in poll/SSL read waits with no growth in I/O, output, or network deltas."
+    }
   },
   "request": ""
 }
