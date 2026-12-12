@@ -80,7 +80,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -132,6 +132,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-12T11:46:43+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-12T11:46:43+00:00"
     }
   ],
@@ -1089,77 +1093,77 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The attributed change widens the engine's live message stream from a single implicit project to an explicit scope: `forgel live` with a project opens that project's stream, and with no project opens a stream over every project, which is what `LiveSession` models (project may be `None`, layout and proposals only exist for a one-project session, and `AllProjectsWatch` is used for the unfiltered case while `ProgressWatch` keeps the single-project behaviour untouched). Every emitted event now passes through `_emit`, which stamps `project` (the session's project for a single-project stream, the work's own project for all-projects reports, empty for the unfiltered idle statement), so no message is ever labelled through the engine's own active project. The single-project stream keeps its worker, proposals and event order, an unfiltered session refuses a message instead of guessing a project, and an unknown project is reported as an error before any event is written. The docs (`README.md`) and the contract-bearing docstrings were rewritten to state behaviour only, the locale files and the tests (`tests/test_live.py`, `tests/test_progress.py`, `tests/test_proposed_changes.py`) were updated with the change, no test was removed, and the QA gate plus the task test command pass. The only unrelated product file in the worktree (`src/forgel/release_train.py`) is escalated and not part of the committed diff, and no temporary, debug or generated file was committed.",
+      "summary": "The attributed work implements the explicit scope on the engine's live stream. `forgel live <id>` is bound to that one project exactly as before, while `forgel live` with no project no longer falls back to the engine's session-selected project and instead opens a stream over every project; every event is stamped with the project it belongs to in one place (`LiveSession._emit`, `progress` events carry the work's own project, the all-projects `idle` carries an empty project), an unknown project is reported as an error with no event written, and an all-projects session refuses a message rather than guessing a project for it. The new `AllProjectsWatch` reads only the projects' recorded work, so reading changes neither the engine's active project nor any work, and the single-project path keeps its previous event set and order. README's Scripted Client section describes the new behaviour, no test was removed (the suites in tests/test_live.py, tests/test_progress.py and tests/test_proposed_changes.py were extended), and QA's unit gate passes. The intermediate commits between the two attributed ones bring acceptance-removal and agent-question changes from other tasks; they are not part of this task's contribution and are not held against it.",
       "requirements": [
         {
-          "requirement": "FR-1 / AC-1, AC-3: the stream is opened with an explicit scope — exactly one named project, or all projects when none is named — never the engine's current or session-selected project.",
+          "requirement": "FR-1/FR-2/AC-1, FR-10: A reader names exactly one project and the stream carries only that project's messages; asking for all projects never silently narrows to one.",
           "verdict": "pass",
-          "note": "`client_cli.live` no longer resolves a project through `target()` (which fell back to the session project) and passes only the caller's own token; `LiveSession` accepts `project=None` for the all-projects case and builds `AllProjectsWatch` over the enumerated projects."
+          "note": "client_cli.live passes the caller's project token straight to open_session, so a named project yields the project-bound session, and an empty name yields the all-projects session without narrowing."
         },
         {
-          "requirement": "FR-2 / AC-1: a stream opened for one project carries no message of another project.",
+          "requirement": "FR-3/FR-4/AC-2, AC-3: A stream opened without naming a project yields every project's messages and never only those of the project the engine is currently working on.",
           "verdict": "pass",
-          "note": "The single-project path keeps `ProgressWatch` bound to that project's layout, and `_emit` stamps that project on every event, so no other project's work can reach the stream."
+          "note": "The previous target() fallback to the session's selected project is removed for live; an unnamed scope builds an all-projects watch over the engine's projects rather than resolving the active one, and README documents this contract."
         },
         {
-          "requirement": "FR-3, FR-5, FR-6, FR-7 / AC-2, AC-4, AC-5, AC-6: every event states its project, and an all-projects stream keeps several projects' messages distinguishable in one order.",
+          "requirement": "FR-5/FR-6/AC-4, AC-5: Every message states explicitly which project it belongs to, and on a single-project stream that is the stream's project.",
           "verdict": "pass",
-          "note": "`_emit` sets `project` with `setdefault` (defaulting to the session's project id, empty when it has none) and `AllProjectsWatch` reports each work's own project; all events go through the one queue, so the single order holds."
+          "note": "LiveSession._emit sets the event's project (defaulting to the session's project, empty only for the all-projects idle statement); progress events name the project whose recorded work produced them."
         },
         {
-          "requirement": "FR-4, FR-8 / AC-3, AC-8: a message's project is the one that produced it; reading never uses or changes the engine's active project.",
+          "requirement": "FR-7/FR-8/AC-6: On an all-projects stream, messages of different projects stay distinguishable by the project each states, in one order, and a message's project comes from the work that produced it.",
           "verdict": "pass",
-          "note": "Scope comes only from the caller's token or from the enumerated project list; `resolve_project`/listing are reads and no session or active-project state is written on the read path."
+          "note": "AllProjectsWatch reads each project's own task and release records and emits progress events with that project; the shared event queue keeps the single order."
         },
         {
-          "requirement": "FR-9 / AC-7: naming a project that does not exist is reported as an error and produces no messages.",
+          "requirement": "FR-9/AC-7: Asking for a project that does not exist is reported as an error and produces no messages.",
           "verdict": "pass",
-          "note": "`open_session` raising `ProjectError` is caught before the input reader or the event loop starts; the error is printed to stderr and an `ok: false` envelope is written, then the command returns 1 without a single event."
+          "note": "ProjectError from resolving the named project is caught in client_cli.live, reported with a failed envelope and exit 1, and the session is never opened, so no event is written."
         },
         {
-          "requirement": "FR-10 / AC-3: asking for all projects never silently narrows to one.",
+          "requirement": "FR-11/AC-8: Reading the stream never changes the engine's notion of the active project and never starts, advances, delays or alters work.",
           "verdict": "pass",
-          "note": "An empty token creates a session with `project is None`; the watch is built over the full project list and there is no fallback to the session's project."
+          "note": "The watches only read recorded task and release records; the all-projects path does not set or resolve a session project, and the module contracts state and the tests cover the no-side-effect behaviour."
         },
         {
-          "requirement": "FR-11: reading the stream alters neither the engine's active project nor any work.",
+          "requirement": "FR-12/FR-13/AC-9: A single-project stream keeps its present behaviour and order — request, answer pieces, steps, proposals, decisions, outcomes, work reports and the nothing-runs notice.",
           "verdict": "pass",
-          "note": "Reports are still read from what each work recorded, and the all-projects watch only reads records; `send` on such a stream is refused instead of starting work."
+          "note": "The one-project branch keeps ProgressWatch behind --progress and the existing conversation/event worker; only the project field is added to each event."
         },
         {
-          "requirement": "FR-12, FR-13 / AC-9: the single-project stream keeps its behaviour and order (request, text pieces, steps, proposals, decisions, outcomes, work reports, idle notice), with work reports still read from the work's own record.",
+          "requirement": "FR-14/AC-10: An all-projects stream states that nothing runs when no project has work, and again when the last work stops.",
           "verdict": "pass",
-          "note": "The one-project worker, proposal handling, `ProgressWatch` construction and event ordering are unchanged apart from routing through `_emit`; the stage/activity/final fields and their source records are untouched."
+          "note": "AllProjectsWatch emits an idle statement with an empty project at the start when no project has work and again when the last work of the last project stops."
         },
         {
-          "requirement": "FR-14 / AC-10: an all-projects stream states that nothing runs when no project has work, and again when the last work stops.",
+          "requirement": "Documentation is text verified by review: README describes the new scope without volatile implementation detail, and no test reads documentation.",
           "verdict": "pass",
-          "note": "`AllProjectsWatch` is started up-front (like the single-project watch) and its idle statement carries an empty `project`, matching the documented contract."
+          "note": "The README Scripted Client section states the scope behaviour, per-event project, and the unknown-project error in behavioural terms; the attributed tests read code, not documentation."
         },
         {
-          "requirement": "Documentation states behaviour only and no test reads a documentation file.",
+          "requirement": "The change as a whole is coherent, keeps the diff free of temporary, debug or generated files, and does not weaken or delete tests without justification.",
           "verdict": "pass",
-          "note": "`README.md` and the module docstrings describe the new scope, the per-event project and the unknown-project error in behavioural terms; no test asserts on documentation text."
+          "note": "The attributed files are the live stream, its progress reader, the CLI entry, locales, README and the three updated suites; no test removal was detected and no stray artifact is in the diff."
         },
         {
-          "requirement": "Change set hygiene: every needed file present, no unrelated, temporary, debug or generated file committed, no weakened or deleted test.",
+          "requirement": "End-to-end scope: the specification declares no end-to-end scenario for this change, so the task is proven by the repository's unit tests.",
           "verdict": "pass",
-          "note": "Engine code, locales, README and the three affected test modules are all in the commit; no test removal was detected, and the unrelated `src/forgel/release_train.py` edit is escalated and excluded from the diff."
+          "note": "The spec's End-to-end Scope is empty and the change does not touch the client's terminal surface; the unit gate passes as QA reports."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261210103630_carry-an-explicit-project-scope-on-the-e.review.md"
     },
     "prerelease": {
-      "version": "0.6.0-alpha.2",
-      "tag": "v0.6.0-alpha.2",
+      "version": "0.6.0-alpha.6",
+      "tag": "v0.6.0-alpha.6",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.6.0-alpha.2"
+        "tag": "v0.6.0-alpha.6"
       },
       "status": "pushed"
     },
