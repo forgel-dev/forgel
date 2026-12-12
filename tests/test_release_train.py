@@ -3168,6 +3168,24 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertIn("owner's original statement", AUDIT_PROMPT)
         self.assertIn("requirement_gap even when", AUDIT_PROMPT)
 
+    def test_the_audit_keeps_third_party_changes_by_default(self) -> None:
+        text = " ".join(AUDIT_PROMPT.split())
+        self.assertIn("Changes outside the request", text)
+        self.assertIn("The default is to keep it", text)
+        self.assertIn(
+            "the absence of a requirement in the request is not a "
+            "justification for a rollback",
+            text,
+        )
+        self.assertIn("contradicts an accepted product decision", text)
+        self.assertIn(
+            "breaks the code, a test, an existing behaviour or a contract",
+            text,
+        )
+        self.assertIn(
+            "a decision recorded in FORGEL.md is the owner's decision", text
+        )
+
     def test_release_control_files_do_not_block_publishing(self) -> None:
         release, _task = self._release()
         repo = self.layout.repo_path("web")

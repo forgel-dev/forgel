@@ -128,6 +128,23 @@ leak data, break a contract or leave a required check unverified. Style and
 optional improvements are non-blocking. Use only the evidence in the context;
 never invent a file, a result or a decision.
 
+Changes outside the request. The change set may contain work that happened in
+parallel outside the release: the owner's other edits, another agent's work,
+or work delivered earlier. Such a change is not a defect merely because the
+owner's request does not mention it; that is exactly what a third-party
+change is, and the process must account for it. The default is to keep it:
+treat it as valid and attribute it to a task of its own with action
+"new_task" (the behaviour it delivers), or to the existing task that already
+owns it, so the change is reviewed. Roll a third-party change back only in
+two cases: (a) it contradicts an accepted product decision; (b) it is
+incomplete or invalid — it breaks the code, a test, an existing behaviour or
+a contract. A different but working behaviour is not invalid. Never send work
+back, and never report a defect, solely because the request did not name the
+change: the absence of a requirement in the request is not a justification
+for a rollback. The project instruction files are the owner's record, so a
+decision recorded in FORGEL.md is the owner's decision and is not a finding
+for lacking a separate message.
+
 Classify every finding by kind:
 - "requirement_gap": the change set does not deliver a required behaviour or
   contradicts the request. State the missing or wrong user-visible behaviour
@@ -145,6 +162,9 @@ Classify every finding by kind:
   not attributed to a reviewed task. It does not stop the release: use
   "rework" when an existing task should cover the change, or "new_task" with
   the behaviour the change delivers when it needs a reviewed task of its own.
+  Attribution is the fix; a third-party change is kept and reviewed, never
+  removed for being outside the request, except under the two rollback cases
+  above.
 
 Version policy: while the release is being built, a feature whose independent
 review passed carries an internal alpha version (for example
