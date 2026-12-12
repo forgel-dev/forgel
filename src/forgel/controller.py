@@ -693,16 +693,9 @@ def _controller_repo(
 def _cap_observation(
     text: str, limit: int = 16_000, tail: int = 8_000
 ) -> str:
-    """Keep both ends: a test summary lives at the end, not the start."""
+    """Kept for callers; an observation is delivered whole."""
 
-    if len(text) <= limit:
-        return text
-    tail = min(tail, limit // 2)
-    return (
-        text[: limit - tail]
-        + "\n... [middle truncated] ...\n"
-        + text[-tail:]
-    )
+    return text
 
 
 def _tool_observation(

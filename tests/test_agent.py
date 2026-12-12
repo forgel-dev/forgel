@@ -685,7 +685,8 @@ class AgentTest(unittest.TestCase):
             session="0",
         )
         append_history(
-            layout, "assistant", "x" * 30_000, session="0"
+            layout, "assistant", "x" * 30_000 + "END-OF-ANSWER-MARKER",
+            session="0",
         )
         client = ScriptedModelClient(
             [json.dumps({"kind": "answer", "reply": "ok"})]
@@ -696,7 +697,7 @@ class AgentTest(unittest.TestCase):
 
         prompt = client.requests[1][1].content
         self.assertIn("REPO-DECISION-MARKER", prompt)
-        self.assertIn("turn truncated", prompt)
+        self.assertIn("END-OF-ANSWER-MARKER", prompt)
 
     def test_the_agent_can_inspect_another_repository(self) -> None:
         project_id = create_project(
@@ -921,7 +922,7 @@ class AgentTest(unittest.TestCase):
                     "kind": "actions",
                     "reply": "",
                     "actions": [
-                        {"action": "accept"},
+                        {"action": "reject"},
                         {"action": "plan", "action_args": {"goal": "M1"}},
                     ],
                 }
@@ -930,7 +931,7 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(answer["kind"], "actions")
         self.assertEqual(
             [item["action"] for item in answer["actions"]],
-            ["accept", "plan"],
+            ["reject", "plan"],
         )
         self.assertEqual(
             answer["actions"][1]["action_args"], {"goal": "M1"}

@@ -998,7 +998,7 @@ def build_context(
             parts.append("Files:\n" + tree)
 
     context = "\n\n".join(parts)
-    return context[:MAX_CONTEXT_CHARS]
+    return context
 
 
 def _slug(title: str) -> str:
@@ -1177,12 +1177,9 @@ def _repo_map(
 
 
 def _cap(text: str, limit: int = MAX_READ_CHARS) -> str:
-    if len(text) <= limit:
-        return text
-    return (
-        text[:limit]
-        + "\n... [truncated; use read_file with offset to read the rest]"
-    )
+    """Kept for callers; instructions and context are never cut."""
+
+    return text
 
 
 def _looks_structured(text: str) -> bool:
@@ -1658,15 +1655,9 @@ def _turn_chars(turns: list[dict[str, Any]]) -> int:
 
 
 def _trim_turn(turn: dict[str, Any], limit: int) -> dict[str, Any]:
-    text = str(turn.get("text", ""))
-    if len(text) <= limit:
-        return turn
-    trimmed = dict(turn)
-    trimmed["text"] = (
-        text[:limit]
-        + "\n... [turn truncated; the full text is in the history file]"
-    )
-    return trimmed
+    """Kept for callers; a turn is delivered whole."""
+
+    return turn
 
 
 def _recent_turns(
@@ -1675,23 +1666,9 @@ def _recent_turns(
     min_turns: int = HISTORY_VISIBLE_TURNS,
     turn_limit: int = HISTORY_TURN_CHARS,
 ) -> list[dict[str, Any]]:
-    """Recent turns for the prompt, newest kept and long turns trimmed.
+    """Every recent turn, whole, in order."""
 
-    The newest ``min_turns`` turns are always present, so one long answer
-    cannot push the message before it out of the prompt and break the
-    continuity between two consecutive messages.
-    """
-
-    selected: list[dict[str, Any]] = []
-    used = 0
-    for index, turn in enumerate(reversed(turns)):
-        size = min(len(str(turn.get("text", ""))), turn_limit)
-        forced = index < min_turns
-        if selected and not forced and used + size > limit:
-            break
-        selected.append(_trim_turn(turn, turn_limit))
-        used += size
-    return list(reversed(selected))
+    return list(turns)
 
 
 FAILED_OBSERVATION_MARKERS = (

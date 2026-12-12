@@ -1772,15 +1772,10 @@ class CodingAgentTest(unittest.TestCase):
         )
         self.assertGreater(len(observation), 9_000)
 
-    def test_prompt_observation_is_bounded_and_preserves_both_ends(self) -> None:
+    def test_prompt_observation_is_delivered_in_full(self) -> None:
         observation = "begin" + ("x" * 100_000) + "end"
         rendered = _prompt_observation("run", observation)
-        self.assertTrue(rendered.startswith("begin"))
-        self.assertTrue(rendered.endswith("end"))
-        self.assertIn("observation truncated for prompt", rendered)
-        self.assertLess(
-            len(rendered), PROMPT_RUN_OBSERVATION + 200
-        )
+        self.assertEqual(rendered, observation)
         self.assertEqual(
             _prompt_observation("run", "short output"),
             "short output",

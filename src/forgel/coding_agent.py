@@ -764,47 +764,21 @@ def _observation_summary(
 
 
 def _cap(text: str, limit: int = MAX_OBSERVATION) -> str:
-    if len(text) <= limit:
-        return text
-    return (
-        text[:limit]
-        + f"\n... [output truncated, {len(text)} chars; rerun with a "
-        "narrower command or read the file with read_file]"
-    )
+    """Kept for callers; an observation is delivered whole."""
+
+    return text
 
 
 def _cap_output(text: str, limit: int = 8_000, tail: int = 4_000) -> str:
-    """Keep both ends of a command output: the failure summary is at the end."""
+    """Kept for callers; a command output is delivered whole."""
 
-    if len(text) <= limit:
-        return text
-    tail = min(tail, limit // 2)
-    return (
-        text[: limit - tail]
-        + "\n... [middle truncated] ...\n"
-        + text[-tail:]
-    )
+    return text
 
 
 def _prompt_observation(kind: str, observation: str) -> str:
-    """Bound model input while preserving the full observation in the transcript."""
+    """The observation for the prompt, whole; the transcript keeps it too."""
 
-    limit = {
-        "read_file": PROMPT_READ_OBSERVATION,
-        "read_files": PROMPT_READ_OBSERVATION,
-        "search_files": PROMPT_READ_OBSERVATION,
-        "run": PROMPT_RUN_OBSERVATION,
-    }.get(kind, PROMPT_OTHER_OBSERVATION)
-    if len(observation) <= limit:
-        return observation
-    head = limit // 2
-    tail = limit - head
-    marker = (
-        f"\n... [observation truncated for prompt: {len(observation)} chars; "
-        "the full observation is preserved in the task transcript; "
-        "continue with a narrower read range or a repository search]\n"
-    )
-    return observation[:head] + marker + observation[-tail:]
+    return observation
 
 
 def parse_actions(raw: str) -> list[dict[str, Any]]:

@@ -1148,12 +1148,6 @@ def _repo_diff(
         return f"(cannot read HEAD: {exc})"
     stat = git_ops.diff(repo, base, head, stat=True)
     diff = git_ops.diff(repo, base, head)
-    stat = stat[:MAX_STAT_CHARS]
-    if len(diff) > MAX_DIFF_CHARS:
-        diff = (
-            diff[:MAX_DIFF_CHARS]
-            + "\n... [diff truncated; inspect the repository]"
-        )
     return f"base {base}..{head}\n\nStat:\n{stat or '(empty)'}\n\nDiff:\n{diff or '(empty)'}"
 
 
