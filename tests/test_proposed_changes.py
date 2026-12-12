@@ -692,6 +692,13 @@ class ScriptedCommandTest(_Base):
             "FORGEL_MODEL_MODE": "script",
             "FORGEL_MODEL_API_KEY": "",
             "FORGEL_PEAK_POLICY": "always",
+            # The sequence below is the plan flow itself: the agent's plan
+            # action, the plan, the specification, the requirements gate and
+            # the closing answer. The product stage runs ahead of planning when
+            # the environment enables it, which would spend one of those
+            # answers, so the check states the stages its sequence describes
+            # instead of inheriting them.
+            "FORGEL_PRODUCT_AGENT": "0",
         }
         with patch.dict(os.environ, environment, clear=False):
             with redirect_stdout(out):

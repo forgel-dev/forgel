@@ -311,11 +311,18 @@ def _decision_log(layout: ProjectLayout) -> str:
     return _cap_text(text, 6000)
 
 
-def _task_is_accepted(task: dict) -> bool:
+def _task_has_acceptance(task: dict) -> bool:
+    """Whether the task's recorded outcome was accepted by the acceptance step."""
+
     acceptance = (task.get("result") or {}).get("acceptance") or {}
-    return str(task.get("status") or "") == "done" or str(
-        acceptance.get("status") or ""
-    ) == "accepted"
+    return str(acceptance.get("status") or "") == "accepted"
+
+
+def _task_is_accepted(task: dict) -> bool:
+    return (
+        str(task.get("status") or "") == "done"
+        or _task_has_acceptance(task)
+    )
 
 
 def _outcome_fallback(lang: str, task: dict) -> str:
@@ -363,7 +370,7 @@ def _report_task_change(task: dict) -> bool:
         return True
     return (
         str(task.get("status") or "") == "done"
-        and _task_is_accepted(task)
+        and _task_has_acceptance(task)
     )
 
 
