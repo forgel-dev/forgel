@@ -161,7 +161,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -274,13 +274,25 @@
     {
       "status": "done",
       "at": "2026-12-12T12:42:05+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-12T12:42:05+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-12T12:49:14+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-12T12:49:35+00:00"
     }
   ],
   "created_at": "2026-12-10T19:35:15+00:00",
-  "started_at": "2026-12-12T11:52:09+00:00",
-  "finished_at": "2026-12-12T12:42:05+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Addressed the reviewer's remaining defects in the client's no-project mode and the question delivery, continuing the existing work instead of restarting it.\n\nWhat this attempt changed:\n- No-project daemon report (`forgel_code/interactive.py`): the daemon's projects answer is now read as one message per project, naming the project (`acme (acme-1): task pending`) beside the daemon's own text. Each project's message keeps its own place in the report, so a change of one project's work replaces only that project's message; every other project's message and the earlier report stay where they were, and the session keeps stating `project: none (no project is set)` and `no project selected`. The shown message is remembered per project, so a report that says the same is not repeated while a project whose work moved back is written again. The new messages of one read are written as one notice, in arrival order. The daemon's questions are collected with the project their entry or the listing names, and the report bookkeeping is cleared when a project is set or cleared.\n- A state read that fails no longer empties the question list: the last questions the session's state and the daemon's report named are kept (`state_question_keys`, `daemon_question_keys`), so a question the owner never answered is not dropped because one read could not answer, and it can still be answered. A question reported again with a project after one report without it now records that project.\n- A question the engine's session reports is answered on the project that session names (`session_project`), so the decision reaches the work waiting for it even when the session itself is on no project; the session does not adopt that project.\n- The session's short engine commands (tasks, status, session, projects, answer, use/resume and the forwarded commands) now go through `engine_read`, serialized by an engine lock, so an answer is never recorded while the state it belongs to is being read.\n- Docs: README (the unfiltered report keeps every project's message; the session's project for a question; retained questions; serialized commands), the engine contract's answer-command project rule, and the changelog.\n\nVerification:\n- New unit tests in `tests/test_idle_session.py`: a question keeps its place and stays answerable when every state read fails; a question the session reports is answered with `--project <the session's project>` while the session stays on no project; a change of one project's work keeps the other project's message and the earlier report, with the state still naming no project; an answer never runs beside a read of the state (a stand-in engine records any command that starts while another runs). The tests were proven to fail first: with the engine lock removed the overlap test reports the concurrent `answer`; with the fallbacks removed the retention test loses the question.\n- New real-terminal scenario in `tests/test_release_audit_session.py` with a `move one project's work` step in `tests/delivery_engine.py`: in a session with no project set, one of two projects' work moves; the moved work appears for that project while the other project's message and the earlier report stay on screen, and no project is adopted.\n- `python3 -m unittest tests.test_idle_session tests.test_project tests.test_questions` — 126 tests, OK (task test command).\n- `python3 -m unittest tests.test_release_audit_session` — all 14 real-terminal scenarios of the installed client on a pseudo-terminal ran and passed (119 s), including the new no-project step.\n- Adjacent suites also run green: live_work, session_stream, no_daemon, extras, cli, cli_extra, interactive, screen, regions, display, retained_text, work_section, actions, proposal, slash, paste, input, redraw_scope, resize_redraw, engine_confirmation, stub_contract, conversation, minimum_engine, version_report, localization, check_cleanup (666 tests in total across these runs).\n\nThe environment e2e of the project lives outside this repository and was not run here; the repository's own real-terminal proof is the evidence inside this repository.",
+    "summary": "Addressed the reviewer's remaining defects in the client's no-project mode and the question delivery, continuing the existing work instead of restarting it.\n\nWhat this attempt changed:\n- No-project daemon report (`forgel_code/interactive.py`): the daemon's projects answer is now read as one message per project, naming the project (`acme (acme-1): task pending`) beside the daemon's own text. Each project's message keeps its own place in the report, so a change of one project's work replaces only that project's message; every other project's message and the earlier report stay where they were, and the session keeps stating `project: none (no project is set)` and `no project selected`. The shown message is remembered per project, so a report that says the same is not repeated while a project whose work moved back is written again. The new messages of one read are written as one notice, in arrival order. The daemon's questions are collected with the project their entry or the listing names, and the report bookkeeping is cleared when a project is set or cleared.\n- A state read that fails no longer empties the question list: the last questions the session's state and the daemon's report named are kept (`state_question_keys`, `daemon_question_keys`), so a question the owner never answered is not dropped because one read could not answer, and it can still be answered. A question reported again with a project after one report without it now records that project.\n- A question the engine's session reports is answered on the project that session names (`session_project`), so the decision reaches the work waiting for it even when the session itself is on no project; the session does not adopt that project.\n- The session's short engine commands (tasks, status, session, projects, answer, use/resume and the forwarded commands) now go through `engine_read`, serialized by an engine lock, so an answer is never recorded while the state it belongs to is being read.\n- Docs: README (the unfiltered report keeps every project's message; the session's project for a question; retained questions; serialized commands), the engine contract's answer-command project rule, and the changelog.\n\nVerification:\n- New unit tests in `tests/test_idle_session.py`: a question keeps its place and stays answerable when every state read fails; a question the session reports is answered with `--project <the session's project>` while the session stays on no project; a change of one project's work keeps the other project's message and the earlier report, with the state still naming no project; an answer never runs beside a read of the state (a stand-in engine records any command that starts while another runs). The tests were proven to fail first: with the engine lock removed the overlap test reports the concurrent `answer`; with the fallbacks removed the retention test loses the question.\n- New real-terminal scenario in `tests/test_release_audit_session.py` with a `move one project's work` step in `tests/delivery_engine.py`: in a session with no project set, one of two projects' work moves; the moved work appears for that project while the other project's message and the earlier report stay on screen, and no project is adopted.\n- `python3 -m unittest tests.test_idle_session tests.test_project tests.test_questions` — 126 tests, OK (task test command).\n- `python3 -m unittest tests.test_release_audit_session` — all 14 real-terminal scenarios of the installed client on a pseudo-terminal ran and passed (119 s), including the new no-project step.\n- Adjacent suites also run green: live_work, session_stream, no_daemon, extras, cli, cli_extra, interactive, screen, regions, display, retained_text, work_section, actions, proposal, slash, paste, input, redraw_scope, resize_redraw, engine_confirmation, stub_contract, conversation, minimum_engine, version_report, localization, check_cleanup (666 tests in total across these runs).\n\nThe environment e2e of the project lives outside this repository and was not run here; the repository's own real-terminal proof is the evidence inside this repository.; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e greeting module [ ] notes — the fixture notes your own answer: (type it here) ↑/↓ move · tab check · enter confirm · esc leave it unanswered ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] PASS question: a multi-select answer delivers exactly the checked options with the typed answer and nothing else [expected the checked options ['overview', 'notes'] together with \"Mention the owner's decision too.\"; the record holds the choices ['overview', 'notes'] and the text \"Mention the owner's decision too.\"] PASS question: the multi-select answer reaches the asking agent [expected the answer to question 'q-58920411c8e2' to be waiting for the agent that asked it; 1 answer(s) wait: q-58920411c8e2] PASS question: the agent receives the combination the owner gave [e owner's decision too.\"; the record holds {'choices': [{'label': 'overview', 'description': 'the whole repository'}, {'label': 'notes', 'description': 'the fixture notes'}], 'text': \"Mention the owner's decision too.\", 'own_text': True, 'declined': Fals",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -2510,26 +2522,27 @@
     "spec_feedback": [
       "the planner rejected the deviation; follow the accepted specification: The coder's deviation is not justified. The spec's assumption is internally consistent with FR-9 ('only that project's messages are displayed' and 'a message that does not belong to the active project never appears') and with the documented risk that a message may not identify its project; it is the deliberate choice to keep exactly two project modes (D-047/D-052). The engine contract's statement that an unplaced message is 'shown as it was given' describes the engine's message delivery, not a mandate that the client display it while a project is active; the client can receive it and still filter it out in project mode. The coder's proposal would let a message that does not belong to the active project appear, directly contradicting FR-9/AC-8 as written, and would introduce a third display mode (project plus untagged). Existing behaviour and tests are precisely what this task changes; they are not a basis for deviating from the accepted specification."
     ],
-    "rework_count": 1,
+    "rework_count": 2,
     "feedback": [
-      "With no project set, the session must show every daemon message of every project unfiltered, in arrival order, and must keep stating that no project is set.",
-      "A change of one project's work must appear for that project and must leave the other project's state and messages in place; no project's message may be dropped.",
-      "The no-project steps of the real-terminal verification must pass."
+      "The client's real-terminal verification is still red with no project set: the real session must show every project's own state and messages unfiltered, in arrival order, while it states that no project is set.",
+      "A change of one project's work must appear for that project and leave the other project's state and messages in place; no project's message may be dropped or stand in for another's.",
+      "The client must derive this from the report the real engine actually returns, not only from the tests' stand-in engine: the passing unit and stand-in scenarios do not count as evidence while the real terminal session against the real engine disagrees with them.",
+      "The fix is proven by the real client e2e turning green on exactly those no-project scenarios, with the question, project-mode and previously delivered screen behaviours still green."
     ],
     "last_failure": {
       "kind": "check",
-      "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e greeting module [ ] notes — the fixture notes your own answer: (type it here) ↑/↓ move · tab check · enter confirm · esc leave it unanswered ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] PASS question: a multi-select answer delivers exactly the checked options with the typed answer and nothing else [expected the checked options ['overview', 'notes'] together with \"Mention the owner's decision too.\"; the record holds the choices ['overview', 'notes'] and the text \"Mention the owner's decision too.\"] PASS question: the multi-select answer reaches the asking agent [expected the answer to question 'q-2338ce94971e' to be waiting for the agent that asked it; 1 answer(s) wait: q-2338ce94971e] PASS question: the agent receives the combination the owner gave [e owner's decision too.\"; the record holds {'choices': [{'label': 'overview', 'description': 'the whole repository'}, {'label': 'notes', 'description': 'the fixture notes'}], 'text': \"Mention the owner's decision too.\", 'own_text': True, 'declined': Fals",
+      "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e greeting module [ ] notes — the fixture notes your own answer: (type it here) ↑/↓ move · tab check · enter confirm · esc leave it unanswered ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] PASS question: a multi-select answer delivers exactly the checked options with the typed answer and nothing else [expected the checked options ['overview', 'notes'] together with \"Mention the owner's decision too.\"; the record holds the choices ['overview', 'notes'] and the text \"Mention the owner's decision too.\"] PASS question: the multi-select answer reaches the asking agent [expected the answer to question 'q-58920411c8e2' to be waiting for the agent that asked it; 1 answer(s) wait: q-58920411c8e2] PASS question: the agent receives the combination the owner gave [e owner's decision too.\"; the record holds {'choices': [{'label': 'overview', 'description': 'the whole repository'}, {'label': 'notes', 'description': 'the fixture notes'}], 'text': \"Mention the owner's decision too.\", 'own_text': True, 'declined': Fals",
       "retryable": null
     },
     "spec_issues": [],
     "qa": {
-      "status": "pass",
+      "status": "fail",
       "runtime": "local + environment.yaml",
       "report": "docs/program/agent/20261210193515_deliver-the-agent-question-surface-and-t.qa.md",
       "commands": [
         {
           "command": "env FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,no_project,project_command,project_unfiltered env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-          "exit_code": 0,
+          "exit_code": 1,
           "scope": "e2e",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness"
@@ -2546,13 +2559,13 @@
         {
           "criterion": "environment e2e",
           "command": "env FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,no_project,project_command,project_unfiltered env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-          "exit_code": 0,
-          "verdict": "pass",
+          "exit_code": 1,
+          "verdict": "fail",
           "scope": "e2e",
           "repo": "",
           "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "",
-          "failure": ""
+          "output": "… [truncated]\ne greeting module [ ] notes — the fixture notes your own answer: (type it here) ↑/↓ move · tab check · enter confirm · esc leave it unanswered ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS question: a multi-select answer delivers exactly the checked options with the typed answer and nothing else [expected the checked options ['overview', 'notes'] together with \"Mention the owner's decision too.\"; the record holds the choices ['overview', 'notes'] and the text \"Mention the owner's decision too.\"]\nPASS question: the multi-select answer reaches the asking agent [expected the answer to question 'q-58920411c8e2' to be waiting for the agent that asked it; 1 answer(s) wait: q-58920411c8e2]\nPASS question: the agent receives the combination the owner gave [e owner's decision too.\"; the record holds {'choices': [{'label': 'overview', 'description': 'the whole repository'}, {'label': 'notes', 'description': 'the fixture notes'}], 'text': \"Mention the owner's decision too.\", 'own_text': True, 'declined': False, 'at': '2026-12-12T12:47:25.468331+00:00', 'actor': 'owner', 'delivery': ['q-58920411c8e2'], 'delivered_at': '2026-12-12T12:47:25.510516+00:00'}]\nPASS questions: several pending questions are presented together as one list [ta — the beta order your own answer: (type it here) Which order should the third list answer be? third-alpha — the alpha order third-beta — the beta order your own answer: (type it here) ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS questions: the list marks which question is being answered and how many remain after it [ta — the beta order your own answer: (type it here) Which order should the third list answer be? third-alpha — the alpha order third-beta — the beta order your own answer: (type it here) ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS questions: every answer is attributed to the question it answers and no answer is applied to another question [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]\nPASS questions: the asking agent receives every answer, and only after all of them are settled [expected no question to stay pending and the answers q-bd2b0f08a08b, q-e6dfca9bf683, q-faba67323237 to wait for the agent together; 0 question(s) stay pending and the waiting answers are q-faba67323237, q-e6dfca9bf683, q-bd2b0f08a08b]\nPASS questions: the agent's received answers are exactly the answers the owner gave [tor': 'owner', 'delivery': ['q-e6dfca9bf683', 'q-bd2b0f08a08b'], 'delivered_at': '2026-12-12T12:47:29.891445+00:00'}, q-bd2b0f08a08b={'choices': [{'label': 'third-alpha', 'description': 'the alpha order'}], 'text': '', 'own_text': False, 'declined': False, 'at': '2026-12-12T12:47:29.684764+00:00', 'actor': 'owner', 'delivery': ['q-bd2b0f08a08b'], 'delivered_at': '2026-12-12T12:47:29.891445+00:00'}]\nFAIL client terminal e2e is red: no project: every project's own state appears unfiltered while the session states that no project is set, no project: a change of one project's work appears for that project and leaves the other project's state in place, no project: the other project's own change appears too, so no project's message is hidden or dropped",
+          "failure": "check"
         },
         {
           "criterion": "task test command",
@@ -2567,7 +2580,7 @@
         }
       ],
       "review_required": false,
-      "failure_kind": ""
+      "failure_kind": "check"
     },
     "attempts": 0,
     "manual_retries": 2,
@@ -2686,7 +2699,6 @@
         "tag": "v0.8.0-alpha.6"
       },
       "status": "pushed"
-    },
-    "failure": {}
+    }
   }
 }
