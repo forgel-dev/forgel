@@ -134,7 +134,7 @@ def _checks(project: dict, layout: ProjectLayout, task: dict) -> list[tuple[str,
         ("task record exists", bool(task.get("id")), ""),
         (
             "environment contract valid",
-            environment is not None and bool(environment.test),
+            environment is not None,
             environment_detail,
         ),
         (
@@ -259,13 +259,14 @@ def main() -> int:
         layout = ProjectLayout.detect(project["workspace"])
         environment = Environment(
             image="python:3.12-slim",
-            test=("python -m unittest discover -s tests",),
         )
         write_text(
             environment_path(layout),
             render_environment(environment),
         )
-        test_command = shlex.split(environment.test[0])
+        test_command = shlex.split(
+            "python -m unittest discover -s tests"
+        )
         task = create_task(
             layout,
             TASK_TITLE,

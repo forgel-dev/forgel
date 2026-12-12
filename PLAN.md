@@ -1026,7 +1026,6 @@ repo: api                      # commands run here; default: the sole repository
 mounts: [web]                  # sibling repositories, mounted read-only
 services: [compose.yaml]       # optional
 setup: ["pip install -r requirements.txt"]
-test: ["python -m unittest discover -s tests"]
 e2e: ["python e2e/check.py"]
 env:                           # optional, added to every command
   PYTHONPATH: src

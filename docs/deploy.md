@@ -162,7 +162,7 @@ is **single-tenant**: all projects live under the same `/data` and the same
 UID, so a hostile project command could read another project's files. Do not
 run untrusted projects on a shared installation.
 
-`FORGEL_SANDBOX=docker` runs the environment's `setup`, `test` and `e2e`
+`FORGEL_SANDBOX=docker` runs the environment's `setup` and `e2e`
 commands, and the coding agent's `run` actions, in a fresh container per
 session. The container:
 
@@ -178,7 +178,7 @@ It talks to a **separate** Docker daemon through `DOCKER_HOST`. Never point it
 at the host socket of the machine whose files it must protect.
 
 The environment contract is an OCI image or build context plus a small
-`environment.yaml` with `setup`, `test`, `e2e` commands and optional `env`
+`environment.yaml` with `setup` and `e2e` commands and optional `env`
 variables. It lives in the project's control repository or, for a project with
 one repository, in that repository next to the code; `build` paths resolve
 against the file's directory. The core has no

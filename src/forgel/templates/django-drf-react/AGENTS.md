@@ -12,7 +12,8 @@ Canonical instructions for agents working on __PROJECT_NAME__.
 
 - `api/` — the Django project (`manage.py`, `config/` settings, `health/` app, `tests/`).
 - `compose.yaml` — the API with Postgres and MinIO, all wired through `.env`.
-- `environment.yaml` — how Forgel runs `setup` and `test` (from `api/`).
+- `environment.yaml` — how Forgel runs `setup` and `e2e`. The API unit suite
+  runs from the api repository's gate with `python manage.py test` in `api/`.
 
 ## Rules
 

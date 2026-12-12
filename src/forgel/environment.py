@@ -45,7 +45,6 @@ FIELDS = {
     "mounts",
     "services",
     "setup",
-    "test",
     "e2e",
     "e2e_scenarios",
     "e2e_requires",
@@ -53,7 +52,7 @@ FIELDS = {
     "ports",
     "health",
 }
-COMMAND_FIELDS = ("setup", "test", "e2e")
+COMMAND_FIELDS = ("setup", "e2e")
 # Heavy tools the QA runner probes on the current machine. A browser is not
 # listed: it is installable almost everywhere and the e2e command reports a
 # missing browser itself.
@@ -90,7 +89,6 @@ class Environment:
     mounts: tuple[str, ...] = ()
     services: tuple[str, ...] = ()
     setup: tuple[str, ...] = ()
-    test: tuple[str, ...] = ()
     e2e: tuple[str, ...] = ()
     e2e_scenarios: tuple[tuple[str, tuple[str, ...]], ...] = ()
     e2e_requires: tuple[str, ...] = ()
@@ -143,7 +141,6 @@ class Environment:
             "mounts",
             "services",
             "setup",
-            "test",
             "e2e_requires",
         ):
             values = getattr(self, key)
@@ -564,7 +561,6 @@ def parse_environment(
         mounts=mounts,
         services=services,
         setup=_commands(data, "setup", source),
-        test=_commands(data, "test", source),
         e2e=e2e,
         e2e_scenarios=e2e_scenarios,
         e2e_requires=e2e_requires,
@@ -719,7 +715,6 @@ def render_environment(environment: Environment) -> str:
         "mounts",
         "services",
         "setup",
-        "test",
         "e2e",
         "e2e_requires",
     ):

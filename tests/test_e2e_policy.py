@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -88,17 +89,26 @@ class AuditUnitTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             layout = ProjectLayout(root=root, kind="legacy")
-            write_text(
-                layout.control / "environment.yaml",
-                render_environment(
-                    Environment(
-                        image="python:3.12-slim",
-                        test=(
-                            "python -c \"print('first')\"",
-                            "python -c \"import sys; sys.exit(3)\"",
-                        ),
-                    )
+            layout.repo_path("main").mkdir(parents=True, exist_ok=True)
+            (root / "project.json").write_text(
+                json.dumps(
+                    {
+                        "repos": [
+                            {
+                                "id": "main",
+                                "role": "application",
+                                "provider": "local",
+                                "url": "",
+                                "depends_on": [],
+                                "test": [
+                                    "python -c \"print('first')\"",
+                                    "python -c \"import sys; sys.exit(3)\"",
+                                ],
+                            }
+                        ]
+                    }
                 ),
+                encoding="utf-8",
             )
             text, failures = _run_program_units(
                 layout, ScriptedModelClient([]), lambda _m: None

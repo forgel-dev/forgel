@@ -11,8 +11,8 @@ storage, runnable with a single Docker Compose command.
 - `compose.yaml` — the API image, Postgres and MinIO. The API container creates
   the bucket named by `S3_BUCKET` on startup.
 - `environment.yaml` — Forgel's environment contract: `setup` installs the
-  requirements and `test` runs `python manage.py test` from `api/` through
-  `scripts/test.sh`.
+  requirements and `e2e` runs the browser scenario. The API unit suite runs
+  from the api repository's gate with `python manage.py test` in `api/`.
 - `.env.example` — every variable the stand needs, with placeholder values.
 
 ## Configuration
@@ -45,7 +45,7 @@ from `.env` (`POSTGRES_PORT`, `S3_PORT`, `S3_CONSOLE_PORT`).
 ## Tests
 
 ```sh
-sh scripts/test.sh   # or: cd api && python manage.py test
+cd api && python manage.py test
 ```
 
 No Postgres server and no object storage are needed for the tests.

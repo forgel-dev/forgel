@@ -1421,8 +1421,8 @@ def _run_program_units(
 ) -> tuple[str, list[tuple[str, int, str]]]:
     """Run every declared unit suite once for the release audit.
 
-    A task runs only its own tests; the whole repository and environment
-    suites run here, once, and a failure is a release defect routed to work.
+    A task runs only its own tests; the whole repository suites run here,
+    once, and a failure is a release defect routed to work.
     """
 
     from . import task_qa, watchdog
@@ -1430,18 +1430,6 @@ def _run_program_units(
 
     environment = load_environment(layout)
     checks: list[dict[str, Any]] = []
-    if environment is not None and environment.test:
-        workdir = environment.workdir(layout)
-        for command in environment.test:
-            checks.append(
-                {
-                    "criterion": "environment test",
-                    "command": command,
-                    "scope": "environment",
-                    "repo": environment.repository(layout),
-                    "workdir": str(workdir),
-                }
-            )
     for entry in manifest_entries(layout):
         repo_id = str(entry["id"])
         workdir = layout.repo_path(repo_id)

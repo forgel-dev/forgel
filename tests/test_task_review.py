@@ -124,7 +124,6 @@ class TaskReviewTest(unittest.TestCase):
             render_environment(
                 Environment(
                     image="python:3.12-slim",
-                    test=("python -c \"print('ok')\"",),
                 )
             ),
         )
@@ -935,9 +934,6 @@ class TaskReviewTest(unittest.TestCase):
             render_environment(
                 Environment(
                     image="python:3.12-slim",
-                    test=(
-                        "python -c \"import sys; sys.exit(3)\"",
-                    ),
                 )
             ),
         )

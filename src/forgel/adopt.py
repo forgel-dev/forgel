@@ -413,10 +413,6 @@ def _repository_summary(
     except Exception:  # noqa: BLE001 - the summary is best effort
         environment = None
     if environment is not None:
-        if environment.test:
-            lines.append(
-                "  environment test: " + " ; ".join(environment.test)
-            )
         if environment.e2e:
             lines.append(
                 "  environment e2e: " + " ; ".join(environment.e2e)

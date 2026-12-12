@@ -21,7 +21,6 @@ REQUIRED_FILES = (
     "Dockerfile",
     "compose.yaml",
     "environment.yaml",
-    "scripts/test.sh",
     "scripts/e2e.sh",
     "docker/entrypoint.sh",
     QA_COMPOSE,
@@ -147,18 +146,14 @@ class TemplateEnvironmentTest(unittest.TestCase):
         self.assertEqual(environment.ports, (8000,))
         self.assertEqual(environment.health, "/healthz")
 
-    def test_the_test_command_is_declared_and_runs_from_api(self) -> None:
+    def test_the_api_suite_runs_from_the_repository_gate(self) -> None:
         environment = parse_environment(self.text, source=str(self.path))
-        self.assertTrue(environment.test, "environment.yaml declares no test")
-        argv = command_argv(environment.test[0])
-        self.assertEqual(argv[0], "sh")
-        self.assertEqual(argv[1], "scripts/test.sh")
-        wrapper = (TEMPLATE / argv[1]).resolve()
-        self.assertTrue(wrapper.is_file(), argv[1])
-        body = wrapper.read_text(encoding="utf-8")
-        self.assertIn("manage.py", body)
-        self.assertIn(" test", body)
-        self.assertIn("api", body)
+        self.assertNotIn("test:", self.text)
+        self.assertTrue(environment.e2e)
+        agents = (TEMPLATE / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("python manage.py test", agents)
+        readme = (TEMPLATE / "README.md").read_text(encoding="utf-8")
+        self.assertIn("python manage.py test", readme)
 
     def test_the_e2e_command_is_declared_and_builds_the_qa_stand(self) -> None:
         environment = parse_environment(self.text, source=str(self.path))

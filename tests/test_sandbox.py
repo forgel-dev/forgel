@@ -231,7 +231,6 @@ class SessionTest(unittest.TestCase):
             environment = Environment(
                 image="python:3.12-slim",
                 setup=("python -m pip install x",),
-                test=("python -m unittest",),
             )
             with sandbox.session(layout, environment, "proj", "main") as session:
                 code, output = session.run(["python", "-m", "unittest"])

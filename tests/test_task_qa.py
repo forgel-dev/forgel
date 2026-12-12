@@ -127,45 +127,17 @@ class TaskQATest(unittest.TestCase):
         self.assertNotIn("secret", output)
 
     def _environment(
-        self, command: str, e2e: tuple[str, ...] = ()
+        self, e2e: tuple[str, ...] = ()
     ) -> None:
         write_text(
             self.layout.control / "environment.yaml",
             render_environment(
                 Environment(
                     image="python:3.12-slim",
-                    test=(command,),
                     e2e=e2e,
                 )
             ),
         )
-
-    def test_an_environment_command_is_not_a_task_check(self) -> None:
-        self._environment("python -c \"print('ok')\"")
-        task = self._task([])
-        result = run_task_qa(
-            self.settings,
-            self.ledger,
-            self.project,
-            task,
-            log=lambda _m: None,
-        )
-        self.assertEqual(result.status, "skipped", result.output)
-        self.assertFalse(
-            (self.layout.root / "env.marker").exists()
-        )
-
-    def test_a_red_environment_is_left_to_the_release_audit(self) -> None:
-        self._environment("python -c \"import sys; sys.exit(3)\"")
-        task = self._task([])
-        result = run_task_qa(
-            self.settings,
-            self.ledger,
-            self.project,
-            task,
-            log=lambda _m: None,
-        )
-        self.assertEqual(result.status, "skipped", result.output)
 
     def _add_code_repo(
         self, depends_on: list[str] | None = None
@@ -195,10 +167,6 @@ class TaskQATest(unittest.TestCase):
 
     def test_task_checks_run_in_the_task_repository(self) -> None:
         code = self._add_code_repo()
-        self._environment(
-            "python -c \"from pathlib import Path; "
-            "Path('env.marker').write_text('env')\""
-        )
         task = create_task(
             self.layout,
             "Client change",
@@ -221,12 +189,9 @@ class TaskQATest(unittest.TestCase):
             log=lambda _m: None,
         )
         self.assertEqual(result.status, "pass", result.output)
-        self.assertFalse((self.layout.root / "env.marker").exists())
-        self.assertFalse((code / "env.marker").exists())
         self.assertTrue((code / "task.marker").exists())
         self.assertFalse((self.layout.root / "task.marker").exists())
         by_criterion = {item["criterion"]: item for item in result.checks}
-        self.assertNotIn("environment test", by_criterion)
         self.assertEqual(
             by_criterion["task test command"]["workdir"], str(code)
         )
@@ -271,7 +236,6 @@ class TaskQATest(unittest.TestCase):
 
     def test_an_e2e_failure_returns_to_the_coder(self) -> None:
         self._environment(
-            "python -c \"import sys; sys.exit(3)\"",
             e2e=("python -c \"import sys; sys.exit(4)\"",),
         )
         task = self._task(
@@ -362,7 +326,6 @@ class TaskQATest(unittest.TestCase):
             ],
         )
         self._environment(
-            "python -c \"print('environment')\"",
             e2e=("python -c \"print('e2e')\"",),
         )
         task = self._task(
@@ -416,7 +379,6 @@ class TaskQATest(unittest.TestCase):
             ],
         )
         self._environment(
-            "python -c \"print('environment')\"",
             e2e=("python -c \"import sys; sys.exit(3)\"",),
         )
         (self.layout.control / "forgel.toml").write_text(
@@ -454,7 +416,6 @@ class TaskQATest(unittest.TestCase):
             ],
         )
         self._environment(
-            "python -c \"print('environment')\"",
             e2e=("python -c \"import sys; sys.exit(3)\"",),
         )
         task = self._task(
@@ -506,7 +467,6 @@ class TaskQATest(unittest.TestCase):
                 Environment(
                     image="python:3.12-slim",
                     mounts=("code",),
-                    test=("python -c \"print('environment')\"",),
                     e2e=("python -c \"print('e2e')\"",),
                 )
             ),
@@ -576,8 +536,7 @@ class TaskQATest(unittest.TestCase):
         self.assertIn("command:", feedback)
         self.assertIn("cwd:", feedback)
 
-    def test_the_task_test_runs_alongside_the_environment_gate(self) -> None:
-        self._environment("python -c \"print('gate')\"")
+    def test_a_failing_task_test_fails_the_task(self) -> None:
         task = self._task(
             ["python", "-c", "import sys; sys.exit(5)"]
         )

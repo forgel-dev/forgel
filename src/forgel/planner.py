@@ -324,7 +324,6 @@ def _context(layout: ProjectLayout, project: Mapping[str, Any], ledger: Ledger) 
         else:
             environment_lines = (
                 f"- image: {environment.image or environment.build}\n"
-                f"- test: {list(environment.test) or 'none'}\n"
                 f"- e2e: {list(environment.e2e) or 'none'}"
             )
     recent = tasks.list_tasks(layout)[-5:]

@@ -1165,9 +1165,9 @@ See `docs/program/jurisdiction/requirements.md` and
             raise StageError(
                 "FORGEL_SANDBOX=docker requires environment.yaml"
             )
-        if not (environment.test or environment.e2e):
+        if not environment.e2e:
             raise StageError(
-                "environment.yaml defines neither 'test' nor 'e2e'"
+                "environment.yaml defines no 'e2e'"
             )
         repo_id = environment.repository(layout)
         if not repo_id:
@@ -1190,9 +1190,7 @@ See `docs/program/jurisdiction/requirements.md` and
             with session:
                 for command in environment.setup:
                     output += f"$ {command}\n"
-                for command in (
-                    list(environment.test) + list(environment.e2e)
-                ):
+                for command in list(environment.e2e):
                     output += f"$ {command}\n"
                     argv = shlex.split(command)
                     if not argv:
@@ -1208,7 +1206,7 @@ See `docs/program/jurisdiction/requirements.md` and
     def _run_qa_environment(
         self, project: dict[str, Any], environment: Environment
     ) -> tuple[int, str]:
-        """Run the contract's ``test`` and ``e2e`` commands in its workdir.
+        """Run the contract's ``e2e`` commands in its workdir.
 
         The local fallback is single-tenant and runs on the host. ``setup``
         belongs to the environment image and is executed by the sandbox
@@ -1227,7 +1225,7 @@ See `docs/program/jurisdiction/requirements.md` and
                 "setup commands run in the sandbox environment; "
                 "the local fallback skips them\n"
             )
-        commands = list(environment.test) + list(environment.e2e)
+        commands = list(environment.e2e)
         for command in commands:
             output += f"$ {command}\n"
             try:

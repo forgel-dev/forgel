@@ -34,7 +34,6 @@ mounts: [web]
 services: [compose.yaml, "infra/extra.yml"]
 setup:
   - pip install -r requirements.txt
-test: ["python -m unittest discover -s tests"]
 e2e: python e2e/check.py
 e2e_requires: [ios-simulator]
 ports: [8000, 8443]
@@ -53,10 +52,6 @@ class ParseEnvironmentTest(unittest.TestCase):
         )
         self.assertEqual(
             environment.setup, ("pip install -r requirements.txt",)
-        )
-        self.assertEqual(
-            environment.test,
-            ("python -m unittest discover -s tests",),
         )
         self.assertEqual(environment.e2e, ("python e2e/check.py",))
         self.assertEqual(
@@ -90,8 +85,20 @@ class ParseEnvironmentTest(unittest.TestCase):
         self.assertEqual(environment.image, "")
 
     def test_single_command_string_is_normalized(self) -> None:
-        environment = parse_environment("image: x\ntest: python -m unittest\n")
-        self.assertEqual(environment.commands("test"), ("python -m unittest",))
+        environment = parse_environment(
+            "image: x\nsetup: pip install -r requirements.txt\n"
+        )
+        self.assertEqual(
+            environment.commands("setup"),
+            ("pip install -r requirements.txt",),
+        )
+
+    def test_the_removed_test_command_is_rejected(self) -> None:
+        # Unit tests belong to the repository gate, not the environment.
+        with self.assertRaises(EnvironmentError):
+            parse_environment(
+                "image: x\ntest: python -m unittest discover\n"
+            )
 
     def test_comments_and_quotes(self) -> None:
         data = parse_yaml(
@@ -181,7 +188,6 @@ class ParseEnvironmentTest(unittest.TestCase):
             mounts=("web",),
             services=("compose.yaml",),
             setup=("pip install -r requirements.txt",),
-            test=("python -m unittest",),
             e2e=("python e2e/check.py",),
             env=(("PYTHONPATH", "src"),),
             ports=(8000,),
@@ -205,13 +211,15 @@ class LoadEnvironmentTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             environment_path(self._layout(root)).write_text(
-                "image: python:3.12-slim\ntest: python -m unittest\n",
+                "image: python:3.12-slim\nsetup: python -m unittest\n",
                 encoding="utf-8",
             )
             environment = load_environment(self._layout(root))
             self.assertIsNotNone(environment)
             assert environment is not None
-            self.assertEqual(environment.test, ("python -m unittest",))
+            self.assertEqual(
+                environment.setup, ("python -m unittest",)
+            )
 
     def test_a_linked_project_with_separate_control_finds_the_main_contract(
         self,
@@ -238,7 +246,7 @@ class LoadEnvironmentTest(unittest.TestCase):
             )
             path = root / "environment.yaml"
             path.write_text(
-                "image: python:3.12-slim\ntest: python --version\n",
+                "image: python:3.12-slim\nsetup: python --version\n",
                 encoding="utf-8",
             )
             layout = ProjectLayout.detect(root)
@@ -246,7 +254,7 @@ class LoadEnvironmentTest(unittest.TestCase):
             environment = load_environment(layout)
             self.assertIsNotNone(environment)
             assert environment is not None
-            self.assertEqual(environment.test, ("python --version",))
+            self.assertEqual(environment.setup, ("python --version",))
 
     def test_malformed_contract_raises_instead_of_falling_back(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -280,7 +288,7 @@ class LoadEnvironmentTest(unittest.TestCase):
             (root / "repos" / "main").mkdir(parents=True)
             (root / "program").mkdir()
             (root / "program" / "environment.yaml").write_text(
-                "image: x\ntest: python -m unittest\n", encoding="utf-8"
+                "image: x\n", encoding="utf-8"
             )
             layout = self._layout(root, "container")
             environment = load_environment(layout)
@@ -336,7 +344,7 @@ class LoadEnvironmentTest(unittest.TestCase):
             (repo / "environment" / "Dockerfile").write_text("FROM scratch\n")
             (repo / "environment.yaml").write_text(
                 "build: environment\n"
-                "test: python -m unittest\n"
+                "setup: python -m unittest\n"
                 "env:\n  PYTHONPATH: src\n",
                 encoding="utf-8",
             )
@@ -346,7 +354,9 @@ class LoadEnvironmentTest(unittest.TestCase):
             assert environment is not None
             self.assertEqual(environment.base, repo)
             self.assertEqual(environment.env_map, {"PYTHONPATH": "src"})
-            self.assertEqual(environment.test, ("python -m unittest",))
+            self.assertEqual(
+                environment.setup, ("python -m unittest",)
+            )
 
     def test_the_control_repository_contract_wins(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -399,10 +409,6 @@ class RepositoryEnvironmentTest(unittest.TestCase):
         assert environment is not None
         self.assertEqual(environment.build, "environment")
         self.assertEqual(environment.mounts, ("code",))
-        self.assertEqual(
-            environment.test,
-            ("python3 -m unittest discover -s tests",),
-        )
         self.assertEqual(environment.env_map, {"PYTHONPATH": "src"})
         self.assertTrue((REPO_ROOT / "environment" / "Dockerfile").is_file())
 
@@ -423,7 +429,6 @@ class RepositoryEnvironmentTest(unittest.TestCase):
         environment = load_environment(ProjectLayout.detect(REPO_ROOT))
         self.assertIsNotNone(environment)
         assert environment is not None
-        self.assertTrue(environment.test, "environment.yaml declares no test")
         self.assertTrue(environment.e2e, "environment.yaml declares no e2e")
         self_hosting = [
             command

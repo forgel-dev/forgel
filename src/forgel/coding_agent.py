@@ -599,7 +599,6 @@ def _environment_scripts(environment: Environment | None) -> set[str]:
     allowed: set[str] = set()
     commands = [
         *environment.setup,
-        *environment.test,
         *environment.e2e,
     ]
     for text in commands:
