@@ -14,6 +14,10 @@
     "20261211134716_report-pending-agent-questions-in-the-en",
     "20261212092853_keep-the-owner-s-accept-and-send-back-de",
     "20261212092853_make-the-engine-s-unit-suite-pass-again",
+    "20261212203809_make-the-installed-client-s-bounded-stop",
+    "20261212203809_restore-the-green-self-hosting-and-contr",
+    "20261212203809_review-the-delivered-review-is-the-last-",
+    "20261212203809_review-the-delivered-unbounded-agent-con",
     "20261210103630_add-a-structured-agent-question-mechanis",
     "20261210103630_carry-an-explicit-project-scope-on-the-e",
     "20261210103630_render-agent-questions-and-return-the-ow",
@@ -21,11 +25,7 @@
     "20261210103630_offer-slash-command-suggestions-in-the-c",
     "20261210103630_insert-pasted-multi-line-text-without-se",
     "20261210103630_redraw-the-client-screen-cleanly-after-a",
-    "20261210103630_prove-all-new-client-behaviours-in-a-rea",
-    "20261212203809_restore-the-green-self-hosting-and-contr",
-    "20261212203809_make-the-installed-client-s-bounded-stop",
-    "20261212203809_review-the-delivered-review-is-the-last-",
-    "20261212203809_review-the-delivered-unbounded-agent-con"
+    "20261210103630_prove-all-new-client-behaviours-in-a-rea"
   ],
   "repos": {
     "main": {

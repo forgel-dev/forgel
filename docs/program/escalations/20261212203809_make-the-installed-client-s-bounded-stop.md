@@ -7,5 +7,5 @@ These files stayed uncommitted because they are unrelated to the task. The plann
 
 | Path | Reason |
 |---|---|
-| `tests/test_release_audit_session.py` | Unrelated to the installed client's bounded stop; it changes question-state waiting in the release-audit session test and belongs to the client question-surface work. |
-| `tests/test_slash.py` | Unrelated to the installed client's bounded stop; it changes slash-command tests and belongs to a separate command-entry task. |
+| `tests/test_release_audit_session.py` | Changes question-state waiting in the release-audit session test, which belongs to the client question-surface work; the question surface is an explicit non-goal of this bounded-stop task, so the file stays uncommitted for its owning task. |
+| `tests/test_slash.py` | Changes slash-command session tests and adds session teardown to that harness, which belongs to a separate command-entry task; command entry is an explicit non-goal of this bounded-stop task, so the file stays uncommitted for its owning task. |
