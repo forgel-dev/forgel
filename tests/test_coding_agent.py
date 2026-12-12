@@ -725,6 +725,26 @@ class CodingAgentTest(unittest.TestCase):
         self.assertIn("wrote", written)
         self.assertEqual(path.read_text(encoding="utf-8"), "new\n")
 
+    def test_write_file_accepts_a_large_file(self) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        content = "x" * 250_000 + "\nTAIL\n"
+        written, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {
+                "action": "write_file",
+                "path": "big.py",
+                "content": content,
+            },
+            set(),
+        )
+        self.assertIn("wrote", written)
+        self.assertEqual(
+            (self.repo / "big.py").read_text(encoding="utf-8"), content
+        )
+
     def test_write_file_conflicts_on_an_external_change(self) -> None:
         agent = CodingAgent(
             self.settings, self.ledger, ScriptedModelClient([])

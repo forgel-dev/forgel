@@ -63,7 +63,6 @@ from .repo_tools import READ_DEFAULT_LINES, read_text_page
 from .runtime_model import process_model
 from .sandbox import CommandRunner, SandboxError, docker_runner
 
-MAX_FILE_BYTES = 200_000
 MAX_OBSERVATION = 200_000
 MAX_REPEATED_ACTIONS = 5
 MAX_REPEAT_CORRECTIONS = 5
@@ -3003,8 +3002,6 @@ Files:
                     )
                 updated = text.replace(old, new, 1)
                 raw = updated.encode("utf-8")
-                if len(raw) > MAX_FILE_BYTES:
-                    return f"file too large ({len(raw)} bytes)", None
                 self._atomic_write(path, updated)
                 relative = path.relative_to(repo.resolve()).as_posix()
                 touched.add(relative)
@@ -3018,8 +3015,6 @@ Files:
                 if not isinstance(content, str):
                     return "write_file needs a string content", None
                 raw = content.encode("utf-8")
-                if len(raw) > MAX_FILE_BYTES:
-                    return f"file too large ({len(raw)} bytes)", None
                 exists = path.is_file()
                 if exists:
                     expected = str(

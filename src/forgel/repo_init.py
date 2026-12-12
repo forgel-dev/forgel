@@ -22,7 +22,6 @@ from .model import ModelClient, ModelError, ModelMessage
 from .model_output import json_objects
 
 MAX_OUTPUT = 6_000
-MAX_FILE_BYTES = 200_000
 READ_BYTES = 100_000
 SKIP_DIRS = {
     ".git",
@@ -236,8 +235,6 @@ class RepoInitAgent:
                 if not isinstance(content, str):
                     return "write_file needs a string content"
                 raw = content.encode("utf-8")
-                if len(raw) > MAX_FILE_BYTES:
-                    return f"file too large ({len(raw)} bytes)"
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content, encoding="utf-8")
                 return (
