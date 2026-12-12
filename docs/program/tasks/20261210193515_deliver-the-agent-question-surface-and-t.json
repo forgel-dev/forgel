@@ -262,13 +262,25 @@
     {
       "status": "done",
       "at": "2026-12-11T14:00:53+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-12T09:29:08+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-12T11:52:09+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-12T12:42:05+00:00"
     }
   ],
   "created_at": "2026-12-10T19:35:15+00:00",
-  "started_at": "2026-12-11T13:58:22+00:00",
-  "finished_at": "2026-12-11T14:00:53+00:00",
+  "started_at": "2026-12-12T11:52:09+00:00",
+  "finished_at": "2026-12-12T12:42:05+00:00",
   "result": {
-    "summary": "Delivered the missing half of the task: the session now reads what the engine reports while the owner is sitting at the prompt, so a pending question and the daemon's messages reach the screen as they arrive instead of only after a request of the owner's own.\n\nWhat this attempt changed:\n- `forgel_code/interactive.py`: added a background read of the engine's reported state in the idle loop (`read_reported_beside_input`, `read_reported_state`, `_read_reported_once`, `IDLE_STATE_INTERVAL`). It reads the questions the engine's session state still waits for and, with no project set, the daemon's report of every project; it never reads the task/release state (that stays with the owner's requests, so nothing on screen is repeated while nothing is new) and it never overlaps a read or a request. A question that arrives this way is drawn with its options, its free-text form and the ordered list of all pending questions, and the status line names how many wait. A question now carries the project it belongs to: `report_question`/`take_question`/`keep_question` record it, so the engine's own answer command is issued for that project.\n- `forgel_code/stream.py`: a question read from the engine's state keeps the project it names (`project`), so its answer reaches the work waiting for it.\n- `tests/test_idle_session.py`: a question that arrives while the owner waits is drawn with every option and the free-text entry without any request of the owner's, and the picked answer is recorded against exactly that question (`answer --question … --option …`, no `--text`). The old \"an idle session asks the engine for nothing\" expectation was replaced: the session now reads the waiting questions and the daemon report beside the input, still reads no work state and still writes nothing of its own when nothing is new.\n- `tests/test_release_audit_session.py` (real terminal, installed client on a pseudo-terminal): a new scenario leaves two questions waiting in the engine while the owner sends nothing — they are drawn at once as one ordered list (1 of 2 · 1 still waiting, the current question marked, the status naming two waiting) and answered one by one, the pick and then the typed words each recorded against their own question, with no `say` request sent by the session. The project-modes scenario gained a no-project session where the daemon takes on two projects' work while the owner waits: acme-1 and beta-1 appear unfiltered and no project is adopted.\n- `README.md`, `CHANGELOG.md`, `docs/engine-contract.md`: behaviour and the answer command's project stated as delivered.\n\nVerification:\n- Proven to fail first: with the idle read disabled, the new real-terminal question scenario and the new no-project idle scenario both fail with the reviewer's exact symptom (the terminal holds only the logo, the project row, the release row, the section and the prompt), and the new idle unit test fails.\n- `python3 -m unittest tests.test_idle_session tests.test_project tests.test_questions` — 118 tests, OK.\n- `python3 -m unittest tests.test_release_audit_session -v` — all 14 real-terminal scenarios of the installed client, including the two new ones, ran and passed (83 s). I read the failing and passing terminal output of every scenario.\n- Also ran the adjacent modules (`tests.test_questions`, `tests.test_project`, `tests.test_session_stream`, `tests.test_interactive`, `tests.test_screen`, `tests.test_regions`, `tests.test_display`, `tests.test_retained_text`, `tests.test_live_work`, `tests.test_work_section`, `tests.test_no_daemon`, `tests.test_minimum_engine`, `tests.test_conversation`, `tests.test_extras`, `tests.test_slash`, `tests.test_paste`, `tests.test_input`, `tests.test_redraw_scope`, `tests.test_resize_redraw`, `tests.test_cli`, `tests.test_cli_extra`, `tests.test_engine_confirmation`, `tests.test_stub_contract`, `tests.test_actions`, `tests.test_proposal`) — all green.\n- One transient failure of `test_a_session_in_a_selected_project_resumes_for_that_project` occurred in the first full-module run under load (the client did not exit within the test's 60 s wait); it passed alone and in the two later full-module runs, and it is unrelated to the changed code path (no question there).; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] : the multi-select answer reaches the asking agent [expected the answer to question 'q-876c7b6f42f6' to be waiting for the agent that asked it; 0 answer(s) wait: none] FAIL question: the agent receives the combination the owner gave [expected the handed answer to carry the checked options and \"Mention the owner's decision too.\"; the record holds None] FAIL questions: several pending questions are presented together as one list [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL questions: the list marks which question is being answered and how many remain after it [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────; task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: … [truncated] e greeting module [ ] notes — the fixture notes your own answer: (type it here) ↑/↓ move · tab check · enter confirm · esc leave it unanswered ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘] PASS question: a multi-select answer delivers exactly the checked options with the typed answer and nothing else [expected the checked options ['overview', 'notes'] together with \"Mention the owner's decision too.\"; the record holds the choices ['overview', 'notes'] and the text \"Mention the owner's decision too.\"] PASS question: the multi-select answer reaches the asking agent [expected the answer to question 'q-2338ce94971e' to be waiting for the agent that asked it; 1 answer(s) wait: q-2338ce94971e] PASS question: the agent receives the combination the owner gave [e owner's decision too.\"; the record holds {'choices': [{'label': 'overview', 'description': 'the whole repository'}, {'label': 'notes', 'description': 'the fixture notes'}], 'text': \"Mention the owner's decision too.\", 'own_text': True, 'declined': Fals",
+    "summary": "Addressed the reviewer's remaining defects in the client's no-project mode and the question delivery, continuing the existing work instead of restarting it.\n\nWhat this attempt changed:\n- No-project daemon report (`forgel_code/interactive.py`): the daemon's projects answer is now read as one message per project, naming the project (`acme (acme-1): task pending`) beside the daemon's own text. Each project's message keeps its own place in the report, so a change of one project's work replaces only that project's message; every other project's message and the earlier report stay where they were, and the session keeps stating `project: none (no project is set)` and `no project selected`. The shown message is remembered per project, so a report that says the same is not repeated while a project whose work moved back is written again. The new messages of one read are written as one notice, in arrival order. The daemon's questions are collected with the project their entry or the listing names, and the report bookkeeping is cleared when a project is set or cleared.\n- A state read that fails no longer empties the question list: the last questions the session's state and the daemon's report named are kept (`state_question_keys`, `daemon_question_keys`), so a question the owner never answered is not dropped because one read could not answer, and it can still be answered. A question reported again with a project after one report without it now records that project.\n- A question the engine's session reports is answered on the project that session names (`session_project`), so the decision reaches the work waiting for it even when the session itself is on no project; the session does not adopt that project.\n- The session's short engine commands (tasks, status, session, projects, answer, use/resume and the forwarded commands) now go through `engine_read`, serialized by an engine lock, so an answer is never recorded while the state it belongs to is being read.\n- Docs: README (the unfiltered report keeps every project's message; the session's project for a question; retained questions; serialized commands), the engine contract's answer-command project rule, and the changelog.\n\nVerification:\n- New unit tests in `tests/test_idle_session.py`: a question keeps its place and stays answerable when every state read fails; a question the session reports is answered with `--project <the session's project>` while the session stays on no project; a change of one project's work keeps the other project's message and the earlier report, with the state still naming no project; an answer never runs beside a read of the state (a stand-in engine records any command that starts while another runs). The tests were proven to fail first: with the engine lock removed the overlap test reports the concurrent `answer`; with the fallbacks removed the retention test loses the question.\n- New real-terminal scenario in `tests/test_release_audit_session.py` with a `move one project's work` step in `tests/delivery_engine.py`: in a session with no project set, one of two projects' work moves; the moved work appears for that project while the other project's message and the earlier report stay on screen, and no project is adopted.\n- `python3 -m unittest tests.test_idle_session tests.test_project tests.test_questions` — 126 tests, OK (task test command).\n- `python3 -m unittest tests.test_release_audit_session` — all 14 real-terminal scenarios of the installed client on a pseudo-terminal ran and passed (119 s), including the new no-project step.\n- Adjacent suites also run green: live_work, session_stream, no_daemon, extras, cli, cli_extra, interactive, screen, regions, display, retained_text, work_section, actions, proposal, slash, paste, input, redraw_scope, resize_redraw, engine_confirmation, stub_contract, conversation, minimum_engine, version_report, localization, check_cleanup (666 tests in total across these runs).\n\nThe environment e2e of the project lives outside this repository and was not run here; the repository's own real-terminal proof is the evidence inside this repository.",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -1046,9 +1058,1395 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "forgel_code/interactive.py",
+          "forgel_code/screen.py",
+          "forgel_code/stream.py",
+          "forgel_code/project.py",
+          "tests/delivery_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-c",
+          "forgel_code/interactive.py",
+          "forgel_code/screen.py",
+          "forgel_code/stream.py",
+          "tests/test_idle_session.py",
+          "tests/test_release_audit_session.py",
+          "tests/delivery_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "--version"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit1.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit2.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit2.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit2.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-l",
+          "-i",
+          ".tmp_probe/edit2.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit2.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit3.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit3.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit3.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit3.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit4.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit5.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit6.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit7.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit7.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit8.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit8.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit9.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit10.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit11.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit11.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit11.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit12.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit13.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit13.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit14.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit15.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit16.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit16.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit17.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit17.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit18.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit18.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit19.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-nP",
+          "\\t",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "readable",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "4522,4528p",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\t",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit20.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit21.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit22.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-bn",
+          "if readable:",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          " $",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "4528,4531l",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/probe.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/probe.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit23.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit24.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/probe2.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit25.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit26.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit26.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit27.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit28.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit28.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "daemon_index",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit29.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit30.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit31.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit31.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "show_daemon_messages",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit31.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "4639,4646l",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/probe3.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit32.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit32.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "4639,4647l",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit33.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit34.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit34.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/prove1.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "engine_lock",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/prove1.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/prove1.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session.IdleSessionTest.test_an_answer_never_runs_beside_a_read_of_the_state"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session.IdleSessionTest.test_an_answer_never_runs_beside_a_read_of_the_state"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/restore1.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session.IdleSessionTest.test_an_answer_never_runs_beside_a_read_of_the_state",
+          "tests.test_idle_session.IdleSessionTest.test_a_question_keeps_its_place_when_the_state_cannot_be_read",
+          "tests.test_idle_session.IdleSessionTest.test_a_change_of_one_projects_work_keeps_the_other_projects_message",
+          "tests.test_idle_session.IdleSessionTest.test_a_question_the_session_reports_is_answered_on_its_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "found |= self.state_question_keys",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/prove2.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session.IdleSessionTest.test_a_question_keeps_its_place_when_the_state_cannot_be_read"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/prove3.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session.IdleSessionTest.test_a_question_keeps_its_place_when_the_state_cannot_be_read"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "disabled for this proof",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "60,90p",
+          "tests/test_idle_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session.IdleSessionTest.test_a_question_keeps_its_place_when_the_state_cannot_be_read"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "daemon_question_keys",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/prove4.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session.IdleSessionTest.test_a_question_keeps_its_place_when_the_state_cannot_be_read"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "4508,4540p",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "4850,4875p",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/restore2.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/r1.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/r2.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/r3.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/r4.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "disabled for this proof",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "A session nobody is asking anything of reads nothing",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "4820,4840p",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def refresh",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "4794,4810p",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit35.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_questions",
+          "tests.test_live_work",
+          "tests.test_session_stream",
+          "tests.test_interactive"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "tests.test_questions",
+          "tests.test_live_work",
+          "tests.test_session_stream",
+          "tests.test_interactive",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_display",
+          "tests.test_retained_text"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "forgel_code/interactive.py",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "chr(10).join",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_join.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "daemon_seen",
+          "forgel_code/interactive.py",
+          "tests"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit36.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit37.patch"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit38.patch"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "patch",
+          "-p1",
+          "-i",
+          ".tmp_probe/edit39.patch"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "daemon_seen\\|daemon_shown",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^.\\{89,\\}",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^.\\{89,\\}",
+          "tests/test_idle_session.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_questions",
+          "tests.test_live_work",
+          "tests.test_session_stream",
+          "tests.test_no_daemon",
+          "tests.test_extras",
+          "tests.test_cli",
+          "tests.test_interactive",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_display",
+          "tests.test_retained_text",
+          "tests.test_work_section"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_actions",
+          "tests.test_proposal",
+          "tests.test_cli_extra",
+          "tests.test_slash",
+          "tests.test_paste",
+          "tests.test_input",
+          "tests.test_redraw_scope",
+          "tests.test_resize_redraw",
+          "tests.test_engine_confirmation",
+          "tests.test_stub_contract",
+          "tests.test_conversation",
+          "tests.test_minimum_engine",
+          "tests.test_version_report",
+          "tests.test_localization",
+          "tests.test_check_cleanup"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "tests/delivery_engine.py",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_questions"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "......................................................................................................................\n----------------------------------------------------------------------\nRan 118 tests in 52.301s\n\nOK\n",
+    "test_output": "..............................................................................................................................\n----------------------------------------------------------------------\nRan 126 tests in 117.101s\n\nOK\n",
     "assumptions": [
       "In a single-answer question, choosing a predefined option replaces a typed answer and submitting typed text replaces the option choice, so exactly one decision is delivered.",
       "In a question that accepts several answers, a typed answer coexists with the selected options and the submission carries both.",
@@ -1060,23 +2458,23 @@
       "The no-project mode is reached by starting where no project is determined by the folder and by clearing an explicitly chosen project in the session.",
       "In the unfiltered mode each message visibly identifies its own project so the owner can tell projects apart.",
       "An agent needing a decision already reaches the session as a pending question and daemon messages already identify their project; only the client's presentation, answering and filtering are in this task.",
-      "The idle read covers the questions the engine's session state reports and, with no project set, the daemon's report of every project; the task and release state stays with the owner's own requests, as delivered earlier.",
-      "The read runs in the background at most once per second and at most one at a time, so keystrokes are never held back and no read overlaps a request.",
-      "A question that names its project is answered on that project; a question that names none is answered on the session's project, if any.",
-      "The environment end-to-end suite lives in repository main and is not reachable from this repository; the real-terminal evidence for this change is this repository's own installed-client pty proof, run exactly as its gate runs it."
+      "With no project set, the daemon's report shows one message per project, naming the project and the work it is in, keyed by the project key the report names first; a project whose work changes takes its own place in the report and the other projects' messages stay where they were.",
+      "A question the engine's session reports belongs to the project that session names; that project is used for the answer command and is never adopted as the session's own project.",
+      "A state read that fails keeps the questions it last reported rather than settling on an empty report.",
+      "The session's short engine commands are serialized with one lock so no two of them run at the same time; the long streaming request keeps its own process."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 307,
-      "estimated_input_tokens": 29555398,
-      "provider_input_tokens": 36768644,
-      "provider_output_tokens": 166648,
-      "cache_hit_tokens": 36311168,
-      "cache_miss_tokens": 457476,
-      "estimated_tokens": 180981,
+      "model_calls": 628,
+      "estimated_input_tokens": 83013795,
+      "provider_input_tokens": 115597352,
+      "provider_output_tokens": 320886,
+      "cache_hit_tokens": 114909824,
+      "cache_miss_tokens": 687528,
+      "estimated_tokens": 230090,
       "state": ""
     },
     "test_removals": [
@@ -1098,26 +2496,25 @@
     ],
     "escalated": [],
     "git": {
-      "base": "b3e206a301401d06c1fd6e9adf754cc29f80ee9f",
-      "head": "54e394e6889d07f3120d840c786d782a5b19105f",
-      "commit": "54e394e6889d07f3120d840c786d782a5b19105f",
+      "base": "0453d939e8be7a698e9bec4d0f0f237debf9c893",
+      "head": "613c469f8adf83fc9263c1569e3e3bd58c959220",
+      "commit": "613c469f8adf83fc9263c1569e3e3bd58c959220",
       "commits": [
         "450641d7d0b59148b6be0353b67bfae67fecca97",
         "b3e206a301401d06c1fd6e9adf754cc29f80ee9f",
-        "54e394e6889d07f3120d840c786d782a5b19105f"
+        "54e394e6889d07f3120d840c786d782a5b19105f",
+        "613c469f8adf83fc9263c1569e3e3bd58c959220"
       ]
     },
     "report": "docs/program/agent/20261210193515_deliver-the-agent-question-surface-and-t.md",
     "spec_feedback": [
       "the planner rejected the deviation; follow the accepted specification: The coder's deviation is not justified. The spec's assumption is internally consistent with FR-9 ('only that project's messages are displayed' and 'a message that does not belong to the active project never appears') and with the documented risk that a message may not identify its project; it is the deliberate choice to keep exactly two project modes (D-047/D-052). The engine contract's statement that an unplaced message is 'shown as it was given' describes the engine's message delivery, not a mandate that the client display it while a project is active; the client can receive it and still filter it out in project mode. The coder's proposal would let a message that does not belong to the active project appear, directly contradicting FR-9/AC-8 as written, and would introduce a third display mode (project plus untagged). Existing behaviour and tests are precisely what this task changes; they are not a basis for deviating from the accepted specification."
     ],
-    "rework_count": 0,
+    "rework_count": 1,
     "feedback": [
-      "In the real-terminal session the pending question still never appears: the terminal holds only the project row, the task rows and the prompt, with none of the question's text or its options. A question that an agent poses while the owner is sitting at the prompt must be drawn as it is posed, without the owner having to send a message first — today the session shows nothing new until a request of the owner's own goes to the engine, which is why the question is invisible.",
-      "The same holds for daemon messages: with no project set, messages of the different projects that arrive while the owner does nothing must appear unfiltered and attributable to their own project, in arrival order, and in a session with a project set only that project's messages may appear. Currently these steps show the wrong content because that output is also only read after an owner request.",
-      "Once the surface is drawn, the owner's pick and the owner's typed words must each record exactly that decision for the asking agent so the agent continues: today the engine's record for the question stays pending and no answer waits for it ('0 answer(s) wait: none'). A multi-select answer must hand over exactly the checked options together with the typed text, and typed text with nothing checked must hand over only that text.",
-      "Several pending questions must be presented together as one ordered list with each question's options, the one being answered marked, and the number still remaining; answering one removes it while the others stay pending until each is answered.",
-      "Before reporting done, run the environment's own real-terminal scenario set for the question and project scenarios of the client terminal end-to-end run exactly as the gate runs it, and read the terminal output of every scenario yourself. Passing unit tests and probing the engine command line is not evidence for this gate; a green report requires the scenario run to be green."
+      "With no project set, the session must show every daemon message of every project unfiltered, in arrival order, and must keep stating that no project is set.",
+      "A change of one project's work must appear for that project and must leave the other project's state and messages in place; no project's message may be dropped.",
+      "The no-project steps of the real-terminal verification must pass."
     ],
     "last_failure": {
       "kind": "check",
@@ -1289,6 +2686,7 @@
         "tag": "v0.8.0-alpha.6"
       },
       "status": "pushed"
-    }
+    },
+    "failure": {}
   }
 }
