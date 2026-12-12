@@ -75,7 +75,15 @@
   ],
   "constraints": [],
   "repo_id": "code",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_install_bounded_stop",
+    "tests.test_install_timeout_verdict",
+    "tests.test_check_cleanup",
+    "tests.test_install_fresh_shell_answer"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
@@ -86,7 +94,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -95,11 +103,770 @@
     {
       "status": "running",
       "at": "2026-12-12T20:38:09+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-12T23:25:59+00:00"
     }
   ],
   "created_at": "2026-12-12T20:38:09+00:00",
   "started_at": "2026-12-12T20:38:09+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-12T23:25:59+00:00",
+  "result": {
+    "summary": "Reworked the installer's fresh-login-shell proof step so it is always stopped inside the limit it declares, keeps the answer of a session that answered inside that limit, decides the verdict from its own measurement, and leaves nothing running or behind.\n\nWhat changed in `install.sh`:\n- The step is stopped in one unrefusable step. When the declared limit elapses the watchdog ends the whole check at once with a forceful stop of the process group the session was given, instead of a graceful request followed by a two-second grace and a second stop, so the step is over at its limit and not a grace period after it.\n- The verdict is the installer's own measurement of the step's duration: a measured time at or past the limit fails with the limit named; a step inside the limit keeps its own status, nonzero included. The watchdog's record is now only a witness for a host whose clock cannot time the step at all, never proof that an overran step stayed inside its limit.\n- What to stop comes from the way the step began (the group recorded when the session was started), never from a file the session may have failed to write: a session that leaves no usable record is still stopped, and its answer is still judged by the installer's measurement.\n- `stop_check` now collects the group members and the descendant tree before signalling anything, so a process that is reparented the moment its parent is stopped is still reached; the installer's own group is never signalled.\n- The watchdog itself is released with a fallback forceful stop, and the step's private directory has its permissions restored before removal, so a session that made its own working area unwritable no longer leaves it behind.\n- Removed the now unused grace period, decision wait and decision-record path.\n\nAlso documented in `README.md` that the limit covers the whole check, that reaching it ends the check at once, and that nothing the checked shell started outlives it.\n\nTests: added `tests/test_install_bounded_stop.py` with four scenarios against the real `install.sh` (a session that refuses an ordinary stop and answers; one that never answers and refuses the stop, proving the step ends at its limit and names it; one that leaves no usable record of the step; one whose own answer is unsuccessful), each proving no process the step started survives and no working area remains. Two existing suite flakes were fixed: the slash-session harness now ends its session before its temporary home is removed, and the release-audit session proof waits for the engine to settle the question it answered instead of reading the record immediately. The existing bounded-check tests that need the probed session to act inside its limit now configure a three-second bound (their one-second bound measured the interpreter that starts the session, not the session), with their clock distances expressed against that bound and their assertions unchanged.\n\nThe client repository's own check suite ran twice in a row on the final state with every check green (1015 tests, 746s and 731s).; escalated unrelated changes for the planner: tests/test_release_audit_session.py, tests/test_slash.py",
+    "files_changed": [
+      "README.md",
+      "install.sh",
+      "tests/test_check_cleanup.py",
+      "tests/test_install.py",
+      "tests/test_install_bounded_stop.py",
+      "tests/test_install_fresh_shell_answer.py",
+      "tests/test_install_timeout_verdict.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "wc",
+          "-l",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class OrdinaryInputTest",
+          "-A",
+          "120",
+          "tests/test_slash.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/test_slash.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/stub_engine.py",
+          "tests/__init__.py",
+          "tests/test_install.py",
+          "tests/test_install_timeout_verdict.py",
+          "tests/test_install_fresh_shell_answer.py",
+          "tests/test_check_cleanup.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "install\\|bound\\|timeout\\|trace",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "CHECK_PREFIX\\|^def _\\|^class _Installation\\|def _run\\|def _process_exists\\|def _marker_count",
+          "tests/test_install.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash.OrdinaryInputTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "save_project",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "threading.Thread\\|Thread(\\|daemon=True\\|_worker\\|def close\\|def shutdown\\|def stop\\|wait_for_idle",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def keep\\|transcript\\|def settle\\|def paint",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def sync\\|def load\\|mkdir\\|write_text\\|def __init__",
+          "forgel_code/transcript.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "trap '' TERM\\|trap \"\" TERM",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "InteractiveSession(",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "DECISION_WAIT\\|VERIFY_GRACE",
+          "install.sh",
+          "tests",
+          "docs",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "end_requests\\|join_state_reader\\|addCleanup",
+          "tests/test_slash.py",
+          "tests/test_paste.py",
+          "tests/test_project.py",
+          "tests/test_work_section.py",
+          "tests/test_actions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "class SessionCase\\|def setUp",
+          "tests/test_paste.py",
+          "tests/test_project.py",
+          "tests/test_work_section.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "TemporaryDirectory",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "self.stopped = True\\|def stop\\|def end\\|def leave\\|def run\\|def close",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "await_decision\\|timed-out\\|DECISION\\|stopped after\\|VERIFY_GRACE",
+          "tests",
+          "README.md",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "grace",
+          "README.md",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Engine: forgel\\|Forgel Code is installed",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_bounded_stop",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_bounded_stop",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_bounded_stop.BoundedStopTest.test_an_unsuccessful_answer_leaves_nothing_the_step_started_running"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_zz_debug",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_zz_debug",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_bounded_stop",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time; t=time.time(); subprocess.run(['ps','-o','pgid=','-p','1']); print('ps1', round(time.time()-t,3)); t=time.time(); subprocess.run(['ps','-A','-o','pid=','-o','pgid=']); print('psall', round(time.time()-t,3)); t=time.time(); subprocess.run(['/bin/sh','-c','true']); print('sh', round(time.time()-t,3))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "SHORT_LIMIT\\|TIMED_LIMIT\\|END_TOLERANCE\\|took,\\|int(TIMED_LIMIT)",
+          "tests/test_install_bounded_stop.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "SHORT_LIMIT\\|TIMED_LIMIT",
+          "tests/test_install_bounded_stop.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "TIMED_LIMIT\\|SHORT_LIMIT",
+          "tests/test_install_bounded_stop.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_bounded_stop",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_timeout_verdict",
+          "tests.test_check_cleanup",
+          "tests.test_install_fresh_shell_answer",
+          "tests.test_install_bounded_stop"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_timeout_verdict.TimeoutVerdictOrderingTest.test_step_inside_the_bound_keeps_its_own_nonzero_outcome",
+          "tests.test_check_cleanup.CheckCleanupTest.test_timed_out_check_stops_its_background_process",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,sys; t=time.time(); subprocess.run([sys.executable,'-c','import time']); print('startup', round(time.time()-t,3))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,sys; [print(flag or 'plain', round(min((lambda t=time.time(): (subprocess.run([sys.executable]+([flag] if flag else [])+['-c','import os']), time.time()-t)[1])() for _ in range(5)),3)) for flag in ('', '-S')]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_timeout_verdict",
+          "tests.test_check_cleanup"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "FORGEL_CODE_TIMEOUT\\|stopped after",
+          "tests/test_install_timeout_verdict.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "one-second\\|1s\\b",
+          "tests/test_install_timeout_verdict.py",
+          "tests/test_check_cleanup.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_timeout_verdict",
+          "tests.test_check_cleanup",
+          "tests.test_install_bounded_stop",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "FORGEL_CODE_TIMEOUT\\|grace\\|limit",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_acquisition",
+          "tests.test_install_engine",
+          "tests.test_release_audit_installed",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_install_bounded_stop.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "FORGEL_CODE_TIMEOUT",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_bounded_stop",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_bounded_stop",
+          "tests.test_install",
+          "tests.test_install_fresh_shell_answer",
+          "tests.test_check_cleanup",
+          "tests.test_install_timeout_verdict"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "grace",
+          "install.sh",
+          "README.md",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "questions_state",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "questions",
+          "tests/stub_engine/install.sh"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "DELIVERY_QUESTIONS",
+          "tests/delivery_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "QUESTIONS",
+          "tests/delivery_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def wait_for",
+          "tests/test_release_audit_session.py",
+          "tests/test_release_audit_installed.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def decisions\\|def flat\\|def start_session",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "await_decision\\|DECISION_WAIT\\|VERIFY_GRACE\\|finished\\b",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "test_zz_debug",
+          "tests",
+          "install.sh",
+          "README.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_bounded_stop",
+          "tests.test_slash"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_bounded_stop",
+          "tests.test_install_timeout_verdict",
+          "tests.test_check_cleanup",
+          "tests.test_install_fresh_shell_answer"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".................\n----------------------------------------------------------------------\nRan 17 tests in 47.368s\n\nOK\n",
+    "assumptions": [
+      "The declared limit bounds the whole proof step, the start of the session included; the tests that need the probed session to write something inside the limit therefore configure a three-second bound instead of one second.",
+      "The library's watchdog record is kept only as evidence for a host whose clock cannot time the step; it is no longer read as proof of an overrun when a measurement exists.",
+      "The graceful request before the forceful stop was removed, because it was what let the step end past the limit; nothing the requirements name depends on it.",
+      "Failure and success reports themselves were left as delivered, since they already name the change, the placement, the resolved location and the next step.",
+      "No CHANGELOG entry was written: the release train writes the changelog and release records for the release."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 151,
+      "estimated_input_tokens": 16444013,
+      "provider_input_tokens": 24146798,
+      "provider_output_tokens": 106115,
+      "cache_hit_tokens": 24014848,
+      "cache_miss_tokens": 131950,
+      "estimated_tokens": 151334,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [
+      {
+        "path": "tests/test_release_audit_session.py",
+        "reason": "Unrelated to the installed client's bounded stop; it changes question-state waiting in the release-audit session test and belongs to the client question-surface work."
+      },
+      {
+        "path": "tests/test_slash.py",
+        "reason": "Unrelated to the installed client's bounded stop; it changes slash-command tests and belongs to a separate command-entry task."
+      }
+    ],
+    "git": {
+      "base": "441cf7f3cd6c437a16675d6f6dd34590cfa97898",
+      "head": "2b37c210370bb58708d049b9d5b2b6b197002f1a",
+      "commit": "2b37c210370bb58708d049b9d5b2b6b197002f1a",
+      "commits": [
+        "2b37c210370bb58708d049b9d5b2b6b197002f1a"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261212203809_make-the-installed-client-s-bounded-stop.md"
+  },
   "request": ""
 }
