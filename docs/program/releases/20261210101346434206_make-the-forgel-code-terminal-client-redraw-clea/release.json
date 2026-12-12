@@ -52,8 +52,8 @@
     }
   },
   "audit": {
-    "rounds": 1,
-    "verdict": "fail",
+    "rounds": 0,
+    "verdict": "",
     "summary": "The five requested client behaviours are largely delivered and the question surface passes in the real terminal, but the release cannot pass. The release's own mandatory real-terminal end-to-end command exited 1: with no project set the session does not show every project's state and messages unfiltered, so FR-10/AC-8 and D-047/D-052 are not verified. The engine repository's unit suite also exited nonzero in two audit runs. Beyond the request, the change set carries an owner-less engine change (acceptance stage removed, `task accept`/`task reject` removed, pause/handover rule changed, watchdog added) that no reviewed task owns, recorded as D-120 without any owner message, and which additionally breaks the Forgel Code client's accept and send-back requests. The supplied coverage matrix is stale: it attributes the real-terminal verification to the question-rendering task and claims a passing gate that the audit run shows red.",
     "report": "docs/program/releases/20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea/audit.md",
     "task_ids": [
@@ -303,6 +303,14 @@
     {
       "status": "running",
       "at": "2026-12-10T18:22:27+00:00"
+    },
+    {
+      "status": "blocked",
+      "at": "2026-12-12T13:48:29+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-12T13:55:07+00:00"
     }
   ],
   "next_at": "",

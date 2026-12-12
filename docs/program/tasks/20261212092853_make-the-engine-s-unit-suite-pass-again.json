@@ -1,0 +1,52 @@
+{
+  "id": "20261212092853_make-the-engine-s-unit-suite-pass-again",
+  "title": "Make the engine's unit suite pass again",
+  "spec": "",
+  "summary": "The engine's delivered behaviour must hold under its own verification: a full run of the engine's unit checks currently ends in failure without naming the failing behaviour, and the failing behaviour must be found and corrected so the checks pass reliably.",
+  "requirements": [
+    "The engine's delivered behaviour must hold under its own verification: a full run of the engine's unit checks currently ends in failure without naming the failing behaviour, and the failing behaviour must be found and corrected so the checks pass reliably."
+  ],
+  "acceptance": [
+    "Repeated full runs of the engine's unit checks complete successfully."
+  ],
+  "work_packages": [],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "failed",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-12T09:28:53+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-12T13:48:24+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-12T13:48:24+00:00"
+    }
+  ],
+  "created_at": "2026-12-12T09:28:53+00:00",
+  "started_at": "2026-12-12T13:48:24+00:00",
+  "finished_at": "2026-12-12T13:48:24+00:00",
+  "result": {
+    "summary": "the controlling agent stopped: no model is configured for the controlling agent; try again later",
+    "failure": {
+      "kind": "external",
+      "message": "no model is configured for the controlling agent; try again later",
+      "retryable": true
+    }
+  }
+}
