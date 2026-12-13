@@ -57,9 +57,9 @@
     }
   },
   "audit": {
-    "rounds": 2,
+    "rounds": 3,
     "verdict": "fail",
-    "summary": "The change set delivers the five owner-visible capabilities and the engine/client contracts behind them, and the repaired main unit suite (1420 tests OK) and code unit suite (1020 tests OK) are green, as are run_client_e2e, run_session_e2e, run_self_hosting_e2e and run_control_e2e. It cannot ship as it stands: the release's mandatory real-terminal verification of the installed client (tests/e2e/run_client_terminal_e2e.py) did not reach a green result in this audit — one invocation was killed by the watchdog with exit 137 while the client sat idle and the engine's queued message never advanced, and the recorded rerun output stops after the ordinary-input steps without the paste, single/multi-select question, resize or no-project scenarios and without a final green verdict. Those scenarios are exactly the proof the owner made mandatory (AC-1, AC-2, AC-3..AC-5, AC-7..AC-12), so the central acceptance evidence is unverified. The coverage matrix is corrected accordingly (it also carried stale unit-suite and self-hosting/control claims that contradict this audit's runs).",
+    "summary": "The engine-side work, the client-side behaviours and both unit suites are green (main 1420 tests OK, code 1024 tests OK), and the client's real-terminal run proves the two project modes (project by folder, by command, no-project unfiltered, no engine inheritance) plus the installed-copy/version identity. But the release's own mandatory real-terminal verification, tests/e2e/run_client_terminal_e2e.py, exits 137 (watchdog: output frozen for 10 minutes in a sleep poll loop, every step failing on an unrecognised 'ready for the next message' state) and prints FAIL for the whole slash-suggestion block and for previously delivered client behaviours (live progress, long-line wrapping and arrow movement, typing echo, command, answer, markdown, code, selection, copy, region colours, identity-block copy). The run therefore never reaches the paste, resize and agent-question scenarios at all. The recorded coverage matrix is stale on this point: it claims the slash real-terminal steps PASS and describes the run as truncated before paste/questions, while the audited run shows those slash steps FAIL and a frozen harness. D-051/FR-16/AC-12 (real-terminal verification covering resize, paste, questions, both project modes and slash entry, failing on regression) is therefore not met, and the release cannot be published on a red mandatory gate.",
     "report": "docs/program/releases/20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea/audit.md",
     "task_ids": [
       "20261210103630_add-a-structured-agent-question-mechanis",
@@ -91,7 +91,7 @@
       "20261210103630_prove-all-new-client-behaviours-in-a-rea": "done|6f10ef45eeb5d6da483000b926109fc9694e6543|0",
       "20261210103630_redraw-the-client-screen-cleanly-after-a": "done|19cad9c912f52c42d46853e610aebc4c901d1dc1|0",
       "20261210103630_render-agent-questions-and-return-the-ow": "done|7607e6dca732ea90d4f3cf8b8137d21f41e430eb|0",
-      "20261210193348_show-and-answer-agent-questions-and-show": "done|da38f81c61e0f7de58766f8db77004ea4425c746|0",
+      "20261210193348_show-and-answer-agent-questions-and-show": "done|aba8814b8d6ec17f267c95a9782cebe973369b03|0",
       "20261210193515_deliver-the-agent-question-surface-and-t": "done|845b56190fcb27c7c437d7813cc99c94d4ac81d8|0",
       "20261211103307_report-pending-agent-questions-to-an-idl": "done|0ffdd6e774e192931aecf753e4ca72038caaa3a3|0",
       "20261211134716_report-pending-agent-questions-in-the-en": "done|61dc44ec5a8c5f371ecafe30852b18b195595891|0",
@@ -103,24 +103,36 @@
       "20261212203809_review-the-delivered-unbounded-agent-con": "done|e915ef7c355c3f6250927658bd12dfe212c16f6a|0",
       "20261213000211_land-the-escalated-test-harness-edits-fr": "done|baa928c45882dd7bea9b9577b2da3f770eec8495|0"
     },
-    "at": "2026-12-13T01:51:54+00:00",
+    "at": "2026-12-13T03:49:43+00:00",
     "errors": 0,
     "findings": [
       {
         "kind": "code_defect",
         "severity": "critical",
-        "repo_id": "code",
-        "issue": "The client stalls instead of consuming the engine's output, so the release's mandatory real-terminal verification never completes.",
-        "behavior": "With the installed client driven in a real terminal, the client sits idle while a message the engine has already queued never advances, the real-terminal run waits forever and is killed, so pasting, agent questions, resize redraw and the no-project mode are never proven; the owner's exit from the prompt also yields no answer.",
-        "task_id": "20261210193348_show-and-answer-agent-questions-and-show",
-        "evidence": "e2e results: 'env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py' exit 137; watchdog diagnostics: 'the client terminal sits idle in select/poll and the engine's queued message never advances, so the wait it is stuck in cannot end by itself', with the xterm client process (pid 69863/69706) idle in select for 8+ minutes; the recorded rerun output stops after 'ordinary input: with no list open Enter sends the ordinary text' with no paste, question, resize, no-project or task-decision scenarios and no final green verdict.",
-        "suggestion": "The client must keep reading the engine's stream while the owner sits at the prompt, so a queued message is shown and every declared real-terminal scenario runs to completion.",
+        "repo_id": "main",
+        "issue": "The release's mandatory real-terminal verification hangs and exits 137 while printing FAIL for the whole slash-suggestion block and for previously delivered client behaviours, so it never reaches the paste, question and resize scenarios.",
+        "behavior": "In a real terminal, typing / shows no suggestion list, the hand-typed command returns no answer, ordinary typing and Enter produce nothing, and the run freezes on an unrecognised 'ready for the next message' state instead of completing the paste, question and resize proof.",
+        "task_id": "20261210103630_prove-all-new-client-behaviours-in-a-rea",
+        "evidence": "e2e run: `run_client_terminal_e2e.py` exit 137 — watchdog: output frozen ~10 min after the last 'FAIL code', main thread in time_sleep poll loop, 'every step failing on an unrecognized ready for the next message state'. FAIL lines include 'slash: a slash opens a visible list … (the list shows: no row)', 'slash: typing a prefix narrows the list', 'slash: accepting the highlighted suggestion runs that engine command', 'slash: the arrows move the highlight', 'slash: a prefix that matches no command', 'slash: dismissing the list', 'hand-typed command … produces the same engine result', 'ordinary input: with no list open the arrows move the caret', 'ordinary input: with no list open Enter sends the ordinary text', plus 'live progress', 'long line', 'typing', 'command', 'answer', 'markdown', 'code', 'selection' and 'copy' steps; the recorded coverage matrix still claims the slash real-terminal steps PASS.",
+        "suggestion": "The installed client must be driven in a real terminal through slash entry (list opens, prefix narrows, arrows move the highlight, Enter runs the command, hand-typing gives the same answer, Escape dismisses, no-match sends nothing), pasting, the question surface and repeated resizes, and the run must end green with every scenario executed.",
         "action": "rework",
         "feedback": [
-          "In a real terminal, with the session idle at the prompt, a message the engine already reports must appear without the client blocking forever; the client must keep reading the engine's state and stream while waiting.",
-          "The real-terminal verification must run its paste, single- and multi-select question, question-list, resize and no-project scenarios to a green completion on the real client and real engine, and must not hang waiting for an engine message that is already queued.",
-          "Keep the delivered prompt, typing, selection, slash and project-scoping behaviour unchanged while correcting the stall."
+          "The real-terminal run currently exits 137: it freezes on an unrecognised 'ready for the next message' session state and every later step fails without acting, so paste, agent-question and resize scenarios never execute.",
+          "Within the same run, the slash scenarios report 'no row' — the suggestion list is never seen by the terminal driver, while the unit suite for the same feature is green; reconcile what the driver waits for and what the client draws before accepting anything.",
+          "Previously delivered steps now fail on the same run: live progress, long-line wrapping and arrow movement, typing echo, command, answer, markdown, code, selection, copy, region colours and identity-block copy. Do not weaken or drop those steps; they must pass again as before.",
+          "Do not report or record the slash, paste, question or resize steps as passed until the audited run visibly exercises them and ends green."
         ]
+      },
+      {
+        "kind": "process_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "The recorded requirement coverage matrix asserts real-terminal PASS results for the slash-suggestion steps that FAIL in the audited run and is silent about the previously green steps that now fail.",
+        "behavior": "The release record claims the slash entry was proven in a real terminal when the audited run shows every slash step failing.",
+        "evidence": "Coverage row 'D-049, D-050 … / AC-10, AC-11' lists 'slash: a slash opens a visible list …', prefix narrowing, arrow+Enter, no-match, dismissal, hand-typed equivalence and ordinary arrows/Enter as PASS, while the audited e2e output marks all of them FAIL; the row also omits the live progress, long line, typing, answer, markdown, code, selection and copy failures visible in the same run.",
+        "suggestion": "Keep the matrix to what the audited run actually shows, and cite only evidence that was observed.",
+        "action": "none",
+        "feedback": []
       }
     ],
     "coverage": [
@@ -131,21 +143,20 @@
           5
         ],
         "acceptance": [
-          "Growing, shrinking and repeatedly resizing in a real terminal leaves the live region shown at the new width with no stale glyphs, frame fragments or misplaced text at the bottom"
+          "Growing, shrinking and repeatedly resizing the window in a real terminal leaves the live region shown at the new width with no stale glyphs, frame fragments, broken borders or misplaced text at the bottom, and the screen settles cleanly at the final size"
         ],
-        "evidence": "tests/test_resize_redraw.py 37 tests OK (task 6); real-terminal resize scenarios not observed in this audit's run of run_client_terminal_e2e.py (killed/truncated before them)"
+        "evidence": "code: tests/test_resize_redraw.py 37 tests OK (task 6), part of code suite 1024 tests OK; real-terminal resize scenario NOT observed — run_client_terminal_e2e.py exited 137 before reaching it"
       },
       {
-        "requirement": "D-043 / FR-2, AC-2 — a pasted multi-line text fills the input window and is never sent by the paste; the owner's own Enter sends it once",
+        "requirement": "D-043 / FR-2, AC-2 — a pasted multi-line text fills the input window and is never sent; the owner's own Enter sends it once",
         "tasks": [
           3,
           5
         ],
         "acceptance": [
-          "A paste of at least two lines lands whole in the input window and nothing is sent",
-          "After the paste, Enter sends exactly one message with the whole block, line breaks included"
+          "In a real terminal a block of at least two lines lands whole in the input window and nothing is sent; after the paste Enter sends exactly one message with the whole block"
         ],
-        "evidence": "tests/test_paste.py 48 tests OK (task 3); real-terminal paste scenarios not observed in this audit's run of run_client_terminal_e2e.py"
+        "evidence": "code: tests/test_paste.py 48 tests OK (task 3), README states the no-paste-signal limitation; real-terminal paste scenario NOT observed — run exited 137 before it"
       },
       {
         "requirement": "D-044 / FR-3 to FR-6, AC-3 to AC-6 — a granted agent can pose single- and multi-select questions with free text, several pending as a list, answers returned once to the asking agent, an ungranted agent cannot ask",
@@ -153,30 +164,27 @@
           0,
           10,
           11,
-          13
+          8
         ],
         "acceptance": [
-          "A granted agent's question is answered by a pick and by typed words and the agent resumes with it",
-          "A multi-select delivers exactly the chosen options plus typed text and refuses an empty submission",
-          "An agent without the capability cannot pose a question"
+          "A granted agent's question is answered by a pick and by typed words and the agent resumes with it; a multi-select delivers exactly the chosen options plus typed text and refuses an empty submission; an agent without the capability cannot pose a question"
         ],
-        "evidence": "src/forgel/questions.py; tests/test_questions.py (1181 lines) and tests/test_client.py in the main suite (1420 tests OK); docs/engine-behaviour.md reviewed"
+        "evidence": "main: src/forgel/questions.py, tests/test_questions.py; main suite 1420 tests OK; review pass on task 0"
       },
       {
-        "requirement": "D-045, D-046 / FR-7, FR-8, AC-3, AC-4 — the client renders single-select questions choose-or-type-your-own and multi-select with checkboxes plus free text, and returns the answer to the engine",
+        "requirement": "D-045, D-046 / FR-7, FR-8, AC-3, AC-4 — the client renders single-select questions choose-or-type-your-own and multi-select with checkboxes plus free text and returns the answer to the engine",
         "tasks": [
           7,
           8,
           9
         ],
         "acceptance": [
-          "A single-select question renders as an option list with a custom-answer form and the answer reaches the asking agent",
-          "A multi-select renders with a distinct multiple-choice control plus free text"
+          "A single-select question renders as an option list with a custom-answer form and the answer reaches the asking agent; a multi-select renders with a distinct multiple-choice control plus free text"
         ],
-        "evidence": "tests/test_questions.py, tests/test_idle_session.py, tests/test_release_audit_session.py in the code suite (1020 tests OK); real-terminal question scenarios (question_pick, question_typed, question_multi, question_list) not observed in this audit's run"
+        "evidence": "code: tests/test_questions.py, tests/test_idle_session.py, tests/test_release_audit_session.py inside code suite 1024 tests OK; real-terminal question scenarios NOT observed"
       },
       {
-        "requirement": "D-047, D-048 / FR-9, FR-10, FR-11, AC-7, AC-8, AC-9 — exactly two project modes; an explicit project filters to its own messages with attribution, no project shows every daemon message unfiltered, and no inheritance from the engine",
+        "requirement": "D-047, D-048 / FR-9, FR-10, FR-11, AC-7, AC-8, AC-9 — exactly two project modes; explicit project filters to its own messages with attribution, no project shows every daemon message unfiltered, no inheritance from the engine",
         "tasks": [
           1,
           2,
@@ -184,23 +192,20 @@
           9
         ],
         "acceptance": [
-          "With a project set by command or folder only its messages appear and sent messages belong to it",
-          "With no project set messages from several projects all appear unfiltered and the engine's project is not adopted"
+          "With a project set by command or folder only its messages appear and sent messages belong to it; with no project set messages from several projects all appear unfiltered and the engine's project is not adopted"
         ],
-        "evidence": "tests/test_project.py 47 tests OK, tests/test_live.py 82 tests OK; real-terminal run shows 'no inheritance' steps PASS and project-by-folder/by-command steps PASS, but the run did not complete, so the no-project-and-report steps are only partially exercised"
+        "evidence": "real terminal: 'project by folder', 'project by command', 'no project: every project's own state appears unfiltered', 'no project: a change of one project's work …', 'the other project's own change appears too', and the no-inheritance steps PASS; code tests/test_project.py 47 tests OK, main tests/test_live.py 82 tests OK"
       },
       {
-        "requirement": "D-049, D-050 / FR-12, FR-13, FR-14, FR-15, AC-10, AC-11 — typing / opens a filtered suggestion list of the engine's commands, arrows move it, Enter accepts, hand-typing works, ordinary arrow and Enter behaviour intact, free-text entry not offered",
+        "requirement": "D-049, D-050 / FR-12 to FR-15, AC-10, AC-11 — typing / opens a filtered suggestion list of the engine's commands, arrows move it, Enter accepts, hand-typing works, ordinary arrow and Enter behaviour intact, free-text entry not offered",
         "tasks": [
           4,
           5
         ],
         "acceptance": [
-          "A slash prefix narrows the list, arrows move the highlight and Enter runs the highlighted command",
-          "A hand-typed command produces the same engine result",
-          "With no list open arrows still move in the input and Enter still sends"
+          "A slash prefix narrows the list, arrows move the highlight and Enter runs the highlighted command; a hand-typed command gives the same engine result; with no list open arrows still move and Enter still sends"
         ],
-        "evidence": "tests/test_slash.py 31 tests OK; run_client_terminal_e2e.py steps 'slash: a slash opens a visible list ...', prefix narrowing, arrow+Enter, no-match, dismissal, 'hand-typed command ... same engine result', 'ordinary input: with no list open the arrows move the caret', 'Enter sends the ordinary text' PASS"
+        "evidence": "code: tests/test_slash.py 31 tests OK (task 4); real terminal: NOT VERIFIED — every slash step in run_client_terminal_e2e.py (list opens, prefix narrows, arrow+Enter, no-match, dismissal, hand-typed equivalence) prints FAIL, and 'ordinary input: arrows move the caret' / 'Enter sends the ordinary text' also FAIL"
       },
       {
         "requirement": "D-051, D-019, D-020, D-041 / FR-16, AC-12 — the real-terminal end-to-end verification covers resize, paste, single- and multi-select questions, both project modes and slash entry and fails on any regression",
@@ -210,7 +215,7 @@
         "acceptance": [
           "The verification drives the installed client in a real terminal against the real engine through all of it and fails when any of them regresses"
         ],
-        "evidence": "NOT MET: tests/e2e/run_client_terminal_e2e.py exit 137 — watchdog stopped it ('the client terminal sits idle in select/poll and the engine's queued message never advances'); the recorded rerun output ends after the ordinary-input steps with no paste, question, resize or no-project scenarios and no final green verdict — see finding"
+        "evidence": "NOT MET: tests/e2e/run_client_terminal_e2e.py exit 137 (watchdog: output frozen ~10 minutes, main thread in a time_sleep poll loop, steps failing on an unrecognised 'ready for the next message' state); paste, question and resize scenarios never reached; see finding"
       },
       {
         "requirement": "D-024, D-027, D-030/D-034 — the delivered client is installed and runs as shipped, and its startup shows the engine and client versions",
@@ -221,18 +226,17 @@
         "acceptance": [
           "The real-terminal verification starts the installed client and the startup screen shows both versions"
         ],
-        "evidence": "run_client_terminal_e2e.py: 'installed copy ... forgel-code 0.8.0-alpha.15 minimum supported engine version: 0.1.0', 'identity source ... client 0.8.0-alpha.15 engine 0.6.0-alpha.11', logo rows above both labels — PASS"
+        "evidence": "run_client_terminal_e2e.py: 'installed copy … forgel-code 0.8.0-alpha.16 minimum supported engine version: 0.1.0', 'identity source … client 0.8.0-alpha.16 engine 0.6.0-alpha.11', logo rows above both labels — PASS"
       },
       {
         "requirement": "The declared program end-to-end commands all run green",
         "tasks": [
-          5,
-          15
+          5
         ],
         "acceptance": [
           "Every declared e2e command completes successfully in the audit run"
         ],
-        "evidence": "run_client_e2e.py exit 0 ('client e2e is green'); run_session_e2e.py exit 0 ('session e2e is green'); run_self_hosting_e2e.py exit 0 ('self-hosting gate is green'); run_control_e2e.py exit 0 ('control repository gate is green', 'the final version is not present before publication'); run_client_terminal_e2e.py exit 137 — see finding"
+        "evidence": "run_client_e2e.py exit 0; run_session_e2e.py exit 0 ('session e2e is green'); run_self_hosting_e2e.py exit 0; run_control_e2e.py exit 0 (incl. 'the final version is not present before publication'); run_client_terminal_e2e.py exit 137 — red"
       },
       {
         "requirement": "Each repository's unit suite passes on the audited change set",
@@ -243,10 +247,10 @@
         "acceptance": [
           "A full run of each repository's unit suite ends with every check passing"
         ],
-        "evidence": "main: python3 -m unittest discover -s tests exit 0, 1420 tests OK; code: python3 -m unittest discover -s tests exit 0, 1020 tests OK (earlier matrix claims of a code failure and of red self-hosting/control runs are stale)"
+        "evidence": "main: python3 -m unittest discover -s tests exit 0, 1420 tests OK; code: python3 -m unittest discover -s tests exit 0, 1024 tests OK"
       },
       {
-        "requirement": "Admitted additional change: the session state reports the questions agents wait on, and the owner's accept/send-back decisions keep working without an acceptance stage",
+        "requirement": "Admitted additional change: the session state reports the waiting questions and the owner's accept/send-back decisions work without an acceptance stage (D-120)",
         "tasks": [
           10,
           11,
@@ -254,24 +258,21 @@
           16
         ],
         "acceptance": [
-          "The reported session state names each waiting question with its options and project, and the recorded answer is handed over once",
-          "Accepting a finished task reports it complete, leaves its state unchanged and introduces no acceptance stage; sending back with a reason returns it to implementation"
+          "The reported session state names each waiting question with its options and project and the recorded answer is handed over once; accepting a finished task reports it complete, sends back with a reason, and no acceptance stage exists"
         ],
-        "evidence": "tests/test_client.py, tests/test_client_terminal_decisions.py, tests/test_task_review.py in main suite 1420 OK; docs/engine-behaviour.md reviewed; run_client_terminal_e2e.py 'task accept' and 'task send back' steps declared in environment.yaml but not observed in this audit's truncated run"
+        "evidence": "main: tests/test_client.py, tests/test_client_terminal_decisions.py, tests/test_task_review.py inside 1420 tests OK; AGENTS.md/FORGEL.md D-120 recorded by the owner; real-terminal 'task accept' / 'task send back' steps declined in environment.yaml are not observed in the red run"
       },
       {
-        "requirement": "Admitted additional change: agent context and file-write bounds are declared, every shortening is announced in the same turn, and review is the last stage",
+        "requirement": "Admitted additional change: agent context and file-write bounds are declared, every shortening is announced, review is the last stage",
         "tasks": [
           16,
           17,
           18
         ],
         "acceptance": [
-          "The product statement covers all five areas and every applied limit is stated",
-          "No agent silently receives a shortened view",
-          "A green review finishes the task and leftover changes are routed without turning the reviewed task back into a wait"
+          "The product statement covers all five areas and every applied limit is stated; no agent silently receives a shortened view; a green review finishes the task and leftover changes are routed without turning it back into a wait"
         ],
-        "evidence": "docs/agent-context.md reviewed; tests/test_coding_agent.py, tests/test_session_context.py, tests/test_watchdog.py, tests/test_task_review.py, tests/test_escalation_routing.py in main suite 1420 OK; AGENTS.md/FORGEL.md D-120 recorded by the owner"
+        "evidence": "docs/agent-context.md read; tests/test_coding_agent.py, tests/test_session_context.py, tests/test_watchdog.py, tests/test_task_review.py, tests/test_escalation_routing.py inside main 1420 tests OK"
       }
     ],
     "phase": "done"
