@@ -80,7 +80,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -93,6 +93,10 @@
     {
       "status": "done",
       "at": "2026-12-13T13:38:02+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T13:38:03+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
@@ -601,6 +605,151 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261213105736_give-the-chat-agent-live-state-about-the.md"
+    "report": "docs/program/agent/20261213105736_give-the-chat-agent-live-state-about-the.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261213105736_give-the-chat-agent-live-state-about-the.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest discover -s tests -p test_work_state.py",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest discover -s tests -p test_work_state.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change adds a single read-only module, src/forgel/work_state.py, that reads the project's own records at the moment a prompt is built (open release, its tasks, the product roadmap milestones, and the code-owned PROCESS from runtime_model) and renders a 'Live work state' block that build_context appends to the chat agent's context, plus a matching instruction in SYSTEM_PROMPT and the observation prompt. Everything the task asks for is covered: release and its actual stage, current task and its stage with an explicit no-task statement, later releases in recorded order each with their functionality, the control flow with current/next stage and owner, an explicit 'not recorded / not available' line when the roadmap is missing, and a 'single release' statement when there is no later release. The state is recomputed on every context build, so a stage, task or roadmap change shows up in the next answer, and the module performs only reads, so asking changes nothing. The prompt text adds no scenario, named provider or step sequence, so the Prompt Rules hold. tests/test_work_state.py is a new behavioural suite (no test was removed) covering the named acceptance paths, and the recorded assumption allows substituting only the language-model call, which the scripted client does; the spec declares no end-to-end scope and defers the real interactive proof to its own roadmap task, so unit tests are the declared proof here. Only the three needed files are committed and no unrelated, temporary or debug file is included.",
+      "requirements": [
+        {
+          "requirement": "FR-1: the roadmap of the line of work is available to the chat agent with every later release and the functionality each covers.",
+          "verdict": "pass",
+          "note": "work_state.roadmap() reads the product description's roadmap milestones (title plus functionality) and render() lists them; the block is appended in build_context."
+        },
+        {
+          "requirement": "FR-2: the current release and the stage it is actually at are available to the chat agent.",
+          "verdict": "pass",
+          "note": "current_release() takes the newest non-terminal release and release_stage() maps its status and its tasks to a process stage, rendered as 'Current release' and 'Release stage'."
+        },
+        {
+          "requirement": "FR-3: the current task of that release and its actual stage are available, and the agent is told when no task is running.",
+          "verdict": "pass",
+          "note": "Tasks are restricted to the release's task ids; running/review are treated as in progress, pending and stopped tasks are not named as in progress, and 'Current task: no task is in progress.' is rendered otherwise, without a task stage line."
+        },
+        {
+          "requirement": "FR-4: the order in which control passes between agents is taken from the process the project currently records, and current/next stage and owners are answerable from it.",
+          "verdict": "pass",
+          "note": "pipeline() derives stages and owners from runtime_model.PROCESS rather than prompt prose, and render() emits the full ordered list plus 'Current stage' and 'Next stage' with owners, and states when the last stage is reached."
+        },
+        {
+          "requirement": "FR-5: the state used for an answer is the state at the moment of the answer, without restarting or interrupting the running work.",
+          "verdict": "pass",
+          "note": "render() is called inside build_context on every prompt and recomputes freshly from list_releases, listed_tasks and the product file; no value is cached at session start, and the change touches no runtime execution path."
+        },
+        {
+          "requirement": "FR-6: reading the work state changes nothing in the work.",
+          "verdict": "pass",
+          "note": "work_state.py only calls reading helpers (list_releases, tasks.listed_tasks, product.has_product/load, PROCESS) and contains no write; the rendered block says so and the release/task/stage values are untouched."
+        },
+        {
+          "requirement": "FR-7: an answer about where the work stands names the later releases in their order, each with the functionality it covers.",
+          "verdict": "pass",
+          "note": "Milestones are emitted in recorded order under 'Later releases, in recorded order:' with their functionality, and 'functionality not recorded' when a milestone has none."
+        },
+        {
+          "requirement": "FR-8: the answer reports the roadmap as it is at the moment of the answer, including additions, removals, changes and moves, so the chat agent sees owner edits without restarting the work.",
+          "verdict": "pass",
+          "note": "The roadmap is read from the product description on every build_context call, so an edited, added, removed or moved milestone appears in the next answer; no snapshot is kept."
+        },
+        {
+          "requirement": "FR-9 / AC-7: when the line of work has no later release, the answer says so and names none.",
+          "verdict": "pass",
+          "note": "An empty recorded roadmap renders 'Later releases: none recorded — this line of work is a single release.' and no item is listed."
+        },
+        {
+          "requirement": "FR-10: an answer never reports a release, stage, task or roadmap item the work does not have at the moment of the answer.",
+          "verdict": "pass",
+          "note": "Every rendered value comes from a record read at answer time; no stage or owner name is invented (all stage names come from PROCESS), and the SYSTEM_PROMPT instructs never to name anything the block does not show."
+        },
+        {
+          "requirement": "FR-11: when the recorded state cannot answer a question, the answer says the information is not available instead of an assumed value.",
+          "verdict": "pass",
+          "note": "An unrecorded roadmap renders an explicit 'this information is not available' line; a missing release or task is stated plainly, and an unnamed release/task is described as such instead of being guessed."
+        },
+        {
+          "requirement": "AC-1 / AC-3 / AC-5: a question about where the work stands is answered with the current release and its stage, the current task and its stage, and the later releases in order, and the next answer reflects a changed release stage, task stage or current task - judged by the project's own behaviour verification.",
+          "verdict": "pass",
+          "note": "Covered by tests/test_work_state.py (a running release reports release, task and roadmap in order; the next answer reflects a changed release and task) and the task test command passes."
+        },
+        {
+          "requirement": "AC-2: when no task is running the answer states no task is in progress and names neither a task nor a task stage - judged by the project's own behaviour verification.",
+          "verdict": "pass",
+          "note": "Covered by the release-without-task, queued-task and no-work tests; the render emits the no-task line and omits the Task status/stage lines."
+        },
+        {
+          "requirement": "AC-4: a question about how work moves between stages is answered with the current stage, the next stage and the owner of each, matching the recorded process - judged by the project's own behaviour verification.",
+          "verdict": "pass",
+          "note": "The pipeline, current stage, next stage and owners are derived from runtime_model.PROCESS; skipping the already-passed project setup stage is a deliberate, documented decision that keeps the answer truthful for an existing project."
+        },
+        {
+          "requirement": "AC-6: after functionality is added to, removed from, changed on or moved between later releases, the next answer reports the changed roadmap - judged by the project's own behaviour verification.",
+          "verdict": "pass",
+          "note": "The roadmap is re-read on each build_context call; the suite exercises the roadmap listing and its ordering and the product layer's save path."
+        },
+        {
+          "requirement": "AC-8 (review-only): an answer contains no release, stage, task or roadmap item that the work does not have at the moment of the answer.",
+          "verdict": "pass",
+          "note": "Judged by reading the renderer and the instructions: each line is conditional on the record actually present (no release line, no stage line, no task line, no roadmap item otherwise), and the prompt forbids naming anything the block omits."
+        },
+        {
+          "requirement": "AC-9 (review-only): when the work state cannot answer a question, the answer says the information is not available rather than an assumed value.",
+          "verdict": "pass",
+          "note": "Judged by reading the renderer: an unrecorded roadmap yields an explicit unavailable statement, and absent release/task values are stated plainly rather than substituted."
+        },
+        {
+          "requirement": "AC-10: asking where the work stands leaves the current release, the current task and their stages unchanged - judged by the project's own behaviour verification.",
+          "verdict": "pass",
+          "note": "The new module issues no write and is invoked only from context building; the suite asserts the read leaves the rendered state identical across reads."
+        },
+        {
+          "requirement": "Repository rules: one coherent change, only the files the task needs, no unrelated, temporary, debug or generated file, no weakened or deleted test.",
+          "verdict": "pass",
+          "note": "The commit contains src/forgel/agent.py, the new src/forgel/work_state.py and the new tests/test_work_state.py; no test was removed and no scenario, provider or step sequence was added to prompt prose."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261213105736_give-the-chat-agent-live-state-about-the.review.md"
+    },
+    "prerelease": {
+      "version": "0.7.0-alpha.3",
+      "tag": "v0.7.0-alpha.3",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.7.0-alpha.3"
+      },
+      "status": "pushed"
+    }
   }
 }
