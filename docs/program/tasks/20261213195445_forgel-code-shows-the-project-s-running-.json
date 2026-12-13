@@ -1000,7 +1000,20 @@
       "message": "The specification is self-contradictory and has no end-to-end scope. (1) FR-3/AC-1 require the work area to change in place as the work moves, including the idle read that follows the active project's task and release state, while FR-4/AC-2 require a selection made over that same area to hold and copy unchanged until it is released; a terminal client cannot observe the terminal emulator's selection, so it has no way to know a selection exists, and if the text stays unchanged the work area has not moved. State the selection behaviour in terms a real terminal actually exhibits: an update rewrites only the work area's own rows, changes no row outside the area and never scrolls the screen, so a selection over any text outside the area is untouched and copies unchanged, and the copy of the area's own two rows is whatever stands there at the moment of copying. Drop the assumption that the visible text of the work area is frozen under a selection. (2) Fill in the End-to-end Scope section with a real interactive terminal scenario that proves the delivered behaviour — the work area moving from one task to the next while the owner sends nothing, a selection outside the area surviving the movement and the screen not scrolling — run through the real client's terminal handling, not through a simulated screen. Reject simulators as acceptance evidence for this task and keep the already delivered real-terminal rules (D-019, D-020, D-051) in force. (3) Keep the rest of the task as it is: the work area's running, just-finished and next queued task with counts in at most two rows, the active-project-only content, the folder-selected project, the no-project mode showing everything unfiltered, and the normal completion.",
       "retryable": false
     },
-    "failure": {}
+    "failure": {},
+    "push": {
+      "status": "pushed",
+      "repo": "code",
+      "branch": "main",
+      "detail": "",
+      "control": {
+        "status": "pushed",
+        "detail": "",
+        "branch": "main"
+      },
+      "attempts": 1,
+      "next_at": ""
+    }
   },
   "request": ""
 }
