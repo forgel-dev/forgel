@@ -1,86 +1,29 @@
 $ python3 -m unittest discover -s tests
-exit 1
+exit 0
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/metaharness
 ..............................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpc2rs32lo/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpc2rs32lo/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp9yqdtrbt/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp9yqdtrbt/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-c30dfc65: 1 task(s) recorded and queued
+[plan] client-88770e7f: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-.................error: task 20261213184510_broken-change is not complete (failed); its state is unchanged
-.error: task 20261213184510_add-a-health-endpoint needs --notes with the reason it is sent back
-...........................................................................................................................................................................................................................................[agent] 20261213184622_inspect-and-finish: context handoff to session 2 (~9212/3072 tokens)
-[agent] 20261213184645_record-the-handoff: context handoff to session 2 (~5453/3072 tokens)
-[agent] 20261213184645_record-the-handoff: context handoff to session 3 (~9710/3072 tokens)
-..................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................F.F............error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpsb8h0ur0/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpsb8h0ur0/no-such-folder'
-........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpjcdpika3/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpjcdpika3/private'
+.................error: task 20261213224857_broken-change is not complete (failed); its state is unchanged
+.error: task 20261213224857_add-a-health-endpoint needs --notes with the reason it is sent back
+...........................................................................................................................................................................................................................................[agent] 20261213224936_inspect-and-finish: context handoff to session 2 (~9209/3072 tokens)
+[agent] 20261213224948_record-the-handoff: context handoff to session 2 (~5450/3072 tokens)
+[agent] 20261213224948_record-the-handoff: context handoff to session 3 (~9707/3072 tokens)
+..................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpe0dhvg_4/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpe0dhvg_4/no-such-folder'
+........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpd6aihd9p/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpd6aihd9p/private'
 .....................................[spec] task 1/1: writing
-[plan] proposals-f6e9f0cd: 1 task(s) recorded and queued
-............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................F..F....................................
-======================================================================
-FAIL: test_a_caller_that_stops_following_does_not_change_the_work (test_progress.ReaderIndependenceTest.test_a_caller_that_stops_following_does_not_change_the_work)
+[plan] proposals-163edfd0: 1 task(s) recorded and queued
+.......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_progress.py", line 547, in test_a_caller_that_stops_following_does_not_change_the_work
-    self.assertEqual(followed["answer"], stopped["answer"])
-    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: Lists differ: ['The answer.'] != ['The answer.', 'The answer.']
+Ran 1567 tests in 616.068s
 
-Second list contains 1 additional elements.
-First extra element 1:
-'The answer.'
-
-- ['The answer.']
-+ ['The answer.', 'The answer.']
-
-======================================================================
-FAIL: test_the_same_work_is_recorded_whether_or_not_progress_was_followed (test_progress.ReaderIndependenceTest.test_the_same_work_is_recorded_whether_or_not_progress_was_followed)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_progress.py", line 538, in test_the_same_work_is_recorded_whether_or_not_progress_was_followed
-    self.assertEqual(followed["answer"], unfollowed["answer"])
-    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: Lists differ: ['The answer.'] != ['The answer.', 'The answer.']
-
-Second list contains 1 additional elements.
-First extra element 1:
-'The answer.'
-
-- ['The answer.']
-+ ['The answer.', 'The answer.']
-
-======================================================================
-FAIL: test_a_verdict_is_written_to_the_log (test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_watchdog.py", line 186, in test_a_verdict_is_written_to_the_log
-    self.assertTrue(
-    ~~~~~~~~~~~~~~~^
-        any(
-        ^^^^
-    ...<4 lines>...
-        lines,
-        ^^^^^^
-    )
-    ^
-AssertionError: False is not true : []
-
-======================================================================
-FAIL: test_the_lock_is_renewed_before_the_judge (test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_watchdog.py", line 209, in test_the_lock_is_renewed_before_the_judge
-    self.assertIn("judge", order)
-    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
-AssertionError: 'judge' not found in ['renew']
-
-----------------------------------------------------------------------
-Ran 1563 tests in 1202.046s
-
-FAILED (failures=4)
+OK
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -508,7 +451,7 @@ FAILED (failures=4)
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-1458daa0: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-87e1ddd4: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -682,110 +625,11 @@ FAILED (failures=4)
 [approval] awaiting staging approval (pending)
 
 $ python3 -m unittest discover -s tests
-exit 1
+exit 0
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/code
-........F................................................................................................FFEF..F......................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................F....................F................................................................................................................................................................................................................................................................................FF........F..........................................................................
-======================================================================
-ERROR: test_the_next_message_carries_the_earlier_dialogue_in_order (test_conversation.ContinuityTest.test_the_next_message_carries_the_earlier_dialogue_in_order)
+....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_conversation.py", line 351, in test_the_next_message_carries_the_earlier_dialogue_in_order
-    self.assertLess(request.index("you: the first question"), request.index("agent: the first answer"))
-                    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
-ValueError: substring not found
+Ran 1044 tests in 1018.773s
 
-======================================================================
-FAIL: test_a_failed_action_leaves_the_session_usable (test_actions.LiveActionTest.test_a_failed_action_leaves_the_session_usable)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_actions.py", line 523, in test_a_failed_action_leaves_the_session_usable
-    self.assertTrue(second.startswith("try something else\n\n"))
-    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: False is not true
-
-======================================================================
-FAIL: test_a_long_conversation_still_travels_in_one_request (test_conversation.ContinuityTest.test_a_long_conversation_still_travels_in_one_request)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_conversation.py", line 442, in test_a_long_conversation_still_travels_in_one_request
-    self.assertIn("answer 399", request)
-    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: 'answer 399' not found in 'the next message'
-
-======================================================================
-FAIL: test_the_actions_and_decisions_of_the_conversation_travel_with_it (test_conversation.ContinuityTest.test_the_actions_and_decisions_of_the_conversation_travel_with_it)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_conversation.py", line 408, in test_the_actions_and_decisions_of_the_conversation_travel_with_it
-    self.assertIn("action: write src/app.py [done]", request)
-    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: 'action: write src/app.py [done]' not found in 'and now'
-
-======================================================================
-FAIL: test_the_owner_text_is_carried_and_restored_unaltered (test_conversation.ContinuityTest.test_the_owner_text_is_carried_and_restored_unaltered)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_conversation.py", line 370, in test_the_owner_text_is_carried_and_restored_unaltered
-    self.assertIn(message, request)
-    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
-AssertionError: 'первая строка\nвторая строка\nочень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообще��ие очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение очень длинное сообщение ' not found in 'и что дальше'
-
-======================================================================
-FAIL: test_the_interruption_survives_a_restart_and_the_conversation_goes_on (test_conversation.InterruptionTest.test_the_interruption_survives_a_restart_and_the_conversation_goes_on)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_conversation.py", line 549, in test_the_interruption_survives_a_restart_and_the_conversation_goes_on
-    self.assertIn("agent: the shown part", request)
-    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: 'agent: the shown part' not found in 'again'
-
-======================================================================
-FAIL: test_the_decision_stays_with_its_proposal_after_a_restart (test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_proposal.py", line 458, in test_the_decision_stays_with_its_proposal_after_a_restart
-    self.assertIn("proposes changes to: src/app.py, docs/readme.md", request)
-    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: 'proposes changes to: src/app.py, docs/readme.md' not found in 'what next'
-
-======================================================================
-FAIL: test_cancelling_the_prompt_applies_nothing_and_keeps_the_session (test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_proposal.py", line 545, in test_cancelling_the_prompt_applies_nothing_and_keeps_the_session
-    self.assertTrue(second.startswith("try something else\n\n"))
-    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: False is not true
-
-======================================================================
-FAIL: test_an_answer_is_interrupted_and_the_session_continues (test_session_stream.InterruptTest.test_an_answer_is_interrupted_and_the_session_continues)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_session_stream.py", line 268, in test_an_answer_is_interrupted_and_the_session_continues
-    self.assertTrue(second.startswith("again\n\n"))
-    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: False is not true
-
-======================================================================
-FAIL: test_the_keyboard_interrupts_and_the_prompt_takes_the_next_message (test_session_stream.InterruptTest.test_the_keyboard_interrupts_and_the_prompt_takes_the_next_message)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_session_stream.py", line 299, in test_the_keyboard_interrupts_and_the_prompt_takes_the_next_message
-    self.assertTrue(second.startswith("again\n\n"))
-    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: False is not true
-
-======================================================================
-FAIL: test_the_next_message_is_accepted_while_an_answer_runs (test_session_stream.NonSerialTest.test_the_next_message_is_accepted_while_an_answer_runs)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_session_stream.py", line 205, in test_the_next_message_is_accepted_while_an_answer_runs
-    self.assertTrue(second.startswith("the second request\n\n"))
-    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: False is not true
-
-----------------------------------------------------------------------
-Ran 1025 tests in 2266.261s
-
-FAILED (failures=10, errors=1)
+OK
