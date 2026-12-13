@@ -1,0 +1,850 @@
+{
+  "id": "20261213105736_handle-an-owner-message-during-a-running",
+  "title": "Handle an owner message during a running release without interrupting the iteration",
+  "spec": "docs/program/specs/20261213105736_handle-an-owner-message-during-a-running.md",
+  "summary": "A message the owner sends while work runs is taken up on the next iteration of the main loop while the iteration in progress finishes undisturbed, so asking a question or requesting a change never cuts running work short and never waits for a release to end.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Keep a mid-cycle message and take it up at the next cycle",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Leave the running cycle undisturbed",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Take the message up once, against the finished result",
+      "requirements": [
+        4,
+        7
+      ],
+      "acceptance": [
+        4,
+        7
+      ]
+    },
+    {
+      "title": "Continue the release after the message is taken up",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_pending_messages"
+  ],
+  "assumptions": [],
+  "plan_id": "20261213103833_size-a-large-product-request-by-volume-i",
+  "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
+  "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-13T10:57:36+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T13:40:29+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T13:58:42+00:00"
+    }
+  ],
+  "created_at": "2026-12-13T10:57:36+00:00",
+  "started_at": "2026-12-13T13:40:29+00:00",
+  "finished_at": "2026-12-13T13:58:42+00:00",
+  "result": {
+    "summary": "Implemented non-interrupting delivery of an owner message while a release runs.\n\nWhat changed:\n- A waiting-message record (`src/forgel/pending.py`) now keeps each message with its text, sender, project and arrival moment, is read back in arrival order, and is claimed by moving it out of the waiting queue *before* its action runs, so no later cycle and no restart acts on it a second time. The claimed record keeps the arrival moment plus the take-up moment and how the take-up ended; an unreadable record is passed over instead of blocking the messages behind it.\n- While a working cycle is running for the project, the message is accepted and kept instead of being acted on mid-cycle: this applies both to the engine's free-text entry point and to the shared command router every chat surface uses. \"A cycle is running\" means the project's own record shows a task being implemented or judged, or a release being advanced, *and* the runtime lease is live, so a record a stopped engine left behind is still handled at once (documented assumption).\n- At the start of the next working cycle the daemon takes up all messages that were waiting at that boundary, one by one in arrival order, through the same command router every other surface uses — so the action the owner asked for is now actually decided and executed against the result the finished cycle recorded (previously the daemon discarded the agent's actions). After the take-up the same pass continues to the project's remaining work instead of ending the cycle.\n- Documented the behaviour and its acceptance in `docs/engine-behaviour.md`.\n\nTests: added `tests/test_pending_messages.py` (11 tests) covering keeping a message whole with its text/sender/project/arrival moment, keeping it while a release runs, the message still waiting after an engine restart and taken up later, handling at once when nothing runs (no work, and a record a stopped engine left), arrival-order take-up of two messages, take-up exactly once, the running cycle's record unchanged while the message waits, the action taking effect against the recorded result while that result stays in force, and the project's remaining work continuing in the same pass. Related existing suites (daemon, client, chat runtime, live, console, telegram, questions, proposed changes, project resolution, runtime ops, i18n) pass.",
+    "files_changed": [
+      "docs/engine-behaviour.md",
+      "src/forgel/chat.py",
+      "src/forgel/client_cli.py",
+      "src/forgel/daemon.py",
+      "src/forgel/locales/en.json",
+      "src/forgel/locales/ru.json",
+      "src/forgel/pending.py",
+      "src/forgel/project_resolution.py",
+      "tests/test_pending_messages.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "src/forgel/pending.py",
+          "src/forgel/chat.py",
+          "src/forgel/daemon.py",
+          "src/forgel/orchestrator.py",
+          "src/forgel/controller.py",
+          "src/forgel/release_train.py",
+          "src/forgel/contract.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "pending",
+          "--include=*.py",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "pending",
+          "--include=test_*.py",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "queued\\|pending\\|owner message\\|iteration",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def handle_outcome\\|class CommandRouter\\|daemon_enabled",
+          "--include=*.py",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _message\\|def _dispatch\\|def _message_",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "queue_message\\|list_messages\\|take_message",
+          "--include=*.py",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def \\|^class ",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def write_json",
+          "-A",
+          "20",
+          "src/forgel/artifacts.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "defer\\|queued",
+          "--include=test_*.py",
+          "tests/test_client.py",
+          "tests/test_client_terminal_resume.py",
+          "tests/test_chat_runtime.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "say(",
+          "--include=test_*.py",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "record(\\|def record\\|status=\"running\"\\|checkpoint",
+          "src/forgel/orchestrator.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ledger\\.\\(record\\|log\\)\\|def run\\|self.ledger",
+          "src/forgel/orchestrator.py",
+          "-m",
+          "40"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "client_say_requires\\|client_say\\|queued",
+          "src/forgel/locales/en.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel/locales"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "requests\\|pending\\|program",
+          ".gitignore"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def \\|keys\\|parity",
+          "tests/test_i18n.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def handle\\|def __init__",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class ScriptedModelClient",
+          "-A",
+          "60",
+          "src/forgel/model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "FORGEL_MODEL_MODE\\|ScriptedModelClient\\|FORGEL_MODEL_SCRIPT",
+          "-r",
+          "src/forgel/model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "client_say_requires\\|client_queued\\|client_task_requeued\\|chat_run_queued",
+          "src/forgel/locales/en.json",
+          "src/forgel/locales/ru.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ensure_daemon",
+          "-r",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "action_args",
+          "tests/test_chat_runtime.py",
+          "-m",
+          "20"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _selected",
+          "-A",
+          "40",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def ledger_key",
+          "-A",
+          "20",
+          "src/forgel/session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^from \\.\\|^from forgel\\|^import",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^from \\.",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^## \\|^### ",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def set_session\\|def get_session\\|def clear_session",
+          "-A",
+          "8",
+          "src/forgel/ledger.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def parse_result\\|def _parse\\|\"kind\"\\|kind ==",
+          "src/forgel/agent.py",
+          "-m",
+          "40"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def process_releases",
+          "-A",
+          "40",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"say\"",
+          "-A",
+          "12",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "say",
+          "src/forgel/cli.py",
+          "-m",
+          "20"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "client_cli.say\\|\"text\"\\|add_argument(\"--text\"",
+          "src/forgel/cli.py",
+          "-m",
+          "10"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "client_cli",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "client_cli",
+          "src/forgel/entry.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "peak_hours",
+          "src/forgel/config.py",
+          "src/forgel/model_adapters.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _task(",
+          "-A",
+          "60",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "cancel",
+          "tests/test_client.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def commit_task",
+          "-A",
+          "25",
+          "src/forgel/git_ops.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def commit_task",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "_call(\"task\"",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def commit_control",
+          "-A",
+          "20",
+          "src/forgel/tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def mark_cancelled",
+          "-A",
+          "25",
+          "src/forgel/specs.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_i18n",
+          "tests.test_console",
+          "tests.test_project_resolution"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "lint",
+          "-A",
+          "3",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "line-length\\|line_length",
+          "pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def acquire_daemon_lock",
+          "-A",
+          "45",
+          "src/forgel/ledger.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def daemon_lock_owner",
+          "-A",
+          "25",
+          "src/forgel/ledger.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages",
+          "tests.test_client",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "take_message\\|_project_is_working",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_i18n",
+          "tests.test_console",
+          "tests.test_project_resolution",
+          "tests.test_live",
+          "tests.test_runtime_ops",
+          "tests.test_session_context"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def live",
+          "-A",
+          "80",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "acquire_daemon\\|run_daemon\\|daemon_enabled\\|CommandRouter\\|handle",
+          "src/forgel/console.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^from \\.",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "project_resolution",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "DAEMON_STALE_SECONDS\\|cycle_running",
+          "src/forgel/client_cli.py",
+          "src/forgel/chat.py",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages",
+          "tests.test_daemon",
+          "tests.test_client",
+          "tests.test_chat_runtime",
+          "tests.test_i18n",
+          "tests.test_telegram",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_console",
+          "tests.test_proposed_changes",
+          "tests.test_project_resolution",
+          "tests.test_runtime_ops"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...........\n----------------------------------------------------------------------\nRan 11 tests in 2.902s\n\nOK\n",
+    "assumptions": [
+      "A working cycle counts as running for a project when its own record shows a task being implemented or judged, or a release being advanced, and the runtime lease is live; a message that arrives when no cycle actually runs, including one whose record a stopped engine left behind, is still acted on at once, as the specification states this task does not change that case.",
+      "The message surfaces covered are the engine's free-text entry point and the shared command router behind it (the interactive session stream, the console and the gateway); a parameterized command the owner runs deliberately is a separate action, not a message, and is unchanged.",
+      "A kept message is claimed before its action runs: a crash between the claim and the action leaves the message recorded as taken up rather than repeating the action, because the specification forbids acting on one message twice.",
+      "All messages waiting at a cycle boundary are taken up in that boundary in arrival order, and the same pass then continues with the project's remaining work.",
+      "The owner-facing answers for a kept message were added in English and Russian, matching the existing chat and client answer keys."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 138,
+      "estimated_input_tokens": 13061286,
+      "provider_input_tokens": 18735713,
+      "provider_output_tokens": 79663,
+      "cache_hit_tokens": 18610304,
+      "cache_miss_tokens": 125409,
+      "estimated_tokens": 130946,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "8719786b490e6bb5e64540cf85d08a9da9eff66c",
+      "head": "c55bd53250bc99d6d51501221bc5e23f4cb441e7",
+      "commit": "c55bd53250bc99d6d51501221bc5e23f4cb441e7",
+      "commits": [
+        "c55bd53250bc99d6d51501221bc5e23f4cb441e7"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261213105736_handle-an-owner-message-during-a-running.md"
+  }
+}
