@@ -20,6 +20,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from forgel import entry, pending, release_train
+from forgel.agent import load_history
 from forgel.artifacts import write_json
 from forgel.chat import CommandRouter
 from forgel.config import Settings
@@ -159,6 +160,15 @@ class KeptMessageTest(unittest.TestCase):
         directory = self.layout.artifact(pending.TAKEN_DIR)
         records = [pending.read_message(path) for path in sorted(directory.glob("*.json"))]
         return [record for record in records if record is not None]
+
+    def _recorded(self, role: str) -> list[str]:
+        """The turns of one role the project's conversation holds."""
+
+        return [
+            str(turn["text"])
+            for turn in load_history(self.layout)
+            if turn["role"] == role
+        ]
 
     # --------------------------- 1. keep a message and take it up next cycle
 
@@ -328,12 +338,18 @@ class KeptMessageTest(unittest.TestCase):
         self.assertIn("add the installer note", " ".join(self._asked(client)))
         taken = self._taken()
         self.assertEqual([record["status"] for record in taken], ["acted"])
+        # One take-up is one turn pair in the recorded work: the message is
+        # asked once and its answer is recorded once.
+        self.assertEqual(self._recorded("user"), ["add the installer note"])
+        self.assertEqual(self._recorded("assistant"), ["noted"])
 
         asked = self._asked(client)
         run_once(self.settings, self.ledger, lambda message: None, client)
 
         self.assertEqual(self._asked(client), asked)
         self.assertEqual(len(self._taken()), 1)
+        self.assertEqual(self._recorded("user"), ["add the installer note"])
+        self.assertEqual(self._recorded("assistant"), ["noted"])
 
     def test_two_kept_messages_keep_their_order_at_the_boundary_during_release(
         self,
@@ -403,6 +419,8 @@ class KeptMessageTest(unittest.TestCase):
         self.assertEqual(taken[0]["text"], "cancel the release")
         self.assertTrue(taken[0]["taken_at"])
         self.assertEqual(taken[0]["status"], "acted")
+        self.assertEqual(self._recorded("user"), ["cancel the release"])
+        self.assertEqual(self._recorded("assistant"), ["noted"])
 
     def test_the_take_up_acts_on_the_result_the_cycle_recorded(self) -> None:
         finished = create_task(
