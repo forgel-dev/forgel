@@ -90,7 +90,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -111,11 +111,15 @@
     {
       "status": "failed",
       "at": "2026-12-13T00:56:18+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T00:59:28+00:00"
     }
   ],
   "created_at": "2026-12-12T20:38:09+00:00",
   "started_at": "2026-12-13T00:27:10+00:00",
-  "finished_at": "2026-12-13T00:51:51+00:00",
+  "finished_at": "2026-12-13T00:59:28+00:00",
   "result": {
     "summary": "Made the delivered behaviour for the five areas — an agent's instructions, its conversation history, the file content it reads, the command output it observes and its file writes — the product's stated behaviour, and closed the places where the engine still shortened a view silently.\n\nStatement: `docs/agent-context.md` is new and says, for each of the five areas, whether it is bounded and what the agent experiences at the boundary, with a summary table, and it states that no area is left unstated:\n- instructions: no size limit on the instruction text; the bounded lists the prompt carries (file listing, step index, previous-attempt feedback) say so where they are cut;\n- conversation history: bounded by the model's window, with a handoff that tells the agent the previous session ran out of context and a durable state that names what it omits;\n- file reads: bounded per call with the covered range, the file's total, the continuation offset and a marked cut line;\n- command output: bounded when the engine runs the command directly and when the project's sandbox runs it, both stating the truncation;\n- file writes: no size limit, the whole content applied with its byte count, and the declared refusals (outside the repository, `.git`/`.forgel`, secret-like name, a file changed since it was read, a file-system failure).\n\nEngine changes that make the statement true and remove silence:\n- `watchdog`: command output is cut at the capture bound silently today; the returned output now ends with `... [output truncated, N chars; the first M are shown]`.\n- `product`: the product block reaching every role was silently cut at 24,000 characters; it is now delivered whole, and a caller that still asks for a bound gets a marked partial block.\n- `session_context`: the session handoff state dropped actions, commands and observations without saying so; each list now states how many earlier entries it omits, and the compact form states that observations are omitted.\n- `coding_agent`: the prompt's step index now names how many earlier steps it does not list, `recall` says when it returned fewer steps than asked for, a cut action reason is marked where it is recorded, and the retry prompt states how many blocking defects, failed criteria, feedback items and files it does not show.\n- `repo_tools`: the page now really stops at its stated character bound (the cut first line fits the bound) instead of overshooting it.\n\nDocumentation corrections so no statement contradicts the engine: `README.md` (handoff trigger, what the handoff tells the agent, link to the new statement) and `PLAN.md` §7.15 (no ~70% compaction threshold, no 24-step cap, no 6-session cap; handoff at the usable window, no session cap, a progress checkpoint passes a long attempt to the controlling agent).\n\nTests (all pass, 163 tests; the touched suites plus the read-pager consumers were run):\n- a command output above its bound reaches the agent marked and is identical on repeat (`test_watchdog`, `test_coding_agent`);\n- sandbox output above its bound is marked and identical on repeat (`test_sandbox`);\n- a read is the same view on every call, covers the stated range and marks a cut line within the bound (`test_coding_agent`);\n- the continuing session's prompt tells the agent the previous session ran out of context, and the state names what it omits (`test_coding_agent`, `test_session_context`);\n- a 1.5 MB write is applied whole, a write that cannot be applied fails naming the cause and leaves the target as it was (`test_coding_agent`);\n- the product block above the former 24,000-character cut is delivered whole and is stable on repeat (`test_product`);\n- the step index, the action reason and the retry prompt mark what they leave out (`test_coding_agent`).\nNo pre-existing test was removed, skipped or weakened; one handoff test was strengthened with the partial-view assertion.; task review failed",
     "files_changed": [
@@ -906,6 +910,15 @@
         "tag": "v0.6.0-alpha.11"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
