@@ -1,0 +1,91 @@
+{
+  "id": "20261212203809_review-the-delivered-review-is-the-last-",
+  "title": "Review the delivered review-is-the-last-stage behaviour",
+  "spec": "docs/program/specs/20261212203809_review-the-delivered-review-is-the-last-.md",
+  "summary": "A task whose independent review passes must be complete, with no separate acceptance state, no owner sign-off and no acceptance policy, and an escalated file must be routed and decided without turning the reviewed task back into a wait; a finished task's state must stay finished while the owner's confirmation of it is recorded.",
+  "requirements": [
+    "A task whose checks pass and whose independent review passes reaches its finished state directly from review, with no separate acceptance stage, no owner sign-off and no acceptance gate between a passed review and completion.",
+    "A task whose review already passed but which is still held in a waiting acceptance state becomes finished rather than staying in that wait.",
+    "The owner's confirmation of a finished task is recorded as its own record and never changes the task's finished state, its recorded change set or the delivered result of that change set.",
+    "The product holds no acceptance policy and no acceptance-related configuration for task completion, and no configuration value can introduce a waiting acceptance step or keep a reviewed task from finishing.",
+    "A task whose checks or independent review fail does not reach the finished state and is returned to work or taken again later, and neither that failure outcome nor the success outcome of a reviewed task depends on any acceptance-related configuration.",
+    "A leftover change outside a reviewed task's change set is routed to the task whose recorded change set owns it; that task takes the change and continues its work, while the reviewed task stays finished and is never returned to a waiting state.",
+    "A change that no task owns stays in the escalation and reaches the controlling agent, and routing never creates a task of its own."
+  ],
+  "acceptance": [
+    "A task with passing checks and a passing independent review is observed in its finished state with no waiting step, and a task held in a waiting acceptance state after a passed review is finished rather than waiting — judged by the repository test gate.",
+    "The owner's confirmation of a finished task is recorded and the task is still finished, with its recorded change set and its delivered result unchanged — judged by the repository test gate.",
+    "A failing check or a failing independent review leaves the task unfinished and returned to work, and turning any acceptance-related configuration on or off changes neither this outcome nor the outcome of a passing task — judged by the repository test gate.",
+    "A leftover change outside a reviewed task's change set reaches the owning task, which continues from it while the reviewed task stays finished, and a change that no task owns reaches the controlling agent with no task created — judged by the repository test gate."
+  ],
+  "work_packages": [
+    {
+      "title": "A passed review finishes the task",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0
+      ]
+    },
+    {
+      "title": "The owner's confirmation is a record, not a gate",
+      "requirements": [
+        2
+      ],
+      "acceptance": [
+        1
+      ]
+    },
+    {
+      "title": "No acceptance policy or configuration decides completion",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "Leftover changes are routed without parking reviewed work",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        3
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-12T20:38:09+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T00:11:30+00:00"
+    }
+  ],
+  "created_at": "2026-12-12T20:38:09+00:00",
+  "started_at": "2026-12-13T00:11:30+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
