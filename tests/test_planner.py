@@ -238,6 +238,228 @@ class PlannerTest(unittest.TestCase):
         )
         self.assertIn("out of scope", planner_prompt)
 
+    def _record_roadmap(
+        self, milestones: list[dict[str, str]]
+    ) -> None:
+        stored = product.load(self.layout)
+        digest = product.request_digest("Bring the project to M1")
+        stored["roadmap"] = {
+            "milestones": [
+                {
+                    "title": item["title"],
+                    "status": product.RECORDED_RELEASE,
+                    "release": "",
+                    "functionality": item["functionality"],
+                    "request_digest": digest,
+                }
+                for item in milestones
+            ]
+        }
+        product.save(self.layout, stored)
+
+    def test_a_split_plan_states_the_release_it_covers(self) -> None:
+        self._first_release_split()
+        client = self._client()
+
+        result = plan_project(
+            self.settings,
+            self.ledger,
+            self.project,
+            "Bring the project to M1",
+            client=client,
+            log=lambda _m: None,
+        )
+
+        prompt = client.requests[0][1].content
+        self.assertIn("Bounded release scope (binding)", prompt)
+        self.assertIn(
+            "Release 1 of 2: Add a health endpoint — the health surface",
+            prompt,
+        )
+        self.assertIn(
+            "Later releases, in recorded order, out of scope for this "
+            "release:",
+            prompt,
+        )
+        self.assertLess(
+            prompt.index(
+                "Add a health endpoint — the health surface"
+            ),
+            prompt.index("- Add an index page — the index surface"),
+        )
+        plan_doc = self.layout.artifact(
+            f"docs/program/plans/{result.plan_id}.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            "- Release: 1 of 2 — Add a health endpoint", plan_doc
+        )
+        self.assertIn("- Release scope: the health surface", plan_doc)
+        release = load_release(self.layout, result.release_id)
+        assert release is not None
+        self.assertEqual(
+            release["scope"]["release"]["title"], "Add a health endpoint"
+        )
+        self.assertEqual(
+            [item["title"] for item in release["scope"]["later"]],
+            ["Add an index page"],
+        )
+        release_plan = self.layout.artifact(
+            f"docs/program/releases/{result.release_id}/plan.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("## Release scope", release_plan)
+        self.assertIn(
+            "Release 1 of 2: Add a health endpoint — the health surface",
+            release_plan,
+        )
+        self.assertIn(
+            "Add an index page — the index surface", release_plan
+        )
+
+    def test_a_replanned_release_reads_the_changed_roadmap(self) -> None:
+        self._first_release_split()
+        self._record_roadmap(
+            [
+                {
+                    "title": "Add an index page",
+                    "functionality": "the index surface",
+                }
+            ]
+        )
+        first = self._client()
+        plan_project(
+            self.settings,
+            self.ledger,
+            self.project,
+            "Bring the project to M1",
+            client=first,
+            log=lambda _m: None,
+        )
+        self.assertIn(
+            "- Add an index page — the index surface",
+            first.requests[0][1].content,
+        )
+
+        self._record_roadmap(
+            [
+                {
+                    "title": "Add a search page",
+                    "functionality": "the search surface",
+                },
+                {
+                    "title": "Add an admin page",
+                    "functionality": "the admin surface",
+                },
+            ]
+        )
+        second = self._client()
+        plan_project(
+            self.settings,
+            self.ledger,
+            self.project,
+            "Bring the project to M1",
+            client=second,
+            log=lambda _m: None,
+        )
+        prompt = second.requests[0][1].content
+        scope = prompt.split("Bounded release scope", 1)[1]
+        scope = scope.split("\n\nProject:", 1)[0]
+        self.assertIn(
+            "- Add a search page — the search surface", scope
+        )
+        self.assertIn(
+            "- Add an admin page — the admin surface", scope
+        )
+        self.assertLess(
+            scope.index("Add a search page"),
+            scope.index("Add an admin page"),
+        )
+        self.assertNotIn("Add an index page", scope)
+
+    def test_planning_the_same_recorded_release_twice_keeps_one_scope(
+        self,
+    ) -> None:
+        settings = replace(self.settings, product_agent=True)
+        self._first_release_split()
+        self._record_roadmap(
+            [
+                {
+                    "title": "Add an index page",
+                    "functionality": "the index surface",
+                }
+            ]
+        )
+        stored = product.load(self.layout)
+        sizing = stored["sizing"]
+        roadmap = stored["roadmap"]["milestones"]
+        scopes: list[str] = []
+        for _ in range(2):
+            client = self._client()
+            with patch(
+                "forgel.planner.product.needs_refresh", return_value=False
+            ):
+                plan_project(
+                    settings,
+                    self.ledger,
+                    self.project,
+                    "Bring the project to M1",
+                    client=client,
+                    log=lambda _m: None,
+                )
+            prompt = client.requests[0][1].content
+            self.assertIn("Forgel's planner", client.requests[0][0].content)
+            scopes.append(
+                prompt.split("Bounded release scope", 1)[1].split(
+                    "\n\nProject:", 1
+                )[0]
+            )
+        self.assertEqual(scopes[0], scopes[1])
+        self.assertIn(
+            "Release 1 of 2: Add a health endpoint — the health surface",
+            scopes[0],
+        )
+        self.assertIn(
+            "Add an index page — the index surface", scopes[0]
+        )
+        stored = product.load(self.layout)
+        self.assertEqual(stored["sizing"], sizing)
+        self.assertEqual(stored["roadmap"]["milestones"], roadmap)
+
+    def test_an_unsplit_request_is_planned_as_a_whole(self) -> None:
+        self._store_sizing(
+            "one_release",
+            [
+                {
+                    "title": "Bring the project to M1",
+                    "functionality": "the whole request",
+                }
+            ],
+        )
+        client = self._client()
+
+        result = plan_project(
+            self.settings,
+            self.ledger,
+            self.project,
+            "Bring the project to M1",
+            client=client,
+            log=lambda _m: None,
+        )
+
+        prompt = client.requests[0][1].content
+        self.assertNotIn("Bounded release scope", prompt)
+        self.assertIn("Bring the project to M1", prompt)
+        plan_doc = self.layout.artifact(
+            f"docs/program/plans/{result.plan_id}.md"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn("- Release:", plan_doc)
+        release = load_release(self.layout, result.release_id)
+        assert release is not None
+        self.assertEqual(release["scope"], {})
+        release_plan = self.layout.artifact(
+            f"docs/program/releases/{result.release_id}/plan.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("The whole recorded request.", release_plan)
+
     def _first_release_split(self) -> None:
         self._store_sizing(
             "several_releases",

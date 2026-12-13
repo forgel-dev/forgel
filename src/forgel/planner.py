@@ -278,6 +278,10 @@ Rules:
   cohesive tasks in execution order. A task is a cohesive work package, not a
   bundle of independent features. The release requirements gate rejects a
   multi-part request packed into one task.
+- When the context states the bounded scope of one release, the plan
+  delivers that release only: its functionality together with the part of the
+  request that belongs to it. A functionality the context records for a later
+  release is context, never planned work, and it must not become a task.
 - A task that only changes documentation is text: do not ask for a test or
   guard for it; the reviewer reads it.
 - Do not create tasks for production deploys, payments, secrets, data
@@ -890,19 +894,31 @@ def plan_project(
         # the planning that follows works from the sizing just stated.
         announce(sizing_statement)
     plan_goal = goal
-    if sizing.get("kind") == "several_releases":
-        releases = list(sizing.get("releases") or [])
-        if releases:
-            first = releases[0]
-            plan_goal = str(first["title"])
-            covered = str(first.get("functionality") or "").strip()
-            intent_note += (
-                "Release sizing (binding): the request is several releases. "
-                f"Plan only its first release: {first['title']}"
-                + (f" — {covered}" if covered else "")
-                + ". The later releases are already sized and are out of "
-                "scope for this plan; they must not become tasks.\n\n"
-            )
+    # The bounded scope of the release being planned comes from the recorded
+    # split, so planning the same recorded release again works from the same
+    # scope and never sizes, splits or records the request anew.
+    scope = product.release_scope(layout, goal)
+    scope_note = ""
+    if scope:
+        release = scope["release"]
+        plan_goal = release["title"]
+        covered = release["functionality"]
+        intent_note += (
+            "Release sizing (binding): the request is several releases. "
+            f"Plan only its first release: {release['title']}"
+            + (f" — {covered}" if covered else "")
+            + ". The later releases are already sized and are out of "
+            "scope for this plan; they must not become tasks.\n\n"
+        )
+        scope_note = (
+            "Bounded release scope (binding): this plan delivers one release "
+            "of a request the sizing split into several, never the owner's "
+            "whole request. Plan that release's functionality together with "
+            "the part of the owner's request that belongs to it; the request "
+            "history below is context for that release.\n"
+            + product.scope_statement(scope)
+            + "\n\n"
+        )
     elif sizing.get("kind") == "one_release":
         intent_note += (
             "Release sizing (binding): the request is one release.\n\n"
@@ -921,7 +937,7 @@ def plan_project(
             f"source of truth):\n{plan_goal}\n\n"
             f"Real conversation history:\n"
             f"{specs._latest_conversation(layout) or '(no conversation)'}\n\n"
-            f"{intent_note}" + _context(layout, project, ledger),
+            f"{intent_note}{scope_note}" + _context(layout, project, ledger),
         ),
     ]
     raw = ""
@@ -1680,6 +1696,14 @@ def plan_project(
         )
         or "- none"
     )
+    scope_lines = ""
+    if scope:
+        release = scope["release"]
+        scope_lines = (
+            f"- Release: {release['position']} of {release['count']} — "
+            f"{release['title']}\n"
+            f"- Release scope: {release['functionality'] or '—'}\n"
+        )
     write_text(
         path,
         f"""# Plan: {plan_goal}
@@ -1688,7 +1712,7 @@ def plan_project(
 - Project: `{project['id']}`
 - Created: {_now()}
 - Tasks: {len(created)}
-
+{scope_lines}
 ## Notes
 
 {notes or '—'}
@@ -1714,6 +1738,7 @@ def plan_project(
         plan_id=plan_id,
         ledger=ledger,
         settings=settings,
+        scope=scope,
     )
     ledger.append_event(
         str(project["id"]),

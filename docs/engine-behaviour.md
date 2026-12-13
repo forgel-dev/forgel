@@ -238,10 +238,14 @@ while no plan for the request exists yet, and planning starts after it: a
 one-release request says so and planning starts, and a split request names each
 later release with the functionality it covers and says that only the first
 release is planned now. The planning that follows works
-from that stated sizing and covers the first release only. Every release after
-the first is recorded on the project's roadmap, in its order and with the
-functionality it covers, and the owner reads them there in the product
-description; nothing is recorded for a one-release request. Every part of a
+from that stated sizing, covers the first release only and states in the
+recorded plan which release it covers. Every release after the first is
+recorded on the project's roadmap, in its order and with the functionality it
+covers, and the owner reads them there in the product description; nothing is
+recorded for a one-release request. The planner and the release auditor work
+from the roadmap as it stands when the run starts: its later releases in their
+recorded order, each with the functionality it covers, so a change the owner
+made to the roadmap before a run is what that run sees. Every part of a
 split request belongs to exactly one release, and a later release is recorded
 only because the owner's request was sized as a split: no agent adds, renames,
 reorders or removes one. Sizing the same request again, and reopening the
@@ -313,7 +317,13 @@ confirm each of the following from the text above:
   duplicate, and no agent adds, renames, reorders or removes one; facts the
   estimate needs are researched rather than asked of the owner, and a stated
   sizing is what planning works from until the owner explicitly asks for
-  another.
+  another;
+- a split request's plan covers only the release being planned and states which
+  release it covers, the audit of that release judges it against the same
+  bounded scope and reports only that release's own missing functionality while
+  never reporting a later roadmap release as missing, both work from the
+  roadmap as it stands when the run starts, and a request that was never split
+  is planned and audited as the whole recorded request.
 
 ## 3. Model communication
 
@@ -383,6 +393,18 @@ publication is refused when no audit verdict exists for the release's change
 set, when the audit did not complete, or when the recorded verdict was made for
 a different change set, and the refusal names the audit that is missing.
 
+**A release is judged by its own scope.** A request that was sized as one
+release is planned and audited as the whole recorded request, exactly as
+before. For a request the sizing split into several, the release audit judges
+the change set against the bounded scope of the release being audited — that
+release's own functionality together with the part of the owner's request that
+belongs to it — while the roadmap's later releases stand beside it in their
+recorded order with the functionality each covers. The audit reports every
+functionality of the audited release that the change set does not deliver, and
+a functionality the roadmap allocates to a later release is never reported as
+missing from the release. The audit report states the release scope it judged.
+A later release is never a reason to pass a gap in the audited release.
+
 **The computed version.** The engine computes the next version from the
 repository's release history and the release's change description. A release
 carrying only fixes advances the patch position. A release carrying new
@@ -438,6 +460,11 @@ confirm each of the following from the text above:
   major line;
 - a published version never moves, so a later change is a new version, and the
   published version's record and changelog entry stay as published;
+- a release of a request sized as several is judged against that release's own
+  bounded scope, its own missing functionality is reported, a functionality the
+  roadmap allocates to a later release is never reported as missing, the report
+  states the scope it judged, and a request sized as one release is planned and
+  audited as the whole recorded request;
 - the audit model receives the run results and decides for each finding
   whether to create a task, return an existing task to implementation or take
   no action, the runtime creates no task from a finding or a failed command,

@@ -721,6 +721,107 @@ class ProductTest(unittest.TestCase):
         self._size(self._split_request(), client, force=True)
         self.assertEqual(self._roadmap(), [])
 
+    def test_a_split_request_has_a_bounded_scope_per_release(self) -> None:
+        self._record_split()
+        scope = product.release_scope(
+            self.layout, self._split_request()
+        )
+        self.assertEqual(scope["release"]["title"], "The billing core")
+        self.assertEqual(
+            scope["release"]["functionality"], "accounts and invoices"
+        )
+        self.assertEqual(scope["release"]["position"], 1)
+        self.assertEqual(scope["release"]["count"], 3)
+        self.assertEqual(
+            [item["title"] for item in scope["later"]],
+            ["Billing reports", "Billing settings"],
+        )
+        self.assertEqual(
+            [item["functionality"] for item in scope["later"]],
+            ["statements and exports", "owner-editable billing rules"],
+        )
+        statement = product.scope_statement(scope)
+        self.assertIn(
+            "Release 1 of 3: The billing core — accounts and invoices",
+            statement,
+        )
+        self.assertLess(
+            statement.index("Billing reports"),
+            statement.index("Billing settings"),
+        )
+
+    def test_a_later_release_has_its_own_bounded_scope(self) -> None:
+        self._record_split()
+        scope = product.release_scope(
+            self.layout, self._split_request(), "Billing settings"
+        )
+        self.assertEqual(scope["release"]["title"], "Billing settings")
+        self.assertEqual(scope["release"]["position"], 3)
+        self.assertEqual(
+            [item["title"] for item in scope["later"]],
+            ["Billing reports"],
+        )
+
+    def test_a_one_release_request_has_no_bounded_scope(self) -> None:
+        self.assertFalse(
+            product.release_scope(self.layout, self._split_request())
+        )
+        client = ScriptedModelClient(
+            [
+                self._size_response(
+                    "one_release",
+                    [
+                        {
+                            "title": "Add the thin client",
+                            "functionality": "one command surface",
+                        }
+                    ],
+                )
+            ]
+        )
+        request = "Add the thin client."
+        self._size(request, client)
+        self.assertEqual(product.release_scope(self.layout, request), {})
+        self.assertEqual(product.scope_statement({}), "")
+
+    def test_a_sizing_of_another_request_has_no_bounded_scope(self) -> None:
+        self._record_split()
+        self.assertEqual(
+            product.release_scope(self.layout, "Build reporting."), {}
+        )
+        self.assertEqual(
+            product.release_scope(self.layout),
+            product.release_scope(self.layout, self._split_request()),
+        )
+
+    def test_the_bounded_scope_reads_the_current_roadmap(self) -> None:
+        self._record_split()
+        stored = product.load(self.layout)
+        digest = product.request_digest(self._split_request())
+        stored["roadmap"] = {
+            "milestones": [
+                {
+                    "title": "Billing exports",
+                    "status": product.RECORDED_RELEASE,
+                    "release": "",
+                    "functionality": "exports of statements",
+                    "request_digest": digest,
+                }
+            ]
+        }
+        product.save(self.layout, stored)
+        scope = product.release_scope(
+            self.layout, self._split_request()
+        )
+        self.assertEqual(
+            [item["title"] for item in scope["later"]], ["Billing exports"]
+        )
+        self.assertEqual(
+            [item["functionality"] for item in scope["later"]],
+            ["exports of statements"],
+        )
+        self.assertNotIn("Billing reports", product.scope_statement(scope))
+
     def test_the_product_agent_cannot_change_a_recorded_release(self) -> None:
         self._record_split()
         recorded = self._roadmap()

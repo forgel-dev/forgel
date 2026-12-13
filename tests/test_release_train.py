@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from forgel import product
 from forgel.artifacts import write_text
 from forgel.config import Settings
 from forgel.console import _release_fallback
@@ -3177,6 +3178,265 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertIn("complete request history", AUDIT_PROMPT)
         self.assertIn("requirement_gap even when", AUDIT_PROMPT)
         self.assertIn("Ambiguity", AUDIT_PROMPT)
+
+    SPLIT_REQUEST = "Build a full billing system."
+
+    def _record_split(self, later: list[dict[str, str]]) -> None:
+        """Record a split sizing and its later releases on the roadmap."""
+
+        stored = product.load(self.layout)
+        digest = product.request_digest(self.SPLIT_REQUEST)
+        stored["sizing"] = {
+            "kind": "several_releases",
+            "request_digest": digest,
+            "releases": [
+                {
+                    "title": "The billing core",
+                    "functionality": "accounts and invoices",
+                },
+                *later,
+            ],
+        }
+        stored["roadmap"] = {
+            "milestones": [
+                {
+                    "title": item["title"],
+                    "status": product.RECORDED_RELEASE,
+                    "release": "",
+                    "functionality": item["functionality"],
+                    "request_digest": digest,
+                }
+                for item in later
+            ]
+        }
+        product.save(self.layout, stored)
+
+    def _split_release(self) -> tuple[dict, dict]:
+        release, task = self._release(title="The billing core")
+        release["request"] = self.SPLIT_REQUEST
+        save_release(self.layout, release)
+        return release, task
+
+    def test_the_audit_sees_the_bounded_scope_of_a_split_release(
+        self,
+    ) -> None:
+        self._record_split(
+            [
+                {
+                    "title": "Billing reports",
+                    "functionality": "statements and exports",
+                }
+            ]
+        )
+        release, task = self._split_release()
+        observation = _audit_observation(
+            self.layout, self.project, release, [task]
+        )
+        scope = json.loads(observation)["release"]["bounded_scope"]
+        self.assertEqual(scope["release"]["title"], "The billing core")
+        self.assertEqual(
+            scope["release"]["functionality"], "accounts and invoices"
+        )
+        self.assertEqual(
+            [item["title"] for item in scope["later"]], ["Billing reports"]
+        )
+        self.assertIn(
+            "Release 1 of 2: The billing core — accounts and invoices",
+            observation,
+        )
+        self.assertIn(
+            "Billing reports — statements and exports", observation
+        )
+
+    def test_the_audit_reads_the_current_roadmap(self) -> None:
+        self._record_split(
+            [
+                {
+                    "title": "Billing reports",
+                    "functionality": "statements and exports",
+                }
+            ]
+        )
+        release, task = self._split_release()
+        self._record_split(
+            [
+                {
+                    "title": "Billing exports",
+                    "functionality": "exports of statements",
+                }
+            ]
+        )
+        observation = _audit_observation(
+            self.layout, self.project, release, [task]
+        )
+        scope = json.loads(observation)["release"]["bounded_scope"]
+        self.assertEqual(
+            [item["title"] for item in scope["later"]], ["Billing exports"]
+        )
+        self.assertNotIn("Billing reports", observation)
+
+    def test_the_audit_report_states_the_release_scope_it_judged(
+        self,
+    ) -> None:
+        self._record_split(
+            [
+                {
+                    "title": "Billing reports",
+                    "functionality": "statements and exports",
+                }
+            ]
+        )
+        release, task = self._split_release()
+        client = ScriptedModelClient([PASS_AUDIT])
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+
+        self.assertTrue(passed)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(
+            stored["audit"]["scope"]["release"]["title"], "The billing core"
+        )
+        self.assertEqual(stored["status"], "ready")
+        report = self.layout.artifact(
+            f"docs/program/releases/{release['id']}/audit.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("## Release scope", report)
+        self.assertIn(
+            "Release 1 of 2: The billing core — accounts and invoices",
+            report,
+        )
+        self.assertIn(
+            "Billing reports — statements and exports", report
+        )
+        self.assertIn(
+            "Later releases, in recorded order, out of scope for this "
+            "release:",
+            report,
+        )
+        self.assertIn("Bounded release scope.", AUDIT_PROMPT)
+        self.assertIn(
+            "never add it to the coverage matrix", AUDIT_PROMPT
+        )
+        self.assertIn(
+            "not missing from", AUDIT_PROMPT
+        )
+
+    def test_an_unsplit_release_is_audited_as_the_whole_request(self) -> None:
+        release, task = self._release()
+        observation = _audit_observation(
+            self.layout, self.project, release, [task]
+        )
+        self.assertEqual(
+            json.loads(observation)["release"]["bounded_scope"], {}
+        )
+        client = ScriptedModelClient([PASS_AUDIT])
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+
+        self.assertTrue(passed)
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["audit"]["scope"], {})
+        report = self.layout.artifact(
+            f"docs/program/releases/{release['id']}/audit.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("The whole recorded request.", report)
+
+    def test_a_missing_part_of_the_audited_release_is_reported(self) -> None:
+        self._record_split(
+            [
+                {
+                    "title": "Billing reports",
+                    "functionality": "statements and exports",
+                }
+            ]
+        )
+        release, task = self._split_release()
+        gap = json.dumps(
+            {
+                "verdict": "fail",
+                "summary": "The audited release is incomplete.",
+                "findings": [
+                    {
+                        "kind": "requirement_gap",
+                        "severity": "critical",
+                        "repo_id": "web",
+                        "issue": "Accounts cannot be settled",
+                        "behavior": "The owner cannot settle an account.",
+                        "action": "new_task",
+                        "task": {
+                            "title": "Settle an account",
+                            "request": "The owner settles an account.",
+                            "acceptance": [
+                                "Settling an account leaves it settled."
+                            ],
+                            "repo_id": "web",
+                        },
+                    }
+                ],
+            }
+        )
+        client = ScriptedModelClient([gap])
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._route_findings",
+            return_value=True,
+        ) as routed:
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+        self.assertFalse(passed)
+        routed_release = routed.call_args[0][4]
+        self.assertEqual(
+            routed_release["audit"]["scope"]["release"]["title"],
+            "The billing core",
+        )
+        findings = routed.call_args[0][5]
+        self.assertEqual(len(findings), 1)
+        self.assertNotIn("Billing reports", findings[0]["issue"])
 
     def test_the_audit_diff_excludes_control_state(self) -> None:
         self.assertEqual(

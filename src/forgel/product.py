@@ -341,6 +341,77 @@ def _record_releases(
     return updated
 
 
+def release_scope(
+    layout: ProjectLayout, request: str = "", title: str = ""
+) -> dict[str, Any]:
+    """The bounded scope of one release of a request sized into several.
+
+    The scope is read from the product record as it is now: the recorded
+    sizing names the releases of the request in order, and the roadmap holds
+    the later ones in their recorded order, each with the functionality it
+    covers. Without a title the first release of the sizing is the one worked
+    on, which is the release a split request hands to planning. A request
+    sized as one release, and a record whose sizing belongs to another
+    request, have no bounded scope and are worked as a whole.
+    """
+
+    product = load(layout)
+    sizing = product.get("sizing") or {}
+    if str(sizing.get("kind") or "") != "several_releases":
+        return {}
+    digest = str(sizing.get("request_digest") or "")
+    if request and digest != request_digest(request):
+        return {}
+    releases = [
+        item
+        for item in sizing.get("releases") or []
+        if isinstance(item, dict) and str(item.get("title") or "").strip()
+    ]
+    if not releases:
+        return {}
+    wanted = str(title or "").strip().casefold()
+    index = 0
+    if wanted:
+        for position, item in enumerate(releases):
+            if str(item["title"]).strip().casefold() == wanted:
+                index = position
+                break
+    current = releases[index]
+    recorded = [
+        item
+        for item in _recorded(product)
+        if item["request_digest"] == digest
+        and str(item["title"]).strip().casefold() != wanted
+    ]
+    if recorded:
+        later = [
+            {
+                "title": str(item["title"]),
+                "functionality": str(item.get("functionality") or ""),
+            }
+            for item in recorded
+        ]
+    else:
+        later = [
+            {
+                "title": str(item["title"]).strip(),
+                "functionality": str(
+                    item.get("functionality") or ""
+                ).strip(),
+            }
+            for item in releases[index + 1 :]
+        ]
+    return {
+        "release": {
+            "title": str(current["title"]).strip(),
+            "functionality": str(current.get("functionality") or "").strip(),
+            "position": index + 1,
+            "count": len(releases),
+        },
+        "later": later,
+    }
+
+
 def _roadmap_change(
     current: Mapping[str, Any], proposed: Mapping[str, Any]
 ) -> str:
@@ -400,6 +471,40 @@ def sizing_statement(sizing: Mapping[str, Any] | None) -> str:
             )
         return "\n".join(lines)
     return ""
+
+
+def scope_statement(scope: Mapping[str, Any] | None) -> str:
+    """The bounded scope of one release stated in words."""
+
+    data = scope or {}
+    release = data.get("release") or {}
+    title = str(release.get("title") or "").strip()
+    if not title:
+        return ""
+    covered = str(release.get("functionality") or "").strip()
+    lines = [
+        f"Release {release.get('position')} of {release.get('count')}: "
+        + title
+        + (f" — {covered}" if covered else "")
+    ]
+    later = [
+        item
+        for item in data.get("later") or []
+        if isinstance(item, Mapping) and str(item.get("title") or "").strip()
+    ]
+    if later:
+        lines.append(
+            "Later releases, in recorded order, out of scope for this "
+            "release:"
+        )
+        for item in later:
+            functionality = str(item.get("functionality") or "").strip()
+            lines.append(
+                "- "
+                + str(item.get("title"))
+                + (f" — {functionality}" if functionality else "")
+            )
+    return "\n".join(lines)
 
 
 def context(layout: ProjectLayout, max_chars: int = 0) -> str:

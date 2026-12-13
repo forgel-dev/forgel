@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from . import git_ops, prerelease, tasks, versions
+from . import product as product_layer
 from .artifacts import write_json, write_text
 from .config import Settings
 from .context_window import CONTEXT_ACTION, ContextWindow, Item, PAGE_CHARS
@@ -91,16 +92,39 @@ The owner's complete request history is in the context: every recorded
 request and the owner's whole message history, as paged items. Compare the
 delivered change set with the complete history directly, not only with the
 latest request, a summary or the task specifications: every functional
-requirement and named capability the owner ever asked for must be delivered
-and verified; a requirement the latest request does not repeat is still
-binding. A requirement that the documents dropped or silently substituted is
-a requirement_gap even when every task passed its own review. Read the pages
-of the history you need; never decide from the latest request or a summary
-alone. The release's requirement coverage matrix
+requirement and named capability the owner ever asked for within the scope
+stated below must be delivered and verified; a requirement the latest request
+does not repeat is still binding. A requirement that the documents dropped or
+silently substituted is a requirement_gap even when every task passed its own
+review. Read the pages of the history you need; never decide from the latest
+request or a summary alone. The release's requirement coverage matrix
 is also in the context: verify every row against the delivered change set
 and its evidence. A row with no delivering task, no acceptance or no
-evidence is a requirement_gap, and an owner requirement missing from the
-matrix is a requirement_gap.
+evidence is a requirement_gap, and an owner requirement inside the scope
+below that is missing from the matrix is a requirement_gap.
+
+Bounded release scope. A request may be sized into several releases that are
+delivered one after another. The release record in the context then holds the
+bounded scope of the release you audit: that release's own functionality
+together with the part of the owner's request that belongs to it, and the
+later releases the roadmap records, in their order, each with the
+functionality it covers. When that scope is recorded, it is the scope of your
+judgement:
+- judge the change set against the audited release, and read the request
+  history as context for that release rather than as a list of everything this
+  change set must deliver;
+- report every functionality of the audited release that the change set does
+  not deliver;
+- functionality the roadmap records for a later release is not missing from
+  the audited release: never report it, never describe it as undelivered and
+  never add it to the coverage matrix;
+- a later release never excuses a gap in the audited release: functionality of
+  the audited release is not moved to a later release to pass the audit;
+- a prerequisite the audited release needs for its own functionality is part
+  of its scope even when a later release needs it too;
+- when the release record holds no bounded scope and the roadmap records no
+  later release, the whole recorded request is the scope, exactly as
+  described above.
 
 Ambiguity. A plan decision that resolved an ambiguity in the owner's request
 without a recorded owner answer is a process finding: the owner's answer must
@@ -225,9 +249,9 @@ Never put a command, file list, test or runtime step into a requirement; you
 write no requirements. A suggestion is advisory and stays behaviour-level.
 
 Return the current requirement coverage matrix in ``coverage``: one row per
-material owner requirement and named capability, the indices of the tasks
-that deliver it (from the task list you receive), the acceptance criteria and
-the concrete evidence. Correct a stale claim, add a missing row (for example
+material owner requirement and named capability of the audited scope, the
+indices of the tasks that deliver it (from the task list you receive), the
+acceptance criteria and the concrete evidence. Correct a stale claim, add a missing row (for example
 the installation and engine-version requirement), and give a requirement with
 no delivering task an empty task list. The matrix is the release's live
 coverage, not the plan-time claim.
@@ -740,6 +764,9 @@ def render_plan(
         for task in tasks_list
     )
     audit = dict(release.get("audit") or {})
+    scope = product_layer.scope_statement(release.get("scope")) or (
+        "The whole recorded request."
+    )
     return f"""# Release plan {release.get('id')}
 
 - Project: `{release.get('project')}`
@@ -748,6 +775,10 @@ def render_plan(
 - Status: {release.get('status')}
 - Created: {release.get('created_at')}
 {'- Plan: `' + str(release.get('plan_id')) + '`' if release.get('plan_id') else ''}
+
+## Release scope
+
+{scope}
 
 ## Request
 
@@ -780,6 +811,7 @@ def plan_release(
     plan_id: str = "",
     ledger: Ledger | None = None,
     settings: Settings | None = None,
+    scope: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Create the release plan for a user request and its tasks."""
 
@@ -822,6 +854,8 @@ def plan_release(
         "request": request.strip(),
         "release_class": kind,
         "plan_id": plan_id,
+        # The bounded scope of this release, empty for a whole request.
+        "scope": dict(scope or {}),
         "created_at": _now(),
         "status": "planned",
         "tasks": [str(task["id"]) for task in task_items],
@@ -1240,18 +1274,45 @@ def _audit_process(
     return process_model(layout, project, role="release audit")
 
 
+def _release_scope(
+    layout: ProjectLayout, release: Mapping[str, Any]
+) -> dict[str, Any]:
+    """The bounded scope of the release, as the project record holds it now.
+
+    The roadmap is read at this run, not from a capture taken at planning
+    time, so a change the owner made to it before the run is what the run
+    sees. A record that holds no sizing at all keeps the scope planning
+    recorded for the release.
+    """
+
+    scope = product_layer.release_scope(
+        layout,
+        str(release.get("request") or ""),
+        str(release.get("title") or ""),
+    )
+    if scope:
+        return scope
+    sizing = product_layer.load(layout).get("sizing") or {}
+    if str(sizing.get("kind") or ""):
+        return {}
+    return dict(release.get("scope") or {})
+
+
 def _audit_observation(
     layout: ProjectLayout,
     project: Mapping[str, Any],
     release: Mapping[str, Any],
     items: list[dict[str, Any]],
     diffs: Mapping[str, str] | None = None,
+    scope: Mapping[str, Any] | None = None,
 ) -> str:
     # The spec module imports the runtime model, which imports this module;
     # the local import avoids the cycle at load time.
     from . import conversation as conversation_store
     from .specs import _latest_conversation, _latest_request
 
+    if scope is None:
+        scope = _release_scope(layout, release)
     owner = _latest_request(layout)
     conversation = _latest_conversation(layout)
     requests_text = conversation_store.request_history(layout)
@@ -1316,6 +1377,12 @@ def _audit_observation(
                 "title": release.get("title"),
                 "request": release.get("request"),
                 "class": release.get("release_class"),
+                # The bounded scope the audit judges; empty when the whole
+                # recorded request applies.
+                "bounded_scope": dict(scope),
+                "bounded_scope_statement": (
+                    product_layer.scope_statement(scope)
+                ),
             },
             "owner_statement": owner,
             "request_history": requests_text,
@@ -1523,11 +1590,16 @@ def _render_audit(
         )
         for item in findings
     )
+    scope = product_layer.scope_statement(audit.get("scope"))
     return f"""# Release audit {release.get('id')}
 
 - Round: {audit.get('rounds')}
 - Verdict: {audit.get('verdict')}
 - At: {audit.get('at')}
+
+## Release scope
+
+{scope or 'The whole recorded request.'}
 
 ## Summary
 
@@ -1730,13 +1802,17 @@ def audit_release(
         repo_id: _repo_diff(layout, release, repo_id)
         for repo_id in _repo_tasks(release, items)
     }
+    scope = _release_scope(layout, release)
+    audit["scope"] = scope
+    release["audit"] = audit
+    save_release(layout, release)
     window = ContextWindow(
         [
             Item(
                 "observation",
                 "the release record",
                 _audit_observation(
-                    layout, project, release, items, diffs
+                    layout, project, release, items, diffs, scope
                 ),
             ),
             Item("units", "the unit suite results", unit_text),
