@@ -69,7 +69,17 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_session_context",
+    "tests.test_product",
+    "tests.test_watchdog",
+    "tests.test_sandbox",
+    "tests.test_coding_agent",
+    "tests.test_repo_init"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
@@ -80,7 +90,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -89,11 +99,674 @@
     {
       "status": "running",
       "at": "2026-12-13T00:27:10+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T00:51:51+00:00"
     }
   ],
   "created_at": "2026-12-12T20:38:09+00:00",
   "started_at": "2026-12-13T00:27:10+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-13T00:51:51+00:00",
+  "result": {
+    "summary": "Made the delivered behaviour for the five areas — an agent's instructions, its conversation history, the file content it reads, the command output it observes and its file writes — the product's stated behaviour, and closed the places where the engine still shortened a view silently.\n\nStatement: `docs/agent-context.md` is new and says, for each of the five areas, whether it is bounded and what the agent experiences at the boundary, with a summary table, and it states that no area is left unstated:\n- instructions: no size limit on the instruction text; the bounded lists the prompt carries (file listing, step index, previous-attempt feedback) say so where they are cut;\n- conversation history: bounded by the model's window, with a handoff that tells the agent the previous session ran out of context and a durable state that names what it omits;\n- file reads: bounded per call with the covered range, the file's total, the continuation offset and a marked cut line;\n- command output: bounded when the engine runs the command directly and when the project's sandbox runs it, both stating the truncation;\n- file writes: no size limit, the whole content applied with its byte count, and the declared refusals (outside the repository, `.git`/`.forgel`, secret-like name, a file changed since it was read, a file-system failure).\n\nEngine changes that make the statement true and remove silence:\n- `watchdog`: command output is cut at the capture bound silently today; the returned output now ends with `... [output truncated, N chars; the first M are shown]`.\n- `product`: the product block reaching every role was silently cut at 24,000 characters; it is now delivered whole, and a caller that still asks for a bound gets a marked partial block.\n- `session_context`: the session handoff state dropped actions, commands and observations without saying so; each list now states how many earlier entries it omits, and the compact form states that observations are omitted.\n- `coding_agent`: the prompt's step index now names how many earlier steps it does not list, `recall` says when it returned fewer steps than asked for, a cut action reason is marked where it is recorded, and the retry prompt states how many blocking defects, failed criteria, feedback items and files it does not show.\n- `repo_tools`: the page now really stops at its stated character bound (the cut first line fits the bound) instead of overshooting it.\n\nDocumentation corrections so no statement contradicts the engine: `README.md` (handoff trigger, what the handoff tells the agent, link to the new statement) and `PLAN.md` §7.15 (no ~70% compaction threshold, no 24-step cap, no 6-session cap; handoff at the usable window, no session cap, a progress checkpoint passes a long attempt to the controlling agent).\n\nTests (all pass, 163 tests; the touched suites plus the read-pager consumers were run):\n- a command output above its bound reaches the agent marked and is identical on repeat (`test_watchdog`, `test_coding_agent`);\n- sandbox output above its bound is marked and identical on repeat (`test_sandbox`);\n- a read is the same view on every call, covers the stated range and marks a cut line within the bound (`test_coding_agent`);\n- the continuing session's prompt tells the agent the previous session ran out of context, and the state names what it omits (`test_coding_agent`, `test_session_context`);\n- a 1.5 MB write is applied whole, a write that cannot be applied fails naming the cause and leaves the target as it was (`test_coding_agent`);\n- the product block above the former 24,000-character cut is delivered whole and is stable on repeat (`test_product`);\n- the step index, the action reason and the retry prompt mark what they leave out (`test_coding_agent`).\nNo pre-existing test was removed, skipped or weakened; one handoff test was strengthened with the partial-view assertion.",
+    "files_changed": [
+      "PLAN.md",
+      "README.md",
+      "docs/agent-context.md",
+      "src/forgel/coding_agent.py",
+      "src/forgel/product.py",
+      "src/forgel/repo_tools.py",
+      "src/forgel/session_context.py",
+      "src/forgel/watchdog.py",
+      "tests/test_coding_agent.py",
+      "tests/test_product.py",
+      "tests/test_sandbox.py",
+      "tests/test_session_context.py",
+      "tests/test_watchdog.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-20"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "aac39dc"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/agent/20261212203809_review-the-delivered-unbounded-agent-con.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-S",
+          "an observation is delivered whole",
+          "--oneline"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "86febd8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "86febd8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "86febd8",
+          "--",
+          "src/forgel/coding_agent.py",
+          "tests/test_coding_agent.py",
+          "src/forgel/agent.py",
+          "tests/test_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "truncat\\|unbounded\\|no request-length limit\\|as large as",
+          "docs",
+          "README.md",
+          "PLAN.md",
+          "--include=*.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-S",
+          "MAX_WRITE",
+          "--oneline",
+          "--all"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-S",
+          "too large to write",
+          "--oneline",
+          "--all"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-S",
+          "MAX_OUTPUT",
+          "--oneline",
+          "--",
+          "src/forgel/coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "86febd8",
+          "--",
+          "src/forgel/controller.py",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--all",
+          "-S",
+          "MAX_WRITE_CHARS",
+          "--oneline"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--all",
+          "-S",
+          "len(content)",
+          "--oneline",
+          "--",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-15",
+          "--",
+          "src/forgel/coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--all",
+          "-S",
+          "MAX_CONTENT",
+          "--oneline"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "c5bb16e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_",
+          "tests/test_coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "max_chars",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "docs/",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "\\[:(MAX|[A-Z_]+_CHARS|[A-Z_]+_OUTPUT|[0-9_]+)\\b|\\[-(MAX|[A-Z_]+_OUTPUT|[0-9_]+):",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "MAX_RESUMES\\|resume_limit\\|sessions >\\|session > 6\\|max_sessions",
+          "src",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "resume",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "resumes\\|resumed_count\\|resume_count",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "compaction\\|COMPACT_AT\\|should_compact",
+          "src/forgel",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "MAX_OUTPUT\\|MAX_LOG_BYTES",
+          "src/forgel/watchdog.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_\\|_cap\\|truncat",
+          "tests/test_sandbox.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_Capture\\|watch_process\\|run_command\\|class .*Test",
+          "tests/test_watchdog.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _sandbox\\|^class ",
+          "tests/test_sandbox.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel/watchdog.py",
+          "src/forgel/product.py",
+          "src/forgel/session_context.py",
+          "src/forgel/coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_context",
+          "tests.test_product",
+          "tests.test_coding_agent",
+          "tests.test_watchdog"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_context",
+          "tests.test_product",
+          "tests.test_watchdog",
+          "tests.test_sandbox",
+          "tests.test_coding_agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "truncat\\|bounded observation\\|MAX_OBSERVATION\\|observation",
+          "PLAN.md",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_runtime_model",
+          "tests.test_agent",
+          "tests.test_planner",
+          "tests.test_specs",
+          "tests.test_task_review",
+          "tests.test_task_qa",
+          "tests.test_release_train",
+          "tests.test_controller"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon",
+          "tests.test_instructions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/session_context.py",
+          "src/forgel/product.py",
+          "src/forgel/watchdog.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ran out of context",
+          "tests/test_coding_agent.py",
+          "tests/test_session_context.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent",
+          "tests.test_session_context"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent",
+          "tests.test_session_context"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent",
+          "tests.test_session_context"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "SESSION HANDOFF",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent",
+          "tests.test_session_context"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "--",
+          "tests/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "tests/test_coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "README.md",
+          "PLAN.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_context",
+          "tests.test_product",
+          "tests.test_watchdog",
+          "tests.test_sandbox",
+          "tests.test_coding_agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "line truncated",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent",
+          "tests.test_repo_init",
+          "tests.test_specs",
+          "tests.test_task_review",
+          "tests.test_sandbox",
+          "tests.test_watchdog",
+          "tests.test_product",
+          "tests.test_session_context"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/repo_tools.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_context",
+          "tests.test_product",
+          "tests.test_watchdog",
+          "tests.test_sandbox",
+          "tests.test_coding_agent",
+          "tests.test_repo_init"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_context",
+          "tests.test_product",
+          "tests.test_watchdog",
+          "tests.test_sandbox",
+          "tests.test_coding_agent",
+          "tests.test_repo_init"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...................................................................................................................................................................\n----------------------------------------------------------------------\nRan 163 tests in 82.718s\n\nOK\n[agent] 20261213005057_inspect-and-finish: context handoff to session 2 (~9195/3072 tokens)\n[agent] 20261213005106_record-the-handoff: context handoff to session 2 (~5439/3072 tokens)\n[agent] 20261213005106_record-the-handoff: context handoff to session 3 (~9696/3072 tokens)\n",
+    "assumptions": [
+      "\"An agent\" in the five areas is the agent that works a task with the engine's file and command tools (the coding agent); the other roles receive their own material and the statement says they are outside it.",
+      "File writes have no size limit: the formerly applied 200,000-byte limit was removed before this task, so the statement declares no size-bound refusal, says explicitly that no size is outside the accepted range, and names the non-size refusals instead of inventing a new write bound.",
+      "The product block is part of the instructions an agent receives, so its silent 24,000-character cut was removed rather than documented.",
+      "The recorded decision row D-078 in PLAN.md was left untouched because decisions are owner-owned; only the architecture text in PLAN.md §7.15 and README.md was corrected to the delivered limits.",
+      "The new statement is documentation and is judged by review only; no test reads it."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 147,
+      "estimated_input_tokens": 23339741,
+      "provider_input_tokens": 28721419,
+      "provider_output_tokens": 73221,
+      "cache_hit_tokens": 28522368,
+      "cache_miss_tokens": 199051,
+      "estimated_tokens": 207779,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "892cce39fbbf3100c66b48230066eee5e05da758",
+      "head": "e915ef7c355c3f6250927658bd12dfe212c16f6a",
+      "commit": "e915ef7c355c3f6250927658bd12dfe212c16f6a",
+      "commits": [
+        "e915ef7c355c3f6250927658bd12dfe212c16f6a"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261212203809_review-the-delivered-unbounded-agent-con.md"
+  },
   "request": ""
 }
