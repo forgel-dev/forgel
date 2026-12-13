@@ -67,7 +67,13 @@
   ],
   "constraints": [],
   "repo_id": "code",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_work_as_it_moves",
+    "tests.test_redraw_scope"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
@@ -78,7 +84,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -87,11 +93,462 @@
     {
       "status": "running",
       "at": "2026-12-13T21:23:41+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T22:00:21+00:00"
     }
   ],
   "created_at": "2026-12-13T19:54:45+00:00",
   "started_at": "2026-12-13T21:23:41+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-13T22:00:21+00:00",
+  "result": {
+    "summary": "Forgel Code now shows the active project's work as it moves, in place, and no longer reprints the state of the work.\n\nWhat was wrong (reproduced in a real Xvfb+xterm session with the real client over a stub engine):\n- The work area only moved while one of the owner's own requests ran; with the owner at the prompt, a task finishing and the next one starting left the section naming the old task for ever.\n- The state of the work (project, release and status) was appended to the journal every time it changed, so from the first screen on it stood twice and each change added rows and scrolled the screen — output reprinted outside the work area, which also destroys a terminal selection.\n\nWhat changed:\n- `forgel_code/interactive.py`: the read the session makes while the owner waits now also reads the active project's task and release state and recomposes the working-state section for it, so the section shows the task in progress, the task just completed and the next queued task with the completed and remaining counts as the engine moves the work. Only the active project is read (`tasks --project <active>`); a session on no project reads no project's work, so nothing of another project is ever named and the daemon's reports stay unfiltered; a read that fails leaves the section as it stands.\n- `forgel_code/screen.py`: a surface that draws in place keeps the state of the work in its live part — the state title and rows, the section, the question and the input window — so the state is drawn where it stands and replaced as it changes instead of being written into the journal beside itself. The journal still carries the state for a run captured as text. The state title is cut to the display, and on a display too short for everything the state gives its rows up before the section and the framed input window.\n- `README.md`: states that the session keeps following the project's work while the owner waits, that the section is updated in place as the work moves, and that the state of the work stands once and is replaced where it stands.\n\nVerification:\n- New tests in `tests/test_work_as_it_moves.py` (11): the work area names the new running task, the just-completed one and the next queued one with updated counts on the same rows and the same number of screen rows; the update writes only rows of the work area, leaves every row above it untouched and does not scroll; a read that finds the same work writes nothing; a session on no project names no task and reads no project; only `tasks --project acme` is read; a task the engine reports as over leaves the running work; a failed read keeps the section; the state stands once and is replaced; an idle state writes nothing; the session ends with status 0 and nothing is written after it.\n- `tests/test_redraw_scope.py`: the state of the work is part of the live part now, so the helper cuts the \"finished\" rows there and the state test checks that the state stands once, replaces what it left and stays among live rows. The finished-row guarantees themselves are unchanged and still asserted.\n- Also ran the neighbouring suites touched by the painter and the session (screen, regions, display, resize, work section, live work, questions, interactive, idle session, session stream, conversation, actions, prompt echo, input, no-daemon, cli, paste, project, slash, identity block, proposal, localization, minimum engine, harness isolation, release-audit session) — all pass.\n- Real-terminal probe (not part of the test command; the specification declares no end-to-end scope): the real client in a real xterm under Xvfb, its work area read with the terminal's own selection. While the owner sent nothing, a task finishing and the next starting changed the same two rows to the new running task, the just-finished one and the next queued one with updated counts; a selection made over the work area before the movement kept the same copied text afterwards; no row above the work area changed; the state stood once; typing the leaving word ended the client with exit status 0. A second run in a folder attached to no project showed \"project: none (no project is set)\", \"no project selected\" in the work area and the daemon's report of another project's work.",
+    "files_changed": [
+      "README.md",
+      "forgel_code/interactive.py",
+      "forgel_code/screen.py",
+      "tests/test_redraw_scope.py",
+      "tests/test_work_as_it_moves.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_idle_session",
+          "tests.test_project",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "xterm",
+          "Xvfb",
+          "xclip",
+          "xsel"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          ".tmp_probe"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "xdotool"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import Xlib, sys; print(Xlib.__version__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/probe.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/probe.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/probe.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/probe.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/probe2.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/probe3.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pytest",
+          "--version"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_display",
+          "tests.test_slash"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "tests.test_identity_block",
+          "tests.test_redraw_scope",
+          "tests.test_questions"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/layout.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "tests.test_screen",
+          "tests.test_regions"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "tests.test_regions",
+          "tests.test_screen",
+          "tests.test_identity_block"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_section"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_interactive",
+          "tests.test_idle_session",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_conversation",
+          "tests.test_actions",
+          "tests.test_prompt_echo",
+          "tests.test_display",
+          "tests.test_input",
+          "tests.test_no_daemon",
+          "tests.test_cli"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "tests.test_project",
+          "tests.test_regions",
+          "tests.test_identity_block",
+          "tests.test_slash"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_resize_redraw",
+          "tests.test_regions",
+          "tests.test_screen"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py",
+          "--no-project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_proposal",
+          "tests.test_localization",
+          "tests.test_minimum_engine",
+          "tests.test_harness_isolation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "forgel_code/screen.py",
+          "forgel_code/interactive.py",
+          "tests/test_work_as_it_moves.py",
+          "tests/test_redraw_scope.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_display",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_resize_redraw"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "......................\n----------------------------------------------------------------------\nRan 22 tests in 13.194s\n\nOK\n",
+    "assumptions": [
+      "The state of the work (current project, release and what the session is doing) is the live part's own header: it stands once above the task section and is replaced where it stands as it changes, instead of being appended to the journal, which is what stops the reprint and the scrolling; a state taller than the room it is given keeps its last rows, and on a display too short for everything the state gives its rows up before the section and the framed input window.",
+      "While the owner waits, the active project's task and release state are read at the same cadence as the rest of the read beside the input; a read that fails leaves the work area unchanged and no error is raised into the session.",
+      "The just-finished task is the most recently completed task the engine reports and the next queued task is the first queued task of the active project, which is how the section already composed them.",
+      "A session on no project reads no project's tasks at all, so nothing of another project is named in the work area while every message the daemon reports is still shown.",
+      "A selection over the work area stays and copies unchanged because an update writes only the work area's own rows, changes no row above the live part and never scrolls the screen; this was verified with the terminal's own selection in a real xterm, and the unit tests assert the writing and scrolling invariants that make it hold."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 151,
+      "estimated_input_tokens": 24422727,
+      "provider_input_tokens": 32828341,
+      "provider_output_tokens": 108141,
+      "cache_hit_tokens": 32640512,
+      "cache_miss_tokens": 187829,
+      "estimated_tokens": 203242,
+      "state": ""
+    },
+    "test_removals": [
+      {
+        "test": "tests/test_redraw_scope.py::RedrawScopeTest::test_the_state_of_the_work_is_written_once_per_change",
+        "reason": "replaced",
+        "replacement": "tests/test_redraw_scope.py::RedrawScopeTest::test_the_state_of_the_work_is_shown_once_and_replaced_as_it_changes"
+      }
+    ],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "feac7d0e8b0a0f3502d73090558ab20e6e7ff66c",
+      "head": "54ceb03cdef907e14eec6f4e3b8b33cb5ce9e3a2",
+      "commit": "54ceb03cdef907e14eec6f4e3b8b33cb5ce9e3a2",
+      "commits": [
+        "54ceb03cdef907e14eec6f4e3b8b33cb5ce9e3a2"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.md"
+  },
   "request": ""
 }
