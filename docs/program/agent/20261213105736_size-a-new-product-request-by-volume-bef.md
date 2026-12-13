@@ -3,8 +3,8 @@
 - Task: `20261213105736_size-a-new-product-request-by-volume-bef`
 - Status: `done`
 - Repository: `main`
-- Steps: 161
-- Finished: 2026-12-13T12:15:38+00:00
+- Steps: 240
+- Finished: 2026-12-13T12:26:36+00:00
 
 ## Requirements
 
@@ -20,11 +20,10 @@
 
 ## Assumptions
 
-- The engine's owner-facing surfaces deliver one reply per turn: the sizing is recorded before any plan artifact exists and its statement is rendered before the plan content in that reply.
-- Sizing is part of the product agent stage and therefore follows its existing runtime setting, which is enabled by default in the runtime.
-- A sizing belongs to the request text it was decided for; planning the same request reuses it and never re-decides it, while a fresh sizing is an explicit call to the sizing step.
-- The bounded first-release goal is what planning and specification writing work from; the real conversation and the recorded request remain available to those roles as context and provenance.
-- The later releases of a split are named in the sizing statement but not written to the roadmap, which is a separate task.
+- The statement is announced right after the sizing is recorded and before the planner model call, so no plan artifact and no task exists while the owner is told the sizing.
+- A surface with a live channel (console, Telegram, live client session, CLI plan command) delivers the statement immediately; a router built without one keeps the statement as the first part of its single reply, so the behaviour never disappears for a surface that cannot stream.
+- The client typed `plan` command keeps its single machine-readable envelope with the statement leading its text; the task's non-goals exclude changes to the client's typed operations.
+- The `project_view` and `release_view` changes flagged by the previous review are from the owner's commit 7fff8fc in the task base, belong to a sibling line of work and were left untouched; this task neither adds nor reverts them.
 
 ## Test Removals
 
@@ -35,11 +34,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 161
-- Estimated input tokens (all calls): 16818069
-- Provider input/output tokens: 20413901 / 89693
-- Provider cache hit/miss tokens: 20113536 / 300365
-- Estimated prompt at the end: 176227 tokens
+- Model calls: 240
+- Estimated input tokens (all calls): 23621064
+- Provider input/output tokens: 28816798 / 129288
+- Provider cache hit/miss tokens: 28411008 / 405790
+- Estimated prompt at the end: 116271 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261213105736_size-a-new-product-request-by-volume-bef.md`)
@@ -236,12 +235,27 @@ The owner writes a large request as usual. Before any plan exists, Forgel states
 
 ## Summary
 
-Resumed the volume-sizing task from the earlier attempt. The sizing step, product-record storage, planner integration, owner-facing statement and its tests were already in the tree and passing; reviewing them against the specification found one remaining bounded-scope defect. In a request sized as several releases, the dry-run specification preview, the respec after a release-review finding, and the plan-revision rewrite still received the full owner request instead of the first release, so the specification writer could take up later releases that the stated sizing had left out of scope. All specification-writing paths now receive the bounded first-release goal, consistent with the primary specification path, the release review, the coverage matrix and the plan title. Added one test per affected path asserting that the specification writer's product request is the first release and does not carry the full request. All 110 tests of the declared task modules pass and the repository lint target (compileall) passes.
+Reworked the remaining review defect: the sizing statement now reaches the owner before any plan for the request exists.
+
+`plan_project` takes an `announce` callback and calls it with the sizing statement immediately after the volume sizing is decided and before the planner model call, plan validation, specification writing or any plan artifact. Every owner surface that has a live channel supplies it: the console prints the statement through its own output, Telegram sends it as its own message, a live client session emits it as its own text event before the plan text, and `forgel plan` prints it before planning starts. A surface without a live channel (a router built without an announcer) still gets the statement first in its single reply, so the statement is never lost. The statement is no longer produced as the first line of the reply that already reports the created plan.
+
+Tests added: the planner announces the sizing while `plan_status` still reports `none` and then creates the plan; the Telegram gateway sends the statement as one message before the plan message; the console shows the statement before the plan reply; a live client session receives the statement text before the plan work. The existing router-level statement test was adapted to the announcement contract. All 112 tests of the declared task modules and 193 tests of the other affected surfaces pass, and the repository compile check passes.
+
+The client-view hunks named in the previous review (`project_view` returning the task list, `release_view` treating a planned release as current) are not this task's change: they come from the owner's own commit 7fff8fc, which is an ancestor of this task's base commit, so they were left untouched rather than reverting owner work.
 
 ## Files Changed
 
+- `docs/engine-behaviour.md`
+- `src/forgel/chat.py`
+- `src/forgel/cli.py`
+- `src/forgel/console.py`
+- `src/forgel/live.py`
 - `src/forgel/planner.py`
+- `src/forgel/telegram.py`
+- `tests/test_console.py`
+- `tests/test_live.py`
 - `tests/test_planner.py`
+- `tests/test_telegram.py`
 
 ## Commands
 
@@ -275,13 +289,38 @@ Resumed the volume-sizing task from the earlier attempt. The sizing step, produc
 - `["python3", "-m", "unittest", "tests.test_product", "tests.test_planner", "tests.test_telegram"]` → exit 0
 - `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_product", "tests.test_planner", "tests.test_telegram"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-8"]` → exit 0
+- `["git", "show", "--stat", "768fa46"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "show", "--stat", "ab6d3e5"]` → exit 0
+- `["git", "log", "--oneline", "-6", "--", "src/forgel/client_cli.py"]` → exit 0
+- `["git", "log", "--oneline", "-6", "--", "src/forgel/product.py", "src/forgel/chat.py", "src/forgel/cli.py"]` → exit 0
+- `["git", "show", "18d44ef", "--", "src/forgel/client_cli.py"]` → exit 0
+- `["git", "log", "-S", "def project_view", "--oneline", "--", "src/forgel/client_cli.py"]` → exit 0
+- `["git", "log", "-S", "planned", "--oneline", "-3", "--", "src/forgel/client_cli.py"]` → exit 0
+- `["git", "show", "7fff8fc", "--stat"]` → exit 0
+- `["git", "show", "7fff8fc", "--", "src/forgel/client_cli.py"]` → exit 0
+- `["git", "show", "18d44ef", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-3", "--format=%h %ad %an %s", "--date=iso"]` → exit 0
+- `["git", "log", "--oneline", "-6", "--format=%h %ad %an %s", "--date=iso", "1e950d8"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_planner.PlannerTest.test_the_owner_hears_the_sizing_before_any_plan_exists", "tests.test_telegram.GatewayTest.test_the_sizing_statement_is_sent_before_the_plan", "tests.test_telegram.SelectionAndAgentTest.test_the_sizing_statement_precedes_the_plan", "tests.test_console.ConsoleTest.test_the_sizing_statement_is_shown_before_the_plan"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_planner", "tests.test_telegram", "tests.test_console", "tests.test_product"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_product", "tests.test_planner", "tests.test_telegram", "tests.test_console", "tests.test_runtime_model", "tests.test_live", "tests.test_client"]` → exit 0
+- `["git", "diff", "--", "src/forgel/planner.py", "src/forgel/chat.py", "src/forgel/console.py", "src/forgel/live.py", "src/forgel/telegram.py", "src/forgel/cli.py", "docs/engine-behaviour.md"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_live.LiveSessionTest.test_the_sizing_statement_reaches_the_client_before_the_plan"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_product", "tests.test_planner", "tests.test_telegram"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_console", "tests.test_live", "tests.test_client", "tests.test_runtime_ops", "tests.test_agent"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_product", "tests.test_planner", "tests.test_telegram", "tests.test_console", "tests.test_live"]` → exit 0
 
 ## Final Test Output
 
 ```
-..............................................................................................................
+........................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 110 tests in 26.535s
+Ran 184 tests in 39.907s
 
 OK
 
@@ -289,82 +328,107 @@ OK
 
 ## Actions
 
-- bash: tail -40 docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.transcript.jsonl — inspect the tail of the task transcript for the stated failure
-- run: ['bash', '-c', 'ls docs/program/agent | grep 20261213105736'] — find the review and QA records for this task to learn the remaining failure
-- run: ['bash', '-c', 'tail -c 4000 docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.transcript.jsonl'] — inspect the tail of the task transcript for the stated failure
-- run: ['ls', 'docs/program/agent'] — list task artifacts to find the review feedback
-- run: ['python3', '-m', 'unittest', 'tests.test_product', 'tests.test_planner', 'tests.test_telegram'] — confirm the current test state before deciding what remains
-- read_file: docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.md
-- search_files: sizing|size_request|volume @ src/forgel/product.py — review the sizing implementation for defects
-- search_files: sizing|Siz|bounded @ src/forgel/planner.py — review the planner's sizing integration
-- read_file: src/forgel/planner.py
-- read_file: src/forgel/product.py
-- read_file: src/forgel/product.py
-- search_files: product\.size|current_sizing|sizing_statement|sizing @ src/forgel — find every sizing entry point, including explicit re-sizing
-- search_files: product @ src/forgel/chat.py — see whether the owner can request a new sizing through the chat surface
-- read_file: src/forgel/product.py
-- search_files: plan_project|plan_request|_plan\( @ src/forgel — check every planning entry point renders the sizing statement to the owner
-- read_file: src/forgel/chat.py
-- read_file: src/forgel/runtime_ops.py
-- search_files: "plan"|plan_action|replan|ProductAgent|product @ src/forgel/agent.py — check the project agent's plan action path for the sizing statement
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/chat.py
-- search_files: 20261213105736_size-a-new-product-request-by-volume-bef @ docs/program — find any recorded review, QA or state for this task
-- search_files: 20261213105736 @ . — locate the task artifacts to find any recorded rejection
-- run: ['ls', 'docs/program/specs'] — confirm the specification file and plan artifacts exist
-- run: ['ls', 'docs/program'] — inspect the program control artifacts available
-- run: ['ls', 'docs/program/tasks'] — find the task record and its recorded state
-- run: ['ls', 'docs/program/escalations'] — check for any escalation belonging to this task
-- read_file: docs/program/tasks/20261213105736_size-a-new-product-request-by-volume-bef.json
-- read_file: src/forgel/client_cli.py
-- read_file: src/forgel/cli.py
-- search_files: def test_.*siz|def test_.*split|def test_.*release|def test_.*research @ tests/test_product.py — review the added sizing tests
-- search_files: def test_.*siz|def test_.*split|def test_.*release|def test_.*research @ tests/test_planner.py — review the added planner tests
-- read_file: tests/test_product.py
-- read_file: src/forgel/planner.py
-- read_file: src/forgel/planner.py
-- read_file: src/forgel/planner.py
-- search_files: product_agent @ src/forgel — verify the sizing stage is enabled by default in the runtime
-- read_file: src/forgel/config.py
-- read_file: src/forgel/config.py
-- read_file: tests/test_planner.py
-- run: ['wc', '-l', 'docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.transcript.jsonl'] — locate the end of the transcript to read the resume feedback
-- read_file: docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.transcript.jsonl
-- read_file: docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.transcript.jsonl
-- read_file: docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.transcript.jsonl
-- search_files: sizing|sized|volume @ docs/engine-behaviour.md — check the documentation change for volatile detail and behavior accuracy
-- search_files: sizing|product agent @ src/forgel/runtime_model.py — check the runtime model change is consistent with the delivered behavior
-- read_file: docs/engine-behaviour.md
-- read_file: src/forgel/runtime_model.py
-- search_files: commit_control @ src/forgel/product.py — confirm the sizing commit follows the existing product refresh pattern
-- read_file: tests/test_telegram.py
-- read_file: src/forgel/orchestrator.py
-- search_files: stage_repo_plan|stage_feature_plan @ src/forgel — check whether a legacy planning path bypasses the sizing
-- search_files: specs\.write_spec|specs\.review_release|_write_coverage\(|_spec_call\( @ src/forgel/planner.py — verify every specification and review call uses the bounded release
-- read_file: src/forgel/planner.py
-- read_file: src/forgel/planner.py
-- read_file: src/forgel/planner.py
-- read_file: src/forgel/planner.py
-- read_file: src/forgel/planner.py
-- search_files: \bgoal\b @ src/forgel/planner.py — find remaining uses of the full request versus the bounded release
-- read_file: tests/test_planner.py
-- read_file: tests/test_planner.py
-- search_files: def write_task_spec|Goal:|Milestone @ src/forgel/specs.py — learn the specification writer prompt so the test asserts the right bounded content
-- read_file: src/forgel/specs.py
-- edit_file: src/forgel/planner.py — A split request's dry-run specification must cover the first release only
-- edit_file: src/forgel/planner.py — A respec of a split request must stay on the bounded first release
-- edit_file: src/forgel/planner.py — A plan revision of a split request must stay on the bounded first release
-- search_files: write_task_spec @ src/forgel/planner.py — confirm every specification call now receives the bounded release
-- read_file: src/forgel/planner.py
-- read_file: src/forgel/planner.py
-- read_file: src/forgel/planner.py
-- read_file: tests/test_planner.py
-- search_files: def _latest_request|requests/ @ src/forgel/specs.py — check whether the spec prompt also carries a recorded request in this test setup
-- read_file: src/forgel/specs.py
-- edit_file: tests/test_planner.py — cover the bounded release on the dry-run, respec and plan-revision paths
-- run: ['python3', '-m', 'unittest', 'tests.test_planner.PlannerTest.test_a_split_dry_run_specs_cover_the_first_release_only', 'tests.test_planner.PlannerTest.test_a_split_respec_stays_on_the_first_release', 'tests.test_planner.PlannerTest.test_a_split_plan_revision_stays_on_the_first_release', 'tests.test_planner.PlannerTest.test_a_split_request_plans_only_its_first_release'] — verify the three new bounded-release tests and the existing split test
-- edit_file: tests/test_planner.py — keep the test readable within the file's line width
-- run: ['python3', '-m', 'unittest', 'tests.test_product', 'tests.test_planner', 'tests.test_telegram'] — run the task's declared test command after the fix
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — run the repository lint target on the edited files
+- run: ['bash', '-c', 'git --no-pager diff --stat HEAD'] — Review which files the working tree changed relative to the last commit.
+- read_file: src/forgel/product.py — Inspect the sizing implementation.
+- search_files: def stage_plan|def plan_project|sizing|size\( @ src/forgel/planner.py — Locate the planning entry points and sizing usage.
+- run: ['git', 'diff', '--stat'] — List files changed in the working tree.
+- run: ['git', 'log', '--oneline', '-8'] — Identify the task commit(s) to compare against.
+- read_file: src/forgel/planner.py — Read plan_project start and the sizing flow.
+- search_files: sizing_statement|sizing @ src/forgel — Find where the sizing statement is delivered to the owner.
+- run: ['git', 'show', '--stat', '768fa46'] — See the files in the task commit.
+- run: ['git', 'status', '--short'] — Check the working tree state.
+- run: ['git', 'show', '--stat', 'ab6d3e5'] — See files changed by the previous implementation commit.
+- run: ['git', 'log', '--oneline', '-6', '--', 'src/forgel/client_cli.py'] — Find the commit that introduced the client-surface change.
+- run: ['git', 'log', '--oneline', '-6', '--', 'src/forgel/product.py', 'src/forgel/chat.py', 'src/forgel/cli.py'] — Find the commits that introduced the sizing feature files.
+- run: ['git', 'show', '18d44ef', '--', 'src/forgel/client_cli.py'] — Inspect the client changes from the previous attempt.
+- read_file: docs/program/tasks/20261213105736_size-a-new-product-request-by-volume-bef.json — Read the task record to see its attributed change set.
+- run: ['git', 'log', '-S', 'def project_view', '--oneline', '--', 'src/forgel/client_cli.py'] — Locate the commit that introduced project_view.
+- run: ['git', 'log', '-S', 'planned', '--oneline', '-3', '--', 'src/forgel/client_cli.py'] — Locate the commit that introduced planned-release handling.
+- run: ['git', 'show', '7fff8fc', '--stat'] — See what the sibling commit touched.
+- run: ['git', 'show', '7fff8fc', '--', 'src/forgel/client_cli.py'] — Inspect the sibling client change.
+- read_file: docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.review.md — Read the review report to see the diff it judged.
+- run: ['git', 'show', '18d44ef', '--stat'] — See the full change set of the previous implementation commit.
+- read_file: src/forgel/cli.py — Read the CLI plan command and its sizing statement output.
+- read_file: src/forgel/chat.py — Read the chat plan action and its owner reply handling.
+- search_files: def send|sender|def _reply|def reply\(|append_message|def record @ src/forgel/chat.py — Find how the chat sends a message to the owner.
+- search_files: class Reply|def handle_message|def dispatch|self\.outbox|send_message|def _send @ src/forgel/chat.py — Understand how chat replies are delivered and whether interim sends exist.
+- search_files: class Reply @ src/forgel — Find the Reply type definition.
+- read_file: src/forgel/chat.py — Read the Reply type and the chat router entry points.
+- search_files: Reply\(|def handle|def process|\.handle\( @ src/forgel/telegram.py — See how the sender delivers chat replies.
+- search_files: dump|sizing|statement|Reply @ src/forgel/runtime_ops.py — See the runtime operation that runs plan for the owner surfaces.
+- search_files: def cmd_say|def cmd_chat|router.handle|CommandRouter @ src/forgel — Find each owner-facing entry point that reaches the chat router.
+- search_files: plan_project|def _plan|sizing|plan @ src/forgel/agent.py — See how the project agent's plan action calls planning.
+- search_files: plan_project\( @ src/forgel — Find all callers of plan_project.
+- read_file: src/forgel/chat.py — Read chat router dispatch for plan and agent actions.
+- read_file: src/forgel/runtime_ops.py — Read the runtime plan executor used by agent actions.
+- search_files: project_view|current release|release_view @ docs/program/agent *.review.md — Check whether a sibling task owns the client_view change and passed review.
+- run: ['git', 'log', '--oneline', '-3', '--format=%h %ad %an %s', '--date=iso'] — See authorship and dates of recent commits.
+- run: ['git', 'log', '--oneline', '-6', '--format=%h %ad %an %s', '--date=iso', '1e950d8'] — Confirm the task base commit authorship.
+- search_files: notice|notify|announce|progress @ src/forgel — Look for an existing out-of-band owner notification mechanism.
+- read_file: src/forgel/console.py — Read how the console delivers a chat reply.
+- read_file: src/forgel/telegram.py — Read how the telegram gateway builds the router and sends replies.
+- read_file: src/forgel/chat.py — Read the chat dispatch to see how agent actions and replies flow.
+- search_files: def _message @ src/forgel/chat.py — Find the owner message handler.
+- read_file: src/forgel/chat.py — Read the owner message handler and its agent action execution.
+- read_file: src/forgel/console.py — Read how the console prints replies.
+- search_files: def _execute_action|action == "plan" @ src/forgel/chat.py — See how the plan action is executed in chat.
+- read_file: src/forgel/chat.py — Read the plan action execution in chat.
+- read_file: src/forgel/outcome.py — Read the outcome path that renders an owner message result.
+- read_file: src/forgel/live.py — Read the live session routing of an owner request.
+- read_file: src/forgel/client_cli.py — Read the client plan command implementation.
+- search_files: handle_outcome|CommandRouter\( @ src/forgel — Find all router construction sites and outcome users to wire the announcer.
+- search_files: def _text|def _emit|def _answer_event|def _step @ src/forgel/live.py — Read the live event helpers for text events.
+- read_file: src/forgel/live.py — Read the live emit helper.
+- read_file: src/forgel/live.py — Read the live text event payload.
+- search_files: sizing|Sizing @ tests/test_telegram.py — Read the existing telegram sizing test.
+- read_file: tests/test_telegram.py — Read the telegram test setup and the sizing test.
+- search_files: class .*Api|TelegramGateway\(|def _send|send_message @ tests/test_telegram.py — See how telegram gateway sends are tested.
+- read_file: tests/test_telegram.py — Read test helpers and fake API.
+- read_file: tests/test_telegram.py — Read the gateway test fixture and send tests.
+- read_file: tests/test_planner.py — Read planner test setup.
+- search_files: def test_.*siz|def test_a_split|def test_a_one_release @ tests/test_planner.py — Read the existing sizing planner tests.
+- read_file: tests/test_planner.py — Read the sizing planner tests in full.
+- read_file: src/forgel/live.py — Read the live finish path to see how streamed text is used.
+- search_files: def _send @ src/forgel/telegram.py — Read the telegram send method.
+- read_file: src/forgel/telegram.py — Read telegram _send implementation.
+- read_file: src/forgel/planner.py — Check PlanResult fields before adding the announce parameter.
+- edit_file: src/forgel/planner.py — Let the caller hand the sizing statement to the owner before planning.
+- edit_file: src/forgel/planner.py — Deliver the sizing statement before any plan artifact is written.
+- edit_file: src/forgel/chat.py — Give the router a way to reach the owner before a request finishes.
+- edit_file: src/forgel/chat.py — Announce the sizing while no plan for the request exists.
+- edit_file: src/forgel/chat.py — Keep the statement ahead of the plan on surfaces without a live channel.
+- edit_file: src/forgel/telegram.py — Let the Telegram chat reach the owner before a plan exists.
+- edit_file: src/forgel/telegram.py — Implement the router's live announcement channel for Telegram.
+- edit_file: src/forgel/console.py — Let the console show the sizing before a plan exists.
+- edit_file: src/forgel/live.py — Let a live client session show the sizing before a plan exists.
+- edit_file: src/forgel/live.py — Implement the router's live announcement channel for client sessions.
+- edit_file: src/forgel/cli.py — Print the sizing statement before planning starts in the CLI.
+- search_files: run_console\(|def _console|input_fn= @ tests/test_console.py — See how the console is exercised in tests.
+- read_file: tests/test_console.py — Read console test harness helpers.
+- read_file: tests/test_console.py — Read the console plan test to reuse its harness.
+- read_file: tests/test_planner.py — Read the planner test client helper signature.
+- search_files: def plan_status @ src/forgel/planner.py — Confirm plan_status reports none before any plan exists.
+- read_file: src/forgel/planner.py — Read plan_status to confirm the none status.
+- edit_file: tests/test_planner.py — Cover the stated-before-planning ordering at the planner boundary.
+- edit_file: tests/test_telegram.py — Prove the Telegram owner gets the sizing before the plan arrives.
+- edit_file: tests/test_console.py — Prove the console shows the sizing before the plan reply.
+- run: ['python3', '-m', 'unittest', 'tests.test_planner.PlannerTest.test_the_owner_hears_the_sizing_before_any_plan_exists', 'tests.test_telegram.GatewayTest.test_the_sizing_statement_is_sent_before_the_plan', 'tests.test_telegram.SelectionAndAgentTest.test_the_sizing_statement_precedes_the_plan', 'tests.test_console.ConsoleTest.test_the_sizing_statement_is_shown_before_the_plan'] — Run the new ordering tests.
+- edit_file: tests/test_telegram.py — Align the router test with the announcement contract.
+- run: ['python3', '-m', 'unittest', 'tests.test_planner', 'tests.test_telegram', 'tests.test_console', 'tests.test_product'] — Run the affected test modules.
+- search_files: sizing @ docs/engine-behaviour.md — Check the documented sizing behaviour for the new ordering.
+- read_file: docs/engine-behaviour.md — Read the documented sizing section.
+- edit_file: docs/engine-behaviour.md — State the delivered ordering of the sizing statement.
+- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Check the changed modules compile.
+- run: ['python3', '-m', 'unittest', 'tests.test_product', 'tests.test_planner', 'tests.test_telegram', 'tests.test_console', 'tests.test_runtime_model', 'tests.test_live', 'tests.test_client'] — Run the affected suites including the live and client surfaces.
+- run: ['git', 'diff', '--', 'src/forgel/planner.py', 'src/forgel/chat.py', 'src/forgel/console.py', 'src/forgel/live.py', 'src/forgel/telegram.py', 'src/forgel/cli.py', 'docs/engine-behaviour.md'] — Review the production diff for coherence.
+- search_files: def _session|LiveSession\(|def _events|def test_ @ tests/test_live.py — Check the live session test harness for a cheap statement-ordering test.
+- read_file: tests/test_live.py — Read the live session test harness.
+- read_file: tests/test_live.py — Read test_live imports and scripted helpers.
+- search_files: _action\("plan"|PlanResult|plan-1 @ tests/test_live.py — Check whether live tests already exercise a plan action.
+- edit_file: tests/test_live.py — Cover the live client surface announcement of the sizing.
+- run: ['python3', '-m', 'unittest', 'tests.test_live.LiveSessionTest.test_the_sizing_statement_reaches_the_client_before_the_plan'] — Run the new live-surface test.
+- run: ['python3', '-m', 'unittest', 'tests.test_product', 'tests.test_planner', 'tests.test_telegram'] — Run the declared task test command.
+- run: ['python3', '-m', 'unittest', 'tests.test_console', 'tests.test_live', 'tests.test_client', 'tests.test_runtime_ops', 'tests.test_agent'] — Run the other affected surfaces.
+- search_files: client_cli.py @ docs/program/tasks *.json — Check whether another task record owns the client command file.
+- search_files: ^from typing import|^import typing @ src/forgel/chat.py — Confirm Callable is imported in chat.py.
+- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Final compile check of the changed modules.

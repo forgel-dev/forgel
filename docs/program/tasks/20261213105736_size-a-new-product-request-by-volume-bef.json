@@ -64,7 +64,9 @@
     "unittest",
     "tests.test_product",
     "tests.test_planner",
-    "tests.test_telegram"
+    "tests.test_telegram",
+    "tests.test_console",
+    "tests.test_live"
   ],
   "assumptions": [],
   "plan_id": "20261213103833_size-a-large-product-request-by-volume-i",
@@ -76,7 +78,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -117,21 +119,34 @@
     {
       "status": "pending",
       "at": "2026-12-13T12:17:44+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T12:17:51+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T12:26:36+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-13T12:17:51+00:00",
+  "finished_at": "2026-12-13T12:26:36+00:00",
   "result": {
-    "summary": "Resumed the volume-sizing task from the earlier attempt. The sizing step, product-record storage, planner integration, owner-facing statement and its tests were already in the tree and passing; reviewing them against the specification found one remaining bounded-scope defect. In a request sized as several releases, the dry-run specification preview, the respec after a release-review finding, and the plan-revision rewrite still received the full owner request instead of the first release, so the specification writer could take up later releases that the stated sizing had left out of scope. All specification-writing paths now receive the bounded first-release goal, consistent with the primary specification path, the release review, the coverage matrix and the plan title. Added one test per affected path asserting that the specification writer's product request is the first release and does not carry the full request. All 110 tests of the declared task modules pass and the repository lint target (compileall) passes.; task review failed",
+    "summary": "Reworked the remaining review defect: the sizing statement now reaches the owner before any plan for the request exists.\n\n`plan_project` takes an `announce` callback and calls it with the sizing statement immediately after the volume sizing is decided and before the planner model call, plan validation, specification writing or any plan artifact. Every owner surface that has a live channel supplies it: the console prints the statement through its own output, Telegram sends it as its own message, a live client session emits it as its own text event before the plan text, and `forgel plan` prints it before planning starts. A surface without a live channel (a router built without an announcer) still gets the statement first in its single reply, so the statement is never lost. The statement is no longer produced as the first line of the reply that already reports the created plan.\n\nTests added: the planner announces the sizing while `plan_status` still reports `none` and then creates the plan; the Telegram gateway sends the statement as one message before the plan message; the console shows the statement before the plan reply; a live client session receives the statement text before the plan work. The existing router-level statement test was adapted to the announcement contract. All 112 tests of the declared task modules and 193 tests of the other affected surfaces pass, and the repository compile check passes.\n\nThe client-view hunks named in the previous review (`project_view` returning the task list, `release_view` treating a planned release as current) are not this task's change: they come from the owner's own commit 7fff8fc, which is an ancestor of this task's base commit, so they were left untouched rather than reverting owner work.",
     "files_changed": [
       "docs/engine-behaviour.md",
       "src/forgel/chat.py",
       "src/forgel/cli.py",
       "src/forgel/client_cli.py",
+      "src/forgel/console.py",
+      "src/forgel/live.py",
       "src/forgel/planner.py",
       "src/forgel/product.py",
       "src/forgel/runtime_model.py",
+      "src/forgel/telegram.py",
+      "tests/test_console.py",
+      "tests/test_live.py",
       "tests/test_planner.py",
       "tests/test_product.py",
       "tests/test_telegram.py"
@@ -448,40 +463,320 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "768fa46"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "ab6d3e5"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6",
+          "--",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6",
+          "--",
+          "src/forgel/product.py",
+          "src/forgel/chat.py",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "18d44ef",
+          "--",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-S",
+          "def project_view",
+          "--oneline",
+          "--",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-S",
+          "planned",
+          "--oneline",
+          "-3",
+          "--",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "7fff8fc",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "7fff8fc",
+          "--",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "18d44ef",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--format=%h %ad %an %s",
+          "--date=iso"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6",
+          "--format=%h %ad %an %s",
+          "--date=iso",
+          "1e950d8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner.PlannerTest.test_the_owner_hears_the_sizing_before_any_plan_exists",
+          "tests.test_telegram.GatewayTest.test_the_sizing_statement_is_sent_before_the_plan",
+          "tests.test_telegram.SelectionAndAgentTest.test_the_sizing_statement_precedes_the_plan",
+          "tests.test_console.ConsoleTest.test_the_sizing_statement_is_shown_before_the_plan"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner",
+          "tests.test_telegram",
+          "tests.test_console",
+          "tests.test_product"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_planner",
+          "tests.test_telegram",
+          "tests.test_console",
+          "tests.test_runtime_model",
+          "tests.test_live",
+          "tests.test_client"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/planner.py",
+          "src/forgel/chat.py",
+          "src/forgel/console.py",
+          "src/forgel/live.py",
+          "src/forgel/telegram.py",
+          "src/forgel/cli.py",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live.LiveSessionTest.test_the_sizing_statement_reaches_the_client_before_the_plan"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_planner",
+          "tests.test_telegram"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_console",
+          "tests.test_live",
+          "tests.test_client",
+          "tests.test_runtime_ops",
+          "tests.test_agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_planner",
+          "tests.test_telegram",
+          "tests.test_console",
+          "tests.test_live"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "..............................................................................................................\n----------------------------------------------------------------------\nRan 110 tests in 26.535s\n\nOK\n",
+    "test_output": "........................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 184 tests in 39.907s\n\nOK\n",
     "assumptions": [
-      "The engine's owner-facing surfaces deliver one reply per turn: the sizing is recorded before any plan artifact exists and its statement is rendered before the plan content in that reply.",
-      "Sizing is part of the product agent stage and therefore follows its existing runtime setting, which is enabled by default in the runtime.",
-      "A sizing belongs to the request text it was decided for; planning the same request reuses it and never re-decides it, while a fresh sizing is an explicit call to the sizing step.",
-      "The bounded first-release goal is what planning and specification writing work from; the real conversation and the recorded request remain available to those roles as context and provenance.",
-      "The later releases of a split are named in the sizing statement but not written to the roadmap, which is a separate task."
+      "The statement is announced right after the sizing is recorded and before the planner model call, so no plan artifact and no task exists while the owner is told the sizing.",
+      "A surface with a live channel (console, Telegram, live client session, CLI plan command) delivers the statement immediately; a router built without one keeps the statement as the first part of its single reply, so the behaviour never disappears for a surface that cannot stream.",
+      "The client typed `plan` command keeps its single machine-readable envelope with the statement leading its text; the task's non-goals exclude changes to the client's typed operations.",
+      "The `project_view` and `release_view` changes flagged by the previous review are from the owner's commit 7fff8fc in the task base, belong to a sibling line of work and were left untouched; this task neither adds nor reverts them."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 161,
-      "estimated_input_tokens": 16818069,
-      "provider_input_tokens": 20413901,
-      "provider_output_tokens": 89693,
-      "cache_hit_tokens": 20113536,
-      "cache_miss_tokens": 300365,
-      "estimated_tokens": 176227,
+      "model_calls": 240,
+      "estimated_input_tokens": 23621064,
+      "provider_input_tokens": 28816798,
+      "provider_output_tokens": 129288,
+      "cache_hit_tokens": 28411008,
+      "cache_miss_tokens": 405790,
+      "estimated_tokens": 116271,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "1e950d8b5ae3a91415c2e5c926222b54c07c0098",
-      "head": "ab6d3e5647d5fc6adcb085d01a1681af1ac26834",
-      "commit": "ab6d3e5647d5fc6adcb085d01a1681af1ac26834",
+      "base": "768fa4674279cd09b5951e6d4d1f3b6832b7f60a",
+      "head": "90458f4dc685d60fc5bf223af6edbf253527e959",
+      "commit": "90458f4dc685d60fc5bf223af6edbf253527e959",
       "commits": [
         "18d44efc290c87bdf4b1bfc71faf88f343e49ce7",
-        "ab6d3e5647d5fc6adcb085d01a1681af1ac26834"
+        "ab6d3e5647d5fc6adcb085d01a1681af1ac26834",
+        "90458f4dc685d60fc5bf223af6edbf253527e959"
       ]
     },
     "report": "docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.md",
@@ -607,6 +902,7 @@
       "kind": "review",
       "message": "The change implements a real volume-sizing step for a new product request and threads the resulting statement into the CLI, chat and client plan replies, with tests added for the product sizing helpers and the planner. Two defects block acceptance. First, the attributed diff carries an unrelated client-facing change in the engine's client command surface: the project view now returns the full task list and a merely 'planned' release is reported as the current release. Nothing in this task's specification needs that, and the task's non-goals explicitly exclude any change to the client and its screen; it looks like a fragment of a sibling live-state task committed into this one. Second, the sizing statement is only produced inside planning and is emitted together with the plan reply, so the owner learns the sizing at the same moment the plan already exists, which contradicts the requirement and acceptance criterion that the owner sees the sizing before any plan for the request exists and that planning of the one release begins after that statement.",
       "retryable": false
-    }
+    },
+    "failure": {}
   }
 }
