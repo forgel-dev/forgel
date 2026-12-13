@@ -262,6 +262,36 @@ class TaskQATest(unittest.TestCase):
         )
         self.assertEqual(e2e["verdict"], "fail")
 
+    def test_a_failing_declared_step_is_still_a_failure(self) -> None:
+        """A contract without a unit-test step keeps its own steps real.
+
+        The task declares no unit-test step; its result is judged on the step
+        the project declares. That step fails, so the task fails with the
+        step's own exit code instead of passing for lack of anything to run.
+        """
+
+        command = 'python -c "import sys; sys.exit(5)"'
+        self._environment(e2e=(command,))
+        task = self._task([], e2e=[command])
+        result = run_task_qa(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            log=lambda _m: None,
+        )
+        self.assertEqual(result.status, "fail", result.output)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        check = next(
+            item
+            for item in stored["result"]["qa"]["checks"]
+            if item["scope"] == "e2e"
+        )
+        self.assertEqual(check["verdict"], "fail")
+        self.assertEqual(check["exit_code"], 5)
+        self.assertNotIn(check["verdict"], {"skipped", "pass"})
+
     def _git_repo(self) -> Path:
         repo = self.layout.repo_path("main")
         repo.mkdir(parents=True, exist_ok=True)

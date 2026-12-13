@@ -14,8 +14,8 @@ Five end-to-end drivers live here:
 
 ## Self-hosting gate
 
-`environment.yaml` declares `test` and the `e2e` commands a run executes. The
-first is the self-hosting smoke:
+`environment.yaml` declares the `e2e` commands a run executes. The first is
+the self-hosting smoke:
 
 ```bash
 env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py

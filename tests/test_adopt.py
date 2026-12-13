@@ -17,6 +17,7 @@ from forgel.adopt import (
 )
 from forgel.config import Settings
 from forgel.daemon import project_state, run_daemon
+from forgel.environment import load_environment
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.model import ScriptedModelClient
@@ -346,6 +347,61 @@ class AdoptTest(unittest.TestCase):
         leak.write_text(f"home: {Path.home()}\n", encoding="utf-8")
         with self.assertRaises(AdoptError):
             _assert_no_local_environment(source, ["leak.md"])
+
+    def test_a_contract_without_a_unit_test_step_is_accepted(self) -> None:
+        """Unit tests belong to the repository gate, not the environment.
+
+        A project whose description declares only how it is built, prepared and
+        exercised end to end is taken in, and that description is carried into
+        the project instructions instead of being reported as incomplete.
+        """
+
+        source = self._source("fixture")
+        prepare = 'python -c "print(1)"'
+        exercise = 'python -c "print(2)"'
+        (source / "environment.yaml").write_text(
+            "image: python:3.12-slim\n"
+            f"setup:\n  - '{prepare}'\n"
+            f"e2e:\n  - '{exercise}'\n",
+            encoding="utf-8",
+        )
+        subprocess.run(["git", "add", "-A"], cwd=source, check=True)
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.com",
+                "commit",
+                "-q",
+                "-m",
+                "declare how the project is prepared and exercised",
+            ],
+            cwd=source,
+            check=True,
+        )
+
+        adopted = adopt_repository(
+            self.settings,
+            self.ledger,
+            str(source),
+            brief="A fixture.",
+            name="fixture",
+        )
+        project = self.ledger.get_project(adopted.project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        environment = load_environment(layout)
+        self.assertIsNotNone(environment)
+        assert environment is not None
+        self.assertEqual(environment.setup, (prepare,))
+        self.assertEqual(environment.e2e, (exercise,))
+        context = (layout.control / "FORGEL.md").read_text(encoding="utf-8")
+        self.assertIn("environment e2e: " + exercise, context)
+        for name in ("FORGEL.md", "AGENTS.md"):
+            text = (layout.control / name).read_text(encoding="utf-8")
+            self.assertNotIn("invalid environment", text)
 
     def test_add_repository_records_dependencies(self) -> None:
         backend = adopt_repository(

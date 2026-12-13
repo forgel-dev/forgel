@@ -51,6 +51,11 @@ from forgel.tasks import get_task  # noqa: E402
 BRIEF = "A tiny local fixture used to smoke-test Forgel on itself."
 GOAL = "Add a greeting module to the fixture repository."
 
+# How the fixture says it is prepared and exercised end to end. Neither step is
+# a unit-test step: the fixture's own repository gate owns those.
+PREPARE = 'python -c "print(\'prepared\')"'
+EXERCISE = 'python -c "print(\'e2e\')"'
+
 # The stages one cycle starts before its gate: the pass that reaches the gate
 # starts its stage and parks there. After a recorded decision the remaining
 # stages run, starting with the gate stage that was parked.
@@ -181,10 +186,16 @@ def _make_fixture(root: Path) -> None:
         "# Fixture\n\nA local fixture repository for the self-hosting smoke.\n",
         encoding="utf-8",
     )
+    # The accepted contract declares how the project is built, prepared and
+    # exercised end to end. Unit tests belong to the repository's own gate, so
+    # the fixture declares no unit-test step and must still be adopted and
+    # planned.
     (root / "environment.yaml").write_text(
         "image: python:3.12-slim\n"
-        "test:\n"
-        "  - python --version\n",
+        "setup:\n"
+        "  - '" + PREPARE + "'\n"
+        "e2e:\n"
+        "  - '" + EXERCISE + "'\n",
         encoding="utf-8",
     )
     _git(root, "init", "-q", "-b", "main")
@@ -474,16 +485,13 @@ def run_gate(home: Path, checks: list[tuple[str, bool, str]]) -> None:
         ledger.close()
 
 
-def main() -> int:
-    home = Path(tempfile.mkdtemp(prefix="forgel-selfhost-e2e-"))
-    checks: list[tuple[str, bool, str]] = []
-    failure = ""
-    try:
-        run_gate(home, checks)
-    except Exception as exc:  # noqa: BLE001 - report the failure, never crash
-        failure = f"{type(exc).__name__}: {exc}"
-    finally:
-        shutil.rmtree(home, ignore_errors=True)
+def report(checks: list[tuple[str, bool, str]], failure: str = "") -> int:
+    """Print every judged step and return the run's exit code.
+
+    The run is green only when it judged at least one step and every one of
+    them passed; a step that failed, or a crash before a step was judged,
+    makes the run red.
+    """
 
     print("=== SELF-HOSTING E2E ===")
     for name, ok, detail in checks:
@@ -502,6 +510,20 @@ def main() -> int:
         return 1
     print("PASS self-hosting gate is green: every stage once, then settled")
     return 0
+
+
+def main() -> int:
+    home = Path(tempfile.mkdtemp(prefix="forgel-selfhost-e2e-"))
+    checks: list[tuple[str, bool, str]] = []
+    failure = ""
+    try:
+        run_gate(home, checks)
+    except Exception as exc:  # noqa: BLE001 - report the failure, never crash
+        failure = f"{type(exc).__name__}: {exc}"
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+
+    return report(checks, failure)
 
 
 if __name__ == "__main__":

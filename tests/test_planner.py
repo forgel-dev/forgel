@@ -17,6 +17,7 @@ from forgel import specs
 from forgel.artifacts import write_text
 from forgel.planner import (
     PlanningError,
+    _context,
     _system_prompt,
     plan_project,
     plan_status,
@@ -144,6 +145,36 @@ class PlannerTest(unittest.TestCase):
             log=lambda _m: None,
             **kwargs,
         )
+
+    def test_the_first_change_is_planned_without_a_unit_test_step(self) -> None:
+        """A contract without a unit-test step is planned, not reported invalid.
+
+        The description says how the project is prepared and exercised end to
+        end; the planner reads it, records the first change as a task and
+        attributes no failure to the description.
+        """
+
+        prepare = 'python -c "print(1)"'
+        exercise = 'python -c "print(2)"'
+        write_text(
+            self.layout.control / "environment.yaml",
+            "image: python:3.12-slim\n"
+            f"setup:\n  - '{prepare}'\n"
+            f"e2e:\n  - '{exercise}'\n",
+        )
+
+        result = self._plan()
+
+        self.assertTrue(result.tasks)
+        recorded = list_tasks(self.layout)
+        self.assertTrue(recorded, "the plan recorded no task")
+        self.assertEqual(
+            [task["title"] for task in recorded],
+            [task["title"] for task in result.tasks],
+        )
+        context = _context(self.layout, self.project, self.ledger)
+        self.assertNotIn("invalid environment", context)
+        self.assertIn(exercise, context)
 
     def test_plan_creates_ordered_tasks(self) -> None:
         result = self._plan()

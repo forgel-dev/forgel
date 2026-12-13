@@ -39,6 +39,11 @@ from forgel.program_manifest import (  # noqa: E402
 )
 from forgel.tasks import get_task  # noqa: E402
 
+# How the fixture says it is prepared and exercised end to end. Neither step is
+# a unit-test step: the fixture's own repository gate owns those.
+PREPARE = 'python -c "print(\'prepared\')"'
+EXERCISE = 'python -c "print(\'e2e\')"'
+
 PLAN = {
     "notes": "One small task.",
     "repositories": [],
@@ -116,12 +121,15 @@ def make_fixture(root: Path) -> None:
     (root / "README.md").write_text(
         "# Fixture\n\nA local fixture.\n", encoding="utf-8"
     )
+    # The accepted contract declares how the project is built, prepared and
+    # exercised end to end; unit tests belong to the repository's own gate, so
+    # the fixture declares no unit-test step.
     (root / "environment.yaml").write_text(
         "image: python:3.12-slim\n"
-        "test:\n"
-        "  - python --version\n"
+        "setup:\n"
+        "  - '" + PREPARE + "'\n"
         "e2e:\n"
-        '  - "python -c \\"print(\'e2e\')\\""\n',
+        "  - '" + EXERCISE + "'\n",
         encoding="utf-8",
     )
     git(root, "init", "-q", "-b", "main")
@@ -178,6 +186,28 @@ def make_code_repo(root: Path) -> None:
     (root / "vendor" / "lib.py").write_text(
         'VERSION = "0.1.0-alpha.1"\n', encoding="utf-8"
     )
+
+
+def report(checks: list[tuple[str, bool, str]]) -> int:
+    """Print every judged step and return the run's exit code.
+
+    The run is green only when it judged at least one step and every one of
+    them passed; a step that failed makes the run red.
+    """
+
+    print("=== CONTROL REPOSITORY E2E ===")
+    for name, ok, detail in checks:
+        suffix = f" [{detail}]" if detail else ""
+        print(f"{'PASS' if ok else 'FAIL'} {name}{suffix}")
+    failed = [name for name, ok, _ in checks if not ok]
+    if not checks:
+        print("FAIL no step was evaluated")
+        return 1
+    if failed:
+        print("FAIL " + ", ".join(failed))
+        return 1
+    print("PASS control repository gate is green")
+    return 0
 
 
 def main() -> int:
@@ -338,17 +368,9 @@ def main() -> int:
         checks.append(("the driver did not crash", False, traceback.format_exc(limit=5)))
     finally:
         ledger.close()
-    print("=== CONTROL REPOSITORY E2E ===")
-    for name, ok, detail in checks:
-        suffix = f" [{detail}]" if detail else ""
-        print(f"{'PASS' if ok else 'FAIL'} {name}{suffix}")
+    code = report(checks)
     print(f"TMP {tmp}")
-    failed = [name for name, ok, _ in checks if not ok]
-    if failed:
-        print("FAIL " + ", ".join(failed))
-        return 1
-    print("PASS control repository gate is green")
-    return 0
+    return code
 
 
 if __name__ == "__main__":

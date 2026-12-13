@@ -1,19 +1,36 @@
 from __future__ import annotations
 
+import contextlib
+import importlib.util
+import io
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 from forgel.approvals import record_approval
 from forgel.config import Settings
-from forgel.environment import command_argv, load_environment
+from forgel.environment import Environment, command_argv, load_environment
 from forgel.ledger import Ledger, new_project_id
 from forgel.layout import ProjectLayout
 from forgel.orchestrator import Orchestrator, StageError
 from forgel.sync import reconcile_project, sync_project
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _driver(name: str) -> Any:
+    """Load one e2e driver in-process, the way its own run starts it."""
+
+    path = REPO_ROOT / "tests" / "e2e" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"forgel_e2e_{name}", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def approve_and_run(
@@ -328,6 +345,118 @@ class EndToEndTest(unittest.TestCase):
             )
             approve_and_run(orchestrator, ledger, project_id)
             self.assertEqual(ledger.checkpoint_state(project_id), ("done", 2))
+
+
+class ProofRunContractTest(unittest.TestCase):
+    """Both proof runs take in the environment contract the product accepts.
+
+    The runs build a fixture that declares how it is built, prepared and
+    exercised end to end, and nothing else: a unit-test step is not part of the
+    accepted contract. The loader reads the fixture of each run, so a step the
+    contract does not accept turns the run red before it judges any step.
+    """
+
+    def _contract(self, driver: Any, build: Any) -> Environment:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "fixture"
+            build(root)
+            environment = load_environment(ProjectLayout.detect(root))
+        self.assertIsNotNone(environment, "the fixture contract is not accepted")
+        assert environment is not None
+        self.assertEqual(environment.setup, (driver.PREPARE,))
+        self.assertEqual(environment.e2e, (driver.EXERCISE,))
+        return environment
+
+    def test_the_self_hosting_fixture_declares_accepted_steps(self) -> None:
+        driver = _driver("run_self_hosting_e2e")
+        self._contract(driver, driver._make_fixture)
+
+    def test_the_control_fixture_declares_accepted_steps(self) -> None:
+        driver = _driver("run_control_e2e")
+        self._contract(driver, driver.make_fixture)
+
+
+class ProofRunReportTest(unittest.TestCase):
+    """A proof run reports success only when every step it judged passed."""
+
+    def _run(self, driver: Any, checks: list[tuple[str, bool, str]], **kwargs: Any):
+        stream = io.StringIO()
+        with contextlib.redirect_stdout(stream):
+            code = driver.report(checks, **kwargs)
+        return code, stream.getvalue()
+
+    def test_the_self_hosting_run_is_green_when_every_step_passed(self) -> None:
+        driver = _driver("run_self_hosting_e2e")
+        code, output = self._run(
+            driver,
+            [
+                ("every stage up to the gate started once, in order", True, ""),
+                ("the run ended green at the cycle's outcome", True, "done"),
+            ],
+        )
+        self.assertEqual(code, 0, output)
+        self.assertIn("PASS the run ended green at the cycle's outcome", output)
+        self.assertIn("self-hosting gate is green", output)
+
+    def test_the_self_hosting_run_is_red_when_a_step_failed(self) -> None:
+        driver = _driver("run_self_hosting_e2e")
+        code, output = self._run(
+            driver,
+            [
+                ("every stage up to the gate started once, in order", True, ""),
+                ("waiting at the gate starts no stage", False, "intake"),
+            ],
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("FAIL waiting at the gate starts no stage", output)
+        self.assertIn("self-hosting gate is red", output)
+        self.assertNotIn("self-hosting gate is green", output)
+
+    def test_the_self_hosting_run_is_red_when_it_judged_no_step(self) -> None:
+        driver = _driver("run_self_hosting_e2e")
+        code, output = self._run(driver, [])
+        self.assertEqual(code, 1, output)
+        self.assertIn("no gate was evaluated", output)
+
+    def test_the_self_hosting_run_is_red_when_it_crashed(self) -> None:
+        driver = _driver("run_self_hosting_e2e")
+        code, output = self._run(
+            driver, [], failure="PlanningError: environment contract"
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("driver crashed", output)
+
+    def test_the_control_run_is_green_when_every_step_passed(self) -> None:
+        driver = _driver("run_control_e2e")
+        code, output = self._run(
+            driver,
+            [
+                ("the plan is recorded", True, ""),
+                ("the release is published", True, ""),
+            ],
+        )
+        self.assertEqual(code, 0, output)
+        self.assertIn("PASS the plan is recorded", output)
+        self.assertIn("control repository gate is green", output)
+
+    def test_the_control_run_is_red_when_a_step_failed(self) -> None:
+        driver = _driver("run_control_e2e")
+        code, output = self._run(
+            driver,
+            [
+                ("the plan is recorded", True, ""),
+                ("the release is published", False, ""),
+            ],
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("FAIL the release is published", output)
+        self.assertNotIn("control repository gate is green", output)
+
+    def test_the_control_run_is_red_when_it_judged_no_step(self) -> None:
+        driver = _driver("run_control_e2e")
+        code, output = self._run(driver, [])
+        self.assertEqual(code, 1, output)
+        self.assertIn("no step was evaluated", output)
 
 
 if __name__ == "__main__":
