@@ -3,82 +3,86 @@
   "title": "Prove the whole behaviour in a real interactive session",
   "spec": "docs/program/specs/20261213105736_prove-the-whole-behaviour-in-a-real-inte.md",
   "summary": "A real interactive session against the real engine shows the sizing statement on a large request, the roadmap it records, truthful answers about the release and task, each action carried out through the session, and a message answered without interrupting running work; the check fails on regression, so the behaviour cannot silently dissolve as it has before.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "Before any plan exists, a large product request produces a stated sizing decision that says whether the request is one release or several.",
+    "When the sizing decision is several releases, the roadmap of later releases is visible, each later release is named with the functionality it covers, and only the first release proceeds to planning.",
+    "A request of compact volume, including one that combines several unrelated features, produces one release with no later release on the roadmap.",
+    "While a release runs, a question about the current status is answered with the roadmap, the current release and its stage, the current task and its stage, and the order in which control passes between agents.",
+    "A status answer describes the work in progress at the moment the answer is given, never an earlier or assumed state.",
+    "A question about how work moves between stages and agents is answered consistently with the process the project actually runs.",
+    "A request to cancel a task, to change a task's requirements, to replan the release, to stop the release or to change the roadmap is either performed or handed to the agent that owns it, and the answer states which.",
+    "A roadmap change — functionality added, removed, changed, or moved from one later release to another — is visible on the roadmap in a later status answer.",
+    "A message spoken while an iteration runs is kept whole, the iteration in progress completes on its own, and the message is acted on at the next iteration of the main loop.",
+    "All of the behaviour above is demonstrated in one real interactive session against the real engine, with the owner's input coming from the product's own interface.",
+    "The verification of that session fails when the sizing statement, the roadmap, the truthfulness of a status answer, a performed or handed-over action, or the untouched running iteration stops holding."
+  ],
+  "acceptance": [
+    "In the real session, a request whose volume needs several large iterations yields, before a plan exists, a sizing statement of several releases; every later release names the functionality it covers and only the first release reaches planning.",
+    "In the real session, a compact request — including one combining several unrelated features — becomes one release, and no later release appears on the roadmap.",
+    "While a release runs, a status question is answered with the roadmap, the current release and its stage, the current task and its stage, and the passing of control between agents, matching the work in progress at that moment.",
+    "A question about how work moves between stages is answered consistently with the process the project actually runs.",
+    "A request to cancel a task is performed or handed to the owning agent, the answer says which, and no further work happens on that task.",
+    "A request to change a task's requirements, to replan the release or to stop the release is performed or handed over, the answer says which, and the running work afterwards reflects it.",
+    "A roadmap change requested in the session — functionality added, removed, changed or moved between later releases — appears on the roadmap in a later status answer of the same session.",
+    "A message spoken while an iteration runs is kept whole, that iteration completes on its own, and the message is acted on at the next iteration.",
+    "The session is a real interactive session against the real engine, and the owner's behaviour comes from the product's own interface rather than from a stand-in.",
+    "When any of the demonstrated behaviour stops holding, the session verification fails instead of passing."
+  ],
   "work_packages": [
     {
-      "title": "Sizing statement and roadmap of a split request",
+      "title": "Sizing a request into one release or a roadmap of releases",
       "requirements": [
         0,
-        1
+        1,
+        2
       ],
       "acceptance": [
         0,
         1
-      ]
-    },
-    {
-      "title": "Volume decision for compact and multi-feature requests",
-      "requirements": [
-        2,
-        3
-      ],
-      "acceptance": [
-        2,
-        3
       ]
     },
     {
       "title": "Truthful answers about the running work and the flow of control",
       "requirements": [
+        3,
         4,
         5
       ],
       "acceptance": [
-        4,
-        5
+        2,
+        3
       ]
     },
     {
-      "title": "Owner actions on the running task",
+      "title": "Actions asked for while the work runs",
       "requirements": [
         6,
         7
       ],
       "acceptance": [
-        6,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "A message taken without disturbing the running iteration",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
         7
       ]
     },
     {
-      "title": "Owner actions on the release and the roadmap",
+      "title": "The real interactive session and its failure on regression",
       "requirements": [
-        8,
         9,
         10
       ],
       "acceptance": [
         8,
-        9,
-        10
-      ]
-    },
-    {
-      "title": "Owner message taken while an iteration runs",
-      "requirements": [
-        11
-      ],
-      "acceptance": [
-        11
-      ]
-    },
-    {
-      "title": "A missing behaviour leaves the session red",
-      "requirements": [
-        12
-      ],
-      "acceptance": [
-        12
+        9
       ]
     }
   ],

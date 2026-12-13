@@ -11,7 +11,7 @@
 | Repository | `main` |
 | Status | Specification |
 | Version | 1.0.0 |
-| Created | 2026-12-13T10:57:36+00:00 |
+| Created | 2026-12-13T17:12:31+00:00 |
 | Source | Plan `20261213103833_size-a-large-product-request-by-volume-i` |
 | Author | Forgel requirements writer |
 
@@ -21,17 +21,17 @@
 
 ## Overview
 
-Forgel has been changed so that a large request is sized by volume into a roadmap of releases with only the first one planned, and so that the chat agent answers about and acts on the running work without interrupting it. None of this behaviour has ever been observed together in one real interactive session against the real engine. Every earlier proof covers a single piece in isolation, so a regression that removes the sizing statement, the roadmap, a truthful status answer, a change carried out while a release runs, or the non-interrupting delivery of an owner message can pass unnoticed.
+The sizing of a large request into releases, the living roadmap, and the chat agent's real-time answers and actions are specified for the engine but have never been shown end to end in a real interactive session; without that proof the behaviour can silently disappear again, as earlier runtime behaviour has.
 
-**Outcome:** One real interactive session against the real engine shows, in front of an observer and end to end, the sizing statement on a large request, the roadmap it records, the plan confined to the first release, truthful answers about the release, the task and the flow of control, every change action either carried out or handed to the owning agent with the answer stating which, and an owner message taken at the next iteration while the running iteration completes untouched. The session's verification ends red whenever any of these behaviours is missing.
+**Outcome:** One real interactive session against the real engine demonstrates the sizing statement on a large request, the roadmap of later releases it records with only the first release planned, truthful answers about the running release and task, every requested action either performed or handed to the owning agent, and a message taken at the next iteration without cutting the running iteration short; the same verification fails when any of that stops holding.
 
 ## Product Intent
 
-The owner wants Forgel to stop treating every request as one release: a request that genuinely needs several large iterations must become a sequence of releases held on a roadmap, with only the first planned now, and that roadmap must stay a working tool the owner edits and the chat agent reads. In parallel the chat agent must become an operative channel over the running work — the owner asks where the work stands and gets a true answer, and any change the owner asks for is identified and performed or handed to the agent that owns it on the next iteration of the main loop.
+The owner wants Forgel to stop treating every request as one release: a request that genuinely needs several large iterations is cut into a sequence of releases held on a living roadmap, only the first release is planned now, and the chat agent becomes an operative channel that answers truthfully about the running work and identifies and performs or routes whatever change the owner asks for (D-053 … D-065).
 
 ## User Experience
 
-The owner writes a large request as usual. Before any plan exists, Forgel states the sizing it took: either the request is one release and planning starts, or it is several releases, the first of which is planned and the rest appear as named later releases with their functionality. While the release runs, the owner types at any time: where are we, and gets the current stage of the release and of the running task together with the roadmap and the order in which control passes between agents; drop that task, change what a task must do, replan the release with this added feature, stop this release, move that item to the next release, and each is carried out or handed to the owning agent, with the answer stating which. Nothing the owner says waits for the running iteration to end, and nothing the owner says cuts the running iteration short.
+The owner writes a large request as usual. Before any plan exists, Forgel states the sizing it took: either the request is one release and planning starts, or it is several releases, the first of which is planned and the rest appear as named later releases with the functionality each covers. While the release runs, the owner may speak at any moment: the message is kept whole and the running iteration is never interrupted — it completes on its own, and the message is taken at the next iteration of the main loop. The owner asks where the work stands and gets an answer about the roadmap, the current release and its stage, the current task and its stage, and how control passes between agents, an answer that matches the work in progress at the moment it is given. The owner asks to drop a task, change what a task must do, replan the release, stop the release or move an item on the roadmap, and each is carried out or handed to the owning agent, with the answer stating which.
 
 ## Roadmap
 
@@ -39,125 +39,109 @@ The owner writes a large request as usual. Before any plan exists, Forgel states
 
 ## Goals
 
-- A real interactive session against the real engine shows the sizing statement, the roadmap it records and the plan confined to the first release.
-- The same session shows truthful answers about the roadmap, the release and its stage, the current task and its stage, and the order in which control passes between agents.
-- The same session shows each change action the owner may ask for carried out or handed to the owning agent, with the answer stating which.
-- The same session shows an owner message taken at the next iteration while the running iteration completes untouched.
-- The session's result is red whenever any of these behaviours is missing, so it can no longer dissolve silently.
+- The whole behaviour — sizing, roadmap, truthful status answers, performed or handed-over actions, and a message taken without disturbing running work — is demonstrated once, end to end, in a real interactive session.
+- The later releases of a split request stay available on a roadmap the owner edits and the chat agent reads.
+- The owner can ask where the work stands at any moment and get an answer that matches the running work.
+- The owner can change the work while it runs, and the change is performed or routed without disturbing the iteration in progress.
+- A regression in any of this behaviour makes the session verification fail.
 
 ## Non-Goals
 
-- Starting a later roadmap release automatically once the first one is published.
-- Letting an agent add, remove, change or reorder roadmap items without an owner decision.
-- Changing the interactive client's rendering, project modes, command surface or terminal behaviour.
-- Replacing the recorded agent question mechanism.
-- Changing the sizing criteria, the planner or the auditor.
-- Changing the release version or tag policy.
+- Starting a later roadmap release automatically once the first one is published
+- Letting an agent change the roadmap without an owner decision
+- Replacing or changing the recorded agent question mechanism, the project modes, the command surface or the terminal behaviour
+- Changing the release version or tag policy
+- Changing how a release is audited, published or deployed
+- Re-deciding the sizing rules themselves; this task proves the recorded behaviour
 
 ## User Decisions
 
 | ID | Decision | Source |
 |----|----------|--------|
 | — | Before planning, the product agent estimates the volume of work and decides whether the request goes to the planner as one release or is split into several. | D-053, owner message item 1 |
-| — | The product agent has access to the full repository-reading toolset and to web search and web fetch so it can research when the volume estimate needs it. | D-054, owner message item 1 |
-| — | The split is decided by the volume of work and not by the number of independent work streams: a relatively compact request stays one release, and one release may contain several unrelated features. | D-055, owner message item 1 |
-| — | Only the first release of a split request is handed to the planner; every later release is recorded on the roadmap with its own set of functionality. | D-056, owner message item 1 |
-| — | The agents that work with the owner's decisions, the planner and the auditor, must know the new behaviour and account for the bounded volume of one release. | D-057, owner message item 1 |
-| — | The roadmap is living: the owner can later add to it, remove from it, change items and move them from one release to another. | D-058, owner message item 1 |
-| — | The chat agent has access to the roadmap as an operative working tool. | D-059, owner message item 1 |
-| — | At any moment during a release the owner can ask for the current status and request any changes. | D-060, owner message item 2 |
-| — | An owner message is handled in the main loop on the nearest iteration, and the iteration in progress is not interrupted. | D-061, owner message item 2 |
-| — | The chat agent has access to the roadmap, the current release and its current stage, the current task and its stage, and the runtime's control flow, and answers any question about them. | D-062, owner message item 2 |
-| — | The chat agent determines the action a request needs and can call it directly or hand control to another agent. | D-063, owner message item 2 |
-| — | The owner may ask, while work runs, for actions related or unrelated to the current release: add or remove functionality, cancel or change a specific task, add to or correct their own requirements, stop the work on a release, and add to or change the plans for later releases. | D-064, owner message item 2 |
-| — | The chat agent needs the ability to cancel a task, to change a task's requirements, to replan a release with the new requirements, to stop the work on a release and to update the roadmap. | D-065, owner message item 2 |
-| — | End-to-end verification is the real user experience on the full product stack: an interactive console product is verified as a real interactive session, user behaviour is never replaced by a stub, a fake screen, a recorded transcript or simulated input, and a skipped check is never a pass. | D-112 (FORGEL.md Native Rules) and the project's end-to-end verification rules |
-| — | Real-terminal end-to-end verification remains mandatory and must fail on a regression. | D-051 (and D-019, D-020 for the client surface) |
-| — | A task is proven by the unit tests of its repository plus only the end-to-end commands its specification declares as affected; the release audit runs the full declared set once. | FORGEL.md Tests and the project rules |
+| — | The product agent has access to the full repository-reading toolset and to web search and web fetch so it can research when the volume estimate needs it. | D-054 |
+| — | The split is decided by the volume of work and not by the number of independent work streams: a compact request stays one release, and one release may contain several unrelated features. | D-055 |
+| — | Only the first release of a split request is handed to the planner; every later release is recorded on the roadmap with its own set of functionality. | D-056 |
+| — | The agents that work with the owner's decisions, the planner and the auditor, must account for the bounded volume of one release instead of working from the owner's full request. | D-057 |
+| — | The roadmap is living: the owner can add to it, remove from it, change items and move them from one release to another. | D-058 |
+| — | The chat agent has access to the roadmap as an operative working tool. | D-059 |
+| — | At any moment during a release the owner can ask for the current status and request any changes. | D-060 |
+| — | An owner message is handled in the main loop on the nearest iteration, and the iteration in progress is not interrupted. | D-061 |
+| — | The chat agent has access to the roadmap, the current release and its stage, the current task and its stage, and the runtime's control flow, and answers any question about them. | D-062 |
+| — | The chat agent determines the action a request needs and can call it directly or hand control to another agent. | D-063 |
+| — | The owner may ask, while work runs, for actions related or unrelated to the current release: add or remove functionality, cancel or change a specific task, correct their own requirements, stop the work on a release, and change the plans for later releases. | D-064 |
+| — | The chat agent needs the ability to cancel a task, change a task's requirements, replan a release, stop the work on a release and update the roadmap. | D-065 |
+| — | Verification must be a full end-to-end run covering the main usage scenarios, and verification on stand-ins or simulated input does not count; the real behaviour must be exercised. | D-019, D-020, D-051 |
+| — | End-to-end verification is the real user experience on the full product stack; an interactive console product is verified as a real interactive session, and a skipped or simulated check is never a pass. | D-112 |
 
 ## Functional Requirements
 
-- **FR-1**: [R1] In a real interactive session against the real engine, a product request whose volume needs several large iterations is answered with a sizing statement, given before any plan exists, that states the split and names each resulting release together with the functionality it covers.
-- **FR-2**: [R2] In that session the roadmap of the split request is readable from the conversation, lists the later releases in order with the functionality each covers, and the plan that follows covers only the first release.
-- **FR-3**: [R3] In that session a product request of compact volume is answered as one release, planning starts for it, and no later release is recorded.
-- **FR-4**: [R4] In that session a product request that combines several unrelated features of compact volume is answered as one release rather than split.
-- **FR-5**: [R5] While a release runs in that session, a question about where the work stands is answered with the current release and its current stage, the current task and its current stage, and the roadmap, and the answer matches the state the engine held at the moment the question was answered.
-- **FR-6**: [R6] While a release runs in that session, a question about the order in which control passes between agents is answered correctly from the project's current process description.
-- **FR-7**: [R7] While the release runs, the owner's request to cancel a specific task is carried out or handed to the owning agent, the answer states which, and the task is no longer running afterwards.
-- **FR-8**: [R8] While the release runs, the owner's request to change what a specific task must do is carried out or handed to the owning agent, the answer states which, and the task's requirements afterwards hold the change.
-- **FR-9**: [R9] The owner's request to replan the release with an added feature is carried out or handed to the owning agent, the answer states which, and the release's plan afterwards holds the added feature.
-- **FR-10**: [R10] The owner's request to stop the work on the release is carried out or handed to the owning agent, the answer states which, and the release is no longer running afterwards.
-- **FR-11**: [R11] The owner's request to move an item to a later release is carried out or handed to the owning agent, the answer states which, and the roadmap afterwards holds that item in the later release and no longer in its earlier place.
-- **FR-12**: [R12] A message the owner writes while an iteration of the main loop is running is taken at the next iteration, and the iteration that was running completes and delivers its own result without being cut short.
-- **FR-13**: [R13] The real interactive session is judged step by step, each step naming what was expected and what was observed; a step that cannot be exercised counts as a failure and never as a skip, and one failed step leaves the session's result red.
+- **FR-1**: Before any plan exists, a large product request produces a stated sizing decision that says whether the request is one release or several.
+- **FR-2**: When the sizing decision is several releases, the roadmap of later releases is visible, each later release is named with the functionality it covers, and only the first release proceeds to planning.
+- **FR-3**: A request of compact volume, including one that combines several unrelated features, produces one release with no later release on the roadmap.
+- **FR-4**: While a release runs, a question about the current status is answered with the roadmap, the current release and its stage, the current task and its stage, and the order in which control passes between agents.
+- **FR-5**: A status answer describes the work in progress at the moment the answer is given, never an earlier or assumed state.
+- **FR-6**: A question about how work moves between stages and agents is answered consistently with the process the project actually runs.
+- **FR-7**: A request to cancel a task, to change a task's requirements, to replan the release, to stop the release or to change the roadmap is either performed or handed to the agent that owns it, and the answer states which.
+- **FR-8**: A roadmap change — functionality added, removed, changed, or moved from one later release to another — is visible on the roadmap in a later status answer.
+- **FR-9**: A message spoken while an iteration runs is kept whole, the iteration in progress completes on its own, and the message is acted on at the next iteration of the main loop.
+- **FR-10**: All of the behaviour above is demonstrated in one real interactive session against the real engine, with the owner's input coming from the product's own interface.
+- **FR-11**: The verification of that session fails when the sizing statement, the roadmap, the truthfulness of a status answer, a performed or handed-over action, or the untouched running iteration stops holding.
 
 ## User Stories
 
-- As the owner, I want to watch a large request being sized in a real session so that I see with my own eyes that it becomes a roadmap of releases instead of one impossible plan.
-- As the owner, I want to read the roadmap of later releases in the session so that what comes next is visible before anything is planned.
-- As the owner, I want to ask where the work stands while it runs and get the true stage of the release and of the task so that I do not have to guess.
-- As the owner, I want to cancel a task or change what a task must do from the session so that a mistake is corrected while the work runs.
-- As the owner, I want to replan the release, stop the release or move an item to a later release from the session so that the plan follows my priorities mid-flight.
-- As the owner, I want the answer to say whether my request was carried out or handed to another agent so that I know what actually happened.
-- As the owner, I want my message taken without the running iteration being thrown away so that no work is wasted when I speak.
+- As the owner, I want one real session to show the sizing of my large request so that I can see the split happening instead of taking it on trust.
+- As the owner, I want the later releases of my request kept on a roadmap shown in the session so that I can see and reorder what comes next.
+- As the owner, I want to ask where the work stands at any moment and get an answer that matches the running work so that I never have to guess the stage of the release or the task.
+- As the owner, I want to change, stop or drop work from the session so that a mistake is corrected while the release runs.
+- As the owner, I want my message to be taken at the next iteration without breaking the step in progress so that the running step is never wasted.
+- As the owner, I want this verification to fail when the behaviour regresses so that it cannot silently dissolve as it has before.
 
 ## Acceptance Criteria
 
-- **AC-1**: [AC1] The session shows, for a request the sizing judged to need several releases, a statement naming each release and the functionality it covers, given before any plan exists.
-- **AC-2**: [AC2] The session shows the roadmap with the later releases in order and the functionality each covers, and the plan afterwards covers only the first release.
-- **AC-3**: [AC3] The session shows a compact request accepted as one release with no later release recorded.
-- **AC-4**: [AC4] The session shows a request combining several unrelated compact features accepted as one release instead of split.
-- **AC-5**: [AC5] While the release runs, the session shows a status question answered with the current release and its stage, the current task and its stage and the roadmap, matching the state the engine held at the moment of the answer.
-- **AC-6**: [AC6] While the release runs, the session shows a question about the order in which control passes between agents answered correctly.
-- **AC-7**: [AC7] The session shows the owner's request to cancel a task carried out or handed to the owning agent, states which, and shows the task no longer running afterwards.
-- **AC-8**: [AC8] The session shows the owner's request to change a task's requirements carried out or handed to the owning agent, states which, and shows the task's requirements holding the change afterwards.
-- **AC-9**: [AC9] The session shows the owner's request to replan the release with an added feature carried out or handed to the owning agent, states which, and shows the release plan holding the added feature afterwards.
-- **AC-10**: [AC10] The session shows the owner's request to stop the release carried out or handed to the owning agent, states which, and shows the release no longer running afterwards.
-- **AC-11**: [AC11] The session shows the owner's request to move an item to a later release carried out or handed to the owning agent, states which, and shows the roadmap holding the item in the later release afterwards.
-- **AC-12**: [AC12] The session shows a message written while an iteration runs taken at the next iteration while the running iteration's own result still arrives complete and uncut.
-- **AC-13**: [AC13] When a step of the session is not exercised or a judged behaviour is missing, the session's result is red and names the missing behaviour instead of passing.
+- **AC-1**: In the real session, a request whose volume needs several large iterations yields, before a plan exists, a sizing statement of several releases; every later release names the functionality it covers and only the first release reaches planning.
+- **AC-2**: In the real session, a compact request — including one combining several unrelated features — becomes one release, and no later release appears on the roadmap.
+- **AC-3**: While a release runs, a status question is answered with the roadmap, the current release and its stage, the current task and its stage, and the passing of control between agents, matching the work in progress at that moment.
+- **AC-4**: A question about how work moves between stages is answered consistently with the process the project actually runs.
+- **AC-5**: A request to cancel a task is performed or handed to the owning agent, the answer says which, and no further work happens on that task.
+- **AC-6**: A request to change a task's requirements, to replan the release or to stop the release is performed or handed over, the answer says which, and the running work afterwards reflects it.
+- **AC-7**: A roadmap change requested in the session — functionality added, removed, changed or moved between later releases — appears on the roadmap in a later status answer of the same session.
+- **AC-8**: A message spoken while an iteration runs is kept whole, that iteration completes on its own, and the message is acted on at the next iteration.
+- **AC-9**: The session is a real interactive session against the real engine, and the owner's behaviour comes from the product's own interface rather than from a stand-in.
+- **AC-10**: When any of the demonstrated behaviour stops holding, the session verification fails instead of passing.
 
 ## Work Packages
 
-### 1. Sizing statement and roadmap of a split request
-- [R1] In a real interactive session against the real engine, a product request whose volume needs several large iterations is answered with a sizing statement, given before any plan exists, that states the split and names each resulting release together with the functionality it covers.
-- [R2] In that session the roadmap of the split request is readable from the conversation, lists the later releases in order with the functionality each covers, and the plan that follows covers only the first release.
-- [AC1] The session shows, for a request the sizing judged to need several releases, a statement naming each release and the functionality it covers, given before any plan exists.
-- [AC2] The session shows the roadmap with the later releases in order and the functionality each covers, and the plan afterwards covers only the first release.
+### 1. Sizing a request into one release or a roadmap of releases
+- Before any plan exists, a large product request produces a stated sizing decision that says whether the request is one release or several.
+- When the sizing decision is several releases, the roadmap of later releases is visible, each later release is named with the functionality it covers, and only the first release proceeds to planning.
+- A request of compact volume, including one that combines several unrelated features, produces one release with no later release on the roadmap.
+- In the real session, a request whose volume needs several large iterations yields, before a plan exists, a sizing statement of several releases; every later release names the functionality it covers and only the first release reaches planning.
+- In the real session, a compact request — including one combining several unrelated features — becomes one release, and no later release appears on the roadmap.
 
-### 2. Volume decision for compact and multi-feature requests
-- [R3] In that session a product request of compact volume is answered as one release, planning starts for it, and no later release is recorded.
-- [R4] In that session a product request that combines several unrelated features of compact volume is answered as one release rather than split.
-- [AC3] The session shows a compact request accepted as one release with no later release recorded.
-- [AC4] The session shows a request combining several unrelated compact features accepted as one release instead of split.
+### 2. Truthful answers about the running work and the flow of control
+- While a release runs, a question about the current status is answered with the roadmap, the current release and its stage, the current task and its stage, and the order in which control passes between agents.
+- A status answer describes the work in progress at the moment the answer is given, never an earlier or assumed state.
+- A question about how work moves between stages and agents is answered consistently with the process the project actually runs.
+- While a release runs, a status question is answered with the roadmap, the current release and its stage, the current task and its stage, and the passing of control between agents, matching the work in progress at that moment.
+- A question about how work moves between stages is answered consistently with the process the project actually runs.
 
-### 3. Truthful answers about the running work and the flow of control
-- [R5] While a release runs in that session, a question about where the work stands is answered with the current release and its current stage, the current task and its current stage, and the roadmap, and the answer matches the state the engine held at the moment the question was answered.
-- [R6] While a release runs in that session, a question about the order in which control passes between agents is answered correctly from the project's current process description.
-- [AC5] While the release runs, the session shows a status question answered with the current release and its stage, the current task and its stage and the roadmap, matching the state the engine held at the moment of the answer.
-- [AC6] While the release runs, the session shows a question about the order in which control passes between agents answered correctly.
+### 3. Actions asked for while the work runs
+- A request to cancel a task, to change a task's requirements, to replan the release, to stop the release or to change the roadmap is either performed or handed to the agent that owns it, and the answer states which.
+- A roadmap change — functionality added, removed, changed, or moved from one later release to another — is visible on the roadmap in a later status answer.
+- A request to cancel a task is performed or handed to the owning agent, the answer says which, and no further work happens on that task.
+- A request to change a task's requirements, to replan the release or to stop the release is performed or handed over, the answer says which, and the running work afterwards reflects it.
+- A roadmap change requested in the session — functionality added, removed, changed or moved between later releases — appears on the roadmap in a later status answer of the same session.
 
-### 4. Owner actions on the running task
-- [R7] While the release runs, the owner's request to cancel a specific task is carried out or handed to the owning agent, the answer states which, and the task is no longer running afterwards.
-- [R8] While the release runs, the owner's request to change what a specific task must do is carried out or handed to the owning agent, the answer states which, and the task's requirements afterwards hold the change.
-- [AC7] The session shows the owner's request to cancel a task carried out or handed to the owning agent, states which, and shows the task no longer running afterwards.
-- [AC8] The session shows the owner's request to change a task's requirements carried out or handed to the owning agent, states which, and shows the task's requirements holding the change afterwards.
+### 4. A message taken without disturbing the running iteration
+- A message spoken while an iteration runs is kept whole, the iteration in progress completes on its own, and the message is acted on at the next iteration of the main loop.
+- A message spoken while an iteration runs is kept whole, that iteration completes on its own, and the message is acted on at the next iteration.
 
-### 5. Owner actions on the release and the roadmap
-- [R9] The owner's request to replan the release with an added feature is carried out or handed to the owning agent, the answer states which, and the release's plan afterwards holds the added feature.
-- [R10] The owner's request to stop the work on the release is carried out or handed to the owning agent, the answer states which, and the release is no longer running afterwards.
-- [R11] The owner's request to move an item to a later release is carried out or handed to the owning agent, the answer states which, and the roadmap afterwards holds that item in the later release and no longer in its earlier place.
-- [AC9] The session shows the owner's request to replan the release with an added feature carried out or handed to the owning agent, states which, and shows the release plan holding the added feature afterwards.
-- [AC10] The session shows the owner's request to stop the release carried out or handed to the owning agent, states which, and shows the release no longer running afterwards.
-- [AC11] The session shows the owner's request to move an item to a later release carried out or handed to the owning agent, states which, and shows the roadmap holding the item in the later release afterwards.
-
-### 6. Owner message taken while an iteration runs
-- [R12] A message the owner writes while an iteration of the main loop is running is taken at the next iteration, and the iteration that was running completes and delivers its own result without being cut short.
-- [AC12] The session shows a message written while an iteration runs taken at the next iteration while the running iteration's own result still arrives complete and uncut.
-
-### 7. A missing behaviour leaves the session red
-- [R13] The real interactive session is judged step by step, each step naming what was expected and what was observed; a step that cannot be exercised counts as a failure and never as a skip, and one failed step leaves the session's result red.
-- [AC13] When a step of the session is not exercised or a judged behaviour is missing, the session's result is red and names the missing behaviour instead of passing.
+### 5. The real interactive session and its failure on regression
+- All of the behaviour above is demonstrated in one real interactive session against the real engine, with the owner's input coming from the product's own interface.
+- The verification of that session fails when the sizing statement, the roadmap, the truthfulness of a status answer, a performed or handed-over action, or the untouched running iteration stops holding.
+- The session is a real interactive session against the real engine, and the owner's behaviour comes from the product's own interface rather than from a stand-in.
+- When any of the demonstrated behaviour stops holding, the session verification fails instead of passing.
 
 ## End-to-end Scope
 
@@ -165,31 +149,27 @@ The owner writes a large request as usual. Before any plan exists, Forgel states
 
 ## Scope Boundaries
 
-- A real interactive session against the real engine in which the owner writes a large product request and observes the sizing statement before any plan exists.
-- The same session showing the roadmap of later releases, each named with the functionality it covers, and the plan confined to the first release.
-- The same session showing a compact request, and a request of several unrelated compact features, each accepted as one release.
-- The same session, while a release runs, answering a status question with the current release and its stage, the current task and its stage, and the roadmap.
-- The same session answering a question about the order in which control passes between agents.
-- The same session carrying out, and stating as carried out or handed to the owning agent, the owner's requests to cancel a task and to change a task's requirements.
-- The same session carrying out, and stating as carried out or handed to the owning agent, the owner's requests to replan the release, to stop the release and to move an item to a later release.
-- The same session taking an owner message written during a running iteration at the next iteration of the main loop while the running iteration completes without being cut short.
-- The session's verification ending red whenever any of these behaviours is missing, so the behaviour cannot silently dissolve.
-- Starting a later roadmap release automatically once the first one is published.
-- Letting an agent add, remove, change or reorder roadmap items without an owner decision.
-- Changing the interactive client's rendering, project modes, command surface or terminal behaviour.
-- Replacing the recorded agent question mechanism.
-- Changing the sizing criteria, the planner or the auditor.
-- Changing the release version or tag policy.
+- One real interactive session that exercises sizing, roadmap, status answers, requested actions and a message spoken during running work
+- The sizing decision stated before any plan, and the roadmap of later releases recorded with only the first release planned
+- Status answers about the running release, the running task and the flow of control between agents
+- Actions requested from the session: cancel a task, change a task's requirements, replan the release, stop the release, change the roadmap
+- A message that arrives while an iteration runs and is taken at the next iteration without interrupting the current one
+- Verification of that session that fails when any of these behaviours regresses
+- Starting a later roadmap release automatically once the first one is published
+- Letting an agent change the roadmap without an owner decision
+- Replacing or changing the recorded agent question mechanism, the project modes, the command surface or the terminal behaviour
+- Changing the release version or tag policy
+- Changing how a release is audited, published or deployed
+- Re-deciding the sizing rules themselves; this task proves the recorded behaviour
 
 ## Risks
 
-- Because the external model's answers are supplied by the verification arrangement, the session proves what the engine does with those answers rather than how a live model would size a request; a live model may size differently and the session would still be green.
-- The roadmap and the sizing statement can be shown once and then drift from the recorded state; the session must be judged on what the engine recorded, not on what the dialogue happened to print.
-- A status answer can be produced from state read at an earlier moment and still look right; only comparing it with the state held at the moment of the answer makes the behaviour meaningful.
-- Taking an owner message at the next iteration can be mistaken for interrupting the running one; unless the session also shows the running iteration's own result arriving complete, non-interruption is not proven.
-- A long session can run past its allotted time and be reported as a pass; a step that did not exercise its behaviour has to leave the result red.
-- One behaviour can hide behind another exercised in the same step; each judged behaviour needs its own named step.
-- If the supplied answers are adjusted to fit a broken engine, the proof turns green on a product that regressed; the result must be judged on the behaviour, not on the answers matching.
+- The proof degrades into a replayed transcript or a stand-in interface and then no longer demonstrates the real interactive behaviour.
+- Status answers built from stale state pass a weak verification and still tell the owner something untrue about the running work.
+- Handling an owner message at the next iteration can be reported as an interruption, which contradicts D-061 and hides whether the running iteration was preserved.
+- One session run that exercises several behaviours at once can mask which behaviour failed, so a failure has to be readable as a named behaviour.
+- Sizing calibrated too aggressively inside the demonstrated scenario turns every request into a roadmap; calibrated too generously it never demonstrates a split at all.
+- The real interactive session depends on a terminal capability being available; without it the proof cannot run and the task is blocked rather than passed.
 
 ## Open Questions
 
@@ -197,24 +177,24 @@ The owner writes a large request as usual. Before any plan exists, Forgel states
 
 ## Assumptions
 
-- The engine's own interactive session is the user surface proven here; the client's terminal surface belongs to the client side of the product and is proven by its own verification.
-- The conversation is where the owner sees the sizing statement and the roadmap, because the chat agent reads the same state.
-- During the proof the external model's answers are supplied by the verification arrangement used for the project's other offline checks; everything the engine does with those answers stays real.
-- A request is judged compact or large by the volume of work, so a session that includes a compact multi-feature request and a genuinely large request exercises both sides of the decision.
-- A roadmap change and a release replan stay separate actions: moving an item into the current release is a replan, moving it between later releases is a roadmap change, and a request that does both performs both in that order.
-- After the first release of a split request is published, Forgel stops and reports the roadmap; starting the next release remains the owner's decision.
+- After the first release of a split request is published, the product stops and reports the roadmap; starting the next release remains the owner's decision.
+- The roadmap is kept as part of the project's own history so that the owner and the chat agent read the same version.
+- The sizing answer states the decision and, when the request is split, names the releases and what each covers.
+- A roadmap change and a release replan are separate actions: moving an item into the current release is a replan, moving it between later releases is a roadmap change, and a request that does both performs both in that order.
+- Answers about the flow of control come from the project's current process description rather than from the chat agent's memory.
+- The interactive session used for this proof is the engine's own interactive session surface, which is where sizing, the roadmap, status answers and actions live.
+- A message taken at the next iteration means: kept in full while the current iteration finishes on its own, then read by the main loop before it begins the following iteration.
 
 ## Related Documents
 
+- docs/program/decisions.md
+- docs/program/state.md
 - FORGEL.md
 - AGENTS.md
-- environment.yaml
-- tests/e2e/README.md
-- docs/program/decisions.md
 
 ## Revision History
 
-- 1.0.0 — initial specification for the task that proves the sizing, roadmap, live answers, running-work actions and non-interrupting delivery in a real interactive session against the real engine.
-- 1.1.0 — split the requirements and acceptance into cohesive work packages of at most four acceptance criteria each and removed implementation detail from requirements, acceptance, constraints, goals, user stories, risks and assumptions.
-- 1.2.0 — gave every work package an explicit name and title so no package is unnamed, and kept the wording free of commands, file paths, identifiers and runtime steps.
-- 1.3.0 — expressed the work packages as their own grouped entries with integer indices covering every requirement and acceptance criterion exactly once.
+- 1.0.0 — initial specification of the real interactive session proof for sizing, roadmap, live status and in-flight actions.
+- 1.1.0 — split the requirements and acceptance criteria into cohesive work packages of at most four acceptance criteria each.
+- 1.2.0 — aligned the user experience description with the recorded rule that an owner message is taken at the next iteration while the running iteration completes untouched; removed the contradictory claim that nothing waits for the running iteration to end.
+- 1.3.0 — gave every work package a title, and removed the carried test command so the document states behaviour only.
