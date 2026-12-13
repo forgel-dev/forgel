@@ -17,11 +17,12 @@ import re
 import shutil
 import subprocess
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from . import git_ops
 from .artifacts import ensure_dir, write_json, write_text
 from . import product
@@ -38,7 +39,12 @@ from .e2e_layout import (
     e2e_entry,
     ensure_e2e_location,
 )
-from .environment import load_environment
+from .environment import (
+    Environment,
+    environment_path,
+    load_environment,
+    render_environment,
+)
 from .layout import (
     DEFAULT_CONTROL_DIR,
     PATHS_FILE,
@@ -1711,6 +1717,7 @@ def extract_control(
         raise AdoptError(
             "control extraction is only available for linked projects"
         )
+    environment = load_environment(layout)
     if layout.control.resolve() != layout.root.resolve():
         raise AdoptError("the project state is already in a separate repository")
     target = (
@@ -1827,6 +1834,44 @@ def extract_control(
                 "depends_on": depends_on,
             },
         )
+        if environment is not None:
+            # The launch declaration follows the scenarios: the e2e
+            # repository carries the e2e commands, the engine dependency and
+            # the repository the commands run in; the project contract keeps
+            # the product's build, setup and environment.
+            e2e_environment = replace(
+                environment,
+                repo=E2E_ID,
+                e2e=tuple(
+                    re.sub(
+                        r"^env PYTHONPATH=src\s+", "", command
+                    )
+                    for command in environment.e2e
+                ),
+                setup=(
+                    f"python -m pip install forgel=={__version__}",
+                ),
+                env=tuple(
+                    (name, value)
+                    for name, value in environment.env
+                    if name != "PYTHONPATH"
+                ),
+            )
+            write_text(
+                e2e_target / "environment.yaml",
+                render_environment(e2e_environment),
+            )
+            write_text(
+                environment_path(layout),
+                render_environment(
+                    replace(
+                        environment,
+                        e2e=(),
+                        e2e_scenarios=(),
+                        e2e_requires=(),
+                    )
+                ),
+            )
         try:
             git_ops.commit_paths(
                 layout.root,

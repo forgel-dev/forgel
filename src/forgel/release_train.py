@@ -1538,9 +1538,9 @@ def _run_program_e2e(
     """
 
     from . import task_qa, watchdog
-    from .environment import load_environment
+    from .environment import load_e2e_environment
 
-    environment = load_environment(layout)
+    environment = load_e2e_environment(layout)
     if environment is None or not environment.e2e:
         return (
             "The environment contract declares no program e2e commands.",

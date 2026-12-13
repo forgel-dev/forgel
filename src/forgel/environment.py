@@ -63,6 +63,7 @@ E2E_REQUIREMENTS = {
     "docker",
 }
 REPO_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
+E2E_REPO_ID = "e2e"
 ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
 RESERVED_ENV = {"HOME", "TMPDIR"}
 PYTHON_NAMES = {"python", "python3"}
@@ -652,6 +653,41 @@ def environment_path(layout: ProjectLayout) -> Path:
         if candidate.is_file():
             return candidate
     return control
+
+
+def load_e2e_environment(layout: ProjectLayout) -> Environment | None:
+    """Read the launch contract of the e2e repository, else the project's.
+
+    When the e2e scenarios live in their own repository, that repository
+    carries their launch declaration: the e2e commands, the setup that
+    installs the engine and the repository the commands run in. The project
+    contract stays the source for everything else. Without an e2e repository
+    the project contract is the only one.
+    """
+
+    e2e_path = None
+    for entry in entries(layout):
+        if str(entry.get("id") or "") == E2E_REPO_ID:
+            e2e_path = layout.repo_path(E2E_REPO_ID) / FILENAME
+            break
+    if e2e_path is None or not e2e_path.is_file():
+        return load_environment(layout)
+    try:
+        text = e2e_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise EnvironmentError(
+            f"{e2e_path}: cannot read: {exc}"
+        ) from exc
+    environment = parse_environment(
+        text, source=str(e2e_path), base=e2e_path.parent
+    )
+    known = {entry["id"] for entry in entries(layout)}
+    repo_id = environment.repository(layout)
+    if environment.repo and repo_id not in known:
+        raise EnvironmentError(
+            f"{e2e_path}: the repository {repo_id!r} is not in the project"
+        )
+    return environment
 
 
 def load_environment(layout: ProjectLayout) -> Environment | None:

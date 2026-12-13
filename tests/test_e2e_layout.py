@@ -10,6 +10,7 @@ from forgel import e2e_layout
 from forgel.adopt import extract_control
 from forgel.artifacts import write_json, write_text
 from forgel.config import Settings
+from forgel.environment import load_e2e_environment, load_environment
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.program_manifest import entries
@@ -243,6 +244,14 @@ class E2ELayoutTest(unittest.TestCase):
         e2e = layout.root / "e2e"
         e2e.mkdir(parents=True)
         write_text(e2e / "check.py", "print('e2e')\n")
+        write_text(
+            layout.root / "environment.yaml",
+            "image: python:3.12\n"
+            "repo: main\n"
+            "setup:\n  - python -m pip install -r requirements.txt\n"
+            "e2e:\n  - env PYTHONPATH=src python e2e/check.py\n"
+            "env:\n  PYTHONPATH: src\n",
+        )
         subprocess.run(
             ["git", "add", "-A"], cwd=layout.root, check=True
         )
@@ -277,6 +286,22 @@ class E2ELayoutTest(unittest.TestCase):
         self.assertTrue((target / "program.yaml").is_file())
         program = (target / "program.yaml").read_text(encoding="utf-8")
         self.assertIn("id: e2e", program)
+        e2e_environment = load_e2e_environment(updated)
+        self.assertIsNotNone(e2e_environment)
+        self.assertEqual(e2e_environment.repo, "e2e")
+        self.assertEqual(
+            list(e2e_environment.e2e), ["python e2e/check.py"]
+        )
+        self.assertTrue(
+            any(
+                "forgel==" in item
+                for item in e2e_environment.setup
+            )
+        )
+        self.assertNotIn("PYTHONPATH", e2e_environment.env_map)
+        working = load_environment(updated)
+        self.assertEqual(list(working.e2e), [])
+        self.assertEqual(working.env_map.get("PYTHONPATH"), "src")
 
 
 if __name__ == "__main__":
