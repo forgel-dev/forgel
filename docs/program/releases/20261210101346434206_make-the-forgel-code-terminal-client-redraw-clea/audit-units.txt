@@ -2,26 +2,26 @@ $ python3 -m unittest discover -s tests
 exit 0
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/metaharness
-.........................................................................................error: The session could not be continued: unknown project 'missing-project'
+..........................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp2l5o11vx/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp2l5o11vx/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpt90_ang0/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpt90_ang0/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-904556fb: 1 task(s) recorded and queued
+[plan] client-690ac5db: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-.................error: task 20261212192204_broken-change is not complete (failed); its state is unchanged
-.error: task 20261212192204_add-a-health-endpoint needs --notes with the reason it is sent back
-..............................................................................................................................................................................................................................[agent] 20261212192240_inspect-and-finish: context handoff to session 2 (~9192/3072 tokens)
-[agent] 20261212192253_record-the-handoff: context handoff to session 2 (~5430/3072 tokens)
-[agent] 20261212192253_record-the-handoff: context handoff to session 3 (~9687/3072 tokens)
-........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp9akjjdey/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp9akjjdey/no-such-folder'
-........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmperq6dzpr/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmperq6dzpr/private'
+.................error: task 20261213011555_broken-change is not complete (failed); its state is unchanged
+.error: task 20261213011555_add-a-health-endpoint needs --notes with the reason it is sent back
+.....................................................................................................................................................................................................................................[agent] 20261213011623_inspect-and-finish: context handoff to session 2 (~9192/3072 tokens)
+[agent] 20261213011633_record-the-handoff: context handoff to session 2 (~5430/3072 tokens)
+[agent] 20261213011633_record-the-handoff: context handoff to session 3 (~9687/3072 tokens)
+....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpsk71e41a/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpsk71e41a/no-such-folder'
+........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpig132w2t/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpig132w2t/private'
 .....................................[spec] task 1/1: writing
-[plan] proposals-7064d6fe: 1 task(s) recorded and queued
-...................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+[plan] proposals-4a287269: 1 task(s) recorded and queued
+............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1391 tests in 736.505s
+Ran 1420 tests in 494.541s
 
 OK
 [intake] running
@@ -451,7 +451,7 @@ OK
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-99a243a0: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-a879966b: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -625,30 +625,11 @@ OK
 [approval] awaiting staging approval (pending)
 
 $ python3 -m unittest discover -s tests
-exit 1
+exit 0
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/code
-.........................................................................................................................................................................................................................................E.........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
-======================================================================
-ERROR: test_shell_that_ignores_the_stop_is_still_bounded (test_install.InstallerBoundedCheckTest.test_shell_that_ignores_the_stop_is_still_bounded)
-A shell that ignores the graceful stop is forcefully stopped in time.
+............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/code/tests/test_install.py", line 1188, in test_shell_that_ignores_the_stop_is_still_bounded
-    pid = int(pid_file.read_text(encoding="utf-8").strip())
-              ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 546, in read_text
-    return PathBase.read_text(self, encoding, errors, newline)
-           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 632, in read_text
-    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
-         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/Cellar/python@3.13/3.13.3/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
-    return io.open(self, mode, buffering, encoding, errors, newline)
-           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-FileNotFoundError: [Errno 2] No such file or directory: '/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-code-installer-blr7gcqo/checked-shell.pid'
+Ran 1020 tests in 841.306s
 
-----------------------------------------------------------------------
-Ran 1011 tests in 1256.331s
-
-FAILED (errors=1)
+OK

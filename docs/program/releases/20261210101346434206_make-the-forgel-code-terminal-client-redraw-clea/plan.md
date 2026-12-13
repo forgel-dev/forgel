@@ -26,7 +26,7 @@ Make the Forgel Code terminal client redraw cleanly after a window resize, paste
 - `20261210103630_prove-all-new-client-behaviours-in-a-rea` — Prove all new client behaviours in a real terminal session (main, done)
 - `20261210103630_redraw-the-client-screen-cleanly-after-a` — Redraw the client screen cleanly after a terminal resize (code, done)
 - `20261210103630_render-agent-questions-and-return-the-ow` — Render agent questions and return the owner's answer in the client (code, done)
-- `20261210193348_show-and-answer-agent-questions-and-show` — Show and answer agent questions, and show every daemon message when no project is set (code, done)
+- `20261210193348_show-and-answer-agent-questions-and-show` — Show and answer agent questions, and show every daemon message when no project is set (code, pending)
 - `20261210193515_deliver-the-agent-question-surface-and-t` — Deliver the agent question surface and the unfiltered no-project mode in the client (code, done)
 - `20261211103307_report-pending-agent-questions-to-an-idl` — Report pending agent questions to an idle session and hand the owner's recorded answer to the asking agent (main, done)
 - `20261211134716_report-pending-agent-questions-in-the-en` — Report pending agent questions in the engine session state (main, done)
@@ -34,12 +34,12 @@ Make the Forgel Code terminal client redraw cleanly after a window resize, paste
 - `20261212092853_make-the-engine-s-unit-suite-pass-again` — Make the engine's unit suite pass again (main, done)
 - `20261212203809_make-the-installed-client-s-bounded-stop` — Make the installed client's bounded stop reliable (code, done)
 - `20261212203809_restore-the-green-self-hosting-and-contr` — Restore the green self-hosting and control end-to-end runs (main, done)
-- `20261212203809_review-the-delivered-review-is-the-last-` — Review the delivered review-is-the-last-stage behaviour (main, pending)
-- `20261212203809_review-the-delivered-unbounded-agent-con` — Review the delivered unbounded agent context and file writes (main, pending)
-- `20261213000211_land-the-escalated-test-harness-edits-fr` — Land the escalated test-harness edits from the bounded-stop and client work (code, pending)
+- `20261212203809_review-the-delivered-review-is-the-last-` — Review the delivered review-is-the-last-stage behaviour (main, done)
+- `20261212203809_review-the-delivered-unbounded-agent-con` — Review the delivered unbounded agent context and file writes (main, done)
+- `20261213000211_land-the-escalated-test-harness-edits-fr` — Land the escalated test-harness edits from the bounded-stop and client work (code, done)
 
 ## Audit
 
-- Rounds: 1
+- Rounds: 2
 - Verdict: fail
 - Report: `docs/program/releases/20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea/audit.md`
