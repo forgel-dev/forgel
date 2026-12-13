@@ -383,23 +383,12 @@ def stack_sample(pid: int) -> str:
     return ""
 
 
-def process_state(pid: int) -> dict[str, Any]:
-    """The live state of the process that carries a call."""
+def _child_states(pid: int) -> list[str]:
+    """The state rows of the children of one process."""
 
-    state: dict[str, Any] = {"pid": pid}
-    state["ps"] = _run_inspection(
-        [
-            "ps",
-            "-o",
-            "pid,ppid,pgid,state,etime,time,%cpu,command",
-            "-p",
-            str(pid),
-        ]
-    )
-    children = _children(pid)
-    state["children"] = [
+    return [
         line
-        for child in children
+        for child in _children(pid)
         for line in [
             _run_inspection(
                 [
@@ -414,6 +403,71 @@ def process_state(pid: int) -> dict[str, Any]:
         ]
         if line
     ]
+
+
+def _inspections(
+    jobs: Mapping[str, Callable[[], Any]], seconds: float
+) -> dict[str, Any]:
+    """Run inspections alongside each other and keep the ones that answered.
+
+    They belong to one check cycle: an inspection still running when the
+    cycle ends is left out instead of postponing the judgement that asked
+    for it, and the ones that did answer are kept.
+    """
+
+    box: dict[str, Any] = {}
+
+    def collect(name: str, job: Callable[[], Any]) -> None:
+        try:
+            box[name] = job()
+        except BaseException:  # noqa: BLE001 - a missing inspection is not a failure
+            return
+
+    threads = [
+        threading.Thread(target=collect, args=(name, job), daemon=True)
+        for name, job in jobs.items()
+    ]
+    for thread in threads:
+        thread.start()
+    deadline = time.monotonic() + max(0.01, seconds)
+    for thread in threads:
+        thread.join(max(0.0, deadline - time.monotonic()))
+    return dict(box)
+
+
+def process_state(pid: int, seconds: float | None = None) -> dict[str, Any]:
+    """The live state of the process that carries a call.
+
+    The inspections of the process run alongside each other, so its state is
+    collected in the time of the slowest of them, inside the one check cycle
+    that asked for it.
+    """
+
+    jobs: dict[str, Callable[[], Any]] = {
+        "ps": lambda: _run_inspection(
+            [
+                "ps",
+                "-o",
+                "pid,ppid,pgid,state,etime,time,%cpu,command",
+                "-p",
+                str(pid),
+            ]
+        ),
+        "children": lambda: _child_states(pid),
+        "open_files": lambda: _run_inspection(
+            ["lsof", "-p", str(pid)], timeout=6
+        )[:EVIDENCE_TAIL],
+    }
+    if sys.platform == "darwin":
+        jobs["threads"] = lambda: _run_inspection(
+            ["ps", "-M", "-p", str(pid)], timeout=5
+        )[:EVIDENCE_TAIL]
+    state: dict[str, Any] = {"pid": pid}
+    state.update(
+        _inspections(
+            jobs, diagnosis_seconds() if seconds is None else seconds
+        )
+    )
     if sys.platform.startswith("linux"):
         for name in ("status", "wchan"):
             try:
@@ -424,13 +478,6 @@ def process_state(pid: int) -> dict[str, Any]:
                 )
             except OSError:
                 pass
-    state["open_files"] = _run_inspection(
-        ["lsof", "-p", str(pid)], timeout=6
-    )[:EVIDENCE_TAIL]
-    if sys.platform == "darwin":
-        state["threads"] = _run_inspection(
-            ["ps", "-M", "-p", str(pid)], timeout=5
-        )[:EVIDENCE_TAIL]
     return state
 
 
@@ -607,10 +654,10 @@ class ProcessObserver:
         self._thread: threading.Thread | None = None
 
     def start(self) -> None:
-        self._take()
-        self._thread = threading.Thread(
-            target=self._run, daemon=True
-        )
+        # Sampling is an inspection of the watched call, so it runs on the
+        # observer's own thread: collecting evidence must never delay the
+        # watched loop, whose judge has to be asked on its own schedule.
+        self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
@@ -620,8 +667,10 @@ class ProcessObserver:
             thread.join(5)
 
     def _run(self) -> None:
-        while not self._stop.wait(self.interval):
+        while True:
             self._take()
+            if self._stop.wait(self.interval):
+                return
 
     def _take(self) -> None:
         processes = _sample_tree(self.pid)
@@ -711,12 +760,25 @@ class ProcessObserver:
 
 def _busy_process(
     observer: ProcessObserver,
+    seconds: float | None = None,
 ) -> dict[str, Any]:
-    """The busiest process with its current stack, not only its CPU."""
+    """The busiest process with its current stack, not only its CPU.
+
+    Until the first sample of the call has been collected, the watched
+    process itself is the one whose stack is reported: evidence must not
+    delay the judge, and a call that has just started still has an owner.
+    """
 
     found = observer.busiest()
     if found is None:
-        return {}
+        return {
+            "busy_process": {
+                "pid": observer.pid,
+                "state": None,
+                "cpu_delta": None,
+                "stack": _bounded_stack(observer.pid, seconds),
+            }
+        }
     pid, item = found
     if float(item.get("cpu_delta") or 0) <= 0:
         return {}
@@ -725,9 +787,23 @@ def _busy_process(
             "pid": pid,
             "state": item.get("state"),
             "cpu_delta": item.get("cpu_delta"),
-            "stack": stack_sample(pid),
+            "stack": _bounded_stack(pid, seconds),
         }
     }
+
+
+def _bounded_stack(pid: int, seconds: float | None = None) -> str:
+    """One stack sample that cannot delay the judge past its next check."""
+
+    budget = diagnosis_seconds() if seconds is None else seconds
+    sampled = _bounded(lambda: stack_sample(pid), budget)
+    return str(sampled or "")
+
+
+def _remaining(deadline: float) -> float:
+    """What one check cycle has left for collecting the evidence of it."""
+
+    return max(0.01, deadline - time.monotonic())
 
 
 def _tail_file(path: str, limit: int = EVIDENCE_TAIL) -> str:
@@ -1169,6 +1245,11 @@ def watch_process(
             now = time.monotonic()
             if diagnoser is None or now < next_check:
                 continue
+            check_started = now
+            # The whole evidence of one judgement is collected inside a single
+            # check cycle, so a slow inspection cannot carry the judgement past
+            # its next scheduled check.
+            deadline = check_started + diagnosis_seconds()
             size, text = capture.snapshot()
             evidence = {
                 "elapsed_seconds": round(now - started, 1),
@@ -1181,9 +1262,8 @@ def watch_process(
                 "process_tree": observer.summary(),
                 "pids": observer.pids(),
             }
-            evidence.update(process_state(proc.pid))
-            evidence.update(_busy_process(observer))
-            check_started = now
+            evidence.update(process_state(proc.pid, _remaining(deadline)))
+            evidence.update(_busy_process(observer, _remaining(deadline)))
             renew_lock()
             verdict = diagnoser(context, evidence)
             previous_size = size
@@ -1323,6 +1403,8 @@ def guard_call(
             now = time.monotonic()
             if now < next_check:
                 continue
+            check_started = now
+            deadline = check_started + diagnosis_seconds()
             evidence: dict[str, Any] = {
                 "elapsed_seconds": round(now - started, 1),
                 "since_last_check": round(now - previous, 1),
@@ -1330,8 +1412,7 @@ def guard_call(
                 "process_tree": observer.summary(),
                 "pids": observer.pids(),
             }
-            evidence.update(_busy_process(observer))
-            check_started = now
+            evidence.update(_busy_process(observer, _remaining(deadline)))
             renew_lock()
             verdict = diagnoser(context, evidence)
             if verdict is not None and renew is not None:

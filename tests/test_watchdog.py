@@ -249,6 +249,124 @@ class WatchedCommandTest(unittest.TestCase):
         context, evidence = judge.calls[0]
         self.assertIn("progress made", evidence["output_tail"])
 
+    def test_a_command_is_judged_while_its_first_sample_is_outstanding(
+        self,
+    ) -> None:
+        # Sampling the process tree never answers before the judgement, so no
+        # sample of the command has landed when the judge is due: the command
+        # is judged anyway, and on the watched process itself.
+        late = threading.Event()
+        self.addCleanup(late.set)
+
+        def never_ready(pid: int) -> dict:
+            late.wait(60)
+            return {}
+
+        judge = FakeJudge(
+            [Verdict(hung=True, reason="no progress")],
+            on_call=late.set,
+        )
+        lines: list[str] = []
+        with mock.patch.object(
+            watchdog, "_sample_tree", never_ready
+        ), mock.patch.object(
+            watchdog, "stack_sample", return_value="waiting frame"
+        ):
+            code, output = self.run_watched(
+                _python("import time; time.sleep(30.0)"),
+                judge=judge,
+                log=lines.append,
+            )
+        self.assertEqual(code, 137)
+        self.assertIn("no progress", output)
+        self.assertTrue(judge.calls, "the judgement waited for a sample")
+        self.assertTrue(
+            any(
+                "[watchdog] hung" in line and "no progress" in line
+                for line in lines
+            ),
+            lines,
+        )
+        context, evidence = judge.calls[0]
+        self.assertIn('"samples":[]', evidence["process_tree"])
+        self.assertEqual(evidence["busy_process"]["pid"], evidence["pid"])
+        self.assertEqual(evidence["busy_process"]["stack"], "waiting frame")
+        self.assertEqual(evidence["pids"], [evidence["pid"]])
+
+    def test_the_watch_outlives_the_judgement_and_the_verdict_is_recorded(
+        self,
+    ) -> None:
+        order: list[str] = []
+        lines: list[str] = []
+        stop = watchdog.ProcessObserver.stop
+
+        def recorded_stop(observer: ProcessObserver) -> None:
+            order.append("stop")
+            stop(observer)
+
+        judge = FakeJudge(
+            [Verdict(hung=True, reason="made no progress")],
+            on_call=lambda: order.append("judge"),
+        )
+        with mock.patch.object(
+            watchdog.ProcessObserver, "stop", recorded_stop
+        ):
+            code, output = self.run_watched(
+                _python("import time; time.sleep(30.0)"),
+                judge=judge,
+                log=lines.append,
+            )
+        self.assertEqual(code, 137)
+        self.assertEqual(order[:2], ["judge", "stop"])
+        self.assertTrue(
+            any(
+                "[watchdog] hung" in line and "made no progress" in line
+                for line in lines
+            ),
+            lines,
+        )
+
+    def test_evidence_collection_fits_one_check_cycle(self) -> None:
+        # One inspection of the command never answers. It is left out of the
+        # check that asked for it instead of postponing the judgement, so the
+        # judgement happens at its scheduled check and the check after it is
+        # judged in turn.
+        late = threading.Event()
+        self.addCleanup(late.set)
+        inspect = watchdog._run_inspection
+
+        def slow_inspection(argv, timeout: float = 8.0) -> str:
+            if list(argv)[:1] == ["lsof"]:
+                late.wait(60)
+                return "too late to be evidence"
+            return inspect(argv, timeout=timeout)
+
+        asked: list[float] = []
+        started = time.monotonic()
+        judge = FakeJudge(
+            [
+                Verdict(hung=False, reason="still working"),
+                Verdict(hung=True, reason="could not be inspected"),
+            ],
+            on_call=lambda: asked.append(time.monotonic() - started),
+        )
+        with mock.patch.object(
+            watchdog, "_run_inspection", slow_inspection
+        ):
+            code, output = self.run_watched(
+                _python("import time; time.sleep(30.0)"), judge=judge
+            )
+        self.assertLess(asked[0], 5.0)
+        self.assertEqual(code, 137)
+        self.assertIn("could not be inspected", output)
+        self.assertGreaterEqual(len(asked), 2)
+        self.assertLess(asked[1] - asked[0], 5.0)
+        for context, evidence in judge.calls:
+            self.assertNotIn("too late to be evidence", json.dumps(evidence))
+            self.assertIn("ps", evidence)
+            self.assertIn("output_tail", evidence)
+            self.assertIn("process_tree", evidence)
+
 
 class GuardedCallProgressTest(unittest.TestCase):
     def test_the_judge_sees_the_calls_own_transfer_progress(self) -> None:

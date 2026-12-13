@@ -20,7 +20,6 @@ from forgel.live import LiveSession, LiveSessionError, open_session
 from forgel.model import ModelMessage, ScriptedModelClient
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
-from forgel.session import ledger_key
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CLASSIFY_MARKER = "You classify the owner's message"
@@ -111,13 +110,18 @@ class _Base(unittest.TestCase):
         )
         return str(task["id"])
 
-    def _move(self, task_id: str, status: str, **extra: Any) -> None:
-        tasks.update_task(self._layout(), task_id, status=status, **extra)
+    def _move(
+        self, task_id: str, status: str, project_id: str = "", **extra: Any
+    ) -> None:
+        tasks.update_task(
+            self._layout(project_id), task_id, status=status, **extra
+        )
 
-    def _accept(self, task_id: str) -> None:
+    def _accept(self, task_id: str, project_id: str = "") -> None:
         self._move(
             task_id,
             "done",
+            project_id,
             result={
                 "summary": "the change is made",
                 "acceptance": {
@@ -482,15 +486,25 @@ class ProjectScopeTest(_Base):
 
 
 class ReaderIndependenceTest(_Base):
-    def _work(self, progress: bool, follow: bool, name: str) -> dict[str, Any]:
-        """Send one request and work one task while a caller follows or not."""
+    def _work(
+        self, progress: bool, follow: bool, name: str, project_id: str = ""
+    ) -> dict[str, Any]:
+        """Send one request and work one task while a caller follows or not.
 
+        A project keeps one conversation stream for every run in it, so a run
+        reads the turns from where its own run began: what a run that ran
+        before it produced belongs to that run, never to this one.
+        """
+
+        layout = self._layout(project_id)
+        began = len(load_history(layout))
         session = self._open(
+            project_id=project_id,
             client=ScriptedModelClient([_answer("The answer.")]),
             progress=progress,
             session=name,
         )
-        task_id = self._task("A change")
+        task_id = self._task("A change", project_id=project_id)
         request = session.send("what is this?")
         events: list[dict[str, Any]] = []
         if follow:
@@ -499,17 +513,17 @@ class ReaderIndependenceTest(_Base):
                 events.append(event)
                 if event["event"] == "text":
                     break
-        self._move(task_id, "running")
+        self._move(task_id, "running", project_id)
         if follow:
             self._until(session, "progress", journal=events)
-        self._accept(task_id)
+        self._accept(task_id, project_id)
         if follow:
             self._until(session, "idle", journal=events)
         events += self._finish(session)
 
-        record = tasks.get_task(self._layout(), task_id)
+        record = tasks.get_task(layout, task_id)
         assert record is not None
-        history = load_history(self._layout(), session=str(ledger_key(name)))
+        history = load_history(layout)[began:]
         return {
             "request": request,
             "states": [item["status"] for item in tasks.state_history(record)],
@@ -538,6 +552,20 @@ class ReaderIndependenceTest(_Base):
         self.assertEqual(followed["answer"], unfollowed["answer"])
         self.assertEqual(followed["asked"], unfollowed["asked"])
         self.assertEqual(followed["outcomes"], ["completed"])
+
+    def test_neither_run_reads_a_duplicate_or_a_missing_turn(self) -> None:
+        # Both runs work in the one project, one after the other, and each of
+        # them produced exactly one question and one answer of its own.
+        followed = self._work(progress=True, follow=True, name="read-first")
+        unfollowed = self._work(
+            progress=False, follow=False, name="read-second"
+        )
+        for run in (followed, unfollowed):
+            self.assertEqual(run["asked"], ["what is this?"])
+            self.assertEqual(run["answer"], ["The answer."])
+            self.assertEqual(run["outcomes"], ["completed"])
+        self.assertEqual(followed["asked"], unfollowed["asked"])
+        self.assertEqual(followed["answer"], unfollowed["answer"])
 
     def test_a_caller_that_stops_following_does_not_change_the_work(self) -> None:
         followed = self._work(progress=True, follow=True, name="kept")
