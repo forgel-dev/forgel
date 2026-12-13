@@ -71,7 +71,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -108,11 +108,15 @@
     {
       "status": "running",
       "at": "2026-12-13T14:03:57+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T14:06:11+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
   "started_at": "2026-12-13T13:59:59+00:00",
-  "finished_at": "2026-12-13T14:03:56+00:00",
+  "finished_at": "2026-12-13T14:06:11+00:00",
   "result": {
     "summary": "Fixed the review defect in the owner-message take-up path: the daemon replayed a claimed message through the shared command router, whose free-text branch asks whether a working cycle is running for the project. Inside the daemon, which holds the runtime lease for the whole time it works, that guard is true whenever the project's work in progress outlives the cycle that just closed (a task in review, or a release in status running/ready/finalizing), so the message was put back into the waiting queue, stamped with a new arrival moment, settled as acted and deferred to the end of the release — breaking take-up at the next boundary, arrival order and exactly-once.\n\nChange: the router now separates ingest from take-up. `CommandRouter` gains `keep_when_running` (default true) and only the ingest side consults it; the daemon's boundary take-up constructs the router with `keep_when_running=False`, so it acts on the claimed message once, against the result the finished cycle recorded, instead of keeping it again. Nothing else in the cycle changed: the running cycle's record, verification result and changes stay in force, and the same daemon pass continues the project's remaining work.\n\nTests: two new cases in `tests/test_pending_messages.py` drive the take-up from a process that holds the runtime lease while the project has work in progress (a task under review; and a running release with two messages). They assert the message leaves the waiting queue, is asked of the model once, is recorded as acted once, keeps arrival order, and is not re-taken by a later cycle. Both fail against the previous daemon code (message re-queued) and pass with the fix; the 11 existing cases plus the daemon, client, chat runtime, live, console, telegram, questions, proposed changes, project resolution, runtime ops, i18n and session-context suites pass, and the project lint target (compileall) is clean.",
     "files_changed": [
@@ -1067,6 +1071,15 @@
         "tag": "v0.7.0-alpha.4"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
