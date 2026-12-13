@@ -1,0 +1,97 @@
+{
+  "id": "20261213195445_forgel-code-shows-the-project-s-running-",
+  "title": "Forgel Code shows the project's running work as it moves",
+  "spec": "docs/program/specs/20261213195445_forgel-code-shows-the-project-s-running-.md",
+  "summary": "While the engine's work on a project moves, the client's work area names the task now in progress, the task that has just finished and the next queued task with their counts, in place and without reprinting history; a session started in a repository attached to a project shows that project's running work and none of another project's, and a session with no project shows the daemon's work without naming a project of its own. The terminal session completes without a terminal-protocol failure.",
+  "requirements": [
+    "While the engine works on a project, the client's work area names the task now in progress, the most recently completed task and the next queued task of that project, and states how many tasks are completed and how many remain queued whenever there are any.",
+    "The work area occupies no more than two rows of the screen and replaces what it shows in place as the work moves; it never appends a growing list of earlier tasks.",
+    "When a task finishes and the next one begins while the session stays open, the work area shows the newly running task, the just-finished task and the next queued task with the updated completed and remaining counts, at the same place on the screen.",
+    "A selection the owner makes over the work area stays in place while the work moves, and the selected text can be copied as selected.",
+    "The task information in the work area covers only the active project's work; a task of another project never appears there.",
+    "A session started inside a folder that belongs to a repository attached to a project names that project as active and shows that project's running work.",
+    "A session started where neither the folder nor a command names a project names no active project and hides nothing: everything the daemon sends is shown, and none of it is attributed to a project of the client's own.",
+    "Updates to the work area never reprint earlier output, never scroll the screen and never change text outside the area.",
+    "A session that ends closes as a normal completion, and the run is reported as a normal completion rather than as a terminal failure."
+  ],
+  "acceptance": [
+    "When a task finishes and the next one starts while the session stays open, the work area names the new task in progress, the just-finished task and the next queued task, with the updated completed and remaining counts, at the same place on the screen.",
+    "In a real interactive terminal session, a selection made over the work area stays in place while the work moves, and the selected text is copied unchanged.",
+    "A session started inside a repository attached to a project names that project as active and shows only that project's running work.",
+    "A session started where neither the folder nor a command names a project names no active project and still shows the daemon's work.",
+    "The session ends as a normal completion, with no terminal failure reported and with no output reprinted outside the work area."
+  ],
+  "work_packages": [
+    {
+      "title": "The work area shows the project's work as it moves",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0
+      ]
+    },
+    {
+      "title": "A selection over the work area survives the movement of work",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        1
+      ]
+    },
+    {
+      "title": "The work area follows the active project or names none",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "The session stays intact and ends as a normal completion",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        4
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
+  "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-13T19:54:45+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T21:23:41+00:00"
+    }
+  ],
+  "created_at": "2026-12-13T19:54:45+00:00",
+  "started_at": "2026-12-13T21:23:41+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
