@@ -3,8 +3,8 @@
 - Task: `20261213105736_size-a-new-product-request-by-volume-bef`
 - Status: `done`
 - Repository: `main`
-- Steps: 333
-- Finished: 2026-12-13T17:58:50+00:00
+- Steps: 346
+- Finished: 2026-12-13T18:06:33+00:00
 
 ## Requirements
 
@@ -20,9 +20,8 @@
 
 ## Assumptions
 
-- The task's product behaviour was already delivered and committed by earlier attempts of this task; this attempt adds no product change and only confirms it against the current tree, which later tasks of the same release have extended.
-- The uncommitted review-diff edit in src/forgel/task_review.py and its test stay out of this task's change set, following the reviewer's verdict that they are unrelated review-stage work left for the planner; the working tree was not cleaned, reverted or staged, because that decision belongs to the completion step and the planner.
-- Evidence for the requirements is the task's own committed sizing tests plus the behaviour text in docs/engine-behaviour.md, not a new interactive session, because the specification states the qualitative interactive proof belongs to other tasks of this line.
+- The listed files are this task's committed change set from earlier attempts; this attempt produced no new diff, so nothing new needs committing for them.
+- The uncommitted review-diff edits in src/forgel/task_review.py and tests/test_task_review.py stay where the last review's escalation left them rather than being attributed to this task.
 
 ## Test Removals
 
@@ -33,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 333
-- Estimated input tokens (all calls): 27518275
-- Provider input/output tokens: 33773112 / 210049
-- Provider cache hit/miss tokens: 33198848 / 574264
-- Estimated prompt at the end: 43941 tokens
+- Model calls: 346
+- Estimated input tokens (all calls): 27955391
+- Provider input/output tokens: 34288227 / 221181
+- Provider cache hit/miss tokens: 33687040 / 601187
+- Estimated prompt at the end: 39792 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261213105736_size-a-new-product-request-by-volume-bef.md`)
@@ -234,13 +233,13 @@ The owner writes a large request as usual. Before any plan exists, Forgel states
 
 ## Summary
 
-No new product change was needed this attempt: the volume-sizing behaviour this task requires is already committed and reviewed PASS, so this attempt verified the final tree rather than re-implementing it.
+No product change was needed in this attempt: the volume-sizing behaviour this task requires is already committed at HEAD and carries a PASS review, so this attempt verified that state instead of re-implementing it.
 
-Verified at HEAD (commits 18d44ef, ab6d3e5, 90458f4 and their successors): a new product request is sized by volume before any plan for it exists (`product.current_sizing`/`product.size`, evaluated at the start of `plan_project` before the plan id, tasks, specs or plan record), the sizing decides one release or several by volume and not by feature count, a compact request or a bundle of unrelated compact features stays one release, a request that genuinely needs several large iterations becomes a split whose every later release is named with the functionality it covers while only the first is planned, the facts the estimate needs are gathered by the agent from read-only repository actions and the web tools instead of asking the owner, the plain-language statement is announced before the planning call and carried first on every owner surface (chat reply, live channel, console, CLI, client plan envelope), the stated sizing bounds the following planning to the first release, and a recorded sizing is reused until an explicit owner request replaces it. The behaviour paragraph and acceptance bullet are in docs/engine-behaviour.md.
+Evidence at HEAD (commits 18d44ef, ab6d3e5, 90458f4 and their successors): `product.size` and `product.current_sizing`/`product.sizing_statement` record one request-bound sizing per new product request; `plan_project` runs that sizing and announces the plain-language statement before the plan id, tasks, specs or plan record exist; a sizing of one release plans the whole request, a sizing of several releases names every later release with the functionality it covers and bounds the plan to the first release only; the estimate researches the project's own material and the public web through the product's existing read-only repository and web actions instead of asking the owner; the statement is delivered ahead of the plan on the chat, console, live, CLI and client plan surfaces; a recorded sizing is reused until an explicit owner request replaces it. `docs/engine-behaviour.md` states that behaviour at the contract level.
 
-The only uncommitted product files are the review-diff edit in src/forgel/task_review.py and tests/test_task_review.py from an earlier attempt. The reviewer examined them and escalated them to the planner as unrelated to this task's scope, and this attempt leaves that decision where it was made rather than attributing that work to this task.
+The remaining recorded failure is the superseded review finding about two `src/forgel/client_cli.py` hunks (the task-list and current-release changes). The newest committed review examined this and resolved it: those hunks belong to the interleaved commit `7fff8fc` and enter only through the commit-range diff of this task's non-contiguous commits, while this task's own commit touches the client only to prepend the sizing statement to the plan reply. That review recorded PASS with no blocking finding. I did not commit the review-diff computation edits in `src/forgel/task_review.py` and `tests/test_task_review.py`, because the last review escalated them as outside this task's scope; they stay as that verdict left them.
 
-Testing this attempt: `python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live` — 209 tests, OK. I also ran `python3 -m unittest tests.test_task_review` — 41 tests, OK. No test was added, changed or removed.; escalated unrelated changes for the planner: src/forgel/task_review.py, tests/test_task_review.py
+Testing this attempt: `python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live` — 209 tests, OK. No test was added, changed or removed, and no file was modified this attempt.; escalated unrelated changes for the planner: src/forgel/task_review.py, tests/test_task_review.py
 
 ## Files Changed
 
@@ -374,13 +373,26 @@ Testing this attempt: `python3 -m unittest tests.test_product tests.test_planner
 - `["python3", "-m", "unittest", "tests.test_task_review"]` → exit 0
 - `["git", "log", "--oneline", "-2", "--", "docs/engine-behaviour.md"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_product", "tests.test_planner", "tests.test_telegram", "tests.test_console", "tests.test_live"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "--oneline", "-14"]` → exit 0
+- `["git", "show", "--stat", "f84a70e", "178b96f", "d651cca"]` → exit 0
+- `["git", "diff", "--", "src/forgel/task_review.py"]` → exit 0
+- `["git", "log", "--oneline", "-6", "--", "src/forgel/client_cli.py"]` → exit 0
+- `["git", "show", "18d44ef", "--", "src/forgel/client_cli.py"]` → exit 0
+- `["git", "log", "--oneline", "-4", "--", "docs/program/tasks/20261213105736_size-a-new-product-request-by-volume-bef.json"]` → exit 0
+- `["git", "grep", "-n", "-E", "\"status\"|\"stage\"|\"outcome\"", "--", "docs/program/tasks/20261213105736_size-a-new-product-request-by-volume-bef.json"]` → exit 0
+- `["git", "log", "--oneline", "18d44ef..90458f4"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_product", "tests.test_planner", "tests.test_telegram", "tests.test_console", "tests.test_live"]` → exit 0
+- `["git", "grep", "-n", "-E", "def size|def current_sizing|def sizing_statement|sizing_statement|sizing =", "--", "src/forgel/product.py", "src/forgel/planner.py"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_product", "tests.test_planner", "tests.test_telegram", "tests.test_console", "tests.test_live"]` → exit 0
 
 ## Final Test Output
 
 ```
 .................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 209 tests in 41.788s
+Ran 209 tests in 46.565s
 
 OK
 
@@ -388,30 +400,22 @@ OK
 
 ## Actions
 
-- bash: git status --short; echo ---; git log --oneline -8 — Inspect the working tree and recent history to see what the previous attempt left.
-- bash: git --no-pager diff -- src/forgel/task_review.py tests/test_task_review.py — Review the uncommitted task_review change carried from the previous attempt.
-- run: ['git', 'status', '--short'] — Inspect the working tree state left by the previous attempt.
-- run: ['git', 'log', '--oneline', '-8'] — See the recent commit history of this repository.
-- run: ['git', '--no-pager', 'diff', '--', 'src/forgel/task_review.py'] — Review the uncommitted task_review change carried from the previous attempt.
-- run: ['git', '--no-pager', 'diff', '--', 'tests/test_task_review.py'] — Review the uncommitted test change carried from the previous attempt.
-- run: ['git', 'diff', '--', 'src/forgel/task_review.py'] — Review the uncommitted task_review change carried from the previous attempt.
-- run: ['git', 'diff', '--', 'tests/test_task_review.py'] — Review the uncommitted test change carried from the previous attempt.
-- run: ['git', 'grep', '-n', '-E', '"status"|"rework_count"|"commits"', '--', 'docs/program/tasks/20261213105736_size-a-new-product-request-by-volume-bef.json'] — Check the task record status and attributed commits.
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && git status --short | head -40 && echo --- && git log --oneline -20 — Understand the current tree and commit state before deciding the remaining fix.
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && git log --oneline -3 --format='%h %ad %s' --date=iso && echo --- && git --no-pager diff --stat -- src/forgel/task_review.py tests/test_task_review.py — Check which commits exist and the pending uncommitted edits.
+- run: ['git', 'status', '--short'] — See uncommitted files in the tree.
+- run: ['git', 'log', '--oneline', '-14'] — Check recent commits attributed to tasks.
+- run: ['git', 'show', '--stat', 'f84a70e', '178b96f', 'd651cca'] — See which files each recent task commit touched.
+- run: ['git', '--no-pager', 'diff', '--', 'src/forgel/task_review.py'] — Review the pending uncommitted task_review change.
+- run: ['git', 'diff', '--', 'src/forgel/task_review.py'] — Inspect the pending task_review edit.
+- run: ['git', 'log', '--oneline', '-6', '--', 'src/forgel/client_cli.py'] — Find which commits changed the client surface.
+- run: ['git', 'show', '18d44ef', '--', 'src/forgel/client_cli.py'] — See exactly what the priors attempt's commit changed in the client surface.
+- run: ['git', 'log', '--oneline', '-4', '--', 'docs/program/tasks/20261213105736_size-a-new-product-request-by-volume-bef.json'] — Check task record updates.
 - read_file: docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.review.md
+- run: ['python3', '-c', "import json;d=json.load(open('docs/program/tasks/20261213105736_size-a-new-product-request-by-volume-bef.json'));print('status',d.get('status'));print(json.dumps({k:v for k,v in d.items() if k in ('stage','result','failure','review','qa')},indent=1)[:3000])"] — Check the task's recorded status and result.
+- run: ['git', 'grep', '-n', '-E', '"status"|"stage"|"outcome"', '--', 'docs/program/tasks/20261213105736_size-a-new-product-request-by-volume-bef.json'] — Find the task status fields in the record.
 - read_file: docs/program/tasks/20261213105736_size-a-new-product-request-by-volume-bef.json
-- run: ['git', 'diff', '--stat', 'HEAD', '--', 'docs/program/tasks/20261213105736_size-a-new-product-request-by-volume-bef.json'] — See how much of the task record changed after HEAD.
-- search_files: escalated|files_changed|observed @ src/forgel/daemon.py — Understand how the runtime builds the task change set from an attempt.
-- search_files: def _completion|def complete|uncommitted|change_set @ src/forgel — Find the completion step implementation that selects files.
-- run: ['python3', '-m', 'unittest', 'tests.test_product', 'tests.test_planner', 'tests.test_telegram', 'tests.test_console', 'tests.test_live'] — Confirm the committed volume-sizing behaviour and its tests still pass.
-- run: ['git', 'log', '--oneline', '-3', '--', 'src/forgel/product.py', 'src/forgel/planner.py'] — Confirm the sizing implementation is committed at HEAD.
-- run: ['git', 'diff', '--stat', 'HEAD', '--', 'src', 'tests', 'docs/engine-behaviour.md'] — Check whether any product code outside the escalated files is uncommitted.
-- run: ['git', 'merge-base', '--is-ancestor', '90458f4', 'HEAD'] — Confirm this task's commits are in the current history.
-- run: ['git', 'log', '--oneline', '-25'] — See how the release train advanced past this task.
-- run: ['git', 'show', '--stat', '--oneline', '02b9ed7'] — See what the last result commit of this task contains.
-- run: ['git', 'show', '--stat', '--oneline', '7313b81', 'f032d3d'] — Compare the repeated result commits for this task.
-- search_files: task_review\.py @ docs/program/tasks — Check whether any task's recorded change set owns the escalated review file.
-- read_file: src/forgel/escalation_routing.py
-- run: ['python3', '-m', 'unittest', 'tests.test_task_review'] — Complete the declared task test command with the remaining module.
-- search_files: sizing_statement|current_sizing|several_releases @ src/forgel — Confirm the sizing behaviour is present in the current engine code.
-- search_files: sizing|one release|several releases @ docs/engine-behaviour.md — Confirm the documented behaviour paragraph from earlier attempts is committed.
-- run: ['git', 'log', '--oneline', '-2', '--', 'docs/engine-behaviour.md'] — Confirm the documentation change is committed.
+- search_files: task_review\.py @ docs/program/tasks — Check whether any task owns the pending task_review change.
+- run: ['git', 'log', '--oneline', '18d44ef..90458f4'] — See which commits fall between the task's attributed commits.
+- run: ['python3', '-m', 'unittest', 'tests.test_product', 'tests.test_planner', 'tests.test_telegram', 'tests.test_console', 'tests.test_live'] — Confirm the task's behaviour still passes at the current tree.
+- run: ['git', 'grep', '-n', '-E', 'def size|def current_sizing|def sizing_statement|sizing_statement|sizing =', '--', 'src/forgel/product.py', 'src/forgel/planner.py'] — Confirm the committed sizing implementation is present at HEAD.
+- run: ['git', 'status', '--short'] — Confirm I left the tree exactly as the previous attempt left it.
