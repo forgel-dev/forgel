@@ -78,6 +78,8 @@ class RecordingSandbox(DockerSandbox):
                 )
             if target == "fail":
                 return 2, "boom\n"
+            if target == "long":
+                return 0, "y" * 25_000
             return 0, "ok\n"
         return 0, ""
 
@@ -249,6 +251,21 @@ class SessionTest(unittest.TestCase):
                 layout, Environment(image="python:3.12-slim"), "proj", "main"
             ) as session:
                 self.assertEqual(session.run(["fail"]), (2, "boom\n"))
+
+    def test_a_long_output_is_marked_and_the_same_on_every_call(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sandbox, layout, _repo = self._sandbox(root)
+            with sandbox.session(
+                layout, Environment(image="python:3.12-slim"), "proj", "main"
+            ) as session:
+                first = session.run(["long"])
+                second = session.run(["long"])
+        self.assertEqual(first, second)
+        code, output = first
+        self.assertEqual(code, 0)
+        self.assertIn("truncated, 25000 chars", output)
+        self.assertLess(len(output), 25_000)
 
     def test_a_failing_setup_stops_the_container(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

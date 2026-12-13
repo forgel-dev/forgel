@@ -677,8 +677,14 @@ def _append_transcript(path: Path, entry: Mapping[str, Any]) -> None:
 def _transcript_index(
     entries: Sequence[Mapping[str, Any]], limit: int = 200
 ) -> str:
+    shown = entries[-limit:]
     lines = []
-    for entry in entries[-limit:]:
+    if len(entries) > len(shown):
+        lines.append(
+            f"- ... [{len(entries) - len(shown)} earlier steps are not listed "
+            "here; read them with recall]"
+        )
+    for entry in shown:
         target = str(entry.get("target") or "").strip()
         line = f"- step {entry.get('step')}: {entry.get('action')}"
         if target:
@@ -695,9 +701,10 @@ def _recall(
     except (TypeError, ValueError):
         first = 1
     try:
-        size = max(1, min(int(count), 20))
+        requested = int(count)
     except (TypeError, ValueError):
-        size = 5
+        requested = 5
+    size = max(1, min(requested, 20))
     selected = [
         entry
         for entry in entries
@@ -707,11 +714,17 @@ def _recall(
         return (
             f"no transcript entries in steps {first}..{first + size - 1}"
         )
-    return "\n\n".join(
+    text = "\n\n".join(
         f"step {entry.get('step')} [{entry.get('action')}]\n"
         f"{entry.get('observation') or ''}"
         for entry in selected
     )
+    if requested > size:
+        text += (
+            f"\n\n... [recall returned {size} steps; it returns at most 20 "
+            "at a time]"
+        )
+    return text
 
 
 def _transcript_section(
@@ -778,6 +791,17 @@ def _prompt_observation(kind: str, observation: str) -> str:
     """The observation for the prompt, whole; the transcript keeps it too."""
 
     return observation
+
+
+def _omitted_list(count: int, what: str) -> str:
+    """A note naming the list items this prompt does not show."""
+
+    if count <= 0:
+        return ""
+    return (
+        f"\n- ... [{count} more {what} are not shown here; the previous "
+        "attempt's report has them]"
+    )
 
 
 def parse_actions(raw: str) -> list[dict[str, Any]]:
@@ -2263,7 +2287,10 @@ class CodingAgent:
                     action_summary = self._action_summary(action)
                     reason = str(action.get("reason") or "").strip()
                     if len(reason) > MAX_ACTION_REASON:
-                        reason = reason[:MAX_ACTION_REASON]
+                        reason = (
+                            reason[:MAX_ACTION_REASON]
+                            + " ... [reason truncated]"
+                        )
                     actions.append(
                         action_summary
                         + (f" — {reason}" if reason else "")
@@ -2711,6 +2738,9 @@ class CodingAgent:
                 + "\n".join(
                     f"- {_cap(item, 500)}" for item in blocking[:5]
                 )
+                + _omitted_list(
+                    len(blocking) - 5, "blocking defects"
+                )
             )
         if failed:
             lines.append(
@@ -2722,16 +2752,21 @@ class CodingAgent:
                        if item.get("note") else "")
                     for item in failed[:5]
                 )
+                + _omitted_list(
+                    len(failed) - 5, "failed criteria"
+                )
             )
         if feedback:
             lines.append(
                 "\nReviewer feedback:\n"
                 + "\n".join(f"- {_cap(item, 3000)}" for item in feedback[:5])
+                + _omitted_list(len(feedback) - 5, "feedback items")
             )
         if files:
             lines.append(
                 "\nFiles already produced:\n"
                 + "\n".join(f"- {item}" for item in files[:20])
+                + _omitted_list(len(files) - 20, "files")
             )
         return "\n".join(lines)
 

@@ -1124,25 +1124,30 @@ The runtime owns the context window (D-078). A coding task is not one endless
 conversation; it is a sequence of bounded sessions.
 
 - **Budget.** `[models] context_window` (or `FORGEL_CONTEXT_WINDOW`) declares
-  the window, 1M by default. An output reserve is kept; compaction triggers at
-  roughly 70% of the usable budget. Tokens are counted with the optional
-  `tiktoken` backend (`pip install 'forgel[tokens]'`, included in the Docker
-  image); a conservative ~3 characters/token fallback is used without it, and
-  `FORGEL_TOKENIZER=heuristic` forces it. Provider usage remains the billing
-  truth.
-- **Sessions.** A session ends when the model reports done or failure, when
-  the budget is near, or after its step cap (default 24). A handoff writes a
+  the window, 1M by default. An output reserve is kept for the answer, and the
+  handoff triggers when the estimated prompt reaches the usable part of the
+  window — the window less that reserve, 200k by default. Tokens are counted
+  with the optional `tiktoken` backend (`pip install 'forgel[tokens]'`,
+  included in the Docker image); a conservative ~3 characters/token fallback is
+  used without it, and `FORGEL_TOKENIZER=heuristic` forces it. Provider usage
+  remains the billing truth.
+- **Sessions.** A session ends when the model reports done or failure or when
+  the budget is reached. A handoff writes a
   durable `SessionState` to `docs/program/agent/<task>.state.md`: goal,
   requirements, acceptance, constraints, assumptions, files changed, actions,
   commands and the last observations. The next session starts from the task
-  and that state, and the repository on disk stays the source of truth.
+  and that state, and the repository on disk stays the source of truth. The
+  state is a summary and says what it leaves out, and the handoff tells the
+  agent that the previous session ran out of context.
 - **No human handoff.** The model is told that the runtime may end the session
   and that it must not estimate tokens, warn about the window or ask to
   continue. A handoff is logged, counted and visible in the report and the
   task result (`sessions`, `compactions`, `estimated_tokens`, `state`).
-- **Limits.** A task allows a bounded number of sessions (default 6) so a
-  looping agent cannot run forever. Hitting the global limit is a failure with
-  a clear summary, not a silent truncation.
+- **Limits.** The number of sessions is not capped: the handoff repeats until
+  the task finishes, and a long attempt hands a progress checkpoint to the
+  controlling agent, which decides whether to continue or change the work. What
+  an agent is shown and may write, and what it is told at each boundary, is
+  stated in [docs/agent-context.md](docs/agent-context.md).
 - **Recovery.** A task left `running` by a crashed daemon is requeued at the
   next start and continues from its state file. The task record counts resumes
   and stops after three with a clear failure, so a crash loop cannot spin.

@@ -120,16 +120,17 @@ def read_text_page(
     end = min(total, start + count - 1)
     numbered: list[str] = []
     used = 0
+    marker = " ... [line truncated]"
     for number in range(start, end + 1):
         line = all_lines[number - 1]
         rendered = f"{number:04d}| {line}"
         if used + len(rendered) + 1 > MAX_READ_CHARS:
             if not numbered:
-                numbered.append(
-                    f"{number:04d}| "
-                    + line[:MAX_READ_CHARS]
-                    + " ... [line truncated]"
+                prefix = f"{number:04d}| "
+                room = max(
+                    0, MAX_READ_CHARS - len(prefix) - len(marker)
                 )
+                numbered.append(prefix + line[:room] + marker)
             break
         numbered.append(rendered)
         used += len(rendered) + 1

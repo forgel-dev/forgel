@@ -275,16 +275,17 @@ production approvals are checkpoints on a finished result, not an
 interrogation; production data, payments and secrets stay human-gated.
 
 **Context and handoff.** The runtime owns the context window. A long task runs
-in sessions; when the estimated prompt approaches the budget or a session
-hits its step cap, Forgel writes durable state to
-`docs/program/agent/<task>.state.md` and starts a new session from it. The
-model is told not to estimate tokens or ask to continue. The report shows the
-session count, handoffs and estimated usage. The window defaults to 1M tokens;
-tokens are counted with `tiktoken` when installed (`pip install
+in sessions: when the estimated prompt reaches the usable part of the window,
+Forgel writes durable state to `docs/program/agent/<task>.state.md` and starts a
+new session from it, telling the agent that the previous session ran out of
+context and which earlier actions, commands and observations the state leaves
+out. The model is told not to estimate tokens or ask to continue. The report
+shows the session count, handoffs and estimated usage. The window defaults to
+1M tokens; tokens are counted with `tiktoken` when installed (`pip install
 'forgel[tokens]'`, included in the Docker image) and with a conservative
 fallback otherwise. A task left `running` by a crash is requeued at the next
 daemon start and continues from its state file, up to three resumes. See
-`PLAN.md` §7.15.
+`PLAN.md` §7.15 and [docs/agent-context.md](docs/agent-context.md).
 
 **Task QA and milestones.** A task that the coding agent reports done is
 followed by an independent QA pass over the project's `environment.yaml`
@@ -896,6 +897,10 @@ Core, plugin SDK, official plugins and templates: Apache-2.0. Generated project 
   specification of the user-observable behaviour the current release delivers:
   the task run lifecycle, unattended engine behaviour, model communication and
   release advance, each with the acceptance by which its delivery is judged.
+- [docs/agent-context.md](docs/agent-context.md) — what the agent that works a
+  task is shown and may write: the bounds on its instructions, its conversation
+  history, a file it reads and the command output it observes, the size a write
+  may reach, and what the agent is told at each boundary.
 
 ## Contributing
 

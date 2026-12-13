@@ -208,8 +208,8 @@ def decisions_text(layout: ProjectLayout) -> str:
     ) or "(no product decisions recorded)"
 
 
-def context(layout: ProjectLayout, max_chars: int = 24_000) -> str:
-    """The product block delivered to every role that needs it."""
+def context(layout: ProjectLayout, max_chars: int = 0) -> str:
+    """The product block delivered to every role that needs it, whole."""
 
     product = load(layout)
     lines = ["# Product", ""]
@@ -254,7 +254,13 @@ def context(layout: ProjectLayout, max_chars: int = 24_000) -> str:
             ) + (f" — {item['release']}" if item["release"] else "")
             lines.append(f"- {item['title']}{suffix}")
     text = "\n".join(lines).strip() + "\n"
-    return text[:max_chars]
+    if max_chars and len(text) > max_chars:
+        return (
+            text[:max_chars]
+            + f"\n... [product block truncated; the record has "
+            f"{len(text)} characters]"
+        )
+    return text
 
 
 def _decision_source(

@@ -745,6 +745,40 @@ class CodingAgentTest(unittest.TestCase):
             (self.repo / "big.py").read_text(encoding="utf-8"), content
         )
 
+    def test_a_write_is_accepted_at_any_size(self) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        content = "y" * 1_500_000 + "\n"
+        written, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {
+                "action": "write_file",
+                "path": "huge.txt",
+                "content": content,
+            },
+            set(),
+        )
+        self.assertIn(f"wrote {len(content.encode('utf-8'))} bytes", written)
+        self.assertEqual(
+            (self.repo / "huge.txt").read_text(encoding="utf-8"), content
+        )
+
+    def test_a_write_that_cannot_be_applied_fails_and_says_why(self) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        (self.repo / "adir").mkdir()
+        written, _ = agent._execute(
+            self.layout,
+            self.repo,
+            {"action": "write_file", "path": "adir", "content": "x"},
+            set(),
+        )
+        self.assertTrue(written.startswith("error: "), written)
+        self.assertTrue((self.repo / "adir").is_dir())
+
     def test_write_file_conflicts_on_an_external_change(self) -> None:
         agent = CodingAgent(
             self.settings, self.ledger, ScriptedModelClient([])
@@ -850,6 +884,56 @@ class CodingAgentTest(unittest.TestCase):
             )
         )
 
+    def test_a_long_action_reason_is_marked_where_it_is_recorded(
+        self,
+    ) -> None:
+        task = create_task(
+            self.layout,
+            "Long reason",
+            ["Do it"],
+            ["It is done"],
+            repo_id="main",
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "action": "write_file",
+                        "path": "a.txt",
+                        "content": "x",
+                        "reason": "r" * 500,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "done",
+                        "summary": "done",
+                        "files": ["a.txt"],
+                        "test_command": [],
+                    }
+                ),
+            ]
+        )
+        result = CodingAgent(
+            self.settings, self.ledger, client
+        ).run(self.project, task, log=lambda _m: None)
+        self.assertEqual(result.status, "done", result.summary)
+        transcript = self.layout.artifact(
+            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        )
+        reasons = [
+            json.loads(line).get("reason")
+            for line in transcript.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        self.assertTrue(
+            any(
+                reason and "reason truncated" in reason
+                for reason in reasons
+            ),
+            reasons,
+        )
+
     def test_output_caps_keep_the_failure_summary(self) -> None:
         from forgel.coding_agent import _cap_output
 
@@ -857,6 +941,25 @@ class CodingAgentTest(unittest.TestCase):
         capped = _cap_output(text, 60, 30)
         self.assertIn("TAIL-SUMMARY", capped)
         self.assertIn("HEAD", capped)
+
+    def test_a_command_output_beyond_its_bound_says_so(self) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        action = {
+            "action": "run",
+            "command": [
+                sys.executable,
+                "-c",
+                "import sys; sys.stdout.write('z' * 300000)",
+            ],
+        }
+        first, _ = agent._execute(self.layout, self.repo, action, set())
+        second, _ = agent._execute(self.layout, self.repo, action, set())
+        self.assertEqual(first, second)
+        self.assertIn("output truncated", first)
+        self.assertIn("300000 chars", first)
+        self.assertLess(len(first), 300_000)
 
     def test_search_reads_a_nested_repository(self) -> None:
         agent = CodingAgent(
@@ -1626,13 +1729,24 @@ class CodingAgentTest(unittest.TestCase):
             ),
             json.dumps({"commit": [".gitignore"], "revert": ["large.txt"], "ignore": [], "escalate": []}),
         ]
+        client = ScriptedModelClient(responses)
         result = CodingAgent(
             self.settings,
             self.ledger,
-            ScriptedModelClient(responses),
+            client,
             max_steps=1000,
         ).run(self.project, task, log=lambda _m: None)
         self.assertEqual(result.status, "done", result.summary)
+        handoffs = [
+            request
+            for request in client.requests
+            if any(
+                "A previous session of this task ran out of context"
+                in message.content
+                for message in request
+            )
+        ]
+        self.assertTrue(handoffs)
         stored = get_task(self.layout, task["id"])
         assert stored is not None
         context = stored["result"]["context"]
@@ -1645,6 +1759,7 @@ class CodingAgentTest(unittest.TestCase):
         text = state.read_text(encoding="utf-8")
         self.assertIn("Session State", text)
         self.assertIn("read_file", text)
+
         report = (self.layout.root / result.report).read_text(
             encoding="utf-8"
         )
@@ -1792,6 +1907,23 @@ class CodingAgentTest(unittest.TestCase):
         )
         self.assertGreater(len(observation), 9_000)
 
+    def test_a_read_is_the_same_view_on_every_call(self) -> None:
+        (self.repo / "one-line.txt").write_text(
+            "a" * 250_000 + "\n", encoding="utf-8"
+        )
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        action = {"action": "read_file", "path": "one-line.txt"}
+        first, _ = agent._execute(self.layout, self.repo, action, set())
+        second, _ = agent._execute(self.layout, self.repo, action, set())
+        self.assertEqual(first, second)
+        self.assertIn("lines 1-1 of 1", first)
+        self.assertIn("line truncated", first)
+        numbered = first.splitlines()[-1]
+        self.assertTrue(numbered.endswith("... [line truncated]"))
+        self.assertLessEqual(len(numbered), 200_000)
+
     def test_prompt_observation_is_delivered_in_full(self) -> None:
         observation = "begin" + ("x" * 100_000) + "end"
         rendered = _prompt_observation("run", observation)
@@ -1820,6 +1952,20 @@ class CodingAgentTest(unittest.TestCase):
         )
         self.assertIn("read_file", observation)
         self.assertNotIn("source", observation)
+
+    def test_the_step_index_says_when_earlier_steps_are_not_listed(
+        self,
+    ) -> None:
+        from forgel.coding_agent import _transcript_index
+
+        entries = [
+            {"step": number, "action": "read_file", "target": f"f{number}"}
+            for number in range(1, 251)
+        ]
+        index = _transcript_index(entries)
+        self.assertIn("50 earlier steps are not listed", index)
+        self.assertIn("step 250", index)
+        self.assertNotIn("step 1:", index)
 
     def test_history_is_not_trimmed_within_a_session(self) -> None:
         task = create_task(
@@ -2604,6 +2750,34 @@ class CodingAgentTest(unittest.TestCase):
         self.assertIn("template/app.py", prompt)
         self.assertIn("Do not repeat finished work", prompt)
         self.assertNotIn("If the blocker is missing evidence", prompt)
+
+    def test_a_retry_prompt_says_which_feedback_it_does_not_show(
+        self,
+    ) -> None:
+        agent = CodingAgent(
+            self.settings, self.ledger, ScriptedModelClient([])
+        )
+        task = {
+            "result": {
+                "review": {
+                    "blocking": [
+                        f"defect {number}" for number in range(8)
+                    ]
+                },
+                "feedback": [
+                    f"note {number}" for number in range(7)
+                ],
+                "files_changed": [
+                    f"file{number}.py" for number in range(25)
+                ],
+            }
+        }
+        text = agent._previous_attempt(task)
+        self.assertIn("defect 4", text)
+        self.assertNotIn("defect 5", text)
+        self.assertIn("3 more blocking defects are not shown here", text)
+        self.assertIn("2 more feedback items are not shown here", text)
+        self.assertIn("5 more files are not shown here", text)
 
     def test_done_commits_only_the_task_files(self) -> None:
         parallel = self.repo / "parallel.py"

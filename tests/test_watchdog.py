@@ -89,6 +89,16 @@ class WatchedCommandTest(unittest.TestCase):
         self.assertIn("ok", output)
         self.assertEqual(judge.calls, [])
 
+    def test_a_long_output_is_bounded_and_marked(self) -> None:
+        argv = _python("import sys; sys.stdout.write('x' * 300000)")
+        code, output = self.run_watched(argv, judge=FakeJudge([]))
+        self.assertEqual(code, 0)
+        self.assertIn("output truncated, 300000 chars", output)
+        self.assertIn(f"the first {watchdog.MAX_OUTPUT} are shown", output)
+        self.assertEqual(
+            self.run_watched(argv, judge=FakeJudge([])), (code, output)
+        )
+
     def test_a_hung_command_is_stopped_with_the_judges_reason(self) -> None:
         judge = FakeJudge([Verdict(hung=True, reason="no progress")])
         started = time.monotonic()

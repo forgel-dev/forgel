@@ -108,8 +108,19 @@ class SessionState:
         max_tokens: int | None = None,
         model: str = "",
     ) -> str:
-        def bullets(values: Sequence[str], empty: str = "none") -> str:
-            return "\n".join(f"- {item}" for item in values) or f"- {empty}"
+        def bullets(
+            values: Sequence[str],
+            empty: str = "none",
+            omitted: int = 0,
+            what: str = "items",
+        ) -> str:
+            text = "\n".join(f"- {item}" for item in values)
+            if omitted > 0:
+                text += (
+                    f"\n- ... [{omitted} earlier {what} omitted from this "
+                    "state; the run record keeps them]"
+                )
+            return text or f"- {empty}"
 
         command_lines = (
             "\n".join(
@@ -118,6 +129,12 @@ class SessionState:
             )
             or "- none"
         )
+        omitted_commands = max(0, len(self.commands) - MAX_COMMAND_LINES)
+        if omitted_commands:
+            command_lines += (
+                f"\n- ... [{omitted_commands} earlier commands omitted from "
+                "this state; the run record keeps them]"
+            )
         observation_lines = (
             "\n".join(
                 f"- {item[:MAX_OBSERVATION_LINE]}"
@@ -130,6 +147,14 @@ class SessionState:
             )
             or "- none"
         )
+        omitted_observations = max(0, len(self.observations) - KEEP_RECENT)
+        if omitted_observations:
+            observation_lines += (
+                f"\n- ... [{omitted_observations} earlier observations "
+                "omitted from this state; the run record keeps them]"
+            )
+        action_values = self.actions[-MAX_ACTION_LINES:]
+        omitted_actions = max(0, len(self.actions) - MAX_ACTION_LINES)
         text = f"""# Session State: {self.title}
 
 - Task: `{self.task_id}`
@@ -163,7 +188,7 @@ truth; re-read files with read_file when needed.
 
 ## Actions
 
-{bullets(self.actions[-MAX_ACTION_LINES:])}
+{bullets(action_values, omitted=omitted_actions, what="actions")}
 
 ## Commands
 
@@ -211,7 +236,7 @@ truth; re-read files with read_file when needed.
 
 ## Actions
 
-{bullets(self.actions[-MAX_ACTION_LINES:])}
+{bullets(action_values, omitted=omitted_actions, what="actions")}
 
 ## Commands
 
@@ -224,6 +249,10 @@ truth; re-read files with read_file when needed.
 ## Failing Check
 
 {self.failing_check or 'none'}
+
+## Recent Observations
+
+- ... [omitted from this compact state; the run record keeps them]
 
 ## Next Step
 

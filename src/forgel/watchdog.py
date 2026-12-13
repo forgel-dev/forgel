@@ -1043,7 +1043,15 @@ class _Capture:
 
     def text(self) -> str:
         with self.lock:
-            return "".join(self.chunks)
+            text = "".join(self.chunks)
+            total = self.size
+        if total <= len(text):
+            return text
+        return (
+            text
+            + f"\n... [output truncated, {total} chars; "
+            f"the first {len(text)} are shown]"
+        )
 
     def close(self) -> None:
         try:

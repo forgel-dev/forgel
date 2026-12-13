@@ -91,6 +91,21 @@ class ProductTest(unittest.TestCase):
             ),
         )
 
+    def test_a_large_product_block_is_delivered_whole(self) -> None:
+        decisions = [
+            {
+                "id": f"D-{number:03d}",
+                "decision": "d" * 1_000 + f" END-{number}",
+                "source": "owner",
+            }
+            for number in range(1, 31)
+        ]
+        self._save(decisions)
+        text = product.context(self.layout)
+        self.assertGreater(len(text), 24_000)
+        self.assertEqual(text, product.context(self.layout))
+        self.assertIn("END-30", text)
+
     def _response(self, decisions: list[dict]) -> str:
         return json.dumps(
             {

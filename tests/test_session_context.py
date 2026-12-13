@@ -96,6 +96,26 @@ class SessionStateTest(unittest.TestCase):
         self.assertIn("Fix the failing check", text)
         self.assertIn("failed: python -m unittest (exit 1)", text)
 
+    def test_the_state_says_what_it_omits(self) -> None:
+        state = SessionState(
+            task_id="t1",
+            title="Long",
+            session=3,
+            actions=[f"action {number}" for number in range(30)],
+            commands=[
+                {"command": ["python", "-m", "unittest"], "exit_code": 0}
+                for _ in range(15)
+            ],
+            observations=[f"observation {number}" for number in range(6)],
+        )
+        text = state.to_markdown()
+        self.assertEqual(text, state.to_markdown())
+        self.assertIn("10 earlier actions omitted", text)
+        self.assertIn("5 earlier commands omitted", text)
+        self.assertIn("3 earlier observations omitted", text)
+        self.assertIn("action 29", text)
+        self.assertEqual(text.count("- action 29"), 1)
+
     def test_state_is_bounded(self) -> None:
         state = SessionState(
             task_id="t1",
