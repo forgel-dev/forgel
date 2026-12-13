@@ -494,6 +494,9 @@ WORK_AREA_ROW = re.compile(
     r"^\s*(?:in progress\s*:|completed\b|queued\b|no task in progress)",
     re.IGNORECASE,
 )
+# The row the session states what it is doing on. It is drawn in the dialogue
+# as it moves and again in the live area above the input window.
+STATE_ROW = re.compile(r"^\s*state\s*:", re.IGNORECASE)
 # The characters a text-art logo is drawn from. A row of ordinary words has
 # fewer of them than letters and is not accepted as the logo.
 ART_CHARS = frozenset("./\\_|()[]{}<>-=+*#~^:,'`\"")
@@ -921,6 +924,34 @@ def first_frame_drawn(screen: str) -> bool:
     return any(WORK_AREA_ROW.match(row) for row in rows) or any(
         row.strip().startswith("Projects:") for row in rows
     )
+
+
+def live_state(rows: Sequence[str]) -> str:
+    """The state the session's own live area reports, or an empty string.
+
+    The session draws its live area immediately above the input window and
+    leaves the states it already passed in the dialogue further up. Only that
+    live block is read: a state that is still standing in the dialogue above
+    says nothing about what the session is doing now.
+    """
+
+    frame = input_frame(rows, prompt_row_of(rows))
+    if not frame:
+        return ""
+    live: list[str] = []
+    for index in range(frame[0] - 1, -1, -1):
+        text = rows[index]
+        if not text.strip():
+            break
+        if not (
+            WORK_ROW.match(text)
+            or PROJECT_ROW.match(text)
+            or TASK_ROW.match(text)
+        ):
+            break
+        live.append(text)
+    drawn = [row for row in reversed(live) if STATE_ROW.match(row)]
+    return drawn[-1] if drawn else ""
 
 
 def region_rows(
@@ -1640,7 +1671,8 @@ class Steps:
 
     def _ready(self, timeout: float = SEND_TIMEOUT) -> bool:
         screen = self.terminal.wait_for(
-            lambda value: PROMPT in value and WORKING not in value,
+            lambda value: PROMPT in value
+            and WORKING not in live_state(screen_lines(value)),
             timeout=timeout,
         )
         self.screen = screen
@@ -1680,7 +1712,14 @@ class Steps:
 
     # -- 1. the session opens on the real terminal ----------------------
     def start(self) -> None:
-        screen = self.terminal.wait_for(lambda value: PROMPT in value, timeout=120)
+        # The client fills its first screen from the engine's answers, so the
+        # session is read only once that work is on the screen: a screen read
+        # while the client is still drawing it changes under every judgement
+        # that follows.
+        screen = self.terminal.wait_for(
+            lambda value: PROMPT in value and first_frame_drawn(value),
+            timeout=120,
+        )
         self.screen = screen
         self._locate_prompt()
         self._add(

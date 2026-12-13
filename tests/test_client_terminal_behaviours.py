@@ -20,6 +20,7 @@ from run_client_terminal_e2e import (  # noqa: E402
     clean_frame,
     composed_text,
     first_frame_drawn,
+    live_state,
     project_origin,
     prompt_row_of,
     release_stage,
@@ -328,6 +329,71 @@ class FirstFrameTest(unittest.TestCase):
         # statement on its own still means the client is drawing.
         screen = "project: none (no project is set)\nno project selected\n"
         self.assertFalse(first_frame_drawn(screen))
+
+
+class LiveStateTest(unittest.TestCase):
+    """The state a session holds is read from its own live area."""
+
+    LIVE = [
+        "project: terminal-e2e-a (from the startup folder)",
+        "release: unknown",
+        "state: ready for the next message",
+        "in progress: 20260101000104_tern-task tern",
+        "completed 3, last: 20260101000103_wren-task wren",
+        "\u250c\u2500\u2500\u2500\u2500\u2510",
+        "\u2502 forgel> \u2502",
+        "\u2514\u2500\u2500\u2500\u2500\u2518",
+    ]
+
+    def test_the_live_area_state_is_the_one_the_session_holds(self) -> None:
+        rows = [
+            "project: terminal-e2e-a (from the startup folder)",
+            "release: unknown",
+            "state: the agent is working, the answer arrives as it is written",
+            "\u2500\u2500 answer \u2500\u2500\u2500\u2500\u2500\u2500",
+            "Daemon resumed for project terminal e2e.",
+            *self.LIVE,
+        ]
+        self.assertEqual(
+            live_state(rows), "state: ready for the next message"
+        )
+
+    def test_a_state_left_in_the_dialogue_is_not_the_live_state(self) -> None:
+        # The dialogue keeps the states the session already passed. With no
+        # state in the live area, the session states nothing about now, so the
+        # working state above must not be read as what it is doing.
+        rows = [
+            "state: the agent is working, the answer arrives as it is written",
+            "\u2500\u2500 answer \u2500\u2500\u2500\u2500\u2500\u2500",
+            "The answer.",
+            "project: terminal-e2e-a (from the startup folder)",
+            "release: unknown",
+            "\u250c\u2500\u2500\u2500\u2500\u2510",
+            "\u2502 forgel> \u2502",
+            "\u2514\u2500\u2500\u2500\u2500\u2518",
+        ]
+        self.assertEqual(live_state(rows), "")
+
+    def test_a_session_that_is_working_says_so_in_its_live_area(self) -> None:
+        rows = [
+            "state: ready for the next message",
+            "project: terminal-e2e-a (from the startup folder)",
+            "release: unknown",
+            "state: the agent is working, the answer arrives as it is written",
+            "\u250c\u2500\u2500\u2500\u2500\u2510",
+            "\u2502 forgel> \u2502",
+            "\u2514\u2500\u2500\u2500\u2500\u2518",
+        ]
+        self.assertEqual(
+            live_state(rows),
+            "state: the agent is working, the answer arrives as it is written",
+        )
+
+    def test_a_screen_without_an_input_window_states_nothing(self) -> None:
+        self.assertEqual(
+            live_state(["state: ready for the next message", "project: acme"]),
+            "",
+        )
 
 
 class UnfilteredListTest(unittest.TestCase):
