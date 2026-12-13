@@ -146,7 +146,7 @@
       "20261211103307_report-pending-agent-questions-to-an-idl"
     ]
   },
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -251,11 +251,15 @@
     {
       "status": "running",
       "at": "2026-12-13T04:56:59+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T05:00:13+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
   "started_at": "2026-12-13T03:49:43+00:00",
-  "finished_at": "2026-12-13T04:56:58+00:00",
+  "finished_at": "2026-12-13T05:00:13+00:00",
   "result": {
     "summary": "Fixed the real-terminal verification so the whole declared scenario list runs to completion in one pass and ends green, and re-ran it end to end.\n\nRoot cause of the review's 137/freeze: after every turn the client leaves an earlier \"state: the agent is working...\" row standing in the dialogue, and the step readiness wait required that word to be absent from the *entire* screen. That wait therefore only ever expired, at its 90 s bound, once per step (about twenty times), so the audited run was killed mid-way and every later step failed without acting. Readiness is now judged on the session's own live area above the input window (`live_state`), which is where the session states what it is doing now; a state still standing in the dialogue above is ignored.\n\nSecond defect: the first screen was judged while the client was still drawing it, so the identity-block selection later copied the work area instead of the logo and versions. The run's own session is now read only once the first screen carries the work it reports (`first_frame_drawn`), which the other sessions already did.\n\nResult on the final code: the complete declared scenario list (39 steps, including slash, paste, resize, single/multi-select questions, several pending questions, both project modes, no inheritance and the owner's task decisions) passes in one pass in about 6.5 minutes. Slash went from ~288 s alone to ~33 s; each new behaviour still runs on its own (`slash`, `paste`, `resize_cleanup`, `question_multi`, `no_inheritance` all green separately). No step was weakened, skipped or dropped: the readiness wait no longer returns on a timeout by accident, and every previously delivered check still runs.\n\nAlso corrected the e2e README sentence that still described the retired engine-inheritance expectation.\n\nTests: `python3 -m unittest tests.test_client tests.test_client_terminal_behaviours` — 79 tests OK (150 tests OK when the identity, work-state, environment and e2e-policy suites are included). New unit tests cover the live-state reading: the live area's state is the one the session holds, a state left in the dialogue is not read as it, a working session says so, and a screen without an input window states nothing.",
     "files_changed": [
@@ -4127,7 +4131,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 2,
+      "attempts": 3,
       "next_at": ""
     },
     "failure": {}
