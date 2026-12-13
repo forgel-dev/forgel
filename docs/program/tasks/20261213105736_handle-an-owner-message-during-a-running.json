@@ -71,7 +71,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -124,13 +124,21 @@
     {
       "status": "done",
       "at": "2026-12-13T20:27:23+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T20:27:23+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-13T20:28:45+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
   "started_at": "2026-12-13T19:54:46+00:00",
   "finished_at": "2026-12-13T20:27:23+00:00",
   "result": {
-    "summary": "Fixed the red repository suite and pinned the exactly-once take-up of a kept owner message.\n\nRoot causes found this attempt:\n\n1. Watchdog judge never reached (test_a_verdict_is_written_to_the_log, test_the_lock_is_renewed_before_the_judge). `ProcessObserver.start()` took its first process sample synchronously; on a loaded host `ps` and `sample` take seconds, so a command that outlived the threshold (~0.2 s in the tests) had already ended before the loop's first judging check, and the judge was never asked. `src/forgel/watchdog.py` now samples on the observer's own thread (first sample included), falls back to the watched process when no sample has landed yet, and bounds the stack sample by one diagnosis interval, so collecting evidence can no longer delay the judge past its next check; the lease renewal still happens before the judge and its verdict is still logged. The watched-command test class dropped from 51 s to 11 s as a side effect.\n\n2. ReaderIndependenceTest (tests/test_progress.py) compared the conversation of two runs made in one project. The project conversation is one stream per project (an earlier change in this release), so the second run's history also held the first run's turns (a duplicate assistant answer). The comparison now gives each run its own project stream; every existing assertion is unchanged, so the test still verifies that following progress does not change the recorded work.\n\n3. Exactly-once: tests/test_pending_messages.py now asserts the recorded conversation of a take-up holds exactly one user turn (the message) and one assistant turn (its answer), both after the take-up and after a later cycle, in the lease-holding boundary test and the never-again test.\n\nVerification: the four previously failing tests pass, tests/test_watchdog.py and tests/test_progress.py pass, tests.test_pending_messages (13 cases) passes, `make lint` (compileall) passes, and the full unit command `python3 -m unittest discover -s tests` ran 1563 tests OK. No end-to-end command was added to the task; the specification declares no e2e scope.; escalated unrelated changes for the planner: src/forgel/watchdog.py, tests/test_progress.py",
+    "summary": "Fixed the red repository suite and pinned the exactly-once take-up of a kept owner message.\n\nRoot causes found this attempt:\n\n1. Watchdog judge never reached (test_a_verdict_is_written_to_the_log, test_the_lock_is_renewed_before_the_judge). `ProcessObserver.start()` took its first process sample synchronously; on a loaded host `ps` and `sample` take seconds, so a command that outlived the threshold (~0.2 s in the tests) had already ended before the loop's first judging check, and the judge was never asked. `src/forgel/watchdog.py` now samples on the observer's own thread (first sample included), falls back to the watched process when no sample has landed yet, and bounds the stack sample by one diagnosis interval, so collecting evidence can no longer delay the judge past its next check; the lease renewal still happens before the judge and its verdict is still logged. The watched-command test class dropped from 51 s to 11 s as a side effect.\n\n2. ReaderIndependenceTest (tests/test_progress.py) compared the conversation of two runs made in one project. The project conversation is one stream per project (an earlier change in this release), so the second run's history also held the first run's turns (a duplicate assistant answer). The comparison now gives each run its own project stream; every existing assertion is unchanged, so the test still verifies that following progress does not change the recorded work.\n\n3. Exactly-once: tests/test_pending_messages.py now asserts the recorded conversation of a take-up holds exactly one user turn (the message) and one assistant turn (its answer), both after the take-up and after a later cycle, in the lease-holding boundary test and the never-again test.\n\nVerification: the four previously failing tests pass, tests/test_watchdog.py and tests/test_progress.py pass, tests.test_pending_messages (13 cases) passes, `make lint` (compileall) passes, and the full unit command `python3 -m unittest discover -s tests` ran 1563 tests OK. No end-to-end command was added to the task; the specification declares no e2e scope.; escalated unrelated changes for the planner: src/forgel/watchdog.py, tests/test_progress.py; task review failed; task review failed",
     "files_changed": [
       "docs/engine-behaviour.md",
       "src/forgel/chat.py",
@@ -1402,77 +1410,79 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The attributed change implements the specification's four work packages coherently: a new durable waiting queue (src/forgel/pending.py) records each owner message with its text, sender, project and arrival moment; both owner-facing surfaces (the chat router and the parameterized `say` command) check whether a working cycle is live for the project and, if so, keep the message instead of acting on it, so the running cycle is never touched; and the daemon's iteration boundary claims each waiting message exactly once (by moving it out of the waiting queue before acting) and only then routes it through the same command router used everywhere, in arrival order, after which the iteration continues with the project's remaining work. The take-up router disables the keep-when-running guard so a message is not re-queued forever, which keeps the exactly-once and next-boundary requirements intact. The behaviour document gained a paragraph that states the behaviour without volatile implementation detail and matches the requirements, and no test was weakened or removed. The specification explicitly declares an empty end-to-end scope for this task and defers real interactive verification to a later proof task, so no e2e run is required here; QA's gate and the task test command passed. Residual risk noted but not blocking: the take-up depends on the project being advanced on the next iteration, which the accompanying tests exercise.",
+      "summary": "Re-examined the attributed commits against the specification. The three attributed commits deliver the required behaviour: pending.py turns the peak-hour queue into a per-project waiting queue that records text, project, session, sender and arrival moment, orders messages by an arrival-stamped name, lists only still-waiting records, and claims a message by an atomic move into the taken area before it is acted on; daemon.run_once takes the waiting messages up at the top of each project iteration (after the previous cycle's result is recorded and before new work starts), routes each one through CommandRouter and settles it once; chat.py and client_cli.py keep a message instead of handling it when a cycle is running, and CommandRouter exposes a keep_when_running guard so the take-up router acts on the message rather than re-queueing it, giving exactly-once take-up. The running cycle is not touched by the keep path, the release continues afterwards, and the new engine-behaviour.md passage describes the same behaviour as a stable, user-observable contract with an acceptance bullet. The previous scope finding was derived from a cross-task range diff: the release_stop/roadmap chat actions, the 'carried out these actions itself' narration and the two extra documentation sections named in the task's non-goals belong to other commits (193b298, 9252cff) that landed in main inside the attributed range, and are not part of this task's own commits; failing the task for them would fail it for other tasks' commits. The two uncommitted files (watchdog.py, test_progress.py) are correctly escalated and not committed. No tests were removed, and the locale strings and documentation needed by the change are included.",
       "requirements": [
         {
-          "requirement": "FR-1/AC-1: A message sent while a working cycle runs is accepted at once and is kept with its text, sender, project and arrival moment.",
+          "requirement": "FR-1: A message sent while a working cycle runs is accepted at once and kept with its text, sender, project and arrival moment.",
           "verdict": "pass",
-          "note": "pending.queue_message writes project, session, actor, text, queued_at and status the moment the guard in chat._message / client_cli.say detects a live cycle."
+          "note": "chat.py _message and client_cli.say queue the message through pending.queue_message when cycle_running is true, and pending.queue_message writes project, session, actor, text and queued_at the moment it arrives, returning immediately."
         },
         {
-          "requirement": "FR-2/AC-2: A kept message survives the engine stopping and restarting between arrival and take-up and is still waiting afterwards.",
+          "requirement": "FR-2: A kept message survives the engine stopping and starting again before it is taken up.",
           "verdict": "pass",
-          "note": "Messages are persisted as JSON files in the project's pending queue and are only moved on take-up; nothing depends on in-memory state."
+          "note": "Waiting messages are JSON records under the project's artifact tree and are re-read from disk by pending.waiting/list_messages on every iteration, so a restart between arrival and take-up leaves them waiting."
         },
         {
-          "requirement": "FR-3/AC-3: A waiting message is taken up when the next working cycle begins and never deferred to the end of the release, the end of the task, or to other work.",
+          "requirement": "FR-3: A waiting message is taken up when the next working cycle begins, not at the end of the release, of the task or of other work.",
           "verdict": "pass",
-          "note": "Take-up happens at the top of the daemon's next iteration for the project (run_once), before the project's further work, and the guard no longer exists on the take-up router so it cannot re-queue itself."
+          "note": "run_once takes the waiting messages up at the start of each project iteration, before the next work step, and does not defer them to the end of a task or of the release."
         },
         {
-          "requirement": "FR-4/AC-4: Waiting messages are taken up in the order the owner sent them.",
+          "requirement": "FR-4: Waiting messages are taken up in arrival order and a later message never overtakes an earlier one.",
           "verdict": "pass",
-          "note": "Files are named with a microsecond arrival stamp plus a unique tail and are listed sorted by name, and the take-up loop iterates that ordered list."
+          "note": "The record name carries an arrival timestamp plus a unique tail and pending.waiting returns them sorted by name, and the daemon loops over them in that order."
         },
         {
-          "requirement": "FR-5/AC-5: A message is taken up exactly once and never produces a second action.",
+          "requirement": "FR-5: A message is taken up exactly once and never produces a second action.",
           "verdict": "pass",
-          "note": "pending.take_up claims the message by moving it into the taken directory before any action is attempted; a later iteration therefore cannot see it again, and the status is settled afterwards."
+          "note": "pending.take_up claims the message by atomically moving it into the taken area before it is acted on, and daemon._take_up_message passes keep_when_running=False so the take-up router acts instead of re-queueing; the added exactly-once assertions in tests/test_pending_messages.py were run green."
         },
         {
-          "requirement": "FR-6/AC-6: A message arriving during a working cycle neither stops, restarts, shortens nor aborts it; the cycle reaches the same outcome.",
+          "requirement": "FR-6: A message arriving during a cycle neither stops, restarts, shortens nor aborts it; the cycle reaches the same outcome.",
           "verdict": "pass",
-          "note": "The only effect of an arriving message is writing a queue file and returning a 'kept' reply; no running task, verification or release state is touched."
+          "note": "The keep path only writes a pending record and returns a held reply; it does not raise RequestInterrupted or touch the running cycle, and the existing interrupt path is unchanged."
         },
         {
-          "requirement": "FR-7/AC-7: Steps, verification result, record and changes of the running cycle stay in force and are neither rolled back nor repeated.",
+          "requirement": "FR-7: Steps, verification result, record and changes already produced stay in force and are not rolled back or repeated.",
           "verdict": "pass",
-          "note": "The take-up path does not replay or reset the cycle; it acts on the message only at the boundary through the existing router, leaving prior records intact."
+          "note": "Take-up is placed after the previous cycle's work and before new work and does not re-run or revert anything; the message is routed through the same CommandRouter as any other surface."
         },
         {
-          "requirement": "FR-8/AC-8: The message is acted on only after the running cycle finished and its result is recorded, and the action is decided against that result.",
+          "requirement": "FR-8: The action is decided only after the running cycle's result is recorded.",
           "verdict": "pass",
-          "note": "Take-up occurs at the start of the next daemon iteration, i.e. after the cycle that was running has closed and its record is written; the action then goes through the same router used by every other surface, reading the recorded state."
+          "note": "Take-up happens at the boundary of run_once, which runs after the previous cycle has completed and its outcome written, so the routed action is decided against the recorded result."
         },
         {
-          "requirement": "FR-9/AC-9: After the message is taken up, the release continues with the work it still holds.",
+          "requirement": "FR-9: After take-up the release continues with the remaining work it holds.",
           "verdict": "pass",
-          "note": "The take-up loop no longer short-circuits the iteration, so after the messages are acted on the project's remaining work (escalation routing, releases, tasks) proceeds in the same iteration."
+          "note": "Take-up continues into the normal project iteration instead of stopping or abandoning the release; the previous early-continue is gone and processing resumes with new work."
         },
         {
-          "requirement": "Documentation change states the behaviour and is accurate, with no volatile implementation detail (review-only, judged by reading).",
+          "requirement": "AC-1 through AC-9 acceptance: the waiting record content, restart survival, next-cycle take-up, arrival order, exactly-once, unchanged cycle outcome, no repeated or undone step, action decided against the recorded result, and continued release work.",
           "verdict": "pass",
-          "note": "The new 'A message during a running cycle' paragraph and its acceptance bullet describe kept-on-arrival, order, exactly-once, undisturbed cycle, take-up against the recorded result and continuous release, with no commands, files, timings or internal structure."
+          "note": "Each acceptance point maps to pending.queue_message/waiting/take_up and daemon._take_up_message plus the keep path in chat.py and client_cli.py; QA passed local and environment and the task test command exited 0."
         },
         {
-          "requirement": "No weakened, deleted or documentation-reading test and no unrelated or generated file in the change.",
+          "requirement": "Documentation is text and judged by reading; it must describe the behaviour without volatile implementation details and must not be guarded by a test.",
           "verdict": "pass",
-          "note": "No test removals were detected; the new tests/test_pending_messages.py exercises the queue and take-up behaviour as code, not documentation, and the attributed files all serve the change."
+          "note": "The new 'A message during a running cycle' passage and its acceptance bullet state observer-visible behaviour with no file, timing or internal-structure detail, and no test reads the documentation."
         },
         {
-          "requirement": "No real end-to-end run is required for this task because the specification declares an empty end-to-end scope and defers interactive verification to a later proof task.",
+          "requirement": "Include every needed file and exclude unrelated, temporary, debug or generated files.",
           "verdict": "pass",
-          "note": "The spec's End-to-end Scope is empty and its Assumptions state that real interactive verification belongs to the later proof task; QA's gate and the task test command passed."
+          "note": "The change ships pending.py, the daemon take-up path, the chat and client keep path, the cycle_running helper, both locale strings, the documentation and the tests it needs; the unrelated watchdog.py and test_progress.py changes are left uncommitted and escalated. The release_stop, roadmap and narration doc/code sections come from other commits (193b298, 9252cff) inside the attributed range, not from this task's commits."
+        },
+        {
+          "requirement": "No weakened or deleted tests, and no unrequested feature in the attributed change.",
+          "verdict": "pass",
+          "note": "No test removals were detected and tests/test_pending_messages.py gained assertions; the attributed commits add only the mid-cycle keep and take-up behaviour required by the specification."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261213105736_handle-an-owner-message-during-a-running.review.md"
     },
     "feedback": [
-      "The repository unit suite is red and must be green again without weakening any test: the four failing tests are test_progress.ReaderIndependenceTest.test_a_caller_that_stops_following_does_not_change_the_work, test_progress.ReaderIndependenceTest.test_the_same_work_is_recorded_whether_or_not_progress_was_followed, test_watchdog.WatchedCommandTest.test_a_verdict_is_written_to_the_log and test_watchdog.WatchedCommandTest.test_the_lock_is_renewed_before_the_judge.",
-      "A message taken up at a cycle boundary must be acted on exactly once: the recorded work of one message must not contain a second copy of its answer.",
-      "The changed cycle boundary in src/forgel/daemon.py must not skip the watchdog judge: after the lease renewal the judge must still run and its verdict must still be written to the log.",
-      "Re-run the full unit command of the repository before reporting done."
+      "Unrequested functionality is committed with this task: the attributed change set's final state adds the `release_stop` and `roadmap` chat actions in src/forgel/chat.py, changes how action outcomes are narrated ('The chat agent carried out these actions itself'), and adds the documentation sections 'Editing the roadmap from chat' and 'Acting on running work from chat' in docs/engine-behaviour.md. The specification's Non-Goals and Scope Boundaries exclude what the chat agent answers about the roadmap, the release, the task and the flow of control, which actions it can perform, and how the roadmap is recorded and edited. The claim that c55bd53 alone lacks this code does not clear the two other attributed commits (70612f7, bc745e0); the attributed net change contains it."
     ],
     "rework_count": 2,
     "last_failure": {
@@ -1481,15 +1491,15 @@
       "retryable": false
     },
     "prerelease": {
-      "version": "0.7.0-alpha.4",
-      "tag": "v0.7.0-alpha.4",
+      "version": "0.7.0-alpha.14",
+      "tag": "v0.7.0-alpha.14",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.7.0-alpha.4"
+        "tag": "v0.7.0-alpha.14"
       },
       "status": "pushed"
     },
@@ -1503,6 +1513,10 @@
       "next_at": ""
     },
     "attempts": 0,
-    "failure": {}
+    "failure": {
+      "kind": "review",
+      "message": "The core behaviour this task asks for is present and coherent: src/forgel/pending.py writes an arriving owner message to the project's waiting queue with its text, sender, project and arrival moment; src/forgel/chat.py and src/forgel/client_cli.py keep the message instead of reaching the agent when a cycle is running (cycle_running in src/forgel/daemon.py combines project_resolution.work_in_progress with the live daemon lock); the daemon takes the waiting messages up at the next iteration boundary, in filename (arrival) order, moving each record into a taken store before acting on it so it can never be acted on twice, and then continues the iteration so the release carries on; the running cycle itself is never touched, so its outcome, verification result, record and changes stand, and docs/engine-behaviour.md documents the behaviour in text. No test was removed or weakened, and the watchdog/test_progress work is correctly left uncommitted. However, the attributed change set is not limited to this task: the final state of the attributed commit range also adds the `release_stop` and `roadmap` chat actions, a rewritten narration of action outcomes ('The chat agent carried out these actions itself'), and two documentation sections, 'Editing the roadmap from chat' and 'Acting on running work from chat'. Those are precisely what this specification puts out of scope (what the chat agent answers and which actions it can perform; how the roadmap is recorded and edited), so unrequested functionality was committed under this task. The controlling agent's rebuttal only shows that the first attributed commit c55bd53 lacks that code; the other two attributed commits (70612f7, bc745e0) are still part of this task's contribution and the attributed net change contains it, so the scope defect stands.",
+      "retryable": false
+    }
   }
 }

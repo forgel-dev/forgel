@@ -1,0 +1,248 @@
+$ env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py
+exit 0
+$ env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py
+# cwd: /Users/okalistratov/Documents/sites/metaharness
+[intake] running
+[intake] completed
+[jurisdiction] running
+[jurisdiction] completed
+[recipe] running
+[recipe] completed
+[architecture] running
+[architecture] completed
+[repo_plan] running
+[repo_plan] completed
+[feature_plan] running
+[feature_plan] completed
+[spec] running
+[spec] completed
+[spec_review] running
+[spec_review] completed
+[dev] running
+[dev] completed
+[review] running
+[review] completed
+[qa] running
+[model] script mode: /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-selfhost-e2e-h_o7wk_7/model-script.json does not exist
+[qa] completed
+[acceptance] running
+[acceptance] completed
+[audit] running
+[audit] completed
+[approval] running
+[approval] awaiting staging approval (pending)
+[approval] running
+[approval] completed
+[done] running
+[done] completed
+=== SELF-HOSTING E2E ===
+PASS a milestone was planned [1]
+PASS the daemon ran the task [['selfhost-c7c913ac']]
+PASS FORGEL_MODEL_MODE=script [script]
+PASS the task completed after its green review [done]
+PASS task QA passed [pass]
+PASS task review passed [pass]
+PASS there is no separate acceptance record [{}]
+PASS the project never reached done [None]
+PASS one pass reaches the staging approval gate [approval]
+PASS every stage up to the gate started once, in order [intake, jurisdiction, recipe, architecture, repo_plan, feature_plan, spec, spec_review, dev, review, qa, acceptance, audit, approval]
+PASS waiting at the gate starts no stage
+PASS the project stays parked without a decision [approval]
+PASS a recorded decision runs the remaining stages [approval, done]
+PASS each stage of the cycle completed once, in order [intake, jurisdiction, recipe, architecture, repo_plan, feature_plan, spec, spec_review, dev, review, qa, acceptance, audit, approval, done]
+PASS the cycle never returned to its first stage [1]
+PASS the run ended green at the cycle's outcome [done]
+PASS a settled project starts no stage on its own
+PASS a settled project reports the outcome it reached [done]
+PASS self-hosting gate is green: every stage once, then settled
+
+$ env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py
+exit 0
+$ env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py
+# cwd: /Users/okalistratov/Documents/sites/metaharness
+=== CLIENT E2E ===
+PASS the client reads the project list [{"command": "projects", "project": null, "ok": true, "result": {"ok": true, "kind": "projects", "text": "Projects: 1\n  client-e2e-01ed5830  client e2e\n    gen 1  adopted", "error": "", "session": "local", "projects": [{"id": "client-e2e-01ed5830", "name": "client e2e", "generation": 1, "state": "adopted", "selected": false}]}}
+]
+PASS the client selects the project [{"command": "use", "project": "client-e2e-01ed5830", "ok": true, "result": {"ok": true, "kind": "use", "text": "Selected client e2e (client-e2e-01ed5830) for session local.", "error": "", "session": "local", "project": {"id": "client-e2e-01ed5830", "name": "client e2e"}}}
+]
+PASS status carries the selected project [{"command": "status", "project": "client-e2e-01ed5830", "ok": true, "result": {"ok": true, "kind": "status", "text": "client-e2e-01ed5830: adopted (generation 1, checkpoint none)", "error": "", "project": {"id": "client-e2e-01ed5830", "name": "client e2e", "layout": "container", "recipe": null, "generation": 1, "checkpoint": "none", "state": "adopted", "task": null, "tasks": [], "staging": null, "approvals": {"staging": null, "production": null}, "reconciliation": "none", "proposals": 0, "events": []}, "release": null}}
+]
+PASS the engine session points to the project [{"command": "session", "project": "client-e2e-01ed5830", "ok": true, "result": {"ok": true, "kind": "session", "text": "Session local selects client e2e (client-e2e-01ed5830).", "error": "", "session": "local", "project": {"id": "client-e2e-01ed5830", "name": "client e2e"}, "questions": []}}
+]
+PASS say reaches the engine through --text [{"command": "say", "project": "client-e2e-01ed5830", "ok": true, "result": {"ok": true, "kind": "answer", "text": "Integration answer.", "error": ""}}
+]
+PASS the engine receives --project on status [status --project client-e2e-01ed5830 --json]
+PASS say sends --text and --project [say --text hello integration --project client-e2e-01ed5830 --json]
+PASS client e2e is green
+
+$ env PYTHONPATH=src python tests/e2e/run_session_e2e.py
+exit 0
+$ env PYTHONPATH=src python tests/e2e/run_session_e2e.py
+# cwd: /Users/okalistratov/Documents/sites/metaharness
+=== SESSION E2E ===
+PASS pipes: a fresh session runs for a caller that is not a terminal, without network, container or paid model [the session ran as another process's child over pipes of its own, with no terminal on either side and no controlling terminal for it; the project began with no earlier dialog; model requests were answered through the file bridge with no provider credential]
+PASS pipes: answer arrives in pieces before its end [22 live pieces, first piece 'Here is the long answer.', assembled 10940 characters equal to the answer]
+PASS pipes: the end of an answer is reported separately [outcome completed for r1 after its last piece]
+PASS pipes: no piece arrives after the end is reported [no event of r1 after its outcome]
+PASS pipes: two messages sent during an answer survive and run after it in the order they were sent [r2 and r3 were accepted during r1, then answered in that order after its outcome]
+PASS pipes: a long and a short request are handled the same way [7501 and 25 characters, all completed and answered in full]
+PASS pipes: a multi-line request reaches the work unaltered [7501 characters with line breaks reached the model unchanged]
+PASS pipes: the submitted request reads back unaltered [recorded user text 7501 characters equal to the submitted text]
+PASS pipes: an interrupted answer keeps its delivered part and is marked [interrupted after 477 of 15625 characters; the recorded answer carries the interrupted mark]
+PASS pipes: each action appears as it begins, naming its target [began on README.md then missing.py, in that order]
+PASS pipes: each action's state moves to its outcome [README.md completed, missing.py failed with the reason]
+PASS pipes: a failed action does not end the session [the answer continued after the failed action]
+PASS pipes: the action of one answer stays before that answer [both action states arrived before the answer text]
+PASS pipes: reported actions stay in the recorded conversation in order [completed README.md, failed missing.py, then the answer, in that order]
+PASS pipes: a request that only reads state produces no proposal [the question about files raised no proposal]
+PASS pipes: each change of one answer appears before it is applied [one proposal per change, in order: app/greeting.py created and README.md modified, each with its added and removed lines]
+PASS pipes: nothing changes before the decisions are recorded [both files still as they were while their changes awaited a decision]
+PASS pipes: accepting one change applies only that change [app/greeting.py applied and README.md left as it was]
+PASS pipes: a repeated decision changes nothing [the second decision reported 'accepted' with ok=False and the files are unchanged: True]
+PASS pipes: rejecting one change leaves its file as it was and says so [README.md reported unchanged and left as it was, with its rejection stated]
+PASS pipes: the request completes with an outcome naming each change [the request completed naming the accepted and the rejected change with the state of each file]
+PASS pipes: a rejected change is absent from the files [notes.txt reported unchanged, left as it was, and named as rejected in the request's outcome]
+PASS pipes: a change is still undecided when the session ends [p4 proposed docs/changes.md with its added lines and wrote nothing before the session ended]
+PASS pipes: the conversation keeps messages, answers, actions and decisions [21 recorded turns: messages, answers, actions, an interrupted answer and both decisions]
+PASS pipes: the conversation survives a restart [all 21 turns read back unchanged]
+PASS pipes: after reopening a decided change reports its recorded outcome [the earlier accepted change reported its recorded outcome and its file was not written again]
+PASS pipes: a change left undecided is offered again after reopening and applied exactly [p4 was shown again unchanged as p4 with no file on disk, and confirming it wrote exactly its added lines and completed the request]
+PASS pipes: a message held by an outstanding decision is answered after it [the message was accepted while p4 awaited its decision and its answer began after that request completed]
+PASS pipes: earlier history stays readable while a new answer is produced [all 24 earlier turns readable while r10 was answering]
+PASS pipes: a message after a restart is answered in the earlier context [the answer used the earlier messages and decisions as context]
+PASS pipes: the continuation is appended without altering earlier entries [24 earlier turns unchanged and the new message and answer appended]
+PASS pipes: a failure keeps the session open and explains itself [the failure names the cause and the next step, and the earlier dialog is intact]
+PASS pipes: the next message after a failure is answered normally [the following message was accepted and answered]
+PASS pipes: the observation finishes without leaving a session process behind [all 2 session processes ended after their session closed]
+PASS pipes: one continuous session exercises the whole set in order [outcomes in order: r1:completed, r2:completed, r3:completed, r4:interrupted, r5:completed, r6:awaiting_confirmation, r6:completed, r7:awaiting_confirmation, r7:completed, r8:awaiting_confirmation, r8:completed, r9:completed, r10:completed, r11:failed, r12:completed]
+PASS terminal: a fresh session runs on a real terminal, without network, container or paid model [the session ran as another process's child with its input and output on a real terminal device (/dev/ttys066), with no window or terminal emulator; the project began with no earlier dialog; model requests were answered through the file bridge with no provider credential]
+PASS terminal: answer arrives in pieces before its end [22 live pieces, first piece 'Here is the long answer.', assembled 10940 characters equal to the answer]
+PASS terminal: the end of an answer is reported separately [outcome completed for r1 after its last piece]
+PASS terminal: no piece arrives after the end is reported [no event of r1 after its outcome]
+PASS terminal: two messages sent during an answer survive and run after it in the order they were sent [r2 and r3 were accepted during r1, then answered in that order after its outcome]
+PASS terminal: a long and a short request are handled the same way [7501 and 25 characters, all completed and answered in full]
+PASS terminal: a multi-line request reaches the work unaltered [7501 characters with line breaks reached the model unchanged]
+PASS terminal: the submitted request reads back unaltered [recorded user text 7501 characters equal to the submitted text]
+PASS terminal: an interrupted answer keeps its delivered part and is marked [interrupted after 477 of 15625 characters; the recorded answer carries the interrupted mark]
+PASS terminal: each action appears as it begins, naming its target [began on README.md then missing.py, in that order]
+PASS terminal: each action's state moves to its outcome [README.md completed, missing.py failed with the reason]
+PASS terminal: a failed action does not end the session [the answer continued after the failed action]
+PASS terminal: the action of one answer stays before that answer [both action states arrived before the answer text]
+PASS terminal: reported actions stay in the recorded conversation in order [completed README.md, failed missing.py, then the answer, in that order]
+PASS terminal: a request that only reads state produces no proposal [the question about files raised no proposal]
+PASS terminal: each change of one answer appears before it is applied [one proposal per change, in order: app/greeting.py created and README.md modified, each with its added and removed lines]
+PASS terminal: nothing changes before the decisions are recorded [both files still as they were while their changes awaited a decision]
+PASS terminal: accepting one change applies only that change [app/greeting.py applied and README.md left as it was]
+PASS terminal: a repeated decision changes nothing [the second decision reported 'accepted' with ok=False and the files are unchanged: True]
+PASS terminal: rejecting one change leaves its file as it was and says so [README.md reported unchanged and left as it was, with its rejection stated]
+PASS terminal: the request completes with an outcome naming each change [the request completed naming the accepted and the rejected change with the state of each file]
+PASS terminal: a rejected change is absent from the files [notes.txt reported unchanged, left as it was, and named as rejected in the request's outcome]
+PASS terminal: a change is still undecided when the session ends [p4 proposed docs/changes.md with its added lines and wrote nothing before the session ended]
+PASS terminal: the conversation keeps messages, answers, actions and decisions [21 recorded turns: messages, answers, actions, an interrupted answer and both decisions]
+PASS terminal: the conversation survives a restart [all 21 turns read back unchanged]
+PASS terminal: after reopening a decided change reports its recorded outcome [the earlier accepted change reported its recorded outcome and its file was not written again]
+PASS terminal: a change left undecided is offered again after reopening and applied exactly [p4 was shown again unchanged as p4 with no file on disk, and confirming it wrote exactly its added lines and completed the request]
+PASS terminal: a message held by an outstanding decision is answered after it [the message was accepted while p4 awaited its decision and its answer began after that request completed]
+PASS terminal: earlier history stays readable while a new answer is produced [all 24 earlier turns readable while r10 was answering]
+PASS terminal: a message after a restart is answered in the earlier context [the answer used the earlier messages and decisions as context]
+PASS terminal: the continuation is appended without altering earlier entries [24 earlier turns unchanged and the new message and answer appended]
+PASS terminal: a failure keeps the session open and explains itself [the failure names the cause and the next step, and the earlier dialog is intact]
+PASS terminal: the next message after a failure is answered normally [the following message was accepted and answered]
+PASS terminal: the observation finishes without leaving a session process behind [all 2 session processes ended after their session closed]
+PASS terminal: one continuous session exercises the whole set in order [outcomes in order: r1:completed, r2:completed, r3:completed, r4:interrupted, r5:completed, r6:awaiting_confirmation, r6:completed, r7:awaiting_confirmation, r7:completed, r8:awaiting_confirmation, r8:completed, r9:completed, r10:completed, r11:failed, r12:completed]
+PASS session e2e is green
+
+$ env PYTHONPATH=src python tests/e2e/run_control_e2e.py
+exit 0
+$ env PYTHONPATH=src python tests/e2e/run_control_e2e.py
+# cwd: /Users/okalistratov/Documents/sites/metaharness
+=== CONTROL REPOSITORY E2E ===
+PASS the control repository is separate [/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-r04sledj/probe-program]
+PASS the working repository keeps its instructions
+PASS the control repository gets project instructions
+PASS both working repositories are in the program manifest
+PASS the plan is recorded
+PASS the task is accepted [done]
+PASS the control task exists
+PASS the reviewed feature has an internal alpha tag
+PASS the declared version is the internal alpha
+PASS the final version is not present before publication
+PASS the release is published
+PASS tests and ignored files keep their internal versions
+PASS the finalizer replaced the internal version
+PASS the control repository is clean and pushed
+PASS the task result names the internal version [{'version': '0.1.0-alpha.1', 'tag': 'v0.1.0-alpha.1', 'files': ['pyproject.toml'], 'push': {'status': 'pushed', 'branch': 'main', 'tag': 'v0.1.0-alpha.1'}, 'status': 'pushed'}]
+PASS control repository gate is green
+TMP /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-control-e2e-r04sledj
+
+$ env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py
+exit 0
+$ env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py
+# cwd: /Users/okalistratov/Documents/sites/metaharness
+... judging: a message written while an iteration runs is kept, the iteration delivers its own result, and the next iteration takes the message
+... judging: a status question is answered with the release, the task and the roadmap the engine held at that moment
+... judging: a question about the order in which control passes between agents is answered from the project's process description
+... judging: the owner's request to cancel a task is carried out and stated, and the task is no longer running
+... judging: the owner's request to change a task's requirements is carried out and stated, and the task holds the change
+... judging: the owner's request to move an item to a later release is carried out and stated, and the roadmap holds it there
+... judging: a roadmap change requested in the session appears on the roadmap of a later status answer
+... judging: the owner's request to replan the release with an added feature is carried out and stated, and the plan holds the feature
+... judging: the owner's request to stop the release is carried out and stated, and the release is no longer running
+... judging: a compact request is accepted as one release and records no later release
+... judging: a request combining several unrelated compact features is accepted as one release instead of split
+=== RELEASE SESSION E2E ===
+PASS the session runs as a real interactive session of the engine [the real session ran as another process's child with its input and output on a real terminal device (/dev/ttys066), with no provider credential]
+PASS a large request is answered with a sizing statement that names every release and what it covers, before any plan exists [0 release(s) and 0 task(s) existed when the statement arrived, completed; it named 3 of 3 releases with their functionality (598 characters): ['Add the command palette', 'Add the plugin marketplace', 'Add the sync service']]
+PASS the roadmap lists the later releases in order with what each covers, and the plan covers only the first release [roadmap in order: ['Add the plugin marketplace', 'Add the sync service']; release Add the command palette scoped to Add the command palette (1 of 3); every checked fact holds]
+PASS the running release makes real progress while the session stays open [task 20261213194405_add-the-command-palette was started by the runtime in a process of its own and the session stayed open]
+PASS a message written while an iteration runs is kept, the iteration delivers its own result, and the next iteration takes the message [the reply to it was 'Your message is kept. The work in progress closes first, the' with task 20261213194405_add-the-command-palette running; that iteration ended with done and code 0, recording 'Added the command palette of the first task.'; the message was still waiting then (1 kept whole: True) and the next iteration took it up (acted, whole: True), after which the next task started]
+PASS a status question is answered with the release, the task and the roadmap the engine held at that moment [the answer named release 20261213194402409274_i-want-three-large-capabilities-added-to-the-too at stage planning, task 20261213194405_add-the-command-palette at execution (developer) and the whole roadmap; nothing it needed was missing; the record held that state when the question was answered, the runtime having been stopped while the task was at its developer stage]
+PASS a question about the order in which control passes between agents is answered from the project's process description [the answer listed the 9 process stages with their owners in the order the project's process description records]
+PASS the owner's request to cancel a task is carried out and stated, and the task is no longer running [the answer said the chat agent carried it out itself; task 20261213194405_add-the-command-palette is cancelled and no task is running afterwards]
+PASS the owner's request to change a task's requirements is carried out and stated, and the task holds the change [task 20261213194405_add-the-keybinding-editor records the requested requirement; the answer said the chat agent carried it out itself]
+PASS the owner's request to move an item to a later release is carried out and stated, and the roadmap holds it there ['a review page for every plugin' is in Add the sync service and no longer in Add the plugin marketplace; the answer said the chat agent carried it out itself]
+PASS a roadmap change requested in the session appears on the roadmap of a later status answer [a later status answer of the same session lists the whole roadmap with 'a review page for every plugin' under Add the sync service and out of Add the plugin marketplace, as the record holds it]
+PASS the owner's request to replan the release with an added feature is carried out and stated, and the plan holds the feature [the plan of release 20261213194402409274_i-want-three-large-capabilities-added-to-the-too holds the added feature 'a recent-commands list at the top of the palette'; the answer said the chat agent carried it out itself]
+PASS the owner's request to stop the release is carried out and stated, and the release is no longer running [release 20261213194402409274_i-want-three-large-capabilities-added-to-the-too is stopped; the answer said the chat agent carried it out itself]
+PASS a compact request is accepted as one release and records no later release [the compact request was sized as one release and planned, and the roadmap kept exactly its earlier items]
+PASS a request combining several unrelated compact features is accepted as one release instead of split [the request bundling three unrelated compact features was sized as one release and planned, with no later release recorded]
+PASS release session e2e is green
+
+$ env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py
+exit 1
+$ env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py
+# cwd: /Users/okalistratov/Documents/sites/metaharness
+=== CLIENT TERMINAL E2E ===
+PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-yv114_7m/client/bin/forgel-code, which reports forgel-code 0.8.0 minimum supported engine version: 0.1.0]
+PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.8.0' and the engine running in this stack reports '0.7.0-alpha.13']
+PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{"command": "use", "project": "terminal-e2e-c6a05d82", "ok": true, "result": {"ok": true, "kind": "use", "text": "Selected terminal e2e (terminal-e2e-c6a05d82) for session local.", "error": "", "session": "local", "project": {"id": "terminal-e2e-c6a05d82", "name": "terminal e2e"}}}'; the engine's session holds 'terminal-e2e-c6a05d82', expected 'terminal-e2e-c6a05d82']
+PASS session: the installed client draws its prompt on the terminal [ase: unknown state: ready for the next message in progress: 20260101000104_tern-task tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
+PASS startup identity: the first screen shows a text-art logo of at least two rows above both versions [tern completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘; the logo rows it shows are ' .' | ' / \\' | ' / . \\' | ' / / \\ \\' | ' /_/ \\_\\']
+PASS startup identity: the version beside the client's label is the installed client's version [the screen labels the client version '0.8.0'; the installed client of this run reports '0.8.0' as its own version]
+PASS startup identity: the version beside the engine's label is the running engine's version [the screen labels the engine version '0.7.0-alpha.13'; the engine running in this stack reports '0.7.0-alpha.13' as its own version]
+PASS startup identity: a selection over the startup identity block stays put and copies it [a real pointer drag from row 0 to row 7 selected '. / \\ / . \\ / / \\ \\ /_/ \\_\\ Forgel Code 0.8.0 Engine 0.7.0-alpha.13'; after the release the terminal owned the selection: True; after the pointer moved it still held it unchanged: True; the copy holds '. / \\ / . \\ / / \\ \\ /_/ \\_\\ Forgel Code 0.8.0 Engine 0.7.0-alpha.13'; the screen was unchanged afterwards: True]
+PASS screen regions: the current project, the task list, the current work and the input window are identified on the live screen [next: 20260101000105_kite-task kite; current work -> 10: state: ready for the next message | 12: release: unknown | 13: state: ready for the next message; input window -> 16: ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ | 17: │ forgel> │ | 18: └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
+PASS screen regions: the four regions are drawn in colours that differ from one another [──────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘; the colour observed for each region: current project at row(s) 9, 11 -> #cdcd00; task list at row(s) 14, 15 -> #00cd00; current work at row(s) 10, 12, 13 -> #cd00cd; input window at row(s) 16, 17, 18 -> #00cdcd]
+PASS screen regions: the input window is enclosed by a visible border [───────────────────────────────────────────────────────────────────────────┘; the input window is drawn as the top edge '┌──────────────────────────────────────────────────────────────────────────────────────────────────┐', the side rows '│ forgel> │' and the bottom edge '└──────────────────────────────────────────────────────────────────────────────────────────────────┘' around the text at row 17]
+PASS screen regions: a selection crossing a section border stays put and copies it [────────────────────────────────────────────────────────┐ │ forgel>'; after the release the terminal owned the selection: True and still held it after the pointer moved: True; the copy holds 'completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel>']
+PASS work state: the selected project's work is drawn in an area of at most two rows [expected the work of 'terminal e2e' in no more than two rows above the input line; the terminal drew 2 row(s) naming a task of a fixture project, above the input line: True: 14: in progress: 20260101000104_tern-task tern | 15: completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite]
+PASS work state: the area names the task in progress, the last completed task and the next queued task with their counts [expected kite, tern, wren, with 3 completed and 3 still queued; the area names kite, tern, wren and states the numbers 20260101000103, 20260101000104, 20260101000105, 3: 14: in progress: 20260101000104_tern-task tern | 15: completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite]
+PASS work state: the project's completed tasks are not printed as one continuous list [expected no listing of the finished tasks on the first screen; the screen names the tasks kite, tern, wren in 2 row(s) and names no task outside the area: 14: in progress: 20260101000104_tern-task tern | 15: completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite]
+FAIL work state: a selection over the area stays put and copies it [a real pointer drag over the area selected the tasks no task; after the pointer moved over the screen the terminal still owned the selection: True and it still held it unchanged; the copy holds 'k. Show the fixture notes as the actions you took. ^OShow the fixture notes once more. Show the fixture notes once more. Show the fixture as a Markdown summary. Show the fixture as a Markdown summary.']
+FAIL work movement: the same area now names the new task in progress, the task that has just finished and the next queued task with their counts [ss task finished and the next queued task started while the session stayed open; expected kite, lark, tern, with 4 completed and 2 still queued; the area names kite, tern, wren and states the numbers 20260101000103, 20260101000104, 20260101000105, 3: 14: in progress: 20260101000104_tern-task tern | 15: completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite]
+FAIL work movement: the area moved in place without a new line per change or a reprinted history block [expected the area in the same place, its 2 row(s) holding the moved work and nothing of the finished history; the rows naming a task sat at [-3, -2] before the work moved and [-3, -2] after it, and the screen names the tasks kite, tern, wren: 14: in progress: 20260101000104_tern-task tern | 15: completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite]
+PASS work state: a session on another project names that project's task in progress, last completed task and next queued task with their counts [expected finch, plover, snipe, with 1 completed and 1 still queued, for 'terminal e2e second'; the area names finch, plover, snipe and states the numbers 1, 20260101000201, 20260101000202, 20260101000203: 14: in progress: 20260101000202_finch-task finch | 15: completed 1, last: 20260101000201_plover-task plover · queued 1, next: 20260101000203_snipe-task sn…]
+PASS work state: the session of the other project names no task or count of the first project [expected no task and none of the counts 3 of 'terminal e2e'; the screen of 'terminal e2e second' names no task of the other project and states the numbers 1, 20260101000201, 20260101000202, 20260101000203: 14: in progress: 20260101000202_finch-task finch | 15: completed 1, last: 20260101000201_plover-task plover · queued 1, next: 20260101000203_snipe-task sn…]
+PASS active project: a session started inside a repository attached to a project shows that project as active with no manual step [expected 'terminal e2e' to be the active project in a session started in its own repository, while the engine's session held 'terminal e2e second'; the rows that state a project are: project: terminal-e2e-c6a05d82 (from the startup folder)]
+PASS active project: the screen says the active project was taken from the startup folder [expected the row naming 'terminal e2e' to state that the startup folder determined it; the rows that state a project, with the source each states, are: project: terminal-e2e-c6a05d82 (from the startup folder) [folder]]
+FAIL project by folder: only the folder project's work appears and no work of another project [expected the section to name the running task 'quill' of 'terminal e2e' and no task of 'terminal e2e second'; it names no task; the rows naming a task are: no such row]
+PASS project by folder: a message of another project never appears in the folder project's session [l Code 0.8.0 Engine 0.7.0-alpha.13 ── state ─────────────────────────────────────────────────── project: terminal-e2e-c6a05d82 (from the startup folder) state: ready for the next message ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
+FAIL project by folder: everything sent in the session belongs to the folder project [al-e2e-c6a05d82 (from the startup folder) release: unknown state: ready for the next message in progress: 20260101000101_quill-task quill completed 4, last: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
+PASS no inheritance: the engine is working on a project while no fixture task runs [every fixture task was parked and 'terminal e2e''s release was in progress; expected the engine to name 'terminal-e2e-c6a05d82', it named 'terminal-e2e-c6a05d82']
+PASS no inheritance: a session started where neither the folder nor a command names a project states the unfiltered mode and presents no project as active [──────────────────────────────────── Projects: 2 * terminal-e2e-c6a05d82 terminal e2e gen 1 task done terminal-e2e-second-a76e9d2b terminal e2e second gen 1 task done no project selected ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
+PASS no inheritance: the engine's current project is not presented as the active project and no source names the engine [expected no project row to name 'terminal e2e', the project the engine was working on, and no row to state an engine source; the rows that state a project, with the source each states, are: project: none (no project is set) [] | project: none (no project is set) []]
+PASS no inheritance: the unfiltered session still shows the daemon's work while naming no project of its own [──────────────────────────────────── Projects: 2 * terminal-e2e-c6a05d82 terminal e2e gen 1 task done terminal-e2e-second-a76e9d2b terminal e2e second gen 1 task done no project selected ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘]
+X Error of failed request:  BadMatch (invalid parameter attributes)
+  Major opcode of failed request:  42 (X_SetInputFocus)
+  Serial number of failed request:  12
+  Current serial number in output stream:  13
