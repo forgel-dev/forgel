@@ -80,7 +80,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -97,11 +97,15 @@
     {
       "status": "running",
       "at": "2026-12-13T13:38:03+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T13:40:19+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
   "started_at": "2026-12-13T13:27:39+00:00",
-  "finished_at": "2026-12-13T13:38:02+00:00",
+  "finished_at": "2026-12-13T13:40:19+00:00",
   "result": {
     "summary": "Added a live work-state layer for the chat agent. A new module reads the project's own records at the moment an answer is built and renders: the current release and the process stage it is actually at, the current task and its stage (or a plain statement that no task is in progress), the roadmap of later releases in recorded order with the functionality each covers, and the control-flow order with the current and next stage and their owners taken from the runtime process model. The block is appended to the chat context builder, and the chat answer and narrated-status prompts now state that this block is the source of truth for where the work stands and that missing or absent values must be reported plainly instead of assumed. Reads respect the same project-initialization boundary as the rest of the context and never write to the release, task or roadmap records.\n\nTests cover a running release/task/roadmap answer, no-task and no-work statements, a queued task not being named as running, a released release not being reported as current, fresh release/task/roadmap changes in the next answer, single-release and missing-roadmap cases, control flow matched against the recorded process with owners, read-only behavior, and both the direct chat prompt and the narrated status prompt receiving the live state.",
     "files_changed": [
@@ -750,6 +754,15 @@
         "tag": "v0.7.0-alpha.3"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
