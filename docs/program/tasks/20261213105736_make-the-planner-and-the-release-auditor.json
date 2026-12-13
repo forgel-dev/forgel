@@ -1,0 +1,450 @@
+{
+  "id": "20261213105736_make-the-planner-and-the-release-auditor",
+  "title": "Make the planner and the release auditor work from the bounded release and the roadmap",
+  "spec": "docs/program/specs/20261213105736_make-the-planner-and-the-release-auditor.md",
+  "summary": "The planner and the release auditor receive the roadmap and the one release being planned, and judge the work against that bounded scope instead of the owner's full request. Otherwise the split has no effect and the planner and auditor keep planning and auditing the whole request at once.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Plan one release against its bounded scope",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Keep the current roadmap visible to planning and auditing",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Audit one release against its bounded scope and the roadmap",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Unsplit requests keep their whole-request behaviour",
+      "requirements": [
+        9
+      ],
+      "acceptance": [
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_product",
+    "tests.test_planner",
+    "tests.test_release_train"
+  ],
+  "assumptions": [],
+  "plan_id": "20261213103833_size-a-large-product-request-by-volume-i",
+  "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
+  "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [
+    {
+      "name": "Language model service used by the planner and the release auditor",
+      "interface": "The planner and the release auditor obtain a model client from the runtime and issue one model call: a structured prompt (role, state, task, constraints, context provenance) goes in and model text comes back; this task only changes the state carried into that call (the bounded release plus the roadmap instead of the owner's full request), never the call itself. Unit tests inject a deterministic client into that same seam, so the planner and the release audit are exercised without a provider, network, credential or token spend; the returned text is recorded so the test can assert which state the prompt carried.",
+      "docs": "docs/prompts.md (prompt structure and role/state/task/constraints/provenance contract); FORGEL.md \"## Prompts\"; AGENTS.md \"Prompt Rules (Non-Negotiable)\"",
+      "mode": "stub",
+      "evidence": "FORGEL.md \"## Prompts\": \"A prompt is role, state, task, constraints and context provenance. It never carries a concrete scenario... This applies to every prompt: project agent, planner, spec writer, coder, reviewer, QA, release audit...\" and \"Each agent receives its own capabilities as structured state.\" AGENTS.md \"Prompt Rules (Non-Negotiable)\" preamble: \"A prompt carries only: role, state, task, constraints and the provenance of its context. Nothing else.\" AGENTS.md \"Project Rules\": \"The orchestrator is deterministic; the LLM works only inside a step.\" AGENTS.md \"Guardrails\": scenario replays \"use the configured real model and spend tokens. They are outside `make test` and run only on an explicit request. `make scenario-test` is the scripted, token-free sandbox suite.\" Together these establish that the model call is a single seam behind the orchestrator step and that the deterministic gate for planner/auditor work is a scripted, token-free client rather than the real service (which needs configuration and credentials not present here). The task's dependency record names docs/prompts.md as the documentation for this call.",
+      "stub": "\"\"\"Deterministic stand-in for the language model service.\n\nThe planner and the release auditor reach the model through one call: a\nprompt carrying role, state, task, constraints and context provenance goes\nin, model text comes back. This stub implements that call with scripted\nresponses and records every prompt, so planner and release-audit unit tests\nare deterministic and need no provider, network, credential or tokens.\n\"\"\"\n\n\nclass ScriptedModel:\n    \"\"\"Model client that answers from a script and records each call.\n\n    responses: sequence of str or callable(prompt) -> str, consumed in order.\n    handler:   optional callable(prompt) -> str used instead of responses.\n    \"\"\"\n\n    def __init__(self, responses=None, handler=None):\n        self.responses = list(responses or [])\n        self.handler = handler\n        self.calls = []\n\n    def complete(self, prompt, **kwargs):\n        self.calls.append({\"prompt\": prompt, \"kwargs\": dict(kwargs)})\n        if self.handler is not None:\n            answer = self.handler(prompt)\n        elif self.responses:\n            answer = self.responses.pop(0)\n            if callable(answer):\n                answer = answer(prompt)\n        else:\n            raise AssertionError(\n                \"ScriptedModel has no scripted response left; prompt was: \"\n                + repr(prompt)\n            )\n        if not isinstance(answer, str):\n            raise TypeError(\n                \"ScriptedModel responses must be str, got \" + type(answer).__name__\n            )\n        return answer\n\n    # The existing seam may be invoked directly rather than by method name.\n    __call__ = complete\n\n    # --- test helpers -----------------------------------------------------\n\n    @property\n    def last_prompt(self):\n        if not self.calls:\n            raise AssertionError(\"ScriptedModel was never called\")\n        return self.calls[-1][\"prompt\"]\n\n    @property\n    def call_count(self):\n        return len(self.calls)\n\n    def reset(self):\n        self.calls = []\n\n\nclass RecordingModel(ScriptedModel):\n    \"\"\"ScriptedModel that always answers with a fixed string.\"\"\"\n\n    def __init__(self, answer=\"\"):\n        super().__init__(handler=lambda prompt: answer)\n        self.answer = answer"
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-13T10:57:36+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T12:58:30+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T13:22:55+00:00"
+    }
+  ],
+  "created_at": "2026-12-13T10:57:36+00:00",
+  "started_at": "2026-12-13T12:58:30+00:00",
+  "finished_at": "2026-12-13T13:22:55+00:00",
+  "result": {
+    "summary": "Made the planner and the release auditor work from the bounded release of a split request and from the current roadmap, while unsplit requests keep their whole-request behaviour.\n\nProduct layer: a new `product.release_scope` reads the bounded scope of one release from the product record as it stands at that moment — the recorded sizing names the releases of the request in order and the roadmap holds the later ones in their recorded order with the functionality each covers — and `product.scope_statement` states that scope in words. A request sized as one release, or a sizing belonging to another request, has no bounded scope.\n\nPlanner: planning now takes the release being planned from that recorded scope, so planning the same recorded release twice yields the same scope and neither run sizes, splits or re-records the request. The planner's request carries a binding bounded-release-scope block with this release and the roadmap's later releases in order; the recorded backlog states the release it covers (\"Release N of M\" and its scope), and the recorded release keeps the scope it was planned from, which the release plan document states together with the later releases it leaves out. The system prompt carries the matching rule.\n\nRelease auditor: the release record it receives now holds the bounded scope it judges, computed at audit time from the product record so a roadmap change made before the run is what the run sees (falling back to the scope planning recorded only when the record holds no sizing at all). The audit prompt gains a bounded-scope section: judge the change set against the audited release, report that release's own undelivered functionality, never report a later roadmap release as missing, never use a later release to excuse a gap, and fall back to the whole recorded request when no bounded scope is recorded. The audit records the scope it judged and its report states it.\n\nDocumentation: `docs/engine-behaviour.md` states the new planning and auditing behaviour in its release-sizing, release-advance and behaviour-summary sections.\n\nTests added cover the product scope helpers (per-release scope, later release scope, unsplit and other-request records, current-roadmap reading), planning (scope stated in the prompt and in the recorded plan, changed roadmap reflected on replanning, same recorded release planned twice keeping one scope, unsplit request as a whole) and the audit (bounded scope in the observation, current roadmap, report stating the judged scope with a passing audit, unsplit whole-request audit, and a real gap of the audited release being reported and routed). No test was removed or weakened; the pre-existing split-plan tests still assert that later releases never become planned work.\n\nVerified with `python3 -m unittest tests.test_product tests.test_planner tests.test_release_train` (168 tests, OK), plus `tests.test_daemon tests.test_runtime_ops tests.test_console tests.test_chat_runtime tests.test_live tests.test_controller tests.test_specs tests.test_agent` and the repository lint (`python3 -m compileall`).",
+    "files_changed": [
+      "docs/engine-behaviour.md",
+      "src/forgel/planner.py",
+      "src/forgel/product.py",
+      "src/forgel/release_train.py",
+      "tests/test_planner.py",
+      "tests/test_product.py",
+      "tests/test_release_train.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "later release",
+          "docs/program/specs/20261213105736_record-the-later-releases-of-a-split-req.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-A4",
+          "AC-",
+          "docs/program/specs/20261213105736_record-the-later-releases-of-a-split-req.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "release_train",
+          "src/forgel/product.py",
+          "src/forgel/tasks.py",
+          "src/forgel/conversation.py",
+          "src/forgel/model.py",
+          "src/forgel/repo_tools.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "render_plan\\|Release plan",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "roadmap",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B6",
+          "-A12",
+          "roadmap",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "audit",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import forgel.product, forgel.release_train; print('ok')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import forgel.release_train; print('ok')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner",
+          "tests.test_product",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B4",
+          "-A10",
+          "SPLIT =",
+          "tests/test_product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner.PlannerTest.test_a_split_plan_states_the_release_it_covers",
+          "tests.test_planner.PlannerTest.test_a_replanned_release_reads_the_changed_roadmap",
+          "tests.test_planner.PlannerTest.test_an_unsplit_request_is_planned_as_a_whole",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner.PlannerTest.test_a_replanned_release_reads_the_changed_roadmap",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_sees_the_bounded_scope_of_a_split_release",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_reads_the_current_roadmap",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_report_states_the_release_scope_it_judged",
+          "tests.test_release_train.ReleaseTrainTest.test_an_unsplit_release_is_audited_as_the_whole_request",
+          "tests.test_release_train.ReleaseTrainTest.test_a_missing_part_of_the_audited_release_is_reported"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_release_train.ReleaseTrainTest.test_the_audit_report_states_the_release_scope_it_judged"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B3",
+          "-A12",
+          "roadmap",
+          "docs/engine-behaviour-audit.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_planner.PlannerTest.test_planning_the_same_recorded_release_twice_keeps_one_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_planner",
+          "tests.test_product",
+          "tests.test_daemon",
+          "tests.test_runtime_ops",
+          "tests.test_console"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A6",
+          "^lint",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_chat_runtime",
+          "tests.test_live",
+          "tests.test_controller",
+          "tests.test_specs",
+          "tests.test_agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_planner",
+          "tests.test_release_train"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_planner",
+          "tests.test_release_train"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "........................................................................................................................................................................\n----------------------------------------------------------------------\nRan 168 tests in 267.053s\n\nOK\n",
+    "assumptions": [
+      "The recorded plan of a split request states its release in the backlog header and in the release plan document; the release plan document additionally lists the roadmap's later releases in their recorded order with their functionality, while the backlog document keeps only the planned release's tasks so a later release never reads as planned work.",
+      "A release is matched to its release of the split by its title within the recorded sizing, defaulting to the first release when the title is unknown or absent (which is how planning is handed the first release).",
+      "The audit report states the scope the runtime supplied to the auditor rather than requiring the model to restate it, so the stated scope is deterministic.",
+      "When the product record holds no sizing at all, the scope captured at planning time is used so the audit of an already planned split release stays bounded.",
+      "The roadmap's later releases are read from the current product record on every run; the recorded sizing is used only when no later release is recorded on the roadmap yet.",
+      "Documentation changes are review-only and carry no automated check."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 111,
+      "estimated_input_tokens": 12064035,
+      "provider_input_tokens": 14994383,
+      "provider_output_tokens": 53140,
+      "cache_hit_tokens": 14855808,
+      "cache_miss_tokens": 138575,
+      "estimated_tokens": 145970,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "6434747f25b0fef2d584b6be0828e5b9fc1a389f",
+      "head": "d742b1964d258f73b4e669b2716e96873c70c6ee",
+      "commit": "d742b1964d258f73b4e669b2716e96873c70c6ee",
+      "commits": [
+        "d742b1964d258f73b4e669b2716e96873c70c6ee"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261213105736_make-the-planner-and-the-release-auditor.md"
+  }
+}
