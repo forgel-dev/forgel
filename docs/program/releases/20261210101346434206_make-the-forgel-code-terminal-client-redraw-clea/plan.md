@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.
 - Class: minor
-- Status: running
+- Status: finalizing
 - Created: 2026-12-10T10:36:31+00:00
 - Plan: `20261210101435_make-the-forgel-code-terminal-client-red`
 
@@ -27,7 +27,7 @@ Make the Forgel Code terminal client redraw cleanly after a window resize, paste
 - `20261210103630_redraw-the-client-screen-cleanly-after-a` — Redraw the client screen cleanly after a terminal resize (code, done)
 - `20261210103630_render-agent-questions-and-return-the-ow` — Render agent questions and return the owner's answer in the client (code, done)
 - `20261210193348_show-and-answer-agent-questions-and-show` — Show and answer agent questions, and show every daemon message when no project is set (code, done)
-- `20261210193515_deliver-the-agent-question-surface-and-t` — Deliver the agent question surface and the unfiltered no-project mode in the client (code, pending)
+- `20261210193515_deliver-the-agent-question-surface-and-t` — Deliver the agent question surface and the unfiltered no-project mode in the client (code, done)
 - `20261211103307_report-pending-agent-questions-to-an-idl` — Report pending agent questions to an idle session and hand the owner's recorded answer to the asking agent (main, done)
 - `20261211134716_report-pending-agent-questions-in-the-en` — Report pending agent questions in the engine session state (main, done)
 - `20261212092853_keep-the-owner-s-accept-and-send-back-de` — Keep the owner's accept and send-back decisions working from the client (main, done)
@@ -40,6 +40,6 @@ Make the Forgel Code terminal client redraw cleanly after a window resize, paste
 
 ## Audit
 
-- Rounds: 4
-- Verdict: fail
+- Rounds: 5
+- Verdict: pass
 - Report: `docs/program/releases/20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea/audit.md`

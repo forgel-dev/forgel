@@ -5,23 +5,23 @@ $ python3 -m unittest discover -s tests
 ..........................................................................................error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpgjd03kwt/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpgjd03kwt/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpmdevbgls/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpmdevbgls/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-a5de3399: 1 task(s) recorded and queued
+[plan] client-bfca25e6: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-.................error: task 20261213050125_broken-change is not complete (failed); its state is unchanged
-.error: task 20261213050125_add-a-health-endpoint needs --notes with the reason it is sent back
-.........................................................................................................................................................................................................................................[agent] 20261213050230_inspect-and-finish: context handoff to session 2 (~9195/3072 tokens)
-[agent] 20261213050252_record-the-handoff: context handoff to session 2 (~5436/3072 tokens)
-[agent] 20261213050252_record-the-handoff: context handoff to session 3 (~9693/3072 tokens)
-....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmprzfz6dvu/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmprzfz6dvu/no-such-folder'
-........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpfrlwjofu/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpfrlwjofu/private'
+.................error: task 20261213063031_broken-change is not complete (failed); its state is unchanged
+.error: task 20261213063031_add-a-health-endpoint needs --notes with the reason it is sent back
+.........................................................................................................................................................................................................................................[agent] 20261213063112_inspect-and-finish: context handoff to session 2 (~9198/3072 tokens)
+[agent] 20261213063126_record-the-handoff: context handoff to session 2 (~5436/3072 tokens)
+[agent] 20261213063126_record-the-handoff: context handoff to session 3 (~9693/3072 tokens)
+....................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5ck3w94h/no-such-folder does not exist or cannot be read: [Errno 2] No such file or directory: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmp5ck3w94h/no-such-folder'
+........error: the folder /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpu8k9fiaj/private cannot be read: [Errno 13] Permission denied: '/private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpu8k9fiaj/private'
 .....................................[spec] task 1/1: writing
-[plan] proposals-f387b18a: 1 task(s) recorded and queued
+[plan] proposals-098e1011: 1 task(s) recorded and queued
 ............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1424 tests in 961.636s
+Ran 1424 tests in 732.114s
 
 OK
 [intake] running
@@ -451,7 +451,7 @@ OK
 [done] running
 [done] completed
 [github] GitHub API is unreachable; the branch is pushed without pull-request checks
-[github] demo-95681a7e: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
+[github] demo-ca6d3c50: no API credentials (no usable GitHub credentials; GitHub App is not configured; no PAT; no GitHub CLI session); pushing the branch without a pull request
 [intake] running
 [intake] completed
 [jurisdiction] running
@@ -628,8 +628,8 @@ $ python3 -m unittest discover -s tests
 exit 0
 $ python3 -m unittest discover -s tests
 # cwd: /Users/okalistratov/Documents/sites/code
-................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+.................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 1024 tests in 1590.578s
+Ran 1025 tests in 1161.503s
 
 OK

@@ -38,7 +38,7 @@ payload never carries secrets.
 forgel version [--json]
 forgel say --project <id> --text "..." [--session <key>] [--json]
 forgel say "add a health endpoint" [--json]
-forgel live [<project>] [--session <key>]
+forgel live [<project>] [--progress] [--session <key>]
 forgel projects [--json]
 forgel active [--json]
 forgel project-for <folder> [--json]
@@ -73,10 +73,19 @@ skipped and the process works without it.
 
 ## Live session
 
-`forgel live [<project>] [--session <key>]` opens one long-lived session bound
-to a single project and keeps it open across requests. A live session is an
-event stream, so every line it writes to stdout is one JSON object, with or
-without `--json`. The caller writes its own side to stdin, one JSON object per
+`forgel live [<project>] [--progress] [--session <key>]` opens one long-lived
+session and keeps it open across requests. Naming a project opens the stream for
+exactly that project and gives the session a conversation there. Naming none
+opens the stream for every project: it carries the work reports of all of them
+and has no conversation of its own. A project that does not exist is reported as
+an error and no event is written; another project's messages are never served in
+its place, and the stream is never narrowed from every project to one. The scope
+is the caller's choice alone: the engine's current or active project never fills
+it in.
+
+A live session is an event stream, so every line it writes to stdout is one
+JSON object, with or without `--json`. Every event states the project it belongs
+to in `project`. The caller writes its own side to stdin, one JSON object per
 line:
 
 | line | meaning |
@@ -92,12 +101,21 @@ The events of one request arrive in the order the work happened:
 
 | event | fields | meaning |
 |---|---|---|
-| `request` | `request`, `text` | the message was accepted as its own request |
-| `text` | `request`, `text` | a piece of the assistant's answer |
-| `step` | `request`, `step`, `action`, `target`, `state`, `ok`, `detail` | one action of the agent: `state` is `running` when it begins and `completed` or `failed` when it finishes; `ok` and `detail` follow the finish |
-| `proposal` | `proposal`, `request`, `files`, `status` | one file change the request intends to make: the file, its nature, and its added and removed lines; an answer that changes several files raises one proposal per file, in the order it named them |
-| `decision` | `proposal`, `request`, `decision`, `ok`, `text`, `files` | what one decision did, with the file of that proposal and its state as it actually is |
-| `outcome` | `request`, `outcome`, `kind`, `reason`, `proposal`, `proposals`, `changes` | the request's own event: `awaiting_confirmation` while one of its changes is undecided, then `completed` or `failed` with `changes` naming each change's decision and state; `failed` or `interrupted` for a request with no change to decide |
+| `request` | `project`, `request`, `text` | the message was accepted as its own request |
+| `text` | `project`, `request`, `text` | a piece of the assistant's answer |
+| `step` | `project`, `request`, `step`, `action`, `target`, `state`, `ok`, `detail` | one action of the agent: `state` is `running` when it begins and `completed` or `failed` when it finishes; `ok` and `detail` follow the finish |
+| `proposal` | `project`, `proposal`, `request`, `files`, `status` | one file change the request intends to make: the file, its nature, and its added and removed lines; an answer that changes several files raises one proposal per file, in the order it named them |
+| `decision` | `project`, `proposal`, `request`, `decision`, `ok`, `text`, `files` | what one decision did, with the file of that proposal and its state as it actually is |
+| `outcome` | `project`, `request`, `outcome`, `kind`, `reason`, `proposal`, `proposals`, `changes` | the request's own event: `awaiting_confirmation` while one of its changes is undecided, then `completed` or `failed` with `changes` naming each change's decision and state; `failed` or `interrupted` for a request with no change to decide |
+| `progress` | `project`, `work`, `id`, `title`, `stage`, `activity`, `final` | work the engine is doing for a project: `work` is `task` or `release`, `stage` is the state the work itself recorded, `activity` says what it is doing there and `final` says it has stopped in that state |
+| `idle` | `project`, `text` | nothing runs: for the session's project when the caller named one, and for every project when it named none; the statement for every project carries an empty `project` |
+
+Every event of a session opened for one project states that project. A stream
+opened for every project states the project of each work, so the messages of
+different projects stay distinguishable in the order they arrive. A session
+opened for one project follows its work with `--progress`; a session opened for
+every project always follows the work of all of them. Reading a stream starts,
+advances and delays no work and changes no project's or session's choice.
 
 A caller sees the answer in pieces while the request runs and every action as it
 begins and as it ends, and each request ends with exactly one final outcome,
@@ -136,6 +154,13 @@ never replaces it: only an explicit choice — `forgel session <project>`,
 `forgel session --release` releases the choice, after which the session reports
 plainly that it has no project and the asking program's own resolution applies
 again.
+
+While the session has a project, its report also carries the questions that
+project's agents wait on, as a `questions` list in the order they were asked and
+with the same fields `forgel questions` returns; the list is empty once none
+waits or the session has no project. A question raised while the
+session is open is part of the next report, so a program that reads the session
+state learns of it without sending anything.
 
 ## Project questions
 

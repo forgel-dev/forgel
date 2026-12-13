@@ -1283,16 +1283,7 @@
     },
     "test_removals": [],
     "spec_issues": [],
-    "escalated": [
-      {
-        "path": "tests/test_release_audit_session.py",
-        "reason": "This change alters how the release-audit session test waits for the engine's question state. That is question-surface behavior, an explicit non-goal of this bounded-stop task, and the file is not in the developer's reported change set. It belongs to the separate question-surface work, so it stays uncommitted for that owning task."
-      },
-      {
-        "path": "tests/test_slash.py",
-        "reason": "This change adds session teardown to the slash-command session harness. That is command-entry work, an explicit non-goal of this bounded-stop task, and the file is not in the developer's reported change set. It belongs to the separate command-entry task, so it stays uncommitted for that owning task."
-      }
-    ],
+    "escalated": [],
     "git": {
       "base": "75fae68444719f5b728a98c7d7520b73cab9b115",
       "head": "75fae68444719f5b728a98c7d7520b73cab9b115",

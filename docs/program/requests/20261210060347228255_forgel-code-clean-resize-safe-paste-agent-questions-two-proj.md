@@ -7,9 +7,9 @@
 | Feature | Forgel Code: clean resize, safe paste, agent questions, two project modes and slash-command entry |
 | Project | `forgel-1d2bf685` |
 | Task | — |
-| Plan | — |
+| Plan | `20261210101435_make-the-forgel-code-terminal-client-red` |
 | Repository | — |
-| Status | New |
+| Status | Planned |
 | Version | 1.0.0 |
 | Created | 2026-12-10T06:03:47+00:00 |
 | Source | Local console request (local) |

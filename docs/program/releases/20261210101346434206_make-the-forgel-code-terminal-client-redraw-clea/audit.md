@@ -1,13 +1,13 @@
 # Release audit 20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea
 
-- Round: 4
-- Verdict: fail
-- At: 2026-12-13T05:57:32+00:00
+- Round: 5
+- Verdict: pass
+- At: 2026-12-13T07:12:07+00:00
 
 ## Summary
 
-The engine-side question mechanism, the paste handling, the slash suggestion list and the project scoping by folder and by command are delivered, reviewed and green in the unit suites, and the real-terminal run now passes the slash, paste, multi-line input and project-by-folder/by-command steps. The release still cannot ship: the mandated real-terminal verification (D-051 / FR-16 / AC-12) is red on the no-project mode required by D-047 / FR-10 / AC-8 — three steps fail, the screen shows a collapsed projects summary in which a project's identity breaks across rows, and the per-project change of one project is not visible while the other project's state is not held. The recorded coverage matrix is also stale on the slash rows (they now pass) and on paste; this audit returns the live matrix. Everything else in the change set (the admitted D-120 review-is-last-stage change and the agent-context bounds) is attributed to reviewed tasks and does not contradict a recorded decision.
+The audit read the whole change set against the owner's statement and the binding decisions. All five owner remarks are delivered and proven in a real terminal: repeated resizes leave no stray frame characters or misplaced text (resize and resize-cleanup steps PASS, exit 0); a pasted multi-line block lands whole in the input window and sends nothing until the owner's own Enter (all paste steps PASS); single- and multi-select agent questions with options, descriptions, free text, several pending questions as one list and delivery to exactly the asking agent are exercised through the engine's real question store (all question steps PASS); the two project modes behave as decided — folder- and command-set projects filter and attribute, no project shows every project's own state unfiltered, and the engine's project is never inherited (all project/no-inheritance/no-project steps PASS, correcting the stale red claim in the release record); and the slash suggestion list filters, moves with arrows, accepts with Enter, leaves hand-typing and ordinary arrows/Enter intact and never offers the free-text entry (all slash/hand-typed/ordinary-input steps PASS). The installed client (0.8.0-alpha.17) runs against the real engine (0.6.0-alpha.12) with only the external model answered through the file bridge, which satisfies the real-UI rule. The unit suites exit 0 on both repositories (main 1424 tests OK, code 1025 tests OK) and every declared program e2e command exits 0 (self-hosting, client, session, control, client terminal). The parallel work outside the owner's five remarks — pending-question reporting in the session state, accept/send-back without an acceptance stage (D-120), declared agent view/write bounds and the harness/installation hardening — is delivered, attributed to reviewed release tasks and kept. Internal alpha versions are present and no final version exists, as required before publication. No blocking or non-blocking finding remains; the only defect was the release record's stale coverage text, which this matrix corrects.
 
 ## Findings
 
-- [critical] [code_defect] code: With no project set the client does not show each project's own state and own change, and the release's required real-terminal verification fails three no-project steps — With no project set, each project the daemon reports should show its own current state and its own arriving change, with its full name readable, while the other project's state remains as it was.
+- none

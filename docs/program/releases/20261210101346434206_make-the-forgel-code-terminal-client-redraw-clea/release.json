@@ -6,7 +6,7 @@
   "release_class": "minor",
   "plan_id": "20261210101435_make-the-forgel-code-terminal-client-red",
   "created_at": "2026-12-10T10:36:31+00:00",
-  "status": "running",
+  "status": "finalizing",
   "tasks": [
     "20261210193348_show-and-answer-agent-questions-and-show",
     "20261210193515_deliver-the-agent-question-surface-and-t",
@@ -57,9 +57,9 @@
     }
   },
   "audit": {
-    "rounds": 4,
-    "verdict": "fail",
-    "summary": "The engine-side question mechanism, the paste handling, the slash suggestion list and the project scoping by folder and by command are delivered, reviewed and green in the unit suites, and the real-terminal run now passes the slash, paste, multi-line input and project-by-folder/by-command steps. The release still cannot ship: the mandated real-terminal verification (D-051 / FR-16 / AC-12) is red on the no-project mode required by D-047 / FR-10 / AC-8 — three steps fail, the screen shows a collapsed projects summary in which a project's identity breaks across rows, and the per-project change of one project is not visible while the other project's state is not held. The recorded coverage matrix is also stale on the slash rows (they now pass) and on paste; this audit returns the live matrix. Everything else in the change set (the admitted D-120 review-is-last-stage change and the agent-context bounds) is attributed to reviewed tasks and does not contradict a recorded decision.",
+    "rounds": 5,
+    "verdict": "pass",
+    "summary": "The audit read the whole change set against the owner's statement and the binding decisions. All five owner remarks are delivered and proven in a real terminal: repeated resizes leave no stray frame characters or misplaced text (resize and resize-cleanup steps PASS, exit 0); a pasted multi-line block lands whole in the input window and sends nothing until the owner's own Enter (all paste steps PASS); single- and multi-select agent questions with options, descriptions, free text, several pending questions as one list and delivery to exactly the asking agent are exercised through the engine's real question store (all question steps PASS); the two project modes behave as decided — folder- and command-set projects filter and attribute, no project shows every project's own state unfiltered, and the engine's project is never inherited (all project/no-inheritance/no-project steps PASS, correcting the stale red claim in the release record); and the slash suggestion list filters, moves with arrows, accepts with Enter, leaves hand-typing and ordinary arrows/Enter intact and never offers the free-text entry (all slash/hand-typed/ordinary-input steps PASS). The installed client (0.8.0-alpha.17) runs against the real engine (0.6.0-alpha.12) with only the external model answered through the file bridge, which satisfies the real-UI rule. The unit suites exit 0 on both repositories (main 1424 tests OK, code 1025 tests OK) and every declared program e2e command exits 0 (self-hosting, client, session, control, client terminal). The parallel work outside the owner's five remarks — pending-question reporting in the session state, accept/send-back without an acceptance stage (D-120), declared agent view/write bounds and the harness/installation hardening — is delivered, attributed to reviewed release tasks and kept. Internal alpha versions are present and no final version exists, as required before publication. No blocking or non-blocking finding remains; the only defect was the release record's stale coverage text, which this matrix corrects.",
     "report": "docs/program/releases/20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea/audit.md",
     "task_ids": [
       "20261210103630_add-a-structured-agent-question-mechanis",
@@ -92,7 +92,7 @@
       "20261210103630_redraw-the-client-screen-cleanly-after-a": "done|19cad9c912f52c42d46853e610aebc4c901d1dc1|0",
       "20261210103630_render-agent-questions-and-return-the-ow": "done|7607e6dca732ea90d4f3cf8b8137d21f41e430eb|0",
       "20261210193348_show-and-answer-agent-questions-and-show": "done|aba8814b8d6ec17f267c95a9782cebe973369b03|0",
-      "20261210193515_deliver-the-agent-question-surface-and-t": "done|845b56190fcb27c7c437d7813cc99c94d4ac81d8|0",
+      "20261210193515_deliver-the-agent-question-surface-and-t": "done|9a07239bc12a0e0ef23db0a6c112e18c25d84aed|0",
       "20261211103307_report-pending-agent-questions-to-an-idl": "done|0ffdd6e774e192931aecf753e4ca72038caaa3a3|0",
       "20261211134716_report-pending-agent-questions-in-the-en": "done|61dc44ec5a8c5f371ecafe30852b18b195595891|0",
       "20261212092853_keep-the-owner-s-accept-and-send-back-de": "done|8f139740382fdb1dc440154f9fb904bb27be5e08|0",
@@ -103,26 +103,9 @@
       "20261212203809_review-the-delivered-unbounded-agent-con": "done|e915ef7c355c3f6250927658bd12dfe212c16f6a|0",
       "20261213000211_land-the-escalated-test-harness-edits-fr": "done|baa928c45882dd7bea9b9577b2da3f770eec8495|0"
     },
-    "at": "2026-12-13T05:57:32+00:00",
+    "at": "2026-12-13T07:12:07+00:00",
     "errors": 0,
-    "findings": [
-      {
-        "kind": "code_defect",
-        "severity": "critical",
-        "repo_id": "code",
-        "issue": "With no project set the client does not show each project's own state and own change, and the release's required real-terminal verification fails three no-project steps",
-        "behavior": "With no project set, every message the daemon reports for every project must appear unfiltered and stay attributable to its project as it changes. Instead the session collapses the projects into one summary in which a project's identifier breaks across rows ('terminal-e2e-fd9e0 953'), and a change of one project's work is not shown for that project while the other project's state is not kept — so the unfiltered mode required by D-047 is neither delivered nor verified.",
-        "task_id": "20261210193515_deliver-the-agent-question-surface-and-t",
-        "evidence": "tests/e2e/run_client_terminal_e2e.py: 'FAIL no project: every project's own state appears unfiltered while the session states that no project is set [Projects: 2 / terminal-e2e-second-f7ffa4eb … terminal-e2e-fd9e0 953 … no project selected]'; 'FAIL no project: a change of one project's work appears for that project and leaves the other project's state in place'; 'FAIL no project: the other project's own change appears too, so no project's message is hidden or dropped'. Task 9's review records exactly this change: 'it adds a lists_its_projects predicate so that … the session shows that report once instead of appending a duplicate per-project row' — the only release change on this path.",
-        "suggestion": "With no project set, each project the daemon reports should show its own current state and its own arriving change, with its full name readable, while the other project's state remains as it was.",
-        "action": "rework",
-        "feedback": [
-          "With no project set, each project the daemon reports must show its own state, and a change to one project's work must appear against that project while the other project's state stays as it was — the two projects must not be collapsed into one shared summary.",
-          "A project's identity must stay readable on screen when the row is narrow; it must not be broken across rows, so its own state and change can be read against it.",
-          "After the change the real-terminal verification's three no-project steps (each project's own state appears unfiltered; a change of one project appears for that project and leaves the other's state in place; the other project's own change appears too) must pass, and the project-by-folder and project-by-command filtering steps must keep passing."
-        ]
-      }
-    ],
+    "findings": [],
     "coverage": [
       {
         "requirement": "D-042 / FR-1, AC-1 — the client redraws cleanly after a terminal resize with no stray frame characters, broken borders or misplaced text at the bottom of the screen",
@@ -133,7 +116,7 @@
         "acceptance": [
           "Growing, shrinking and repeatedly resizing the window in a real terminal leaves the live region shown at the new width with no stale glyphs, frame fragments, broken borders or misplaced text at the bottom, and the screen settles cleanly at the final size"
         ],
-        "evidence": "code: tests/test_resize_redraw.py 37 tests OK (task 6); real-terminal resize steps were not observed passing in this audit's client terminal run, which is red overall (see finding)"
+        "evidence": "tests/e2e/run_client_terminal_e2e.py exit 0: 'resize: the session stays readable in the resized window', 'resize cleanup: repeated resizes, narrower and wider than the start, leave no stray frame character or misplaced text' (cycles 60x18, 120x36, 46x16, 110x32, 64x20, 100x30 — frame stands alone, nothing drawn below), 'the screen settles at the final size', 'a resize with text in the input window keeps the input content whole', 'a resize while an answer is drawn leaves a readable screen' all PASS; tests/test_resize_redraw.py 37 tests OK (task 6)"
       },
       {
         "requirement": "D-043 / FR-2, AC-2 — a pasted multi-line text fills the input window and is never sent; the owner's own Enter sends it once",
@@ -144,7 +127,7 @@
         "acceptance": [
           "In a real terminal a block of at least two lines lands whole in the input window and nothing is sent; after the paste Enter sends exactly one message with the whole block"
         ],
-        "evidence": "code: tests/test_paste.py 48 tests OK (task 3); real terminal: 'paste: a pasted multi-line block lands whole in the input window and sends nothing', 'the act of pasting sends no message to the engine', 'the pasted block still waits in the input window after the paste', 'sending the pasted block delivers exactly that text with its line breaks and delivers it only once' all PASS"
+        "evidence": "run_client_terminal_e2e.py exit 0: 'paste: a pasted multi-line block lands whole in the input window and sends nothing', 'the act of pasting sends no message to the engine', 'the pasted block still waits in the input window after the paste', 'sending the pasted block delivers exactly that text with its line breaks and delivers it only once' all PASS; tests/test_paste.py 48 tests OK (task 3)"
       },
       {
         "requirement": "D-044 / FR-3 to FR-6, AC-3 to AC-6 — a granted agent can pose single- and multi-select questions with free text, several pending as a list, answers returned once to the asking agent, an ungranted agent cannot ask",
@@ -152,12 +135,12 @@
           0,
           10,
           11,
-          8
+          7
         ],
         "acceptance": [
           "A granted agent's question is answered by a pick and by typed words and the agent resumes with it; a multi-select delivers exactly the chosen options plus typed text and refuses an empty submission; an agent without the capability cannot pose a question"
         ],
-        "evidence": "main: src/forgel/questions.py, tests/test_questions.py inside the main unit suite 1424 tests OK; review pass on task 0 (generic store, per-agent grant, delivery keyed per question)"
+        "evidence": "src/forgel/questions.py with tests/test_questions.py inside main python3 -m unittest discover -s tests exit 0, 1424 tests OK; review pass on task 0 (generic store, per-agent grant, delivery keyed per question, refusal of ill-fitting answers, separation from approval/staging gates)"
       },
       {
         "requirement": "D-045, D-046 / FR-7, FR-8, AC-3, AC-4 — the client renders single-select questions choose-or-type-your-own and multi-select with checkboxes plus free text and returns the answer to the engine",
@@ -169,7 +152,7 @@
         "acceptance": [
           "A single-select question renders as an option list with a custom-answer form and the answer reaches the asking agent; a multi-select renders with a distinct multiple-choice control plus free text"
         ],
-        "evidence": "code: tests/test_questions.py, tests/test_idle_session.py, tests/test_release_audit_session.py in the code unit suite; real-terminal question steps were not observed passing in this audit's red terminal run"
+        "evidence": "run_client_terminal_e2e.py exit 0: 'a single-select question shows its text, every option's label and description and offers an answer', 'picking an option delivers exactly that option … to the asking agent', 'typing the owner's own words delivers exactly that text and no predefined option', 'a multi-select question shows a checkbox option … and its own free-text form' ([ ] markers), 'a multi-select answer delivers exactly the checked options with the typed answer and nothing else', 'several pending questions are presented together as one list', 'every answer is attributed to the question it answers' all PASS; tests/test_questions.py and tests/test_idle_session.py in the code unit suite 1025 tests OK"
       },
       {
         "requirement": "D-047, D-048 / FR-9, FR-10, FR-11, AC-7, AC-8, AC-9 — exactly two project modes; explicit project filters to its own messages with attribution, no project shows every daemon message unfiltered, no inheritance from the engine",
@@ -182,7 +165,7 @@
         "acceptance": [
           "With a project set by command or folder only its messages appear and sent messages belong to it; with no project set messages from several projects all appear unfiltered and the engine's project is not adopted"
         ],
-        "evidence": "real terminal: 'project by folder', 'project by command', 'no inheritance: the engine's current project is not presented as the active project', 'no inheritance: a session started where neither folder nor command names a project states the unfiltered mode' PASS; but 'no project: every project's own state appears unfiltered', 'a change of one project's work appears for that project and leaves the other project's state in place' and 'the other project's own change appears too' FAIL — see finding"
+        "evidence": "run_client_terminal_e2e.py exit 0: 'project by folder: only the folder project's work appears and no work of another project', 'project by folder: a message of another project never appears', 'project by folder: everything sent in the session belongs to the folder project', 'project by command: the project named by the owner's command becomes active and the screen says the owner chose it', 'no inheritance: a session started where neither the folder nor a command names a project states the unfiltered mode and presents no project as active', 'no project: every project's own state appears unfiltered', 'a change of one project's work appears for that project and leaves the other project's state in place', 'the other project's own change appears too, so no project's message is hidden or dropped' all PASS; forgel_code/project.py resolves from the startup folder alone (task 1, 47 tests OK), forgel live without a project opens an all-projects stream (task 2, 82 tests OK)"
       },
       {
         "requirement": "D-049, D-050 / FR-12 to FR-15, AC-10, AC-11 — typing / opens a filtered suggestion list of the engine's commands, arrows move it, Enter accepts, hand-typing works, ordinary arrow and Enter behaviour intact, free-text entry not offered",
@@ -193,7 +176,7 @@
         "acceptance": [
           "A slash prefix narrows the list, arrows move the highlight and Enter runs the highlighted command; a hand-typed command gives the same engine result; with no list open arrows still move and Enter still sends"
         ],
-        "evidence": "code: tests/test_slash.py 31 tests OK (task 4); real terminal: 'a slash opens a visible list … never offers the free-text entry point', 'typing a prefix narrows the list', 'accepting the highlighted suggestion runs that engine command', 'the arrows move the highlight … Enter runs the highlighted entry', 'a prefix that matches no command shows no entry and Enter sends nothing', 'dismissing the list keeps what the owner typed', 'typing the command by hand opens no list', 'the command typed by hand produces the same engine result as the same command accepted from the list', 'with no list open the arrows move the caret', 'with no list open Enter sends the ordinary text' all PASS"
+        "evidence": "run_client_terminal_e2e.py exit 0: 'a slash opens a visible list of the engine's commands and never offers the free-text entry point' (pause, plan, resume, status, task, tasks, use), 'typing a prefix narrows the list', 'accepting the highlighted suggestion runs that engine command', 'the arrows move the highlight through the list and Enter runs the highlighted entry', 'a prefix that matches no command shows no entry and Enter sends nothing', 'dismissing the list keeps what the owner typed and leaves no list row behind', 'typing the command by hand opens no list', 'the command typed by hand produces the same engine result as the same command accepted from the list', 'with no list open the arrows move the caret', 'with no list open Enter sends the ordinary text' all PASS; tests/test_slash.py 31 tests OK (task 4)"
       },
       {
         "requirement": "D-051, D-019, D-020, D-041 / FR-16, AC-12 — the real-terminal end-to-end verification covers resize, paste, single- and multi-select questions, both project modes and slash entry and fails on any regression",
@@ -203,7 +186,7 @@
         "acceptance": [
           "The verification drives the installed client in a real terminal against the real engine through all of it and fails when any of them regresses"
         ],
-        "evidence": "tests/e2e/run_client_terminal_e2e.py: slash, paste, multi-line input and project-by-folder/by-command steps PASS, but three no-project steps FAIL, so the required gate is red — see finding"
+        "evidence": "env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py exit 0, final line 'PASS client terminal e2e is green'; the run launches the installed client (/…/client/bin/forgel-code, 0.8.0-alpha.17) in Xvfb + xterm against the real engine (0.6.0-alpha.12) with only external model answers through the file bridge"
       },
       {
         "requirement": "D-024, D-027, D-030/D-034 — the delivered client is installed and runs as shipped, and its startup shows the engine and client versions",
@@ -214,31 +197,33 @@
         "acceptance": [
           "The real-terminal verification starts the installed client and the startup screen shows both versions"
         ],
-        "evidence": "run_client_terminal_e2e.py: 'installed copy … forgel-code 0.8.0-alpha.16 minimum supported engine version: 0.1.0', 'identity source … client 0.8.0-alpha.16 engine 0.6.0-alpha.11', logo rows above both labels — PASS"
+        "evidence": "run_client_terminal_e2e.py: 'installed copy: the launched client is an installed, versioned copy … forgel-code 0.8.0-alpha.17 minimum supported engine version: 0.1.0', 'identity source: the installed client and the running engine report their own versions', 'startup identity: the first screen shows a text-art logo of at least two rows above both versions', 'the version beside the client's label is the installed client's version', 'the version beside the engine's label is the running engine's version' all PASS; install.sh bounded-stop work green (tasks/test_install_bounded_stop.py inside code 1025 tests OK)"
       },
       {
-        "requirement": "The declared program end-to-end commands all run green",
+        "requirement": "The declared program end-to-end commands all run green in the audit",
         "tasks": [
-          5
+          5,
+          15
         ],
         "acceptance": [
           "Every declared e2e command completes successfully in the audit run"
         ],
-        "evidence": "run_self_hosting_e2e.py exit 0; run_client_e2e.py exit 0; run_session_e2e.py exit 0; run_client_terminal_e2e.py still reports three FAIL no-project steps — red"
+        "evidence": "run_self_hosting_e2e.py exit 0 ('self-hosting gate is green: every stage once, then settled'); run_client_e2e.py exit 0; run_session_e2e.py exit 0; run_control_e2e.py exit 0; run_client_terminal_e2e.py exit 0"
       },
       {
         "requirement": "Each repository's unit suite passes on the audited change set",
         "tasks": [
           13,
-          14
+          14,
+          18
         ],
         "acceptance": [
           "A full run of each repository's unit suite ends with every check passing"
         ],
-        "evidence": "main: python3 -m unittest discover -s tests exit 0, 1424 tests OK; code: client unit suites (test_paste, test_slash, test_resize_redraw, test_project, test_questions) OK"
+        "evidence": "main: python3 -m unittest discover -s tests exit 0, 'Ran 1424 tests … OK'; code: python3 -m unittest discover -s tests exit 0, 'Ran 1025 tests … OK'"
       },
       {
-        "requirement": "Admitted additional change: the session state reports the waiting questions and the owner's accept/send-back decisions work without an acceptance stage (D-120)",
+        "requirement": "Admitted additional change: the session state reports the waiting questions and the owner's accept/send-back decisions work without an acceptance stage (D-120, D-114)",
         "tasks": [
           10,
           11,
@@ -248,7 +233,7 @@
         "acceptance": [
           "The reported session state names each waiting question with its options and project and the recorded answer is handed over once; accepting a finished task reports it complete, sends back with a reason, and no acceptance stage exists"
         ],
-        "evidence": "main: tests/test_client.py, tests/test_client_terminal_decisions.py, tests/test_task_review.py inside the main 1424 tests OK; AGENTS.md and FORGEL.md record D-120"
+        "evidence": "run_client_terminal_e2e.py: 'task accept: the client carries the owner's acceptance of a finished task to the engine and reports its outcome', 'the accepted task stays as finished as it was, with the owner's confirmation recorded and no acceptance stage', 'task send back: … the stated reason is readable as the reason for the return' all PASS; tests/test_client.py, tests/test_client_terminal_decisions.py, tests/test_task_review.py, tests/test_escalation_routing.py inside main 1424 tests OK; AGENTS.md and FORGEL.md record D-120"
       },
       {
         "requirement": "Admitted additional change: agent context and file-write bounds are declared, every shortening is announced, review is the last stage",
@@ -260,7 +245,7 @@
         "acceptance": [
           "The product statement covers all five areas and every applied limit is stated; no agent silently receives a shortened view; a green review finishes the task and leftover changes are routed without turning it back into a wait"
         ],
-        "evidence": "docs/agent-context.md read; tests/test_coding_agent.py, tests/test_session_context.py, tests/test_watchdog.py, tests/test_task_review.py, tests/test_escalation_routing.py inside main 1424 tests OK"
+        "evidence": "docs/agent-context.md read (five areas with bounds and boundary experience); tests/test_coding_agent.py, tests/test_session_context.py, tests/test_watchdog.py, tests/test_task_review.py, tests/test_escalation_routing.py inside main 1424 tests OK; harness isolation work in code 1025 tests OK"
       }
     ],
     "phase": "done"
@@ -284,8 +269,17 @@
     {
       "status": "running",
       "at": "2026-12-12T13:55:07+00:00"
+    },
+    {
+      "status": "ready",
+      "at": "2026-12-13T07:12:07+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-13T07:12:09+00:00"
     }
   ],
   "next_at": "",
-  "error_retries": 0
+  "error_retries": 0,
+  "versions_finalized": true
 }
