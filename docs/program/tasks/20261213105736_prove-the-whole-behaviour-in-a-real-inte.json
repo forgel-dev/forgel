@@ -1,0 +1,123 @@
+{
+  "id": "20261213105736_prove-the-whole-behaviour-in-a-real-inte",
+  "title": "Prove the whole behaviour in a real interactive session",
+  "spec": "docs/program/specs/20261213105736_prove-the-whole-behaviour-in-a-real-inte.md",
+  "summary": "A real interactive session against the real engine shows the sizing statement on a large request, the roadmap it records, truthful answers about the release and task, each action carried out through the session, and a message answered without interrupting running work; the check fails on regression, so the behaviour cannot silently dissolve as it has before.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Sizing statement and roadmap of a split request",
+      "requirements": [
+        0,
+        1
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Volume decision for compact and multi-feature requests",
+      "requirements": [
+        2,
+        3
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Truthful answers about the running work and the flow of control",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Owner actions on the running task",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Owner actions on the release and the roadmap",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Owner message taken while an iteration runs",
+      "requirements": [
+        11
+      ],
+      "acceptance": [
+        11
+      ]
+    },
+    {
+      "title": "A missing behaviour leaves the session red",
+      "requirements": [
+        12
+      ],
+      "acceptance": [
+        12
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261213103833_size-a-large-product-request-by-volume-i",
+  "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
+  "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
+  "release_class": "minor",
+  "order": 8,
+  "external_dependencies": [
+    {
+      "name": "External model service consulted by the engine's agents",
+      "interface": "The engine's agents never call a model inline; each agent turn goes out over the model endpoint configured by the project's environment contract (build/commands/env in `environment.yaml`) and comes back as one assistant text (non-streaming, plus the streaming form the client also speaks). The proof points that endpoint at a local deterministic service on `127.0.0.1` (base URL from the environment contract), so every agent answer is scripted while the engine, the interactive session, the recorded roadmap, the release and task facts and the project state under test stay real. The stand-in serves `GET /v1/models` as a readiness probe, `POST /v1/chat/completions` with `{\"model\", \"messages\": [{\"role\", \"content\"}], \"stream\"}` and answers `{\"id\", \"object\", \"created\", \"model\", \"choices\": [{\"index\", \"message\": {\"role\", \"content\"}, \"finish_reason\"}]}` (or `chat.completion.chunk` events ending in `data: [DONE]`). It is deterministic: the reply is selected from an ordered script (first matching `match` regex wins, the last entry is the catch-all), with no sampling, clock, network call or randomness, and every request/reply pair is appended as one JSON line to `MODEL_STUB_LOG` so the session transcript can prove that each agent turn reached the model interface and was answered. The script itself (`MODEL_STUB_SCRIPT`) is the verification arrangement's data and carries the expected sizing statement, roadmap, release/task answers and the message answered while work was running; a regression in the engine, the session or the recorded state breaks the check instead of being absorbed by the model.",
+      "docs": "AGENTS.md — Guardrails ('Scenario replays (`make scenario`, `make scenario-execute`, `forgel scenario`) use the configured real model and spend tokens. They are outside `make test` and run only on an explicit request. `make scenario-test` is the scripted, token-free sandbox suite.') and Layout ('`environment.yaml` | Environment contract for Forgel itself: build, commands, env'); FORGEL.md — Native Rules (D-112: 'Stubs are allowed only for genuinely external calls; a database, cache, broker or other production service and an integral part from a sibling repository are not external and run locally in the e2e stack.'); FORGEL.md — Releases/Prompt Rules (agent answers are the model output of a step, the orchestrator itself is 'deterministic; the LLM works only inside a step', AGENTS.md Project Rules).",
+      "mode": "stub",
+      "evidence": "1) AGENTS.md, Guardrails: '`make scenario-test` is the scripted, token-free sandbox suite.' — the repository already defines a token-free, scripted execution of the engine against a model that produces no real calls, i.e. the model boundary is reachable by a local scripted service rather than only by the paid external endpoint. 2) AGENTS.md, Guardrails: 'Scenario replays ... use the configured real model and spend tokens. They are outside `make test` and run only on an explicit request.' — the model endpoint is configurable per run; the real service is an explicitly invoked, costly external call, not a test interface. 3) AGENTS.md, Layout: '`environment.yaml` | Environment contract for Forgel itself: build, commands, env' — the endpoint, credentials and readiness of the model service are declared by the environment contract, so the stand-in is wired through that contract rather than through product code. 4) FORGEL.md, D-112: 'Stubs are allowed only for genuinely external calls; a database, cache, broker or other production service and an integral part from a sibling repository are not external and run locally in the e2e stack.' — the hosted model service is exactly a genuinely external call, so the proof may supply its answers while the engine, the interactive session and the project state are the real product, which is the arrangement this task's summary describes. 5) AGENTS.md, Project Rules: 'The orchestrator is deterministic; the LLM works only inside a step.' — the model boundary is a single in/out step, so a deterministic reply table reproduces every agent turn without changing engine behaviour. 6) No repository in this project provides the external model service itself (project repositories: main, code; both application repositories), and no environment contract declares a local model server, so the service is not 'direct': its answers must be scripted.",
+      "stub": "#!/usr/bin/env python3\n\"\"\"Deterministic local stand-in for the external model service.\n\nContract served (the same one the engine's model client uses against the\nendpoint configured by the environment contract):\n  GET  /v1/models           readiness probe\n  POST /v1/chat/completions body: {\"model\": str, \"messages\": [{\"role\", \"content\"}], \"stream\": bool}\n\nEvery answer comes from an ordered script, so the same request always gets the\nsame answer: there is no sampling, clock, network access or model call.\n\"\"\"\nimport json\nimport os\nimport re\nimport sys\nimport threading\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nMODEL_ID = os.environ.get(\"MODEL_STUB_ID\", \"scripted-model\")\nPORT = int(os.environ.get(\"MODEL_STUB_PORT\", \"8765\"))\nLOG_PATH = os.environ.get(\"MODEL_STUB_LOG\", \"\")\nSCRIPT_PATH = os.environ.get(\"MODEL_STUB_SCRIPT\", \"\")\n\nDEFAULT_SCRIPT = [{\"match\": \".*\", \"reply\": \"OK.\"}]\n\n\ndef load_script():\n    if not SCRIPT_PATH:\n        return DEFAULT_SCRIPT\n    with open(SCRIPT_PATH, encoding=\"utf-8\") as handle:\n        script = json.load(handle)\n    if not isinstance(script, list) or not script:\n        raise SystemExit(\"MODEL_STUB_SCRIPT must hold a non-empty JSON list\")\n    for entry in script:\n        if \"match\" not in entry or \"reply\" not in entry:\n            raise SystemExit(\"every script entry needs 'match' and 'reply'\")\n    return script\n\n\nSCRIPT = load_script()\n_LOCK = threading.Lock()\n\n\ndef answer(messages):\n    text = \"\\n\".join(str(message.get(\"content\", \"\")) for message in messages or [])\n    for entry in SCRIPT:\n        if re.search(entry[\"match\"], text, re.S):\n            return entry[\"reply\"]\n    return SCRIPT[-1][\"reply\"]\n\n\ndef record(payload, reply):\n    if not LOG_PATH:\n        return\n    with _LOCK:\n        with open(LOG_PATH, \"a\", encoding=\"utf-8\") as handle:\n            handle.write(json.dumps({\"request\": payload, \"reply\": reply}, ensure_ascii=False) + \"\\n\")\n\n\nclass Handler(BaseHTTPRequestHandler):\n    protocol_version = \"HTTP/1.1\"\n\n    def log_message(self, *args):\n        pass\n\n    def _send_json(self, status, payload):\n        body = json.dumps(payload).encode(\"utf-8\")\n        self.send_response(status)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.send_header(\"Content-Length\", str(len(body)))\n        self.end_headers()\n        self.wfile.write(body)\n\n    def do_GET(self):\n        if self.path.rstrip(\"/\") in (\"/v1/models\", \"/models\"):\n            self._send_json(200, {\"object\": \"list\", \"data\": [{\"id\": MODEL_ID, \"object\": \"model\"}]})\n        else:\n            self._send_json(404, {\"error\": {\"message\": \"not found\", \"path\": self.path}})\n\n    def do_POST(self):\n        length = int(self.headers.get(\"Content-Length\") or 0)\n        raw = self.rfile.read(length) if length else b\"{}\"\n        try:\n            payload = json.loads(raw or b\"{}\")\n        except ValueError:\n            self._send_json(400, {\"error\": {\"message\": \"invalid JSON body\"}})\n            return\n        if self.path.rstrip(\"/\") not in (\"/v1/chat/completions\", \"/chat/completions\"):\n            self._send_json(404, {\"error\": {\"message\": \"not found\", \"path\": self.path}})\n            return\n        reply = answer(payload.get(\"messages\"))\n        record(payload, reply)\n        model = payload.get(\"model\") or MODEL_ID\n        if payload.get(\"stream\"):\n            self._stream(reply, model)\n        else:\n            self._send_json(200, {\n                \"id\": \"chatcmpl-scripted\",\n                \"object\": \"chat.completion\",\n                \"created\": 0,\n                \"model\": model,\n                \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": reply}, \"finish_reason\": \"stop\"}],\n                \"usage\": {\"prompt_tokens\": 0, \"completion_tokens\": 0, \"total_tokens\": 0},\n            })\n\n    def _stream(self, reply, model):\n        self.send_response(200)\n        self.send_header(\"Content-Type\", \"text/event-stream\")\n        self.send_header(\"Cache-Control\", \"no-cache\")\n        self.send_header(\"Connection\", \"close\")\n        self.end_headers()\n\n        def event(delta, finish):\n            chunk = {\"id\": \"chatcmpl-scripted\", \"object\": \"chat.completion.chunk\", \"created\": 0,\n                     \"model\": model, \"choices\": [{\"index\": 0, \"delta\": delta, \"finish_reason\": finish}]}\n            self.wfile.write(b\"data: \" + json.dumps(chunk).encode(\"utf-8\") + b\"\\n\\n\")\n\n        event({\"role\": \"assistant\", \"content\": reply}, None)\n        event({}, \"stop\")\n        self.wfile.write(b\"data: [DONE]\\n\\n\")\n        self.wfile.flush()\n        self.close_connection = True\n\n\ndef main():\n    server = ThreadingHTTPServer((\"127.0.0.1\", PORT), Handler)\n    sys.stderr.write(\"scripted model service on http://127.0.0.1:%d/v1\\n\" % PORT)\n    server.serve_forever()\n\n\nif __name__ == \"__main__\":\n    main()"
+    }
+  ],
+  "e2e": [
+    {
+      "command": "env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+      "scenarios": []
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-13T10:57:36+00:00"
+    }
+  ],
+  "created_at": "2026-12-13T10:57:36+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
