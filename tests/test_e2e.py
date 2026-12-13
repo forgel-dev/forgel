@@ -77,6 +77,7 @@ class DeclaredE2ETest(unittest.TestCase):
             "run_self_hosting_e2e.py",
             "run_client_e2e.py",
             "run_session_e2e.py",
+            "run_release_session_e2e.py",
             "run_terminal_e2e.py",
             "run_client_terminal_e2e.py",
         ):
@@ -457,6 +458,118 @@ class ProofRunReportTest(unittest.TestCase):
         code, output = self._run(driver, [])
         self.assertEqual(code, 1, output)
         self.assertIn("no step was evaluated", output)
+
+
+class ReleaseSessionResultTest(unittest.TestCase):
+    """The release session reports success only when every judged step passed.
+
+    The session's own steps run against the real engine; these cases judge the
+    result it reports, so a missing or unexercised behaviour can never leave it
+    green.
+    """
+
+    def _report(self, checks: list[tuple[str, bool, str]], **kwargs: Any):
+        driver = _driver("run_release_session_e2e")
+        stream = io.StringIO()
+        with contextlib.redirect_stdout(stream):
+            code = driver.report(checks, **kwargs)
+        return code, stream.getvalue()
+
+    def test_it_is_green_when_every_step_passed(self) -> None:
+        code, output = self._report(
+            [
+                (
+                    "a status question is answered with the release, the task "
+                    "and the roadmap the engine held at that moment",
+                    True,
+                    "release and task named",
+                ),
+                (
+                    "a large request is answered with a sizing statement that "
+                    "names every release and what it covers, before any plan "
+                    "exists",
+                    True,
+                    "three releases named",
+                ),
+            ]
+        )
+        self.assertEqual(code, 0, output)
+        self.assertIn("PASS a status question is answered", output)
+        self.assertIn("release session e2e is green", output)
+
+    def test_it_is_red_and_names_the_missing_behaviour(self) -> None:
+        code, output = self._report(
+            [
+                (
+                    "the owner's request to stop the release is carried out and "
+                    "stated, and the release is no longer running",
+                    False,
+                    "the release is still running",
+                ),
+                (
+                    "a compact request is accepted as one release and records "
+                    "no later release",
+                    True,
+                    "planned as one release",
+                ),
+            ]
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn(
+            "FAIL the owner's request to stop the release", output
+        )
+        self.assertIn("the release is still running", output)
+        self.assertIn("missing behaviour", output)
+        self.assertIn("the owner's request to stop the release", output)
+        self.assertNotIn("release session e2e is green", output)
+
+    def test_a_step_that_could_not_be_exercised_leaves_it_red(self) -> None:
+        code, output = self._report(
+            [
+                (
+                    "a question about the order in which control passes "
+                    "between agents is answered from the project's process "
+                    "description",
+                    False,
+                    "could not be exercised: the session produced no event",
+                )
+            ]
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("could not be exercised", output)
+        self.assertNotIn("release session e2e is green", output)
+
+    def test_it_is_red_when_it_judged_no_behaviour(self) -> None:
+        code, output = self._report([])
+        self.assertEqual(code, 1, output)
+        self.assertIn("no behaviour was exercised", output)
+
+    def test_it_is_red_when_the_session_could_not_be_carried_out(self) -> None:
+        code, output = self._report(
+            [("a status question is answered", True, "")],
+            failure="AssertionError: the session produced no event",
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("the session could not be carried out", output)
+        self.assertIn("the session produced no event", output)
+        self.assertNotIn("release session e2e is green", output)
+
+    def test_it_prints_the_recorded_answers_when_it_is_red(self) -> None:
+        code, output = self._report(
+            [("a status question is answered", False, "")],
+            transcript=["> Where does the work stand?\n  r2 completed"],
+        )
+        self.assertEqual(code, 1, output)
+        self.assertIn("what the session answered", output)
+        self.assertIn("Where does the work stand?", output)
+
+    def test_it_keeps_the_answers_of_a_green_run_out_of_the_report(self) -> None:
+        code, output = self._report(
+            [("a status question is answered", True, "")],
+            transcript=["> Where does the work stand?\n  r2 completed"],
+        )
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("what the session answered", output)
 
 
 if __name__ == "__main__":

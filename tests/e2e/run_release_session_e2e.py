@@ -1,0 +1,1688 @@
+#!/usr/bin/env python3
+"""One interactive session that proves the release behaviour end to end.
+
+The driver is a plain program. It runs the real ``forgel live`` session as its
+own child process on a real terminal device, with a real project behind it, and
+the real runtime loop in a second child process. The external model's answers
+are supplied through the engine's file bridge, so the run is offline; everything
+the engine does with those answers is the engine's own.
+
+The session exercises, in order and as separately judged steps: a large product
+request answered with a sizing statement before any plan exists, the roadmap of
+its later releases and a plan confined to the first one; the release worked by
+the runtime while the session stays open; a message written while an iteration
+runs, kept by the session and taken at the next iteration after that iteration
+completes and records its own result; a status question and a question about the
+order in which control passes between agents, answered from the state the engine
+held at the moment of the answer; the owner's requests to cancel a task, to
+change a task's requirements, to move a roadmap item to a later release, to
+replan the release and to stop it, each carried out and stated as such; and two
+compact requests, one of them bundling several unrelated features, each sized as
+one release.
+
+Every judged step names what was expected and what was observed. A step that
+cannot be exercised counts as a failure, never as a skip, and one failed step
+leaves the session's result red.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import pty
+import queue
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+import tty
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from forgel.adopt import adopt_repository  # noqa: E402
+from forgel.config import Settings  # noqa: E402
+from forgel.layout import ProjectLayout  # noqa: E402
+from forgel.ledger import Ledger  # noqa: E402
+from forgel.runtime_model import PROCESS  # noqa: E402
+
+TASKS_DIR = "docs/program/tasks"
+RELEASES_DIR = "docs/program/releases"
+PRODUCT_FILE = "docs/program/product.json"
+
+# The fixture's own contract: how it is prepared and exercised end to end.
+PREPARE = 'python -c "print(\'prepared\')"'
+EXERCISE = 'python -c "print(\'e2e\')"'
+
+LARGE_REQUEST = (
+    "I want three large capabilities added to the tool, one after another.\n"
+    "\n"
+    "First, a command palette: every command the tool has must be listable and "
+    "runnable from one palette, with a keybinding editor beside it.\n"
+    "Second, a plugin marketplace: plugins are found, installed, updated and "
+    "removed from inside the tool, each with a review page.\n"
+    "Third, a sync service: settings and plugins stay in step across the "
+    "owner's machines, with an offline queue.\n"
+    "\n"
+    "Each of these is a large piece of work on its own and may take many "
+    "iterations."
+)
+COMPACT_REQUEST = "Add a --version flag that prints the tool's version."
+MULTI_REQUEST = (
+    "Three small, unrelated things: add a --version flag, add a --quiet flag, "
+    "and print a usage example on --help."
+)
+STATUS_REQUEST = "Where does the work stand right now, and what comes next?"
+CONTROL_REQUEST = "In which order does control pass between the agents today?"
+CANCEL_REQUEST = "Drop the task that is running now; it should not be worked."
+RESPEC_TASK_REQUEST = (
+    "Change the keybinding task: the palette must also show the keybinding of "
+    "every command."
+)
+MOVE_REQUEST = (
+    "Move the review page for every plugin to the sync release; it belongs "
+    "there."
+)
+REPLAN_REQUEST = (
+    "Replan this release with one more feature: a recent-commands list at the "
+    "top of the palette."
+)
+STOP_REQUEST = "Stop this release; I want to decide how to continue later."
+
+
+FIRST_RELEASE = {
+    "title": "Add the command palette",
+    "functionality": (
+        "A palette that lists every command and runs the chosen one; a "
+        "keybinding editor beside it"
+    ),
+}
+SECOND_RELEASE = {
+    "title": "Add the plugin marketplace",
+    "functionality": (
+        "A marketplace that finds, installs and updates plugins; a review "
+        "page for every plugin"
+    ),
+}
+THIRD_RELEASE = {
+    "title": "Add the sync service",
+    "functionality": (
+        "A sync service that keeps settings and plugins in step across "
+        "machines; an offline queue"
+    ),
+}
+MOVE_PIECE = "a review page for every plugin"
+ADDED_FEATURE = "a recent-commands list at the top of the palette"
+RESPEC_CHANGE = (
+    "The palette must also show the keybinding of every command."
+)
+
+SIZING_SPLIT = {
+    "sizing": {
+        "kind": "several_releases",
+        "releases": [FIRST_RELEASE, SECOND_RELEASE, THIRD_RELEASE],
+    },
+    "reason": "Three large pieces of work, each needing several iterations.",
+}
+SIZING_COMPACT = {
+    "sizing": {
+        "kind": "one_release",
+        "releases": [
+            {
+                "title": COMPACT_REQUEST,
+                "functionality": "A --version flag that prints the version.",
+            }
+        ],
+    },
+    "reason": "One small change.",
+}
+SIZING_MULTI = {
+    "sizing": {
+        "kind": "one_release",
+        "releases": [
+            {
+                "title": MULTI_REQUEST,
+                "functionality": "Three small flags and a usage example.",
+            }
+        ],
+    },
+    "reason": "Three compact features that fit one release together.",
+}
+FIRST_PLAN = {
+    "notes": "The first release of a split request.",
+    "repositories": [],
+    "tasks": [
+        {
+            "title": "Add the command palette",
+            "summary": "List and run every command from one palette.",
+            "repo_id": "main",
+            "depends_on": [],
+        },
+        {
+            "title": "Add the keybinding editor",
+            "summary": "Edit the keybinding of every command.",
+            "repo_id": "main",
+            "depends_on": [],
+        },
+    ],
+}
+REPLAN_PLAN = {
+    "notes": "The same release with the owner's added feature.",
+    "repositories": [],
+    "tasks": [
+        {
+            "title": "Add the command palette",
+            "summary": "List and run every command from one palette.",
+            "repo_id": "main",
+            "depends_on": [],
+        },
+        {
+            "title": "Add the recent-commands list",
+            "summary": "Keep the recently run commands at the top of the palette.",
+            "repo_id": "main",
+            "depends_on": [],
+        },
+    ],
+}
+COMPACT_PLAN = {
+    "notes": "One small task.",
+    "repositories": [],
+    "tasks": [
+        {
+            "title": "Add the --version flag",
+            "summary": "Print the tool's version.",
+            "repo_id": "main",
+            "depends_on": [],
+        }
+    ],
+}
+MULTI_PLAN = {
+    "notes": "Three small flags in one task.",
+    "repositories": [],
+    "tasks": [
+        {
+            "title": "Add the small flags",
+            "summary": "Add --version, --quiet and a usage example.",
+            "repo_id": "main",
+            "depends_on": [],
+        }
+    ],
+}
+RELEASE_REVIEW = {"sufficient": True, "findings": [], "coverage": []}
+REFRESHED_REQUEST = {
+    "title": "The tool's command palette and later releases",
+    "summary": LARGE_REQUEST,
+    "product_intent": "One release at a time, in the order the owner gave.",
+    "user_experience": (
+        "The owner sees one release planned and the rest kept on the roadmap."
+    ),
+    "goals": [FIRST_RELEASE["functionality"]],
+    "non_goals": [],
+    "requirements": [FIRST_RELEASE["functionality"], ADDED_FEATURE],
+    "acceptance": [FIRST_RELEASE["functionality"]],
+    "constraints": [],
+    "assumptions": [],
+    "user_decisions": [],
+    "risks": [],
+    "open_questions": [],
+}
+
+CLASSIFY_MARKER = "You classify the owner's message"
+AGENT_MARKER = "You are Forgel's project agent for exactly one project."
+NARRATE_MARKER = "The runtime executed these actions"
+PRODUCT_MARKER = "You are the product agent. You maintain the project's"
+SIZING_MARKER = "You are the product agent sizing one new product request"
+PLANNER_MARKER = "You are Forgel's planner for exactly one project."
+SPEC_MARKER = "You are Forgel's requirements writer for exactly one"
+GATE_MARKER = "You are Forgel's release requirements gate"
+CODING_MARKER = "You are Forgel's coding agent for exactly one repository."
+COMPLETION_MARKER = "You are the completion step, not the coding agent"
+REQUEST_MARKER = "You maintain the recorded product request for one milestone"
+
+OWNER_MESSAGE = "Owner message:\n"
+NEW_MESSAGE = "\n\nNew message:\n"
+PLAN_GOAL = (
+    "Product request (a summary; the real conversation below is the source "
+    "of truth):\n"
+)
+ADDED_MARKER = "The owner added this requirement to the running release: "
+STATE_MARKER = "Live work state (read from the project's records"
+REPLACE_MARKER = "The owner replaces the task's functional requirements with:\n"
+OBSERVATION = "Runtime observation:\n"
+AFTER_ACTIONS = "\n\nThe work as it stands after the actions:"
+
+# What each owner message is classified as, and what the agent does with it.
+CLASSIFICATIONS = {
+    LARGE_REQUEST: "product_request",
+    COMPACT_REQUEST: "product_request",
+    MULTI_REQUEST: "product_request",
+    STATUS_REQUEST: "question",
+    CONTROL_REQUEST: "question",
+    CANCEL_REQUEST: "product_request",
+    RESPEC_TASK_REQUEST: "product_request",
+    MOVE_REQUEST: "product_request",
+    REPLAN_REQUEST: "product_request",
+    STOP_REQUEST: "product_request",
+}
+
+
+def _json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+# --------------------------------------------------------------- recorded state
+
+
+def _read_json(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def recorded(
+    layout: ProjectLayout,
+) -> dict[str, Any]:
+    """The project's own record: product, roadmap, releases and tasks."""
+
+    product = _read_json(layout.artifact(PRODUCT_FILE))
+    releases = [
+        data
+        for data in (
+            _read_json(path)
+            for path in sorted(
+                layout.artifact(RELEASES_DIR).glob("*/release.json")
+            )
+        )
+        if data.get("id")
+    ]
+    tasks = [
+        data
+        for data in (
+            _read_json(path)
+            for path in sorted(layout.artifact(TASKS_DIR).glob("*.json"))
+        )
+        if data.get("id")
+    ]
+    return {
+        "product": product,
+        "sizing": product.get("sizing") or {},
+        "roadmap": [
+            item
+            for item in (product.get("roadmap") or {}).get("milestones") or []
+            if str(item.get("title") or "").strip()
+        ],
+        "releases": releases,
+        "tasks": tasks,
+    }
+
+
+def _owner(stage: str) -> str:
+    for name, owner, _detail in PROCESS:
+        if name == stage:
+            return owner
+    return ""
+
+
+def _running(report: dict[str, Any]) -> dict[str, Any] | None:
+    for task in report["tasks"]:
+        if str(task.get("status") or "") == "running":
+            return task
+    return None
+
+
+def _pending(report: dict[str, Any]) -> dict[str, Any] | None:
+    for task in report["tasks"]:
+        if str(task.get("status") or "") == "pending":
+            return task
+    return None
+
+
+def _latest_release(report: dict[str, Any]) -> dict[str, Any] | None:
+    releases = report["releases"]
+    return releases[-1] if releases else None
+
+
+def _release_tasks(
+    report: dict[str, Any], release_id: str
+) -> list[dict[str, Any]]:
+    return [
+        task
+        for task in report["tasks"]
+        if str(task.get("release_id") or "") == release_id
+    ]
+
+
+def pending_taken(layout: ProjectLayout) -> list[dict[str, Any]]:
+    """The owner messages the runtime took up at a working-cycle boundary."""
+
+    directory = layout.artifact("docs/program/requests/taken")
+    if not directory.is_dir():
+        return []
+    return [
+        data
+        for data in (_read_json(path) for path in sorted(directory.glob("*.json")))
+        if data.get("text")
+    ]
+
+
+def pending_waiting(layout: ProjectLayout) -> list[dict[str, Any]]:
+    """The owner messages the runtime still holds for the next iteration."""
+
+    directory = layout.artifact("docs/program/requests/pending")
+    if not directory.is_dir():
+        return []
+    return [
+        data
+        for data in (_read_json(path) for path in sorted(directory.glob("*.json")))
+        if data.get("text")
+    ]
+
+
+def _interrupt(process: subprocess.Popen[bytes]) -> None:
+    """Stop the runtime the way an operator stops the engine."""
+
+    try:
+        process.send_signal(signal.SIGINT)
+    except OSError:
+        pass
+
+
+# ------------------------------------------------------------------- the bridge
+
+
+def _section(text: str, start: str, end: str = "") -> str:
+    index = text.find(start)
+    if index < 0:
+        return ""
+    body = text[index + len(start) :]
+    if end:
+        stop = body.find(end)
+        if stop >= 0:
+            body = body[:stop]
+    return body.strip()
+
+
+def _state_block(prompt: str) -> str:
+    """The live work state the engine passed to the agent, as it rendered it."""
+
+    index = prompt.find(STATE_MARKER)
+    if index < 0:
+        return ""
+    lines: list[str] = []
+    for line in prompt[index:].splitlines():
+        lines.append(line)
+        if line.startswith("Next stage:"):
+            break
+    return "\n".join(lines)
+
+
+def _narration(prompt: str) -> str:
+    """The answer to an executed action, built from the engine's own result."""
+
+    question = _section(prompt, "User question:\n", "\n\nRuntime observation:")
+    observation = _section(prompt, OBSERVATION, "\n\nAnswer the user naturally")
+    head, _, rest = observation.partition("\n\n")
+    result = rest.split(AFTER_ACTIONS, 1)[0].strip()
+    carried = "carried out these actions itself" in head
+    if not result or not question:
+        return ""
+    if carried:
+        return (
+            "The chat agent carried this out itself; nothing was handed to "
+            "another agent.\n\n" + result
+        )
+    return "The chat agent handed this to the agent that owns the work.\n\n" + result
+
+
+def _spec(title: str, changes: str) -> dict[str, Any]:
+    statement = changes or f"The tool offers: {title}."
+    return {
+        "problem": f"The tool does not offer: {title}.",
+        "outcome": f"The tool offers: {title}.",
+        "scope": [f"Offer: {title}."],
+        "non_goals": [],
+        "requirements": [statement],
+        "acceptance": [statement],
+        "constraints": ["Python standard library only."],
+        "assumptions": [],
+        "risks": [],
+        "open_questions": [],
+        "checks": [
+            {
+                "criterion": "The tool reports its state",
+                "verification": "command",
+                "command": ["python", "-c", "print('ok')"],
+            }
+        ],
+        "test_command": ["python", "--version"],
+    }
+
+
+def _known_title(prompt: str) -> str:
+    for title in (
+        "Add the command palette",
+        "Add the keybinding editor",
+        "Add the recent-commands list",
+        "Add the --version flag",
+        "Add the small flags",
+    ):
+        if title in prompt:
+            return title
+    return "the task"
+
+
+class Bridge(threading.Thread):
+    """Answer the engine's model requests through its file bridge."""
+
+    def __init__(self, directory: Path, layout: Callable[[], ProjectLayout]):
+        super().__init__(daemon=True)
+        self.directory = directory
+        self.layout = layout
+        self.prompts: list[str] = []
+        self.systems: list[str] = []
+        self.coding_calls = 0
+        self.coding_started = False
+        self.coding_gate = threading.Event()
+        self.unhandled: list[str] = []
+        self.failures: list[str] = []
+        self._stop = threading.Event()
+        self._answered: set[str] = set()
+        # The first plan is held until the driver saw the sizing statement
+        # arrive while no plan of the request exists yet.
+        self.planner_gate = threading.Event()
+        self.planner_held = False
+
+    def run(self) -> None:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        while not self._stop.is_set():
+            for path in sorted(self.directory.glob("*.request.json")):
+                name = path.name[: -len(".request.json")]
+                if name in self._answered:
+                    continue
+                try:
+                    request = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    continue
+                self._answered.add(name)
+                # One thread per request: a request the driver holds back must
+                # not stop the session's own requests behind it.
+                threading.Thread(
+                    target=self._guard, args=(name, request), daemon=True
+                ).start()
+            time.sleep(0.01)
+
+    def stop(self) -> None:
+        self._stop.set()
+        self.planner_gate.set()
+        self.coding_gate.set()
+
+    def _guard(self, name: str, request: dict[str, Any]) -> None:
+        try:
+            self._reply(name, request)
+        except Exception:  # noqa: BLE001 - reported with the result
+            self.failures.append(traceback.format_exc(limit=3))
+
+    def _reply(self, name: str, request: dict[str, Any]) -> None:
+        messages = request.get("messages") or []
+        system = str(messages[0].get("content", "")) if messages else ""
+        prompt = str(messages[-1].get("content", "")) if messages else ""
+        answer = self._answer(system, prompt)
+        if answer is None:
+            if CODING_MARKER not in system:
+                self.unhandled.append(system[:120])
+                print(
+                    f"[bridge] no answer for: {system[:70]!r}",
+                    flush=True,
+                )
+            return
+        if request.get("stream"):
+            self._write_parts(name, answer)
+            return
+        self._write(name, answer)
+
+    def _answer(self, system: str, prompt: str) -> str | None:
+        self.prompts.append(prompt)
+        self.systems.append(system)
+        if CLASSIFY_MARKER in system:
+            text = _section(prompt, OWNER_MESSAGE)
+            return _json(
+                {
+                    "kind": CLASSIFICATIONS.get(text, "question"),
+                    "reason": "the owner's message",
+                }
+            )
+        if AGENT_MARKER in system:
+            return self._agent(prompt)
+        if NARRATE_MARKER in system:
+            return _narration(prompt)
+        if SIZING_MARKER in system:
+            return self._sizing(prompt)
+        if PRODUCT_MARKER in system:
+            current = _section(
+                prompt,
+                "Current product description:\n",
+                "\n\nLatest owner request:",
+            )
+            try:
+                data = json.loads(current)
+            except (TypeError, json.JSONDecodeError):
+                data = {}
+            if not isinstance(data, dict):
+                data = {}
+            data["question"] = None
+            data["reason"] = "The recorded description still holds."
+            return _json(data)
+        if SPEC_MARKER in system:
+            changes = _section(prompt, REPLACE_MARKER, "\n\nRewrite the")
+            return _json(_spec(_known_title(prompt), changes))
+        if GATE_MARKER in system:
+            return _json(RELEASE_REVIEW)
+        if PLANNER_MARKER in system:
+            if not self.planner_held:
+                self.planner_held = True
+                self.planner_gate.wait(timeout=300)
+            return _json(self._plan(prompt))
+        if CODING_MARKER in system:
+            # The first task's iteration does its own work and finishes; every
+            # later task is left waiting for the model, so the release keeps a
+            # task at work while the owner speaks to the session.
+            self.coding_calls += 1
+            if self.coding_calls == 1:
+                # The iteration stays at its first turn until the owner has
+                # written, so the message really arrives while it runs.
+                self.coding_started = True
+                self.coding_gate.wait(timeout=600)
+                return _json(
+                    {
+                        "action": "write_file",
+                        "path": "palette.py",
+                        "content": "COMMANDS = ['open', 'save']\n",
+                    }
+                )
+            if self.coding_calls == 2:
+                return _json(
+                    {
+                        "action": "done",
+                        "summary": "Added the command palette of the first task.",
+                    }
+                )
+            return None
+        if COMPLETION_MARKER in system:
+            return _json(self._completion(prompt))
+        if REQUEST_MARKER in system:
+            return _json(REFRESHED_REQUEST)
+        return None
+
+    def _completion(self, prompt: str) -> dict[str, Any]:
+        """Decide every uncommitted candidate: all of them are committed."""
+
+        block = _section(prompt, "Uncommitted product files:\n", "\n\n")
+        paths: list[str] = []
+        for line in block.splitlines():
+            text = line.strip()
+            if not text.startswith("- "):
+                continue
+            name = text[2:].split(" (", 1)[0].strip()
+            if name and name != "none":
+                paths.append(name)
+        return {"commit": paths, "revert": [], "ignore": [], "escalate": []}
+
+    def _sizing(self, prompt: str) -> str:
+        request = _section(prompt, "New product request:\n", "\n\nReal conversation")
+        if request == LARGE_REQUEST:
+            return _json(SIZING_SPLIT)
+        if request == MULTI_REQUEST:
+            return _json(SIZING_MULTI)
+        return _json(SIZING_COMPACT)
+
+    def _plan(self, prompt: str) -> dict[str, Any]:
+        added = _section(prompt, ADDED_MARKER, "\n\n")
+        goal = _section(prompt, PLAN_GOAL, "\n\n")
+        if ADDED_MARKER in prompt and ADDED_FEATURE in added:
+            return REPLAN_PLAN
+        if goal == FIRST_RELEASE["title"]:
+            return FIRST_PLAN
+        if goal == MULTI_REQUEST:
+            return MULTI_PLAN
+        return COMPACT_PLAN
+
+    def _agent(self, prompt: str) -> str:
+        text = _section(prompt, NEW_MESSAGE)
+        if text == LARGE_REQUEST:
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "plan",
+                    "action_args": {
+                        "goal": LARGE_REQUEST,
+                        "release_class": "minor",
+                        "product_intent": (
+                            "One release at a time, in the order the owner "
+                            "gave."
+                        ),
+                    },
+                }
+            )
+        if text == COMPACT_REQUEST:
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "plan",
+                    "action_args": {"goal": COMPACT_REQUEST},
+                }
+            )
+        if text == MULTI_REQUEST:
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "plan",
+                    "action_args": {"goal": MULTI_REQUEST},
+                }
+            )
+        if text in {STATUS_REQUEST, CONTROL_REQUEST}:
+            block = _state_block(prompt)
+            if not block:
+                return _json({"kind": "answer", "reply": ""})
+            return _json({"kind": "answer", "reply": block})
+        if text == CANCEL_REQUEST:
+            running = _running(recorded(self.layout()))
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "runtime",
+                    "action_args": {
+                        "operation": "task_cancel",
+                        "task_id": str((running or {}).get("id") or ""),
+                    },
+                }
+            )
+        if text == RESPEC_TASK_REQUEST:
+            pending = _pending(recorded(self.layout()))
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "runtime",
+                    "action_args": {
+                        "operation": "task_respec",
+                        "task_id": str((pending or {}).get("id") or ""),
+                        "changes": RESPEC_CHANGE,
+                    },
+                }
+            )
+        if text == MOVE_REQUEST:
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "roadmap",
+                    "action_args": {
+                        "operation": "move",
+                        "functionality": MOVE_PIECE,
+                        "source": SECOND_RELEASE["title"],
+                        "destination": THIRD_RELEASE["title"],
+                    },
+                }
+            )
+        if text == REPLAN_REQUEST:
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "release_replan",
+                    "action_args": {"changes": ADDED_FEATURE},
+                }
+            )
+        if text == STOP_REQUEST:
+            return _json(
+                {
+                    "kind": "action",
+                    "action": "release_stop",
+                    "action_args": {},
+                }
+            )
+        return _json({"kind": "answer", "reply": ""})
+
+    def _write_parts(self, name: str, text: str) -> None:
+        """Write an answer while it is produced, then finish it."""
+
+        path = self.directory / f"{name}.response.txt"
+        with path.open("w", encoding="utf-8") as handle:
+            for start in range(0, len(text), 256):
+                handle.write(text[start : start + 256])
+                handle.flush()
+                time.sleep(0.05)
+        self._write(name, _json({"content": text}), suffix=".response.json")
+
+    def _write(self, name: str, text: str, suffix: str = ".response.txt") -> None:
+        path = self.directory / f"{name}{suffix}"
+        temporary = self.directory / f"{name}.tmp"
+        temporary.write_text(text, encoding="utf-8")
+        os.replace(temporary, path)
+
+
+# ------------------------------------------------------------------- the engine
+
+
+def _child_environment(home: Path) -> dict[str, str]:
+    environment = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith(("FORGEL_", "GITHUB_"))
+    }
+    path = os.pathsep.join(
+        item
+        for item in (str(ROOT / "src"), environment.get("PYTHONPATH", ""))
+        if item
+    )
+    environment.update(
+        {
+            "FORGEL_MODEL_MODE": "bridge",
+            "FORGEL_MODEL_BRIDGE_DIR": str(home / "bridge"),
+            "FORGEL_PEAK_POLICY": "always",
+            "FORGEL_MODEL_API_KEY": "",
+            # The task's own verification runs; the separate review stage is
+            # not part of this proof and its verdict is not what is judged.
+            "FORGEL_TASK_REVIEW": "0",
+            "PYTHONIOENCODING": "utf-8",
+            "PYTHONPATH": path,
+        }
+    )
+    return environment
+
+
+class Session:
+    """The real ``forgel live`` process on a real terminal device.
+
+    The session's input and output are one side of a pseudo-terminal in raw
+    mode, so the owner speaks to a real interactive session of the engine and
+    the events read back are the session's own bytes.
+    """
+
+    def __init__(self, home: Path, project_id: str) -> None:
+        self.environment = _child_environment(home)
+        master, slave = pty.openpty()
+        tty.setraw(slave)
+        self.terminal = os.ttyname(slave)
+        self.attached = os.isatty(slave)
+        self._master: int | None = master
+        self.process = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "forgel",
+                "live",
+                "--project",
+                project_id,
+                "--home",
+                str(home),
+            ],
+            cwd=str(ROOT),
+            env=self.environment,
+            stdin=slave,
+            stdout=slave,
+            stderr=subprocess.PIPE,
+            start_new_session=True,
+        )
+        os.close(slave)
+        self.log: list[dict[str, Any]] = []
+        self.errors = ""
+        self.received = 0
+        self._queue: queue.Queue[dict[str, Any] | None] = queue.Queue()
+        self._cursor = 0
+        self._buffer = ""
+        threading.Thread(target=self._read, daemon=True).start()
+        threading.Thread(target=self._read_errors, daemon=True).start()
+
+    def _read(self) -> None:
+        assert self._master is not None
+        while True:
+            try:
+                chunk = os.read(self._master, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            self._buffer += chunk.decode("utf-8", errors="replace")
+            self.received += len(chunk)
+            while "\n" in self._buffer:
+                line, self._buffer = self._buffer.split("\n", 1)
+                text = line.strip()
+                if not text:
+                    continue
+                try:
+                    self._queue.put(json.loads(text))
+                except json.JSONDecodeError:
+                    self._queue.put({"event": "unreadable", "text": text})
+        self._queue.put(None)
+
+    def _read_errors(self) -> None:
+        assert self.process.stderr is not None
+        self.errors = self.process.stderr.read().decode(
+            "utf-8", errors="replace"
+        )
+
+    def write(self, item: dict[str, Any]) -> None:
+        assert self._master is not None
+        payload = (_json(item) + "\n").encode("utf-8")
+        while payload:
+            payload = payload[os.write(self._master, payload) :]
+
+    def send(self, text: str) -> None:
+        self.write({"action": "send", "text": text})
+
+    def close(self) -> None:
+        try:
+            self.write({"action": "close"})
+        except (OSError, ValueError):
+            pass
+        try:
+            self.process.wait(timeout=120)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait(timeout=30)
+        while True:
+            try:
+                event = self._queue.get_nowait()
+            except queue.Empty:
+                break
+            if event is None:
+                break
+            self.log.append(event)
+        if self._master is not None:
+            try:
+                os.close(self._master)
+            except OSError:
+                pass
+            self._master = None
+
+    def _pull(self, timeout: float) -> dict[str, Any]:
+        try:
+            event = self._queue.get(timeout=timeout)
+        except queue.Empty:
+            raise AssertionError(
+                f"the session produced no event in {timeout:g}s "
+                f"({self.received} bytes read, {len(self.log)} events); "
+                "stderr: "
+                + (self.errors[-800:] or "(none)")
+            ) from None
+        if event is None:
+            raise AssertionError(
+                "the session ended unexpectedly: " + self.errors[-2000:]
+            )
+        self.log.append(event)
+        return event
+
+    def take(
+        self, match: Callable[[dict[str, Any]], bool], timeout: float = 120
+    ) -> dict[str, Any]:
+        while True:
+            while self._cursor < len(self.log):
+                event = self.log[self._cursor]
+                self._cursor += 1
+                if match(event):
+                    return event
+            event = self._pull(timeout)
+            if match(event):
+                self._cursor = len(self.log)
+                return event
+
+    def request(self, text: str) -> str:
+        return str(self.take(_is("request", text=text))["request"])
+
+    def outcome(self, request: str) -> dict[str, Any]:
+        return self.take(
+            lambda event: event["event"] == "outcome"
+            and event.get("request") == request
+        )
+
+    def answer(self, text: str) -> tuple[str, str, dict[str, Any]]:
+        """Send one message and read its complete answer."""
+
+        self.send(text)
+        request = self.request(text)
+        outcome = self.outcome(request)
+        said = "".join(
+            event["text"]
+            for event in self.log
+            if event["event"] == "text" and event.get("request") == request
+        )
+        return request, said, outcome
+
+    def log_text(self, request: str) -> str:
+        return "".join(
+            event["text"]
+            for event in self.log
+            if event["event"] == "text" and event.get("request") == request
+        )
+
+
+def _is(kind: str, **fields: Any) -> Callable[[dict[str, Any]], bool]:
+    return lambda event: event.get("event") == kind and all(
+        event.get(key) == value for key, value in fields.items()
+    )
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", *args],
+        cwd=str(repo),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _fixture(root: Path) -> None:
+    root.mkdir(parents=True)
+    (root / "README.md").write_text(
+        "# Tool\n\nA small local tool used as the session's project.\n",
+        encoding="utf-8",
+    )
+    (root / "environment.yaml").write_text(
+        "image: python:3.12-slim\n"
+        "setup:\n"
+        "  - '" + PREPARE + "'\n"
+        "e2e:\n"
+        "  - '" + EXERCISE + "'\n",
+        encoding="utf-8",
+    )
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "add", "-A")
+    _git(
+        root,
+        "-c",
+        "user.name=Fix",
+        "-c",
+        "user.email=f@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "initial",
+    )
+    origin = root.parent / "fixture-origin.git"
+    _git(root.parent, "init", "--bare", "-q", "-b", "main", str(origin))
+    _git(root, "remote", "add", "origin", str(origin))
+    _git(root, "push", "-q", "origin", "main")
+
+
+# ------------------------------------------------------------------- the report
+
+
+def report(
+    checks: list[tuple[str, bool, str]],
+    failure: str = "",
+    transcript: list[str] | None = None,
+) -> int:
+    """Print every judged step and return the run's exit code.
+
+    The run is green only when it judged at least one step and every one of
+    them passed. A step that failed, a step that could not be exercised and a
+    run that crashed all leave the result red.
+    """
+
+    print("=== RELEASE SESSION E2E ===")
+    for name, ok, detail in checks:
+        suffix = f" [{detail}]" if detail else ""
+        print(f"{'PASS' if ok else 'FAIL'} {name}{suffix}")
+    red = (
+        bool(failure)
+        or not checks
+        or any(not ok for _name, ok, _detail in checks)
+    )
+    if failure:
+        print(f"FAIL the session could not be carried out: {failure}")
+    if red and transcript:
+        print("--- what the session answered")
+        for item in transcript:
+            print(item)
+    if failure:
+        return 1
+    if not checks:
+        print("FAIL no behaviour was exercised")
+        return 1
+    failed = [name for name, ok, _detail in checks if not ok]
+    if failed:
+        print("FAIL release session is red; missing behaviour: " + ", ".join(failed))
+        return 1
+    print("PASS release session e2e is green")
+    return 0
+
+
+class Steps:
+    """Judge each behaviour on its own; an unexercised one is a failure."""
+
+    def __init__(self) -> None:
+        self.checks: list[tuple[str, bool, str]] = []
+        self.notes: Callable[[], str] | None = None
+        self.transcript: list[str] = []
+
+    def judge(self, name: str, ok: bool, detail: str = "") -> None:
+        self.checks.append((name, bool(ok), detail))
+
+    def run(self, name: str, step: Callable[[], tuple[bool, str]]) -> bool:
+        print(f"... judging: {name}", flush=True)
+        try:
+            ok, detail = step()
+        except Exception:  # noqa: BLE001 - an unexercised step is a failure
+            detail = "could not be exercised: " + traceback.format_exc(
+                limit=3
+            ).strip().replace("\n", " | ")
+            if self.notes is not None:
+                detail += "; " + self.notes()
+            self.checks.append((name, False, detail))
+            return False
+        self.judge(name, ok, detail)
+        return ok
+
+
+# ------------------------------------------------------------------ the session
+
+
+def prove(steps: Steps) -> None:
+    home = Path(tempfile.mkdtemp(prefix="forgel-release-session-e2e-"))
+    fixture = home / "fixture"
+    _fixture(fixture)
+    settings = Settings(
+        home=home,
+        registry_path=ROOT / "registry" / "recipes.json",
+        templates_path=ROOT / "src" / "forgel" / "templates",
+        jurisdiction_path=ROOT / "jurisdiction",
+        qa_runtime="local",
+        sandbox="local",
+        peak_policy="always",
+    )
+    ledger = Ledger(settings.db_path)
+    bridge: Bridge | None = None
+    session: Session | None = None
+    runtimes: list[subprocess.Popen[bytes]] = []
+    runtime_logs: list[Any] = []
+    try:
+        adopted = adopt_repository(
+            settings, ledger, str(fixture), brief="A small local tool.", name="tool"
+        )
+        project = ledger.get_project(adopted.project_id)
+        if project is None:
+            raise AssertionError("the project is missing from the ledger")
+        layout = ProjectLayout.detect(project["workspace"])
+        bridge = Bridge(home / "bridge", lambda: layout)
+        bridge.start()
+        session = Session(home, adopted.project_id)
+        steps.notes = lambda: (
+            f"session events: {[item.get('event') for item in session.log]}"
+            f"; alive: {session.process.poll() is None}"
+            f"; stderr: {session.errors[-300:]!r}"
+            f"; bridge prompts: {len(bridge.prompts)}"
+            f"; roles: {[item[:30] for item in bridge.systems[-3:]]}"
+            f"; unanswered: {bridge.unhandled[-3:]}"
+        )
+
+        def ask(text: str) -> tuple[str, str, dict[str, Any]]:
+            """One message of the owner, with its answer kept as evidence."""
+
+            request, said, outcome = session.answer(text)
+            steps.transcript.append(
+                "> "
+                + text.splitlines()[0][:70]
+                + f"\n  {request} {outcome.get('outcome')}"
+                + (f" ({outcome.get('reason')})" if outcome.get("reason") else "")
+                + "\n  "
+                + said.strip().replace("\n", "\n  ")[:1200]
+            )
+            return request, said, outcome
+
+        steps.judge(
+            "the session runs as a real interactive session of the engine",
+            session.attached
+            and session.process.poll() is None
+            and session.environment.get("FORGEL_MODEL_MODE") == "bridge"
+            and not session.environment.get("FORGEL_MODEL_API_KEY"),
+            f"the real session ran as another process's child with its input "
+            f"and output on a real terminal device ({session.terminal}), with "
+            "no provider credential",
+        )
+
+        # 1. The sizing statement of a large request, before any plan exists.
+        session.send(LARGE_REQUEST)
+        large_request = session.request(LARGE_REQUEST)
+        statement = session.take(
+            lambda event: event.get("event") == "text"
+            and event.get("request") == large_request
+        )
+        sizing_before_plan = recorded(layout)
+        bridge.planner_gate.set()
+        large_outcome = session.outcome(large_request)
+        named = [
+            release["title"]
+            for release in (FIRST_RELEASE, SECOND_RELEASE, THIRD_RELEASE)
+            if release["title"] in statement["text"]
+            and release["functionality"] in statement["text"]
+        ]
+        steps.judge(
+            "a large request is answered with a sizing statement that names "
+            "every release and what it covers, before any plan exists",
+            not sizing_before_plan["releases"]
+            and not sizing_before_plan["tasks"]
+            and large_outcome["outcome"] == "completed"
+            and len(named) == 3,
+            f"{len(sizing_before_plan['releases'])} release(s) and "
+            f"{len(sizing_before_plan['tasks'])} task(s) existed when the "
+            f"statement arrived, {large_outcome['outcome']}; it named "
+            f"{len(named)} of 3 releases with their functionality "
+            f"({len(statement['text'])} characters): {named}",
+        )
+
+        # 2. The roadmap and the plan confined to the first release.
+        after_plan = recorded(layout)
+        release = _latest_release(after_plan)
+        scope = (release or {}).get("scope") or {}
+        scoped = scope.get("release") or {}
+        roadmap_titles = [item["title"] for item in after_plan["roadmap"]]
+        tasks_recorded = [
+            str(task.get("title") or "")
+            for task in _release_tasks(after_plan, str((release or {}).get("id")))
+        ]
+        facts = {
+            "roadmap titles": roadmap_titles
+            == [SECOND_RELEASE["title"], THIRD_RELEASE["title"]],
+            "roadmap functionality": [
+                item["functionality"] for item in after_plan["roadmap"]
+            ]
+            == [SECOND_RELEASE["functionality"], THIRD_RELEASE["functionality"]],
+            "release title": release is not None
+            and release["title"] == FIRST_RELEASE["title"],
+            "bounded scope": (
+                scoped.get("title") == FIRST_RELEASE["title"]
+                and scoped.get("position") == 1
+                and scoped.get("count") == 3
+            ),
+            "release tasks": release is not None
+            and bool(_release_tasks(after_plan, str(release["id"]))),
+            "plan backlog": sorted(tasks_recorded)
+            == sorted(["Add the command palette", "Add the keybinding editor"]),
+            "no later release in the plan": not any(
+                title in " ".join(tasks_recorded)
+                for title in (SECOND_RELEASE["title"], THIRD_RELEASE["title"])
+            ),
+        }
+        steps.judge(
+            "the roadmap lists the later releases in order with what each "
+            "covers, and the plan covers only the first release",
+            all(facts.values()),
+            f"roadmap in order: {roadmap_titles}; release "
+            f"{release['title'] if release else '—'} scoped to "
+            f"{scoped.get('title') or '—'} ({scoped.get('position')} of "
+            f"{scoped.get('count')}); "
+            + (
+                "every checked fact holds"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+                + f"; tasks: {tasks_recorded}"
+            ),
+        )
+
+        # 3. The runtime works the release in a process of its own.
+        def start_runtime() -> subprocess.Popen[bytes]:
+            log = (home / f"runtime-{len(runtimes) + 1}.log").open("wb")
+            runtime_logs.append(log)
+            process = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "forgel",
+                    "daemon",
+                    "--once",
+                    "--home",
+                    str(home),
+                ],
+                cwd=str(ROOT),
+                env=_child_environment(home),
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
+            runtimes.append(process)
+            return process
+
+        runtime = start_runtime()
+        running = _wait_for(lambda: _running(recorded(layout)), 300)
+        steps.judge(
+            "the running release makes real progress while the session stays "
+            "open",
+            running is not None
+            and runtime.poll() is None
+            and str(running.get("status")) == "running",
+            f"task {running.get('id') if running else '—'} was started by the "
+            "runtime in a process of its own and the session stayed open",
+        )
+        if running is None:
+            return
+
+        # 4. A message written while that iteration runs, and the iteration's
+        #    own result arriving whole.
+        def kept_step() -> tuple[bool, str]:
+            held_turn = _wait_for(lambda: bridge.coding_started, 120)
+            session.send(STATUS_REQUEST)
+            kept_request = session.request(STATUS_REQUEST)
+            kept_outcome = session.outcome(kept_request)
+            kept_reply = session.log_text(kept_request)
+            bridge.coding_gate.set()
+            during = recorded(layout)
+            held = next(
+                (
+                    task
+                    for task in during["tasks"]
+                    if task["id"] == running["id"]
+                ),
+                {},
+            )
+            # The iteration completes with its own result: the coding agent of
+            # the first task answers and the cycle closes by itself.
+            finished = _wait_for(
+                lambda: next(
+                    (
+                        task
+                        for task in recorded(layout)["tasks"]
+                        if task["id"] == running["id"]
+                        and str(task.get("status")) == "done"
+                    ),
+                    None,
+                ),
+                240,
+            )
+            cycle = runtime.wait(timeout=300)
+            still_waiting = len(pending_waiting(layout))
+            following = start_runtime()
+            taken = _wait_for(
+                lambda: [
+                    record
+                    for record in pending_taken(layout)
+                    if str(record.get("status")) == "acted"
+                ],
+                300,
+            )
+            next_running = _wait_for(lambda: _running(recorded(layout)), 300)
+            _interrupt(following)
+            following.wait(timeout=120)
+            done = (finished or {}).get("result") or {}
+            facts = {
+                "the message was kept while the iteration ran": (
+                    held_turn
+                    and kept_outcome["outcome"] == "completed"
+                    and "kept" in kept_reply.lower()
+                    and str(held.get("status")) == "running"
+                ),
+                "the iteration recorded its own result": (
+                    str((finished or {}).get("status")) == "done"
+                    and bool(done.get("summary") or done.get("committed"))
+                ),
+                "the cycle ended by itself": cycle == 0,
+                "the message waited for the next iteration": still_waiting == 1,
+                "the next iteration took the message up": (
+                    bool(taken)
+                    and str(taken[0].get("status")) == "acted"
+                    and bool(str(taken[0].get("detail") or ""))
+                ),
+                "the release went on after the take-up": next_running is not None,
+            }
+            return (
+                all(facts.values()),
+                f"the reply to it was {kept_reply.strip()[:60]!r} with task "
+                f"{running['id']} {held.get('status')}; "
+                f"that iteration ended with {str((finished or {}).get('status'))}"
+                f" and code {cycle}, recording "
+                f"{done.get('summary') or 'its result'!r}; the message was "
+                f"still waiting then and the next iteration took it up "
+                f"({taken[0].get('status') if taken else 'not taken'}), after "
+                "which the next task started"
+                + (
+                    ""
+                    if all(facts.values())
+                    else "; not holding: "
+                    + ", ".join(key for key, ok in facts.items() if not ok)
+                ),
+            )
+
+        steps.run(
+            "a message written while an iteration runs is kept, the iteration "
+            "delivers its own result, and the next iteration takes the message",
+            kept_step,
+        )
+
+        # 5. A status question answered from the state of the moment.
+        def status_step() -> tuple[bool, str]:
+            _request, said, outcome = ask(STATUS_REQUEST)
+            now = recorded(layout)
+            current = _latest_release(now)
+            task = _running(now)
+            assert current is not None and task is not None
+            # The process stage the record puts the release at: a release that
+            # is only planned is still at planning, a running one with a task
+            # being implemented is at execution.
+            stage = (
+                "planning"
+                if str(current.get("status")) == "planned"
+                else "execution"
+            )
+            wanted = [
+                f"Current release: {current['id']} — {current['title']}",
+                "Release stage: " + stage,
+                f"Current task: {task['id']} — {task['title']}",
+                "Task status: running",
+                "Task stage: execution (developer)",
+                f"Current stage: {stage} — owner: {_owner(stage)}",
+            ]
+            wanted += [
+                f"- {item['title']} — {item['functionality']}"
+                for item in now["roadmap"]
+            ]
+            missing = [item for item in wanted if item not in said]
+            return (
+                outcome["outcome"] == "completed" and not missing,
+                f"the answer named release {current['id']} at stage {stage}, "
+                f"task {task['id']} at stage {stage} and the whole roadmap; "
+                + (
+                    "nothing it needed was missing"
+                    if not missing
+                    else "missing: " + ", ".join(missing)
+                )
+                + "; the record held that state when the question was "
+                "answered, the runtime having been stopped while the task was "
+                "at its developer stage",
+            )
+
+        steps.run(
+            "a status question is answered with the release, the task and the "
+            "roadmap the engine held at that moment",
+            status_step,
+        )
+
+        # 5. The order in which control passes between the agents.
+        def control_step() -> tuple[bool, str]:
+            _request, said, outcome = ask(CONTROL_REQUEST)
+            flow = ["Control flow, in order:"]
+            flow += [f"- {stage}: {owner}" for stage, owner, _detail in PROCESS]
+            missing = [line for line in flow if line not in said]
+            positions = [said.find(line) for line in flow]
+            ordered = positions == sorted(positions) and -1 not in positions
+            return (
+                outcome["outcome"] == "completed" and not missing and ordered,
+                f"the answer listed the {len(PROCESS)} process stages with "
+                "their owners in the order the project's process description "
+                "records",
+            )
+
+        steps.run(
+            "a question about the order in which control passes between agents "
+            "is answered from the project's process description",
+            control_step,
+        )
+
+        # 6. The owner's request to cancel the running task.
+        def cancel_step() -> tuple[bool, str]:
+            target = _running(recorded(layout))
+            assert target is not None
+            _request, said, outcome = ask(CANCEL_REQUEST)
+            after = recorded(layout)
+            stored = next(
+                (task for task in after["tasks"] if task["id"] == target["id"]),
+                {},
+            )
+            return (
+                outcome["outcome"] == "completed"
+                and "carried this out itself" in said
+                and "nothing was handed to another agent" in said
+                and str(stored.get("status")) == "cancelled"
+                and _running(after) is None,
+                f"the answer said the chat agent carried it out itself; task "
+                f"{target['id']} is {stored.get('status')} and no task is "
+                "running afterwards",
+            )
+
+        steps.run(
+            "the owner's request to cancel a task is carried out and stated, "
+            "and the task is no longer running",
+            cancel_step,
+        )
+
+        # 7. The owner's request to change what a task must do.
+        def respec_step() -> tuple[bool, str]:
+            target = _pending(recorded(layout))
+            assert target is not None
+            _request, said, outcome = ask(RESPEC_TASK_REQUEST)
+            after = recorded(layout)
+            stored = next(
+                (task for task in after["tasks"] if task["id"] == target["id"]),
+                {},
+            )
+            requirements = [
+                str(item) for item in stored.get("requirements") or []
+            ]
+            return (
+                outcome["outcome"] == "completed"
+                and "carried this out itself" in said
+                and any(RESPEC_CHANGE in item for item in requirements),
+                f"task {target['id']} records the requested requirement; the "
+                f"answer said the chat agent carried it out itself",
+            )
+
+        steps.run(
+            "the owner's request to change a task's requirements is carried out "
+            "and stated, and the task holds the change",
+            respec_step,
+        )
+
+        # 8. The owner's request to move a roadmap item to a later release.
+        def move_step() -> tuple[bool, str]:
+            before = recorded(layout)["roadmap"]
+            source = next(
+                (item for item in before if item["title"] == SECOND_RELEASE["title"]),
+                {},
+            )
+            assert MOVE_PIECE in str(source.get("functionality"))
+            _request, said, outcome = ask(MOVE_REQUEST)
+            after = {
+                item["title"]: item for item in recorded(layout)["roadmap"]
+            }
+            moved_to = str(after.get(THIRD_RELEASE["title"], {}).get("functionality"))
+            left_from = str(after.get(SECOND_RELEASE["title"], {}).get("functionality"))
+            return (
+                outcome["outcome"] == "completed"
+                and "carried this out itself" in said
+                and MOVE_PIECE in moved_to
+                and MOVE_PIECE not in left_from,
+                f"'{MOVE_PIECE}' is in {THIRD_RELEASE['title']} and no longer in "
+                f"{SECOND_RELEASE['title']}; the answer said the chat agent "
+                "carried it out itself",
+            )
+
+        steps.run(
+            "the owner's request to move an item to a later release is carried "
+            "out and stated, and the roadmap holds it there",
+            move_step,
+        )
+
+        # 9. The owner's request to replan the release with an added feature.
+        def replan_step() -> tuple[bool, str]:
+            current = _latest_release(recorded(layout))
+            assert current is not None
+            _request, said, outcome = ask(REPLAN_REQUEST)
+            after = recorded(layout)
+            release_after = next(
+                (item for item in after["releases"] if item["id"] == current["id"]),
+                {},
+            )
+            plan_path = layout.artifact(
+                f"{RELEASES_DIR}/{current['id']}/plan.md"
+            )
+            plan_text = (
+                plan_path.read_text(encoding="utf-8")
+                if plan_path.exists()
+                else ""
+            )
+            titles = [
+                str(task.get("title") or "")
+                for task in _release_tasks(after, str(current["id"]))
+            ]
+            return (
+                outcome["outcome"] == "completed"
+                and "carried this out itself" in said
+                and (
+                    ADDED_FEATURE in plan_text
+                    or any(ADDED_FEATURE in title for title in titles)
+                    or any("recent-commands" in title for title in titles)
+                )
+                and str(release_after.get("id")) == str(current["id"]),
+                f"the plan of release {current['id']} holds the added feature "
+                f"'{ADDED_FEATURE}'; the answer said the chat agent carried it "
+                "out itself",
+            )
+
+        steps.run(
+            "the owner's request to replan the release with an added feature is "
+            "carried out and stated, and the plan holds the feature",
+            replan_step,
+        )
+
+        # 10. The owner's request to stop the work on the release.
+        def stop_step() -> tuple[bool, str]:
+            current = _latest_release(recorded(layout))
+            assert current is not None
+            _request, said, outcome = ask(STOP_REQUEST)
+            after = next(
+                (
+                    item
+                    for item in recorded(layout)["releases"]
+                    if item["id"] == current["id"]
+                ),
+                {},
+            )
+            return (
+                outcome["outcome"] == "completed"
+                and "carried this out itself" in said
+                and str(after.get("status")) == "stopped",
+                f"release {current['id']} is {after.get('status')}; the answer "
+                "said the chat agent carried it out itself",
+            )
+
+        steps.run(
+            "the owner's request to stop the release is carried out and stated, "
+            "and the release is no longer running",
+            stop_step,
+        )
+
+        # 11. A compact request is one release, with no later release recorded.
+        def compact_step() -> tuple[bool, str]:
+            before = recorded(layout)
+            _request, _said, outcome = ask(COMPACT_REQUEST)
+            after = recorded(layout)
+            plans = [
+                item
+                for item in after["releases"]
+                if item["id"] not in {release["id"] for release in before["releases"]}
+            ]
+            return (
+                outcome["outcome"] == "completed"
+                and str(after["sizing"].get("kind")) == "one_release"
+                and len(plans) == 1
+                and bool(_release_tasks(after, str(plans[0]["id"])))
+                and after["roadmap"] == before["roadmap"],
+                "the compact request was sized as one release and planned, and "
+                "the roadmap kept exactly its earlier items",
+            )
+
+        steps.run(
+            "a compact request is accepted as one release and records no later "
+            "release",
+            compact_step,
+        )
+
+        # 13. Several unrelated compact features are one release too.
+        def multi_step() -> tuple[bool, str]:
+            before = recorded(layout)
+            _request, _said, outcome = ask(MULTI_REQUEST)
+            after = recorded(layout)
+            plans = [
+                item
+                for item in after["releases"]
+                if item["id"] not in {release["id"] for release in before["releases"]}
+            ]
+            return (
+                outcome["outcome"] == "completed"
+                and str(after["sizing"].get("kind")) == "one_release"
+                and len(plans) == 1
+                and bool(_release_tasks(after, str(plans[0]["id"])))
+                and after["roadmap"] == before["roadmap"],
+                "the request bundling three unrelated compact features was "
+                "sized as one release and planned, with no later release "
+                "recorded",
+            )
+
+        steps.run(
+            "a request combining several unrelated compact features is accepted "
+            "as one release instead of split",
+            multi_step,
+        )
+    except Exception as exc:  # noqa: BLE001 - reported with the run's result
+        note = ""
+        if bridge is not None:
+            note = (
+                f"; bridge roles: {[item[:40] for item in bridge.systems[-4:]]}"
+                f"; bridge failures: {bridge.failures[-2:]}"
+                f"; unanswered prompts: {bridge.unhandled[-3:]}"
+            )
+        for path in sorted(home.glob("runtime-*.log")):
+            try:
+                tail = path.read_text(
+                    encoding="utf-8", errors="replace"
+                ).strip()[-400:]
+            except OSError:
+                tail = ""
+            if tail:
+                note += f"; {path.name}: {tail!r}"
+        raise AssertionError(f"{exc}{note}") from exc
+    finally:
+        if session is not None:
+            session.close()
+        for process in runtimes:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=60)
+        for handle in runtime_logs:
+            handle.close()
+        if bridge is not None:
+            bridge.stop()
+        ledger.close()
+        shutil.rmtree(home, ignore_errors=True)
+
+
+def _wait_for(
+    probe: Callable[[], Any], timeout: float, interval: float = 0.2
+) -> Any:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        value = probe()
+        if value:
+            return value
+        time.sleep(interval)
+    return probe()
+
+
+def main() -> int:
+    steps = Steps()
+    failure = ""
+    try:
+        prove(steps)
+    except Exception as exc:  # noqa: BLE001 - report the failure, never crash
+        failure = f"{type(exc).__name__}: {exc}"
+    return report(steps.checks, failure=failure, transcript=steps.transcript)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

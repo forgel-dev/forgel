@@ -1,6 +1,6 @@
 # Forgel E2E
 
-Five end-to-end drivers live here:
+Six end-to-end drivers live here:
 
 - `run_self_hosting_e2e.py` — the offline self-hosting gate declared in
   `environment.yaml`.
@@ -8,6 +8,8 @@ Five end-to-end drivers live here:
   in `environment.yaml`.
 - `run_session_e2e.py` — the one-continuous-session gate declared in
   `environment.yaml`.
+- `run_release_session_e2e.py` — the whole release behaviour proven in one
+  interactive session, declared in `environment.yaml`.
 - `run_client_terminal_e2e.py` — the installed client on a real interactive
   terminal, declared in `environment.yaml`.
 - `run_blog_e2e.py` — a manual end-to-end test of the Forgel harness.
@@ -104,9 +106,61 @@ session processes on exit. Every check names what it observed and the transport
 it was observed on; the observations are the evidence recorded in
 `docs/engine-behaviour-audit.md`.
 
+## Release session gate
+
+The fifth `e2e` command proves the whole release behaviour in one real
+interactive session:
+
+```bash
+env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py
+```
+
+It runs the real `forgel live` session as another program's child on a real
+terminal device, with a real project behind it, and the real runtime loop in a
+second child process. Only the answers of the external model service come from
+outside the stack, through the engine's file bridge.
+
+The session reports, step by step, with the expected outcome and the observed
+one:
+
+1. a large product request answered, before any plan of it exists, with the
+   sizing that was taken and with every resulting release named together with
+   the functionality it covers;
+2. the roadmap of the split request listing the later releases in order with
+   their functionality, and the plan covering only the first release;
+3. the release worked by the runtime in a process of its own while the session
+   stays open;
+4. a message the owner writes while that iteration runs: the session keeps it,
+   the iteration finishes with its own recorded result and its cycle ends by
+   itself, the message is still waiting afterwards and the next iteration takes
+   it up before the release goes on;
+5. a status question answered with the current release and its stage, the
+   current task and its stage and the roadmap, matching the state the project
+   recorded at the moment of the answer;
+6. a question about the order in which control passes between the agents
+   answered from the project's process description;
+7. the owner's request to cancel a task, carried out by the chat agent and
+   stated as carried out, with the task no longer running afterwards;
+8. the owner's request to change a task's requirements, carried out and stated,
+   with the task's requirements holding the change;
+9. the owner's request to move an item to a later release, carried out and
+   stated, with the roadmap holding it in the later release and no longer in
+   its earlier place;
+10. the owner's request to replan the release with an added feature, carried out
+    and stated, with the release's plan holding the feature;
+11. the owner's request to stop the release, carried out and stated, with the
+    release no longer running;
+12. a compact request, and a request bundling several unrelated compact
+    features, each sized as one release and planned with no later release
+    recorded.
+
+Every step names what was expected and what was observed. A step that cannot be
+exercised counts as a failure and never as a skip, and one failed step leaves
+the session red, naming the behaviour that is missing.
+
 ## Client terminal gate
 
-The fifth `e2e` command drives the **installed** client on a **real interactive
+The sixth `e2e` command drives the **installed** client on a **real interactive
 terminal**:
 
 ```bash
