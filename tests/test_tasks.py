@@ -231,9 +231,9 @@ class TasksTest(unittest.TestCase):
         self.assertEqual(retried["status"], "pending")
         self.assertNotIn("resume_stage", retried["result"])
 
-    def test_retry_leaves_an_acceptance_pending_task_alone(self) -> None:
+    def test_a_retry_of_a_green_review_never_leaves_it_waiting(self) -> None:
         task = tasks.create_task(
-            self.layout, "Awaiting acceptance", ["A"], ["B"],
+            self.layout, "Reviewed work", ["A"], ["B"],
             repo_id="main",
         )
         tasks.update_task(
@@ -243,7 +243,26 @@ class TasksTest(unittest.TestCase):
             result={"review": {"status": "pass"}},
         )
         retried = tasks.retry_task(self.layout, task["id"])
-        self.assertEqual(retried["status"], "review")
+        self.assertEqual(retried["status"], "pending")
+        self.assertNotIn("resume_stage", retried["result"])
+
+    def test_no_task_stage_waits_for_an_acceptance(self) -> None:
+        for status in ("pending", "running", "review", "paused", "failed"):
+            task = tasks.create_task(
+                self.layout, f"Reviewed {status}", ["A"], ["B"],
+                repo_id="main",
+            )
+            tasks.update_task(
+                self.layout,
+                task["id"],
+                status=status,
+                result={"review": {"status": "pass"}},
+            )
+            stored = tasks.get_task(self.layout, task["id"])
+            assert stored is not None
+            self.assertIn(
+                tasks.task_stage(stored), {"developer", "qa", "review"}
+            )
 
     def test_a_delayed_retry_is_not_picked_until_its_time(self) -> None:
         from datetime import datetime, timezone
@@ -371,7 +390,7 @@ class TasksTest(unittest.TestCase):
         self.assertNotIn("pause_reason", retried["result"])
 
         review_task = tasks.create_task(
-            self.layout, "Acceptance hold", ["A"], ["B"], repo_id="main"
+            self.layout, "Review hold", ["A"], ["B"], repo_id="main"
         )
         tasks.update_task(
             self.layout,
@@ -381,7 +400,10 @@ class TasksTest(unittest.TestCase):
         )
         tasks.pause_task(self.layout, review_task["id"], "wait")
         resumed = tasks.retry_task(self.layout, review_task["id"])
-        self.assertEqual(resumed["status"], "review")
+        # Review is the last stage: a parked task returns to work instead of
+        # waiting for a decision that no longer exists.
+        self.assertEqual(resumed["status"], "pending")
+        self.assertEqual(resumed["result"]["resume_stage"], "review")
 
         queued_task = tasks.create_task(
             self.layout, "Queued hold", ["A"], ["B"], repo_id="main"

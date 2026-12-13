@@ -114,9 +114,10 @@ explicit because they are entry points or touch sensitive state.
   takes the same lease. `forgel daemon --ensure` starts a background daemon
   when none is running and reports the pid; Forgel Code asks for it before a
   request that changes work.
-- After each command the daemon runs until it needs a human: a task awaiting
-  acceptance, a stalled or finished milestone, or a scheduled retry (it waits
-  through the backoff; Ctrl-C returns to the prompt).
+- After each command the daemon runs until it reaches a real stop: a task in
+  review, a stalled or finished milestone, or a scheduled retry (it waits
+  through the backoff; Ctrl-C returns to the prompt). Review is the last stage,
+  so a task is finished as soon as its review passes.
 - Answers follow the language of your message. After a task the console
   explains what actually broke and why, using the agent's actions, command
   exits, QA report, review defects and milestone state; it names the concrete

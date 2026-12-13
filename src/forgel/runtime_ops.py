@@ -1,10 +1,10 @@
 """Runtime operations the project agent may start or restart directly.
 
-The runtime owns a pipeline: a coding agent, QA, review, acceptance, the
-release audit and publication. The project agent is the control plane, so it
-gets the same operations and decides their order from the conversation and the
-project state. Each operation validates its own preconditions and reports what
-it did; none of them asks the user a question.
+The runtime owns a pipeline: a coding agent, QA, review, the release audit and
+publication. Review is the last stage of a task. The project agent is the
+control plane, so it gets the same operations and decides their order from the
+conversation and the project state. Each operation validates its own
+preconditions and reports what it did; none of them asks the user a question.
 """
 
 from __future__ import annotations
@@ -305,9 +305,7 @@ def run_operation(
                 + f" Task {task['id']} stays done."
             )
         data["resume_stage"] = (
-            stage
-            if stage in {"qa", "review"}
-            else ("review" if stage == "acceptance" else "qa")
+            stage if stage in {"qa", "review"} else "qa"
         )
         tasks.update_task(
             layout,
@@ -484,7 +482,7 @@ def run_operation(
                 and str(source.get("status") or "") == "review"
             ):
                 # The escalated files now belong to the new task; the source
-                # can go through review and acceptance again.
+                # goes through review again.
                 source_data["resume_stage"] = "review"
                 tasks.update_task(
                     layout,

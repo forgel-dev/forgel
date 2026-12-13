@@ -108,9 +108,9 @@ def plan_status(
     """Derive the milestone state from its tasks.
 
     done     all tasks are done or cancelled;
-    review   nothing runnable, at least one task awaits acceptance;
+    review   nothing runnable, at least one task is in review;
     stalled  a failure/blocked task and nothing runnable;
-    running  there is still runnable work (or acceptance is pending).
+    running  there is still runnable work (or a review is under way).
     """
 
     plan_id, items = plan_tasks(layout, plan_id)

@@ -692,66 +692,6 @@ def _apply_controller_decision(
             return False
         log(f"[controller] task {task_id}: {action}: {text}")
         return True
-    if action == "accept":
-        result = dict(task.get("result") or {})
-        review = dict(result.get("review") or {})
-        blocking = [
-            str(item)
-            for item in (review.get("blocking") or [])
-            if str(item).strip()
-        ]
-        if str(review.get("status") or "") == "fail":
-            # A failed review cannot be accepted. The controller's way to
-            # dispute the verdict is a fresh review with its own note; the
-            # reviewer re-examines the diff and decides again.
-            note = str(
-                decision.reason
-                or " ".join(decision.feedback or [])
-                or review.get("summary")
-                or ""
-            ).strip()
-            from . import runtime_ops
-
-            try:
-                runtime_ops.run_operation(
-                    settings,
-                    ledger,
-                    project,
-                    "task_review",
-                    {"task_id": task_id, "note": note},
-                    client,
-                    log,
-                )
-            except Exception as exc:  # noqa: BLE001
-                log(
-                    f"[controller] task {task_id}: accept refused, "
-                    f"re-review failed: {exc}"
-                )
-                return False
-            log(
-                f"[controller] task {task_id}: accept refused: the review "
-                "failed; a fresh review was requested with the "
-                "controller's note"
-            )
-            return True
-        from .task_review import finish_reviewed
-
-        finish_reviewed(settings, ledger, project, task)
-        log(f"[controller] task {task_id}: accepted")
-        return True
-    if action == "reject":
-        from .task_review import reject_task
-
-        reject_task(
-            settings,
-            ledger,
-            project,
-            task,
-            actor="controller",
-            notes=str(decision.reason or decision.summary),
-        )
-        log(f"[controller] task {task_id}: rejected")
-        return True
     if action == "cancel":
         data["summary"] = "cancelled by the controller"
         tasks.update_task(
@@ -1313,17 +1253,12 @@ def _run_task(
         # implementation and completion steps, not a later pipeline stage.
         tasks.update_task(layout, task_id, result=stored)
         resume_stage = ""
+    if resume_stage == "acceptance":
+        # A record written before review became the last stage. The task is
+        # not parked for a decision: its review is what completes it.
+        resume_stage = "review"
     if resume_stage:
         tasks.update_task(layout, task_id, result=stored)
-        if resume_stage == "acceptance":
-            tasks.update_task(
-                layout, task_id, status="review", started_at=""
-            )
-            log(
-                f"[daemon] {project['id']}: task {task_id} is waiting "
-                "for acceptance"
-            )
-            return True
         log(
             f"[daemon] {project['id']}: resuming task {task_id} at "
             f"{resume_stage}"

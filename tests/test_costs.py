@@ -19,8 +19,8 @@ from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.model import ScriptedModelClient
 from forgel.projects import create_project
-from forgel.task_review import accept_task, reject_task
-from forgel.tasks import create_task
+from forgel.task_review import confirm_complete, reject_task
+from forgel.tasks import create_task, get_task, update_task
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -88,8 +88,14 @@ class CostReportTest(unittest.TestCase):
             generation=generation,
         )
 
-    def _task(self, title: str = "Do it") -> dict:
-        return create_task(self.layout, title, ["Do it"], ["It is done"])
+    def _task(self, title: str = "Do it", status: str = "done") -> dict:
+        task = create_task(
+            self.layout, title, ["Do it"], ["It is done"]
+        )
+        update_task(self.layout, str(task["id"]), status=status)
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        return stored
 
     def test_cost_summary_aggregates_recorded_events(self) -> None:
         self._event("intake", 0.5)
@@ -139,8 +145,7 @@ class CostReportTest(unittest.TestCase):
 
     def test_accepting_a_task_records_an_acceptance(self) -> None:
         task = self._task()
-        accept_task(
-            self.settings,
+        confirm_complete(
             self.ledger,
             self.project,
             task,
@@ -181,8 +186,7 @@ class CostReportTest(unittest.TestCase):
     def test_the_console_reports_cost_on_a_scripted_home(self) -> None:
         self._event("intake", 0.75)
         task = self._task()
-        accept_task(
-            self.settings,
+        confirm_complete(
             self.ledger,
             self.project,
             task,

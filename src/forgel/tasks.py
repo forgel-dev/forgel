@@ -293,9 +293,10 @@ def task_stage(task: Mapping[str, Any]) -> str:
     """The stage a stopped task should resume from.
 
     A task that already produced its change resumes at the stage that judged
-    it: QA after a QA failure, review after a review failure, and acceptance
-    when the review passed. Only a task that never got past implementation
-    goes back to the developer.
+    it: QA after a QA failure and review after a review failure or an errored
+    review. Review is the last stage, so a task whose review already passed
+    has no stage left to wait for: it runs again from implementation, like a
+    task that never got past it.
     """
 
     result = dict(task.get("result") or {})
@@ -316,11 +317,11 @@ def task_stage(task: Mapping[str, Any]) -> str:
         )
         if str(review.get("status") or "") in {"error", "fail"}:
             return "review"
-        return "acceptance"
+        return "developer"
     if status == "paused":
         previous = str(result.get("paused_from") or "")
         if previous == "review":
-            return "acceptance"
+            return "review"
         if previous in {"pending", "running", "blocked"}:
             return "developer"
         # A pause recorded by an older task has no previous status: infer it
@@ -335,11 +336,6 @@ def task_stage(task: Mapping[str, Any]) -> str:
     review = (
         result.get("review") if isinstance(result.get("review"), dict) else {}
     )
-    if (
-        status in {"review", "paused"}
-        and str(review.get("status") or "") == "pass"
-    ):
-        return "acceptance"
     if kind == "review" or str(review.get("status") or "") == "fail":
         # A review verdict is a concrete defect: the change goes back to
         # implementation with the reviewer's findings, not through the same
@@ -379,16 +375,6 @@ def retry_task(
     if data.get("failure"):
         data["last_failure"] = data["failure"]
     stage = task_stage(task)
-    if stage == "acceptance":
-        if str(task.get("status") or "") == "paused":
-            data.pop("pause_reason", None)
-            data.pop("paused_from", None)
-            return update_task(
-                layout, task_id, status="review", result=data
-            )
-        # The work is waiting for the owner's acceptance decision; nothing
-        # in the runtime can resume it. Leave the task where it is.
-        return task
     data.pop("failure", None)
     data.pop("retry_after", None)
     data.pop("resume_stage", None)

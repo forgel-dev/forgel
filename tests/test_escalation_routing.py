@@ -372,6 +372,46 @@ class EscalationRoutingTest(unittest.TestCase):
         self.assertNotIn("acceptance", stored["result"])
         self.assertEqual(stored["result"]["resume_stage"], "developer")
 
+    def test_a_finished_source_stays_finished_while_its_file_is_routed(
+        self,
+    ) -> None:
+        write_text(self.repo / "extra.py", "value = 2\n")
+        source = self._task(
+            "Delivered work",
+            "done",
+            {
+                "review": {"status": "pass"},
+                "escalated": [
+                    {"path": "extra.py", "reason": "belongs to the installer"}
+                ],
+            },
+        )
+        owner = self._task(
+            "Installer work", "pending", {"files_changed": ["extra.py"]}
+        )
+
+        actions = self._route()
+
+        stored_source = get_task(self.layout, str(source["id"]))
+        stored_owner = get_task(self.layout, str(owner["id"]))
+        assert stored_source is not None and stored_owner is not None
+        # The reviewed task is finished and stays finished: the leftover
+        # change is the owner's work, not a reason to re-open it.
+        self.assertEqual(stored_source["status"], "done")
+        self.assertEqual(stored_source["result"]["escalated"], [])
+        self.assertEqual(
+            stored_source["result"]["escalation_routes"][0]["to"],
+            owner["id"],
+        )
+        self.assertEqual(stored_owner["status"], "pending")
+        self.assertEqual(
+            stored_owner["result"]["resume_stage"], "developer"
+        )
+        self.assertIn("extra.py", stored_owner["carry_over"]["files"])
+        self.assertIn(
+            f"routed:{source['id']}:extra.py:{owner['id']}", actions
+        )
+
     def test_a_running_owner_takes_the_path_without_restarting(self) -> None:
         write_text(self.repo / "extra.py", "value = 2\n")
         self._review_source(

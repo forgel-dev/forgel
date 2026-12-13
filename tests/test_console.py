@@ -102,7 +102,7 @@ class ConsoleTest(unittest.TestCase):
         )
         return "\n".join(output)
 
-    def test_a_release_task_is_reported_only_when_accepted(self) -> None:
+    def test_a_finished_release_task_is_reported(self) -> None:
         def task(status: str, accepted: bool = False) -> dict:
             return {
                 "id": "task",
@@ -117,8 +117,10 @@ class ConsoleTest(unittest.TestCase):
 
         self.assertFalse(_report_task_change(task("running")))
         self.assertFalse(_report_task_change(task("review")))
-        self.assertFalse(_report_task_change(task("done")))
         self.assertFalse(_report_task_change(task("cancelled")))
+        # Review is the last stage: a finished task is reported whether or
+        # not the owner has confirmed it yet.
+        self.assertTrue(_report_task_change(task("done")))
         self.assertTrue(_report_task_change(task("done", accepted=True)))
         loose = task("review")
         loose["release_id"] = ""

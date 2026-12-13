@@ -7,9 +7,9 @@ Telegram gateway share one command router, so every command behaves the same.
 The console also answers `/cost`, which reads totals straight from the ledger.
 
 After a command the console drains runnable work until it reaches a real stop:
-a task awaiting acceptance, a plan that is stalled or done, or a retry that is
-scheduled for later. A scheduled retry is waited out (Ctrl-C returns to the
-prompt); an idle home returns immediately.
+a task in review, a plan that is stalled or done, or a retry that is scheduled
+for later. A scheduled retry is waited out (Ctrl-C returns to the prompt); an
+idle home returns immediately.
 """
 
 from __future__ import annotations
@@ -312,7 +312,7 @@ def _decision_log(layout: ProjectLayout) -> str:
 
 
 def _task_has_acceptance(task: dict) -> bool:
-    """Whether the task's recorded outcome was accepted by the acceptance step."""
+    """Whether the owner's confirmation of a finished task is recorded."""
 
     acceptance = (task.get("result") or {}).get("acceptance") or {}
     return str(acceptance.get("status") or "") == "accepted"
@@ -361,17 +361,15 @@ def _outcome_observation(task: dict) -> dict:
 def _report_task_change(task: dict) -> bool:
     """Whether a changed task is a user-visible outcome worth reporting.
 
-    A task inside a release is reported only when it is accepted: its
-    running, review, QA, rework and cancellation stages are process, not an
-    outcome the owner asked to hear about.
+    A task inside a release is reported when it is finished: its running,
+    review, QA, rework and cancellation stages are process, not an outcome
+    the owner asked to hear about. Review is the last stage, so a green
+    review finishes the task and the owner is told about it.
     """
 
     if not task.get("release_id"):
         return True
-    return (
-        str(task.get("status") or "") == "done"
-        and _task_has_acceptance(task)
-    )
+    return str(task.get("status") or "") == "done"
 
 
 def _explain_outcomes(

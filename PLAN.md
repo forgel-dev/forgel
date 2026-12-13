@@ -1193,8 +1193,8 @@ require compliance. When a review fails, each finding goes through the same
 filter before it reaches the coder: an invalid finding is dropped; a valid
 code finding becomes rework feedback; a valid finding that exposes a
 specification defect rewrites the specification first. If every finding is
-rejected, the review counts as passed and the task is accepted under the
-normal acceptance policy. Every decision is recorded in the ledger
+rejected, the review counts as passed and the task is finished. Every decision
+is recorded in the ledger
 (`review_filter`, `review_dismissed`, `spec_issue`, `spec_rewrite`).
 
 **External dependency scout (D-096).** Before a task is queued, the

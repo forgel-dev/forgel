@@ -1,13 +1,12 @@
-"""Independent review and acceptance for coding tasks.
+"""Independent review for coding tasks.
 
 The reviewer gets a clean context: the task's explicit requirements, the diff
 the agent committed, the QA verdict and the assumptions. It does not see the
 agent's self-justification and it cannot modify the repository. A failed review
-fails the task; a passing review is accepted automatically unless the project
-opts into human acceptance.
+fails the task; a passing review is the last stage and completes it.
 
-Acceptance is a record, not a second implementation: it writes who accepted,
-when and with what note into the task and the ledger.
+The owner's confirmation of a finished task is a record, not a gate: it writes
+who confirmed it, when and with what note into the task and the ledger.
 """
 
 from __future__ import annotations
@@ -1040,126 +1039,6 @@ def run_task_review(
     )
 
 
-def _unresolved_escalations(
-    layout: ProjectLayout, task: Mapping[str, Any]
-) -> list[dict[str, Any]]:
-    """Escalated files that are still uncommitted in the task's repository.
-
-    Another task may have decided the same paths already. The historical
-    escalation list then names files that no longer block anything; only the
-    files that are still dirty are unresolved.
-    """
-
-    result = dict(task.get("result") or {})
-    items = [
-        item
-        for item in (result.get("escalated") or [])
-        if isinstance(item, dict)
-        and str(item.get("path") or "").strip()
-    ]
-    if not items:
-        return []
-    repo_id = str(task.get("repo_id") or "")
-    if not repo_id:
-        return items
-    repo = layout.repo_path(repo_id)
-    if not (repo / ".git").exists():
-        return items
-    dirty = set(git_ops.status_paths(repo))
-    return [
-        item for item in items
-        if str(item.get("path") or "").strip() in dirty
-    ]
-
-
-def _set_acceptance(
-    settings: Settings,
-    ledger: Ledger,
-    project: Mapping[str, Any],
-    task: Mapping[str, Any],
-    status: str,
-    actor: str,
-    notes: str,
-) -> dict[str, Any]:
-    layout = ProjectLayout.detect(str(project["workspace"]))
-    task = get_task(layout, str(task["id"])) or task
-    if str(task.get("status") or "") == "cancelled" or specs.cancelled(
-        layout, task
-    ):
-        raise ValueError(
-            f"task {task['id']} is cancelled; its requirements document "
-            "is not accepted for work"
-        )
-    data = dict(task.get("result") or {})
-    data["acceptance"] = {
-        "status": status,
-        "actor": actor,
-        "at": _now(),
-        "notes": notes.strip(),
-    }
-    # An accepted task with still-uncommitted escalated files is not done
-    # for the release: decide those files first (task_handover or
-    # task_finalize). Do not bypass or remove this gate; committing or
-    # ignoring them after the audit would put unaudited changes into the
-    # published release.
-    escalated = _unresolved_escalations(layout, task)
-    if status == "accepted" and escalated:
-        # Acceptance cannot proceed while files the task escalated are
-        # undecided. Refuse without raising: the controlling agent or the
-        # owner decides them, and the runtime must keep running.
-        return task
-    if status == "rejected":
-        summary = str(data.get("summary") or "").strip()
-        data["summary"] = (
-            (summary + "; " if summary else "")
-            + "rejected"
-            + (f": {notes.strip()}" if notes.strip() else "")
-        )
-    updated = update_task(
-        layout,
-        str(task["id"]),
-        status="done" if status == "accepted" else "failed",
-        result=data,
-    )
-    attempt = attempt_number(task)
-    ledger.append_event(
-        str(project["id"]),
-        "task_accept" if status == "accepted" else "task_reject",
-        status="completed",
-        idempotency_key=(
-            f"{project['id']}:accept:{task['id']}:{status}:{actor}:"
-            f"r{attempt}"
-        ),
-        artifact_refs=[],
-        payload={
-            "task": task["id"],
-            "status": status,
-            "actor": actor,
-            "notes": notes.strip(),
-            "rework": attempt,
-        },
-        generation=ledger.current_generation(str(project["id"])),
-    )
-    return updated
-
-
-def accept_task(
-    settings: Settings,
-    ledger: Ledger,
-    project: Mapping[str, Any],
-    task: Mapping[str, Any],
-    actor: str = "owner",
-    notes: str = "",
-) -> dict[str, Any]:
-    updated = _set_acceptance(
-        settings, ledger, project, task, "accepted", actor, notes
-    )
-    acceptance = (updated.get("result") or {}).get("acceptance") or {}
-    if str(acceptance.get("status") or "") == "accepted":
-        _push_accepted(settings, ledger, project, updated)
-    return updated
-
-
 def confirm_complete(
     ledger: Ledger,
     project: Mapping[str, Any],
@@ -1412,25 +1291,59 @@ def reject_task(
     actor: str = "owner",
     notes: str = "",
 ) -> dict[str, Any]:
-    return _set_acceptance(
-        settings, ledger, project, task, "rejected", actor, notes
-    )
+    """Record that the delivered work is not what was asked for.
 
+    A rejection is an explicit decision that returns the work to
+    implementation. Review is the last stage, so it never gates completion and
+    never leaves a finished task waiting for a decision.
+    """
 
-def await_acceptance(
-    layout: ProjectLayout,
-    task: Mapping[str, Any],
-    reason: str,
-) -> dict[str, Any]:
+    layout = ProjectLayout.detect(str(project["workspace"]))
+    task = get_task(layout, str(task["id"])) or task
+    if str(task.get("status") or "") == "cancelled" or specs.cancelled(
+        layout, task
+    ):
+        raise ValueError(
+            f"task {task['id']} is cancelled; its requirements document "
+            "is not accepted for work"
+        )
+    notes = notes.strip()
     data = dict(task.get("result") or {})
     data["acceptance"] = {
-        "status": "pending",
-        "reason": reason,
+        "status": "rejected",
+        "actor": actor,
         "at": _now(),
+        "notes": notes,
     }
-    return update_task(
-        layout, str(task["id"]), status="review", result=data
+    summary = str(data.get("summary") or "").strip()
+    data["summary"] = (
+        (summary + "; " if summary else "")
+        + "rejected"
+        + (f": {notes}" if notes else "")
     )
+    updated = update_task(
+        layout, str(task["id"]), status="failed", result=data
+    )
+    attempt = attempt_number(task)
+    ledger.append_event(
+        str(project["id"]),
+        "task_reject",
+        status="completed",
+        idempotency_key=(
+            f"{project['id']}:accept:{task['id']}:rejected:{actor}:"
+            f"r{attempt}"
+        ),
+        artifact_refs=[],
+        payload={
+            "task": task["id"],
+            "status": "rejected",
+            "actor": actor,
+            "notes": notes,
+            "rework": attempt,
+        },
+        generation=ledger.current_generation(str(project["id"])),
+    )
+    return updated
 
 
 def _assign_prerelease(
@@ -1486,11 +1399,11 @@ def process_task_result(
     review_note: str = "",
     skip_qa: bool = False,
 ) -> None:
-    """Run the post-agent pipeline: QA, review, acceptance.
+    """Run the post-agent pipeline: QA and then the independent review.
 
     ``skip_qa`` resumes a task whose QA already passed and whose reviewer was
     the stage that stopped it; a missing or failed stored QA runs again
-    instead of skipping.
+    instead of skipping. A green review finishes the task.
     """
 
     layout = ProjectLayout.detect(str(project["workspace"]))

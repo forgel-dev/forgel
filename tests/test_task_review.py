@@ -19,8 +19,9 @@ from forgel.task_review import (
     SYSTEM_PROMPT,
     _review_prompt,
     accept_parked_green_tasks,
-    accept_task,
+    confirm_complete,
     detected_test_removals,
+    finish_reviewed,
     process_task_result,
     reject_task,
     rerun_review,
@@ -28,7 +29,7 @@ from forgel.task_review import (
     run_task_review,
     task_diff,
 )
-from forgel.tasks import create_task, get_task, update_task
+from forgel.tasks import create_task, get_task, retry_task, update_task
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -579,8 +580,7 @@ class TaskReviewTest(unittest.TestCase):
         self.assertTrue(specs.cancelled(self.layout, task))
 
         with self.assertRaisesRegex(ValueError, "cancelled"):
-            accept_task(
-                self.settings,
+            confirm_complete(
                 self.ledger,
                 self.project,
                 task,
@@ -690,7 +690,7 @@ class TaskReviewTest(unittest.TestCase):
         self.assertEqual(stored["result"]["review"]["status"], "error")
         self.assertIn("no verdict", stored["result"]["summary"])
 
-    def test_process_requires_acceptance_after_a_green_review(self) -> None:
+    def test_a_green_review_finishes_the_task_without_a_wait(self) -> None:
         task = self._task()
         process_task_result(
             self.settings,
@@ -704,19 +704,18 @@ class TaskReviewTest(unittest.TestCase):
         assert stored is not None
         self.assertEqual(stored["status"], "done")
         self.assertNotIn("acceptance", stored["result"])
-        accepted = accept_task(
-            self.settings, self.ledger, self.project, stored,
+        # The owner's confirmation is a record about the finished task: it
+        # neither waits for it nor re-opens the work.
+        confirmed = confirm_complete(
+            self.ledger, self.project, stored,
             actor="tester", notes="looks good",
         )
-        self.assertEqual(accepted["status"], "done")
+        self.assertEqual(confirmed["status"], "done")
         self.assertEqual(
-            accepted["result"]["acceptance"]["status"], "accepted"
+            confirmed["result"]["acceptance"]["status"], "accepted"
         )
-        stages = [
-            event["stage"] for event in self.ledger.events(self.project_id)
-        ]
 
-    def test_a_stale_escalation_does_not_block_acceptance(self) -> None:
+    def test_a_stale_escalation_does_not_keep_a_green_task_waiting(self) -> None:
         task = self._task()
         stored = get_task(self.layout, task["id"])
         assert stored is not None
@@ -726,6 +725,7 @@ class TaskReviewTest(unittest.TestCase):
             status="review",
             result={
                 **dict(stored.get("result") or {}),
+                "review": {"status": "pass"},
                 "escalated": [
                     {
                         "path": "already-handled.py",
@@ -734,15 +734,13 @@ class TaskReviewTest(unittest.TestCase):
                 ],
             },
         )
-        accepted = accept_task(
-            self.settings,
-            self.ledger,
-            self.project,
-            stored,
-            actor="tester",
-            notes="",
+        finished = accept_parked_green_tasks(
+            self.settings, self.ledger, self.project, self.layout
         )
-        self.assertEqual(accepted["status"], "done")
+        self.assertEqual(finished, [task["id"]])
+        final = get_task(self.layout, task["id"])
+        assert final is not None
+        self.assertEqual(final["status"], "done")
 
     def test_an_escalated_task_is_not_accepted(self) -> None:
         task = self._task()
@@ -780,7 +778,7 @@ class TaskReviewTest(unittest.TestCase):
             stored["result"]["escalated"][0]["path"], "extra.py"
         )
 
-    def test_auto_acceptance_skips_the_review_gate(self) -> None:
+    def test_a_green_review_finishes_without_an_acceptance_policy(self) -> None:
         self.settings = Settings(
             home=self.home,
             registry_path=REPO_ROOT / "registry" / "recipes.json",
@@ -804,7 +802,7 @@ class TaskReviewTest(unittest.TestCase):
         self.assertEqual(stored["status"], "done")
         self.assertNotIn("acceptance", stored["result"])
 
-    def test_auto_policy_accepts_a_task_parked_for_a_human(self) -> None:
+    def test_a_task_parked_for_a_person_finishes_on_its_green_review(self) -> None:
         self.settings = Settings(
             home=self.home,
             registry_path=REPO_ROOT / "registry" / "recipes.json",
@@ -838,7 +836,7 @@ class TaskReviewTest(unittest.TestCase):
         self.assertEqual(final["status"], "done")
         self.assertNotIn("acceptance", final["result"])
 
-    def test_auto_policy_accepts_a_review_only_task(self) -> None:
+    def test_a_review_only_task_finishes_on_its_green_review(self) -> None:
         self.settings = Settings(
             home=self.home,
             registry_path=REPO_ROOT / "registry" / "recipes.json",
@@ -872,7 +870,7 @@ class TaskReviewTest(unittest.TestCase):
         self.assertEqual(final["status"], "done")
         self.assertTrue(final["result"]["qa"]["review_required"])
 
-    def test_daemon_runs_qa_review_and_leaves_the_task_for_acceptance(
+    def test_daemon_runs_qa_review_and_finishes_the_task(
         self,
     ) -> None:
         task = create_task(
@@ -920,11 +918,11 @@ class TaskReviewTest(unittest.TestCase):
             stored["result"]["git"]["base"],
             stored["result"]["git"]["head"],
         )
-        accepted = accept_task(
-            self.settings, self.ledger, self.project, stored,
+        confirmed = confirm_complete(
+            self.ledger, self.project, stored,
             actor="tester", notes="accepted",
         )
-        self.assertEqual(accepted["status"], "done")
+        self.assertEqual(confirmed["status"], "done")
 
     def test_a_stopped_task_does_not_block_the_remaining_tasks(
         self,
@@ -1074,7 +1072,7 @@ class TaskReviewTest(unittest.TestCase):
         )
         self.assertEqual(result.status, "pass", result.summary)
 
-    def test_auto_acceptance_requires_a_passing_review(self) -> None:
+    def test_a_disabled_review_finishes_the_task(self) -> None:
         self.settings = Settings(
             home=self.home,
             registry_path=REPO_ROOT / "registry" / "recipes.json",
@@ -1123,7 +1121,7 @@ class TaskReviewTest(unittest.TestCase):
         self.assertEqual(result.status, "pass", result.summary)
 
 
-    def test_acceptance_pushes_the_commit_to_the_remote(self) -> None:
+    def test_a_green_review_pushes_the_finished_task(self) -> None:
         bare = self.home / "remote.git"
         subprocess.run(
             ["git", "init", "--bare", "-q", str(bare)], check=True
@@ -1146,15 +1144,22 @@ class TaskReviewTest(unittest.TestCase):
             "commit",
             "-q",
             "-m",
-            "accepted change",
+            "reviewed change",
         )
-        task = self._task()
-        updated = accept_task(
+        task = self._task(status="review")
+        update_task(
+            self.layout,
+            str(task["id"]),
+            result={
+                **dict(task.get("result") or {}),
+                "review": {"status": "pass"},
+            },
+        )
+        updated = finish_reviewed(
             self.settings,
             self.ledger,
             self.project,
             task,
-            actor="tester",
         )
         self.assertEqual(updated["status"], "done")
         log = subprocess.run(
@@ -1163,7 +1168,7 @@ class TaskReviewTest(unittest.TestCase):
             text=True,
             check=True,
         ).stdout
-        self.assertIn("accepted change", log)
+        self.assertIn("reviewed change", log)
         stored = get_task(self.layout, task["id"])
         assert stored is not None
         self.assertEqual(
@@ -1300,6 +1305,145 @@ class TaskReviewTest(unittest.TestCase):
         )
         self.assertEqual(rejected["status"], "failed")
         self.assertIn("rejected", rejected["result"]["summary"])
+
+    def test_the_owner_confirmation_leaves_the_delivered_result_alone(
+        self,
+    ) -> None:
+        task = self._task()
+        update_task(
+            self.layout,
+            str(task["id"]),
+            result={
+                **dict(task.get("result") or {}),
+                "files_changed": ["app.py"],
+                "push": {
+                    "status": "pushed",
+                    "repo": "main",
+                    "branch": "main",
+                },
+            },
+        )
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        delivered = dict(stored["result"])
+
+        confirmed = confirm_complete(
+            self.ledger,
+            self.project,
+            stored,
+            actor="owner",
+            notes="this is what I asked for",
+        )
+
+        self.assertEqual(confirmed["status"], "done")
+        self.assertEqual(confirmed["finished_at"], stored["finished_at"])
+        self.assertEqual(confirmed["state_history"], stored["state_history"])
+        self.assertEqual(
+            confirmed["result"]["files_changed"],
+            delivered["files_changed"],
+        )
+        self.assertEqual(confirmed["result"]["push"], delivered["push"])
+        self.assertEqual(
+            confirmed["result"]["acceptance"],
+            {
+                "status": "accepted",
+                "actor": "owner",
+                "at": confirmed["result"]["acceptance"]["at"],
+                "notes": "this is what I asked for",
+            },
+        )
+        stages = [
+            event["stage"] for event in self.ledger.events(self.project_id)
+        ]
+        self.assertIn("task_accept", stages)
+
+    def test_no_configuration_value_holds_a_task_for_an_acceptance(
+        self,
+    ) -> None:
+        import os
+        from dataclasses import replace
+        from unittest.mock import patch
+
+        self.assertEqual(
+            {
+                name
+                for name in Settings.__dataclass_fields__
+                if "accept" in name.lower()
+            },
+            set(),
+        )
+        with patch.dict(
+            os.environ,
+            {
+                "FORGEL_TASK_ACCEPT": "human",
+                "FORGEL_ACCEPTANCE": "human",
+            },
+        ):
+            settings = replace(
+                Settings.from_env(self.home),
+                task_qa=True,
+                task_review=True,
+            )
+        task = self._task(status="pending")
+        process_task_result(
+            settings,
+            self.ledger,
+            self.project,
+            task,
+            ScriptedModelClient([PASS]),
+            log=lambda _m: None,
+        )
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "done")
+        self.assertNotIn("acceptance", stored["result"])
+
+    def test_a_failed_review_leaves_the_task_unfinished(self) -> None:
+        task = self._task()
+        process_task_result(
+            self.settings,
+            self.ledger,
+            self.project,
+            task,
+            ScriptedModelClient([FAIL]),
+            log=lambda _m: None,
+        )
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "failed")
+        self.assertNotIn("acceptance", stored["result"])
+        retried = retry_task(self.layout, task["id"])
+        self.assertEqual(retried["status"], "pending")
+        self.assertNotIn("resume_stage", retried["result"])
+
+    def test_a_legacy_acceptance_resume_finishes_the_task(self) -> None:
+        task = create_task(
+            self.layout,
+            "Wait for a decision",
+            ["Do it"],
+            ["It is done"],
+            repo_id="main",
+            test_command=["python", "-c", "print('task')"],
+        )
+        update_task(
+            self.layout,
+            str(task["id"]),
+            status="pending",
+            result={
+                "qa": {"status": "pass"},
+                "review": {"status": "pass"},
+                "resume_stage": "acceptance",
+            },
+        )
+        run_once(
+            self.settings,
+            self.ledger,
+            log=lambda _m: None,
+            client=ScriptedModelClient([PASS]),
+        )
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "done")
 
 
 if __name__ == "__main__":
