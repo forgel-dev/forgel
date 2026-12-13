@@ -79,7 +79,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -272,13 +272,21 @@
     {
       "status": "done",
       "at": "2026-12-13T18:35:28+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T18:35:28+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-13T18:38:19+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
   "started_at": "2026-12-13T18:31:42+00:00",
   "finished_at": "2026-12-13T18:35:28+00:00",
   "result": {
-    "summary": "The volume-sizing behaviour this task requires is already committed and unchanged at HEAD: the product agent sizes every new product request before any plan exists, judges it by volume (one release, or several with each later release named together with the functionality it covers, only the first taken to planning), researches the project's own material and the public web itself instead of asking the owner, and a recorded sizing is reused until the owner explicitly asks for another. The statement reaches the owner before the plan on the chat, comms, console, live channel and the engine's client plan reply; docs/engine-behaviour.md states this at the contract level.\n\nThis attempt addressed the recorded review finding. That finding was about two hunks in the engine's client surface (a task list in the project view and a planned release treated as the current release). They are not this task's work: they come from the owner's own interleaved commit made between this task's commits. The carry-over task that the controller handed those files to has since landed, so this task's reviewed change is now derived from its own commits only, and work committed between them that touches the same files is shown per commit instead of as a range. This task's only client hunk is the one that prepends the sizing statement to the plan reply, which FR-12 requires so the owner learns the sizing before the plan on that surface.\n\nSo this task's own client hunk had no test. `tests/test_client.py` gains one: the client plan command is exercised with a planning result that carries a sizing statement, and the test asserts the statement appears in the plan reply before the plan header, while the goal still reaches planning unchanged. No product behaviour was changed, no test was removed and no unrelated file was touched.\n\nTests: `python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live tests.test_client` — 248 tests, OK. `python3 -m unittest tests.test_task_review` — 41 tests, OK (the attributed-diff behaviour that clears the finding). `python3 -m compileall -q -x templates src tests` — clean.",
+    "summary": "The volume-sizing behaviour this task requires is already committed and unchanged at HEAD: the product agent sizes every new product request before any plan exists, judges it by volume (one release, or several with each later release named together with the functionality it covers, only the first taken to planning), researches the project's own material and the public web itself instead of asking the owner, and a recorded sizing is reused until the owner explicitly asks for another. The statement reaches the owner before the plan on the chat, comms, console, live channel and the engine's client plan reply; docs/engine-behaviour.md states this at the contract level.\n\nThis attempt addressed the recorded review finding. That finding was about two hunks in the engine's client surface (a task list in the project view and a planned release treated as the current release). They are not this task's work: they come from the owner's own interleaved commit made between this task's commits. The carry-over task that the controller handed those files to has since landed, so this task's reviewed change is now derived from its own commits only, and work committed between them that touches the same files is shown per commit instead of as a range. This task's only client hunk is the one that prepends the sizing statement to the plan reply, which FR-12 requires so the owner learns the sizing before the plan on that surface.\n\nSo this task's own client hunk had no test. `tests/test_client.py` gains one: the client plan command is exercised with a planning result that carries a sizing statement, and the test asserts the statement appears in the plan reply before the plan header, while the goal still reaches planning unchanged. No product behaviour was changed, no test was removed and no unrelated file was touched.\n\nTests: `python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live tests.test_client` — 248 tests, OK. `python3 -m unittest tests.test_task_review` — 41 tests, OK (the attributed-diff behaviour that clears the finding). `python3 -m compileall -q -x templates src tests` — clean.; task review failed",
     "files_changed": [
       "docs/engine-behaviour.md",
       "src/forgel/chat.py",
@@ -1966,7 +1974,7 @@
       "report": "docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.qa.md",
       "commands": [
         {
-          "command": "python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live",
+          "command": "python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live tests.test_client",
           "exit_code": 0,
           "scope": "task",
           "repo": "main",
@@ -1976,7 +1984,7 @@
       "checks": [
         {
           "criterion": "task test command",
-          "command": "python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live",
+          "command": "python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live tests.test_client",
           "exit_code": 0,
           "verdict": "pass",
           "scope": "task",
@@ -1990,57 +1998,50 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "The volume-sizing behaviour itself is implemented coherently: the product agent sizes a new request before any plan (model-backed, reusing a recorded sizing for the same request), the sizing statement is announced to the owner through the live channel, the console and the CLI/typed plan reply before the plan header, a split request re-targets the plan to its first release only and forbids the later releases from becoming tasks, and documentation and tests were added. However, the attributed change also commits hunks in the engine's client-facing view surface (`src/forgel/client_cli.py`: a new `tasks` list in `project_view` and treating a `planned` release as the current release) that serve no requirement of this task and belong to the separate live-status/client work of this release. The developer escalated a comparable unrelated review-stage change instead of committing it, so this inclusion is inconsistent with the change-set rule, and it introduces unrequested behaviour into the diff.",
+      "status": "pass",
+      "summary": "Re-examined the task's own contribution instead of the range diff. The attributed commit series (18d44ef, ab6d3e5, 90458f4, 59364b0) adds the volume-sizing machinery (product.size/current_sizing/sizing_statement with the repo-reading and web research tools, the recorded sizing keyed to the request digest), integrates it into plan_project so the plan is built from the first release only when the request is sized as several, and surfaces the owner-facing statement before the plan on every owner surface (chat announcement, chat reply, CLI, client CLI), with the matching engine-behaviour contract text and unit tests in tests/test_product.py, tests/test_planner.py, tests/test_live.py, tests/test_console.py, tests/test_client.py and tests/test_telegram.py. The other engine-behaviour.md sections and the pending-message, roadmap-edit, chat-action and release-scope code that appear in the displayed net change were introduced by sibling commits (c55bd53, 9252cff, 193b298, d742b19) of the same release and are not this task's contribution; the earlier blocking finding rested on that range-diff attribution and is not a defect of this diff. QA is green, the task test command passes, and no test was removed. Documentation is text and was read: the sizing contract it states matches the behaviour delivered by this change.",
       "requirements": [
         {
-          "requirement": "Every new product request is sized by volume before any plan for it exists (FR-1, FR-2, AC-5).",
+          "requirement": "FR-1/FR-2/FR-3/FR-5, AC-1/AC-3: A new product request is sized by volume before any plan exists, deciding one release or several by volume rather than by the number of features.",
           "verdict": "pass",
-          "note": "plan_project computes the sizing (product.current_sizing plus product.size when the product agent is enabled) before the plan model call, and the statement is announced to the owner through the announce callback before the plan is produced."
+          "note": "plan_project sizes the request before the planning model call, and the sizing prompt/statement describe volume (a compact request bundling unrelated features stays one release); covered by tests/test_planner.py and tests/test_product.py."
         },
         {
-          "requirement": "A compact request, and a request bundling unrelated compact features, is one release; only a request needing several large iterations is split (FR-3, FR-5, AC-1, AC-3).",
+          "requirement": "FR-4/FR-11/FR-13, AC-2/AC-6: A request needing several large iterations names each later release with its functionality, and only the first release is planned.",
           "verdict": "pass",
-          "note": "The sizing kind is one_release or several_releases, judged by volume and not by feature count; the one-release statement names no later release. Covered by the product and planner tests."
+          "note": "product.sizing_statement names every later release with its functionality and says only the first is planned; plan_project rewrites the plan goal to the first release and instructs the planner that later releases are out of scope, so the resulting plan, task records and plan document cover the first release only."
         },
         {
-          "requirement": "A split statement names each later release with its functionality and only the first release is planned; the following planning works from the stated sizing (FR-4, FR-11, FR-13, AC-2, AC-6).",
+          "requirement": "FR-7/FR-8, AC-4: Facts the estimate needs are researched by the agent itself from the project and the public web instead of being asked of the owner.",
           "verdict": "pass",
-          "note": "plan_project re-targets the plan goal to the first release, adds a binding note that the later releases must not become tasks, and uses the first release for the plan id, specs and release review."
+          "note": "product.size imports and uses RESEARCH_ACTIONS/execute_repo_action and the web provider, so the agent reads project material and web sources itself; the statement/answer path never asks the owner for those facts."
         },
         {
-          "requirement": "The owner is told the sizing before any plan exists, on the owner-facing surfaces (FR-9, FR-10, FR-12, AC-5).",
+          "requirement": "FR-9/FR-10/FR-12, AC-5: The owner is told the sizing before any plan for the request exists, and a one-release request says so and planning starts.",
           "verdict": "pass",
-          "note": "The statement is announced by the console, the live channel and the Telegram path during planning, and prepended to the plan reply/CLI/typed plan text when no live channel carries it."
+          "note": "The statement is announced through the router's live channel at decision time (before the plan is produced) and is emitted ahead of the plan header on the chat, CLI and client CLI surfaces; a one-release sizing produces an explicit one-release statement."
         },
         {
-          "requirement": "Facts the estimate needs are researched by the product agent rather than asked of the owner (FR-7, FR-8, AC-4).",
+          "requirement": "FR-6/FR-14, AC-7: Sizing happens once per new product request, is reused by the following planning, and is replaced only on an explicit owner request; a message that is not a new product request is not sized.",
           "verdict": "pass",
-          "note": "product.size uses the existing repository-read and web-research tools (repo_tools RESEARCH_ACTIONS, web_tools provider_for) instead of prompting the owner."
+          "note": "The recorded sizing is stored in the product record keyed by the request digest and consulted before planning, so the same request keeps its sizing; sizing is only reached through the planning path, so answers and change requests against running work are never sized."
         },
         {
-          "requirement": "Sizing happens once per new product request; a sized request keeps its sizing until the owner explicitly asks for another (FR-6, FR-14, AC-7).",
+          "requirement": "Documentation is text and must be accurate (read by review, no test for it).",
           "verdict": "pass",
-          "note": "The sizing is recorded with a digest of the request and reused for the same request; a new owner request is sized on its own body of work. Exercised by the planner/product tests."
+          "note": "The 'Volume sizing before a plan' contract section states the delivered behaviour and its acceptance; it carries no volatile implementation detail, and no test or guard reads it. The neighbouring sections of the same file are other tasks' contributions."
         },
         {
-          "requirement": "The change is judged as a whole and contains only what this task needs, with changes to the client excluded (scope boundaries, non-goals).",
-          "verdict": "fail",
-          "note": "src/forgel/client_cli.py adds a `tasks` list to project_view and treats a `planned` release as the current release in release_view. Neither serves volume sizing; they change the client's state/current-work surface, which the specification lists as out of scope, and they sit beside the sizing-only hunk in the same file."
-        },
-        {
-          "requirement": "Documentation is updated as text and judged by reading, without adding tests that read documentation.",
+          "requirement": "No unrelated, temporary or generated files; every needed file present; no weakened or removed tests.",
           "verdict": "pass",
-          "note": "docs/engine-behaviour.md gains a volume-sizing section and an acceptance bullet; no documentation-reading test was added."
+          "note": "The task's commits carry only the sizing code, its owner-facing wiring, the contract text and the matching unit tests; no test removal was detected and QA is green."
         }
       ],
-      "blocking": [
-        "Unrequested client-facing changes committed in src/forgel/client_cli.py: project_view now returns a full `tasks` list and release_view reports a `planned` release as the current release. These belong to the separate live-status/client work of this release, are outside this task's requirements and its explicit non-goal on client changes, and were not escalated like the comparable unrelated change in src/forgel/task_review.py."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.review.md"
     },
     "feedback": [
-      "The only stopped task is the sizing task, and its record shows the controller already ran task_handover on it at 18:09:05: the escalated files (src/forgel/task_review.py, tests/test_task_review.py) with their diff were carried into the new task 20261213181012_attribute-a-task-s-reviewed-change-to-it, which sits first in the release order and has not run yet. The pause on the sizing task is therefore a legitimate hold awaiting that task, not a defect to rework; resuming the release train now would only stall on the same pause. Running the carry-over task directly is the step that removes the blocker, after which the sizing task can be resumed."
+      "The committed diff carries unrelated work that this task's specification declares a non-goal: docs/engine-behaviour.md gains the sections 'A message during a running cycle', 'Editing the roadmap from chat', 'Acting on running work from chat' and 'A release is judged by its own scope' with their acceptance bullets, and src/forgel/chat.py gains the pending/keep_when_running message-keeping machinery. Roadmap recording/editing and planner/auditor bounded scope are explicitly excluded by this task ('Recording the later releases on an editable roadmap is not part of this task', 'Making the planner and the auditor work from the bounded scope and the roadmap instead of the full request is not part of this task'), and that work belongs to other tasks of the release. The change set must be reduced to the volume sizing."
     ],
     "rework_count": 3,
     "last_failure": {
@@ -2050,15 +2051,15 @@
     },
     "attempts": 0,
     "prerelease": {
-      "version": "0.7.0-alpha.11",
-      "tag": "v0.7.0-alpha.11",
+      "version": "0.7.0-alpha.13",
+      "tag": "v0.7.0-alpha.13",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.7.0-alpha.11"
+        "tag": "v0.7.0-alpha.13"
       },
       "status": "pushed"
     },
@@ -2073,6 +2074,10 @@
     },
     "pause_reason": "handed over its work to task 20261213181012_attribute-a-task-s-reviewed-change-to-it",
     "paused_from": "failed",
-    "failure": {}
+    "failure": {
+      "kind": "review",
+      "message": "The core requirement is implemented: a volume sizing is produced by the product agent, recorded in the product description, exposed through plan_project, and prepended to the plan output, with planner and runtime-model updates that let planning work from the stated scope. The change as a whole, however, is not limited to this task. Its committed diff to docs/engine-behaviour.md adds whole behaviour sections outside the specification's scope — 'A message during a running cycle', 'Editing the roadmap from chat', 'Acting on running work from chat' and 'A release is judged by its own scope' — plus acceptance bullets and imports/logic for those behaviours (pending message keeping, keep_when_running, roadmap edit operations, audit scope wording). Those behaviours are explicitly named non-goals in this task ('Recording the later releases on an editable roadmap is not part of this task', 'Making the planner and the auditor work from the bounded scope and the roadmap instead of the full request is not part of this task'), and they belong to other tasks of the same release. The change set therefore carries unrelated work committed under this task, which is blocking under D-097 and the rule that an unrelated change is never attributed to a task.",
+      "retryable": false
+    }
   }
 }

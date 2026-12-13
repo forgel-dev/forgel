@@ -24,8 +24,8 @@ Size a large product request by volume into a living roadmap of releases, plan o
 - `20261213105736_make-the-planner-and-the-release-auditor` — Make the planner and the release auditor work from the bounded release and the roadmap (main, done)
 - `20261213105736_prove-the-whole-behaviour-in-a-real-inte` — Prove the whole behaviour in a real interactive session (main, done)
 - `20261213105736_record-the-later-releases-of-a-split-req` — Record the later releases of a split request on a living roadmap (main, done)
-- `20261213105736_size-a-new-product-request-by-volume-bef` — Size a new product request by volume before planning (main, paused)
-- `20261213181012_attribute-a-task-s-reviewed-change-to-it` — Attribute a task's reviewed change to its own commits only (main, pending)
+- `20261213105736_size-a-new-product-request-by-volume-bef` — Size a new product request by volume before planning (main, pending)
+- `20261213181012_attribute-a-task-s-reviewed-change-to-it` — Attribute a task's reviewed change to its own commits only (main, done)
 
 ## Audit
 
