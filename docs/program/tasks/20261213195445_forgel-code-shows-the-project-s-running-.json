@@ -78,7 +78,9 @@
     "-m",
     "unittest",
     "tests.test_work_as_it_moves",
-    "tests.test_redraw_scope"
+    "tests.test_redraw_scope",
+    "tests.test_work_section",
+    "tests.test_live_work"
   ],
   "assumptions": [],
   "plan_id": "",
@@ -90,7 +92,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -115,19 +117,29 @@
     {
       "status": "pending",
       "at": "2026-12-13T22:03:59+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T22:05:41+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T22:33:17+00:00"
     }
   ],
   "created_at": "2026-12-13T19:54:45+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-13T22:05:41+00:00",
+  "finished_at": "2026-12-13T22:33:17+00:00",
   "result": {
-    "summary": "Forgel Code now shows the active project's work as it moves, in place, and no longer reprints the state of the work.\n\nWhat was wrong (reproduced in a real Xvfb+xterm session with the real client over a stub engine):\n- The work area only moved while one of the owner's own requests ran; with the owner at the prompt, a task finishing and the next one starting left the section naming the old task for ever.\n- The state of the work (project, release and status) was appended to the journal every time it changed, so from the first screen on it stood twice and each change added rows and scrolled the screen — output reprinted outside the work area, which also destroys a terminal selection.\n\nWhat changed:\n- `forgel_code/interactive.py`: the read the session makes while the owner waits now also reads the active project's task and release state and recomposes the working-state section for it, so the section shows the task in progress, the task just completed and the next queued task with the completed and remaining counts as the engine moves the work. Only the active project is read (`tasks --project <active>`); a session on no project reads no project's work, so nothing of another project is ever named and the daemon's reports stay unfiltered; a read that fails leaves the section as it stands.\n- `forgel_code/screen.py`: a surface that draws in place keeps the state of the work in its live part — the state title and rows, the section, the question and the input window — so the state is drawn where it stands and replaced as it changes instead of being written into the journal beside itself. The journal still carries the state for a run captured as text. The state title is cut to the display, and on a display too short for everything the state gives its rows up before the section and the framed input window.\n- `README.md`: states that the session keeps following the project's work while the owner waits, that the section is updated in place as the work moves, and that the state of the work stands once and is replaced where it stands.\n\nVerification:\n- New tests in `tests/test_work_as_it_moves.py` (11): the work area names the new running task, the just-completed one and the next queued one with updated counts on the same rows and the same number of screen rows; the update writes only rows of the work area, leaves every row above it untouched and does not scroll; a read that finds the same work writes nothing; a session on no project names no task and reads no project; only `tasks --project acme` is read; a task the engine reports as over leaves the running work; a failed read keeps the section; the state stands once and is replaced; an idle state writes nothing; the session ends with status 0 and nothing is written after it.\n- `tests/test_redraw_scope.py`: the state of the work is part of the live part now, so the helper cuts the \"finished\" rows there and the state test checks that the state stands once, replaces what it left and stays among live rows. The finished-row guarantees themselves are unchanged and still asserted.\n- Also ran the neighbouring suites touched by the painter and the session (screen, regions, display, resize, work section, live work, questions, interactive, idle session, session stream, conversation, actions, prompt echo, input, no-daemon, cli, paste, project, slash, identity block, proposal, localization, minimum engine, harness isolation, release-audit session) — all pass.\n- Real-terminal probe (not part of the test command; the specification declares no end-to-end scope): the real client in a real xterm under Xvfb, its work area read with the terminal's own selection. While the owner sent nothing, a task finishing and the next starting changed the same two rows to the new running task, the just-finished one and the next queued one with updated counts; a selection made over the work area before the movement kept the same copied text afterwards; no row above the work area changed; the state stood once; typing the leaving word ended the client with exit status 0. A second run in a folder attached to no project showed \"project: none (no project is set)\", \"no project selected\" in the work area and the daemon's report of another project's work.; task review failed",
+    "summary": "The work area now moves in place by rewriting only its own rows, and its behaviour is proven by tests.\n\nWhat this attempt changed on top of the inherited state:\n- `forgel_code/screen.py`: a change that stays inside the working-state section is drawn in the section's own rows — the cursor goes to the first changed row, each changed row is written and cleared to its end, and the cursor returns to where the owner is typing. No row above or below it is written, nothing is erased below it and the screen does not scroll, so text outside the work area (the conversation and the input window) is untouched and a selection over it is not disturbed, while a copy of the section's rows is what stands there at the moment of copying. A key move inside the input window is unaffected. The painter's contract docstring states this.\n- `tests/test_work_as_it_moves.py`: the movement test now asserts that every row written lies inside the work area, that no row outside it changed, that the input window is untouched and that the screen did not scroll; new tests prove that the work area copies as what stands there now (the replaced rows are gone from the screen and the current rows read once each), that an update while the owner has typed and moved the caret writes only the work area and leaves the input window and the caret in place, that a session started in a folder attached to a project names it active and reads only its work, and that a session with no project names none, reads no project's work and shows the daemon's own report unfiltered (the stand-in daemon now reports work of its own).\n- `tests/test_work_section.py`, `tests/test_live_work.py`: their two movement tests now assert the stronger guarantee — the rows written during a move lie inside the section's rows (they previously only bounded where the erase started).\n- `README.md`: states that an update which changes only the section writes only those rows, and that a selection outside it stays and copies unchanged.\n\nInherited from the earlier attempt (already in the change set): the read the session makes while the owner waits follows the active project's work, and the state of the work stands once in the live part instead of being written again beside itself.\n\nVerification: `python3 -m unittest tests.test_work_as_it_moves tests.test_redraw_scope tests.test_work_section tests.test_live_work` — 72 tests pass. The neighbouring suites (screen, regions, display, resize, questions, slash, interactive, idle session, session stream, actions, conversation, prompt echo, input, no daemon, cli, paste, project, identity block, minimum engine, harness isolation, proposal, localization, release-audit session) were run and pass. Additionally, and outside the reported test command, I drove the real client in a real xterm under Xvfb over a stand-in engine: while the owner sent nothing a finishing task and the starting one changed the same two rows to the new running task, the just-finished one and the next queued one with updated counts; the bytes the movement wrote were the two section rows only (no erase below, no row above); a selection made over the journal before the movement copied the same text after it; the client left with exit status 0. The probe was temporary and is not part of the change.",
     "files_changed": [
       "README.md",
       "forgel_code/interactive.py",
       "forgel_code/screen.py",
+      "tests/test_live_work.py",
       "tests/test_redraw_scope.py",
-      "tests/test_work_as_it_moves.py"
+      "tests/test_work_as_it_moves.py",
+      "tests/test_work_section.py"
     ],
     "commands": [
       {
@@ -524,28 +536,344 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_display",
+          "tests.test_resize_redraw",
+          "tests.test_questions",
+          "tests.test_slash"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import shutil,os;\nfor name in ('xterm','Xvfb','xdotool','xclip','xsel','/opt/X11/bin/Xvfb'):\n    print(name, shutil.which(name) or (os.path.exists(name) and name))\ntry:\n    import Xlib; print('Xlib', Xlib.__version__)\nexcept Exception as exc: print('no Xlib', exc)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "from Xlib import display; d=display.Display(':77' if False else None) if False else None;\nimport Xlib.display as xd; print([n for n in dir(xd.Display) if 'select' in n.lower() or 'event' in n.lower() or 'atom' in n.lower()])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,stat;\npath='/tmp/.X11-unix'\ntry:\n    os.makedirs(path, exist_ok=True)\n    print('created', oct(os.stat(path).st_mode), os.access(path, os.W_OK))\nexcept OSError as exc:\n    print('failed', exc)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/dup.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/dup.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'/')\nimport forgel_code\nprint(forgel_code.__file__, getattr(forgel_code,'__version__',None))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          ".tmp_probe/real.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_display",
+          "tests.test_resize_redraw",
+          "tests.test_questions",
+          "tests.test_slash",
+          "tests.test_interactive",
+          "tests.test_idle_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_stream",
+          "tests.test_actions",
+          "tests.test_conversation",
+          "tests.test_prompt_echo",
+          "tests.test_input",
+          "tests.test_no_daemon",
+          "tests.test_cli"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "tests.test_project",
+          "tests.test_identity_block",
+          "tests.test_minimum_engine",
+          "tests.test_release_audit_session",
+          "tests.test_harness_isolation",
+          "tests.test_proposal",
+          "tests.test_localization"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_screen",
+          "tests.test_regions",
+          "tests.test_resize_redraw"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work",
+          "tests.test_screen",
+          "tests.test_resize_redraw",
+          "tests.test_regions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_work_section",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "......................\n----------------------------------------------------------------------\nRan 22 tests in 13.194s\n\nOK\n",
+    "test_output": "........................................................................\n----------------------------------------------------------------------\nRan 72 tests in 72.235s\n\nOK\n",
     "assumptions": [
-      "The state of the work (current project, release and what the session is doing) is the live part's own header: it stands once above the task section and is replaced where it stands as it changes, instead of being appended to the journal, which is what stops the reprint and the scrolling; a state taller than the room it is given keeps its last rows, and on a display too short for everything the state gives its rows up before the section and the framed input window.",
-      "While the owner waits, the active project's task and release state are read at the same cadence as the rest of the read beside the input; a read that fails leaves the work area unchanged and no error is raised into the session.",
-      "The just-finished task is the most recently completed task the engine reports and the next queued task is the first queued task of the active project, which is how the section already composed them.",
-      "A session on no project reads no project's tasks at all, so nothing of another project is named in the work area while every message the daemon reports is still shown.",
-      "A selection over the work area stays and copies unchanged because an update writes only the work area's own rows, changes no row above the live part and never scrolls the screen; this was verified with the terminal's own selection in a real xterm, and the unit tests assert the writing and scrolling invariants that make it hold."
+      "The work area is the working-state section of at most two rows; the state of the work, the conversation and the input window are outside it, as the specification's assumptions state.",
+      "The just-finished task is the most recently finished task of the engine's reported task list and the next queued task is the first not-started one, derived from what the engine reports.",
+      "The specification declares no end-to-end scope, so the task is proven by unit tests; the real terminal was exercised by hand with a temporary probe (real xterm under Xvfb) and nothing from it remains in the repository.",
+      "The rewritten specification's selection term is implemented as written: text outside the work area is never written, so a selection over it survives and copies unchanged, and a copy of the work area's own rows is what stands there at the moment of copying. The earlier wording that a selection over the work area itself is frozen is not part of this specification."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 151,
-      "estimated_input_tokens": 24422727,
-      "provider_input_tokens": 32828341,
-      "provider_output_tokens": 108141,
-      "cache_hit_tokens": 32640512,
-      "cache_miss_tokens": 187829,
-      "estimated_tokens": 203242,
+      "model_calls": 276,
+      "estimated_input_tokens": 37770419,
+      "provider_input_tokens": 51702967,
+      "provider_output_tokens": 199749,
+      "cache_hit_tokens": 51383936,
+      "cache_miss_tokens": 319031,
+      "estimated_tokens": 142217,
       "state": ""
     },
     "test_removals": [
@@ -558,11 +886,12 @@
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "feac7d0e8b0a0f3502d73090558ab20e6e7ff66c",
-      "head": "54ceb03cdef907e14eec6f4e3b8b33cb5ce9e3a2",
-      "commit": "54ceb03cdef907e14eec6f4e3b8b33cb5ce9e3a2",
+      "base": "54ceb03cdef907e14eec6f4e3b8b33cb5ce9e3a2",
+      "head": "3ba701d0977a6703106387c6d9794a6a6b28c2d9",
+      "commit": "3ba701d0977a6703106387c6d9794a6a6b28c2d9",
       "commits": [
-        "54ceb03cdef907e14eec6f4e3b8b33cb5ce9e3a2"
+        "54ceb03cdef907e14eec6f4e3b8b33cb5ce9e3a2",
+        "3ba701d0977a6703106387c6d9794a6a6b28c2d9"
       ]
     },
     "report": "docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.md",
@@ -675,7 +1004,8 @@
       "kind": "review",
       "message": "The specification is self-contradictory and has no end-to-end scope. (1) FR-3/AC-1 require the work area to change in place as the work moves, including the idle read that follows the active project's task and release state, while FR-4/AC-2 require a selection made over that same area to hold and copy unchanged until it is released; a terminal client cannot observe the terminal emulator's selection, so it has no way to know a selection exists, and if the text stays unchanged the work area has not moved. State the selection behaviour in terms a real terminal actually exhibits: an update rewrites only the work area's own rows, changes no row outside the area and never scrolls the screen, so a selection over any text outside the area is untouched and copies unchanged, and the copy of the area's own two rows is whatever stands there at the moment of copying. Drop the assumption that the visible text of the work area is frozen under a selection. (2) Fill in the End-to-end Scope section with a real interactive terminal scenario that proves the delivered behaviour — the work area moving from one task to the next while the owner sends nothing, a selection outside the area surviving the movement and the screen not scrolling — run through the real client's terminal handling, not through a simulated screen. Reject simulators as acceptance evidence for this task and keep the already delivered real-terminal rules (D-019, D-020, D-051) in force. (3) Keep the rest of the task as it is: the work area's running, just-finished and next queued task with counts in at most two rows, the active-project-only content, the folder-selected project, the no-project mode showing everything unfiltered, and the normal completion.",
       "retryable": false
-    }
+    },
+    "failure": {}
   },
   "request": ""
 }
