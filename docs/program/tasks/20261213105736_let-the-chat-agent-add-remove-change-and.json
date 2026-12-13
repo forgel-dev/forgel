@@ -87,7 +87,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -104,11 +104,15 @@
     {
       "status": "running",
       "at": "2026-12-13T14:28:34+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T14:30:05+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
   "started_at": "2026-12-13T14:06:22+00:00",
-  "finished_at": "2026-12-13T14:28:33+00:00",
+  "finished_at": "2026-12-13T14:30:05+00:00",
   "result": {
     "summary": "The chat agent can now add, remove, change and move roadmap items on an owner instruction, and the roadmap it reads (the project's single product description) reflects each edit at once.\n\nWhat changed:\n- `src/forgel/product.py`: a deterministic `edit_roadmap` applies the four owner operations to the product description's roadmap and saves/commits that control artifact like the product agent does. Add appends or takes a named/1-based place; remove drops a release or a named piece of its functionality; change replaces the functionality wording; move takes a piece from a source release and appends it to the destination only. Every unnamed entry keeps its wording, order and release. A target matching nothing or several entries changes nothing and returns an answer asking the owner to name or choose it. An applied answer names the later release and functionality and states that no release was planned, started or published and no task was created. A roadmap entry whose title matches a release already in the release train is refused as started, so the running release's plan, tasks and stage are never touched. The product-agent guard now protects every roadmap item (not only sizing-recorded ones), so no agent changes the roadmap on its own. The product prompt and response schema state the owner-only rule and require every roadmap field to be echoed.\n- `src/forgel/agent.py`: the `roadmap` action is in the whitelist, described for the model (operations, arguments, placement, ambiguity asking, no planning/starting/task creation, and the rule to return the roadmap edit plus the running-work action in order when one instruction does both), with the owner-only rule stated and the classifier treating a roadmap instruction as a control instruction.\n- `src/forgel/chat.py`: the router executes the `roadmap` action by calling the product-layer edit and returns its answer.\n- `docs/engine-behaviour.md`: documents the owner-editable roadmap behavior and its review acceptance, in behavior terms only.\n- `tests/test_roadmap_edits.py`: 21 new tests covering add/placement, remove (release and functionality), change, move, preservation of unnamed entries, ambiguity and no-match (roadmap unchanged), unknown operation, started-release protection, no task/release change, read-back via the live work state, the product agent being refused, the action being offered and parsed, the full chat path applying an edit, and one instruction both editing the roadmap and acting on running work with the answer material naming both.\n\nTested with `python3 -m unittest tests.test_roadmap_edits` (21 tests) and targeted regression runs of `tests.test_product`, `tests.test_questions`, `tests.test_agent`, `tests.test_telegram`, `tests.test_work_state`, `tests.test_chat_runtime`, `tests.test_planner` and `tests.test_release_train` (all passing), plus `compileall` on `src` and `tests`. No end-to-end scope is declared for this task; the specification defers the real interactive proof to the closing task of the line.",
     "files_changed": [
@@ -792,6 +796,15 @@
         "tag": "v0.7.0-alpha.5"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
