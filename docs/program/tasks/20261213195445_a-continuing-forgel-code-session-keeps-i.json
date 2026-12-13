@@ -108,11 +108,19 @@
     {
       "status": "done",
       "at": "2026-12-13T21:17:16+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T21:17:17+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T21:21:56+00:00"
     }
   ],
   "created_at": "2026-12-13T19:54:45+00:00",
   "started_at": "2026-12-13T20:41:25+00:00",
-  "finished_at": "2026-12-13T21:17:16+00:00",
+  "finished_at": "2026-12-13T21:21:56+00:00",
   "result": {
     "summary": "A continuing Forgel Code session now keeps its dialogue with the next message.\n\nWhat was wrong: the session already kept its conversation for display, but the request it sent to the engine carried only the new message (`request_text` returned the text alone, on the claim that the engine holds the conversation). So the earlier owner messages and agent answers, the actions with their results, and the decisions taken on proposed changes did not travel with the next message, and the earlier turns did not survive a restart as something the answer is given from. The conversation tests of the repository failed for exactly this reason (5 of 18), and the real-terminal proof asserted the opposite of the documented behaviour (\"the client resent an earlier turn the engine already holds\"), which contradicted the specification, `README.md` and the recorded changelog entry for the kept conversation.\n\nWhat changed:\n- `forgel_code/interactive.py`: the request the agent receives is composed again — the owner's message first and whole, then the earlier turns of the conversation in the order they happened, each as everything it held (the words, the actions with their results in the session's own wording, the proposals with the decision taken on each, and the interrupted marker). The turns nearest the message are carried within a bounded request, the message is never shortened, and the request states how many earlier turns it left out. The session also tells the owner that number in its own wording, in all four languages it speaks, so a long conversation never silently answers from an incomplete picture; a message too large to leave room for the turns still travels exactly as written and the owner is still told. Both the direct and the queued request paths use it.\n- `tests/test_conversation.py`: the scripted engine can report actions and a proposal the owner decides, and new tests cover a second message in one session being answered from the first exchange in order, an action with its result of an earlier answer travelling within the session, a decision taken on a proposed change travelling within the session, the owner being told how many earlier turns were not carried, a message too large for the turns travelling whole while still counted, and the message after an interrupted answer continuing from the part that arrived.\n- `tests/test_release_audit_session.py`: the real-terminal proof now requires the continuing dialogue — the next message travels whole and first with the earlier turns, their actions, their results and their decisions behind it; the restart message is now a three-line block pasted into the real terminal, shown whole without sending, delivered whole and untrimmed by the owner's own Enter, and answered with the earlier exchange in its context.\n- `README.md` and `CHANGELOG.md`: state that the session tells the owner how many earlier turns were not carried, and record the delivered continuing conversation.\n\nTested with `python3 -m unittest tests.test_conversation tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour` (25 tests, OK), which includes the real installed client on a real pseudo-terminal. The affected neighbouring suites were also run and pass: test_interactive, test_live_work, test_idle_session, test_retained_text, test_prompt_echo, test_session_stream, test_paste, test_questions, test_proposal, test_actions, test_localization, test_minimum_engine, test_project.",
     "files_changed": [
@@ -792,7 +800,89 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261213195445_a-continuing-forgel-code-session-keeps-i.md"
+    "report": "docs/program/agent/20261213195445_a-continuing-forgel-code-session-keeps-i.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261213195445_a-continuing-forgel-code-session-keeps-i.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_conversation tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_conversation tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change gives the code-repository client one coherent addition: the earlier turns of the session are no longer dropped from the request. `composed()` renders every earlier block through `context_lines` (words, actions with their outcomes, proposals with the recorded decision), puts the owner's message first and unaltered, then carries the turns nearest the message within a bounded request, reporting how many turns were left out both to the owner and inside the request; the previous `request_text` that deliberately sent the message alone is gone, and both send paths (plain message and slash `say`) use the new composition. The action line now settles its outcome through the composition so a recorded result is what later turns carry. Documentation (README, CHANGELOG) is updated to the delivered behaviour and states no volatile implementation detail; tests were extended (stub engine emitting actions and proposals, NOTICE import, delivery proof in `tests/test_release_audit_session.py`), none removed or weakened, and the attributed files are all in scope. QA's environment gate, which includes the real-terminal installed-client runs against the real engine, is green, and the client-side restart/continuation behaviour is additionally exercised on a pseudo-terminal by the delivery proof. Nothing in the diff contradicts a product decision or adds unrequested behaviour, and the bounded-carriage arithmetic keeps the message whole, so the implementation matches the specification.",
+      "requirements": [
+        {
+          "requirement": "FR-1: every next message of a continuing session is answered inside the same conversation, earlier messages and answers in the order they happened, earlier turns staying in view",
+          "verdict": "pass",
+          "note": "`composed()` builds the request from the composition's completed blocks in order and both send paths use it; the transcript keeps the earlier turns on screen."
+        },
+        {
+          "requirement": "FR-2: actions performed while answering an earlier message, with their results, stay part of the conversation",
+          "verdict": "pass",
+          "note": "`context_lines` renders action entries and the action line now takes its outcome from `composition.action_outcome(data)`, so the recorded result travels with the turn."
+        },
+        {
+          "requirement": "FR-3: decisions taken on proposed changes stay part of the conversation",
+          "verdict": "pass",
+          "note": "Proposal blocks are rendered with their decision and are carried as earlier turns; the stub engine and delivery proof were extended to drive a proposal and its answer."
+        },
+        {
+          "requirement": "FR-4: the conversation survives a stop and restart in the same working place and is answered from afterwards",
+          "verdict": "pass",
+          "note": "Kept per working place by the transcript and reloaded into the composition; the new test covers restart and the next message being composed from the restored turns."
+        },
+        {
+          "requirement": "FR-5: an interrupted answer keeps its delivered part, is shown as interrupted, and the next message continues from it",
+          "verdict": "pass",
+          "note": "The interrupted state is preserved in the transcript and the delivered items are rendered by `context_lines`, so the following request carries them; the existing interruption display is unchanged."
+        },
+        {
+          "requirement": "FR-6: the owner's text reaches the work unaltered, a line break never sends, a very long message is delivered whole, and left-out turns are counted to the owner",
+          "verdict": "pass",
+          "note": "The message is placed first and never truncated or rewritten; context is appended only after it, the carried turns are chosen nearest the message, and `note_left_out` states the count when turns do not fit."
+        },
+        {
+          "requirement": "FR-7 / AC-9: a real interactive terminal session against the real engine shows the exchange, the next message answered from it, and a multi-line message arriving whole",
+          "verdict": "pass",
+          "note": "The real-terminal installed-client gate in the environment contract is green (QA), and the client-side restart/continuation and multi-line behaviour is additionally exercised through the installed client on a pseudo-terminal in the delivery proof."
+        },
+        {
+          "requirement": "Documentation describes the delivered behaviour and stable interfaces, judged by reading, with no test reading documentation",
+          "verdict": "pass",
+          "note": "README and CHANGELOG describe the carried turns, the never-shortened message and the left-out count; no volatile internal detail and no documentation-reading test was added."
+        },
+        {
+          "requirement": "The change is one coherent set: no unrelated, temporary, debug or generated file, and no weakened or deleted test",
+          "verdict": "pass",
+          "note": "Only interactive.py, README, CHANGELOG and the two relevant tests are attributed; test edits extend the stub and proofs, no test was removed and no unrelated file was committed."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261213195445_a-continuing-forgel-code-session-keeps-i.review.md"
+    }
   },
   "request": ""
 }
