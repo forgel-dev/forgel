@@ -1,0 +1,37 @@
+# Task Review: Restore the green self-hosting and control end-to-end runs
+
+- Task: `20261212203809_restore-the-green-self-hosting-and-contr`
+- Project: `forgel-1d2bf685`
+- Verdict: **PASS**
+- Finished: 2026-12-13T00:11:15+00:00
+
+## Summary
+
+The change brings the two proof runs back onto the environment contract the product actually accepts. Both fixtures previously declared a `test:` step, which is not part of the accepted contract (the loader accepts build/setup/e2e only, per D-125), so taking the project in and planning its first change failed on the project's own description. The diff replaces that step with `setup`/`e2e` in `tests/e2e/run_self_hosting_e2e.py` and `tests/e2e/run_control_e2e.py`, which is exactly the route the specification's assumption prescribes ('the description is brought to the accepted form rather than the contract being widened'); no validation was loosened and no step kind was widened. The exit-code rule of both runs was extracted into a `report()` that is now red on a failed step, red when a step fails and red when nothing was judged, where previously an empty check list would have printed success; the self-hosting run also keeps its crash path red. New unit coverage exercises the acceptance of such a description on adoption (`tests/test_adopt.py`) and on planning (`tests/test_planner.py`), the fixture contracts and the report logic of both drivers (`tests/test_e2e.py`), and `tests/test_task_qa.py` is extended rather than weakened. `tests/e2e/README.md` is corrected to stop claiming a `test` declaration the contract does not have; it is documentation text and is not read by any test. No test was deleted or weakened, nothing outside the task's surface is touched, and both the repository gate and the declared e2e commands passed on the final state.
+
+## Requirements
+
+- A project whose environment description declares only build, preparation and end-to-end exercise is accepted on adoption and on first planning, and is never reported incomplete or invalid for lacking a unit-test step.: pass — tests/test_adopt.py::test_a_contract_without_a_unit_test_step_is_accepted adopts a repository whose description declares only `setup` and `e2e`, loads the environment back (setup/e2e values compared exactly), finds the description recorded in the project instructions, and asserts the 'invalid environment' report is absent. tests/test_planner.py::test_the_first_change_is_planned_without_a_unit_test_step covers the planning side. The loader still rejects fields outside the contract, so nothing was loosened.
+- Planning the first change of such a project reaches a recorded task with no failure attributed to the project's environment description.: pass — The planner test plans against a description without a unit-test step and asserts a recorded task; the adoption test shows the description is carried into the project instructions instead of being marked invalid.
+- A declared step that genuinely fails is still reported as a failure in that project's results; accepting the description never suppresses, downgrades or hides a step result.: pass — No validation was relaxed and no step result is filtered: the change only replaces a non-contract field with accepted steps in the fixtures. The drivers' new `report()` turns red on any failing check, which strengthens (does not weaken) the surface, and QA's run of the repository gate plus the declared e2e commands is green on that state.
+- The proof run of the product on itself drives every stage of one release cycle once and in order, waits at the human approval point while no decision is recorded, completes after the recorded decision and ends in success.: pass — tests/e2e/run_self_hosting_e2e.py keeps its stage watch, gate-parking and post-decision checks untouched; only the fixture's environment description changed from the non-contract `test` step to `setup`/`e2e`. The run is executed as the first declared e2e command and passed.
+- The proof run of a project with its own control takes in the project, plans its first change into a recorded task, and completes every step it drives successfully through the end of the run.: pass — tests/e2e/run_control_e2e.py keeps its adoption, control extraction, planning, task, alpha-version, audit, finalizer and publication checks; the fixture description moved to `setup`/`e2e`. The run is a declared e2e command and passed.
+- Each of the two proof runs reports success only when every step succeeded and reports failure when any step fails.: pass — Both drivers now share a `report()` that returns non-zero for a failed check and for an empty check list (previously an empty list printed success in the control run); the self-hosting run additionally stays red on a crash before any step was judged. tests/test_e2e.py::ProofRunReportTest covers green, red-on-failed-step, red-on-nothing-judged and red-on-crash for both drivers.
+- Acceptance: a project described only by build, preparation and end-to-end exercise is taken in and planned without error and its plan records at least one task.: pass — Covered by the new adoption and planner tests, both of which assert a recorded task and the absence of an environment failure.
+- Acceptance: the first change of a project declaring no unit-test step is planned through to a recorded task with no failure attributed to its description.: pass — Planner test asserts the recorded task; adoption test asserts the instructions carry the description and not an 'invalid environment' report.
+- Acceptance: a declared build, preparation or end-to-end step that actually fails is still shown as a failure in that project's results.: pass — Genuine failures are untouched: the change removes no step-result path and the new report logic can only make a run red, never green. The repository gate and the declared e2e commands are green on the final state.
+- Acceptance: the self-hosting proof run reports stage order, the wait at the approval point, completion after the decision and a green end.: pass — The driver's checks are unchanged and include these assertions; the run passed as a declared e2e command.
+- Acceptance: the control proof run reports the planned first change as a recorded task and every driven step as completed.: pass — The driver's checks are unchanged and include these assertions; the run passed as a declared e2e command.
+- Acceptance: each proof run reports failure when one of its steps fails, so a re-introduced regression turns it red again.: pass — `report()` is the single place that turns judged steps into an exit code; both drivers' red paths are covered by unit tests and an empty or crashed run is red as well.
+- Review-only: documentation is judged by reading it and no test or guard reads a documentation file (D-106, D-023).: pass — tests/e2e/README.md is corrected to state that the environment description declares the `e2e` commands rather than `test` and `e2e`, matching the repository's own environment.yaml. No automated check reads it.
+- Review-only: no weakened, skipped or deleted test, no unrelated, temporary, debug or generated file, and one coherent change in one repository.: pass — No test removals were detected; the attributed files (both e2e drivers, their README, and the adoption, e2e, planner and task-QA unit tests) are all part of this change. No temporary or generated artifact is committed; the uncommitted control records in the worktree are runtime-owned program artifacts, not part of this diff.
+
+## Blocking
+
+- none
+
+## Test Removals
+
+- none
+
+

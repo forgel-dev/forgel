@@ -32,10 +32,11 @@ Make the Forgel Code terminal client redraw cleanly after a window resize, paste
 - `20261211134716_report-pending-agent-questions-in-the-en` — Report pending agent questions in the engine session state (main, done)
 - `20261212092853_keep-the-owner-s-accept-and-send-back-de` — Keep the owner's accept and send-back decisions working from the client (main, done)
 - `20261212092853_make-the-engine-s-unit-suite-pass-again` — Make the engine's unit suite pass again (main, done)
-- `20261212203809_make-the-installed-client-s-bounded-stop` — Make the installed client's bounded stop reliable (code, pending)
+- `20261212203809_make-the-installed-client-s-bounded-stop` — Make the installed client's bounded stop reliable (code, done)
 - `20261212203809_restore-the-green-self-hosting-and-contr` — Restore the green self-hosting and control end-to-end runs (main, pending)
 - `20261212203809_review-the-delivered-review-is-the-last-` — Review the delivered review-is-the-last-stage behaviour (main, pending)
 - `20261212203809_review-the-delivered-unbounded-agent-con` — Review the delivered unbounded agent context and file writes (main, pending)
+- `20261213000211_land-the-escalated-test-harness-edits-fr` — Land the escalated test-harness edits from the bounded-stop and client work (code, pending)
 
 ## Audit
 
