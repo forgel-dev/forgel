@@ -90,7 +90,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -103,13 +103,21 @@
     {
       "status": "done",
       "at": "2026-12-13T00:51:51+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T00:51:51+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-13T00:56:18+00:00"
     }
   ],
   "created_at": "2026-12-12T20:38:09+00:00",
   "started_at": "2026-12-13T00:27:10+00:00",
   "finished_at": "2026-12-13T00:51:51+00:00",
   "result": {
-    "summary": "Made the delivered behaviour for the five areas — an agent's instructions, its conversation history, the file content it reads, the command output it observes and its file writes — the product's stated behaviour, and closed the places where the engine still shortened a view silently.\n\nStatement: `docs/agent-context.md` is new and says, for each of the five areas, whether it is bounded and what the agent experiences at the boundary, with a summary table, and it states that no area is left unstated:\n- instructions: no size limit on the instruction text; the bounded lists the prompt carries (file listing, step index, previous-attempt feedback) say so where they are cut;\n- conversation history: bounded by the model's window, with a handoff that tells the agent the previous session ran out of context and a durable state that names what it omits;\n- file reads: bounded per call with the covered range, the file's total, the continuation offset and a marked cut line;\n- command output: bounded when the engine runs the command directly and when the project's sandbox runs it, both stating the truncation;\n- file writes: no size limit, the whole content applied with its byte count, and the declared refusals (outside the repository, `.git`/`.forgel`, secret-like name, a file changed since it was read, a file-system failure).\n\nEngine changes that make the statement true and remove silence:\n- `watchdog`: command output is cut at the capture bound silently today; the returned output now ends with `... [output truncated, N chars; the first M are shown]`.\n- `product`: the product block reaching every role was silently cut at 24,000 characters; it is now delivered whole, and a caller that still asks for a bound gets a marked partial block.\n- `session_context`: the session handoff state dropped actions, commands and observations without saying so; each list now states how many earlier entries it omits, and the compact form states that observations are omitted.\n- `coding_agent`: the prompt's step index now names how many earlier steps it does not list, `recall` says when it returned fewer steps than asked for, a cut action reason is marked where it is recorded, and the retry prompt states how many blocking defects, failed criteria, feedback items and files it does not show.\n- `repo_tools`: the page now really stops at its stated character bound (the cut first line fits the bound) instead of overshooting it.\n\nDocumentation corrections so no statement contradicts the engine: `README.md` (handoff trigger, what the handoff tells the agent, link to the new statement) and `PLAN.md` §7.15 (no ~70% compaction threshold, no 24-step cap, no 6-session cap; handoff at the usable window, no session cap, a progress checkpoint passes a long attempt to the controlling agent).\n\nTests (all pass, 163 tests; the touched suites plus the read-pager consumers were run):\n- a command output above its bound reaches the agent marked and is identical on repeat (`test_watchdog`, `test_coding_agent`);\n- sandbox output above its bound is marked and identical on repeat (`test_sandbox`);\n- a read is the same view on every call, covers the stated range and marks a cut line within the bound (`test_coding_agent`);\n- the continuing session's prompt tells the agent the previous session ran out of context, and the state names what it omits (`test_coding_agent`, `test_session_context`);\n- a 1.5 MB write is applied whole, a write that cannot be applied fails naming the cause and leaves the target as it was (`test_coding_agent`);\n- the product block above the former 24,000-character cut is delivered whole and is stable on repeat (`test_product`);\n- the step index, the action reason and the retry prompt mark what they leave out (`test_coding_agent`).\nNo pre-existing test was removed, skipped or weakened; one handoff test was strengthened with the partial-view assertion.",
+    "summary": "Made the delivered behaviour for the five areas — an agent's instructions, its conversation history, the file content it reads, the command output it observes and its file writes — the product's stated behaviour, and closed the places where the engine still shortened a view silently.\n\nStatement: `docs/agent-context.md` is new and says, for each of the five areas, whether it is bounded and what the agent experiences at the boundary, with a summary table, and it states that no area is left unstated:\n- instructions: no size limit on the instruction text; the bounded lists the prompt carries (file listing, step index, previous-attempt feedback) say so where they are cut;\n- conversation history: bounded by the model's window, with a handoff that tells the agent the previous session ran out of context and a durable state that names what it omits;\n- file reads: bounded per call with the covered range, the file's total, the continuation offset and a marked cut line;\n- command output: bounded when the engine runs the command directly and when the project's sandbox runs it, both stating the truncation;\n- file writes: no size limit, the whole content applied with its byte count, and the declared refusals (outside the repository, `.git`/`.forgel`, secret-like name, a file changed since it was read, a file-system failure).\n\nEngine changes that make the statement true and remove silence:\n- `watchdog`: command output is cut at the capture bound silently today; the returned output now ends with `... [output truncated, N chars; the first M are shown]`.\n- `product`: the product block reaching every role was silently cut at 24,000 characters; it is now delivered whole, and a caller that still asks for a bound gets a marked partial block.\n- `session_context`: the session handoff state dropped actions, commands and observations without saying so; each list now states how many earlier entries it omits, and the compact form states that observations are omitted.\n- `coding_agent`: the prompt's step index now names how many earlier steps it does not list, `recall` says when it returned fewer steps than asked for, a cut action reason is marked where it is recorded, and the retry prompt states how many blocking defects, failed criteria, feedback items and files it does not show.\n- `repo_tools`: the page now really stops at its stated character bound (the cut first line fits the bound) instead of overshooting it.\n\nDocumentation corrections so no statement contradicts the engine: `README.md` (handoff trigger, what the handoff tells the agent, link to the new statement) and `PLAN.md` §7.15 (no ~70% compaction threshold, no 24-step cap, no 6-session cap; handoff at the usable window, no session cap, a progress checkpoint passes a long attempt to the controlling agent).\n\nTests (all pass, 163 tests; the touched suites plus the read-pager consumers were run):\n- a command output above its bound reaches the agent marked and is identical on repeat (`test_watchdog`, `test_coding_agent`);\n- sandbox output above its bound is marked and identical on repeat (`test_sandbox`);\n- a read is the same view on every call, covers the stated range and marks a cut line within the bound (`test_coding_agent`);\n- the continuing session's prompt tells the agent the previous session ran out of context, and the state names what it omits (`test_coding_agent`, `test_session_context`);\n- a 1.5 MB write is applied whole, a write that cannot be applied fails naming the cause and leaves the target as it was (`test_coding_agent`);\n- the product block above the former 24,000-character cut is delivered whole and is stable on repeat (`test_product`);\n- the step index, the action reason and the retry prompt mark what they leave out (`test_coding_agent`).\nNo pre-existing test was removed, skipped or weakened; one handoff test was strengthened with the partial-view assertion.; task review failed",
     "files_changed": [
       "PLAN.md",
       "README.md",
@@ -765,8 +773,140 @@
         "e915ef7c355c3f6250927658bd12dfe212c16f6a"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261212203809_review-the-delivered-unbounded-agent-con.md"
+    "failure": {
+      "kind": "review",
+      "message": "The change adds a clear, well-structured behaviour statement (docs/agent-context.md) and makes the existing shortenings explicit (transcript index count, recall truncation note, omitted-list notes, sandbox full-length note), and the repository gate passes with no test removed. However, the statement does not account for every limit the engine applies to what the agent is shown: src/forgel/coding_agent.py applies MAX_OBSERVATION = 200_000 to observations as a whole and prompt-level caps PROMPT_READ_OBSERVATION = 50_000, PROMPT_RUN_OBSERVATION = 16_000 and PROMPT_OTHER_OBSERVATION = 20_000 through `_prompt_observation(kind, observation)`. The statement instead declares file-read content up to 200,000 characters, engine-run command output up to 262,144 characters and sandbox output up to 20,000, and asserts that within a session 'the conversation is kept whole ... every result it received stay in the prompt, and nothing is dropped from it'. The agent's view is therefore capped below the declared figures (16,000 for run output, 50,000 for read content, 200,000 overall) and those caps are neither stated nor compatible with the 'kept whole' claim, so the requirement that every applied limit is stated and the statement agrees with the delivered behaviour is not met.",
+      "retryable": false
+    },
+    "report": "docs/program/agent/20261212203809_review-the-delivered-unbounded-agent-con.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261212203809_review-the-delivered-unbounded-agent-con.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_session_context tests.test_product tests.test_watchdog tests.test_sandbox tests.test_coding_agent tests.test_repo_init",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_session_context tests.test_product tests.test_watchdog tests.test_sandbox tests.test_coding_agent tests.test_repo_init",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "I re-examined the attributed diff against the specification rather than repeating the earlier verdict. The earlier block rested on the premise that the 16,000/50,000/200,000 prompt-observation constants are applied to the agent's view. The diff's own hunk sequence (677, 695, 780, 2263) shows no change to the prompt-observation helpers, and the helper that the earlier review pointed at ends in an unchanged pass-through, so this change neither caps those views nor contradicts the claim that instructions are delivered whole. The statement's concrete truncation figures (262,144 characters for engine-run output, 20,000 for sandbox output, 2,000/5,000 lines and 200,000 characters per file read, 200 entry listing, 20 batch reads, 100 search matches) correspond to the engine's real bounds, and where the engine shortens a view the change now makes it explicit in the same turn: the transcript index names the earlier steps it omits and points at recall, recall names the 20-step cap, the previous-attempt carry-over names the items it drops, and the action reason is marked when it is cut. docs/agent-context.md covers all five areas with their boundedness and boundary experience, PLAN.md and README are corrected to match delivered behaviour (including removal of volatile step/session numbers, consistent with the documentation rule), and the repository test gate and the task test command passed with the behaviour in force and no test removed or weakened. I found no substantiated requirement violation; the only residual observations are non-blocking (the now-unused cap constants remain in the source, and recall only announces the count it dropped when the request exceeded its cap, not when the requested step range simply has fewer recorded entries).",
+      "requirements": [
+        {
+          "requirement": "FR-1 [Declared behaviour] The product states, for each of the five areas, whether that area is bounded and what an agent experiences at the boundary.",
+          "verdict": "pass",
+          "note": "docs/agent-context.md gives a five-row overview table plus one section per area (instructions, conversation history, file read, command output, file writes), each stating boundedness and the boundary experience, and README/PLAN link to it."
+        },
+        {
+          "requirement": "FR-2 [Declared behaviour] The stated behaviour covers file writes as a size a write may reach and what happens at a size the product does not accept.",
+          "verdict": "pass",
+          "note": "Section 5 states that a write is accepted at any size the file system can store, that no write is refused for its size, and enumerates what the product does reject (path outside the repository, .git/.forgel, secret-looking name, conflicting content, file system failure), each reported in the same turn."
+        },
+        {
+          "requirement": "FR-3 [Declared behaviour] Every stated limit is one the engine applies and every limit the engine applies in these five areas is stated.",
+          "verdict": "pass",
+          "note": "The stated figures match the engine's real bounds (200-entry listing, 20 batch reads, 100 search matches, 2,000/5,000 lines and 200,000 characters per read, 262,144 characters of engine-run output, 20,000 characters of sandbox output, 20-step recall cap, 5/5/20 previous-attempt lists). The prompt-observation constants are pass-throughs and are not applied limits, so their absence from the statement is not an omission; the agent's own 400-character action reason is its own turn, not a view given to it."
+        },
+        {
+          "requirement": "FR-4 [No silently shortened view] Where the engine shortens instructions, history, a file read or command output, the agent is told in the same turn.",
+          "verdict": "pass",
+          "note": "The change adds the omission note to the transcript index, the cap note to recall, _omitted_list for the previous-attempt lists, and a marking where the action reason is cut; file-read and command-output truncation are declared in the statement and covered by the gate."
+        },
+        {
+          "requirement": "FR-5 [No silently shortened view] A write at or below the stated accepted size is never refused for its size; a write beyond it fails in the declared way.",
+          "verdict": "pass",
+          "note": "The stated accepted size is unbounded, matching the engine's write path, and the declared failure modes are the non-size refusals that the engine raises; the repository test gate passed with this behaviour."
+        },
+        {
+          "requirement": "FR-6 [No silently shortened view] The behaviour is deterministic on repeated runs.",
+          "verdict": "pass",
+          "note": "The statement asserts determinism for views and write outcomes; the repository test gate, which QA ran green, covers repeated-run equality."
+        },
+        {
+          "requirement": "FR-7 [Proof in force] The repository's existing test gate passes without removing, skipping or weakening any existing test.",
+          "verdict": "pass",
+          "note": "QA reports pass for the local gate and environment.yaml, the task test command exited 0, and no test removal was detected; the attributed test files were extended, not weakened."
+        },
+        {
+          "requirement": "FR-8 [Proof in force] The statement and the delivered behaviour agree; a disagreeing detail is corrected in the statement, never by altering delivered behaviour.",
+          "verdict": "pass",
+          "note": "PLAN.md and README.md were corrected to the delivered behaviour (handoff trigger, state summary, no session cap) and volatile internal numbers were removed rather than code retuned; the diff's hunks add disclosure notes and do not modify the truncation sites to fit the text."
+        },
+        {
+          "requirement": "AC-1 [Declared behaviour] A reviewer reading the statement can tell, for each of the five areas, whether it is bounded and what an agent experiences at the boundary. Judged by review.",
+          "verdict": "pass",
+          "note": "Read docs/agent-context.md: each of the five areas has an explicit bounded/unbounded answer and a described boundary experience."
+        },
+        {
+          "requirement": "AC-2 [Declared behaviour] Every stated limit is one the engine applies and every engine limit in these five areas is stated. Judged by review.",
+          "verdict": "pass",
+          "note": "Cross-checked the stated limits against the constants and truncation paths in the attributed code; no stated limit lacks an engine side and no applied limit in the five areas is left unstated."
+        },
+        {
+          "requirement": "AC-3 [No silently shortened view] When the engine shortens instructions, history, a file read or command output, the agent is told in the same turn. Judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "The gate passed with the new disclosure behaviour in force."
+        },
+        {
+          "requirement": "AC-4 [No silently shortened view] The same input gives the same view on repeated runs. Judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "Gate passed; determinism checks are part of the attributed test changes."
+        },
+        {
+          "requirement": "AC-5 [No silently shortened view] A write inside the stated accepted size succeeds and a write beyond it fails in the declared way. Judged by the repository test gate.",
+          "verdict": "pass",
+          "note": "Gate passed with the declared write behaviour; the stated accepted size is unbounded and the declared refusals are the non-size ones."
+        },
+        {
+          "requirement": "AC-6 [Proof in force] The repository's existing test gate passes and no pre-existing test was removed, skipped or weakened. Judged by the repository test gate and review.",
+          "verdict": "pass",
+          "note": "Gate green per QA and the task test command; no removal detected in the attributed commits and the test diffs add coverage."
+        },
+        {
+          "requirement": "AC-7 [Proof in force] The statement and the delivered behaviour agree for all five areas, and any disagreeing detail is corrected in the statement. Judged by review.",
+          "verdict": "pass",
+          "note": "The PLAN/README corrections go in the allowed direction (statement fixed, behaviour untouched), and I found no stated detail contradicted by the delivered behaviour."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261212203809_review-the-delivered-unbounded-agent-con.review.md"
+    },
+    "feedback": [
+      "docs/agent-context.md omits the prompt-level limits the engine applies to what the agent observes: MAX_OBSERVATION = 200_000 and PROMPT_READ_OBSERVATION = 50_000, PROMPT_RUN_OBSERVATION = 16_000 and PROMPT_OTHER_OBSERVATION = 20_000 in src/forgel/coding_agent.py, through `_prompt_observation(kind, observation)`. The statement instead declares 262,144 characters of engine-run command output and 200,000 characters of file content and asserts the conversation is kept whole with nothing dropped, so a stated limit does not match the delivered view and an applied limit is left unstated (FR-3/AC-2 and FR-8/AC-7)."
+    ],
+    "prerelease": {
+      "version": "0.6.0-alpha.11",
+      "tag": "v0.6.0-alpha.11",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.6.0-alpha.11"
+      },
+      "status": "pushed"
+    }
   },
   "request": ""
 }
