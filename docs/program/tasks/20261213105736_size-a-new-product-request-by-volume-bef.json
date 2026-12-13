@@ -76,7 +76,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -105,13 +105,25 @@
     {
       "status": "done",
       "at": "2026-12-13T12:15:38+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T12:15:39+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-13T12:17:26+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-13T12:17:44+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
-  "started_at": "2026-12-13T12:10:31+00:00",
-  "finished_at": "2026-12-13T12:15:38+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Resumed the volume-sizing task from the earlier attempt. The sizing step, product-record storage, planner integration, owner-facing statement and its tests were already in the tree and passing; reviewing them against the specification found one remaining bounded-scope defect. In a request sized as several releases, the dry-run specification preview, the respec after a release-review finding, and the plan-revision rewrite still received the full owner request instead of the first release, so the specification writer could take up later releases that the stated sizing had left out of scope. All specification-writing paths now receive the bounded first-release goal, consistent with the primary specification path, the release review, the coverage matrix and the plan title. Added one test per affected path asserting that the specification writer's product request is the first release and does not carry the full request. All 110 tests of the declared task modules pass and the repository lint target (compileall) passes.",
+    "summary": "Resumed the volume-sizing task from the earlier attempt. The sizing step, product-record storage, planner integration, owner-facing statement and its tests were already in the tree and passing; reviewing them against the specification found one remaining bounded-scope defect. In a request sized as several releases, the dry-run specification preview, the respec after a release-review finding, and the plan-revision rewrite still received the full owner request instead of the first release, so the specification writer could take up later releases that the stated sizing had left out of scope. All specification-writing paths now receive the bounded first-release goal, consistent with the primary specification path, the release review, the coverage matrix and the plan title. Added one test per affected path asserting that the specification writer's product request is the first release and does not carry the full request. All 110 tests of the declared task modules pass and the repository lint target (compileall) passes.; task review failed",
     "files_changed": [
       "docs/engine-behaviour.md",
       "src/forgel/chat.py",
@@ -472,10 +484,129 @@
         "ab6d3e5647d5fc6adcb085d01a1681af1ac26834"
       ]
     },
-    "failure": {},
     "report": "docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.md",
     "resume_count": 1,
     "resumed_at": "2026-12-13T12:10:29+00:00",
-    "last_summary": "Implemented volume sizing of a new product request before any plan.\n\nThe product agent now has a dedicated sizing step (`product.size`) that estimates how much work a request carries and decides between one release and several, using the same read-only repository actions and web search/fetch the planner already uses, so the owner is never asked for facts the agent can research itself. The sizing is stored in the product record (`docs/program/product.json` and `.md`) and included in the product block every role reads, keyed by the request so a sized request keeps its sizing until it is explicitly re-sized.\n\n`plan_project` runs the sizing (when the product agent is enabled) before the planner and before any plan artifact is written. A one-release sizing plans the whole request; a several-release sizing bounds the planner, specification writer and release review to the first release, and the later releases are named with their functionality in the statement and left out of the plan. The sizing statement is returned with the plan result and rendered before the plan in the chat, CLI and client plan output, so the owner learns the sizing first.\n\nTests added for: one-release sizing, split sizing naming every later release and its functionality, a bundle of unrelated compact features staying one release, project research and public-web research before deciding, sizing reuse and explicit re-sizing, planning only the first release of a split, a one-release plan covering the whole request, sizing happening before the planner and being recorded, a recorded sizing not being re-decided, and the sizing statement preceding the plan in the owner reply.\n\nTest command: `python3 -m unittest tests.test_product tests.test_planner tests.test_telegram` (all 107 tests pass). The repository lint `compileall` check passes too."
+    "last_summary": "Implemented volume sizing of a new product request before any plan.\n\nThe product agent now has a dedicated sizing step (`product.size`) that estimates how much work a request carries and decides between one release and several, using the same read-only repository actions and web search/fetch the planner already uses, so the owner is never asked for facts the agent can research itself. The sizing is stored in the product record (`docs/program/product.json` and `.md`) and included in the product block every role reads, keyed by the request so a sized request keeps its sizing until it is explicitly re-sized.\n\n`plan_project` runs the sizing (when the product agent is enabled) before the planner and before any plan artifact is written. A one-release sizing plans the whole request; a several-release sizing bounds the planner, specification writer and release review to the first release, and the later releases are named with their functionality in the statement and left out of the plan. The sizing statement is returned with the plan result and rendered before the plan in the chat, CLI and client plan output, so the owner learns the sizing first.\n\nTests added for: one-release sizing, split sizing naming every later release and its functionality, a bundle of unrelated compact features staying one release, project research and public-web research before deciding, sizing reuse and explicit re-sizing, planning only the first release of a split, a one-release plan covering the whole request, sizing happening before the planner and being recorded, a recorded sizing not being re-decided, and the sizing statement preceding the plan in the owner reply.\n\nTest command: `python3 -m unittest tests.test_product tests.test_planner tests.test_telegram` (all 107 tests pass). The repository lint `compileall` check passes too.",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_product tests.test_planner tests.test_telegram",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_product tests.test_planner tests.test_telegram",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "fail",
+      "summary": "The change implements a real volume-sizing step for a new product request and threads the resulting statement into the CLI, chat and client plan replies, with tests added for the product sizing helpers and the planner. Two defects block acceptance. First, the attributed diff carries an unrelated client-facing change in the engine's client command surface: the project view now returns the full task list and a merely 'planned' release is reported as the current release. Nothing in this task's specification needs that, and the task's non-goals explicitly exclude any change to the client and its screen; it looks like a fragment of a sibling live-state task committed into this one. Second, the sizing statement is only produced inside planning and is emitted together with the plan reply, so the owner learns the sizing at the same moment the plan already exists, which contradicts the requirement and acceptance criterion that the owner sees the sizing before any plan for the request exists and that planning of the one release begins after that statement.",
+      "requirements": [
+        {
+          "requirement": "FR-1: every new product request is sized before any plan for it exists and is never planned before its sizing is decided",
+          "verdict": "pass",
+          "note": "plan_project computes the sizing (product.size) before the planning model call and raises PlanningError when the sizing fails, so no plan is produced without a sizing when the product agent is enabled."
+        },
+        {
+          "requirement": "FR-2, FR-3, FR-5: sizing judges volume, not feature count; a compact request and a compact request bundling unrelated features are one release",
+          "verdict": "pass",
+          "note": "The sizing prompt and normalization only allow the one_release / several_releases outcome and the plan prompt receives the one_release release-sizing note; the volume judgement is a model decision carried by product.size."
+        },
+        {
+          "requirement": "FR-4, FR-11, FR-13: a several-release request names each later release with its functionality and only the first release is planned",
+          "verdict": "pass",
+          "note": "The sizing model records each release with a title and functionality, sizing_statement lists them for the owner, and plan_project narrows plan_goal to the first release and adds a binding note that the later releases must not become tasks."
+        },
+        {
+          "requirement": "FR-6, FR-14: sizing happens once per new product request and a stated sizing is replaced only on an explicit owner request",
+          "verdict": "pass",
+          "note": "The plan path first loads product.current_sizing for the same request digest and only re-sizes through product.size; current_sizing returns nothing for a different request, so a repeat plan of the same request reuses the recorded sizing unless the owner asks for another. The comment and the call sequence contradict each other slightly (size() is invoked whenever the product agent is enabled), but the recorded sizing guard is in place."
+        },
+        {
+          "requirement": "FR-7, FR-8: facts the estimate needs are researched by the product agent from project material and the public web, never asked of the owner",
+          "verdict": "pass",
+          "note": "product.size uses the existing repo_tools RESEARCH_ACTIONS / execute_repo_action and web_tools provider_for capabilities; no new external interface is added and the owner is not prompted for facts."
+        },
+        {
+          "requirement": "FR-9, FR-10, FR-11: the owner is told the sizing, one release says so and planning of it begins, a split names the later releases and says only the first is planned now",
+          "verdict": "pass",
+          "note": "sizing_statement renders both forms with the functionality of each named release and the phrase that only the first is planned now; chat, cli and client_cli place it ahead of the plan header in their output."
+        },
+        {
+          "requirement": "FR-12, AC-5: the owner sees the sizing statement before any plan for that request exists",
+          "verdict": "fail",
+          "note": "Sizing exists only as a step inside plan_project and the statement is emitted as the first line of the very same reply that already reports the created plan id and its tasks. The owner therefore never receives the sizing while no plan for the request exists, and planning does not begin after the statement but before it."
+        },
+        {
+          "requirement": "AC-1, AC-2, AC-3, AC-6: compact requests stay one release, split requests name later releases and the following planning leaves them untouched",
+          "verdict": "pass",
+          "note": "Covered by the planner tests around the sizing helpers and the narrowed plan goal handed to spec writing, release review and coverage."
+        },
+        {
+          "requirement": "AC-4: an unjudgeable request is sized after the agent reads project or web material and the owner is not asked for it",
+          "verdict": "pass",
+          "note": "The sizing run has the repo and web research actions available and the sizing call is the only source of facts; a failure raises PlanningError instead of asking the owner."
+        },
+        {
+          "requirement": "AC-7: a message that is not a new product request is not sized, and a sized request keeps its sizing until the owner asks for another",
+          "verdict": "pass",
+          "note": "Sizing is scoped to the planning of a request by its digest; a message that never reaches planning is not sized, and current_sizing returns the recorded sizing for the same request."
+        },
+        {
+          "requirement": "Scope: the change stays inside the sizing behaviour and excludes any change to the client, its screen, its project modes, its question rendering or its typed operations",
+          "verdict": "fail",
+          "note": "src/forgel/client_cli.py is changed outside the sizing statement: project_view now emits the whole task list and release_view now treats a 'planned' release as the current release. Both alter what the client shows and are unrelated to volume sizing, matching the excluded surface and looking like a fragment of a sibling live-state task."
+        },
+        {
+          "requirement": "Change quality: every committed file and change belongs to this task, no unrelated, temporary or debug change is attributed",
+          "verdict": "fail",
+          "note": "The client_cli.py project-view and release-view edits are not required by the specification and contradict its explicit non-goals, so the committed change set carries work that belongs to another task."
+        },
+        {
+          "requirement": "Documentation is text, judged by review, and states behavior and stable interfaces without volatile implementation detail",
+          "verdict": "pass",
+          "note": "The added Volume sizing before a plan section in docs/engine-behaviour.md and its acceptance bullet state observable behaviour and outcomes only, with no command, file, timing or internal structure, and no test reads the document."
+        },
+        {
+          "requirement": "Tests: no test is weakened or deleted, and the new behavior is covered by unit tests in the repository gate",
+          "verdict": "pass",
+          "note": "No test removal is reported; tests/test_product.py, tests/test_planner.py and tests/test_telegram.py are extended for the sizing behaviour and the QA command passed."
+        }
+      ],
+      "blocking": [
+        "The sizing statement is produced only inside plan_project and delivered in the same reply as the already created plan, so the owner never sees the sizing before a plan for the request exists and planning starts before the statement, contradicting FR-12/AC-5 (and FR-10's statement-then-planning order).",
+        "Unrelated client-surface changes are committed in src/forgel/client_cli.py (project view emitting the whole task list, a merely 'planned' release reported as the current release); they are not needed by this task, contradict the stated non-goals, and belong to a different task."
+      ],
+      "report": "docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.review.md"
+    },
+    "feedback": [
+      "The sizing statement is produced only inside plan_project and delivered in the same reply as the already created plan, so the owner never sees the sizing before a plan for the request exists and planning starts before the statement, contradicting FR-12/AC-5 (and FR-10's statement-then-planning order).",
+      "Unrelated client-surface changes are committed in src/forgel/client_cli.py (project view emitting the whole task list, a merely 'planned' release reported as the current release); they are not needed by this task, contradict the stated non-goals, and belong to a different task."
+    ],
+    "rework_count": 1,
+    "last_failure": {
+      "kind": "review",
+      "message": "The change implements a real volume-sizing step for a new product request and threads the resulting statement into the CLI, chat and client plan replies, with tests added for the product sizing helpers and the planner. Two defects block acceptance. First, the attributed diff carries an unrelated client-facing change in the engine's client command surface: the project view now returns the full task list and a merely 'planned' release is reported as the current release. Nothing in this task's specification needs that, and the task's non-goals explicitly exclude any change to the client and its screen; it looks like a fragment of a sibling live-state task committed into this one. Second, the sizing statement is only produced inside planning and is emitted together with the plan reply, so the owner learns the sizing at the same moment the plan already exists, which contradicts the requirement and acceptance criterion that the owner sees the sizing before any plan for the request exists and that planning of the one release begins after that statement.",
+      "retryable": false
+    }
   }
 }
