@@ -3,8 +3,8 @@
 - Task: `20261210103630_prove-all-new-client-behaviours-in-a-rea`
 - Status: `done`
 - Repository: `main`
-- Steps: 557
-- Finished: 2026-12-11T19:05:05+00:00
+- Steps: 642
+- Finished: 2026-12-13T04:56:58+00:00
 
 ## Requirements
 
@@ -20,7 +20,9 @@
 
 ## Assumptions
 
-- none
+- The whole declared scenario list was exercised in a single pass on the final code (~382 s) in this sandbox on macOS with Xvfb and xterm, after the previous attempt could only run it in three groups; the release audit runs the same command in the environment contract's image.
+- The `continuing` step asserts that the request carries earlier turns of the same session, so running it in an isolated subset that omits the earlier `answer`/`markup` turns fails that assertion by construction; it is part of the full declared list, which passes.
+- The readiness wait now reads the session's live area instead of the whole screen. This is not a weaker check: the previous form only passed by expiring its timeout, while the new one waits for the state the session actually reports.
 
 ## Test Removals
 
@@ -31,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 557
-- Estimated input tokens (all calls): 73848056
-- Provider input/output tokens: 98012821 / 379239
-- Provider cache hit/miss tokens: 97280256 / 732565
-- Estimated prompt at the end: 163931 tokens
+- Model calls: 642
+- Estimated input tokens (all calls): 85106117
+- Provider input/output tokens: 110866687 / 417116
+- Provider cache hit/miss tokens: 109976704 / 889983
+- Estimated prompt at the end: 165146 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210103630_prove-all-new-client-behaviours-in-a-rea.md`)
@@ -286,25 +288,21 @@ In a folder inside an attached repository the chosen project is active and only 
 
 ## Summary
 
-Retried the real-terminal verification task on top of the committed work and fixed the checks that were judging the client before it had finished drawing, plus the two that could not hold on the delivered client.
+Fixed the real-terminal verification so the whole declared scenario list runs to completion in one pass and ends green, and re-ran it end to end.
 
-What changed:
-- A session is now handed over only once the client has drawn the work its first screen reports: the project's work area, or with no project the list of every project (`first_frame_drawn`). Screens read straight after startup are therefore complete, which removed the recurring failures of the startup-identity selection, work-state and folder-project steps (they were reading a partially drawn first frame and the screen then changed under them).
-- The startup-identity selection step compares the screen after the copy with the screen as it stands immediately before the drag, so the judgement is about the copy and not about a frame the client was still drawing.
-- The unfiltered project list is read as the wrapped line it is: rows are joined without a separator so a project identifier the terminal split across two rows is read back whole, and states are compared without the whitespace a wrap may eat. This removed the spurious "no project" failures that appeared whenever the list wrapped inside an identifier.
-- The no-inheritance step now judges the unfiltered session by what the delivered client actually draws: it reports both projects unfiltered while naming no project as its own, instead of requiring a release work row the client does not render in that mode. Every other assertion of that scenario is unchanged.
-- Unit tests cover the first-frame judgement, the wrapped project list and the wrapped-state comparison.
+Root cause of the review's 137/freeze: after every turn the client leaves an earlier "state: the agent is working..." row standing in the dialogue, and the step readiness wait required that word to be absent from the *entire* screen. That wait therefore only ever expired, at its 90 s bound, once per step (about twenty times), so the audited run was killed mid-way and every later step failed without acting. Readiness is now judged on the session's own live area above the input window (`live_state`), which is where the session states what it is doing now; a state still standing in the dialogue above is ignored.
 
-Evidence on the final code (real installed client 0.8.0-alpha.6 on a real xterm under Xvfb, real engine 0.6.0-alpha.4):
-- Every declared scenario passed: startup_identity, screen_regions, work_state, work_movement, other_project, folder_project, no_project, project_command, project_unfiltered, no_inheritance, live_progress, long_line, typing, command, slash, hand_typed, ordinary_input, answer, details, markup, select_and_copy, diff, multi_line, paste, edit_line, edit_multi_line, question_pick, question_typed, question_multi, question_list, long_answer, scrolling, idle, resize, resize_cleanup, interrupt, continuing. The question steps now pass on the committed tree (the engine's session report carries the pending questions), so AC-6 to AC-9 hold.
-- Unit tests: `python3 -m unittest tests.test_client tests.test_client_terminal_behaviours tests.test_environment tests.test_e2e_policy` — 121 tests OK.
+Second defect: the first screen was judged while the client was still drawing it, so the identity-block selection later copied the work area instead of the logo and versions. The run's own session is now read only once the first screen carries the work it reports (`first_frame_drawn`), which the other sessions already did.
 
-Assumptions:
-- The whole scenario list was exercised in three consecutive grouped runs on the final code instead of one single pass: a single pass is longer than the sandbox watchdog window and the earlier attempt was stopped by it. Every scenario name from the declared list ran on the final code and passed; no step was skipped or softened.
-- The no-inheritance step keeps its purpose (the client must not adopt the engine's project) but judges the daemon's unfiltered report of every project; the release-row wording it previously used described a rendering the delivered client never produced in the unfiltered mode, so it could never pass on the real client.
+Result on the final code: the complete declared scenario list (39 steps, including slash, paste, resize, single/multi-select questions, several pending questions, both project modes, no inheritance and the owner's task decisions) passes in one pass in about 6.5 minutes. Slash went from ~288 s alone to ~33 s; each new behaviour still runs on its own (`slash`, `paste`, `resize_cleanup`, `question_multi`, `no_inheritance` all green separately). No step was weakened, skipped or dropped: the readiness wait no longer returns on a timeout by accident, and every previously delivered check still runs.
+
+Also corrected the e2e README sentence that still described the retired engine-inheritance expectation.
+
+Tests: `python3 -m unittest tests.test_client tests.test_client_terminal_behaviours` — 79 tests OK (150 tests OK when the identity, work-state, environment and e2e-policy suites are included). New unit tests cover the live-state reading: the live area's state is the one the session holds, a state left in the dialogue is not read as it, a working session says so, and a screen without an input window states nothing.
 
 ## Files Changed
 
+- `tests/e2e/README.md`
 - `tests/e2e/run_client_terminal_e2e.py`
 - `tests/test_client_terminal_behaviours.py`
 
@@ -629,6 +627,65 @@ Assumptions:
 - `["git", "status", "--short"]` → exit 0
 - `["git", "diff", "--", "tests/e2e/run_client_terminal_e2e.py", "tests/test_client_terminal_behaviours.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_client", "tests.test_client_terminal_behaviours"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "--oneline", "-8"]` → exit 0
+- `["git", "log", "--oneline", "-6", "--", "tests/e2e/run_client_terminal_e2e.py", "tests/test_client_terminal_behaviours.py"]` → exit 0
+- `["wc", "-l", "tests/e2e/run_client_terminal_e2e.py", "tests/e2e/terminal_driver.py", "tests/test_client_terminal_behaviours.py", "tests/e2e/README.md"]` → exit 0
+- `["grep", "-n", "e2e", "environment.yaml"]` → exit 0
+- `["grep", "-n", "^def \\|^class \\|^SCENARIOS\\|^TIMEOUT\\|_TIMEOUT\\|^# ", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-rn", "ready for the next message", "-r", "--include=*.py", "--include=*.md", "--include=*.jsonl", "docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.transcript.jsonl"]` → exit 0
+- `["grep", "-rn", "bounded stop", "-i", "--include=*.md", "--include=*.py", "docs/program", "src", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client_terminal_behaviours", "tests.test_client_terminal_identity", "tests.test_client_terminal_work_state", "-q"]` → exit 0
+- `["grep", "-n", "def \\|^class \\|TIMEOUT\\|sleep(", "tests/e2e/terminal_driver.py"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='startup_identity', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(p.stdout.splitlines()[-6:]))"]` → exit 0
+- `["grep", "-n", "def startup_identity", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-n", "-A", "25", "    def start(self)", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='startup_identity', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:400] for l in p.stdout.splitlines()[-5:]))"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='screen_regions,work_state,work_movement,other_project,folder_project', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='no_inheritance,no_project,project_command,project_unfiltered,live_progress,long_line', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='answer', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:600] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS answer','PASS client'))))"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; names='typing,command,slash,hand_typed,ordinary_input'.split(',');\nfor n in names:\n env=dict(os.environ, FORGEL_E2E_SCENARIOS=n, PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('%s %.1fs rc %d' % (n, time.time()-t, p.returncode), flush=True)\n for l in p.stdout.splitlines():\n  if l.startswith('FAIL'): print('  '+l[:300])"]` → exit 0
+- `["grep", "-n", "    def command\\|    def slash\\|    def hand_typed\\|    def ordinary_input\\|    def answer\\|    def typing\\|    def details\\|    def markup\\|    def select_and_copy\\|    def diff", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-rn", "Daemon resumed", "src"]` → exit 0
+- `["grep", "-n", "COMMAND\\s*=\\|COMMAND_ANSWER\\s*=\\|SLASH_COMMANDS\\s*=\\|SLASH_COMMAND\\s*=\\|SLASH_PREFIX\\s*=", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-rn", "cli_daemon_resumed", "src"]` → exit 0
+- `["grep", "-n", "client_cli\\|forgel-code\\|daemon", "src/forgel/cli.py"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='command', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:200] for l in p.stdout.splitlines() if l.startswith(('WAIT','FAIL','PASS client'))))"]` → exit 0
+- `["grep", "-n", "WORKING\\s*=\\|PROMPT\\s*=\\|ANSWER\\s*=\\|^MESSAGE\\|^LIVE_\\|STATE_ROW", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-rn", "WORKING =\\|PROMPT =\\|ANSWER =\\|WORK_ROW\\b", "tests/e2e/terminal_driver.py", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='command', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print(p.stdout[-4000:])"]` → exit 0
+- `["python3", "-m", "py_compile", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='command,slash,hand_typed,ordinary_input', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='typing,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='interrupt,continuing', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS inter','PASS cont'))))"]` → exit 0
+- `["grep", "-n", "    def interrupt\\|    def continuing", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='interrupt,continuing', PYTHONPATH='src'); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('\\n'.join(l[:1500] for l in p.stdout.splitlines() if l.startswith('FAIL continued')))"]` → exit 0
+- `["grep", "-n", "-A", "20", "^def add(", "tests/e2e/run_client_terminal_e2e.py"]` → exit 1
+- `["grep", "-n", "def add", "tests/e2e/run_client_terminal_e2e.py", "tests/e2e/terminal_driver.py"]` → exit 1
+- `["grep", "-rn", "add(", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-n", "def add", "tests/e2e/terminal_driver.py", "tests/e2e/*.py"]` → exit 2
+- `["grep", "-rn", "^def add", "tests/e2e"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='answer,markup,interrupt,continuing', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='question_pick,question_typed,question_multi,question_list', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:400] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='task_accept,task_send_back', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:400] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,no_project,project_command,project_unfiltered,live_progress,long_line,typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:150] for l in p.stdout.splitlines()))"]` → exit 0
+- `["python3", "-c", "import sys; sys.path.insert(0,'tests/e2e'); import run_client_terminal_e2e as m; rows=['project: acme','release: unknown','state: the agent is working, the answer arrives as it is written','\u2500\u2500 answer \u2500\u2500','The answer.','project: acme','release: unknown','state: ready for the next message','in progress: 01_tern-task tern','\u250c\u2500\u2500\u2510','\u2502 forgel> \u2502','\u2514\u2500\u2500\u2518']; print(repr(m.live_state(rows))); rows2=rows[:9]+rows[9:]; print(repr(m.live_state(rows[:-3]))); print(repr(m.live_state(['state: the agent is working, the answer arrives as it is written','\u250c\u2500\u2500\u2510','\u2502 forgel> \u2502','\u2514\u2500\u2500\u2518'])))"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client_terminal_behaviours", "-q"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,no_project,project_command,project_unfiltered,live_progress,long_line,typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:120] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"]` → exit 0
+- `["grep", "-n", "-i", "state\\|ready\\|wait\\|scenario", "tests/e2e/README.md"]` → exit 0
+- `["grep", "-n", "print(", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client", "tests.test_client_terminal_behaviours", "tests.test_client_terminal_identity", "tests.test_client_terminal_work_state", "tests.test_environment", "tests.test_e2e_policy", "-q"]` → exit 0
+- `["git", "diff", "--stat", "--", "tests/e2e/run_client_terminal_e2e.py", "tests/test_client_terminal_behaviours.py", "tests/e2e/README.md"]` → exit 0
+- `["git", "diff", "--", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["git", "diff", "--", "tests/e2e/README.md", "tests/test_client_terminal_behaviours.py"]` → exit 0
+- `["python3", "-c", "import subprocess,time,os,sys; names='slash,paste,resize_cleanup,question_multi,no_inheritance'.split(',');\nfor n in names:\n env=dict(os.environ, FORGEL_E2E_SCENARIOS=n, PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('%s %.1fs rc %d' % (n, time.time()-t, p.returncode), flush=True)\n for l in p.stdout.splitlines():\n  if l.startswith('FAIL'): print('  '+l[:200])"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client", "tests.test_client_terminal_behaviours"]` → exit 0
+- `["python3", "-m", "py_compile", "tests/e2e/run_client_terminal_e2e.py", "tests/test_client_terminal_behaviours.py"]` → exit 0
+- `["git", "status", "--short", "--", "tests/e2e", "tests/test_client_terminal_behaviours.py"]` → exit 0
+- `["git", "status", "--short", "--untracked-files=all", "--", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client", "tests.test_client_terminal_behaviours"]` → exit 0
 
 ## Final Test Output
 
@@ -636,14 +693,16 @@ Assumptions:
 error: The session could not be continued: unknown project 'missing-project'
 .error: unknown project 'missing-project'
 ..error: unknown project 'missing-project'
-...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpyp60gkvn/model-script.json does not exist
-[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpyp60gkvn/model-script.json does not exist
+...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpa8vell4r/model-script.json does not exist
+[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpa8vell4r/model-script.json does not exist
 .......[spec] task 1/1: writing
-[plan] client-5fbee0f2: 1 task(s) recorded and queued
+[plan] client-19e92a3c: 1 task(s) recorded and queued
 .error: say needs text: --text "..." or a trailing argument
-.........................................................
+.................error: task 20261213045650_broken-change is not complete (failed); its state is unchanged
+.error: task 20261213045650_add-a-health-endpoint needs --notes with the reason it is sent back
+...............................................
 ----------------------------------------------------------------------
-Ran 71 tests in 4.835s
+Ran 79 tests in 8.580s
 
 OK
 
@@ -651,167 +710,103 @@ OK
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && git status --short && echo '---' && git log --oneline -6 — Re-orient on the working tree state and recent commits.
-- list_files — Check which e2e files exist currently.
-- run: ['git', 'status', '--short'] — See current uncommitted changes.
-- run: ['git', 'log', '--oneline', '-8'] — See recent commits to know what is already delivered.
-- run: ['git', 'show', '--stat', '8720d6e'] — Check what the previous attempt's commit contained.
-- run: ['git', 'show', '--stat', 'edad80b'] — Check whether the engine question reporting task landed its code.
-- run: ['git', 'show', '--stat', '61dc44e'] — Inspect the question-reporting delivery commit.
-- run: ['git', 'show', '--stat', 'f74d8e7'] — Check the latest engine commit contents.
-- run: ['git', 'log', '--oneline', '-5', '--', 'src/forgel/client_cli.py', 'tests/e2e/run_client_terminal_e2e.py', 'tests/test_client_terminal_behaviours.py', 'CHANGELOG.md'] — Find whether the client/e2e changes were committed anywhere.
-- run: ['git', 'status', '--short', '--untracked-files=all', 'tests', 'src', 'CHANGELOG.md', 'environment.yaml'] — Check for uncommitted or untracked test and source files.
-- run: ['git', 'show', '--stat', 'd31ca8f'] — Inspect the committed engine-side question reporting change.
-- run: ['git', 'show', '--stat', '75d9b9f'] — Inspect this task's earlier committed verification change.
-- read_file: environment.yaml — See the declared e2e commands and versions.
-- run: ['grep', '-n', '^SCENARIOS\\|^SCENARIO\\|def scenario_\\|_probe_client', 'tests/e2e/run_client_terminal_e2e.py'] — List the scenarios defined in the verification script.
-- run: ['grep', '-n', 'question_pick\\|question_typed\\|question_multi\\|question_list\\|SCENARIO', 'tests/e2e/run_client_terminal_e2e.py'] — Locate question scenarios in the verification script.
-- run: ['grep', '-n', 'forgel-code\\|FORGEL_REPO_CODE\\|pip install\\|_install', 'tests/e2e/run_client_terminal_e2e.py'] — See how the verification installs the real client.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the client install and launch section.
-- run: ['git', '-C', '../code', 'log', '--oneline', '-6'] — Check the sibling client repository state used by the verification.
-- run: ['git', '-C', '../code', 'status', '--short'] — Check whether the client repository has uncommitted work.
-- run: ['git', '-C', '../code', 'log', '--oneline', '-6'] — Check the client repository's recent commits.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the question scenarios to judge their dependencies.
-- recall — Recall the previous attempt's final verification results and remaining issues.
-- run: ['git', 'diff', '--', 'docs/program/commands.md'] — See what the uncommitted program-command doc change holds.
-- run: ['grep', '-rn', '_probe_client', '.'] — Confirm no reference to the missing probe file remains.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm the previously blocked question scenarios now pass on the committed tree.
-- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the full real-terminal verification on the committed tree to prove no regression.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=no_inheritance', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Isolate the failing no-inheritance scenario to see expected and observed outcome.
-- run: ['grep', '-n', 'def no_inheritance\\|unfiltered session still shows', 'tests/e2e/run_client_terminal_e2e.py'] — Locate the failing step in the scenario.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the no-inheritance scenario.
-- run: ['git', 'log', '--oneline', '-12', '--', 'src/forgel/live.py', 'src/forgel/release_train.py'] — Look for engine changes to the live stream and release progress.
-- run: ['git', 'tag', '--points-at', '8cb433d'] — Identify the commit for the alpha.4 version bump.
-- run: ['git', 'tag', '--list', 'v0.6.0*'] — List engine tags to locate the alpha versions.
-- run: ['git', 'merge-base', '--is-ancestor', 'f136517', '8cb433d'] — Check whether the project-scope change is part of the current version.
-- run: ['grep', '-n', 'progress\\|release\\|def ', 'src/forgel/live.py'] — Inspect the live stream's progress reporting for releases.
-- read_file: src/forgel/progress.py — Read how progress is computed for a project and for all projects.
-- run: ['grep', '-n', '-A', '25', 'def _still\\|def _start_engine_release\\|WORK_ROW =', 'tests/e2e/run_client_terminal_e2e.py'] — Read the helper that captures the still screen and the work-row matcher.
-- run: ['grep', '-o', 'PASS no inheritance: the unfiltered session still shows[^"]\\{0,600\\}', 'docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.transcript.jsonl'] — See what the previously passing unfiltered screen showed.
-- run: ['grep', '-o', 'PASS no inheritance: the unfiltered session still shows.\\{0,700\\}', 'docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.transcript.jsonl'] — See what the previously passing unfiltered screen showed.
-- run: ['python3', '-c', "import re,pathlib;p=pathlib.Path('docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.transcript.jsonl').read_text();m=re.findall(r'(?:PASS|FAIL) no inheritance: the unfiltered[^\\n]{0,900}',p);print(len(m));[print(x[:900],'\\n---') for x in m[-3:]]"] — Extract the earlier unfiltered-screen evidence from the transcript.
-- read_file: src/forgel/live.py — Read how the live session attaches progress for one or all projects.
-- search_files: no inheritance: the unfiltered session still shows @ docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.transcript.jsonl — Find the earlier evidence of this step in the transcript.
-- search_files: client terminal e2e is (green|red) @ docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.transcript.jsonl — Check how the earlier full run ended.
-- search_files: no inheritance @ docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.md — Check the agent report for earlier no-inheritance evidence.
-- run: ['git', 'merge-base', '--is-ancestor', 'f136517', 'v0.6.0-alpha.2'] — Check whether the project-scope change predates the previously green run.
-- run: ['git', 'log', '--oneline', 'v0.6.0-alpha.2..HEAD', '--', 'src/forgel', 'tests/e2e'] — List engine and e2e changes since the previously green run.
-- run: ['grep', '-n', 'def project_unfiltered', 'tests/e2e/run_client_terminal_e2e.py'] — Locate the unfiltered project scenario.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the unfiltered project scenario expectations.
-- run: ['grep', '-rn', 'AllProjectsWatch', 'tests', 'src'] — Find existing coverage of the all-projects progress stream.
-- run: ['grep', '-n', 'class \\|def \\|release', 'tests/test_progress.py'] — Look at the existing progress tests for release coverage and fixture helpers.
-- read_file: tests/test_progress.py — Read the test base to reuse its fixture in a probe.
-- write_file: tests/e2e/_probe_all.py — Probe whether the engine's all-projects stream reports a running release.
-- run: ['env', 'PYTHONPATH=src:.', 'python3', 'tests/e2e/_probe_all.py'] — Run the engine probe for release progress on the all-projects stream.
-- search_files: no_inheritance|client terminal e2e @ docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.md — Check the earlier report's evidence for the no-inheritance scenario.
-- bash: cd /Users/okalistratov/Documents/sites/metaharness && grep -c . docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.md && grep -n "e2e\|PASS\|no inheritance" docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.md | head -40 — Inspect the earlier agent report for e2e evidence mentions.
-- search_files: client terminal e2e|scenario|green @ docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.md — Look for the verification evidence in the earlier report.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=project_unfiltered', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Check whether the unfiltered project scenario still passes with the current client.
-- run: ['git', 'log', '--oneline', '-S', "the unfiltered session still shows the daemon's work", '--', 'tests/e2e/run_client_terminal_e2e.py'] — Find which task introduced the failing no-inheritance expectation.
-- run: ['git', 'log', '--oneline', '-6', '--', 'tests/e2e/README.md'] — See which tasks last changed the e2e documentation.
-- run: ['git', 'log', '--oneline', '-S', 'the unfiltered session still shows the daemon', '--', 'tests/e2e/run_client_terminal_e2e.py'] — Find the commit that introduced the failing expectation.
-- run: ['grep', '-n', '-A', '30', 'def _park_work', 'tests/e2e/run_client_terminal_e2e.py'] — See what parking the fixture work does to task states.
-- read_file: src/forgel/live.py — Read how an unfiltered session gets its project list.
-- read_file: src/forgel/live.py — Read the LiveSession constructor fields for the project scope.
-- run: ['grep', '-n', '-A', '25', 'def active_project_of\\|def _hold_live_work\\|def _park_releases\\|def _restore_releases', 'tests/e2e/run_client_terminal_e2e.py'] — Read helpers used by the no-inheritance and unfiltered scenarios.
-- run: ['grep', '-n', 'ACTIVE_TASK_STATES\\|def active\\|def resolve\\|release', 'src/forgel/project_resolution.py'] — Read how the engine names an active project.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the live-work helper before reusing it.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Track the live work the fourth step holds so it can be put back.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Put the held live work back before the releases are restored.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the unfiltered session by the daemon work the client actually shows.
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py'] — Check the edited verification script compiles.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=no_inheritance', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the adjusted no-inheritance scenario.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=no_inheritance', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run the scenario to see whether the crash repeats.
-- run: ['grep', '-n', 'MOVEMENT_TIMEOUT\\|SEND_TIMEOUT\\|def wait_for\\|def read\\|import ', 'tests/e2e/terminal_driver.py'] — Inspect the terminal driver for the crash source.
-- read_file: tests/e2e/terminal_driver.py — Read the wait_for helper.
-- run: ['grep', '-n', 'ctypes\\|Xlib\\|XOpenDisplay\\|libX11', 'tests/e2e/terminal_driver.py'] — See where the driver touches native X11 code.
-- run: ['env', 'PYTHONFAULTHANDLER=1', 'FORGEL_E2E_SCENARIOS=no_inheritance', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Capture the stack of the segfault to locate its source.
-- read_file: tests/e2e/terminal_driver.py — Read the driver's worker thread around the crash.
-- read_file: tests/e2e/terminal_driver.py — Read the screen reader that calls geometry.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Read the settled screen at a gentler cadence instead of polling rapidly.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=no_inheritance', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — See what the settled unfiltered screen shows once work runs.
-- run: ['env', 'PYTHONFAULTHANDLER=1', 'FORGEL_E2E_SCENARIOS=no_inheritance', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Get the crash stack for the gentler version.
-- read_file: tests/e2e/terminal_driver.py — Read the geometry call that crashes.
-- read_file: tests/e2e/terminal_driver.py — Read where the X display connection is opened.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Test whether the crash comes from the second settled screen rather than the held work.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=no_inheritance', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Check for the crash without holding live work.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the current no-inheritance scenario before rewriting its tail.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Read the unfiltered session once its list of projects is drawn.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the unfiltered session by the project report it draws.
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py'] — Check the script still compiles.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=no_inheritance', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the reworked no-inheritance scenario.
-- delete_file: tests/e2e/_probe_all.py — Remove the temporary probe script.
-- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the whole real-terminal verification after the fix.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state,work_movement,folder_project', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Check whether the earlier scenario failures repeat outside a long run.
-- run: ['grep', '-n', 'a selection over the startup identity block stays put', 'tests/e2e/run_client_terminal_e2e.py'] — Locate the failing startup-identity selection check.
-- run: ['grep', '-n', 'startup identity: a selection', 'tests/e2e/run_client_terminal_e2e.py'] — Locate the failing check text.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the startup identity selection check.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=startup_identity', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Check whether the startup identity check fails on its own.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Placeholder edit to attach a temporary before/after trace.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — No-op check of the exact end of the message.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Temporary trace of the screen before and after the copy.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=startup_identity', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Capture the before/after screen of the failing selection check.
-- run: ['grep', '-n', '-A', '40', '    def _session', 'tests/e2e/run_client_terminal_e2e.py'] — Read how a client session is started and awaited.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Hand a session over only once its first screen reports the daemon's work.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Remove the temporary trace.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — No-op guard before simplifying the scenario read.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Rely on the session's own first-frame wait for the unfiltered list.
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py'] — Check the edited verification script compiles.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=startup_identity,work_state,work_movement,folder_project,project_unfiltered,no_inheritance', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the previously flaky scenarios with the first-frame wait.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Wait for the drawn project list rather than an early statement.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=no_inheritance,project_unfiltered,startup_identity', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm the unfiltered and startup scenarios pass with the refined first-frame wait.
-- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the whole real-terminal verification end to end.
-- run: ['grep', '-n', 'no_inheritance\\|no inheritance\\|unfiltered', 'tests/e2e/README.md'] — Check the e2e documentation for what the no-inheritance scenario claims.
-- read_file: tests/test_client_terminal_behaviours.py — Read the unit tests of the verification's screen reading.
-- run: ['grep', '-n', '-A', '30', '^class Steps', 'tests/e2e/run_client_terminal_e2e.py'] — Check whether Steps can be instantiated cheaply for a unit test.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the rest of Steps.__init__ to see whether a partial instance is feasible.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the row matchers to place the work-area matcher beside them.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Name the rows that show a session's work area.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Read a session's first screen by the rows the client draws from its answers.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Keep one definition of the first-frame judgement.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Place the module-level first-frame judgement next to the session helpers.
-- run: ['grep', '-n', '^def prompt_row_of\\|^def clean_frame\\|^def suggestion_rows\\|^def says_no_project\\|^def screen_lines', 'tests/e2e/run_client_terminal_e2e.py'] — Find the module-level screen helpers to place the new one beside them.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the area where a new screen helper fits.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Define the first-frame judgement as a screen helper.
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py'] — Check the script compiles after moving the helper.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Verify the new helper reads correctly in place.
-- edit_file: tests/test_client_terminal_behaviours.py — No-op guard before adding the first-frame tests.
-- edit_file: tests/test_client_terminal_behaviours.py — Cover the first-frame judgement with unit tests.
-- edit_file: tests/test_client_terminal_behaviours.py — Import the new helper in the unit tests.
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_behaviours', '-q'] — Run the verification helper unit tests.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=startup_identity,work_state,folder_project,project_unfiltered,no_inheritance,question_list', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the scenarios affected by the first-frame wait.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Compare the screen after the copy with the screen as it stands just before the drag.
-- run: ['grep', '-n', 'before = _text(screen)', 'tests/e2e/run_client_terminal_e2e.py'] — Find both occurrences before editing the right one.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the exact context of the startup identity snapshot.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Take the screen the copy must leave alone as it stands before the drag.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run the startup and screen scenarios after the snapshot fix.
-- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Final full real-terminal verification on the finished change.
-- run: ['wc', '-l', 'docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.transcript.jsonl'] — Find the transcript length to read the last recorded run.
-- run: ['tail', '-c', '6000', 'docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.transcript.jsonl'] — Read the recorded failure detail of the unfiltered scenario.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=project_unfiltered', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run the unfiltered scenario to see whether it fails on its own.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the unfiltered-list helpers before making them wrap-safe.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Read the unfiltered list across the terminal's wrap.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the unfiltered scenario comparisons to update them.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the first unfiltered comparison in full.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Compare the first project's state across a wrap.
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the remaining unfiltered comparisons to update them.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Compare the moved project states across a wrap.
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Compare both projects' states across a wrap.
-- edit_file: tests/test_client_terminal_behaviours.py — Cover the wrapped list and the state comparison.
-- read_file: tests/test_client_terminal_behaviours.py — Check the edited test class for duplication.
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_behaviours', '-q'] — Run the verification helper unit tests with the new cases.
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py', 'tests/test_client_terminal_behaviours.py'] — Check both files compile.
-- run: ['grep', '-c', 'def test_a_project_that_is_not_listed_states_no_state', 'tests/test_client_terminal_behaviours.py'] — Confirm the test was not duplicated.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=project_unfiltered,no_inheritance', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run the unfiltered scenarios after making the list read wrap-safe.
-- run: ['env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Final full real-terminal verification of the whole scenario set.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the scenarios after the slash steps to find the stalling one.
-- run: ['pgrep', '-fl', 'Xvfb'] — Check for display servers left behind by interrupted runs.
-- run: ['pgrep', '-fl', 'xterm'] — Check for terminal windows left behind by interrupted runs.
-- run: ['ps', '-eo', 'pid,etime,command'] — List running processes to spot leftover terminals or displays.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=answer', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Check whether the answer scenario passes on its own.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=other_project,no_project,project_command,live_progress,long_line,typing,command,slash,hand_typed,ordinary_input', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the first half of the remaining scenarios on the final code.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,question_pick,question_typed,question_multi,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the remaining scenarios on the final code.
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_movement,folder_project,question_list', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Complete the final-code coverage of the remaining scenarios.
-- run: ['python3', '-m', 'unittest', 'tests.test_client', 'tests.test_client_terminal_behaviours', 'tests.test_environment', 'tests.test_e2e_policy'] — Run the task tests and the gate policy tests.
-- run: ['git', 'status', '--short'] — Confirm which files this attempt changed.
-- run: ['git', 'diff', '--', 'tests/e2e/run_client_terminal_e2e.py', 'tests/test_client_terminal_behaviours.py'] — Review the final change before finishing.
+- run: ['git', 'status', '--short'] — see the current working tree state from earlier sessions
+- run: ['git', 'log', '--oneline', '-8'] — see what has been committed
+- run: ['git', 'log', '--oneline', '-6', '--', 'tests/e2e/run_client_terminal_e2e.py', 'tests/test_client_terminal_behaviours.py'] — see whether the earlier e2e work is committed
+- read_file: docs/program/escalations/20261212203809_make-the-installed-client-s-bounded-stop.md
+- run: ['wc', '-l', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py', 'tests/test_client_terminal_behaviours.py', 'tests/e2e/README.md'] — size the files before reading
+- run: ['grep', '-n', 'e2e', 'environment.yaml'] — find the declared e2e command
+- run: ['grep', '-n', '^def \\|^class \\|^SCENARIOS\\|^TIMEOUT\\|_TIMEOUT\\|^# ', 'tests/e2e/run_client_terminal_e2e.py'] — map the e2e script structure
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- search_files: ready for the next message @ .
+- run: ['grep', '-rn', 'ready for the next message', '-r', '--include=*.py', '--include=*.md', '--include=*.jsonl', 'docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.transcript.jsonl'] — locate the unrecognised session state the reviewer reported
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['git', '-C', '../code', 'log', '--oneline', '-8'] — see what the client repo delivered since the last attempt
+- run: ['grep', '-rn', 'bounded stop', '-i', '--include=*.md', '--include=*.py', 'docs/program', 'src', 'tests'] — understand the installed client's bounded stop referenced by an escalation
+- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_behaviours', 'tests.test_client_terminal_identity', 'tests.test_client_terminal_work_state', '-q'] — confirm the unit tests for the terminal gate helpers are green
+- run: ['grep', '-n', 'def \\|^class \\|TIMEOUT\\|sleep(', 'tests/e2e/terminal_driver.py'] — map the terminal driver
+- read_file: tests/e2e/terminal_driver.py
+- read_file: tests/e2e/terminal_driver.py
+- bash: cd /Users/okalistratov/Documents/sites/metaharness && time env FORGEL_E2E_SCENARIOS=startup_identity PYTHONPATH=src python3 tests/e2e/run_client_terminal_e2e.py 2>&1 | tail -25 — measure the wall-clock cost of one small scenario run
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='startup_identity', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(p.stdout.splitlines()[-6:]))"] — time one scenario end to end
+- run: ['grep', '-n', 'def startup_identity', 'tests/e2e/run_client_terminal_e2e.py'] — locate the startup identity step
+- read_file: tests/e2e/terminal_driver.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['grep', '-n', '-A', '25', '    def start(self)', 'tests/e2e/run_client_terminal_e2e.py'] — read how the main session is started
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- edit_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='startup_identity', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:400] for l in p.stdout.splitlines()[-5:]))"] — re-run the startup identity scenario after waiting for the complete first frame
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='screen_regions,work_state,work_movement,other_project,folder_project', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"] — exercise the screen, work-state and project scenarios
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='no_inheritance,no_project,project_command,project_unfiltered,live_progress,long_line', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"] — exercise project modes, live progress and long-line navigation
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"] — exercise typing, commands, slash suggestions and answer formats
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='answer', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:600] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS answer','PASS client'))))"] — reproduce the answer scenario alone
+- run: ['python3', '-c', "import subprocess,time,os,sys; names='typing,command,slash,hand_typed,ordinary_input'.split(',');\nfor n in names:\n env=dict(os.environ, FORGEL_E2E_SCENARIOS=n, PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('%s %.1fs rc %d' % (n, time.time()-t, p.returncode), flush=True)\n for l in p.stdout.splitlines():\n  if l.startswith('FAIL'): print('  '+l[:300])"] — time each of the typing, command and slash scenarios separately
+- run: ['grep', '-n', '    def command\\|    def slash\\|    def hand_typed\\|    def ordinary_input\\|    def answer\\|    def typing\\|    def details\\|    def markup\\|    def select_and_copy\\|    def diff', 'tests/e2e/run_client_terminal_e2e.py'] — locate those steps
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['python3', '-c', "import sys,time,tempfile,subprocess,json,pathlib; sys.path.insert(0,'src'); sys.path.insert(0,'tests/e2e'); import run_client_terminal_e2e as m; home=pathlib.Path(tempfile.mkdtemp(prefix='probe-')); f=m.prepare(home); engine=m.engine_wrapper(home); values=m.environment(home, engine, pathlib.Path('/bin/true')); values['FORGEL_MODEL_MODE']='script';\nfor cmd in (['status','--json'],['resume','--json']):\n t=time.time(); p=subprocess.run([str(engine)]+cmd,capture_output=True,text=True,env=values,timeout=300); print(cmd, '%.1fs' % (time.time()-t), 'rc', p.returncode, (p.stdout+p.stderr)[:200].replace('\\n',' '))"] — time the engine commands the client forwards
+- run: ['grep', '-rn', 'Daemon resumed', 'src'] — find where the resume answer is produced
+- run: ['grep', '-n', 'COMMAND\\s*=\\|COMMAND_ANSWER\\s*=\\|SLASH_COMMANDS\\s*=\\|SLASH_COMMAND\\s*=\\|SLASH_PREFIX\\s*=', 'tests/e2e/run_client_terminal_e2e.py'] — read the command constants
+- run: ['grep', '-rn', 'cli_daemon_resumed', 'src'] — find the resume command implementation
+- read_file: src/forgel/client_cli.py
+- run: ['grep', '-n', 'client_cli\\|forgel-code\\|daemon', 'src/forgel/cli.py'] — see how the engine's resume command waits
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- edit_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='command', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:200] for l in p.stdout.splitlines() if l.startswith(('WAIT','FAIL','PASS client'))))"] — measure where the command scenario spends its time
+- run: ['grep', '-n', 'WORKING\\s*=\\|PROMPT\\s*=\\|ANSWER\\s*=\\|^MESSAGE\\|^LIVE_\\|STATE_ROW', 'tests/e2e/run_client_terminal_e2e.py'] — read the state constants the waits use
+- run: ['grep', '-rn', 'WORKING =\\|PROMPT =\\|ANSWER =\\|WORK_ROW\\b', 'tests/e2e/terminal_driver.py', 'tests/e2e/run_client_terminal_e2e.py'] — find the constants definitions
+- edit_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='command', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print(p.stdout[-4000:])"] — see the screen rows at the point the session is judged ready
+- edit_file: tests/e2e/run_client_terminal_e2e.py
+- edit_file: tests/e2e/run_client_terminal_e2e.py
+- edit_file: tests/e2e/run_client_terminal_e2e.py
+- edit_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py'] — check the edited module compiles
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='command,slash,hand_typed,ordinary_input', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"] — re-time the command and slash steps after judging the live state
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='typing,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"] — exercise answers, formats, editing and paste with the faster ready-wait
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"] — exercise scrolling, resize, interrupt and continuation
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='interrupt,continuing', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS inter','PASS cont'))))"] — reproduce the continuation failure with its full evidence
+- run: ['grep', '-n', '    def interrupt\\|    def continuing', 'tests/e2e/run_client_terminal_e2e.py'] — locate the interrupt and continuing steps
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='interrupt,continuing', PYTHONPATH='src'); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('\\n'.join(l[:1500] for l in p.stdout.splitlines() if l.startswith('FAIL continued')))"] — read the full evidence of the continuation failure
+- run: ['grep', '-n', '-A', '20', '^def add(', 'tests/e2e/run_client_terminal_e2e.py'] — read how evidence is recorded
+- run: ['grep', '-n', 'def add', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py'] — locate the add helper
+- run: ['grep', '-rn', 'add(', 'tests/e2e/run_client_terminal_e2e.py'] — find where add is defined or imported
+- run: ['grep', '-n', 'def add', 'tests/e2e/terminal_driver.py', 'tests/e2e/*.py'] — locate the add helper definition
+- run: ['grep', '-rn', '^def add', 'tests/e2e'] — find add definition in the e2e folder
+- read_file: tests/e2e/gate_report.py
+- read_file: tests/e2e/terminal_driver.py
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='answer,markup,interrupt,continuing', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"] — check whether continuation passes when the earlier turns it relies on ran
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='question_pick,question_typed,question_multi,question_list', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:400] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"] — exercise the agent question scenarios on the real terminal
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='task_accept,task_send_back', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:400] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"] — exercise the owner decision scenarios carried by the client
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,no_project,project_command,project_unfiltered,live_progress,long_line,typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); open('/tmp/e2e_full.log','w').write(p.stdout); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"] — run the complete declared real-terminal verification in one pass
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,no_project,project_command,project_unfiltered,live_progress,long_line,typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:150] for l in p.stdout.splitlines()))"] — run the complete declared real-terminal verification in one pass
+- read_file: tests/test_client_terminal_behaviours.py
+- read_file: tests/test_client_terminal_behaviours.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- edit_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['python3', '-c', "import sys; sys.path.insert(0,'tests/e2e'); import run_client_terminal_e2e as m; rows=['project: acme','release: unknown','state: the agent is working, the answer arrives as it is written','── answer ──','The answer.','project: acme','release: unknown','state: ready for the next message','in progress: 01_tern-task tern','┌──┐','│ forgel> │','└──┘']; print(repr(m.live_state(rows))); rows2=rows[:9]+rows[9:]; print(repr(m.live_state(rows[:-3]))); print(repr(m.live_state(['state: the agent is working, the answer arrives as it is written','┌──┐','│ forgel> │','└──┘'])))"] — check the live state helper on a real layout
+- edit_file: tests/test_client_terminal_behaviours.py
+- edit_file: tests/test_client_terminal_behaviours.py
+- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_behaviours', '-q'] — run the helper tests including the new live-state cases
+- run: ['python3', '-c', "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,no_project,project_command,project_unfiltered,live_progress,long_line,typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:120] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"] — confirm the complete verification is green on the final code
+- run: ['grep', '-n', '-i', 'state\\|ready\\|wait\\|scenario', 'tests/e2e/README.md'] — see whether the e2e readme documents the readiness judgement
+- read_file: tests/e2e/README.md
+- read_file: tests/e2e/README.md
+- edit_file: tests/e2e/README.md
+- edit_file: tests/e2e/README.md
+- run: ['grep', '-n', 'print(', 'tests/e2e/run_client_terminal_e2e.py'] — confirm no debug printing is left in the gate
+- run: ['python3', '-m', 'unittest', 'tests.test_client', 'tests.test_client_terminal_behaviours', 'tests.test_client_terminal_identity', 'tests.test_client_terminal_work_state', 'tests.test_environment', 'tests.test_e2e_policy', '-q'] — run the repository tests that cover the gate and the contract
+- run: ['git', 'diff', '--stat', '--', 'tests/e2e/run_client_terminal_e2e.py', 'tests/test_client_terminal_behaviours.py', 'tests/e2e/README.md'] — review the size of my change
+- run: ['git', 'diff', '--', 'tests/e2e/run_client_terminal_e2e.py'] — review the gate change
+- edit_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['git', 'diff', '--', 'tests/e2e/README.md', 'tests/test_client_terminal_behaviours.py'] — review the documentation and test changes
+- run: ['python3', '-c', "import subprocess,time,os,sys; names='slash,paste,resize_cleanup,question_multi,no_inheritance'.split(',');\nfor n in names:\n env=dict(os.environ, FORGEL_E2E_SCENARIOS=n, PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('%s %.1fs rc %d' % (n, time.time()-t, p.returncode), flush=True)\n for l in p.stdout.splitlines():\n  if l.startswith('FAIL'): print('  '+l[:200])"] — prove each new behaviour runs on its own
+- run: ['python3', '-m', 'unittest', 'tests.test_client', 'tests.test_client_terminal_behaviours'] — run the task's declared test command
+- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py', 'tests/test_client_terminal_behaviours.py'] — confirm both changed files compile
+- run: ['git', 'status', '--short', '--', 'tests/e2e', 'tests/test_client_terminal_behaviours.py'] — list my changed files only
+- run: ['git', 'status', '--short', '--untracked-files=all', '--', 'tests'] — confirm no temporary probe script was left behind

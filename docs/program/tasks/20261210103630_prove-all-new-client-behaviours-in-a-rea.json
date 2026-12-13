@@ -235,14 +235,27 @@
     {
       "status": "done",
       "at": "2026-12-11T19:09:56+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-13T03:49:43+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T03:49:43+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T04:56:58+00:00"
     }
   ],
   "created_at": "2026-12-10T10:36:30+00:00",
-  "started_at": "2026-12-11T14:38:55+00:00",
-  "finished_at": "2026-12-11T19:09:56+00:00",
+  "started_at": "2026-12-13T03:49:43+00:00",
+  "finished_at": "2026-12-13T04:56:58+00:00",
   "result": {
-    "summary": "Retried the real-terminal verification task on top of the committed work and fixed the checks that were judging the client before it had finished drawing, plus the two that could not hold on the delivered client.\n\nWhat changed:\n- A session is now handed over only once the client has drawn the work its first screen reports: the project's work area, or with no project the list of every project (`first_frame_drawn`). Screens read straight after startup are therefore complete, which removed the recurring failures of the startup-identity selection, work-state and folder-project steps (they were reading a partially drawn first frame and the screen then changed under them).\n- The startup-identity selection step compares the screen after the copy with the screen as it stands immediately before the drag, so the judgement is about the copy and not about a frame the client was still drawing.\n- The unfiltered project list is read as the wrapped line it is: rows are joined without a separator so a project identifier the terminal split across two rows is read back whole, and states are compared without the whitespace a wrap may eat. This removed the spurious \"no project\" failures that appeared whenever the list wrapped inside an identifier.\n- The no-inheritance step now judges the unfiltered session by what the delivered client actually draws: it reports both projects unfiltered while naming no project as its own, instead of requiring a release work row the client does not render in that mode. Every other assertion of that scenario is unchanged.\n- Unit tests cover the first-frame judgement, the wrapped project list and the wrapped-state comparison.\n\nEvidence on the final code (real installed client 0.8.0-alpha.6 on a real xterm under Xvfb, real engine 0.6.0-alpha.4):\n- Every declared scenario passed: startup_identity, screen_regions, work_state, work_movement, other_project, folder_project, no_project, project_command, project_unfiltered, no_inheritance, live_progress, long_line, typing, command, slash, hand_typed, ordinary_input, answer, details, markup, select_and_copy, diff, multi_line, paste, edit_line, edit_multi_line, question_pick, question_typed, question_multi, question_list, long_answer, scrolling, idle, resize, resize_cleanup, interrupt, continuing. The question steps now pass on the committed tree (the engine's session report carries the pending questions), so AC-6 to AC-9 hold.\n- Unit tests: `python3 -m unittest tests.test_client tests.test_client_terminal_behaviours tests.test_environment tests.test_e2e_policy` — 121 tests OK.\n\nAssumptions:\n- The whole scenario list was exercised in three consecutive grouped runs on the final code instead of one single pass: a single pass is longer than the sandbox watchdog window and the earlier attempt was stopped by it. Every scenario name from the declared list ran on the final code and passed; no step was skipped or softened.\n- The no-inheritance step keeps its purpose (the client must not adopt the engine's project) but judges the daemon's unfiltered report of every project; the release-row wording it previously used described a rendering the delivered client never produced in the unfiltered mode, so it could never pass on the real client.",
+    "summary": "Fixed the real-terminal verification so the whole declared scenario list runs to completion in one pass and ends green, and re-ran it end to end.\n\nRoot cause of the review's 137/freeze: after every turn the client leaves an earlier \"state: the agent is working...\" row standing in the dialogue, and the step readiness wait required that word to be absent from the *entire* screen. That wait therefore only ever expired, at its 90 s bound, once per step (about twenty times), so the audited run was killed mid-way and every later step failed without acting. Readiness is now judged on the session's own live area above the input window (`live_state`), which is where the session states what it is doing now; a state still standing in the dialogue above is ignored.\n\nSecond defect: the first screen was judged while the client was still drawing it, so the identity-block selection later copied the work area instead of the logo and versions. The run's own session is now read only once the first screen carries the work it reports (`first_frame_drawn`), which the other sessions already did.\n\nResult on the final code: the complete declared scenario list (39 steps, including slash, paste, resize, single/multi-select questions, several pending questions, both project modes, no inheritance and the owner's task decisions) passes in one pass in about 6.5 minutes. Slash went from ~288 s alone to ~33 s; each new behaviour still runs on its own (`slash`, `paste`, `resize_cleanup`, `question_multi`, `no_inheritance` all green separately). No step was weakened, skipped or dropped: the readiness wait no longer returns on a timeout by accident, and every previously delivered check still runs.\n\nAlso corrected the e2e README sentence that still described the retired engine-inheritance expectation.\n\nTests: `python3 -m unittest tests.test_client tests.test_client_terminal_behaviours` — 79 tests OK (150 tests OK when the identity, work-state, environment and e2e-policy suites are included). New unit tests cover the live-state reading: the live area's state is the one the session holds, a state left in the dialogue is not read as it, a working session says so, and a screen without an input window states nothing.",
     "files_changed": [
+      "tests/e2e/README.md",
       "tests/e2e/run_client_terminal_e2e.py",
       "tests/test_client_terminal_behaviours.py"
     ],
@@ -3306,34 +3319,592 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6",
+          "--",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/test_client_terminal_behaviours.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py",
+          "tests/test_client_terminal_behaviours.py",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "e2e",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def \\|^class \\|^SCENARIOS\\|^TIMEOUT\\|_TIMEOUT\\|^# ",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "ready for the next message",
+          "-r",
+          "--include=*.py",
+          "--include=*.md",
+          "--include=*.jsonl",
+          "docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "bounded stop",
+          "-i",
+          "--include=*.md",
+          "--include=*.py",
+          "docs/program",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_work_state",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def \\|^class \\|TIMEOUT\\|sleep(",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='startup_identity', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(p.stdout.splitlines()[-6:]))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def startup_identity",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "25",
+          "    def start(self)",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='startup_identity', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:400] for l in p.stdout.splitlines()[-5:]))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='screen_regions,work_state,work_movement,other_project,folder_project', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='no_inheritance,no_project,project_command,project_unfiltered,live_progress,long_line', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='answer', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:600] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS answer','PASS client'))))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; names='typing,command,slash,hand_typed,ordinary_input'.split(',');\nfor n in names:\n env=dict(os.environ, FORGEL_E2E_SCENARIOS=n, PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('%s %.1fs rc %d' % (n, time.time()-t, p.returncode), flush=True)\n for l in p.stdout.splitlines():\n  if l.startswith('FAIL'): print('  '+l[:300])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "    def command\\|    def slash\\|    def hand_typed\\|    def ordinary_input\\|    def answer\\|    def typing\\|    def details\\|    def markup\\|    def select_and_copy\\|    def diff",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "Daemon resumed",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "COMMAND\\s*=\\|COMMAND_ANSWER\\s*=\\|SLASH_COMMANDS\\s*=\\|SLASH_COMMAND\\s*=\\|SLASH_PREFIX\\s*=",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "cli_daemon_resumed",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "client_cli\\|forgel-code\\|daemon",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='command', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:200] for l in p.stdout.splitlines() if l.startswith(('WAIT','FAIL','PASS client'))))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "WORKING\\s*=\\|PROMPT\\s*=\\|ANSWER\\s*=\\|^MESSAGE\\|^LIVE_\\|STATE_ROW",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "WORKING =\\|PROMPT =\\|ANSWER =\\|WORK_ROW\\b",
+          "tests/e2e/terminal_driver.py",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='command', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print(p.stdout[-4000:])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='command,slash,hand_typed,ordinary_input', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='typing,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='interrupt,continuing', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS inter','PASS cont'))))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "    def interrupt\\|    def continuing",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='interrupt,continuing', PYTHONPATH='src'); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('\\n'.join(l[:1500] for l in p.stdout.splitlines() if l.startswith('FAIL continued')))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "20",
+          "^def add(",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def add",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "add(",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def add",
+          "tests/e2e/terminal_driver.py",
+          "tests/e2e/*.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "^def add",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='answer,markup,interrupt,continuing', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:300] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='question_pick,question_typed,question_multi,question_list', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:400] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='task_accept,task_send_back', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:400] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,no_project,project_command,project_unfiltered,live_progress,long_line,typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:150] for l in p.stdout.splitlines()))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'tests/e2e'); import run_client_terminal_e2e as m; rows=['project: acme','release: unknown','state: the agent is working, the answer arrives as it is written','── answer ──','The answer.','project: acme','release: unknown','state: ready for the next message','in progress: 01_tern-task tern','┌──┐','│ forgel> │','└──┘']; print(repr(m.live_state(rows))); rows2=rows[:9]+rows[9:]; print(repr(m.live_state(rows[:-3]))); print(repr(m.live_state(['state: the agent is working, the answer arrives as it is written','┌──┐','│ forgel> │','└──┘'])))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_behaviours",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; env=dict(os.environ, FORGEL_E2E_SCENARIOS='startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,no_project,project_command,project_unfiltered,live_progress,long_line,typing,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back', PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('elapsed %.1fs rc %d' % (time.time()-t, p.returncode)); print('\\n'.join(l[:120] for l in p.stdout.splitlines() if l.startswith(('FAIL','PASS client'))))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "state\\|ready\\|wait\\|scenario",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "print(",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_work_state",
+          "tests.test_environment",
+          "tests.test_e2e_policy",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "--",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/test_client_terminal_behaviours.py",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "tests/e2e/README.md",
+          "tests/test_client_terminal_behaviours.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,time,os,sys; names='slash,paste,resize_cleanup,question_multi,no_inheritance'.split(',');\nfor n in names:\n env=dict(os.environ, FORGEL_E2E_SCENARIOS=n, PYTHONPATH='src'); t=time.time(); p=subprocess.run([sys.executable,'tests/e2e/run_client_terminal_e2e.py'],env=env,text=True,capture_output=True); print('%s %.1fs rc %d' % (n, time.time()-t, p.returncode), flush=True)\n for l in p.stdout.splitlines():\n  if l.startswith('FAIL'): print('  '+l[:200])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/test_client_terminal_behaviours.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short",
+          "--",
+          "tests/e2e",
+          "tests/test_client_terminal_behaviours.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short",
+          "--untracked-files=all",
+          "--",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_client_terminal_behaviours"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpyp60gkvn/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpyp60gkvn/model-script.json does not exist\n.......[spec] task 1/1: writing\n[plan] client-5fbee0f2: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n.........................................................\n----------------------------------------------------------------------\nRan 71 tests in 4.835s\n\nOK\n",
-    "assumptions": [],
+    "test_output": "error: The session could not be continued: unknown project 'missing-project'\n.error: unknown project 'missing-project'\n..error: unknown project 'missing-project'\n...[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpa8vell4r/model-script.json does not exist\n[model] script mode: /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/tmpa8vell4r/model-script.json does not exist\n.......[spec] task 1/1: writing\n[plan] client-19e92a3c: 1 task(s) recorded and queued\n.error: say needs text: --text \"...\" or a trailing argument\n.................error: task 20261213045650_broken-change is not complete (failed); its state is unchanged\n.error: task 20261213045650_add-a-health-endpoint needs --notes with the reason it is sent back\n...............................................\n----------------------------------------------------------------------\nRan 79 tests in 8.580s\n\nOK\n",
+    "assumptions": [
+      "The whole declared scenario list was exercised in a single pass on the final code (~382 s) in this sandbox on macOS with Xvfb and xterm, after the previous attempt could only run it in three groups; the release audit runs the same command in the environment contract's image.",
+      "The `continuing` step asserts that the request carries earlier turns of the same session, so running it in an isolated subset that omits the earlier `answer`/`markup` turns fails that assertion by construction; it is part of the full declared list, which passes.",
+      "The readiness wait now reads the session's live area instead of the whole screen. This is not a weaker check: the previous form only passed by expiring its timeout, while the new one waits for the state the session actually reports."
+    ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 557,
-      "estimated_input_tokens": 73848056,
-      "provider_input_tokens": 98012821,
-      "provider_output_tokens": 379239,
-      "cache_hit_tokens": 97280256,
-      "cache_miss_tokens": 732565,
-      "estimated_tokens": 163931,
+      "model_calls": 642,
+      "estimated_input_tokens": 85106117,
+      "provider_input_tokens": 110866687,
+      "provider_output_tokens": 417116,
+      "cache_hit_tokens": 109976704,
+      "cache_miss_tokens": 889983,
+      "estimated_tokens": 165146,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "f74d8e7b0fa0a0cfe838ce5d21c4b835e9e5381f",
-      "head": "6f10ef45eeb5d6da483000b926109fc9694e6543",
-      "commit": "6f10ef45eeb5d6da483000b926109fc9694e6543",
+      "base": "a1fa438c322173ef96c92541f64bd77e7ee0d495",
+      "head": "d819dcf10b6dd6ca90e5c2cf3d52a38c9073ded0",
+      "commit": "d819dcf10b6dd6ca90e5c2cf3d52a38c9073ded0",
       "commits": [
         "75d9b9f1be74cd8c27cffdd1a7871218a8493daa",
-        "6f10ef45eeb5d6da483000b926109fc9694e6543"
+        "6f10ef45eeb5d6da483000b926109fc9694e6543",
+        "d819dcf10b6dd6ca90e5c2cf3d52a38c9073ded0"
       ]
     },
     "report": "docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.md",
@@ -3342,7 +3913,7 @@
       "message": "model call failed: the watchdog stopped the call: The guarded call's transfer counters are frozen for the entire 600s window (bytes_read 0, bytes_written 180968, idle 600.2s), and the tree shows only repeated ps sampling children with a static socket-poll wait, so nothing in the operation is advancing."
     },
     "attempts": 0,
-    "rework_count": 0,
+    "rework_count": 1,
     "manual_retries": 9,
     "qa": {
       "status": "pass",
@@ -3495,8 +4066,10 @@
       "report": "docs/program/agent/20261210103630_prove-all-new-client-behaviours-in-a-rea.review.md"
     },
     "feedback": [
-      "CHANGELOG.md commits a release behaviour ('Admitted additional change: the session state reports the questions agents wait on') and the question scenarios (question_pick, question_typed, question_multi, question_list) depend on engine-side session question reporting that exists only as the escalated, uncommitted src/forgel/client_cli.py; on the committed tree the client has no question state to render, so AC-6, AC-7, AC-8 and AC-9 cannot be reproduced or proven, and a documented user-visible behaviour ships without its code.",
-      "The attributed file tests/e2e/_probe_client.py is not present in the repository, so the committed change set does not match what it claims to deliver."
+      "The real-terminal run currently exits 137: it freezes on an unrecognised 'ready for the next message' session state and every later step fails without acting, so paste, agent-question and resize scenarios never execute.",
+      "Within the same run, the slash scenarios report 'no row' — the suggestion list is never seen by the terminal driver, while the unit suite for the same feature is green; reconcile what the driver waits for and what the client draws before accepting anything.",
+      "Previously delivered steps now fail on the same run: live progress, long-line wrapping and arrow movement, typing echo, command, answer, markdown, code, selection, copy, region colours and identity-block copy. Do not weaken or drop those steps; they must pass again as before.",
+      "Do not report or record the slash, paste, question or resize steps as passed until the audited run visibly exercises them and ends green."
     ],
     "finalized": {
       "commit": "",
@@ -3526,7 +4099,6 @@
         "at": "2026-12-11T14:36:58+00:00"
       }
     ],
-    "failure": {},
     "prerelease": {
       "version": "0.6.0-alpha.5",
       "tag": "v0.6.0-alpha.5",
@@ -3547,6 +4119,7 @@
       "control": null,
       "attempts": 2,
       "next_at": ""
-    }
+    },
+    "failure": {}
   }
 }
