@@ -270,6 +270,29 @@ its sizing until the owner explicitly asks for another one, and a message that
 answers a question or changes work already under way is not sized as a new
 request.
 
+**Editing the roadmap from chat.** The roadmap is the owner's working tool. On
+an explicit owner instruction, the chat agent adds a later release together
+with the functionality it must cover, removes a later release or a named piece
+of its functionality, changes what a later release must cover, or moves a
+named piece of functionality from one later release to another. An added
+later release takes the place the owner named, or goes after the last later
+release when no place was named. An edit preserves every entry the owner did
+not name exactly as it was, with the same wording, the same order and the same
+later release. Only later releases that have not started are changed: a
+release already in progress keeps its plan, its tasks and its stage. An edit
+never plans, starts, resumes or publishes a release and never creates a task,
+so bringing a later release forward stays a separate owner decision. The edit
+is recorded inside the product description at once, so the same answer and
+every later answer read the roadmap as it stands after the change, and the
+answer names the later release and the functionality that changed. When one
+instruction both edits the roadmap and asks for a change to work already
+running, the roadmap part is applied and the running-work part is performed or
+handed to the agent that owns it, and the answer states which of the two
+happened. A target that matches no roadmap entry, or matches several, changes
+nothing and the answer asks the owner to name or choose the item. The roadmap
+changes only on an explicit owner instruction; no agent adds, removes, changes
+or moves a roadmap item on its own initiative.
+
 **Held work awaiting a decision.** Work the engine cannot place is not dropped
 silently: the controlling agent receives it together with the reason and
 decides the next step. The runtime does not park work behind a dependency
@@ -334,6 +357,13 @@ confirm each of the following from the text above:
   estimate needs are researched rather than asked of the owner, and a stated
   sizing is what planning works from until the owner explicitly asks for
   another;
+- an explicit owner instruction adds, removes, changes and moves later releases
+  on the roadmap while every entry the owner did not name keeps its wording,
+  order and later release, the edit is read back at once from the product
+  description, the answer names the changed release and functionality, a
+  release already in progress keeps its plan, tasks and stage, no release is
+  planned or started and no task is created, and a target that matches nothing
+  or several entries changes nothing and asks the owner to choose the item;
 - a split request's plan covers only the release being planned and states which
   release it covers, the audit of that release judges it against the same
   bounded scope and reports only that release's own missing functionality while

@@ -17,7 +17,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable
 
-from . import config_store, daemon_config, model_adapters, pending, specs
+from . import config_store, daemon_config, model_adapters, pending, product, specs
 from .model_profiles import adapter_for
 from .i18n import has as _has
 from .i18n import t as _t
@@ -2137,6 +2137,25 @@ class CommandRouter:
                     )
                 )
             )
+        if action == "roadmap":
+            project = self._selected(chat_id)
+            if isinstance(project, Reply):
+                return project
+            layout = ProjectLayout.detect(project["workspace"])
+            try:
+                outcome = product.edit_roadmap(
+                    layout,
+                    str(args.get("operation") or ""),
+                    title=str(args.get("title") or ""),
+                    functionality=str(args.get("functionality") or ""),
+                    release=str(args.get("release") or ""),
+                    source=str(args.get("source") or ""),
+                    destination=str(args.get("destination") or ""),
+                    position=str(args.get("position") or ""),
+                )
+            except ValueError as exc:
+                return self._error(chat_id, "chat_error", error=exc)
+            return combine(Reply(str(outcome["message"])))
         if action == "runtime":
             project = self._selected(chat_id)
             if isinstance(project, Reply):

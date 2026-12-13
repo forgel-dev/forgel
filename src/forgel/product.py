@@ -39,6 +39,9 @@ _DECISION = re.compile(r"^D-\d{3,}$")
 # The status of a roadmap item that records a later release of a split request.
 RECORDED_RELEASE = "recorded later release"
 
+# The roadmap changes an owner instruction can ask the chat agent for.
+ROADMAP_OPERATIONS = ("add", "remove", "change", "move")
+
 
 def _empty() -> dict[str, Any]:
     return {
@@ -412,24 +415,398 @@ def release_scope(
     }
 
 
+def _norm(text: Any) -> str:
+    return " ".join(str(text or "").split()).casefold()
+
+
+def _matches(
+    items: Sequence[Mapping[str, Any]], name: str
+) -> list[dict[str, Any]]:
+    """The roadmap entries a name identifies, exactly first then by substring."""
+
+    wanted = _norm(name)
+    if not wanted:
+        return []
+    exact = [item for item in items if _norm(item["title"]) == wanted]
+    if exact:
+        return exact
+    return [item for item in items if wanted in _norm(item["title"])]
+
+
+def _place_of(
+    items: Sequence[Mapping[str, Any]], item: Mapping[str, Any]
+) -> int:
+    """The position of one roadmap entry, matched by identity not by value."""
+
+    for index, candidate in enumerate(items):
+        if candidate is item:
+            return index
+    return -1
+
+
+def _piece_pattern(piece: str) -> re.Pattern[str]:
+    return re.compile(
+        r"\s+".join(re.escape(part) for part in str(piece).split()),
+        re.IGNORECASE,
+    )
+
+
+def _take(text: str, piece: str) -> tuple[str, str] | None:
+    """Remove one named piece from a functionality text.
+
+    Returns the remaining text and the piece as the record spells it, or None
+    when the text does not contain the piece.
+    """
+
+    match = _piece_pattern(piece).search(text)
+    if match is None:
+        return None
+    rest = text[: match.start()] + text[match.end() :]
+    rest = re.sub(r"\s+", " ", rest).strip()
+    rest = re.sub(r"^[,;.\-\s]+|[,;.\-\s]+$", "", rest)
+    rest = re.sub(r"\s*[,;]\s*", "; ", rest).strip(" ;")
+    return rest, match.group(0).strip()
+
+
+def _append(text: str, piece: str) -> str:
+    """Add a piece of functionality to a later release's functionality."""
+
+    existing = str(text or "").strip()
+    addition = str(piece or "").strip()
+    if not existing:
+        return addition
+    if _norm(addition) in _norm(existing):
+        return existing
+    return f"{existing}; {addition}"
+
+
+def _started_releases(layout: ProjectLayout) -> set[str]:
+    """The titles of releases that already have a record in the release train."""
+
+    # release_train imports this module, so the import stays local.
+    from .release_train import list_releases
+
+    return {
+        _norm(item.get("title"))
+        for item in list_releases(layout)
+        if _norm(item.get("title"))
+    }
+
+
+def _untouched(title: str) -> str:
+    return (
+        f"The later release '{title}' has already started, so a roadmap edit "
+        "leaves its plan, tasks and stage alone; nothing was changed. A change "
+        "to work in progress belongs to the agent that owns it."
+    )
+
+
+def _name_the_target(
+    matched: Sequence[Mapping[str, Any]], wanted: str, noun: str
+) -> str:
+    """Ask the owner to name or choose a target, changing nothing."""
+
+    if not matched:
+        return (
+            f"Nothing on the roadmap matches '{wanted}', so nothing was "
+            f"changed. Tell me which {noun} you mean."
+        )
+    names = ", ".join(f"'{item['title']}'" for item in matched)
+    return (
+        f"'{wanted}' matches several roadmap entries: {names}. Tell me which "
+        f"{noun} you mean; nothing was changed."
+    )
+
+
+def edit_roadmap(
+    layout: ProjectLayout,
+    operation: str,
+    *,
+    title: str = "",
+    functionality: str = "",
+    release: str = "",
+    source: str = "",
+    destination: str = "",
+    position: str = "",
+) -> dict[str, Any]:
+    """Apply one roadmap change the owner instructed and say what changed.
+
+    The roadmap is part of the product description, so the edit is recorded
+    there and read by every role that receives it. Only later releases that
+    have not started are changed. A target that matches nothing, or several
+    entries, changes nothing and the answer asks the owner to name or choose
+    it. The change never plans, starts, resumes or publishes a release and
+    never creates a task.
+    """
+
+    name = str(operation or "").strip().lower()
+    if name not in ROADMAP_OPERATIONS:
+        raise ValueError(
+            f"unknown roadmap operation {name!r}; "
+            f"expected one of {', '.join(ROADMAP_OPERATIONS)}"
+        )
+    product = load(layout)
+    milestones = [dict(item) for item in product["roadmap"]["milestones"]]
+    started = _started_releases(layout)
+    applied = False
+    message = ""
+
+    if name == "add":
+        new_title = str(title or release or "").strip()
+        covered = str(functionality or "").strip()
+        if not new_title or not covered:
+            message = (
+                "To add a later release I need its name and the functionality "
+                "it must cover; nothing was changed."
+            )
+        elif _norm(new_title) in started:
+            message = _untouched(new_title)
+        elif any(
+            _norm(item["title"]) == _norm(new_title) for item in milestones
+        ):
+            message = (
+                f"The roadmap already has a later release called "
+                f"'{new_title}', so nothing was changed. Ask for the change to "
+                "that release instead of adding a second one."
+            )
+        else:
+            index = len(milestones)
+            place = str(position or "").strip()
+            if place.isdigit():
+                index = int(place) - 1
+            elif place:
+                neighbours = _matches(milestones, place)
+                if len(neighbours) != 1:
+                    message = _name_the_target(
+                        neighbours, place, "later release"
+                    )
+                    return _roadmap_outcome(applied, name, message, milestones)
+                index = _place_of(milestones, neighbours[0]) + 1
+            if 0 <= index <= len(milestones):
+                milestones.insert(
+                    index,
+                    {
+                        "title": new_title,
+                        "status": RECORDED_RELEASE,
+                        "release": "",
+                        "functionality": covered,
+                        "request_digest": "",
+                    },
+                )
+                applied = True
+                message = (
+                    f"Added the later release '{new_title}' at place "
+                    f"{index + 1} of {len(milestones)}; it covers: {covered}. "
+                    "No release was planned, started or published and no task "
+                    "was created."
+                )
+            else:
+                message = (
+                    f"Place {place} is outside the roadmap, so nothing was "
+                    f"changed. Tell me a place between 1 and "
+                    f"{len(milestones) + 1}."
+                )
+
+    elif name == "remove":
+        wanted = str(release or title or "").strip()
+        piece = str(functionality or "").strip()
+        if wanted:
+            matched = _matches(milestones, wanted)
+            if len(matched) != 1:
+                message = _name_the_target(matched, wanted, "later release")
+            elif _norm(matched[0]["title"]) in started:
+                message = _untouched(matched[0]["title"])
+            elif piece:
+                taken = _take(matched[0]["functionality"], piece)
+                if taken is None:
+                    message = _name_the_target([], piece, "functionality")
+                else:
+                    rest, removed = taken
+                    matched[0]["functionality"] = rest
+                    applied = True
+                    message = (
+                        f"Removed '{removed}' from the later release "
+                        f"'{matched[0]['title']}'; it now covers: "
+                        + (rest or "nothing else")
+                        + ". No release was planned, started or published and "
+                        "no task was created."
+                    )
+            else:
+                removed = milestones.pop(_place_of(milestones, matched[0]))
+                applied = True
+                message = (
+                    f"Removed the later release '{removed['title']}'"
+                    + (
+                        f" ({removed['functionality']})"
+                        if removed["functionality"]
+                        else ""
+                    )
+                    + " from the roadmap. No release was planned, started or "
+                    "published and no task was created."
+                )
+        elif piece:
+            matched = [
+                item
+                for item in milestones
+                if _norm(piece) in _norm(item["functionality"])
+            ]
+            if len(matched) != 1:
+                message = _name_the_target(matched, piece, "functionality")
+            elif _norm(matched[0]["title"]) in started:
+                message = _untouched(matched[0]["title"])
+            else:
+                taken = _take(matched[0]["functionality"], piece)
+                if taken is None:
+                    message = _name_the_target([], piece, "functionality")
+                else:
+                    rest, removed = taken
+                    matched[0]["functionality"] = rest
+                    applied = True
+                    message = (
+                        f"Removed '{removed}' from the later release "
+                        f"'{matched[0]['title']}'; it now covers: "
+                        + (rest or "nothing else")
+                        + ". No release was planned, started or published and "
+                        "no task was created."
+                    )
+        else:
+            message = (
+                "Tell me which later release or which functionality to remove; "
+                "nothing was changed."
+            )
+
+    elif name == "change":
+        wanted = str(release or title or "").strip()
+        covered = str(functionality or "").strip()
+        matched = _matches(milestones, wanted)
+        if not wanted or not covered:
+            message = (
+                "To change a later release I need which release and the "
+                "functionality it must cover; nothing was changed."
+            )
+        elif len(matched) != 1:
+            message = _name_the_target(matched, wanted, "later release")
+        elif _norm(matched[0]["title"]) in started:
+            message = _untouched(matched[0]["title"])
+        else:
+            previous = matched[0]["functionality"]
+            matched[0]["functionality"] = covered
+            applied = True
+            message = (
+                f"Changed the later release '{matched[0]['title']}': it now "
+                f"covers: {covered}"
+                + (f", replacing '{previous}'" if previous else "")
+                + ". No release was planned, started or published and no task "
+                "was created."
+            )
+
+    else:  # move
+        piece = str(functionality or "").strip()
+        source_name = str(source or release or "").strip()
+        target_name = str(destination or "").strip()
+        if not piece or not target_name:
+            message = (
+                "To move functionality I need what moves and the later release "
+                "it moves to; nothing was changed."
+            )
+        if not message and source_name:
+            sources = _matches(milestones, source_name)
+            if len(sources) != 1:
+                message = _name_the_target(sources, source_name, "later release")
+            elif _norm(piece) not in _norm(sources[0]["functionality"]):
+                message = (
+                    f"The later release '{sources[0]['title']}' does not "
+                    f"contain '{piece}'; nothing was changed."
+                )
+        elif not message:
+            sources = [
+                item
+                for item in milestones
+                if _norm(piece) in _norm(item["functionality"])
+            ]
+            if len(sources) != 1:
+                message = _name_the_target(sources, piece, "functionality")
+        if not message:
+            source_item = sources[0]
+            targets = _matches(milestones, target_name)
+            if len(targets) != 1:
+                message = _name_the_target(targets, target_name, "later release")
+            elif targets[0] is source_item:
+                message = (
+                    "The source and the destination are the same later "
+                    "release; nothing was changed."
+                )
+            elif _norm(source_item["title"]) in started:
+                message = _untouched(source_item["title"])
+            elif _norm(targets[0]["title"]) in started:
+                message = _untouched(targets[0]["title"])
+            else:
+                taken = _take(source_item["functionality"], piece)
+                if taken is None:
+                    message = (
+                        f"The later release '{source_item['title']}' does not "
+                        f"contain '{piece}'; nothing was changed."
+                    )
+                else:
+                    rest, removed = taken
+                    source_item["functionality"] = rest
+                    targets[0]["functionality"] = _append(
+                        targets[0]["functionality"], removed
+                    )
+                    applied = True
+                    message = (
+                        f"Moved '{removed}' from the later release "
+                        f"'{source_item['title']}' to '{targets[0]['title']}'. "
+                        f"The source now covers: {rest or 'nothing else'}; the "
+                        f"destination covers: {targets[0]['functionality']}. "
+                        "No release was planned, started or published and no "
+                        "task was created."
+                    )
+
+    if applied:
+        product["roadmap"] = {"milestones": milestones}
+        save(layout, product)
+        _commit(layout, "Product roadmap")
+    return _roadmap_outcome(applied, name, message, milestones)
+
+
+def _roadmap_outcome(
+    applied: bool,
+    operation: str,
+    message: str,
+    milestones: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    return {
+        "applied": bool(applied),
+        "operation": operation,
+        "message": message,
+        "roadmap": [dict(item) for item in milestones],
+    }
+
+
 def _roadmap_change(
     current: Mapping[str, Any], proposed: Mapping[str, Any]
 ) -> str:
-    """Whether a proposal changes a release recorded for a split request."""
+    """Whether a proposal changes the owner's roadmap."""
 
-    before = [
-        (item["title"], item["functionality"], item["request_digest"])
-        for item in _recorded(current)
-    ]
-    after = [
-        (item["title"], item["functionality"], item["request_digest"])
-        for item in _recorded(proposed)
-    ]
-    if after == before:
+    def shape(data: Mapping[str, Any]) -> list[tuple[str, ...]]:
+        return [
+            (
+                item["title"],
+                item["status"],
+                item["release"],
+                item["functionality"],
+                item["request_digest"],
+            )
+            for item in (data.get("roadmap") or {}).get("milestones") or []
+        ]
+
+    if shape(current) == shape(proposed):
         return ""
     return (
-        "the later releases recorded for a split request changed; they are "
-        "the runtime's record of the owner's sizing"
+        "the roadmap changed; every item on it, including every "
+        f"{RECORDED_RELEASE}, is the owner's working tree of later releases "
+        "and changes only on an explicit owner instruction"
     )
 
 
@@ -727,12 +1104,13 @@ Rules:
   label and a short description, and stop; the current list stays unchanged.
   Set multi_select only when more than one option may be chosen at once.
   Ask only in that case.
-- Goal, stacks, repository responsibilities and roadmap may be completed or
-  corrected only from the owner's messages and the project artifacts. Never
-  invent a stack, a repository responsibility or a milestone.
-- Roadmap items that record the later releases of a split request are the
-  runtime's record of the owner's sizing: keep every one exactly as it is, in
-  its order, with its functionality, and never add, rename, reorder or remove
+- Goal, stacks and repository responsibilities may be completed or corrected
+  only from the owner's messages and the project artifacts. Never invent a
+  stack or a repository responsibility.
+- The roadmap is the owner's working tree of later releases and changes only
+  on an explicit owner roadmap instruction, which the chat agent applies. Keep
+  every roadmap item exactly as it is, in its order, with its title, status,
+  release and functionality, and never add, rename, reorder, move or remove
   one.
 - Return the complete product object, not a fragment.
 
@@ -744,8 +1122,9 @@ Return exactly one JSON object:
  "decisions": [{"id": "D-001", "decision": "binding decision",
                 "source": "owner message or accepted proposal",
                 "supersedes": "the earlier decision id it replaces, or empty"}],
- "roadmap": {"milestones": [{"title": "...", "status": "planned",
-                             "release": "..."}]},
+ "roadmap": {"milestones": [{"title": "...", "status": "...",
+                             "release": "...", "functionality": "...",
+                             "request_digest": "..."}]},
  "question": null | {"question": "one question",
                      "options": [{"label": "option 1",
                                   "description": "short reason"}],
@@ -973,10 +1352,10 @@ def refresh(
                         "user",
                         "The proposal changes binding history: "
                         + roadmap_problem
-                        + ". Keep every recorded later release exactly as it "
-                        "is, in its order, with its functionality; never add, "
-                        "rename, reorder or remove one. Return the complete "
-                        "product JSON.",
+                        + ". Keep every roadmap item exactly as it is, in its "
+                        "order, with its title, status, release and "
+                        "functionality; never add, rename, reorder, move or "
+                        "remove one. Return the complete product JSON.",
                     ),
                 ]
             )

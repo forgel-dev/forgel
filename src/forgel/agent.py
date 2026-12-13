@@ -97,6 +97,7 @@ AGENT_ACTIONS = {
     "release",
     "release_resume",
     "release_replan",
+    "roadmap",
     "runtime",
     "control_extract",
     "e2e",
@@ -132,7 +133,7 @@ CLASSIFY_PROMPT = """You classify the owner's message for Forgel's project agent
 
 The message is exactly one of:
 - "question": a question, a conversation, a research or analysis request, or another request that does not ask to change the product or to run a runtime operation;
-- "product_request": a request to create, change, improve, fix or extend the product, a feature, a bug or a behaviour, or a control instruction — release, re-plan, resume, retry, restart, rework, deploy, pause or resume work. A control instruction is never a question;
+- "product_request": a request to create, change, improve, fix or extend the product, a feature, a bug or a behaviour, or a control instruction — release, re-plan, resume, retry, restart, rework, deploy, pause or resume work, or add, remove, change or move a roadmap item. A control instruction is never a question;
 - "answer": an answer to a question the agent asked the owner. This is possible ONLY when the context lists an open question; without one the message cannot be an answer.
 
 Return {"kind": "question" | "product_request" | "answer", "reason": "one sentence"}.
@@ -281,6 +282,11 @@ return a product request as an answer, and never queue a task of your own.
 A product request with several deliverables is one plan with a roadmap, not
 several plan actions.
 
+The roadmap of later releases changes only on an explicit owner instruction and
+only through the roadmap action. Never add, remove, change or move a roadmap
+item while planning, while answering a question or while smoothing out a
+problem in the running work.
+
 When the owner refers to an earlier request — for example "look at my
 previous request", "continue that request" or "plan it" — use an open request
 from the context. Return the plan action with the goal and the other fields
@@ -327,6 +333,26 @@ the action cannot run without it):
 - release_resume {release_id?}: put a stopped release back into the release
   train so it is audited and published again; for a tagged release whose
   provider publication is missing, retry that publication.
+- roadmap {operation, title?, functionality?, release?, source?, destination?,
+  position?}: change the roadmap of later releases, only when the owner
+  explicitly instructs it. This is the roadmap of later releases kept in the
+  product description, not the ordered deliverable list of a plan. operation
+  is one of add, remove, change, move.
+  add takes the title of a later release and the functionality it must cover;
+  an optional position is a 1-based place or the title of a later release to
+  place it after, and without one it goes after the last later release.
+  remove takes a release to drop, or the functionality to drop from it.
+  change takes a release and the functionality it must cover from now on,
+  replacing what was recorded. move takes functionality, a source release and
+  a destination release, and the functionality then belongs only to the
+  destination. The action never plans, starts, resumes or publishes a release
+  and never creates a task; a release that has already started is left alone
+  and the instruction about the work in progress belongs to the agent that
+  owns it. A target that matches nothing or several entries changes nothing
+  and asks the owner to name or choose it. When one owner instruction both
+  changes the roadmap and changes work that is running, return the roadmap
+  action and the runtime action for the running work in order, and state in
+  the reply which of the two happened.
 - runtime {operation, task_id?, release_id?, changes?, feedback?}: run one
   runtime operation now. When the state needs several operations, put several
   runtime entries in "actions", in order; the runtime executes the list
