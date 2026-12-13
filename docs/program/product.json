@@ -1,5 +1,5 @@
 {
-  "goal": "Forgel is an autonomous software studio: a daemon turns the owner's product requests into reviewed, audited and published releases across the project's repositories, and Forgel Code is its real interactive terminal client.",
+  "goal": "Forgel is an autonomous software studio: a daemon turns the owner's product requests — sized by volume into a living roadmap of releases, with only the first release planned at a time — into reviewed, audited and published releases across the project's repositories, while the chat agent answers about and acts on the running work in real time; Forgel Code is its real interactive terminal client.",
   "stacks": [
     {
       "name": "Python 3.11+",
@@ -353,10 +353,88 @@
       "decision": "Project inheritance from the engine is dropped and replaces the earlier inheritance rule: when the project is set neither by the folder nor by a command, Forgel Code shows every daemon message unfiltered; items 1, 2, 3 and 5 of the same request are unchanged and go into work after this decision.",
       "source": "Owner: «Вариант 1. Убираем старое решение D-038 и заменяем его новым: если проект не задан ни папкой, ни командой, Forgel Code показывает все сообщения демона без фильтрации; наследование проекта от движка убираем.»",
       "supersedes": "D-038"
+    },
+    {
+      "id": "D-053",
+      "decision": "Before planning, the product agent estimates the volume of work and decides whether the request goes to the planner as one release or is split into several.",
+      "source": "Owner message, item 1",
+      "supersedes": ""
+    },
+    {
+      "id": "D-054",
+      "decision": "The product agent has access to the full repository-reading toolset and to web search and web fetch so it can research when the volume estimate needs it.",
+      "source": "Owner message, item 1",
+      "supersedes": ""
+    },
+    {
+      "id": "D-055",
+      "decision": "The split is decided by the volume of work and not by the number of independent work streams: a relatively compact request stays one release, and one release may contain several unrelated features.",
+      "source": "Owner message, item 1",
+      "supersedes": ""
+    },
+    {
+      "id": "D-056",
+      "decision": "Only the first release of a split request is handed to the planner; every later release is recorded on the roadmap with its own set of functionality.",
+      "source": "Owner message, item 1",
+      "supersedes": ""
+    },
+    {
+      "id": "D-057",
+      "decision": "The agents that work with the owner's decisions, the planner and the auditor, must know the new behaviour and account for the bounded volume of one release, instead of working from the owner's full request.",
+      "source": "Owner message, item 1",
+      "supersedes": ""
+    },
+    {
+      "id": "D-058",
+      "decision": "The roadmap is living: the owner can later add to it, remove from it, change items and move them from one release to another.",
+      "source": "Owner message, item 1",
+      "supersedes": ""
+    },
+    {
+      "id": "D-059",
+      "decision": "The chat agent has access to the roadmap as an operative working tool.",
+      "source": "Owner message, item 1",
+      "supersedes": ""
+    },
+    {
+      "id": "D-060",
+      "decision": "At any moment during a release the owner can ask for the current status and request any changes.",
+      "source": "Owner message, item 2",
+      "supersedes": ""
+    },
+    {
+      "id": "D-061",
+      "decision": "An owner message is handled in the main loop on the nearest iteration, and the iteration in progress is not interrupted.",
+      "source": "Owner message, item 2",
+      "supersedes": ""
+    },
+    {
+      "id": "D-062",
+      "decision": "The chat agent has access to the roadmap, the current release and its current stage, the current task and its stage, and the runtime's control flow, and answers any question about them.",
+      "source": "Owner message, item 2",
+      "supersedes": ""
+    },
+    {
+      "id": "D-063",
+      "decision": "The chat agent determines the action a request needs and can call it directly or hand control to another agent.",
+      "source": "Owner message, item 2",
+      "supersedes": ""
+    },
+    {
+      "id": "D-064",
+      "decision": "The owner may ask, while work runs, for actions related or unrelated to the current release: add or remove functionality, cancel or change a specific task, add to or correct their own requirements, stop the work on a release, and add to or change the plans for later releases.",
+      "source": "Owner message, item 2",
+      "supersedes": ""
+    },
+    {
+      "id": "D-065",
+      "decision": "The chat agent needs the ability to cancel a task, to change a task's requirements, to replan a release with the new requirements, to stop the work on a release and to update the roadmap; some of this already works and the rest must be added.",
+      "source": "Owner message, item 2",
+      "supersedes": ""
     }
   ],
   "roadmap": {
     "milestones": []
   },
-  "request_digest": "b3d09cca9d5d4a84e52f48b50a16fde70c5ce8aa770051592bfa9b401148c9cd"
+  "request_digest": "d8b6eec752dd0867f11f7b08083e19d237518422388f4fd00a7c4e283b2c536e"
 }
