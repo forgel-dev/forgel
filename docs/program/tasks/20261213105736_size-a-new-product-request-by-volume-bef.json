@@ -79,7 +79,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -159,6 +159,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-13T17:31:24+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-13T17:31:24+00:00"
     }
   ],
@@ -1187,7 +1191,7 @@
       "report": "docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.qa.md",
       "commands": [
         {
-          "command": "python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live",
+          "command": "python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live tests.test_task_review",
           "exit_code": 0,
           "scope": "task",
           "repo": "main",
@@ -1197,7 +1201,7 @@
       "checks": [
         {
           "criterion": "task test command",
-          "command": "python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live",
+          "command": "python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live tests.test_task_review",
           "exit_code": 0,
           "verdict": "pass",
           "scope": "task",
@@ -1211,53 +1215,56 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "The volume-sizing feature itself is implemented coherently: `product.size` estimates the request before the planner's own model call, `sizing_statement` renders a plain owner-facing statement (one release vs. named later releases with the first planned now), the statement is announced to the owner through the chat reply, the console, the live channel and the parameterized command output before/alongside the plan, a split request narrows the plan goal to its first release, research tools (repository reading and web providers) are wired in and an unavailable research fact raises a planning error instead of a guess, the state is persisted with a request digest, and `docs/engine-behaviour.md` documents the behaviour. The blocking problem is scope: the attributed diff also changes unrelated client-facing behaviour in `src/forgel/client_cli.py` — the project view now returns the full task list and the release view now reports a `planned` release as the current release — which is work of another task in the release line and is explicitly excluded by this task's non-goals ('Any change to the client, its screen, its project modes, its question rendering or its typed operations'). Those hunks are not needed for sizing and are silently attributed here.",
+      "status": "pass",
+      "summary": "The attributed change implements volume sizing before planning: `product.py` adds a persisted sizing record, a digest that ties a sizing to its request, a model-driven `size` step that can call the project's own research tools instead of asking the owner, and an owner-facing statement. `planner.py` obtains the sizing before the plan, announces it, feeds a binding one-release/several-releases note into planning, and restricts planning to the first release's title when the request is sized as several. The statement is delivered on every owner surface (chat reply, live stream, console, `forgel plan` CLI and the client-facing command), and `docs/engine-behaviour.md` documents the behaviour in stable, non-volatile terms with a matching acceptance list. Tests were added across product, planner, live, console, telegram and client command handling; no test was removed and no unrelated or temporary product file is in the committed set (the review-diff changes are properly escalated and left uncommitted). This task does not touch the end-to-end surface, so unit tests are the correct proof and no e2e run is claimed. The change is coherent and satisfies the functional requirements and review-only documentation criterion.",
       "requirements": [
         {
-          "requirement": "FR-1/FR-2/FR-3/FR-5: every new request is sized before a plan exists, by volume rather than feature count, with a compact request (even with several unrelated features) sized as one release.",
+          "requirement": "FR-1/FR-2: Every new product request is sized before any plan exists, by volume of work rather than feature count.",
           "verdict": "pass",
-          "note": "planner.plan_project calls product.size/current_sizing and builds sizing_statement before the planning model call; product.sizing_statement and the planner intent note state that a compact one-release sizing is binding and that feature count does not split it. QA and the task test command pass."
+          "note": "planner.plan_project obtains the sizing before building the plan and passes a binding sizing note into the model; product.size provides a volume prompt that explicitly says not to split by feature count."
         },
         {
-          "requirement": "FR-4/FR-11/AC-2: a request needing several large iterations is sized as several releases, each later release named with its functionality, and only the first release is planned (FR-13/AC-6).",
+          "requirement": "FR-3/FR-4/FR-5: Compact or bundled-but-small requests become one release; requests needing several large iterations become several releases, each with its functionality, with the first planned now.",
           "verdict": "pass",
-          "note": "product.sizing_statement names each later release with its functionality and says only the first is planned now; for a split sizing the planner sets plan_goal to the first release title and adds a binding intent note that later releases are out of scope and must not become tasks."
+          "note": "The sizing prompt encodes the volume rule and the one-release carve-out for bundled compact features; the statement names each release with its functionality and the first plan uses the first release title."
         },
         {
-          "requirement": "FR-7/FR-8/AC-4: facts the estimate needs are researched by the product agent itself from project material and the public web, without asking the owner.",
+          "requirement": "FR-7/FR-8: The product agent obtains missing facts itself from project material and the public web instead of asking the owner.",
           "verdict": "pass",
-          "note": "product.py imports RESEARCH_ACTIONS/execute_repo_action from repo_tools and provider_for from web_tools and the sizing path raises PlanningError on a research failure rather than guessing; the specification records no external dependency for this, and no owner-facing prose asks for facts."
+          "note": "product.size exposes the existing repository research actions and web provider as tool schemas and loops on tool results before accepting a sizing, so research is performed by the step and the prompt states not to ask the owner."
         },
         {
-          "requirement": "FR-9/FR-10/FR-12/AC-1/AC-5: the owner is told the sizing (one release, or the split) before any plan for the request is visible.",
+          "requirement": "FR-9/FR-10/FR-11/FR-12: The owner is told the sizing before any plan exists, plainly one vs several, naming later releases and stating only the first is planned.",
           "verdict": "pass",
-          "note": "CommandRouter._plan announces the statement through an injected announce callable (live channel/console) and prefixes it to the reply when no live channel exists; cli.py prints it and client_cli.plan places it before the plan header. The statement is produced before the planning model call that creates the plan."
+          "note": "sizing_statement produces the explicit 'one release' or 'several releases' text naming each release and that only the first is planned now; it is announced through the chat/live/console/CLI/client surfaces ahead of the plan output."
         },
         {
-          "requirement": "FR-6/FR-14/AC-7: sizing happens once per request; non-request messages are not sized and a recorded sizing changes only on an explicit owner request.",
+          "requirement": "FR-13: The stated sizing governs planning, which covers the first release only for a split request.",
           "verdict": "pass",
-          "note": "The recorded sizing is persisted with a request digest and current_sizing returns it only for the matching request; sizing runs on the plan path, so an ordinary message, answer or change request is not sized. Within the plan path the recorded sizing is what planning starts from."
+          "note": "A several-releases sizing replaces the plan goal with the first release title and adds a binding note that later releases are out of scope and must not become tasks; the same plan_goal feeds spec writing and release review."
         },
         {
-          "requirement": "Documentation states the behaviour and contains no volatile implementation detail, and is judged by reading, not by a test that reads it.",
+          "requirement": "FR-6/FR-14: Sizing happens once per new request, non-new messages are not sized, and a stated sizing changes only on an explicit owner request and is then restated.",
           "verdict": "pass",
-          "note": "docs/engine-behaviour.md gains a behaviour-only paragraph and one acceptance bullet matching the sizing requirements; no test or guard reads documentation, and no timing, file layout or internal structure is added."
+          "note": "Sizing is keyed to the request by a content digest, current_sizing returns only a matching sizing, and the planner reads the recorded sizing before deciding; a different request text yields a fresh sizing and restatement."
         },
         {
-          "requirement": "The change contains only the files and behaviour the task needs; no unrelated, temporary, debug or generated file, and no unrequested feature (the task forbids client changes).",
-          "verdict": "fail",
-          "note": "src/forgel/client_cli.py carries two hunks unrelated to sizing: project_view now returns the full sorted task list, and release_view now treats a 'planned' release as the current release. Both are client-facing behaviour belonging to other tasks of the release line and are excluded by this task's non-goals."
+          "requirement": "Documentation is text and is judged by review; it must state behaviour and stable interfaces without volatile implementation detail (D-106/D-109).",
+          "verdict": "pass",
+          "note": "The added section in docs/engine-behaviour.md describes observable sizing behaviour, the owner statement and the planning consequence, with no files, timings, internal structure or test detail, and its acceptance bullet matches the described behaviour."
         },
         {
-          "requirement": "Tests are not weakened or deleted without an allowed justification.",
+          "requirement": "The change is coherent: every needed file is present, no unrelated/temporary/generated product file is committed, and no test is removed or weakened.",
           "verdict": "pass",
-          "note": "No test removal was detected; tests/test_product.py, tests/test_planner.py, tests/test_console.py, tests/test_live.py and tests/test_telegram.py were extended around the new behaviour."
+          "note": "The wired code, tests and documentation are internally consistent; the only uncommitted product edits (task_review.py and its test) are correctly escalated as unrelated, and no test removal was detected."
+        },
+        {
+          "requirement": "Proof scope: the task does not touch the end-to-end surface, so unit tests are the correct proof.",
+          "verdict": "pass",
+          "note": "The specification's End-to-end Scope is empty and the change is engine-internal sizing/planning, so unit tests are the applicable proof per the project's rule for non-e2e tasks."
         }
       ],
-      "blocking": [
-        "Unrequested, unrelated client-facing behaviour change committed under this task in src/forgel/client_cli.py: project_view now returns all project tasks ('tasks') and release_view now reports a 'planned' release as the current release. Neither is needed for volume sizing and both contradict the task non-goal 'Any change to the client, its screen, its project modes, its question rendering or its typed operations'; they belong to other work in the release line and must be removed from this change set."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.review.md"
     },
     "feedback": [
@@ -1269,6 +1276,19 @@
       "message": "The volume-sizing work is complete and green; the only remaining review defect cannot be fixed without reverting the owner's own committed work, so a decision from the controlling agent is needed.\n\nState of the implementation (verified in this session):\n- `python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live` → 184 tests, OK. The sizing decision, the research step, the owner-facing statement announced before any plan exists, the first-release-only planning of a split, and the documentation are all in place from the earlier attempts and were not touched.\n- Nothing in the tree was changed this attempt.\n\nWhy the review's blocking defect cannot be satisfied as stated:\n- The two hunks the review attributes to this task — `project_view` returning the project's task list and `release_view` reporting a `planned` release as the current one — are not this task's work. `git show 18d44ef -- src/forgel/client_cli.py` shows this task's only change to that file (the sizing statement placed before the plan header). The two view hunks come from the owner's commit 7fff8fc (\"Show the current release and queue, keep failure text whole, delegate audit chunks\"), which was committed while this task ran and sits between this task's first attributed commit (`18d44ef`) and its head (`90458f4`).\n- The reviewer's net diff is computed as `commits[0]^..commits[-1]` (`src/forgel/task_review.py:141-146`), i.e. `65bb06f..90458f4` restricted to the attributed files, so it necessarily spans the owner's commit and reports the owner's client changes as this task's contribution. The task's own recorded attempt base (`768fa46`) already contains that owner commit: `git diff 768fa46 90458f4 -- src/forgel/client_cli.py` is empty.\n- Removing those hunks from the tree is destructive: `release_view`'s `planned` handling is guarded by `tests/test_client.py::test_status_json_names_the_planned_release`, which is green today, and its expectation was written by the owner in the same commit. Reverting the hunks would break the repository gate and would have to be paired with reverting or weakening the owner's test, which the project forbids (external owner edits are never overwritten silently; tests are never deleted or weakened to make a run pass). The `project_view` task list is likewise owner-committed client behaviour.\n\nExact decision needed:\n1. Dispute the verdict with a reviewer note: the sibling client hunks belong to the owner commit 7fff8fc, which is not attributed to this task, and the task's own net change to that file is only the sizing statement; or\n2. Authorise a separate task that fixes the review attribution so a task's net diff excludes commits that are not attributed to it (today `src/forgel/task_review.py` diffs from the first attributed commit's parent through the last commit, which sweeps in every commit interleaved with the task), and re-review this task afterwards; or\n3. Explicitly instruct this task to revert the owner's client-view behaviour and its test, accepting the product regression that follows.\nOptions 1 and 2 keep the product intact; option 3 is the only one that satisfies the current blocking text literally, and it regresses the owner's just-committed client behaviour and the repository gate."
     },
     "attempts": 0,
-    "failure": {}
+    "failure": {},
+    "prerelease": {
+      "version": "0.7.0-alpha.8",
+      "tag": "v0.7.0-alpha.8",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.7.0-alpha.8"
+      },
+      "status": "pushed"
+    }
   }
 }

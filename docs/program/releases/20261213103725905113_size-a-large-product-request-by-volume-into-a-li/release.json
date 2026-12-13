@@ -6,7 +6,7 @@
   "release_class": "minor",
   "plan_id": "20261213103833_size-a-large-product-request-by-volume-i",
   "created_at": "2026-12-13T10:57:37+00:00",
-  "status": "planned",
+  "status": "running",
   "tasks": [
     "20261213105736_size-a-new-product-request-by-volume-bef",
     "20261213105736_record-the-later-releases-of-a-split-req",
@@ -46,6 +46,12 @@
     {
       "status": "planned",
       "at": "2026-12-13T10:57:37+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T17:23:53+00:00"
     }
-  ]
+  ],
+  "next_at": "",
+  "error_retries": 0
 }
