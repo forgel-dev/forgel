@@ -24,7 +24,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import i18n, language, requirements as requirements_doc, tasks
+from . import (
+    conversation,
+    i18n,
+    language,
+    requirements as requirements_doc,
+    tasks,
+)
 from .artifacts import write_text
 from .config import Settings
 from .documents import created_after, initialized_at, is_current
@@ -597,12 +603,14 @@ def conversations_dir(layout: ProjectLayout) -> Path:
 
 
 def conversation_path(layout: ProjectLayout, session: str = "") -> Path:
-    path = conversations_dir(layout) / f"{_session_key(session)}.jsonl"
-    legacy = layout.root / CONVERSATION_DIR / "conversation.jsonl"
-    if not path.exists() and legacy.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        legacy.replace(path)
-    return path
+    """The project's one conversation database.
+
+    The legacy name is kept for callers that still ask for the conversation
+    location; the conversation is one continuous stream, not a file per
+    session.
+    """
+
+    return conversation.db_path(layout)
 
 
 def session_state_path(layout: ProjectLayout, session: str = "") -> Path:
@@ -612,20 +620,7 @@ def session_state_path(layout: ProjectLayout, session: str = "") -> Path:
 def load_session_state(
     layout: ProjectLayout, session: str = ""
 ) -> dict[str, Any]:
-    path = session_state_path(layout, session)
-    if not path.exists():
-        return {"summary": "", "compacted": 0}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {"summary": "", "compacted": 0}
-    if not isinstance(data, dict):
-        return {"summary": "", "compacted": 0}
-    try:
-        compacted = max(0, int(data.get("compacted", 0)))
-    except (TypeError, ValueError):
-        compacted = 0
-    return {"summary": str(data.get("summary", "")), "compacted": compacted}
+    return conversation.load_state(layout, session)
 
 
 def save_session_state(
@@ -633,20 +628,7 @@ def save_session_state(
     state: Mapping[str, Any],
     session: str = "",
 ) -> None:
-    path = session_state_path(layout, session)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(
-            {
-                "summary": str(state.get("summary", "")),
-                "compacted": int(state.get("compacted", 0)),
-            },
-            ensure_ascii=False,
-            indent=2,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
+    conversation.save_state(layout, state, session)
 
 
 def load_history(
@@ -654,31 +636,7 @@ def load_history(
     limit: int | None = None,
     session: str = "",
 ) -> list[dict[str, Any]]:
-    path = conversation_path(layout, session)
-    if not path.exists():
-        return []
-    turns: list[dict[str, Any]] = []
-    try:
-        for line in path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                item = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(item, dict) and item.get("role") in {
-                "user",
-                "assistant",
-                "tool",
-                "report",
-            }:
-                turns.append(item)
-    except OSError:
-        return []
-    if limit is None:
-        return turns
-    return turns[-limit:]
+    return conversation.history(layout, limit, session)
 
 
 def append_history(
@@ -694,28 +652,19 @@ def append_history(
     interrupted: bool = False,
     state: str = "",
 ) -> None:
-    path_obj = conversation_path(layout, session)
-    path_obj.parent.mkdir(parents=True, exist_ok=True)
-    entry = {
-        "role": role,
-        "text": text,
-        "actor": actor,
-        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-    }
-    if tool:
-        entry["tool"] = tool
-    if path:
-        entry["path"] = path
-    if repo:
-        entry["repo"] = repo
-    if agent:
-        entry["agent"] = agent
-    if interrupted:
-        entry["interrupted"] = True
-    if state:
-        entry["state"] = state
-    with path_obj.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    conversation.append(
+        layout,
+        role,
+        text,
+        actor,
+        session,
+        tool,
+        path,
+        repo,
+        agent,
+        interrupted,
+        state,
+    )
 
 
 def _tracked_files(root: Path) -> list[str]:
@@ -1666,9 +1615,25 @@ def _recent_turns(
     min_turns: int = HISTORY_VISIBLE_TURNS,
     turn_limit: int = HISTORY_TURN_CHARS,
 ) -> list[dict[str, Any]]:
-    """Every recent turn, whole, in order."""
+    """The last turns that fit the window, whole, oldest first.
 
-    return list(turns)
+    The most recent turns are always kept so a long answer never pushes the
+    owner's preceding message out of the context; the rest of the window is
+    filled backwards. Older turns stay readable page by page.
+    """
+
+    if not turns:
+        return []
+    floor = min(max(1, int(min_turns)), len(turns))
+    kept = list(turns[-floor:])
+    used = sum(len(str(turn.get("text", ""))) for turn in kept)
+    for turn in reversed(turns[:-floor]):
+        size = len(str(turn.get("text", "")))
+        if used + size > limit:
+            break
+        kept.insert(0, turn)
+        used += size
+    return kept
 
 
 FAILED_OBSERVATION_MARKERS = (
@@ -1949,21 +1914,26 @@ class ProjectAgent:
     def _session_history(
         self, layout: ProjectLayout, session: str
     ) -> str:
-        history = load_history(layout, session=session)
-        state = load_session_state(layout, session)
-        compacted = min(int(state.get("compacted", 0)), len(history))
-        pending = history[compacted:]
+        history = load_history(layout)
+        dialogue = [
+            turn
+            for turn in history
+            if str(turn.get("role") or "") in {"user", "assistant"}
+        ]
+        state = load_session_state(layout)
+        compacted = min(
+            int(state.get("compacted") or 0), len(dialogue)
+        )
+        pending = dialogue[compacted:]
         if (
             len(pending) > HISTORY_KEEP_TURNS
             and _turn_chars(pending) > HISTORY_COMPACT_CHARS
         ):
-            state = self._compact_session(
-                layout, session, history, state
-            )
+            state = self._compact_session(layout, dialogue, state)
             compacted = min(
-                int(state.get("compacted", 0)), len(history)
+                int(state.get("compacted") or 0), len(dialogue)
             )
-            pending = history[compacted:]
+            pending = dialogue[compacted:]
         recent = _recent_turns(pending, HISTORY_RECENT_CHARS)
         parts: list[str] = []
         summary = str(state.get("summary", "")).strip()
@@ -1977,51 +1947,27 @@ class ProjectAgent:
                     str(turn.get("text", "")) == UNFORMATTED_REPLY
                 ):
                     continue
-                if role == "tool":
-                    path = str(turn.get("path", ""))
-                    if path.startswith("docs/program/"):
-                        continue
-                    label = "Tool result"
-                    tool = str(turn.get("tool", "")).strip()
-                    repo = str(turn.get("repo", "")).strip()
-                    path = str(turn.get("path", "")).strip()
-                    target = ":".join(
-                        part for part in (repo, path) if part
-                    )
-                    if tool or target:
-                        label += f" ({tool} {target})".rstrip()
-                elif role == "report":
-                    produced_by = str(
-                        turn.get("agent") or "subagent"
-                    ).strip()
-                    label = f"Report from {produced_by}"
-                else:
-                    label = role.capitalize()
-                lines.append(f"{label}: {turn.get('text', '')}")
+                lines.append(
+                    f"{role.capitalize()}: {turn.get('text', '')}"
+                )
             parts.append("Recent conversation:\n" + "\n".join(lines))
         return "\n\n".join(parts)
 
     def _compact_session(
         self,
         layout: ProjectLayout,
-        session: str,
         history: list[dict[str, Any]],
         state: Mapping[str, Any],
     ) -> dict[str, Any]:
         compacted = min(
-            int(state.get("compacted", 0)), len(history)
+            int(state.get("compacted") or 0), len(history)
         )
         end = max(compacted, len(history) - HISTORY_KEEP_TURNS)
         chunk = history[compacted:end]
         if not chunk:
             return dict(state)
         transcript = "\n".join(
-            (
-                f"report from {turn.get('agent') or 'subagent'}: "
-                if str(turn.get("role")) == "report"
-                else f"{turn.get('role')}: "
-            )
-            + str(turn.get("text", ""))
+            f"{turn.get('role')}: {turn.get('text', '')}"
             for turn in chunk
         )
         messages = [
@@ -2046,14 +1992,11 @@ class ProjectAgent:
         combined = (
             str(state.get("summary", "")) + "\n" + summary
         ).strip()
-        if len(combined) > HISTORY_SUMMARY_CHARS:
-            combined = combined[-HISTORY_SUMMARY_CHARS:]
         new_state = {
             "summary": combined,
             "compacted": end,
-            "open_question": str(state.get("open_question") or ""),
         }
-        save_session_state(layout, new_state, session)
+        save_session_state(layout, new_state)
         return new_state
 
     def _classify(

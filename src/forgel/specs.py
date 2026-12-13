@@ -641,37 +641,16 @@ def _latest_request(layout: ProjectLayout) -> str:
 
 
 def _latest_conversation(layout: ProjectLayout) -> str:
-    """The owner's real conversation history: the source of truth."""
+    """The owner's dialogue: the compacted summary plus the recent window.
 
-    directory = layout.root / ".forgel" / "conversations"
-    try:
-        files = sorted(
-            directory.glob("*.jsonl"),
-            key=lambda path: path.stat().st_mtime,
-        )
-    except OSError:
-        return ""
-    if not files:
-        return ""
-    lines: list[str] = []
-    try:
-        raw_lines = files[-1].read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return ""
-    for raw in raw_lines:
-        try:
-            item = json.loads(raw)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(item, dict):
-            continue
-        role = str(item.get("role") or "")
-        if role not in {"user", "assistant"}:
-            continue
-        text = str(item.get("text") or "").strip()
-        if text:
-            lines.append(f"{role}: {text}")
-    return "\n".join(lines)
+    The conversation is one stream per project; tool results and agent
+    reports stay out of it, and older messages remain readable page by page
+    from the conversation database.
+    """
+
+    from . import conversation
+
+    return conversation.context(layout)
 
 
 def _context(

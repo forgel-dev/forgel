@@ -234,6 +234,11 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
     text = str(getattr(args, "text", "") or "").strip()
     if not text:
         text = " ".join(getattr(args, "words", None) or []).strip()
+    marker = "\nEarlier turns of this conversation, in order:"
+    if marker in text:
+        # The client embeds the history it already sent; the engine keeps
+        # the one continuous stream, so only the new message is recorded.
+        text = text.split(marker, 1)[0].strip()
     if not text:
         return fail(
             args,

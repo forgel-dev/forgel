@@ -266,27 +266,9 @@ def _read(path: Path) -> str:
 
 
 def _conversation(layout: ProjectLayout) -> str:
-    path = layout.root / ".forgel" / "conversations" / "0.jsonl"
-    if not path.is_file():
-        return ""
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return ""
-    turns: list[str] = []
-    for line in lines:
-        try:
-            item = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        text = str(item.get("text") or "").strip()
-        if not text:
-            continue
-        producer = str(
-            item.get("agent") or item.get("role") or ""
-        ).strip()
-        turns.append(f"{producer}: {text}")
-    return "\n".join(turns)
+    from . import conversation
+
+    return conversation.context(layout)
 
 
 def _history(

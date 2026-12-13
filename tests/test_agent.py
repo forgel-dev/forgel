@@ -367,13 +367,11 @@ class AgentTest(unittest.TestCase):
         agent.handle(project, "next", "@tester", session="0")
 
         prompt = client.requests[1][1].content
-        self.assertIn(
-            "Report from release: REPORT-MARKER: published 1.2.3",
-            prompt,
-        )
-        self.assertNotIn(
-            "Assistant: REPORT-MARKER: published 1.2.3", prompt
-        )
+        self.assertNotIn("REPORT-MARKER", prompt)
+        rows = load_history(layout)
+        reports = [row for row in rows if row.get("role") == "report"]
+        self.assertTrue(reports)
+        self.assertEqual(reports[-1].get("agent"), "release")
 
     def test_context_uses_documents_not_internal_bookkeeping(self) -> None:
         project = self._project("Alpha", "An alpha brief.")
@@ -1060,8 +1058,10 @@ class AgentTest(unittest.TestCase):
         )
         history = agent._session_history(layout, "s")
         self.assertNotIn("PROCESS-MARKER", history)
-        self.assertIn("DOC-MARKER", history)
+        self.assertNotIn("DOC-MARKER", history)
         self.assertNotIn(UNFORMATTED_REPLY, history)
+        rows = load_history(layout)
+        self.assertTrue(any(row.get("role") == "tool" for row in rows))
 
     def test_json_without_a_reply_is_not_dumped(self) -> None:
         project = self._project("Alpha", "An alpha brief.")
