@@ -78,7 +78,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -139,13 +139,21 @@
     {
       "status": "pending",
       "at": "2026-12-13T12:29:01+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T12:29:09+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-13T12:32:21+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-13T12:29:09+00:00",
+  "finished_at": "2026-12-13T12:32:21+00:00",
   "result": {
-    "summary": "Reworked the remaining review defect: the sizing statement now reaches the owner before any plan for the request exists.\n\n`plan_project` takes an `announce` callback and calls it with the sizing statement immediately after the volume sizing is decided and before the planner model call, plan validation, specification writing or any plan artifact. Every owner surface that has a live channel supplies it: the console prints the statement through its own output, Telegram sends it as its own message, a live client session emits it as its own text event before the plan text, and `forgel plan` prints it before planning starts. A surface without a live channel (a router built without an announcer) still gets the statement first in its single reply, so the statement is never lost. The statement is no longer produced as the first line of the reply that already reports the created plan.\n\nTests added: the planner announces the sizing while `plan_status` still reports `none` and then creates the plan; the Telegram gateway sends the statement as one message before the plan message; the console shows the statement before the plan reply; a live client session receives the statement text before the plan work. The existing router-level statement test was adapted to the announcement contract. All 112 tests of the declared task modules and 193 tests of the other affected surfaces pass, and the repository compile check passes.\n\nThe client-view hunks named in the previous review (`project_view` returning the task list, `release_view` treating a planned release as current) are not this task's change: they come from the owner's own commit 7fff8fc, which is an ancestor of this task's base commit, so they were left untouched rather than reverting owner work.; task review failed",
+    "summary": "The volume-sizing work is complete and green; the only remaining review defect cannot be fixed without reverting the owner's own committed work, so a decision from the controlling agent is needed.\n\nState of the implementation (verified in this session):\n- `python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live` → 184 tests, OK. The sizing decision, the research step, the owner-facing statement announced before any plan exists, the first-release-only planning of a split, and the documentation are all in place from the earlier attempts and were not touched.\n- Nothing in the tree was changed this attempt.\n\nWhy the review's blocking defect cannot be satisfied as stated:\n- The two hunks the review attributes to this task — `project_view` returning the project's task list and `release_view` reporting a `planned` release as the current one — are not this task's work. `git show 18d44ef -- src/forgel/client_cli.py` shows this task's only change to that file (the sizing statement placed before the plan header). The two view hunks come from the owner's commit 7fff8fc (\"Show the current release and queue, keep failure text whole, delegate audit chunks\"), which was committed while this task ran and sits between this task's first attributed commit (`18d44ef`) and its head (`90458f4`).\n- The reviewer's net diff is computed as `commits[0]^..commits[-1]` (`src/forgel/task_review.py:141-146`), i.e. `65bb06f..90458f4` restricted to the attributed files, so it necessarily spans the owner's commit and reports the owner's client changes as this task's contribution. The task's own recorded attempt base (`768fa46`) already contains that owner commit: `git diff 768fa46 90458f4 -- src/forgel/client_cli.py` is empty.\n- Removing those hunks from the tree is destructive: `release_view`'s `planned` handling is guarded by `tests/test_client.py::test_status_json_names_the_planned_release`, which is green today, and its expectation was written by the owner in the same commit. Reverting the hunks would break the repository gate and would have to be paired with reverting or weakening the owner's test, which the project forbids (external owner edits are never overwritten silently; tests are never deleted or weakened to make a run pass). The `project_view` task list is likewise owner-committed client behaviour.\n\nExact decision needed:\n1. Dispute the verdict with a reviewer note: the sibling client hunks belong to the owner commit 7fff8fc, which is not attributed to this task, and the task's own net change to that file is only the sizing statement; or\n2. Authorise a separate task that fixes the review attribution so a task's net diff excludes commits that are not attributed to it (today `src/forgel/task_review.py` diffs from the first attributed commit's parent through the last commit, which sweeps in every commit interleaved with the task), and re-review this task afterwards; or\n3. Explicitly instruct this task to revert the owner's client-view behaviour and its test, accepting the product regression that follows.\nOptions 1 and 2 keep the product intact; option 3 is the only one that satisfies the current blocking text literally, and it regresses the owner's just-committed client behaviour and the repository gate.",
     "files_changed": [
       "docs/engine-behaviour.md",
       "src/forgel/chat.py",
@@ -755,36 +763,205 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-10",
+          "--",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--format=%h %ad %s",
+          "--date=iso",
+          "90458f4"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "merge-base",
+          "--is-ancestor",
+          "18d44ef",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "docs/program/agent/20261213105736_size-a-new-product-request-by-volume-bef.review.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "7fff8fc",
+          "--",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "18d44ef",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "18d44ef",
+          "--",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "-s",
+          "--format=%H %P %s",
+          "18d44ef",
+          "7fff8fc",
+          "ab6d3e5",
+          "90458f4",
+          "fe9b0f9"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "768fa46",
+          "90458f4",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--graph",
+          "--oneline",
+          "-16"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "7fff8fc",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "7fff8fc",
+          "--",
+          "tests/test_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12",
+          "--format=%h %ad %an %s",
+          "--date=short",
+          "1e950d8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_product",
+          "tests.test_planner",
+          "tests.test_telegram",
+          "tests.test_console",
+          "tests.test_live"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client.ClientCommandsTest.test_status_json_names_the_planned_release",
+          "tests.test_client.ClientCommandsTest.test_status_json_names_the_release_the_engine_is_running"
+        ],
+        "exit_code": 0
       }
     ],
-    "test_output": "........................................................................................................................................................................................\n----------------------------------------------------------------------\nRan 184 tests in 39.907s\n\nOK\n",
-    "assumptions": [
-      "The statement is announced right after the sizing is recorded and before the planner model call, so no plan artifact and no task exists while the owner is told the sizing.",
-      "A surface with a live channel (console, Telegram, live client session, CLI plan command) delivers the statement immediately; a router built without one keeps the statement as the first part of its single reply, so the behaviour never disappears for a surface that cannot stream.",
-      "The client typed `plan` command keeps its single machine-readable envelope with the statement leading its text; the task's non-goals exclude changes to the client's typed operations.",
-      "The `project_view` and `release_view` changes flagged by the previous review are from the owner's commit 7fff8fc in the task base, belong to a sibling line of work and were left untouched; this task neither adds nor reverts them."
-    ],
+    "test_output": "",
+    "assumptions": [],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 240,
-      "estimated_input_tokens": 23621064,
-      "provider_input_tokens": 28816798,
-      "provider_output_tokens": 129288,
-      "cache_hit_tokens": 28411008,
-      "cache_miss_tokens": 405790,
-      "estimated_tokens": 116271,
+      "model_calls": 262,
+      "estimated_input_tokens": 24612820,
+      "provider_input_tokens": 30032165,
+      "provider_output_tokens": 155426,
+      "cache_hit_tokens": 29579008,
+      "cache_miss_tokens": 453157,
+      "estimated_tokens": 59375,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "768fa4674279cd09b5951e6d4d1f3b6832b7f60a",
-      "head": "90458f4dc685d60fc5bf223af6edbf253527e959",
-      "commit": "90458f4dc685d60fc5bf223af6edbf253527e959",
+      "base": "fe9b0f97577d6dedee477a2c3dfe01c69535f333",
+      "head": "fe9b0f97577d6dedee477a2c3dfe01c69535f333",
+      "commit": "",
       "commits": [
         "18d44efc290c87bdf4b1bfc71faf88f343e49ce7",
         "ab6d3e5647d5fc6adcb085d01a1681af1ac26834",
@@ -882,6 +1059,10 @@
       "kind": "review",
       "message": "The volume-sizing feature itself is implemented coherently: `product.size` estimates the request before the planner's own model call, `sizing_statement` renders a plain owner-facing statement (one release vs. named later releases with the first planned now), the statement is announced to the owner through the chat reply, the console, the live channel and the parameterized command output before/alongside the plan, a split request narrows the plan goal to its first release, research tools (repository reading and web providers) are wired in and an unavailable research fact raises a planning error instead of a guess, the state is persisted with a request digest, and `docs/engine-behaviour.md` documents the behaviour. The blocking problem is scope: the attributed diff also changes unrelated client-facing behaviour in `src/forgel/client_cli.py` — the project view now returns the full task list and the release view now reports a `planned` release as the current release — which is work of another task in the release line and is explicitly excluded by this task's non-goals ('Any change to the client, its screen, its project modes, its question rendering or its typed operations'). Those hunks are not needed for sizing and are silently attributed here.",
       "retryable": false
+    },
+    "failure": {
+      "kind": "agent",
+      "message": "The volume-sizing work is complete and green; the only remaining review defect cannot be fixed without reverting the owner's own committed work, so a decision from the controlling agent is needed.\n\nState of the implementation (verified in this session):\n- `python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live` → 184 tests, OK. The sizing decision, the research step, the owner-facing statement announced before any plan exists, the first-release-only planning of a split, and the documentation are all in place from the earlier attempts and were not touched.\n- Nothing in the tree was changed this attempt.\n\nWhy the review's blocking defect cannot be satisfied as stated:\n- The two hunks the review attributes to this task — `project_view` returning the project's task list and `release_view` reporting a `planned` release as the current one — are not this task's work. `git show 18d44ef -- src/forgel/client_cli.py` shows this task's only change to that file (the sizing statement placed before the plan header). The two view hunks come from the owner's commit 7fff8fc (\"Show the current release and queue, keep failure text whole, delegate audit chunks\"), which was committed while this task ran and sits between this task's first attributed commit (`18d44ef`) and its head (`90458f4`).\n- The reviewer's net diff is computed as `commits[0]^..commits[-1]` (`src/forgel/task_review.py:141-146`), i.e. `65bb06f..90458f4` restricted to the attributed files, so it necessarily spans the owner's commit and reports the owner's client changes as this task's contribution. The task's own recorded attempt base (`768fa46`) already contains that owner commit: `git diff 768fa46 90458f4 -- src/forgel/client_cli.py` is empty.\n- Removing those hunks from the tree is destructive: `release_view`'s `planned` handling is guarded by `tests/test_client.py::test_status_json_names_the_planned_release`, which is green today, and its expectation was written by the owner in the same commit. Reverting the hunks would break the repository gate and would have to be paired with reverting or weakening the owner's test, which the project forbids (external owner edits are never overwritten silently; tests are never deleted or weakened to make a run pass). The `project_view` task list is likewise owner-committed client behaviour.\n\nExact decision needed:\n1. Dispute the verdict with a reviewer note: the sibling client hunks belong to the owner commit 7fff8fc, which is not attributed to this task, and the task's own net change to that file is only the sizing statement; or\n2. Authorise a separate task that fixes the review attribution so a task's net diff excludes commits that are not attributed to it (today `src/forgel/task_review.py` diffs from the first attributed commit's parent through the last commit, which sweeps in every commit interleaved with the task), and re-review this task afterwards; or\n3. Explicitly instruct this task to revert the owner's client-view behaviour and its test, accepting the product regression that follows.\nOptions 1 and 2 keep the product intact; option 3 is the only one that satisfies the current blocking text literally, and it regresses the owner's just-committed client behaviour and the repository gate."
     }
   }
 }
