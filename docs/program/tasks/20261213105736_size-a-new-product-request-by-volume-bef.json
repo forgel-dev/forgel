@@ -79,12 +79,8 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "done",
   "state_history": [
-    {
-      "status": "pending",
-      "at": "2026-12-13T10:57:36+00:00"
-    },
     {
       "status": "running",
       "at": "2026-12-13T11:46:54+00:00"
@@ -280,11 +276,15 @@
     {
       "status": "failed",
       "at": "2026-12-13T18:38:19+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T18:43:54+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
   "started_at": "2026-12-13T18:31:42+00:00",
-  "finished_at": "2026-12-13T18:35:28+00:00",
+  "finished_at": "2026-12-13T18:43:54+00:00",
   "result": {
     "summary": "The volume-sizing behaviour this task requires is already committed and unchanged at HEAD: the product agent sizes every new product request before any plan exists, judges it by volume (one release, or several with each later release named together with the functionality it covers, only the first taken to planning), researches the project's own material and the public web itself instead of asking the owner, and a recorded sizing is reused until the owner explicitly asks for another. The statement reaches the owner before the plan on the chat, comms, console, live channel and the engine's client plan reply; docs/engine-behaviour.md states this at the contract level.\n\nThis attempt addressed the recorded review finding. That finding was about two hunks in the engine's client surface (a task list in the project view and a planned release treated as the current release). They are not this task's work: they come from the owner's own interleaved commit made between this task's commits. The carry-over task that the controller handed those files to has since landed, so this task's reviewed change is now derived from its own commits only, and work committed between them that touches the same files is shown per commit instead of as a range. This task's only client hunk is the one that prepends the sizing statement to the plan reply, which FR-12 requires so the owner learns the sizing before the plan on that surface.\n\nSo this task's own client hunk had no test. `tests/test_client.py` gains one: the client plan command is exercised with a planning result that carries a sizing statement, and the test asserts the statement appears in the plan reply before the plan header, while the goal still reaches planning unchanged. No product behaviour was changed, no test was removed and no unrelated file was touched.\n\nTests: `python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live tests.test_client` — 248 tests, OK. `python3 -m unittest tests.test_task_review` — 41 tests, OK (the attributed-diff behaviour that clears the finding). `python3 -m compileall -q -x templates src tests` — clean.; task review failed",
     "files_changed": [
@@ -2069,7 +2069,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 4,
+      "attempts": 5,
       "next_at": ""
     },
     "pause_reason": "handed over its work to task 20261213181012_attribute-a-task-s-reviewed-change-to-it",
