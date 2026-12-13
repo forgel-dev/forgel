@@ -1041,6 +1041,12 @@ def project_view(ledger: Ledger, project: dict[str, Any]) -> dict[str, Any]:
         state[1] if state is not None else ledger.current_generation(project_id)
     )
     latest = task_store.latest_task(layout)
+    tasks = [
+        task_view(item)
+        for item in sorted(
+            task_store.list_tasks(layout), key=task_store.schedule_key
+        )
+    ]
     staging: dict[str, Any] | None = None
     staging_path = layout.artifact("staging.json")
     if staging_path.exists():
@@ -1074,6 +1080,7 @@ def project_view(ledger: Ledger, project: dict[str, Any]) -> dict[str, Any]:
         "checkpoint": checkpoint,
         "state": project_state(ledger, project),
         "task": task_view(latest) if latest is not None else None,
+        "tasks": tasks,
         "staging": staging,
         "approvals": approvals,
         "reconciliation": reconciliation_status_path(
@@ -1090,14 +1097,14 @@ def project_view(ledger: Ledger, project: dict[str, Any]) -> dict[str, Any]:
 def release_view(layout: ProjectLayout) -> dict[str, Any] | None:
     """The release the engine is working on for the project, or ``None``.
 
-    A running release is what the client names while it works: the release, its
-    title and the stage it has recorded. When no release is running the project
-    has none to show, so nothing is named as the current one.
+    The current release is the one the engine is working on: a running release
+    or the planned release the train will start. The project has none to show
+    once every release is published, so nothing is named as the current one.
     """
 
     for release in release_train.list_releases(layout):
         stage = str(release.get("status") or "")
-        if stage in progress.RELEASE_WORKING_STATES:
+        if stage in progress.RELEASE_WORKING_STATES or stage == "planned":
             return {
                 "id": str(release.get("id") or ""),
                 "title": str(release.get("title") or ""),

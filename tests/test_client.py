@@ -238,12 +238,13 @@ class ClientCommandsTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(data["release"]["status"], "finalizing")
 
-    def test_status_json_names_no_release_while_none_runs(self) -> None:
+    def test_status_json_names_the_planned_release(self) -> None:
         self._release("planned")
         self._release("released", release_id="20260101000000000001_finished")
         code, data, _ = self._call("status", self.project_id, "--json")
         self.assertEqual(code, 0)
-        self.assertIsNone(data["release"])
+        self.assertIsNotNone(data["release"])
+        self.assertEqual(data["release"]["status"], "planned")
 
     def test_status_json_still_answers_a_project_without_a_release(self) -> None:
         code, data, _ = self._call("status", self.project_id, "--json")

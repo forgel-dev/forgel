@@ -127,6 +127,18 @@ leak data, break a contract or leave a required check unverified. Style and
 optional improvements are non-blocking. Use only the evidence in the context;
 never invent a file, a result or a decision.
 
+Reviewing a large change set. When the change set is larger than you can
+read in one pass, delegate chunks to reviewer subagents: return only
+{"action": "review_chunk", "files": ["<repo>:<path>", ...]} as one JSON
+object and nothing else. A reviewer subagent examines exactly those files
+with these same rules and returns its findings to you. You may delegate
+several chunks; chunks may overlap when the same code matters in different
+contexts, because the split preserves integrity, not an economical
+partition. After the reviewer findings, re-check each concrete finding
+against the diff pages yourself and return the final audit JSON: a subagent
+finding is evidence to verify, never an accepted verdict. Do not delegate a
+change set you can read directly.
+
 Changes outside the request. The change set may contain work that happened in
 parallel outside the release: the owner's other edits, another agent's work,
 or work delivered earlier. Such a change is not a defect merely because the
@@ -1305,6 +1317,79 @@ def _audit_observation(
     )
 
 
+def _review_request(raw: str) -> list[str] | None:
+    """The files the auditor asked a reviewer subagent to examine."""
+
+    for item in reversed(json_objects(raw)):
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("action") or "") != "review_chunk":
+            continue
+        files = item.get("files")
+        if not isinstance(files, list):
+            return []
+        return [str(entry) for entry in files if str(entry).strip()]
+    return None
+
+
+def _diff_block(text: str, path: str) -> str:
+    """The unified-diff block of one file inside a repository diff."""
+
+    marker = f"diff --git a/{path} b/{path}"
+    start = text.find(marker)
+    if start < 0:
+        return ""
+    following = text.find("\ndiff --git ", start + 1)
+    if following < 0:
+        return text[start:]
+    return text[start:following + 1]
+
+
+def _run_review_subagent(
+    layout: ProjectLayout,
+    release: Mapping[str, Any],
+    files: list[str],
+    client: ModelClient,
+    log: Callable[[str], None],
+) -> str:
+    """One reviewer subagent examines the delegated files and reports."""
+
+    by_repo: dict[str, list[str]] = {}
+    for entry in files:
+        repo_id, separator, path = str(entry).partition(":")
+        if not separator or not repo_id.strip() or not path.strip():
+            continue
+        by_repo.setdefault(repo_id.strip(), []).append(path.strip())
+    blocks: list[str] = []
+    for repo_id, paths in by_repo.items():
+        text = _repo_diff(layout, release, repo_id)
+        for path in paths:
+            block = _diff_block(text, path)
+            blocks.append(block or f"(no diff for {repo_id}:{path})")
+    if not blocks:
+        return "the reviewer subagent received no readable files"
+    messages = [
+        ModelMessage("system", AUDIT_PROMPT),
+        ModelMessage(
+            "user",
+            "Review only the following files from one release change set. "
+            "The release record is out of scope here; judge these files by "
+            "the rules above, do not delegate further, and report findings "
+            "with evidence in the same JSON finding shape. Return exactly "
+            'one JSON object {"findings": [...]} and nothing else.\n\n'
+            + "\n\n".join(blocks),
+        ),
+    ]
+    try:
+        raw = client.complete(
+            messages, model=project_model_name(layout.control)
+        )
+    except ModelError as exc:
+        log(f"[release] {release['id']}: review subagent failed: {exc}")
+        return f"the reviewer subagent failed: {exc}"
+    return raw
+
+
 def _page_request(raw: str) -> tuple[str, int] | None:
     """A context-page request in any reasonable shape the model returns."""
 
@@ -1689,6 +1774,25 @@ def audit_release(
                             text
                             + "\n\nReturn the audit JSON now, or request "
                             "another page.",
+                        )
+                    )
+                    continue
+                review = _review_request(raw)
+                if review is not None:
+                    findings = _run_review_subagent(
+                        layout, release, review, client, log
+                    )
+                    messages.append(ModelMessage("assistant", raw))
+                    messages.append(
+                        ModelMessage(
+                            "user",
+                            "Reviewer findings for "
+                            + ", ".join(review)
+                            + ":\n"
+                            + findings
+                            + "\n\nRe-check each concrete finding against "
+                            "the diff pages yourself, then return the final "
+                            "audit JSON.",
                         )
                     )
                     continue

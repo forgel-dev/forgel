@@ -47,7 +47,6 @@ from .sandbox import DockerSandbox, SandboxError, docker_runner
 from .tasks import attempt_number, get_task, update_task
 
 MAX_OUTPUT = 20_000
-MAX_CHECK_OUTPUT = 4_000
 
 
 @dataclass(frozen=True)
@@ -64,21 +63,6 @@ class TaskQAResult:
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def _cap(text: str, limit: int = MAX_OUTPUT) -> str:
-    if len(text) <= limit:
-        return text
-    return text[:limit] + f"\n... [truncated, {len(text)} chars]"
-
-
-def _tail(text: str, limit: int = MAX_CHECK_OUTPUT) -> str:
-    """The end of a command output, where the traceback and the error are."""
-
-    value = str(text or "").strip()
-    if len(value) <= limit:
-        return value
-    return "… [truncated]\n" + value[-limit:]
 
 
 def _skipped_e2e(
@@ -881,7 +865,7 @@ def run_task_qa(
                 "scope": check.get("scope") or "task",
                 "repo": check.get("repo", repo_id),
                 "workdir": check.get("workdir", ""),
-                "output": _tail(text) if code != 0 else "",
+                "output": text if code != 0 else "",
                 "failure": failure if code != 0 else "",
             }
         )
@@ -949,7 +933,7 @@ def run_task_qa(
                 for item in checks
                 if item["exit_code"] is not None
             ],
-            output=_cap(output),
+            output=output,
             checks=checks,
             review_required=bool(review),
             failure_kind=failure_kind,

@@ -3319,6 +3319,58 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(unit_mock.call_count, 1)
         self.assertEqual(e2e_mock.call_count, 1)
 
+    def test_the_audit_delegates_a_chunk_and_rechecks_its_findings(
+        self,
+    ) -> None:
+        release, task = self._release()
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "action": "review_chunk",
+                        "files": ["web:README.md"],
+                    }
+                ),
+                json.dumps(
+                    {
+                        "findings": [
+                            {
+                                "kind": "code_defect",
+                                "severity": "major",
+                                "issue": "SUBAGENT-MARKER",
+                            }
+                        ]
+                    }
+                ),
+                PASS_AUDIT,
+            ]
+        )
+        with patch(
+            "forgel.release_train._run_program_units",
+            return_value=("", []),
+        ), patch(
+            "forgel.release_train._run_program_e2e",
+            return_value=("", []),
+        ):
+            passed = audit_release(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                [task],
+                client,
+                log=lambda _m: None,
+                ledger=self.ledger,
+            )
+        self.assertTrue(passed)
+        self.assertGreaterEqual(len(client.requests), 3)
+        self.assertIn(
+            "README.md", client.requests[1][-1].content
+        )
+        self.assertIn(
+            "SUBAGENT-MARKER", client.requests[2][-1].content
+        )
+
     def test_the_audit_reads_a_paged_context_page(self) -> None:
         release, task = self._release()
         items = [task]

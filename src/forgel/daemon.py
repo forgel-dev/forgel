@@ -205,13 +205,6 @@ def _classify_crash(exc: Exception) -> dict[str, Any]:
     return _failure("external", message, retryable=False)
 
 
-def _tail(text: Any, limit: int = 3_000) -> str:
-    value = str(text or "").strip()
-    if len(value) <= limit:
-        return value
-    return "… [truncated]\n" + value[-limit:]
-
-
 def _feedback_from(data: dict[str, Any]) -> list[str]:
     feedback: list[str] = []
     review = data.get("review") if isinstance(data.get("review"), dict) else {}
@@ -236,7 +229,7 @@ def _feedback_from(data: dict[str, Any]) -> list[str]:
             f"  command: {item.get('command') or '-'}",
             f"  exit: {item.get('exit_code')}",
         ]
-        output = _tail(item.get("output"))
+        output = str(item.get("output") or "").strip()
         if output:
             lines.append("  output:\n" + output)
         if item.get("scope") == "e2e":
@@ -501,7 +494,7 @@ def _rewrite_spec_from_failure(
     data["spec_rework_count"] = reworks + 1
     data["feedback"] = [
         "The specification was rewritten after an invalid check: "
-        + _tail(issue, 800),
+        + str(issue),
         "Implement the new specification. Do not change code only to "
         "satisfy the old check.",
     ]
@@ -812,7 +805,9 @@ def handle_failure(
                     "failure": failure,
                     "result": {
                         "summary": data.get("summary") or "",
-                        "test_output": _tail(data.get("test_output")),
+                        "test_output": str(
+                            data.get("test_output") or ""
+                        ),
                         "escalated": data.get("escalated") or [],
                         "qa": data.get("qa"),
                         "review": data.get("review"),
