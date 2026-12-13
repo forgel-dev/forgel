@@ -3,8 +3,8 @@
 - Task: `20261210193515_deliver-the-agent-question-surface-and-t`
 - Status: `done`
 - Repository: `code`
-- Steps: 55
-- Finished: 2026-12-12T14:14:22+00:00
+- Steps: 140
+- Finished: 2026-12-13T06:24:20+00:00
 
 ## Requirements
 
@@ -30,9 +30,8 @@
 - The no-project mode is reached by starting where no project is determined by the folder and by clearing an explicitly chosen project in the session.
 - In the unfiltered mode each message visibly identifies its own project so the owner can tell projects apart.
 - An agent needing a decision already reaches the session as a pending question and daemon messages already identify their project; only the client's presentation, answering and filtering are in this task.
-- The daemon's report that names each project by its key and carries that project's own state is the complete listing, so its text is shown once and no project's work is read again on the project's key.
-- The report stays on one line, as the client already emitted it, because the real-terminal verification reads the list as one row that may wrap across the terminal width.
-- The README sentence is documentation only; it is corrected to the delivered behaviour and is judged by review, so no test reads it.
+- The daemon's report of its projects is kept in the rows the daemon wrote it in; only empty rows are dropped, because a project's identity on its own row with its state beneath it is what keeps both readable on a narrow screen.
+- The real-terminal run uses a 100-cell terminal; the fixture project keys and names are 'terminal-e2e'/'terminal e2e' and 'terminal-e2e-second'/'terminal e2e second', so a single merged report line breaks an identity there, which is what the new unit test reproduces at 60 cells.
 
 ## Test Removals
 
@@ -43,11 +42,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 55
-- Estimated input tokens (all calls): 6797302
-- Provider input/output tokens: 7921238 / 32202
-- Provider cache hit/miss tokens: 7782400 / 138838
-- Estimated prompt at the end: 150843 tokens
+- Model calls: 140
+- Estimated input tokens (all calls): 11601762
+- Provider input/output tokens: 14485241 / 69943
+- Provider cache hit/miss tokens: 14274816 / 210425
+- Estimated prompt at the end: 83054 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210193515_deliver-the-agent-question-surface-and-t.md`)
@@ -268,16 +267,19 @@ The owner is working in the session when an agent needs a decision: the question
 
 ## Summary
 
-Finished the client work of this task where the previous attempt stopped.
+Fixed the remaining reviewer defect in the client's unfiltered no-project mode.
 
-The client's unfiltered no-project mode showed the daemon's own list of every project and then appended a second, synthesized row per project ("acme (acme-1): task running"). With two projects on screen that second row made each project's state unreadable in order: every project after the first picked up the following project's name and state, so a real terminal session could not tell where any project stood. The client now treats the daemon's report as the whole listing when that report itself names each project by its key and states the work that project is in; then it shows that listing once, reads no project's work again, and keeps each project in its own place. A report that only names its projects is unchanged: the work of each is still read on that project's own key.
+The session used to run the daemon's own report of its projects together into a single line. That line is longer than a real terminal row, so a terminal broke it wherever the width fell — through a project's identity, or between a project's generation and its state — and with two projects on screen one project's state could read against another project's name. The session now keeps the rows the daemon wrote the report in (`report_rows`), so each project's identity stands whole on its own row with its own state on the row beneath it, indentation kept, and empty rows dropped. A report that only names its projects still has the work of each read on that project's own key, and the listing that already states every project is still shown once and not repeated as one row per project.
 
-The loop that made the real-terminal run red was reproduced first: with the skip disabled, the new test fails on the duplicate rows exactly as the terminal did; with the fix it passes. The README description of the unfiltered mode was corrected to the behaviour that now holds (documentation is judged by review; no test reads it).
+Tests: the existing "listing states every project is shown once" test now asserts the daemon's rows are kept; a new test feeds a report whose second project's key and name carry the first one's as their prefix and renders the session output at 60 cells, asserting each identity stands whole on one row with its own state on the row below. With the old single-line form restored the new test fails on exactly that break (rows show `... gen 1 task paused term` / `inal-e2e-second ...`); with the fix it passes. The task's unit tests (135: tests.test_idle_session, tests.test_project, tests.test_questions) pass, and the whole-session project-mode proof (tests.test_release_audit_session, 14 tests) passes.
 
-Verified: the task's unit tests (130) pass; the whole-session project-mode proof (tests.test_release_audit_session, 14 tests) passes; and against the real engine in a real terminal the named scenarios no_project, project_unfiltered, question_pick, question_typed, question_multi, question_list, project_command, folder_project and no_inheritance all pass with the installed client (0.8.0-alpha.7) and the engine (0.6.0-alpha.6). The real-terminal run is the specification's named scenario set, not part of the task test command.
+Real-terminal evidence (the specification's named scenarios, not part of the task test command), against the real engine with the installed client: no_project, project_unfiltered, project_command, folder_project, no_inheritance, question_pick, question_typed, question_multi and question_list all pass — including the three no-project steps (each project's own state unfiltered; a change of one project appears for that project while the other's state stays; the other project's own change appears too) and the folder/command filtering steps.
+
+Documentation: the README's description of the unfiltered mode now states that the daemon's own rows are kept, and the changelog records the corrected behaviour. No test reads either document.
 
 ## Files Changed
 
+- `CHANGELOG.md`
 - `README.md`
 - `forgel_code/interactive.py`
 - `tests/test_idle_session.py`
@@ -324,13 +326,74 @@ Verified: the task's unit tests (130) pass; the whole-session project-mode proof
 - `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_project", "tests.test_questions"]` → exit 0
 - `["git", "status", "--short"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_project", "tests.test_questions"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["git", "show", "--stat", "HEAD"]` → exit 0
+- `["git", "show", "--stat", "aba8814"]` → exit 0
+- `["grep", "-n", "unfiltered\\|lists_its_projects\\|daemon_messages\\|project_work_report\\|def notice", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "def test_.*project", "tests/test_idle_session.py"]` → exit 0
+- `["git", "show", "aba8814", "--", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-rn", "wrap", "forgel_code/interactive.py", "forgel_code/screen.py"]` → exit 0
+- `["git", "show", "aba8814", "--", "tests/test_idle_session.py"]` → exit 0
+- `["grep", "-n", "NOTICE", "-A", "20", "forgel_code/screen.py"]` → exit 0
+- `["grep", "-n", "def wrap_line", "-A", "40", "forgel_code/screen.py"]` → exit 0
+- `["grep", "-n", "def scenario_no_project", "-A", "80", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 1
+- `["grep", "-n", "no_project", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["awk", "NR>=2300 && NR<=2420 {print NR\": \"$0}", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-n", "project_unfiltered", "-A", "5", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["awk", "NR>=2753 && NR<=2900 {print NR\": \"$0}", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["awk", "NR>=2900 && NR<=2990 {print NR\": \"$0}", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-rn", "client_projects_header", "-A", "6", "-B", "10", "../metaharness/src/forgel"]` → exit 0
+- `["git", "log", "-S", "The report stays one line", "--oneline", "--", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-rn", "width", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["git", "show", "845b561", "--stat"]` → exit 0
+- `["git", "show", "845b561", "--", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "^SELECTED_PROJECT\\|^OTHER_PROJECT\\|name=", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-rn", "class ProjectLayout", "-A", "40", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 1
+- `["grep", "-rn", "ProjectLayout\\|fixture.selected\\b\\|self.selected =", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-n", "FORGEL_E2E", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-n", "geometry\\|COLUMNS\\|ROWS\\|width=", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-rn", "xterm", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-n", "class Terminal\\|Terminal(", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-rn", "class Terminal", "../metaharness/tests/e2e"]` → exit 0
+- `["grep", "-n", "geometry\\|columns\\|rows", "../metaharness/tests/e2e/terminal_driver.py"]` → exit 0
+- `["grep", "-n", "terminal e2e", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-n", "def cell_rows", "-A", "60", "forgel_code/screen.py"]` → exit 0
+- `["grep", "-n", "def start\\|def set_state\\|class IdleCase\\|def calls\\|InteractiveSession(", "tests/test_idle_session.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session.IdleSessionTest.test_a_projects_identity_stays_whole_on_a_narrow_screen", "tests.test_idle_session.IdleSessionTest.test_a_listing_that_states_every_project_is_shown_once", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session.IdleSessionTest.test_a_projects_identity_stays_whole_on_a_narrow_screen", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_project", "tests.test_questions"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=no_project,project_unfiltered", "PYTHONPATH=src", "python3", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,project_command", "PYTHONPATH=src", "python3", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=folder_project,no_inheritance", "PYTHONPATH=src", "python3", "../metaharness/tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["grep", "-n", "unfiltered", "README.md"]` → exit 0
+- `["grep", "-n", "^.\\{89,\\}", "forgel_code/interactive.py", "tests/test_idle_session.py", "README.md"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["git", "diff"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_project", "tests.test_questions"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_questions"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_project"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_screen", "tests.test_interactive", "tests.test_regions", "tests.test_session_stream", "tests.test_no_daemon", "tests.test_live_work", "tests.test_display", "tests.test_work_section"]` → exit 0
+- `["grep", "-n", "unfiltered\\|question", "CHANGELOG.md"]` → exit 0
+- `["git", "show", "aba8814", "--", "CHANGELOG.md"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "forgel_code", "tests"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_project", "tests.test_questions"]` → exit 0
+- `["git", "diff", "--", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_project", "tests.test_questions"]` → exit 0
 
 ## Final Test Output
 
 ```
-..................................................................................................................................
+.......................................................................................................................................
 ----------------------------------------------------------------------
-Ran 130 tests in 106.616s
+Ran 135 tests in 132.242s
 
 OK
 
@@ -338,71 +401,97 @@ OK
 
 ## Actions
 
-- run: ['git', 'status', '--short'] — see what the previous attempt left uncommitted
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions'] — check the task test command state
-- run: ['git', 'log', '--oneline', '-8'] — see which work is already committed
-- run: ['git', 'diff', '--stat'] — see the size of the uncommitted change
-- run: ['git', 'diff', '--', 'forgel_code/interactive.py'] — review the uncommitted client change
-- run: ['git', 'show', '--stat', '613c469', '4d81922'] — see what the earlier commits of this task changed
-- recall — check the result of the real-terminal e2e run from the previous attempt
-- read_file: forgel_code/interactive.py — read the project report helpers around the new function
-- read_file: forgel_code/interactive.py — read read_daemon_state and its use
-- run: ['awk', 'NR>=2620 && NR<=2840 {print NR": "$0}', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — read the e2e expectations for the unfiltered no-project block
-- run: ['grep', '-n', 'Projects\\|projects\\|daemon\\|unfiltered', 'tests/test_idle_session.py'] — see what the unit tests expect of the unfiltered daemon display
-- run: ['grep', '-n', 'def notice', '-A', '45', 'forgel_code/interactive.py'] — check how a multi-line daemon message is written
-- read_file: tests/test_idle_session.py — read the daemon fixture the tests use
-- read_file: tests/test_idle_session.py — read the tests of the unfiltered daemon display
-- run: ['grep', '-n', 'Projects:', '-B', '6', '-A', '30', 'tests/test_release_audit_session.py'] — see the unit-level unfiltered expectations
-- run: ['grep', '-n', 'def projects', '-A', '60', '../metaharness/src/forgel/client_cli.py'] — read the engine's projects answer contract
-- run: ['grep', '-rn', 'client_project_entry', '../metaharness/src/forgel'] — read the engine's exact project entry format
-- run: ['grep', '-n', 'no_project\\|unfiltered\\|daemon_messages\\|prove', 'tests/test_release_audit_session.py'] — find the session-level no-project proof
-- run: ['grep', '-n', 'code\\|indent\\|bullet\\|\\\\* ', 'forgel_code/markup.py'] — check whether markdown rendering would reformat the daemon's indented list
-- run: ['grep', '-rn', 'def render_human\\|def render\\b', 'forgel_code'] — locate the notice renderer
+- run: ['git', 'status', '--short'] — See which files the current work has changed.
+- run: ['git', 'diff', '--stat'] — Measure the change set size before finalizing.
+- run: ['git', 'log', '--oneline', '-6'] — Check whether the prior work is already committed.
+- run: ['git', 'show', '--stat', 'HEAD'] — See the files of the latest commit.
+- run: ['git', 'show', '--stat', 'aba8814'] — Confirm the committed change set of the client task.
+- run: ['grep', '-n', 'unfiltered\\|lists_its_projects\\|daemon_messages\\|project_work_report\\|def notice', 'forgel_code/interactive.py'] — Locate the no-project rendering code to check the reviewer feedback items.
+- run: ['grep', '-n', 'def test_.*project', 'tests/test_idle_session.py'] — List the project-mode tests that cover the feedback.
+- read_file: forgel_code/interactive.py — Read the unfiltered no-project rendering and project work reporting.
+- read_file: forgel_code/interactive.py — Read the notice writer to see how a daemon message is drawn.
+- run: ['git', 'show', 'aba8814', '--', 'forgel_code/interactive.py'] — Review exactly what the committed fix changed in the client.
+- run: ['grep', '-rn', 'wrap', 'forgel_code/interactive.py', 'forgel_code/screen.py'] — Find how long notice lines are wrapped for the width.
+- run: ['git', 'show', 'aba8814', '--', 'tests/test_idle_session.py'] — Check whether a test covers the narrow-row readability requirement.
+- run: ['grep', '-n', 'NOTICE', '-A', '20', 'forgel_code/screen.py'] — Check how a notice's text is laid out across rows.
+- run: ['grep', '-n', 'def wrap_line', '-A', '40', 'forgel_code/screen.py'] — Understand the wrapping rule that could split a project identity.
+- run: ['grep', '-n', 'def scenario_no_project', '-A', '80', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Read the no_project e2e scenario to see what the real-terminal run requires.
+- run: ['grep', '-n', 'no_project', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Locate the no_project scenario in the e2e runner.
+- run: ['awk', 'NR>=2300 && NR<=2420 {print NR": "$0}', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Read the no_project e2e steps in full.
+- run: ['grep', '-n', 'project_unfiltered', '-A', '5', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Find the unfiltered project scenario steps.
+- run: ['awk', 'NR>=2753 && NR<=2900 {print NR": "$0}', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Read the unfiltered no-project e2e scenario.
+- run: ['awk', 'NR>=2900 && NR<=2990 {print NR": "$0}', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Read the e2e helpers that read each project's stated state.
+- run: ['grep', '-rn', 'client_projects_header', '-A', '6', '-B', '10', '../metaharness/src/forgel'] — Read the engine's real format for the projects listing.
+- run: ['git', 'log', '-S', 'The report stays one line', '--oneline', '--', 'forgel_code/interactive.py'] — Find when the daemon listing was collapsed into one line.
+- run: ['grep', '-rn', 'width', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Check the terminal width used by the real-terminal run.
+- run: ['git', 'show', '845b561', '--stat'] — See the earlier client commit for this task.
+- run: ['git', 'show', '845b561', '--', 'forgel_code/interactive.py'] — Read how the unfiltered listing was first implemented.
+- run: ['grep', '-n', '^SELECTED_PROJECT\\|^OTHER_PROJECT\\|name=', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Check the project names used by the real-terminal fixtures.
+- run: ["grep", "-rn", "geometry\\|columns\\|xterm", "../metaharness/tests/e2e/run_client_terminal_e2e.py"] — Find the terminal width of the real-terminal run.
+- run: ['grep', '-rn', 'class ProjectLayout', '-A', '40', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Learn what the fixture's selected/other values are.
+- run: ['grep', '-rn', 'ProjectLayout\\|fixture.selected\\b\\|self.selected =', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Find the fixture project identity fields.
+- read_file: tests/test_idle_session.py — Read the existing unfiltered-listing tests to see what they assert.
+- run: ["awk", "NR>=480 && NR<=560 {print NR\": \"$0}", "../metaharness/src/forgel/client_cli.py"] — Read the engine's projects JSON fields.
+- read_file: ../metaharness/src/forgel/client_cli.py — Read how the engine builds the projects listing payload.
+- bash: sed -n '470,560p' ../metaharness/src/forgel/client_cli.py — Read the engine's projects JSON payload construction.
+- run: ['sed', '-n', '470,560p', '../metaharness/src/forgel/client_cli.py'] — Read the engine's projects JSON payload construction.
+- run: ['grep', '-n', 'FORGEL_E2E', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Check the e2e runner's knobs for capturing screens.
+- run: ['grep', '-n', 'geometry\\|COLUMNS\\|ROWS\\|width=', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Find the terminal size the real e2e uses.
+- run: ['grep', '-rn', 'xterm', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Locate the terminal launcher and its geometry.
+- run: ['grep', '-n', 'class Terminal\\|Terminal(', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Find the Terminal helper class.
+- run: ['grep', '-rn', 'class Terminal', '../metaharness/tests/e2e'] — Find the Terminal class definition module.
+- run: ['grep', '-n', 'geometry\\|columns\\|rows', '../metaharness/tests/e2e/terminal_driver.py'] — Read the terminal geometry used by the driver.
+- run: ['grep', '-n', 'terminal e2e', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — See how the fixture projects are created and named.
+- run: ['grep', '-n', 'def cell_rows', '-A', '60', 'forgel_code/screen.py'] — Read the wrap rule to know where rows split.
+- read_file: tests/test_idle_session.py — Read the idle-session test harness before extending it.
+- run: ['grep', '-n', 'def start\\|def set_state\\|class IdleCase\\|def calls\\|InteractiveSession(', 'tests/test_idle_session.py'] — Find the harness entry points for the idle-session tests.
+- read_file: tests/test_idle_session.py — Read the daemon fixtures and the harness start method.
+- read_file: tests/test_idle_session.py — Read the rest of start() to see what the harness returns.
+- read_file: forgel_code/interactive.py — Read the helper region I will extend.
 - edit_file: forgel_code/interactive.py
-- edit_file: forgel_code/interactive.py — keep the reported list on the single line the terminal reads
-- edit_file: forgel_code/interactive.py — state the behaviour the code now has
-- read_file: forgel_code/interactive.py — read the exact docstring text
-- edit_file: forgel_code/interactive.py — state the behaviour the code now has
-- read_file: forgel_code/interactive.py — review the final read_daemon_state body
-- read_file: tests/test_idle_session.py — read the stub engine and state the new test builds on
-- read_file: tests/test_idle_session.py — read the test harness helpers
-- run: ['grep', '-n', 'NOTICE', 'forgel_code/screen.py'] — check how a notice row is rendered
-- run: ['grep', '-n', 'def item_lines', '-A', '30', 'forgel_code/screen.py'] — see the notice line rendering
-- run: ['grep', '-n', 'def plain_lines', '-A', '40', 'forgel_code/screen.py'] — see how plain notice text is wrapped
-- run: ['grep', '-n', 'COLUMNS\\|width =\\|DEFAULT_WIDTH\\|terminal_width', 'forgel_code/interactive.py', 'forgel_code/screen.py', 'forgel_code/terminal.py'] — find the drawing width used for a non-tty output
-- run: ['grep', '-n', 'set_width\\|\\.width =\\|Screen(', 'forgel_code/interactive.py'] — find where the screen width is set
-- run: ['grep', '-n', 'width', 'forgel_code/interactive.py'] — find the width source for the session drawing
-- read_file: forgel_code/interactive.py — read the captured-stream width constant
-- edit_file: tests/test_idle_session.py — add the regression test for a daemon list that states every project
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_a_listing_that_states_every_project_is_shown_once', '-v'] — run the new regression test
-- run: ['python3', '-c', "import pathlib, shutil\np = pathlib.Path('forgel_code/interactive.py')\nshutil.copy2(p, '.tmp_probe/interactive.py.bak')\nt = p.read_text(encoding='utf-8')\nold = '            if listed:\\n'\nassert t.count(old) == 1\np.write_text(t.replace(old, '            if False:\\n'), encoding='utf-8')\nprint('skip disabled')"] — temporarily disable the fix to prove the new test is red without it
-- edit_file: forgel_code/interactive.py — temporarily disable the skip to prove the new test catches the regression
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_a_listing_that_states_every_project_is_shown_once'] — confirm the test is red without the fix
-- edit_file: forgel_code/interactive.py — restore the fix after proving the test is red without it
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions'] — run the task unit tests after the fix
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — check the whole-session project-mode proof still passes
-- run: ['grep', '-n', 'Projects: 2\\|\\"projects\\"\\|client_project_entry', 'tests/test_release_audit_session.py', 'tests/delivery_engine.py'] — read the whole-session engine's projects answer
-- read_file: tests/delivery_engine.py — read the fixture projects payload
-- edit_file: forgel_code/interactive.py — require the report to state each project's own work, not only to name it
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions'] — run the task tests after tightening the rule
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — re-run the whole-session project-mode proof
-- run: ['env', 'FORGEL_E2E_SCENARIOS=no_project,project_unfiltered', 'PYTHONPATH=src', 'python3', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — verify the unfiltered no-project mode in a real terminal against the real engine
-- run: ['env', 'FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,project_command', 'PYTHONPATH=src', 'python3', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — verify the question surfaces and the set-project mode in a real terminal
-- run: ['env', 'FORGEL_E2E_SCENARIOS=folder_project,no_inheritance', 'PYTHONPATH=src', 'python3', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — verify the folder-set project mode and that no project is inherited from the engine
-- run: ['grep', '-n', '^.\\{89,\\}', 'forgel_code/interactive.py', 'tests/test_idle_session.py'] — check the project line-length convention on the changed files
-- run: ['python3', '-m', 'compileall', '-q', 'forgel_code', 'tests'] — check the changed modules compile
-- list_files — see which scratch files remain
-- delete_file: .tmp_probe/blank.patch — remove my own scratch patch file
-- delete_file: .tmp_probe/lists.patch — remove my own scratch patch file
-- run: ['grep', '-n', 'unfiltered\\|no project', 'docs/engine-contract.md', 'README.md'] — check whether the documentation states the unfiltered display behaviour
-- read_file: README.md — read the documented unfiltered behaviour
-- edit_file: README.md — keep the documented unfiltered behaviour accurate
-- edit_file: README.md — keep the documented unfiltered behaviour accurate
-- run: ['grep', '-n', 'own key', 'README.md'] — locate the exact line of the sentence
-- bash: sed -n '611,616p' README.md | cat -A | head -20 — see the exact characters of those lines
-- edit_file: README.md — keep the documented unfiltered behaviour accurate
-- run: ['grep', '-n', 'unfiltered\\|question\\|no project', 'CHANGELOG.md'] — check the changelog wording for this task
-- run: ['git', 'diff', '--', 'forgel_code/interactive.py', 'tests/test_idle_session.py', 'README.md'] — review the complete change of this attempt
-- edit_file: forgel_code/interactive.py — state the condition the code applies
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions'] — final run of the task test command
-- run: ['git', 'status', '--short'] — confirm only the intended files changed
+- edit_file: forgel_code/interactive.py
+- edit_file: tests/test_idle_session.py
+- read_file: tests/test_idle_session.py — See the exact context to insert the new test after.
+- edit_file: tests/test_idle_session.py
+- edit_file: tests/test_idle_session.py
+- edit_file: tests/test_idle_session.py
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_a_projects_identity_stays_whole_on_a_narrow_screen', 'tests.test_idle_session.IdleSessionTest.test_a_listing_that_states_every_project_is_shown_once', '-v'] — Run the new and updated unfiltered-listing tests.
+- run: ['python3', '-c', 'import pathlib\np = pathlib.Path(\'forgel_code/interactive.py\')\nt = p.read_text(encoding=\'utf-8\')\nold = \'        message = report_rows(listing.get("text") or "")\'\nassert t.count(old) == 1, t.count(old)\np.write_text(t.replace(old, \'        message = " ".join(str(listing.get("text") or "").split())\'), encoding=\'utf-8\')\nprint(\'collapsed\')'] — Temporarily restore the old single-line form to prove the test fails.
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session'] — Run the whole idle-session suite with the fix in place.
+- edit_file: forgel_code/interactive.py
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_a_projects_identity_stays_whole_on_a_narrow_screen', '-v'] — Confirm the new test fails when the daemon's rows are collapsed again.
+- edit_file: forgel_code/interactive.py
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions'] — Run the task's unit tests after the change.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Run the whole-session project-mode proof.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project', '-v'] — Re-run the failing session test alone to tell flake from regression.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Confirm the whole-session proof is green on its own.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=no_project,project_unfiltered', 'PYTHONPATH=src', 'python3', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Run the named no-project real-terminal scenarios against the real engine.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,project_command', 'PYTHONPATH=src', 'python3', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Run the question and project-command real-terminal scenarios.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=folder_project,no_inheritance', 'PYTHONPATH=src', 'python3', '../metaharness/tests/e2e/run_client_terminal_e2e.py'] — Run the folder-project and no-inheritance real-terminal scenarios.
+- run: ['grep', '-n', 'unfiltered', 'README.md'] — Check the documented description of the unfiltered mode.
+- read_file: README.md — Read the documented unfiltered-mode behavior.
+- edit_file: README.md
+- edit_file: README.md — Document that the daemon's rows are kept so a narrow screen keeps each identity whole.
+- read_file: README.md — Re-read the exact README lines to match them precisely.
+- edit_file: README.md — Document that the daemon's own rows are kept so a narrow screen keeps each identity whole.
+- read_file: README.md — Check the edited paragraph reads coherently.
+- edit_file: README.md — Smooth the reflowed sentence.
+- run: ['grep', '-n', '^.\\{89,\\}', 'forgel_code/interactive.py', 'tests/test_idle_session.py', 'README.md'] — Check for lines over the project's limit.
+- run: ['git', 'diff', '--stat'] — Review the change set size.
+- run: ['git', 'diff'] — Review the complete change before final verification.
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project', 'tests.test_questions'] — Re-run the task's unit tests after all edits.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions'] — Confirm the cleanup error was a transient harness race.
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_project'] — Run the remaining task unit tests alone.
+- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_interactive', 'tests.test_regions', 'tests.test_session_stream', 'tests.test_no_daemon', 'tests.test_live_work', 'tests.test_display', 'tests.test_work_section'] — Sanity-check the screen and streaming suites the change touches.
+- run: ['grep', '-n', 'unfiltered\\|question', 'CHANGELOG.md'] — Check the changelog entry for this behavior.
+- run: ['git', 'show', 'aba8814', '--', 'CHANGELOG.md'] — See the changelog entry the previous attempt added for this behavior.
+- read_file: CHANGELOG.md — Find the Fixed section to add the entry at its top.
+- edit_file: CHANGELOG.md — Record the corrected unfiltered listing in the changelog.
+- edit_file: CHANGELOG.md — Add the changelog entry at the top of the Fixed section.
+- read_file: CHANGELOG.md — Verify the new changelog entry placement.
+- run: ['python3', '-m', 'compileall', '-q', 'forgel_code', 'tests'] — Check the changed modules compile.
+- run: ['git', 'status', '--short'] — List the files this task changes.
+- edit_file: forgel_code/interactive.py — Clarify the helper's docstring.
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session'] — Final run of the idle-session suite with the polished helper.
+- run: ['python3', '-m', 'unittest', 'tests.test_project', 'tests.test_questions'] — Finish the task test command.
+- run: ['git', 'diff', '--', 'forgel_code/interactive.py'] — Final review of the client change.
