@@ -1,0 +1,93 @@
+{
+  "id": "20261212203809_restore-the-green-self-hosting-and-contr",
+  "title": "Restore the green self-hosting and control end-to-end runs",
+  "spec": "docs/program/specs/20261212203809_restore-the-green-self-hosting-and-contr.md",
+  "summary": "Creating a project and planning its first change must succeed end to end, and the self-hosting run of a release through its stages must complete, both against the environment contract the product actually accepts; neither may fail on a project's own environment description.",
+  "requirements": [
+    "A project whose environment description declares only how it is built, how it is prepared and how it is exercised end to end is accepted both when the project is taken in and when its first change is planned, and is never reported as incomplete or invalid for lacking a unit-test step.",
+    "Planning the first change of such a project reaches a recorded task with no failure attributed to the project's environment description.",
+    "A declared step that genuinely fails is still reported as a failure in that project's results; accepting the description never suppresses, downgrades or hides a step result.",
+    "The proof run of the product on itself drives every stage of one release cycle once and in order, waits at the human approval point while no decision is recorded, completes the remaining stages once a decision is recorded, and ends in success.",
+    "The proof run of a project with its own control takes in the project, plans its first change into a recorded task, and completes every step it drives successfully through to the end of the run.",
+    "Each of the two proof runs reports success only when every step of that run succeeded, and reports failure when any step fails."
+  ],
+  "acceptance": [
+    "A project whose environment description declares only how it is built, prepared and exercised end to end is taken in and planned without error, and its plan records at least one task.",
+    "The first change of a project that declares no unit-test step is planned through to a recorded task with no failure attributed to its environment description.",
+    "A declared build, preparation or end-to-end step that actually fails is still shown as a failure in that project's results.",
+    "The proof run of the product on itself reports that every stage of its cycle ran once and in order, that it waited at the human approval point while no decision was recorded, that it completed after the recorded decision, and that it ended in success.",
+    "The proof run of a project with its own control reports the planned first change as a recorded task and reports every step it drove as completed successfully.",
+    "Each of the two proof runs reports failure when one of its steps fails, so a re-introduced regression turns that run red again."
+  ],
+  "work_packages": [
+    {
+      "title": "Accepting a project environment description without a unit-test step",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The self-hosting cycle completes through its stages and the human approval point",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "The control run reaches a recorded task and completes every step",
+      "requirements": [
+        4
+      ],
+      "acceptance": [
+        4
+      ]
+    },
+    {
+      "title": "Both proof runs report failure when a step fails",
+      "requirements": [
+        5
+      ],
+      "acceptance": [
+        5
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Make the Forgel Code terminal client redraw cleanly after a window resize, paste multi-line text without sending it, let agents that need a decision ask the owner structured single- and multi-select questions rendered like Claude Code, keep exactly two project modes (an explicitly set project or none, with engine inheritance removed), and reach the engine's commands through a slash suggestion list that leaves hand-typing and ordinary arrow and Enter behaviour intact — all proven by real-terminal end-to-end verification that fails on regression.",
+  "release_id": "20261210101346434206_make-the-forgel-code-terminal-client-redraw-clea",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-12T20:38:09+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T00:02:11+00:00"
+    }
+  ],
+  "created_at": "2026-12-12T20:38:09+00:00",
+  "started_at": "2026-12-13T00:02:11+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
