@@ -42,6 +42,7 @@ from .prompts import TASK_REFERENCE_RULES
 from .providers.github_auth import GithubAuth, GithubAuthError
 from .release_train import discover_base, list_releases
 from .runtime_model import process_model
+from .work_state import render as render_work_state
 from .repo_tools import (
     MAX_READ_CHARS,
     RESEARCH_ACTIONS,
@@ -197,6 +198,14 @@ producer's run, not this agent's state.
 The Runtime process block is the runtime map: the pipeline, the owner of each
 stage, the gates and the release policy. Use it for questions about how work
 moves and to stay in your role; never invent a stage, an owner or a process.
+
+The Live work state block is the record of where the work stands: the current
+release and its stage, the current task and its stage, the later releases on
+the roadmap, and the order in which control passes between agents. It is read
+at the moment of this answer; use it for every question about where the work
+stands. When it reports that a value is not recorded, that no release or task
+is in progress, or that there are no later releases, say so plainly; never
+name a release, a stage, a task or a roadmap item that it does not show.
 
 Never use these words with the user unless they ask for them: adopted,
 linked, generation, checkpoint, staging, production approval, proposal,
@@ -845,6 +854,8 @@ def build_context(
         )
     else:
         parts.append("Current work: no tasks planned yet.")
+
+    parts.append(render_work_state(layout, initialized))
 
     requests = open_requests(layout)
     if requests:
@@ -1789,9 +1800,12 @@ class ProjectAgent:
                     "Describe only those actions and their result; never "
                     "claim, promise or describe any other action or future "
                     "work. Use only facts from the observation; never "
-                    "invent state. Do not dump raw key:value fields or "
-                    "process identifiers unless they help. Return plain "
-                    "text, not JSON."
+                    "invent state. When the observation contains the Live "
+                    "work state, it is the source of truth for where the "
+                    "work stands; never name a release, a stage, a task or a "
+                    "roadmap item it does not show. Do not dump raw key:value "
+                    "fields or process identifiers unless they help. Return "
+                    "plain text, not JSON."
                 ),
             ),
             ModelMessage(
