@@ -393,6 +393,46 @@ def page_reply(
     return text
 
 
+def request_history(layout: ProjectLayout) -> str:
+    """Every recorded owner request, oldest first, in full.
+
+    The gates compare the plan and the change set with the owner's whole
+    request history, not only with the latest milestone request: a requirement
+    recorded in an earlier request stays binding.
+    """
+
+    directory = layout.artifact("docs/program/requests")
+    try:
+        files = sorted(
+            directory.glob("*.md"),
+            key=lambda path: (path.stat().st_mtime, path.name),
+        )
+    except OSError:
+        return ""
+    parts: list[str] = []
+    for path in files:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        parts.append(f"=== {path.name} ===\n{text.strip()}")
+    return "\n\n".join(parts)
+
+
+def history_text(layout: ProjectLayout, session: str = "") -> str:
+    """The owner's complete dialogue, every user and assistant turn."""
+
+    lines: list[str] = []
+    for row in history(layout, session=session):
+        role = str(row.get("role") or "")
+        if role not in DIALOGUE_ROLES:
+            continue
+        text = str(row.get("text") or "").strip()
+        if text:
+            lines.append(f"{role}: {text}")
+    return "\n".join(lines)
+
+
 def context(
     layout: ProjectLayout,
     chars: int = WINDOW_CHARS,

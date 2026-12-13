@@ -87,16 +87,25 @@ task, return an existing task to implementation, or take no action. The
 runtime applies exactly your decision and never infers one. Write the summary
 and findings in English (D-025), the project artifact language.
 
-The owner's original statement and recorded request are in the context.
-Compare the delivered change set with it directly, not only with the task
-specifications: every functional requirement and named capability in the
-owner statement must be delivered and verified. A requirement that the
-documents dropped or silently substituted is a requirement_gap even when
-every task passed its own review. The release's requirement coverage matrix
+The owner's complete request history is in the context: every recorded
+request and the owner's whole message history, as paged items. Compare the
+delivered change set with the complete history directly, not only with the
+latest request, a summary or the task specifications: every functional
+requirement and named capability the owner ever asked for must be delivered
+and verified; a requirement the latest request does not repeat is still
+binding. A requirement that the documents dropped or silently substituted is
+a requirement_gap even when every task passed its own review. Read the pages
+of the history you need; never decide from the latest request or a summary
+alone. The release's requirement coverage matrix
 is also in the context: verify every row against the delivered change set
 and its evidence. A row with no delivering task, no acceptance or no
 evidence is a requirement_gap, and an owner requirement missing from the
 matrix is a requirement_gap.
+
+Ambiguity. A plan decision that resolved an ambiguity in the owner's request
+without a recorded owner answer is a process finding: the owner's answer must
+be in the requests, the decisions or the conversation, not the planner's
+assumption. Check the delivered change set for such arbitrary resolutions.
 
 Check:
 - the product decisions: the change set must not contradict one, every
@@ -1240,9 +1249,12 @@ def _audit_observation(
 ) -> str:
     # The spec module imports the runtime model, which imports this module;
     # the local import avoids the cycle at load time.
-    from .specs import _latest_request
+    from . import conversation as conversation_store
+    from .specs import _latest_conversation, _latest_request
 
     owner = _latest_request(layout)
+    conversation = _latest_conversation(layout)
+    requests_text = conversation_store.request_history(layout)
     coverage_path = layout.artifact(
         f"docs/program/releases/{release.get('id')}/coverage.md"
     )
@@ -1306,6 +1318,8 @@ def _audit_observation(
                 "class": release.get("release_class"),
             },
             "owner_statement": owner,
+            "request_history": requests_text,
+            "conversation": conversation,
             "coverage": coverage_text,
             "tasks": task_rows,
             "repositories": repositories,

@@ -219,7 +219,9 @@ one JSON action per turn:
 {{"action": "web_search", "query": "reference product capabilities"}}
 {{"action": "web_fetch", "url": "https://official-docs.example/page"}}
 Paths are relative to the repository and may not leave it. Read the project's
-own documents and code instead of guessing; do not ask a human. The context
+own documents and code instead of guessing about the code. If the owner's
+request itself has more than one plausible reading, do not choose one: ask the
+owner and produce no plan until the owner answers. The context
 below already includes the project documents and a file tree; read only what
 is missing and stop reading once you can plan. When you have enough context,
 reply with the plan object below. Never mix an action and the plan in one
@@ -250,6 +252,11 @@ Return exactly one JSON object:
 }}
 
 Rules:
+- If the owner's request has more than one plausible reading, ask the owner:
+  return only {{"question": "the one question that resolves it",
+  "options": ["...", "..."]}} and produce no plan until the owner answers.
+  Do not resolve an ambiguity by your own assumption; the release requirements
+  gate rejects such a plan.
 - Produce 1 to {max_tasks} tasks, in execution order.
 - If the goal needs repositories that are not in the project graph, list them
   in "repositories" and use their ids in tasks. Do not silently narrow the
@@ -979,6 +986,15 @@ def plan_project(
             )
         if finals:
             final = finals[-1]
+            question = str(final.get("question") or "").strip()
+            if question:
+                options = " / ".join(
+                    str(item) for item in final.get("options") or []
+                )
+                raise PlanningError(
+                    "the plan needs the owner: " + question
+                    + (f" Options: {options}" if options else "")
+                )
             try:
                 parsed = _parse_plan(
                     json.dumps(final), known, default_repo, max_tasks

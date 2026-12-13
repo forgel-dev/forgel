@@ -348,6 +348,20 @@ Check the set as a whole:
    verification for the behaviour a declared scenario covers, or one accepted
    as a skip without an explicit owner decision, is a finding.
 
+The owner's whole request history. The context carries every recorded owner
+request and the owner's complete conversation as paged items. Compare the plan
+with every requirement in them, not only with the latest milestone request: a
+requirement the latest request does not repeat is still binding when the owner
+recorded it earlier. Read the pages you need before deciding; a plan that drops
+such a requirement is a coverage finding.
+
+Ambiguity. When the owner's request has more than one plausible reading, the
+plan must resolve it with the owner: the clarifying question and the owner's
+answer must be in the recorded requests, the decisions or the conversation. A
+plan whose notes resolve such an ambiguity by the planner's own assumption is a
+defect and must be rejected; a plan where the ambiguity is still unresolved is
+a defect too. The planner's choice is never the owner's answer.
+
 Open questions and external dependencies: check both lists in every task.
 - An open_question is valid only for a product decision the owner alone can
   make, and only when the specification shows research that tried every
@@ -641,16 +655,17 @@ def _latest_request(layout: ProjectLayout) -> str:
 
 
 def _latest_conversation(layout: ProjectLayout) -> str:
-    """The owner's dialogue: the compacted summary plus the recent window.
+    """The owner's complete dialogue: every user and assistant message.
 
-    The conversation is one stream per project; tool results and agent
-    reports stay out of it, and older messages remain readable page by page
-    from the conversation database.
+    The gates, the planner and the request layer compare against the real
+    history, not a summary and not a single message. The whole history is
+    returned; a caller that needs pages reads them from the conversation
+    database.
     """
 
     from . import conversation
 
-    return conversation.context(layout)
+    return conversation.history_text(layout)
 
 
 def _context(
@@ -1207,12 +1222,23 @@ def review_release(
                 owner,
             )
         )
+    from . import conversation as conversation_store
+
+    requests_text = conversation_store.request_history(layout)
+    if requests_text:
+        items.append(
+            Item(
+                "requests",
+                "every recorded owner request, oldest first",
+                requests_text,
+            )
+        )
     conversation = _latest_conversation(layout)
     if conversation:
         items.append(
             Item(
                 "conversation",
-                "the owner's real conversation history",
+                "the owner's complete conversation history, every message",
                 conversation,
             )
         )

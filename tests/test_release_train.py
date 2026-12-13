@@ -3174,8 +3174,9 @@ class ReleaseTrainTest(unittest.TestCase):
         )
 
     def test_the_audit_prompt_compares_with_the_owner_statement(self) -> None:
-        self.assertIn("owner's original statement", AUDIT_PROMPT)
+        self.assertIn("complete request history", AUDIT_PROMPT)
         self.assertIn("requirement_gap even when", AUDIT_PROMPT)
+        self.assertIn("Ambiguity", AUDIT_PROMPT)
 
     def test_the_audit_diff_excludes_control_state(self) -> None:
         self.assertEqual(
