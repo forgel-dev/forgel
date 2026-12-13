@@ -529,6 +529,234 @@ class ProductTest(unittest.TestCase):
         self.assertEqual(resized["kind"], "several_releases")
         self.assertEqual(len(client.requests), 2)
 
+    SPLIT = [
+        {
+            "title": "The billing core",
+            "functionality": "accounts and invoices",
+        },
+        {
+            "title": "Billing reports",
+            "functionality": "statements and exports",
+        },
+        {
+            "title": "Billing settings",
+            "functionality": "owner-editable billing rules",
+        },
+    ]
+
+    def _roadmap(self) -> list[dict]:
+        return product.load(self.layout)["roadmap"]["milestones"]
+
+    def _split_request(self) -> str:
+        return "Build a full billing system."
+
+    def _record_split(self) -> None:
+        client = ScriptedModelClient(
+            [self._size_response("several_releases", self.SPLIT)]
+        )
+        self._size(self._split_request(), client)
+
+    def test_a_split_request_records_its_later_releases_on_the_roadmap(
+        self,
+    ) -> None:
+        self._record_split()
+        roadmap = self._roadmap()
+        self.assertEqual(
+            [item["title"] for item in roadmap],
+            ["Billing reports", "Billing settings"],
+        )
+        self.assertEqual(
+            [item["functionality"] for item in roadmap],
+            ["statements and exports", "owner-editable billing rules"],
+        )
+        self.assertEqual(
+            {item["status"] for item in roadmap}, {product.RECORDED_RELEASE}
+        )
+        self.assertEqual(
+            {item["request_digest"] for item in roadmap},
+            {product.request_digest(self._split_request())},
+        )
+
+    def test_a_one_release_request_records_no_later_release(self) -> None:
+        client = ScriptedModelClient(
+            [
+                self._size_response(
+                    "one_release",
+                    [
+                        {
+                            "title": "Add the thin client",
+                            "functionality": "one compact command surface",
+                        }
+                    ],
+                )
+            ]
+        )
+        self._size("Add the thin client.", client)
+        self.assertEqual(self._roadmap(), [])
+
+    def test_every_part_of_a_split_request_belongs_to_one_release(
+        self,
+    ) -> None:
+        self._record_split()
+        roadmap = [item["title"] for item in self._roadmap()]
+        self.assertEqual(len(roadmap), len(set(roadmap)))
+        planned = self.SPLIT[0]["title"]
+        self.assertNotIn(planned, roadmap)
+        self.assertEqual(
+            set(roadmap) | {planned},
+            {item["title"] for item in self.SPLIT},
+        )
+
+    def test_the_product_description_shows_the_recorded_releases(
+        self,
+    ) -> None:
+        self._record_split()
+        doc = self.layout.artifact(product.PRODUCT_DOC).read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("## Roadmap", doc)
+        reports = doc.index("**Billing reports**: statements and exports")
+        settings = doc.index(
+            "**Billing settings**: owner-editable billing rules"
+        )
+        self.assertLess(reports, settings)
+        text = product.context(self.layout)
+        self.assertIn(
+            "- Billing reports: statements and exports "
+            f"[{product.RECORDED_RELEASE}]",
+            text,
+        )
+        self.assertLess(
+            text.index("Billing reports"), text.index("Billing settings")
+        )
+
+    def test_sizing_the_same_request_again_keeps_one_record(self) -> None:
+        client = ScriptedModelClient(
+            [
+                self._size_response("several_releases", self.SPLIT),
+                self._size_response("several_releases", self.SPLIT),
+            ]
+        )
+        self._size(self._split_request(), client)
+        recorded = self._roadmap()
+        self._size(self._split_request(), client)
+        self.assertEqual(self._roadmap(), recorded)
+        self.assertEqual(len(client.requests), 1)
+        self._size(self._split_request(), client, force=True)
+        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(self._roadmap(), recorded)
+
+    def test_the_recorded_releases_survive_reopening_the_project(self) -> None:
+        self._record_split()
+        recorded = self._roadmap()
+        reopened = ProjectLayout.detect(self.project["workspace"])
+        self.assertEqual(
+            product.load(reopened)["roadmap"]["milestones"], recorded
+        )
+
+    def test_a_recorded_split_sizing_reaches_the_roadmap(self) -> None:
+        stored = product.load(self.layout)
+        stored["sizing"] = {
+            "kind": "several_releases",
+            "request_digest": product.request_digest(self._split_request()),
+            "releases": self.SPLIT,
+        }
+        product.save(self.layout, stored)
+        self.assertEqual(self._roadmap(), [])
+        client = ScriptedModelClient([])
+        sized = self._size(self._split_request(), client)
+        self.assertEqual(sized["kind"], "several_releases")
+        self.assertEqual(len(client.requests), 0)
+        self.assertEqual(
+            [item["title"] for item in self._roadmap()],
+            ["Billing reports", "Billing settings"],
+        )
+
+    def test_each_split_request_keeps_its_own_recorded_releases(self) -> None:
+        client = ScriptedModelClient(
+            [
+                self._size_response("several_releases", self.SPLIT),
+                self._size_response(
+                    "several_releases",
+                    [
+                        {
+                            "title": "The report core",
+                            "functionality": "reports",
+                        },
+                        {
+                            "title": "Report exports",
+                            "functionality": "exports",
+                        },
+                    ],
+                ),
+            ]
+        )
+        self._size(self._split_request(), client)
+        first = self._roadmap()
+        self._size("Build reporting.", client)
+        roadmap = self._roadmap()
+        self.assertEqual(roadmap[: len(first)], first)
+        self.assertEqual(
+            [item["title"] for item in roadmap[len(first) :]],
+            ["Report exports"],
+        )
+
+    def test_resizing_a_split_request_as_one_release_clears_it(self) -> None:
+        client = ScriptedModelClient(
+            [
+                self._size_response("several_releases", self.SPLIT),
+                self._size_response(
+                    "one_release",
+                    [
+                        {
+                            "title": "The billing core",
+                            "functionality": "accounts and invoices",
+                        }
+                    ],
+                ),
+            ]
+        )
+        self._size(self._split_request(), client)
+        self.assertTrue(self._roadmap())
+        self._size(self._split_request(), client, force=True)
+        self.assertEqual(self._roadmap(), [])
+
+    def test_the_product_agent_cannot_change_a_recorded_release(self) -> None:
+        self._record_split()
+        recorded = self._roadmap()
+
+        def proposal(milestones: list[dict]) -> str:
+            stored = product.load(self.layout)
+            return json.dumps(
+                {
+                    "goal": stored["goal"],
+                    "stacks": stored["stacks"],
+                    "repositories": stored["repositories"],
+                    "decisions": stored["decisions"],
+                    "roadmap": {"milestones": milestones},
+                }
+            )
+
+        renamed = [
+            dict(item, title="Billing exports") for item in recorded
+        ]
+        client = ScriptedModelClient(
+            [proposal([]), proposal(renamed), proposal(recorded)]
+        )
+        product.refresh(
+            self.settings,
+            self.ledger,
+            self.project,
+            "Ask about the billing work.",
+            client,
+            log=lambda _m: None,
+        )
+        self.assertEqual(len(client.requests), 3)
+        self.assertIn(
+            product.RECORDED_RELEASE, client.requests[1][-1].content
+        )
+        self.assertEqual(self._roadmap(), recorded)
+
     def test_a_contradiction_returns_a_question_and_keeps_the_list(
         self,
     ) -> None:

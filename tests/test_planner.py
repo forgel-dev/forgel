@@ -253,6 +253,76 @@ class PlannerTest(unittest.TestCase):
             ],
         )
 
+    def test_planning_keeps_the_recorded_later_releases_out_of_the_plan(
+        self,
+    ) -> None:
+        settings = replace(self.settings, product_agent=True)
+        stored = product.load(self.layout)
+        product_response = json.dumps(
+            {
+                "goal": stored["goal"],
+                "stacks": stored["stacks"],
+                "repositories": stored["repositories"],
+                "decisions": stored["decisions"],
+                "roadmap": {"milestones": stored["roadmap"]["milestones"]},
+            }
+        )
+        sizing = self._sizing_response(
+            "several_releases",
+            [
+                {
+                    "title": "Add a health endpoint",
+                    "functionality": "the health surface",
+                },
+                {
+                    "title": "Add an index page",
+                    "functionality": "the index surface",
+                },
+            ],
+        )
+        payload = {
+            "notes": "First release only.",
+            "tasks": [
+                {
+                    "title": "Add a health endpoint",
+                    "summary": "Expose GET /health",
+                    "repo_id": "main",
+                }
+            ],
+        }
+        client = self._client(
+            payload=payload, prefix=[product_response, sizing]
+        )
+
+        with patch(
+            "forgel.planner.product.needs_refresh", return_value=True
+        ):
+            result = plan_project(
+                settings,
+                self.ledger,
+                self.project,
+                "Bring the project to M1",
+                client=client,
+                log=lambda _m: None,
+            )
+
+        roadmap = product.load(self.layout)["roadmap"]["milestones"]
+        self.assertEqual(
+            [item["title"] for item in roadmap], ["Add an index page"]
+        )
+        self.assertEqual(
+            [item["functionality"] for item in roadmap],
+            ["the index surface"],
+        )
+        self.assertEqual(
+            [item["title"] for item in result.tasks],
+            ["Add a health endpoint"],
+        )
+        plan_doc = self.layout.artifact(
+            f"docs/program/plans/{result.plan_id}.md"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn("Add an index page", plan_doc)
+
     def test_a_split_dry_run_specs_cover_the_first_release_only(self) -> None:
         self._first_release_split()
         payload = {

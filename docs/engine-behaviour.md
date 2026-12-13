@@ -238,10 +238,17 @@ while no plan for the request exists yet, and planning starts after it: a
 one-release request says so and planning starts, and a split request names each
 later release with the functionality it covers and says that only the first
 release is planned now. The planning that follows works
-from that stated sizing and covers the first release only; the later releases
-wait for the roadmap. A request keeps its sizing until the owner explicitly
-asks for another one, and a message that answers a question or changes work
-already under way is not sized as a new request.
+from that stated sizing and covers the first release only. Every release after
+the first is recorded on the project's roadmap, in its order and with the
+functionality it covers, and the owner reads them there in the product
+description; nothing is recorded for a one-release request. Every part of a
+split request belongs to exactly one release, and a later release is recorded
+only because the owner's request was sized as a split: no agent adds, renames,
+reorders or removes one. Sizing the same request again, and reopening the
+project, read the same recorded releases without a duplicate. A request keeps
+its sizing until the owner explicitly asks for another one, and a message that
+answers a question or changes work already under way is not sized as a new
+request.
 
 **Held work awaiting a decision.** Work the engine cannot place is not dropped
 silently: the controlling agent receives it together with the reason and
@@ -299,9 +306,14 @@ confirm each of the following from the text above:
 - every new product request is sized by volume before any plan exists; a
   compact request that bundles unrelated features is one release, a request
   that needs several large iterations names its later releases and their
-  functionality to the owner and plans only the first, facts the estimate
-  needs are researched rather than asked of the owner, and a stated sizing is
-  what planning works from until the owner explicitly asks for another.
+  functionality to the owner and plans only the first, each later release is
+  recorded on the roadmap in order with its functionality and read by the owner
+  in the product description while nothing plans or starts it, the records
+  survive sizing the request again and reopening the project without a
+  duplicate, and no agent adds, renames, reorders or removes one; facts the
+  estimate needs are researched rather than asked of the owner, and a stated
+  sizing is what planning works from until the owner explicitly asks for
+  another.
 
 ## 3. Model communication
 

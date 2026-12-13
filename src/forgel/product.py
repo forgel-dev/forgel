@@ -36,6 +36,9 @@ Log = Callable[[str], None]
 
 _DECISION = re.compile(r"^D-\d{3,}$")
 
+# The status of a roadmap item that records a later release of a split request.
+RECORDED_RELEASE = "recorded later release"
+
 
 def _empty() -> dict[str, Any]:
     return {
@@ -121,6 +124,12 @@ def _normalize(data: Mapping[str, Any]) -> dict[str, Any]:
                         "title": title,
                         "status": str(item.get("status") or "").strip(),
                         "release": str(item.get("release") or "").strip(),
+                        "functionality": str(
+                            item.get("functionality") or ""
+                        ).strip(),
+                        "request_digest": str(
+                            item.get("request_digest") or ""
+                        ).strip(),
                     }
                 )
     product["roadmap"] = {"milestones": milestones}
@@ -217,6 +226,20 @@ def has_product(layout: ProjectLayout) -> bool:
     return layout.artifact(PRODUCT_FILE).is_file()
 
 
+def _commit(layout: ProjectLayout, message: str) -> None:
+    """Commit the product artifacts the runtime just wrote."""
+
+    tasks.commit_control(
+        layout,
+        message,
+        [
+            layout.artifact(PRODUCT_FILE),
+            layout.artifact(PRODUCT_DOC),
+            layout.artifact(DECISIONS_FILE),
+        ],
+    )
+
+
 def _superseded_by(product: Mapping[str, Any]) -> dict[str, str]:
     """Map an old decision id to the decision that replaced it."""
 
@@ -267,6 +290,78 @@ def current_sizing(
     return sizing
 
 
+def _recorded(product: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The roadmap items that record later releases of split requests."""
+
+    return [
+        item
+        for item in (product.get("roadmap") or {}).get("milestones") or []
+        if item.get("request_digest")
+    ]
+
+
+def _record_releases(
+    product: Mapping[str, Any], sizing: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Put the later releases of a sized request on the roadmap, in order.
+
+    The first release of a request is the one under planning, so only the
+    releases after it are recorded. Every later release is a roadmap item that
+    names the functionality it covers and the request it belongs to; recording
+    the same request again replaces its own items instead of adding duplicates,
+    and a request sized as one release records nothing.
+    """
+
+    updated = _normalize(product)
+    digest = str(sizing.get("request_digest") or "").strip()
+    milestones = [
+        item
+        for item in updated["roadmap"]["milestones"]
+        if not digest or item["request_digest"] != digest
+    ]
+    if digest and str(sizing.get("kind") or "") == "several_releases":
+        later = [
+            item
+            for item in sizing.get("releases") or []
+            if isinstance(item, dict) and str(item.get("title") or "").strip()
+        ][1:]
+        for item in later:
+            milestones.append(
+                {
+                    "title": str(item["title"]).strip(),
+                    "status": RECORDED_RELEASE,
+                    "release": "",
+                    "functionality": str(
+                        item.get("functionality") or ""
+                    ).strip(),
+                    "request_digest": digest,
+                }
+            )
+    updated["roadmap"] = {"milestones": milestones}
+    return updated
+
+
+def _roadmap_change(
+    current: Mapping[str, Any], proposed: Mapping[str, Any]
+) -> str:
+    """Whether a proposal changes a release recorded for a split request."""
+
+    before = [
+        (item["title"], item["functionality"], item["request_digest"])
+        for item in _recorded(current)
+    ]
+    after = [
+        (item["title"], item["functionality"], item["request_digest"])
+        for item in _recorded(proposed)
+    ]
+    if after == before:
+        return ""
+    return (
+        "the later releases recorded for a split request changed; they are "
+        "the runtime's record of the owner's sizing"
+    )
+
+
 def sizing_statement(sizing: Mapping[str, Any] | None) -> str:
     """The owner-facing statement of the sizing that was taken."""
 
@@ -298,6 +393,11 @@ def sizing_statement(sizing: Mapping[str, Any] | None) -> str:
                 + (f" — {functionality}" if functionality else "")
             )
         lines.append("Only the first release is planned now.")
+        if len(releases) > 1:
+            lines.append(
+                "The later releases are recorded on the roadmap and are not "
+                "planned until the owner brings one forward."
+            )
         return "\n".join(lines)
     return ""
 
@@ -348,10 +448,12 @@ def context(layout: ProjectLayout, max_chars: int = 0) -> str:
         lines.append("")
         lines.append("Roadmap:")
         for item in milestones:
-            suffix = (
-                f" [{item['status']}]" if item["status"] else ""
-            ) + (f" — {item['release']}" if item["release"] else "")
-            lines.append(f"- {item['title']}{suffix}")
+            line = item["title"] + (
+                f": {item['functionality']}" if item["functionality"] else ""
+            )
+            line += f" [{item['status']}]" if item["status"] else ""
+            line += f" — {item['release']}" if item["release"] else ""
+            lines.append(f"- {line}")
     text = "\n".join(lines).strip() + "\n"
     if max_chars and len(text) > max_chars:
         return (
@@ -412,7 +514,12 @@ def _render_doc(product: Mapping[str, Any]) -> str:
     if milestones:
         lines += ["", "## Roadmap", ""]
         lines += [
-            f"- {item['title']}"
+            f"- **{item['title']}**"
+            + (
+                f": {item['functionality']}"
+                if item.get("functionality")
+                else ""
+            )
             + (f" — {item['status']}" if item.get("status") else "")
             + (f" ({item['release']})" if item.get("release") else "")
             for item in milestones
@@ -518,6 +625,10 @@ Rules:
 - Goal, stacks, repository responsibilities and roadmap may be completed or
   corrected only from the owner's messages and the project artifacts. Never
   invent a stack, a repository responsibility or a milestone.
+- Roadmap items that record the later releases of a split request are the
+  runtime's record of the owner's sizing: keep every one exactly as it is, in
+  its order, with its functionality, and never add, rename, reorder or remove
+  one.
 - Return the complete product object, not a fragment.
 
 Return exactly one JSON object:
@@ -748,18 +859,27 @@ def refresh(
                 ]
             )
             continue
+        roadmap_problem = _roadmap_change(current, proposed)
+        if roadmap_problem:
+            messages.extend(
+                [
+                    ModelMessage("assistant", raw.strip()),
+                    ModelMessage(
+                        "user",
+                        "The proposal changes binding history: "
+                        + roadmap_problem
+                        + ". Keep every recorded later release exactly as it "
+                        "is, in its order, with its functionality; never add, "
+                        "rename, reorder or remove one. Return the complete "
+                        "product JSON.",
+                    ),
+                ]
+            )
+            continue
         proposed["request_digest"] = _digest(goal, conversation)
         question_store.deliver(layout, answered)
         saved = save(layout, proposed)
-        tasks.commit_control(
-            layout,
-            "Product description",
-            [
-                layout.artifact(PRODUCT_FILE),
-                layout.artifact(PRODUCT_DOC),
-                layout.artifact(DECISIONS_FILE),
-            ],
-        )
+        _commit(layout, "Product description")
         try:
             ledger.append_event(
                 str(project["id"]),
@@ -889,6 +1009,15 @@ def size(
         and stored.get("kind")
         and stored.get("request_digest") == digest
     ):
+        # A sizing already recorded for this request keeps its record; the
+        # roadmap gains its later releases when none are recorded for it yet.
+        recorded = any(
+            item["request_digest"] == stored["request_digest"]
+            for item in _recorded(current)
+        )
+        if stored["kind"] == "several_releases" and not recorded:
+            save(layout, _record_releases(current, stored))
+            _commit(layout, "Product sizing")
         return stored
     repos = entries(layout)
     repo_lines = "\n".join(
@@ -1005,17 +1134,10 @@ def size(
                 ]
             )
             continue
+        current = _record_releases(current, sizing)
         current["sizing"] = sizing
         saved = save(layout, current)
-        tasks.commit_control(
-            layout,
-            "Product sizing",
-            [
-                layout.artifact(PRODUCT_FILE),
-                layout.artifact(PRODUCT_DOC),
-                layout.artifact(DECISIONS_FILE),
-            ],
-        )
+        _commit(layout, "Product sizing")
         try:
             ledger.append_event(
                 str(project["id"]),
