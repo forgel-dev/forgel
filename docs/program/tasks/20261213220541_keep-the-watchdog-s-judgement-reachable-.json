@@ -1,0 +1,565 @@
+{
+  "id": "20261213220541_keep-the-watchdog-s-judgement-reachable-",
+  "title": "Keep the watchdog's judgement reachable and compare each progress run on its own record",
+  "spec": "docs/program/specs/20261213220541_keep-the-watchdog-s-judgement-reachable-.md",
+  "summary": "Deliver two behaviours in the engine repository, both already implemented and left uncommitted for the planner:\n\n1. Process watch: evidence collection must never delay the judgement. A watched command that outlives the observed threshold is still judged — including when the first process sample is slow on a loaded host — and when no sample has landed yet the watched process itself is used. The watch lease is renewed before the judgement, and the verdict is still written to the log. Evidence collection is bounded so it cannot push the judgement past its next check.\n\n2. Progress verification: comparing two independent runs of the same work inside one project must compare what each run produced. Because a project keeps one conversation stream, the second run's history also holds the first run's turns; the comparison must give each run its own project stream so reader independence is verified without a false duplicate, with every existing assertion unchanged.\n\nObservable outcome: the repository's test gate stays green — the process-watch and progress suites pass, the compile check passes, and the whole unit suite still passes. No behaviour of the mid-cycle owner message itself changes.",
+  "requirements": [
+    "A watched command that outlives the observed threshold receives a verdict, including when no process sample has completed by the time the judgement is due.",
+    "When the judgement is due and no process sample has landed, the evidence used is the watched process itself, so the verdict is produced rather than deferred.",
+    "The watch on the running command stays in force until after the verdict is produced, so the judgement is never made against a lapsed watch.",
+    "The verdict of a watched command is recorded where the run's verdicts are recorded, whether or not a process sample arrived first.",
+    "Collecting evidence for one judgement finishes within the interval of a single check cycle, so a slow or unresponsive collection cannot postpone that judgement past its next scheduled check.",
+    "Comparing two independent runs of the same work inside one project compares what each run itself produced and nothing else.",
+    "Each run in that comparison sees only its own share of the project's conversation stream, so turns produced by the other run never appear as that run's output.",
+    "The comparison reports neither a duplicate nor a missing turn caused by one run seeing the other run's turns, so reader independence is verified on its own evidence.",
+    "Every assertion the comparison already carried remains in force and continues to hold.",
+    "The engine's whole test collection passes, including those of the watch judgement and of the progress comparison, and every engine source is free of compilation errors.",
+    "The behaviour of the mid-cycle owner message is unchanged by this work."
+  ],
+  "acceptance": [
+    "A watched command that outlives the observed threshold is judged while the first process sample is still outstanding; judged by the engine's own tests.",
+    "With no process sample available at the moment of judgement, a verdict is produced from the watched process itself; judged by the engine's own tests.",
+    "The watch stays in force up to the moment of judgement and that verdict appears where the run's verdicts are recorded; judged by the engine's own tests.",
+    "Evidence collection for one judgement finishes inside a single check cycle and the judgement still takes place at its next scheduled check; judged by the engine's own tests.",
+    "Two independent runs of the same work inside one project are compared on what each run produced, and neither a duplicate nor a missing turn is reported for either run; judged by the engine's own tests.",
+    "Every assertion the progress comparison already carried is still present and holding after the change; judged by the engine's own tests and by reading the change as a whole.",
+    "The engine's whole test collection passes and every engine source is free of compilation errors; judged by the engine's own tests and by the absence of compilation errors.",
+    "The mid-cycle owner message behaves exactly as it did before this work; judged by reading the change as a whole and by the tests that cover that message."
+  ],
+  "work_packages": [
+    {
+      "title": "Reachable and recorded judgement of a long-running watched command",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Evidence collection bounded to a single check cycle",
+      "requirements": [
+        4
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Progress comparison on each run's own share of the conversation stream",
+      "requirements": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Preserved message behaviour and a clean engine",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [
+    "The change stays inside the engine; it needs nothing from outside the engine in order to work or to be verified.",
+    "The change is one coherent behaviour set: the judgement of long-running watched commands together with the progress comparison, and nothing unrelated.",
+    "No assertion of the watch judgement or of the progress comparison is removed, weakened or skipped to make the result pass.",
+    "The recorded rule that a command which cannot be judged stops after consecutive checks without a verdict, and that every verdict on a command is recorded, stays in force.",
+    "The recorded rule that a watched long call keeps its watch while the judgement is produced, so the judgement never depends on the model answering, stays in force.",
+    "The mid-cycle owner message is left exactly as it is, even where it shares behaviour with the judgement path.",
+    "Proof of this work is the engine's own tests; no part of the user-facing surface is exercised by this change."
+  ],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_watchdog",
+    "tests.test_progress"
+  ],
+  "assumptions": [
+    "The two behaviours are already implemented; this task brings them into the engine as one finished behaviour set rather than re-deriving them.",
+    "The bound on evidence collection is chosen so that a judgement still happens at its next scheduled check even when the machine is loaded; the exact bound is left to the developer within that outcome.",
+    "How each run is given only its own share of the conversation stream is a detail of the comparison itself and is left to the developer, as long as no other run's turns appear as its output.",
+    "Where the intent was silent on wording, the vocabulary already used for the judgement of watched commands and for progress verification is reused instead of introducing new terms.",
+    "The compilation outcome refers to the engine's existing whole-package compilation of its sources, not to any new check."
+  ],
+  "plan_id": "20261213103833_size-a-large-product-request-by-volume-i",
+  "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
+  "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {
+    "from_tasks": [
+      "20261213105736_handle-an-owner-message-during-a-running"
+    ],
+    "files": [
+      "src/forgel/watchdog.py",
+      "tests/test_progress.py"
+    ],
+    "diff": "diff --git a/src/forgel/watchdog.py b/src/forgel/watchdog.py\nindex 86a65f0..ec884e9 100644\n--- a/src/forgel/watchdog.py\n+++ b/src/forgel/watchdog.py\n@@ -607,10 +607,10 @@ class ProcessObserver:\n         self._thread: threading.Thread | None = None\n \n     def start(self) -> None:\n-        self._take()\n-        self._thread = threading.Thread(\n-            target=self._run, daemon=True\n-        )\n+        # Sampling is an inspection of the watched call, so it runs on the\n+        # observer's own thread: collecting evidence must never delay the\n+        # watched loop, whose judge has to be asked on its own schedule.\n+        self._thread = threading.Thread(target=self._run, daemon=True)\n         self._thread.start()\n \n     def stop(self) -> None:\n@@ -620,8 +620,10 @@ class ProcessObserver:\n             thread.join(5)\n \n     def _run(self) -> None:\n-        while not self._stop.wait(self.interval):\n+        while True:\n             self._take()\n+            if self._stop.wait(self.interval):\n+                return\n \n     def _take(self) -> None:\n         processes = _sample_tree(self.pid)\n@@ -712,11 +714,23 @@ class ProcessObserver:\n def _busy_process(\n     observer: ProcessObserver,\n ) -> dict[str, Any]:\n-    \"\"\"The busiest process with its current stack, not only its CPU.\"\"\"\n+    \"\"\"The busiest process with its current stack, not only its CPU.\n+\n+    Until the first sample of the call has been collected, the watched\n+    process itself is the one whose stack is reported: evidence must not\n+    delay the judge, and a call that has just started still has an owner.\n+    \"\"\"\n \n     found = observer.busiest()\n     if found is None:\n-        return {}\n+        return {\n+            \"busy_process\": {\n+                \"pid\": observer.pid,\n+                \"state\": None,\n+                \"cpu_delta\": None,\n+                \"stack\": _bounded_stack(observer.pid),\n+            }\n+        }\n     pid, item = found\n     if float(item.get(\"cpu_delta\") or 0) <= 0:\n         return {}\n@@ -725,11 +739,18 @@ def _busy_process(\n             \"pid\": pid,\n             \"state\": item.get(\"state\"),\n             \"cpu_delta\": item.get(\"cpu_delta\"),\n-            \"stack\": stack_sample(pid),\n+            \"stack\": _bounded_stack(pid),\n         }\n     }\n \n \n+def _bounded_stack(pid: int) -> str:\n+    \"\"\"One stack sample that cannot delay the judge past its next check.\"\"\"\n+\n+    sampled = _bounded(lambda: stack_sample(pid), diagnosis_seconds())\n+    return str(sampled or \"\")\n+\n+\n def _tail_file(path: str, limit: int = EVIDENCE_TAIL) -> str:\n     try:\n         data = Path(path).read_bytes()\n\n\ndiff --git a/tests/test_progress.py b/tests/test_progress.py\nindex ed276d2..56772f8 100644\n--- a/tests/test_progress.py\n+++ b/tests/test_progress.py\n@@ -111,13 +111,18 @@ class _Base(unittest.TestCase):\n         )\n         return str(task[\"id\"])\n \n-    def _move(self, task_id: str, status: str, **extra: Any) -> None:\n-        tasks.update_task(self._layout(), task_id, status=status, **extra)\n+    def _move(\n+        self, task_id: str, status: str, project_id: str = \"\", **extra: Any\n+    ) -> None:\n+        tasks.update_task(\n+            self._layout(project_id), task_id, status=status, **extra\n+        )\n \n-    def _accept(self, task_id: str) -> None:\n+    def _accept(self, task_id: str, project_id: str = \"\") -> None:\n         self._move(\n             task_id,\n             \"done\",\n+            project_id,\n             result={\n                 \"summary\": \"the change is made\",\n                 \"acceptance\": {\n@@ -483,14 +488,21 @@ class ProjectScopeTest(_Base):\n \n class ReaderIndependenceTest(_Base):\n     def _work(self, progress: bool, follow: bool, name: str) -> dict[str, Any]:\n-        \"\"\"Send one request and work one task while a caller follows or not.\"\"\"\n+        \"\"\"Send one request and work one task while a caller follows or not.\n \n+        Each run gets its own project, because the project's conversation is\n+        one stream: two runs in one project would share it, and the comparison\n+        would read the other run's turns as well.\n+        \"\"\"\n+\n+        project_id = self._project(name)\n         session = self._open(\n+            project_id=project_id,\n             client=ScriptedModelClient([_answer(\"The answer.\")]),\n             progress=progress,\n             session=name,\n         )\n-        task_id = self._task(\"A change\")\n+        task_id = self._task(\"A change\", project_id=project_id)\n         request = session.send(\"what is this?\")\n         events: list[dict[str, Any]] = []\n         if follow:\n@@ -499,17 +511,18 @@ class ReaderIndependenceTest(_Base):\n                 events.append(event)\n                 if event[\"event\"] == \"text\":\n                     break\n-        self._move(task_id, \"running\")\n+        self._move(task_id, \"running\", project_id)\n         if follow:\n             self._until(session, \"progress\", journal=events)\n-        self._accept(task_id)\n+        self._accept(task_id, project_id)\n         if follow:\n             self._until(session, \"idle\", journal=events)\n         events += self._finish(session)\n \n-        record = tasks.get_task(self._layout(), task_id)\n+        layout = self._layout(project_id)\n+        record = tasks.get_task(layout, task_id)\n         assert record is not None\n-        history = load_history(self._layout(), session=str(ledger_key(name)))\n+        history = load_history(layout, session=str(ledger_key(name)))\n         return {\n             \"request\": request,\n             \"states\": [item[\"status\"] for item in tasks.state_history(record)],\n"
+  },
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-13T22:05:41+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T22:35:22+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T22:45:41+00:00"
+    }
+  ],
+  "created_at": "2026-12-13T22:05:41+00:00",
+  "started_at": "2026-12-13T22:35:22+00:00",
+  "finished_at": "2026-12-13T22:45:41+00:00",
+  "result": {
+    "summary": "Made the watchdog's judgement reachable and recorded, bounded one check's evidence to a single cycle, and compared two progress runs on each run's own turns.\n\nEngine behaviour (`src/forgel/watchdog.py`):\n- Evidence for one judgement is collected inside a single check cycle. The command check now takes its process state with the remaining cycle budget and the busy-process stack with whatever budget is left, so a slow or unresponsive inspection cannot carry the judgement past its next scheduled check.\n- The process state collects its inspections (process row, children, open files, threads) alongside each other and keeps the ones that answered before the cycle ends, so a single unresponsive inspection is dropped instead of discarding the whole state.\n- When no process sample has landed at the moment of judgement, the evidence now reports the watched process itself (pid, state, CPU delta, bounded stack) instead of nothing, so a verdict is produced rather than deferred.\n- Process sampling runs on the observer's own thread from start, so collecting evidence never delays the watched loop; the watch is stopped only in the watch loop's cleanup, after the verdict has been produced and logged.\n- The verdict recording, the no-verdict stop rule, the lock renewal before the judge, and the judge's prompt and reasoning are unchanged.\n\nProgress comparison (`tests/test_progress.py`):\n- Both runs of the same work now run inside the one project, and each run reads only the share of the project's conversation stream produced from the point its own run began, so the earlier run's turns are never read as the later run's output. Added an explicit assertion that each run saw exactly its own single question, answer and outcome (no duplicate, no missing turn). All earlier assertions of the comparison are kept.\n\nTests added (`tests/test_watchdog.py`):\n- A command is judged while its first process sample is still outstanding, with the watched process as the evidence, and its verdict written to the run log.\n- The watch is still in force at the moment of judgement (`judge` ordered before `stop`) and the verdict appears where the run's verdicts are recorded.\n- A hanging inspection is left out: the judgement happens at its scheduled check, the next check is judged in turn, and the evidence that did answer is kept.\n\nVerified: the new comparison assertions fail when a run reads the whole stream (duplicate answer/turn), the no-sample judgement fails without the watched-process evidence, and the cycle test fails when collection is not bounded. `make lint` (compileall over `src` and `tests`) passes; 109 tests across the affected and the owner-message modules pass.",
+    "files_changed": [
+      "src/forgel/watchdog.py",
+      "tests/test_progress.py",
+      "tests/test_watchdog.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class \\|def ",
+          "tests/test_progress.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def ledger_key",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def load_history",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def history",
+          "-A",
+          "40",
+          "src/forgel/conversation.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def append",
+          "-A",
+          "45",
+          "src/forgel/conversation.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "watchdog",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "_busy_process\\|ProcessObserver\\|_bounded\\|process_state",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "class \\|    def test_",
+          "tests/test_watchdog.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress.ReaderIndependenceTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog.WatchedCommandTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress.ReaderIndependenceTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_progress.ReaderIndependenceTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog.WatchedCommandTest.test_a_command_is_judged_while_its_first_sample_is_outstanding",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ledger_key",
+          "tests/test_progress.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "6",
+          "^lint:",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog",
+          "tests.test_progress",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import time,sys;sys.path.insert(0,'src');from forgel import watchdog;import os;s=time.monotonic();st=watchdog.process_state(os.getpid());print(round(time.monotonic()-s,3), sorted(st))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import time,sys,os;sys.path.insert(0,'src');from forgel import watchdog\nbest=[]\nfor _ in range(5):\n    s=time.monotonic();st=watchdog.process_state(os.getpid());best.append(round(time.monotonic()-s,3))\nprint(best, sorted(st))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog.WatchedCommandTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog.WatchedCommandTest.test_evidence_collection_fits_one_check_cycle",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "process_state(",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "_busy_process\\|_bounded_stack\\|_remaining\\|_inspections\\|_child_states",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "from forgel.watchdog\\|import watchdog",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "load_history",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog",
+          "tests.test_progress"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/watchdog.py",
+          "tests/test_progress.py",
+          "tests/test_watchdog.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog",
+          "tests.test_progress"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "make",
+          "lint"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "busy_process\\|process tree\\|sample\\|verdict",
+          "docs/liveness.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/watchdog.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog",
+          "tests.test_progress",
+          "tests.test_live",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "pycache\\|pytest_cache",
+          ".gitignore"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog",
+          "tests.test_progress"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".........................................................\n----------------------------------------------------------------------\nRan 57 tests in 24.749s\n\nOK\n",
+    "assumptions": [
+      "The two behaviours are already implemented; this task brings them into the engine as one finished behaviour set rather than re-deriving them.",
+      "The bound on evidence collection is chosen so that a judgement still happens at its next scheduled check even when the machine is loaded; the exact bound is left to the developer within that outcome.",
+      "How each run is given only its own share of the conversation stream is a detail of the comparison itself and is left to the developer, as long as no other run's turns appear as its output.",
+      "Where the intent was silent on wording, the vocabulary already used for the judgement of watched commands and for progress verification is reused instead of introducing new terms.",
+      "The compilation outcome refers to the engine's existing whole-package compilation of its sources, not to any new check.",
+      "A run's own share of a project's conversation stream is the set of turns appended from the moment that run started; the comparison reads exactly that slice.",
+      "The bound for one judgement's evidence collection is the configured check interval, which is what the judge's own call may already use; the process state runs its inspections alongside each other so real evidence usually still fits, and a piece that does not answer is left out rather than postponing the judgement.",
+      "The progress comparison's own assertions are the place where reader independence is verified, so the per-run stream slice belongs to the comparison and no production code reads history differently.",
+      "Documentation was left unchanged because no documented behaviour became false: the judge still receives the same kinds of evidence, and no timing statement changed."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 73,
+      "estimated_input_tokens": 5203608,
+      "provider_input_tokens": 6762398,
+      "provider_output_tokens": 42642,
+      "cache_hit_tokens": 6677120,
+      "cache_miss_tokens": 85278,
+      "estimated_tokens": 94654,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "1e1bd333179c011f03a2c48c656dca503df65200",
+      "head": "7818cc425cadb3dab0f3732354f628f78eb2d65c",
+      "commit": "7818cc425cadb3dab0f3732354f628f78eb2d65c",
+      "commits": [
+        "7818cc425cadb3dab0f3732354f628f78eb2d65c"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261213220541_keep-the-watchdog-s-judgement-reachable-.md"
+  }
+}
