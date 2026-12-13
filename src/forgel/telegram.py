@@ -273,6 +273,7 @@ class TelegramGateway:
             ledger,
             daemon_enabled=daemon_enabled,
             agent=agent,
+            announce=self._announce,
         )
         self.offset: int | None = None
         self._states: dict[str, str] = {
@@ -621,6 +622,11 @@ class TelegramGateway:
             self.api.send_message(chat_id, reply.text, reply.reply_markup)
         except TelegramError as exc:
             self.log(f"[telegram] sendMessage failed: {exc}")
+
+    def _announce(self, chat_id: int, text: str) -> None:
+        """Send one message to the owner while a request still runs."""
+
+        self._send(chat_id, Reply(text))
 
 
 def actor_label(user: Mapping[str, Any]) -> str:

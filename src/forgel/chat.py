@@ -166,12 +166,16 @@ class CommandRouter:
         daemon_enabled: bool = True,
         agent: ProjectAgent | None = None,
         github_api: Any | None = None,
+        announce: Callable[[int, str], None] | None = None,
     ) -> None:
         self.settings = settings
         self.ledger = ledger
         self.daemon_enabled = daemon_enabled
         self.agent = agent
         self.github_api = github_api
+        # A surface with a live channel tells the owner something while a
+        # request still runs; without one, the answer carries it.
+        self.announce = announce
         self._production_tokens: dict[str, tuple[str, float]] = {}
         self._token_ttl = 900.0
         self._languages: dict[int, str] = {}
@@ -1575,6 +1579,14 @@ class CommandRouter:
         if not goal:
             return self._error(chat_id, "chat_plan_usage")
         layout = ProjectLayout.detect(project["workspace"])
+        announced: list[str] = []
+
+        def announce(text: str) -> None:
+            announced.append(text)
+            if self.announce is not None:
+                # The owner learns the sizing before a plan exists.
+                self.announce(chat_id, text)
+
         try:
             result = plan_project(
                 self.settings,
@@ -1587,6 +1599,7 @@ class CommandRouter:
                 user_experience=user_experience,
                 roadmap=roadmap or [],
                 client=self.agent.client if self.agent is not None else None,
+                announce=announce,
                 **(
                     {"max_tasks": max_tasks}
                     if max_tasks is not None
@@ -1603,10 +1616,9 @@ class CommandRouter:
                 layout, request_path, "Planned", plan=result.plan_id
             )
         lines = []
-        statement = getattr(result, "sizing_statement", "")
-        if statement:
-            # The owner learns the sizing first, before the plan that follows.
-            lines.append(statement)
+        if self.announce is None:
+            # No live channel: the single reply carries the sizing first.
+            lines.extend(announced)
         lines.append(
             self._text(
                 chat_id,

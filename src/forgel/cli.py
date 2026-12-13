@@ -1752,15 +1752,12 @@ def cmd_plan(args: argparse.Namespace) -> int:
                 max_tasks=args.max_tasks,
                 dry_run=args.dry_run,
                 release_class=args.release_class,
+                announce=lambda text: print(text, flush=True),
             )
         except PlanningError as exc:
             print(_say("cli_error", error=exc), file=sys.stderr)
             print(_say("cli_plan_not_created"), file=sys.stderr)
             return 1
-        statement = getattr(result, "sizing_statement", "")
-        if statement:
-            # The owner learns the sizing first, before the plan that follows.
-            print(statement)
         print(
             _say(
                 "cli_plan_header",

@@ -768,10 +768,6 @@ class SelectionAndAgentTest(unittest.TestCase):
         planned = SimpleNamespace(
             plan_id="plan-sized",
             notes="Two steps.",
-            sizing_statement=(
-                "Sizing: this request is one release.\n"
-                "Planning starts now."
-            ),
             tasks=[
                 {
                     "title": "First",
@@ -780,9 +776,17 @@ class SelectionAndAgentTest(unittest.TestCase):
                 }
             ],
         )
-        with patch(
-            "forgel.chat.plan_project", return_value=planned
-        ):
+
+        def fake_plan(*args: object, **kwargs: object):
+            announce = kwargs.get("announce")
+            self.assertIsNotNone(announce)
+            announce(
+                "Sizing: this request is one release.\n"
+                "Planning starts now."
+            )  # type: ignore[operator]
+            return planned
+
+        with patch("forgel.chat.plan_project", side_effect=fake_plan):
             reply = router.handle(
                 7, "/plan Bring the project to M2", "@tester"
             )
@@ -1139,6 +1143,42 @@ class GatewayTest(unittest.TestCase):
         before = len(self.api.sent)
         self.gateway._notify_transitions()
         self.assertEqual(len(self.api.sent), before)
+
+    def test_the_sizing_statement_is_sent_before_the_plan(self) -> None:
+        project_id = create_project(
+            self.settings, self.ledger, "Sized", "A brief."
+        )
+        self.ledger.set_session(7, project_id)
+        planned = SimpleNamespace(
+            plan_id="plan-sized",
+            notes="",
+            tasks=[
+                {
+                    "title": "First",
+                    "repo_id": "main",
+                    "task_id": "task-1",
+                }
+            ],
+        )
+        sent_before_statement: list[int] = []
+
+        def fake_plan(*args: object, **kwargs: object):
+            announce = kwargs.get("announce")
+            self.assertIsNotNone(announce)
+            sent_before_statement.append(len(self.api.sent))
+            announce("Sizing: this request is one release.")  # type: ignore[operator]
+            return planned
+
+        with patch("forgel.chat.plan_project", side_effect=fake_plan):
+            self.gateway.process(self._message(7, "/plan Build it"))
+
+        self.assertEqual(sent_before_statement, [0])
+        self.assertEqual(len(self.api.sent), 2)
+        self.assertIn(
+            "Sizing: this request is one release.", self.api.sent[0][1]
+        )
+        self.assertNotIn("Plan plan-sized", self.api.sent[0][1])
+        self.assertIn("Plan plan-sized", self.api.sent[1][1])
 
     def test_secret_message_is_deleted_and_not_echoed(self) -> None:
         value = "sk-" + "d" * 24

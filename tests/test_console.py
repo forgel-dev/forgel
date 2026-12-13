@@ -228,6 +228,39 @@ class ConsoleTest(unittest.TestCase):
         requests = layout.artifact("docs/program/requests")
         self.assertEqual(len(list(requests.glob("*.md"))), 1)
 
+    def test_the_sizing_statement_is_shown_before_the_plan(self) -> None:
+        project_id = create_project(
+            self.settings, self.ledger, "Sized console", "A brief."
+        )
+        self.ledger.set_session(0, project_id)
+        planned = PlanResult(
+            plan_id="plan-sized",
+            goal="Add a page",
+            notes="",
+            tasks=[
+                {
+                    "title": "Add a page",
+                    "repo_id": "main",
+                    "task_id": "task-1",
+                }
+            ],
+        )
+
+        def fake_plan(*args: object, **kwargs: object):
+            announce = kwargs.get("announce")
+            self.assertIsNotNone(announce)
+            announce("Sizing: this request is one release.")  # type: ignore[operator]
+            return planned
+
+        with patch("forgel.chat.plan_project", side_effect=fake_plan):
+            text = self._run(["/plan Add a page", "/quit"])
+
+        self.assertIn("Sizing: this request is one release.", text)
+        self.assertLess(
+            text.index("Sizing: this request is one release."),
+            text.index("Plan plan-sized"),
+        )
+
     def test_a_russian_free_text_request_reaches_the_planner(
         self,
     ) -> None:

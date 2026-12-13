@@ -461,6 +461,7 @@ class LiveSession:
                     ledger,
                     daemon_enabled=True,
                     agent=self._agent,
+                    announce=self._announce,
                 )
                 for proposal in self.pending_proposals():
                     self._emit(self._proposal_event(proposal))
@@ -686,6 +687,22 @@ class LiveSession:
             self._answer_live = True
         self._streamed.append(piece)
         self._deliver(request, piece, live=live)
+
+    def _announce(self, _chat_id: int, text: str) -> None:
+        """Pass one message to the client while its request still runs."""
+
+        with self._lock:
+            current = self._current
+        if current is None or not text:
+            return
+        self._emit(
+            {
+                "event": TEXT,
+                "request": current.id,
+                "text": text + "\n\n",
+                "live": False,
+            }
+        )
 
     def _deliver(self, request: _Request, piece: str, live: bool) -> None:
         """Release one readable piece and let the caller read it."""

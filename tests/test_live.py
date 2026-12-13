@@ -397,6 +397,46 @@ class LiveSessionTest(_Base):
 
     # -------------------------------------------------- work while it happens
 
+    def test_the_sizing_statement_reaches_the_client_before_the_plan(
+        self,
+    ) -> None:
+        from forgel.planner import PlanResult
+
+        client = ScriptedModelClient(
+            [
+                _action("plan", goal="Add a page", title="Add a page"),
+                _answer("Planned."),
+            ]
+        )
+        planned = PlanResult(
+            plan_id="plan-sized",
+            goal="Add a page",
+            notes="",
+            tasks=[
+                {
+                    "title": "Add a page",
+                    "repo_id": "main",
+                    "task_id": "task-1",
+                }
+            ],
+        )
+
+        def fake_plan(*args: object, **kwargs: object):
+            announce = kwargs.get("announce")
+            self.assertIsNotNone(announce)
+            announce("Sizing: this request is one release.")  # type: ignore[operator]
+            return planned
+
+        with patch("forgel.chat.plan_project", side_effect=fake_plan):
+            events = self._run(client, "add a page")
+        texts = [item["text"] for item in events if item["event"] == "text"]
+        self.assertTrue(
+            texts[0].startswith("Sizing: this request is one release.")
+        )
+        self.assertEqual(
+            self._outcomes(events)[-1]["outcome"], "completed"
+        )
+
     def test_text_and_a_step_arrive_before_the_outcome(self) -> None:
         client = ScriptedModelClient(
             [_action("list_files", path="."), _answer("Three files.")]

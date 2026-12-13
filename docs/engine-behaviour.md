@@ -234,9 +234,10 @@ features is one release, and only a request that genuinely needs several large
 iterations becomes several releases. When the estimate needs facts the request
 does not carry, the product agent reads the project's own material and the
 public web itself instead of asking the owner. The owner is told the sizing
-before the plan: a one-release request says so and planning starts, and a split
-request names each later release with the functionality it covers and says
-that only the first release is planned now. The planning that follows works
+while no plan for the request exists yet, and planning starts after it: a
+one-release request says so and planning starts, and a split request names each
+later release with the functionality it covers and says that only the first
+release is planned now. The planning that follows works
 from that stated sizing and covers the first release only; the later releases
 wait for the roadmap. A request keeps its sizing until the owner explicitly
 asks for another one, and a message that answers a question or changes work

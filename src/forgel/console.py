@@ -1294,7 +1294,11 @@ def run_console(
         else:
             agent = ProjectAgent(settings, ledger, client)
     router = CommandRouter(
-        settings, ledger, daemon_enabled=daemon, agent=agent
+        settings,
+        ledger,
+        daemon_enabled=daemon,
+        agent=agent,
+        announce=lambda _chat_id, text: output(text),
     )
     output(_t(lang, "console_greeting"))
     output(

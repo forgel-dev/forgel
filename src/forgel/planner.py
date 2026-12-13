@@ -742,6 +742,7 @@ def plan_project(
     product_intent: str = "",
     user_experience: str = "",
     roadmap: Sequence[str] | None = None,
+    announce: Callable[[str], None] | None = None,
 ) -> PlanResult:
     """Ask the model for an ordered backlog and queue it as tasks."""
 
@@ -877,6 +878,10 @@ def plan_project(
         except ValueError as exc:
             raise PlanningError(str(exc)) from exc
     sizing_statement = product.sizing_statement(sizing)
+    if sizing_statement and announce is not None:
+        # The owner learns the sizing while no plan for the request exists;
+        # the planning that follows works from the sizing just stated.
+        announce(sizing_statement)
     plan_goal = goal
     if sizing.get("kind") == "several_releases":
         releases = list(sizing.get("releases") or [])

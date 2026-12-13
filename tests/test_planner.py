@@ -480,6 +480,37 @@ class PlannerTest(unittest.TestCase):
             result.sizing_statement,
         )
 
+    def test_the_owner_hears_the_sizing_before_any_plan_exists(self) -> None:
+        settings = replace(self.settings, product_agent=True)
+        self._store_sizing(
+            "one_release",
+            [{"title": "Bring the project to M1"}],
+        )
+        client = self._client()
+        seen: list[tuple[str, str]] = []
+
+        def announce(text: str) -> None:
+            seen.append((text, plan_status(self.layout)["status"]))
+
+        with patch(
+            "forgel.planner.product.needs_refresh", return_value=False
+        ):
+            result = plan_project(
+                settings,
+                self.ledger,
+                self.project,
+                "Bring the project to M1",
+                client=client,
+                log=lambda _m: None,
+                announce=announce,
+            )
+
+        self.assertEqual(len(seen), 1)
+        self.assertIn("Sizing: this request is one release.", seen[0][0])
+        # The owner was told the sizing while no plan for it existed yet.
+        self.assertEqual(seen[0][1], "none")
+        self.assertTrue(result.plan_id)
+
     def test_the_first_change_is_planned_without_a_unit_test_step(self) -> None:
         """A contract without a unit-test step is planned, not reported invalid.
 
