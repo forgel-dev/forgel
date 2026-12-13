@@ -4,10 +4,12 @@ import json
 import subprocess
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
 from forgel import config_store
+from forgel import product
 from forgel.adopt import adopt_repository
 from forgel.config import Settings
 from forgel.layout import ProjectLayout
@@ -144,6 +146,180 @@ class PlannerTest(unittest.TestCase):
             client=client,
             log=lambda _m: None,
             **kwargs,
+        )
+
+    def _store_sizing(
+        self,
+        kind: str,
+        releases: list[dict[str, str]],
+        goal: str = "Bring the project to M1",
+    ) -> None:
+        stored = product.load(self.layout)
+        stored["sizing"] = {
+            "kind": kind,
+            "request_digest": product.request_digest(goal),
+            "releases": releases,
+        }
+        product.save(self.layout, stored)
+
+    def _sizing_response(
+        self, kind: str, releases: list[dict[str, str]]
+    ) -> str:
+        return json.dumps(
+            {
+                "sizing": {"kind": kind, "releases": releases},
+                "reason": "volume estimate",
+            }
+        )
+
+    def test_a_split_request_plans_only_its_first_release(self) -> None:
+        self._store_sizing(
+            "several_releases",
+            [
+                {
+                    "title": "Add a health endpoint",
+                    "functionality": "the health surface",
+                },
+                {
+                    "title": "Add an index page",
+                    "functionality": "the index surface",
+                },
+            ],
+        )
+        payload = {
+            "notes": "One step, first release only.",
+            "tasks": [
+                {
+                    "title": "Add a health endpoint",
+                    "summary": "Expose GET /health",
+                    "repo_id": "main",
+                }
+            ],
+        }
+        client = self._client(payload=payload)
+
+        result = plan_project(
+            self.settings,
+            self.ledger,
+            self.project,
+            "Bring the project to M1",
+            client=client,
+            log=lambda _m: None,
+        )
+
+        self.assertIn(
+            "Sizing: this request is several releases.",
+            result.sizing_statement,
+        )
+        self.assertIn(
+            "Add an index page — the index surface",
+            result.sizing_statement,
+        )
+        self.assertIn(
+            "Only the first release is planned now.",
+            result.sizing_statement,
+        )
+        self.assertEqual(
+            [item["title"] for item in result.tasks],
+            ["Add a health endpoint"],
+        )
+        plan_doc = self.layout.artifact(
+            f"docs/program/plans/{result.plan_id}.md"
+        ).read_text(encoding="utf-8")
+        self.assertTrue(
+            plan_doc.startswith("# Plan: Add a health endpoint")
+        )
+        self.assertNotIn("Add an index page", plan_doc)
+        planner_prompt = client.requests[0][1].content
+        self.assertIn(
+            "Plan only its first release: Add a health "
+            "endpoint — the health surface",
+            planner_prompt,
+        )
+        self.assertIn("out of scope", planner_prompt)
+
+    def test_a_one_release_sizing_plans_the_whole_request(self) -> None:
+        self._store_sizing(
+            "one_release",
+            [
+                {
+                    "title": "Bring the project to M1",
+                    "functionality": "the whole request",
+                }
+            ],
+        )
+
+        result = self._plan()
+
+        self.assertIn(
+            "Sizing: this request is one release.",
+            result.sizing_statement,
+        )
+        self.assertNotIn("later", result.sizing_statement)
+        plan_doc = self.layout.artifact(
+            f"docs/program/plans/{result.plan_id}.md"
+        ).read_text(encoding="utf-8")
+        self.assertTrue(
+            plan_doc.startswith("# Plan: Bring the project to M1")
+        )
+
+    def test_sizing_happens_before_the_planner_and_is_recorded(self) -> None:
+        settings = replace(self.settings, product_agent=True)
+        sizing = self._sizing_response(
+            "one_release",
+            [
+                {
+                    "title": "Bring the project to M1",
+                    "functionality": "the whole request",
+                }
+            ],
+        )
+        client = self._client(prefix=[sizing])
+        with patch(
+            "forgel.planner.product.needs_refresh", return_value=False
+        ):
+            result = plan_project(
+                settings,
+                self.ledger,
+                self.project,
+                "Bring the project to M1",
+                client=client,
+                log=lambda _m: None,
+            )
+        self.assertIn(
+            "sizing one new product request", client.requests[0][0].content
+        )
+        self.assertIn(
+            "Forgel's planner", client.requests[1][0].content
+        )
+        self.assertTrue(result.sizing_statement)
+        stored = product.load(self.layout)
+        self.assertEqual(stored["sizing"]["kind"], "one_release")
+
+    def test_a_recorded_sizing_is_not_decided_again(self) -> None:
+        settings = replace(self.settings, product_agent=True)
+        self._store_sizing(
+            "one_release",
+            [{"title": "Bring the project to M1"}],
+        )
+        client = self._client()
+        with patch(
+            "forgel.planner.product.needs_refresh", return_value=False
+        ):
+            result = plan_project(
+                settings,
+                self.ledger,
+                self.project,
+                "Bring the project to M1",
+                client=client,
+                log=lambda _m: None,
+            )
+        self.assertIn(
+            "Forgel's planner", client.requests[0][0].content
+        )
+        self.assertIn(
+            "Sizing: this request is one release.",
+            result.sizing_statement,
         )
 
     def test_the_first_change_is_planned_without_a_unit_test_step(self) -> None:

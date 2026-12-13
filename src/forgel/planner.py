@@ -81,6 +81,8 @@ class PlanResult:
     blocked: bool = False
     blockers: list[str] = field(default_factory=list)
     questions: list[Any] = field(default_factory=list)
+    sizing: dict[str, Any] = field(default_factory=dict)
+    sizing_statement: str = ""
 
 
 def _now() -> str:
@@ -858,6 +860,41 @@ def plan_project(
                 + str(update["question"])
                 + (f" Options: {options}" if options else "")
             )
+    # The volume of the request is sized before any plan for it exists. A
+    # recorded sizing of the same request is the decision planning works from;
+    # a sized request is sized again only when the owner sends another one.
+    sizing = product.current_sizing(layout, goal)
+    if settings.product_agent:
+        try:
+            sizing = product.size(
+                settings,
+                ledger,
+                dict(project),
+                goal,
+                model_client,
+                log,
+            )
+        except ValueError as exc:
+            raise PlanningError(str(exc)) from exc
+    sizing_statement = product.sizing_statement(sizing)
+    plan_goal = goal
+    if sizing.get("kind") == "several_releases":
+        releases = list(sizing.get("releases") or [])
+        if releases:
+            first = releases[0]
+            plan_goal = str(first["title"])
+            covered = str(first.get("functionality") or "").strip()
+            intent_note += (
+                "Release sizing (binding): the request is several releases. "
+                f"Plan only its first release: {first['title']}"
+                + (f" — {covered}" if covered else "")
+                + ". The later releases are already sized and are out of "
+                "scope for this plan; they must not become tasks.\n\n"
+            )
+    elif sizing.get("kind") == "one_release":
+        intent_note += (
+            "Release sizing (binding): the request is one release.\n\n"
+        )
     usage = UsageCounter(model_client)
     model_client = usage
     from . import conversation as conversation_store
@@ -869,7 +906,7 @@ def plan_project(
         ModelMessage(
             "user",
             f"Product request (a summary; the real conversation below is the "
-            f"source of truth):\n{goal}\n\n"
+            f"source of truth):\n{plan_goal}\n\n"
             f"Real conversation history:\n"
             f"{specs._latest_conversation(layout) or '(no conversation)'}\n\n"
             f"{intent_note}" + _context(layout, project, ledger),
@@ -992,7 +1029,7 @@ def plan_project(
     if deferred and deferred != early_deferred:
         notes = notes + "\n\n## Integration deferred\n\n" + deferred
         log(f"[plan] {project['id']}: {deferred}")
-    plan_id = _plan_id(goal)
+    plan_id = _plan_id(plan_goal)
     task_language = "en"
 
     if dry_run:
@@ -1016,7 +1053,7 @@ def plan_project(
         if blockers or global_blocked:
             try:
                 review = _spec_call(specs.review_release,
-                    layout, goal, notes, preview, model_client, log
+                    layout, plan_goal, notes, preview, model_client, log
                 )
             except Exception as exc:  # noqa: BLE001 - the plan stays blocked
                 review = None
@@ -1024,7 +1061,7 @@ def plan_project(
                     f"the release requirements review failed: {exc}"
                 )
             coverage_artifact = (
-                _write_coverage(layout, release_id, goal, review)
+                _write_coverage(layout, release_id, plan_goal, review)
                 if review is not None
                 else ""
             )
@@ -1053,12 +1090,14 @@ def plan_project(
                 blockers=blockers,
                 coverage=list(review.coverage) if review is not None else [],
                 coverage_artifact=coverage_artifact,
+                sizing=sizing,
+                sizing_statement=sizing_statement,
             )
         review = _spec_call(specs.review_release,
-            layout, goal, notes, preview, model_client, log
+            layout, plan_goal, notes, preview, model_client, log
         )
         coverage_artifact = _write_coverage(
-            layout, release_id, goal, review
+            layout, release_id, plan_goal, review
         )
         notes = notes + "\n\n## Release review\n\n" + review.to_markdown()
         if not review.sufficient:
@@ -1083,6 +1122,8 @@ def plan_project(
             coverage_artifact=coverage_artifact,
             blocked=bool(blockers) or global_blocked,
             blockers=blockers,
+            sizing=sizing,
+            sizing_statement=sizing_statement,
         )
 
     if not global_blocked:
@@ -1121,7 +1162,7 @@ def plan_project(
             log(f"[spec] task {index + 1}/{len(items)}: writing")
             try:
                 spec = _spec_call(specs.write_task_spec,
-                    settings, layout, goal, notes, item, model_client, log
+                    settings, layout, plan_goal, notes, item, model_client, log
                 )
                 spec = _dependency_call(
                     layout, item, spec, model_client, log
@@ -1236,7 +1277,7 @@ def plan_project(
             review = _spec_call(
                 specs.review_release,
                 layout,
-                goal,
+                plan_goal,
                 notes,
                 task_specs,
                 model_client,
@@ -1249,7 +1290,7 @@ def plan_project(
             )
             global_blocked = True
         coverage_artifact = (
-            _write_coverage(layout, release_id, goal, review)
+            _write_coverage(layout, release_id, plan_goal, review)
             if review is not None
             else ""
         )
@@ -1546,7 +1587,7 @@ def plan_project(
             work_packages=list(spec.get("work_packages") or []),
             repo_id=str(item["repo_id"]),
             plan_id=plan_id,
-            plan_goal=goal,
+            plan_goal=plan_goal,
             order=index + 1,
             language=task_language,
             spec=spec_ref,
@@ -1620,7 +1661,7 @@ def plan_project(
     )
     write_text(
         path,
-        f"""# Plan: {goal}
+        f"""# Plan: {plan_goal}
 
 - Plan: `{plan_id}`
 - Project: `{project['id']}`
@@ -1645,7 +1686,7 @@ def plan_project(
         layout,
         project,
         release_id,
-        title=goal,
+        title=plan_goal,
         request=goal,
         release_class=release_class,
         task_items=task_records,
@@ -1686,4 +1727,6 @@ def plan_project(
         blocked=bool(blockers),
         blockers=blockers,
         questions=open_questions,
+        sizing=sizing,
+        sizing_statement=sizing_statement,
     )

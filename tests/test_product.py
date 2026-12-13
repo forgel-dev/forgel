@@ -311,6 +311,224 @@ class ProductTest(unittest.TestCase):
             "The product may run hosted.",
         )
 
+    def _size_response(
+        self, kind: str, releases: list[dict[str, str]]
+    ) -> str:
+        return json.dumps(
+            {
+                "sizing": {"kind": kind, "releases": releases},
+                "reason": "volume estimate",
+            }
+        )
+
+    def _size(self, request: str, client, **kwargs) -> dict:
+        return product.size(
+            self.settings,
+            self.ledger,
+            self.project,
+            request,
+            client,
+            log=lambda _m: None,
+            **kwargs,
+        )
+
+    def test_a_compact_request_is_sized_as_one_release(self) -> None:
+        client = ScriptedModelClient(
+            [
+                self._size_response(
+                    "one_release",
+                    [
+                        {
+                            "title": "Add the thin client",
+                            "functionality": "one compact command surface",
+                        }
+                    ],
+                )
+            ]
+        )
+        sized = self._size("Add the thin client.", client)
+        self.assertEqual(sized["kind"], "one_release")
+        self.assertEqual(
+            [item["title"] for item in sized["releases"]],
+            ["Add the thin client"],
+        )
+        statement = product.sizing_statement(sized)
+        self.assertIn("one release", statement)
+        self.assertNotIn("later", statement)
+        stored = product.load(self.layout)
+        self.assertEqual(stored["sizing"]["kind"], "one_release")
+        self.assertEqual(
+            stored["sizing"]["request_digest"],
+            product.request_digest("Add the thin client."),
+        )
+        doc = self.layout.artifact(product.PRODUCT_DOC).read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("## Release sizing", doc)
+        self.assertIn("this request is one release", doc)
+        self.assertIn(
+            "Release sizing (binding until the owner asks for another):",
+            product.context(self.layout),
+        )
+
+    def test_a_request_that_needs_several_iterations_names_its_later_releases(
+        self,
+    ) -> None:
+        client = ScriptedModelClient(
+            [
+                self._size_response(
+                    "several_releases",
+                    [
+                        {
+                            "title": "The billing core",
+                            "functionality": "accounts and invoices",
+                        },
+                        {
+                            "title": "Billing reports",
+                            "functionality": "statements and exports",
+                        },
+                        {
+                            "title": "Billing settings",
+                            "functionality": "owner-editable billing rules",
+                        },
+                    ],
+                )
+            ]
+        )
+        sized = self._size("Build a full billing system.", client)
+        statement = product.sizing_statement(sized)
+        self.assertIn("several releases", statement)
+        self.assertIn(
+            "Release 1 (planned now): The billing core — accounts and "
+            "invoices",
+            statement,
+        )
+        self.assertIn(
+            "Release 2 (later): Billing reports — statements and exports",
+            statement,
+        )
+        self.assertIn(
+            "Release 3 (later): Billing settings — owner-editable billing "
+            "rules",
+            statement,
+        )
+        self.assertIn("Only the first release is planned now.", statement)
+
+    def test_several_unrelated_compact_features_stay_one_release(self) -> None:
+        client = ScriptedModelClient(
+            [
+                self._size_response(
+                    "one_release",
+                    [
+                        {
+                            "title": "The owner tools",
+                            "functionality": "exports, filters and a "
+                            "settings page",
+                        }
+                    ],
+                )
+            ]
+        )
+        sized = self._size(
+            "Add exports, filters and a settings page.", client
+        )
+        self.assertEqual(sized["kind"], "one_release")
+        self.assertEqual(len(sized["releases"]), 1)
+        self.assertNotIn(
+            "later", product.sizing_statement(sized)
+        )
+
+    def test_the_sizer_reads_the_project_before_deciding(self) -> None:
+        repo = self.layout.repo_path("api")
+        repo.mkdir(parents=True, exist_ok=True)
+        (repo / "README.md").write_text(
+            "PROJECT-FACT: the decoder already exists.\n", encoding="utf-8"
+        )
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {
+                        "action": "read_file",
+                        "path": "README.md",
+                        "repo_id": "api",
+                    }
+                ),
+                self._size_response(
+                    "one_release",
+                    [{"title": "Extend the decoder", "functionality": "one"}],
+                ),
+            ]
+        )
+        sized = self._size("Extend the decoder.", client)
+        self.assertEqual(sized["kind"], "one_release")
+        self.assertEqual(len(client.requests), 2)
+        observations = client.requests[1][-1].content
+        self.assertIn("PROJECT-FACT", observations)
+
+    def test_the_sizer_reads_the_public_web_before_deciding(self) -> None:
+        class Provider:
+            name = "fake-web"
+
+            def search(self, query, limit=8):
+                return [
+                    {
+                        "title": "Reference",
+                        "url": "https://reference.test/spec",
+                        "snippet": "WEB-FACT: three formats are standard.",
+                    }
+                ]
+
+            def fetch(self, url):
+                return "WEB-FACT: three formats are standard."
+
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {"action": "web_search", "query": "formats"}
+                ),
+                self._size_response(
+                    "one_release",
+                    [{"title": "Support the formats"}],
+                ),
+            ]
+        )
+        self._size("Support the formats.", client, research=Provider())
+        self.assertEqual(len(client.requests), 2)
+        observations = client.requests[1][-1].content
+        self.assertIn("WEB-FACT", observations)
+        self.assertIn("https://reference.test/spec", observations)
+
+    def test_a_sized_request_keeps_its_sizing_until_asked_again(self) -> None:
+        client = ScriptedModelClient(
+            [
+                self._size_response(
+                    "one_release",
+                    [{"title": "One compact change"}],
+                ),
+                self._size_response(
+                    "several_releases",
+                    [
+                        {"title": "First", "functionality": "first"},
+                        {"title": "Second", "functionality": "second"},
+                    ],
+                ),
+            ]
+        )
+        first = self._size("One compact change.", client)
+        again = self._size("One compact change.", client)
+        self.assertEqual(first, again)
+        self.assertEqual(len(client.requests), 1)
+        self.assertEqual(
+            product.current_sizing(self.layout, "One compact change."),
+            first,
+        )
+        self.assertEqual(
+            product.current_sizing(self.layout, "Another request."), {}
+        )
+        resized = self._size("One compact change.", client, force=True)
+        self.assertEqual(resized["kind"], "several_releases")
+        self.assertEqual(len(client.requests), 2)
+
     def test_a_contradiction_returns_a_question_and_keeps_the_list(
         self,
     ) -> None:

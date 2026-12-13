@@ -1602,14 +1602,19 @@ class CommandRouter:
             mark_request(
                 layout, request_path, "Planned", plan=result.plan_id
             )
-        lines = [
+        lines = []
+        statement = getattr(result, "sizing_statement", "")
+        if statement:
+            # The owner learns the sizing first, before the plan that follows.
+            lines.append(statement)
+        lines.append(
             self._text(
                 chat_id,
                 "chat_plan_header",
                 plan=result.plan_id,
                 count=len(result.tasks),
             )
-        ]
+        )
         if result.notes:
             lines.append(result.notes)
         for index, item in enumerate(result.tasks, 1):

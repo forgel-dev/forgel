@@ -39,8 +39,10 @@ PROCESS: tuple[tuple[str, str, str], ...] = (
         "product",
         "product agent",
         "maintain the product goal, stacks, repository responsibilities and "
-        "binding decisions from the owner's messages before any plan; "
-        "reconcile contradictions with the owner and never invent a decision.",
+        "binding decisions from the owner's messages before any plan; size a "
+        "new product request by volume into one release or several before any "
+        "plan exists; reconcile contradictions with the owner and never "
+        "invent a decision.",
     ),
     (
         "planning",
@@ -105,7 +107,10 @@ ROLES: dict[str, tuple[str, ...]] = {
         "decisions from the owner's real messages before planning. You "
         "record only decisions the owner explicitly made or explicitly "
         "accepted, keep existing decisions unchanged, and ask one question "
-        "with options when a new decision contradicts an earlier one.",
+        "with options when a new decision contradicts an earlier one. You "
+        "size every new product request by the volume of work it carries "
+        "into one release or several before any plan exists, and the owner "
+        "is told that sizing first.",
         "You do not invent a decision, plan, code, commit or publish.",
     ),
     "planner": (
@@ -333,7 +338,8 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "product agent",
-        "the product description and decisions are reconciled",
+        "the request is sized, and the product description and decisions are "
+        "reconciled",
         "planner",
     ),
     (

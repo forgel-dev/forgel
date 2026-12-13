@@ -1757,6 +1757,10 @@ def cmd_plan(args: argparse.Namespace) -> int:
             print(_say("cli_error", error=exc), file=sys.stderr)
             print(_say("cli_plan_not_created"), file=sys.stderr)
             return 1
+        statement = getattr(result, "sizing_statement", "")
+        if statement:
+            # The owner learns the sizing first, before the plan that follows.
+            print(statement)
         print(
             _say(
                 "cli_plan_header",

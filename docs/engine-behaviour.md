@@ -226,6 +226,22 @@ decision is rejected at any gate. The audit re-checks decisions recorded
 during the release against the real conversation and sends a mismatch to the
 product agent.
 
+**Volume sizing before a plan.** Every new product request is sized by the
+volume of work it carries before any plan for it exists. The product agent
+judges whether the request is one release or several by that volume, not by
+the number of features it names: a compact request that bundles unrelated
+features is one release, and only a request that genuinely needs several large
+iterations becomes several releases. When the estimate needs facts the request
+does not carry, the product agent reads the project's own material and the
+public web itself instead of asking the owner. The owner is told the sizing
+before the plan: a one-release request says so and planning starts, and a split
+request names each later release with the functionality it covers and says
+that only the first release is planned now. The planning that follows works
+from that stated sizing and covers the first release only; the later releases
+wait for the roadmap. A request keeps its sizing until the owner explicitly
+asks for another one, and a message that answers a question or changes work
+already under way is not sized as a new request.
+
 **Held work awaiting a decision.** Work the engine cannot place is not dropped
 silently: the controlling agent receives it together with the reason and
 decides the next step. The runtime does not park work behind a dependency
@@ -278,7 +294,13 @@ confirm each of the following from the text above:
   owner decisions and optional roadmap; the product agent appends only
   owner-made decisions and never rewrites history, a contradiction becomes one
   owner question with options, every relevant role receives the decisions, and
-  code or a requirement contradicting one is rejected at review and audit.
+  code or a requirement contradicting one is rejected at review and audit;
+- every new product request is sized by volume before any plan exists; a
+  compact request that bundles unrelated features is one release, a request
+  that needs several large iterations names its later releases and their
+  functionality to the owner and plans only the first, facts the estimate
+  needs are researched rather than asked of the owner, and a stated sizing is
+  what planning works from until the owner explicitly asks for another.
 
 ## 3. Model communication
 

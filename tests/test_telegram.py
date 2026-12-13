@@ -761,6 +761,37 @@ class SelectionAndAgentTest(unittest.TestCase):
             plan.call_args.args[3], "Bring the project to M1"
         )
 
+    def test_the_sizing_statement_precedes_the_plan(self) -> None:
+        router = self._router()
+        project = self._project("Sized", "A brief.")
+        self.ledger.set_session(7, project)
+        planned = SimpleNamespace(
+            plan_id="plan-sized",
+            notes="Two steps.",
+            sizing_statement=(
+                "Sizing: this request is one release.\n"
+                "Planning starts now."
+            ),
+            tasks=[
+                {
+                    "title": "First",
+                    "repo_id": "main",
+                    "task_id": "task-1",
+                }
+            ],
+        )
+        with patch(
+            "forgel.chat.plan_project", return_value=planned
+        ):
+            reply = router.handle(
+                7, "/plan Bring the project to M2", "@tester"
+            )
+        self.assertIn("Sizing: this request is one release.", reply.text)
+        self.assertLess(
+            reply.text.index("Sizing: this request is one release."),
+            reply.text.index("Plan plan-sized"),
+        )
+
     def test_peak_hours_hold_free_text(self) -> None:
         client = ScriptedModelClient(
             ['{"kind": "answer", "reply": "should not run"}']

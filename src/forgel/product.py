@@ -25,6 +25,8 @@ from .ledger import Ledger
 from .model import ModelClient, ModelError, ModelMessage, project_model_name
 from .model_output import json_objects
 from .program_manifest import entries
+from .repo_tools import RESEARCH_ACTIONS, RepoActionError, execute_repo_action
+from .web_tools import provider_for
 
 PRODUCT_FILE = "docs/program/product.json"
 PRODUCT_DOC = "docs/program/product.md"
@@ -42,6 +44,11 @@ def _empty() -> dict[str, Any]:
         "repositories": [],
         "decisions": [],
         "roadmap": {"milestones": []},
+        "sizing": {
+            "kind": "",
+            "request_digest": "",
+            "releases": [],
+        },
         "request_digest": "",
     }
 
@@ -117,6 +124,36 @@ def _normalize(data: Mapping[str, Any]) -> dict[str, Any]:
                     }
                 )
     product["roadmap"] = {"milestones": milestones}
+    sizing = data.get("sizing")
+    kind = ""
+    releases: list[dict[str, str]] = []
+    request_digest = ""
+    if isinstance(sizing, dict):
+        kind = str(sizing.get("kind") or "").strip().lower()
+        if kind not in {"one_release", "several_releases"}:
+            kind = ""
+        request_digest = str(
+            sizing.get("request_digest") or ""
+        ).strip()
+        for item in sizing.get("releases") or []:
+            if not isinstance(item, dict):
+                continue
+            title = str(item.get("title") or "").strip()
+            if not title:
+                continue
+            releases.append(
+                {
+                    "title": title,
+                    "functionality": str(
+                        item.get("functionality") or ""
+                    ).strip(),
+                }
+            )
+    product["sizing"] = {
+        "kind": kind,
+        "request_digest": request_digest,
+        "releases": releases,
+    }
     product["request_digest"] = str(
         data.get("request_digest") or ""
     ).strip()
@@ -209,6 +246,62 @@ def decisions_text(layout: ProjectLayout) -> str:
     ) or "(no product decisions recorded)"
 
 
+def request_digest(request: str) -> str:
+    """Identify the owner request a sizing belongs to."""
+
+    import hashlib
+
+    return hashlib.sha256(str(request or "").strip().encode("utf-8")).hexdigest()
+
+
+def current_sizing(
+    layout: ProjectLayout, request: str = ""
+) -> dict[str, Any]:
+    """The recorded sizing, optionally only when it belongs to this request."""
+
+    sizing = load(layout).get("sizing") or {}
+    if not sizing.get("kind"):
+        return {}
+    if request and sizing.get("request_digest") != request_digest(request):
+        return {}
+    return sizing
+
+
+def sizing_statement(sizing: Mapping[str, Any] | None) -> str:
+    """The owner-facing statement of the sizing that was taken."""
+
+    data = sizing or {}
+    kind = str(data.get("kind") or "").strip().lower()
+    releases = [
+        item
+        for item in (data.get("releases") or [])
+        if isinstance(item, dict) and str(item.get("title") or "").strip()
+    ]
+    if kind == "one_release":
+        lines = ["Sizing: this request is one release."]
+        if releases:
+            first = releases[0]
+            covered = str(first.get("functionality") or "").strip()
+            lines.append(
+                f"It covers: {str(first['title']).strip()}"
+                + (f" — {covered}" if covered else "")
+            )
+        lines.append("Planning starts now.")
+        return "\n".join(lines)
+    if kind == "several_releases":
+        lines = ["Sizing: this request is several releases."]
+        for index, item in enumerate(releases, 1):
+            state = "planned now" if index == 1 else "later"
+            functionality = str(item.get("functionality") or "").strip()
+            lines.append(
+                f"- Release {index} ({state}): {str(item['title']).strip()}"
+                + (f" — {functionality}" if functionality else "")
+            )
+        lines.append("Only the first release is planned now.")
+        return "\n".join(lines)
+    return ""
+
+
 def context(layout: ProjectLayout, max_chars: int = 0) -> str:
     """The product block delivered to every role that needs it, whole."""
 
@@ -245,6 +338,11 @@ def context(layout: ProjectLayout, max_chars: int = 0) -> str:
             lines.append(f"- {item['id']}: {item['decision']}")
     else:
         lines.append("- (no product decisions recorded)")
+    statement = sizing_statement(product.get("sizing"))
+    if statement:
+        lines.append("")
+        lines.append("Release sizing (binding until the owner asks for another):")
+        lines.extend(statement.splitlines())
     milestones = product["roadmap"]["milestones"]
     if milestones:
         lines.append("")
@@ -306,6 +404,10 @@ def _render_doc(product: Mapping[str, Any]) -> str:
     ]
     if not decisions:
         lines.append("| — | — | — |")
+    statement = sizing_statement(product.get("sizing"))
+    if statement:
+        lines += ["", "## Release sizing", ""]
+        lines += statement.splitlines()
     milestones = (product.get("roadmap") or {}).get("milestones") or []
     if milestones:
         lines += ["", "## Roadmap", ""]
@@ -625,6 +727,10 @@ def refresh(
                 answer["multi_select"] = record.multi_select
             return answer
         proposed = _normalize(data)
+        if not (proposed.get("sizing") or {}).get("kind"):
+            # The decision refresh does not size the request; the recorded
+            # sizing stays until the owner explicitly asks for another.
+            proposed["sizing"] = current.get("sizing") or _empty()["sizing"]
         problem = _decision_change(
             current, proposed, allow_correction=allow_correction
         )
@@ -676,6 +782,267 @@ def refresh(
             f"{len(saved['decisions'])} decision(s), goal set"
         )
         return saved
+
+
+SIZING_SYSTEM = """You are the product agent sizing one new product request
+before any plan for it exists. Decide whether the request is one release or
+several by the volume of work it carries, never by the number of independent
+features or work streams it names: a compact request that bundles several
+unrelated features is one release, and a request that genuinely needs several
+large iterations is several releases.
+
+Research the facts the estimate needs yourself before deciding. You may inspect
+the project and the public web. Reply with exactly one JSON action per turn:
+{"action": "list_files", "path": ".", "repo_id": "main"}
+{"action": "read_file", "path": "README.md", "repo_id": "main"}
+{"action": "search_files", "pattern": "text", "repo_id": "main"}
+{"action": "web_search", "query": "reference product capabilities"}
+{"action": "web_fetch", "url": "https://official-docs.example/page"}
+Paths are relative to the repository and may not leave it. Read the project's
+own material and the public sources the estimate needs; never ask the owner for
+a fact you can establish yourself. Stop reading once you can decide.
+
+When you can decide, reply with exactly one JSON object:
+{"sizing": {"kind": "one_release" or "several_releases",
+            "releases": [{"title": "what the release is",
+                          "functionality": "what it covers"}]},
+ "reason": "one sentence"}
+A one_release sizing gives exactly one entry. A several_releases sizing gives
+every release in order, each with the functionality it covers; the first entry
+is the release planned now. Return JSON only; do not use tool-call markup, XML
+or provider-specific function calls.
+"""
+
+
+def _normalize_sizing(
+    data: Mapping[str, Any], digest: str
+) -> dict[str, Any]:
+    kind = str(data.get("kind") or "").strip().lower()
+    if kind not in {"one_release", "several_releases"}:
+        kind = ""
+    releases: list[dict[str, str]] = []
+    for item in data.get("releases") or []:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "").strip()
+        if not title:
+            continue
+        releases.append(
+            {
+                "title": title,
+                "functionality": str(
+                    item.get("functionality") or ""
+                ).strip(),
+            }
+        )
+    return {
+        "kind": kind,
+        "request_digest": digest,
+        "releases": releases,
+    }
+
+
+def _sizing_problem(sizing: Mapping[str, Any]) -> str:
+    kind = str(sizing.get("kind") or "")
+    releases = list(sizing.get("releases") or [])
+    if not kind:
+        return "kind must be one_release or several_releases"
+    if kind == "one_release":
+        if len(releases) > 1:
+            return "a one-release sizing cannot name a later release"
+        return ""
+    if len(releases) < 2:
+        return "a several-release sizing needs at least two releases"
+    for index, item in enumerate(releases, 1):
+        if not str(item.get("functionality") or "").strip():
+            return f"release {index} has no functionality"
+    return ""
+
+
+def size(
+    settings: Settings,
+    ledger: Ledger,
+    project: Mapping[str, Any],
+    request: str,
+    client: ModelClient,
+    log: Log = lambda _message: None,
+    research: Any = None,
+    force: bool = False,
+) -> dict[str, Any]:
+    """Estimate the volume of one new product request and record the sizing.
+
+    The same request keeps its recorded sizing; a different request, or an
+    explicit owner request for another sizing, is sized afresh. The estimate
+    reads the project and the public web when the request itself is not
+    enough; the owner is never asked for a fact the research can establish.
+    """
+
+    layout = ProjectLayout.detect(str(project["workspace"]))
+    request = str(request or "").strip()
+    if not request:
+        raise ValueError("a product request is required for sizing")
+    current = load(layout)
+    digest = request_digest(request)
+    stored = current.get("sizing") or {}
+    if (
+        not force
+        and stored.get("kind")
+        and stored.get("request_digest") == digest
+    ):
+        return stored
+    repos = entries(layout)
+    repo_lines = "\n".join(
+        f"- {entry['id']} ({entry.get('role', 'application')})"
+        for entry in repos
+    ) or "- none"
+    messages = [
+        ModelMessage("system", SIZING_SYSTEM),
+        ModelMessage(
+            "user",
+            f"Product description:\n{context(layout)}\n\n"
+            f"Project repositories:\n{repo_lines}\n\n"
+            f"New product request:\n{request}\n\n"
+            f"Real conversation history:\n{_conversation(layout) or '(none)'}"
+            "\n\nAny sizing already recorded belongs to an earlier decision. "
+            "Decide the request above on its own volume and return the "
+            "sizing JSON now, or a research action first.",
+        ),
+    ]
+    provider = research
+    while True:
+        try:
+            raw = client.complete(
+                messages, model=project_model_name(layout.control)
+            )
+        except ModelError as exc:
+            raise ValueError(
+                f"the product agent is unavailable: {exc}"
+            ) from exc
+        page_before = conversation_store.page_request(raw)
+        if page_before is not None:
+            messages.extend(
+                [
+                    ModelMessage("assistant", raw.strip()),
+                    ModelMessage(
+                        "user",
+                        "Earlier conversation:\n"
+                        + conversation_store.page_reply(
+                            layout, page_before
+                        )
+                        + "\n\nReply with another page request or the "
+                        "sizing JSON now.",
+                    ),
+                ]
+            )
+            continue
+        objects = json_objects(raw)
+        actions = [
+            item
+            for item in objects
+            if str(item.get("action", "")) in RESEARCH_ACTIONS
+        ]
+        if actions:
+            observations: list[str] = []
+            for action in actions:
+                try:
+                    observation = execute_repo_action(
+                        layout,
+                        repos,
+                        action,
+                        provider
+                        if provider is not None
+                        else provider_for(
+                            settings,
+                            project_model_name(layout.control),
+                            client,
+                        ),
+                    )
+                except RepoActionError as exc:
+                    observation = f"error: {exc}"
+                observations.append(observation)
+            messages.extend(
+                [
+                    ModelMessage("assistant", raw.strip()),
+                    ModelMessage(
+                        "user",
+                        "Observations:\n"
+                        + "\n\n".join(observations)
+                        + "\n\nReply with another research action or the "
+                        "sizing JSON now.",
+                    ),
+                ]
+            )
+            continue
+        data: Mapping[str, Any] | None = None
+        for item in reversed(objects):
+            raw_sizing = item.get("sizing")
+            if isinstance(raw_sizing, dict):
+                data = raw_sizing
+                break
+        if data is None:
+            messages.extend(
+                [
+                    ModelMessage("assistant", raw.strip()),
+                    ModelMessage(
+                        "user",
+                        "Return exactly one JSON object with a sizing "
+                        "object and its kind and releases.",
+                    ),
+                ]
+            )
+            continue
+        sizing = _normalize_sizing(data, digest)
+        problem = _sizing_problem(sizing)
+        if problem:
+            messages.extend(
+                [
+                    ModelMessage("assistant", raw.strip()),
+                    ModelMessage(
+                        "user",
+                        f"The sizing is invalid: {problem}. Return a "
+                        "complete sizing JSON object now.",
+                    ),
+                ]
+            )
+            continue
+        current["sizing"] = sizing
+        saved = save(layout, current)
+        tasks.commit_control(
+            layout,
+            "Product sizing",
+            [
+                layout.artifact(PRODUCT_FILE),
+                layout.artifact(PRODUCT_DOC),
+                layout.artifact(DECISIONS_FILE),
+            ],
+        )
+        try:
+            ledger.append_event(
+                str(project["id"]),
+                "product_sizing",
+                status="completed",
+                payload={
+                    "kind": saved["sizing"]["kind"],
+                    "releases": [
+                        item["title"]
+                        for item in saved["sizing"]["releases"]
+                    ],
+                },
+                generation=ledger.current_generation(
+                    str(project["id"])
+                ),
+            )
+        except Exception:  # noqa: BLE001 - the artifact is the record
+            pass
+        log(
+            "[product] sized the request as "
+            + (
+                "one release"
+                if saved["sizing"]["kind"] == "one_release"
+                else f"{len(saved['sizing']['releases'])} releases"
+            )
+        )
+        return saved["sizing"]
 
 
 def _decision_change(

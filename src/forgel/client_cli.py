@@ -1181,22 +1181,25 @@ def plan(settings: Settings, ledger: Ledger, args: Any) -> int:
         )
     except PlanningError as exc:
         return fail(args, "plan", str(exc))
+    header = _say(
+        args,
+        "cli_plan_header",
+        plan=result.plan_id,
+        count=len(result.tasks),
+        dry_run=(
+            _say(args, "cli_plan_dry_run_suffix")
+            if result.dry_run
+            else ""
+        ),
+    )
+    statement = getattr(result, "sizing_statement", "")
+    text = f"{statement}\n\n{header}" if statement else header
     emit(
         args,
         envelope(
             True,
             "plan",
-            _say(
-                args,
-                "cli_plan_header",
-                plan=result.plan_id,
-                count=len(result.tasks),
-                dry_run=(
-                    _say(args, "cli_plan_dry_run_suffix")
-                    if result.dry_run
-                    else ""
-                ),
-            ),
+            text,
             project=project_ref(project),
             plan={
                 "id": result.plan_id,
