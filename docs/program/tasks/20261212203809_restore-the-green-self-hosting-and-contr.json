@@ -82,7 +82,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -99,11 +99,15 @@
     {
       "status": "running",
       "at": "2026-12-13T00:09:03+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T00:11:21+00:00"
     }
   ],
   "created_at": "2026-12-12T20:38:09+00:00",
   "started_at": "2026-12-13T00:02:11+00:00",
-  "finished_at": "2026-12-13T00:09:03+00:00",
+  "finished_at": "2026-12-13T00:11:21+00:00",
   "result": {
     "summary": "Restored the two red proof runs by bringing their fixtures to the environment contract the product actually accepts, and locked the behaviour with unit tests.\n\nRoot cause: both proof runs built a fixture whose environment description still declared a unit-test step, a step kind the accepted contract no longer has (D-125). The loader rejected the description, planning failed with \"unknown field(s): test\", and both runs went red on the project's own description instead of proving the pipeline.\n\nWhat changed:\n- tests/e2e/run_self_hosting_e2e.py and tests/e2e/run_control_e2e.py: the fixtures now declare how the project is built (image), prepared (setup) and exercised end to end (e2e), and no unit-test step. Both runs report green again: the self-hosting run drives every stage of its cycle once in order, parks at the human approval point, runs the remaining stages after the recorded decision and ends green; the control run takes the project in, plans its first change into a recorded task and completes every step through publication.\n- Each driver's step reporting was extracted into a `report()` function that main() uses, so the \"green only when every judged step passed\" rule is real production code with a real failure path: a failed step, a crash, or a run that judged no step makes the run red and names it.\n- tests/e2e/README.md: removed the stale statement that the gate contract declares a unit-test step.\n- Unit tests added (repo gate, no e2e run added to the test command):\n  - tests/test_e2e.py: ProofRunContractTest loads each proof run's own fixture through the real loader and asserts it declares the accepted setup/e2e steps; ProofRunReportTest asserts each run reports success only when every step passed and reports failure for a failed step, a crash, and a run with no judged step.\n  - tests/test_adopt.py: a project describing only how it is built, prepared and exercised end to end is taken in, its contract loads, and the description is carried into the project instructions with no \"invalid environment\" report.\n  - tests/test_planner.py: the first change of such a project is planned into recorded tasks, with no failure and no \"invalid environment\" attributed to the description.\n  - tests/test_task_qa.py: a declared end-to-end step that actually fails is still a failure with its own exit code — never skipped or passed for lack of a unit-test step.\n\nVerification: both proof runs were executed and reported green in this session; the four touched unit-test modules (85 tests) pass.",
     "files_changed": [
@@ -705,6 +709,15 @@
         "tag": "v0.6.0-alpha.9"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
