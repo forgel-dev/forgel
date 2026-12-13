@@ -1,0 +1,108 @@
+{
+  "id": "20261213195445_a-continuing-forgel-code-session-keeps-i",
+  "title": "A continuing Forgel Code session keeps its dialogue with the next message",
+  "spec": "docs/program/specs/20261213195445_a-continuing-forgel-code-session-keeps-i.md",
+  "summary": "In a continuing Forgel Code session the next message is answered in the same conversation: the earlier owner messages and the agent's answers, the actions the agent performed with their results, the decisions taken on proposed changes, and the delivered part of an interrupted answer all stay part of the conversation that the next message is answered from, including after the client is restarted, and the owner's text is carried unaltered.",
+  "requirements": [
+    "In a continuing session every next message is answered inside the same conversation: the earlier owner messages and the agent's answers are taken into account in the order they happened, and the earlier turns stay in view instead of each message opening a fresh conversation.",
+    "The actions the agent performed while answering an earlier message, together with their results, remain part of the conversation that the next message is answered from.",
+    "The decisions taken on proposed changes while answering an earlier message remain part of the conversation that the next message is answered from.",
+    "The conversation of a working place outlives the client: after the client is stopped and started again in the same working place, the earlier owner messages and agent answers are shown again in their order and the next message is answered from them, including the actions with their results and the decisions recorded on proposed changes.",
+    "An answer that was interrupted keeps the part already delivered as part of the conversation, is shown as interrupted rather than complete, and the following message continues from that part.",
+    "The owner's message reaches the work unaltered — wording, order, line breaks and length preserved, a line break inside the text never sending it, and a very long message delivered whole; when the earlier turns cannot all be carried with one message, the message itself is never shortened and the owner is told how many earlier turns were not carried.",
+    "A real interactive session against the real engine shows the continuing dialogue in the terminal itself: an exchange, the next message answered from it, and a message of several lines arriving whole."
+  ],
+  "acceptance": [
+    "A second message written in the same session is answered with the earlier question and the earlier answer taken into account, in the order they happened.",
+    "An action performed while answering an earlier message, with its result, is still part of what the next message is answered from within the same session.",
+    "A decision recorded on a proposed change while answering an earlier message is still part of what the next message is answered from within the same session.",
+    "After the client is stopped and started again in the same working place, the earlier owner message and the agent's answer are shown again in their order, and the next message is answered from them.",
+    "After such a restart, an action performed during an earlier answer, with its result, and the decision recorded on a proposed change are still part of the conversation that the next message is answered from.",
+    "An answer that was interrupted keeps the part already delivered, is shown as interrupted rather than complete, and the following message continues from that part.",
+    "A message of several lines is delivered and answered without losing a line, without reordering it, without trimming it, and without a line break inside it sending it.",
+    "A very long message is delivered whole and answered; when the earlier turns cannot all be carried with it, the message itself is not shortened and the number of earlier turns not carried is stated to the owner.",
+    "In a real interactive terminal session against the real engine, the continuing dialogue is shown: the first question with its answer, a second question answered with the first exchange in its context, and a message of several lines arriving whole."
+  ],
+  "work_packages": [
+    {
+      "title": "One conversation inside a session",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The conversation outlives the client",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "An interrupted answer is kept and continued",
+      "requirements": [
+        4
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "The owner's text arrives unaltered",
+      "requirements": [
+        5
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Shown in a real interactive session",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
+  "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-13T19:54:45+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T20:41:25+00:00"
+    }
+  ],
+  "created_at": "2026-12-13T19:54:45+00:00",
+  "started_at": "2026-12-13T20:41:25+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
