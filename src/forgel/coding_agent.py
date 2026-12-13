@@ -1229,7 +1229,7 @@ class CodingAgent:
             status,
             summary,
             steps,
-            files_changed,
+            attributed_files,
             actions,
             commands,
             test_output,
@@ -3573,7 +3573,7 @@ Files:
         status: str,
         summary: str,
         steps: int,
-        files_changed: list[str],
+        own_files: list[str],
         actions: list[str],
         commands: list[dict[str, Any]],
         test_output: str,
@@ -3613,6 +3613,13 @@ Files:
             f"## Specification (`{spec_ref}`)\n\n{spec_text}\n"
             if spec_text
             else ""
+        )
+        own_files_section = (
+            "\n".join(f"- `{item}`" for item in own_files)
+            or (
+                "No change of this task's own work: this task has no change "
+                "of its own."
+            )
         )
         evidence = _preserved_evidence(path)
         action_lines = "\n".join(f"- {item}" for item in actions) or "- none"
@@ -3670,7 +3677,9 @@ Files:
 
 ## Files Changed
 
-{chr(10).join(f'- `{item}`' for item in files_changed) or '- none'}
+This task's own work only; work another task recorded is not part of it.
+
+{own_files_section}
 
 ## Commands
 

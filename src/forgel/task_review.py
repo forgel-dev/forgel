@@ -122,38 +122,133 @@ def _attributed(task: Mapping[str, Any]) -> tuple[list[str], list[str]]:
     return files, commits
 
 
-def _attributed_diff(
-    layout: ProjectLayout, task: Mapping[str, Any]
-) -> str:
-    _repo_id, repo = _repo(layout, task)
-    files, commits = _attributed(task)
-    if not (repo / ".git").exists():
-        return "The repository has no git history."
-    if not commits:
-        return (
-            "No product commits were attributed to this task. The change may "
-            "already exist in the repository; inspect the current files."
+@dataclass(frozen=True)
+class OwnChange:
+    """The change a task's own work made, and the files it touched."""
+
+    files: list[str] = field(default_factory=list)
+    diff: str = ""
+
+    @property
+    def empty(self) -> bool:
+        return not self.files
+
+
+def _commit_paths(repo: Path, commits: list[str]) -> list[str] | None:
+    """The paths these commits changed, in order.
+
+    ``None`` means the commits cannot be read in this repository, so the
+    recorded attribution is all that is left of the task's own work.
+    """
+
+    paths: list[str] = []
+    for commit in commits:
+        if not _git_ok(
+            repo, ["rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}"]
+        ):
+            return None
+        names = _git_output(
+            repo, ["show", "--format=", "--name-only", "--no-renames", commit]
         )
-    # Review the net change, not each commit. A change introduced in one
-    # attempt and reverted in a later one is not part of the work the task
-    # delivers; judging the per-commit diffs reports reverted work as if it
-    # were still in the tree.
+        for line in names.splitlines():
+            path = line.strip()
+            if path and path not in paths:
+                paths.append(path)
+    return paths
+
+
+def _range_holds_other_work(
+    repo: Path, base: str, commits: list[str], files: set[str]
+) -> bool:
+    """True when a range over these commits cannot show this task's change.
+
+    Another task's commit inside the range changes the same file, or the range
+    holds none of this task's own commits, so comparing its two ends would
+    describe work this task did not do.
+    """
+
+    attributed = [sha.strip() for sha in commits if sha.strip()]
+    spanned = _git_output(
+        repo, ["rev-list", f"{base}..{commits[-1]}"]
+    ).split()
+    if not spanned:
+        # Neither end of the range is this task's own commit, so the two
+        # ends cannot be compared as its change.
+        return True
+    for sha in spanned:
+        if any(sha == item or sha.startswith(item) for item in attributed):
+            continue
+        touched = _commit_paths(repo, [sha])
+        if touched is None or files & set(touched):
+            return True
+    return False
+
+
+def _own_diff(repo: Path, commits: list[str], files: list[str]) -> str:
+    """What this task's own commits did to the files they touched."""
+
     base = _git_output(repo, ["rev-parse", f"{commits[0]}^"]).strip()
-    if base:
-        command = ["diff", "--no-color", f"{base}..{commits[-1]}"]
-        if files:
-            command += ["--", *files]
-        text = _git_output(repo, command).strip()
+    if base and not _range_holds_other_work(
+        repo, base, commits, set(files)
+    ):
+        # Only this task's commits reached these files inside the range, so
+        # their final state is the net change of its own work. Reviewing the
+        # net change keeps a change reverted in a later attempt out of it.
+        text = _git_output(
+            repo,
+            [
+                "diff",
+                "--no-color",
+                "--no-renames",
+                f"{base}..{commits[-1]}",
+                "--",
+                *files,
+            ],
+        ).strip()
         return text or "No net product changes in the attributed commits."
+    # Another task's work inside the range reached the same files, or the
+    # range cannot be compared at all. A range over it would carry changes
+    # this task did not make, so its own commits are shown one by one.
     parts: list[str] = []
     for commit in commits:
-        command = ["show", "--format=", commit]
-        if files:
-            command += ["--", *files]
-        text = _git_output(repo, command).strip()
+        text = _git_output(
+            repo,
+            ["show", "--format=", "--no-renames", commit, "--", *files],
+        ).strip()
         if text:
             parts.append(text)
-    return "\n".join(parts).strip() or "No product changes in those commits."
+    return (
+        "\n".join(parts).strip()
+        or "No product changes in the attributed commits."
+    )
+
+
+def own_change(
+    layout: ProjectLayout, task: Mapping[str, Any]
+) -> OwnChange:
+    """The change this task's own work made, and nothing else.
+
+    Only the files and commits attributed to this task are read, so work
+    another task recorded before or between its own commits is never part of
+    the change, of its file list or of what the task is reported for.
+    """
+
+    _repo_id, repo = _repo(layout, task)
+    recorded, commits = _attributed(task)
+    if not (repo / ".git").exists():
+        return OwnChange([], "The repository has no git history.")
+    if not commits:
+        return OwnChange(
+            list(recorded),
+            "No product commits were attributed to this task. The change may "
+            "already exist in the repository; inspect the current files.",
+        )
+    files = _commit_paths(repo, commits)
+    if files is None:
+        files = list(recorded)
+    if not files:
+        return OwnChange([], "No product changes in the attributed commits.")
+    return OwnChange(files, _own_diff(repo, commits, files))
 
 
 def _commit_series(
@@ -165,12 +260,13 @@ def _commit_series(
     files, commits = _attributed(task)
     if not commits:
         return "No product commits were attributed to this task."
+    files = own_change(layout, task).files or files
     parts: list[str] = []
     for commit in commits:
         subject = _git_output(
             repo, ["show", "-s", "--format=%h %s", commit]
         ).strip()
-        command = ["show", "--format=", commit]
+        command = ["show", "--format=", "--no-renames", commit]
         if files:
             command += ["--", *files]
         text = _git_output(repo, command).strip()
@@ -191,10 +287,13 @@ def _reference_text(path: Path) -> str:
 
 
 def _current_files_text(
-    layout: ProjectLayout, task: Mapping[str, Any]
+    layout: ProjectLayout,
+    task: Mapping[str, Any],
+    files: list[str] | None = None,
 ) -> str:
     _repo_id, repo = _repo(layout, task)
-    files, _commits = _attributed(task)
+    if files is None:
+        files = own_change(layout, task).files
     if not files:
         files = [
             name for name in ("README.md",) if (repo / name).is_file()
@@ -236,7 +335,9 @@ def _commit_evidence(
 
 
 def task_diff(layout: ProjectLayout, task: Mapping[str, Any]) -> str:
-    return _attributed_diff(layout, task)
+    """The change this task's own work made, and nothing else."""
+
+    return own_change(layout, task).diff
 
 
 def _git_output(
@@ -311,12 +412,17 @@ def detected_test_removals(
     names = ""
     patch = ""
     if commits:
+        # The same own change the review reads, so a test removed by the
+        # task's own commit is seen whether or not it was recorded.
+        files = own_change(layout, task).files or files
         for commit in commits:
-            command = ["show", "--format=", "--name-status", commit]
+            command = [
+                "show", "--format=", "--name-status", "--no-renames", commit
+            ]
             if files:
                 command += ["--", *files]
             names += _git_output(repo, command)
-            command = ["show", "--format=", commit]
+            command = ["show", "--format=", "--no-renames", commit]
             if files:
                 command += ["--", *files]
             patch += _git_output(repo, command)
@@ -418,11 +524,23 @@ def _review_prompt(
     )
     result = dict(task.get("result") or {})
     qa = result.get("qa") if isinstance(result.get("qa"), dict) else {}
-    attributed_files, attributed_commits = _attributed(task)
-    files = ", ".join(attributed_files) or "none"
+    change = own_change(layout, task)
+    _attributed_files, attributed_commits = _attributed(task)
+    files = ", ".join(change.files) or "none"
     commits = ", ".join(
         f"`{item}`" for item in attributed_commits
     ) or "none"
+    own_change_note = (
+        "This task has no change of its own. Review it as an empty change: "
+        "judge the requirements against the current state, and do not "
+        "attribute work other tasks recorded to this task."
+        if change.empty
+        else "The change reviewed here is this task's own work only. Work "
+        "other tasks recorded before it or between its commits is not part "
+        "of it and must not fail it; a change inside it that the "
+        "requirements do not ask for is blocking, and the finding names the "
+        "file that carries it."
+    )
     _repo_id, repo = _repo(layout, task)
     instructions = instruction_context(
         layout, [_repo_id] if _repo_id else None
@@ -491,7 +609,8 @@ Assumptions recorded:
 
 Files attributed to this task: {files}
 Commits attributed to this task: {commits}
-Worktree: {worktree}
+Scope of the reviewed change: {own_change_note}
+Worktree (the repository as a whole; see the attributed change above): {worktree}
 Escalated changes (unrelated to this task; left uncommitted for the planner,
 not part of the committed diff):
 {escalated_text}
@@ -508,16 +627,18 @@ Allowed reasons: "removed" (the scenario is gone), "replaced" (behavior
 changed; the replacement must exist in the attributed change), "wrong"
 (incorrect or duplicate test). An unjustified removal is a blocking defect.
 
-Net change of the attributed work (the final state, parent of the first
-commit through the last commit):
-{_cap(task_diff(layout, task), MAX_DIFF_CHARS)}
+Net change of the attributed work (this task's own commits only: the final
+state from the parent of the first attributed commit through the last one,
+or the task's own commits when other work between them reached these files;
+an empty change means this task has no change of its own):
+{_cap(change.diff, MAX_DIFF_CHARS)}
 
 Commit series (history; a later commit may revert an earlier one, and the net
 change above is the final state):
 {_cap(_commit_series(layout, task), MAX_DIFF_CHARS)}
 
 Current relevant files:
-{_cap(_current_files_text(layout, task), MAX_FILE_CHARS * 2)}
+{_cap(_current_files_text(layout, task, change.files), MAX_FILE_CHARS * 2)}
 
 Commit evidence:
 {_cap(_commit_evidence(layout, task), MAX_FILE_CHARS)}
@@ -533,9 +654,17 @@ this task's contribution; commits outside that list belong to other work and
 are not part of this review. Do not fail a task because of extra commits or
 pipeline bookkeeping.
 
-If no product changes are attributed to the task, check whether the current
-repository already satisfies the requirements. A previous signed commit is
-valid; no new commit is required for an already-satisfied task.
+The reviewed change is derived from the task's own attributed work only, so
+work other tasks recorded before it or between its commits never appears in
+it, in its file list or in your verdict. Judge the change itself: a change
+inside the task's own work that its recorded requirements do not ask for is
+blocking, and the finding names the file that carries it. Do not blame other
+work for a defect of this task's own change.
+
+If no product changes are attributed to the task, the task has no change of
+its own: review it as an empty change against the current repository state. A
+previous signed commit is valid; no new commit is required for an
+already-satisfied task.
 
 You may inspect the repository before deciding. Reply with exactly one
 action per turn:
@@ -590,7 +719,8 @@ Scope of responsibility:
 
 Report:
 - a requirement that is not met,
-- a feature that was not requested,
+- a feature that was not requested; name the file of the task's own change
+  that carries it,
 - a logical error, an architectural problem, or another quality defect in
   the diff,
 - a security problem, a committed secret, or a weakened test,
@@ -674,6 +804,7 @@ def _record_review(
         f"docs/program/agent/{task_id}.review.md"
     )
     report_ref = layout.control_ref(path)
+    change = own_change(layout, task)
     requirement_lines = (
         "\n".join(
             f"- {item['requirement']}: {item['verdict']}"
@@ -681,6 +812,10 @@ def _record_review(
             for item in result.requirements
         )
         or "- none"
+    )
+    changed_lines = (
+        "\n".join(f"- `{item}`" for item in change.files)
+        or "This task has no change of its own: its reviewed change is empty."
     )
     write_text(
         path,
@@ -694,6 +829,13 @@ def _record_review(
 ## Summary
 
 {result.summary or '—'}
+
+## Reviewed Change
+
+The task's own work only, from the files and commits attributed to it; work
+other tasks recorded before it or between its commits is not part of it.
+
+{changed_lines}
 
 ## Requirements
 

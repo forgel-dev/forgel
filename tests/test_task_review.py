@@ -198,6 +198,52 @@ class TaskReviewTest(unittest.TestCase):
         self.assertIn("Net change of the attributed work", prompt)
         self.assertIn("Commit series", prompt)
 
+    def test_the_review_diff_leaves_out_work_committed_between_attempts(
+        self,
+    ) -> None:
+        write_text(self.repo / "app.py", "value = 2\n")
+        self._git("add", "-A")
+        self._git(
+            "-c", "user.name=T", "-c", "user.email=t@example.com",
+            "commit", "-q", "-m", "first attempt",
+        )
+        first = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=self.repo, capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        write_text(self.repo / "app.py", "value = 2\nforeign = True\n")
+        self._git("add", "-A")
+        self._git(
+            "-c", "user.name=T", "-c", "user.email=t@example.com",
+            "commit", "-q", "-m", "work of another task",
+        )
+        write_text(self.repo / "app.py", "value = 3\nforeign = True\n")
+        self._git("add", "-A")
+        self._git(
+            "-c", "user.name=T", "-c", "user.email=t@example.com",
+            "commit", "-q", "-m", "second attempt",
+        )
+        third = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=self.repo, capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        task = self._task()
+        update_task(
+            self.layout,
+            task["id"],
+            result={
+                "summary": "implemented",
+                "files_changed": ["app.py"],
+                "git": {"commits": [first, third]},
+            },
+        )
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        diff = task_diff(self.layout, stored)
+        self.assertIn("+value = 2", diff)
+        self.assertIn("+value = 3", diff)
+        self.assertNotIn("+foreign = True", diff)
+
     def test_the_review_diff_ignores_reverted_work(self) -> None:
         write_text(self.repo / "app.py", "value = 2\n")
         self._git("add", "-A")
