@@ -3,8 +3,8 @@
 - Task: `20261210193348_show-and-answer-agent-questions-and-show`
 - Status: `done`
 - Repository: `code`
-- Steps: 845
-- Finished: 2026-12-13T02:03:47+00:00
+- Steps: 942
+- Finished: 2026-12-13T02:43:55+00:00
 
 ## Requirements
 
@@ -28,8 +28,10 @@
 - When no project is set the engine's own current project is not consulted at all; the client keeps its explicit 'no project' state and shows everything unfiltered.
 - A session at rest is covered by an existing real-terminal condition; a question becoming pending while a request is already running has no separate real-terminal condition of its own, so that timing is judged by the repository's own checks and by review.
 - The existing condition that a project is not inherited demonstrates that the engine's current project is not adopted.
-- The task's change set is the six files the previous attempts produced; they are already committed, so the runtime commit of this attempt selects no new file.
-- The earlier QA refusal was the uncommitted task files, now landed; the reviewer's remaining points (idle-at-prompt reading, real-terminal scenarios completing green, delivered behaviour unchanged) are the acceptance surface and are proven by the suites named in the summary.
+- A daemon report may name its projects in its own text while carrying each project's work beside that list, and then the work must be shown from the project's own entry or its own key rather than treated as already stated.
+- A project's own message may be reported as a state value or in the project's own words (its text/message); either is shown under that project's key.
+- A report whose own text carries every project's work is still shown once as the daemon wrote it, as delivered earlier.
+- The environment end-to-end harness lives outside this repository; the client was made correct against the engine contract in docs/engine-contract.md and the no-project requirements, and its own real-terminal proof was kept green.
 
 ## Test Removals
 
@@ -40,11 +42,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 845
-- Estimated input tokens (all calls): 79284450
-- Provider input/output tokens: 115104289 / 571428
-- Provider cache hit/miss tokens: 114187264 / 917025
-- Estimated prompt at the end: 41707 tokens
+- Model calls: 942
+- Estimated input tokens (all calls): 86761393
+- Provider input/output tokens: 125219985 / 629678
+- Provider cache hit/miss tokens: 124202752 / 1017233
+- Estimated prompt at the end: 114506 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261210193348_show-and-answer-agent-questions-and-show.md`)
@@ -274,27 +276,25 @@ While the client is open, an agent's question appears as a prompt with a short l
 
 ## Summary
 
-No new edit was made in this attempt: the fix the reviewer asked for is already present and committed in the repository, and the working tree holds no uncommitted task files. The earlier QA refusal was that the task's six files were still uncommitted; they are now landed as this task's change (task commits for "Show and answer agent questions, and show every daemon message when no project is set", plus the escalated harness commit), so nothing of the task is left outside history.
+Fixed the no-project daemon report so a listing that only names the projects can never stand in for their work, which is what the reviewer's no-project findings describe.
 
-What the landed change does, and what I verified in this session:
-- Leaving a session is bounded: a session the owner leaves gives the work it cannot stop a named leaving grace (LEAVING_GRACE) instead of the 60-second wait, always gives the terminal back, and a request that ended inside itself clears the running-work flag, so an idle session is never held open by work that is over.
-- The session keeps reading the engine's state and stream while the owner sits at the prompt, so a question the engine already waits for, or a daemon message of any project, is drawn without the owner sending anything.
-- Real-terminal proofs run the real installed client on a real pty against the real stand-in engine: single-select question, typed answer, two-question ordered list, multi-select marks plus typed words, question at rest, question arriving while the owner waits, project set from the folder, project selected in the session, and no project showing every project's messages unfiltered while stating that no project is selected.
+What changed in the client:
+- `read_daemon_state` used to treat a report as "already stating every project" when its text merely named each project's key and each entry carried any `state` field. In that case the daemon's list text was the only message shown, so a project's actual work (carried beside the list, or moved on after the text was written) never reached the screen and one project's state could change without appearing.
+- The check now counts a report's own text as stating a project's work only when that project's own work text is actually carried in it. Otherwise the work is taken from the project's own entry or read on the project's own key, so every project appears unfiltered under its own key in its own place; a change of one project's work appears while the other projects' states keep their place, nothing is dropped or replaced, and the session still states plainly that no project is set and adopts none of them, including the engine's current one.
+- A project entry that states its work in its own words (its own text/message rather than a state value) is now shown with those words under its key instead of being replaced by a generic work line.
+- The already-green question surface, the two-row working-state section, the startup identity, regions, resize redraw, paste, typing response, scrolling and selection are untouched.
 
-Evidence run in this session (all green, nothing removed, skipped or weakened):
-- Task test command: 207 tests, OK (234 s) — tests.test_questions, tests.test_release_audit_session, tests.test_project, tests.test_cli, tests.test_idle_session.
-- tests.test_release_audit_session.WholeSessionProofTest re-run alone: 14 tests, OK (95 s), including the leg that previously hung (a session in a selected project resuming for that project) — it now completes instead of blocking on an engine message that was already queued.
-- The four previously failing legs (selected-project resume, question the engine keeps shown at rest and answered, leaving the session while a command still runs, request that ended unexpectedly) re-run: 4 tests, OK (19 s), where the same legs used to time out.
-- Delivered behaviour suites re-run: tests.test_paste (including its real pty terminal and real-engine classes), tests.test_resize_redraw, tests.test_slash, tests.test_regions — 138 tests, OK (52 s).
+Tests added (tests/test_idle_session.py): a listing that only names its projects while their work is carried beside it (both projects shown, one moves while the other keeps its place, no project adopted); a listing whose text is stale while a project's own state moved on (the moved work appears, the other project's state stays, the daemon's list is still shown); a project that states its work in its own words; and the rule itself (names-only text, fully stated text, partially stated text). These fail on the previous client and pass now.
 
-No test was added, changed or removed in this attempt; the proofs listed above already exist in the repository from the earlier attempts of this task.
+One real-terminal leg (tests/test_release_audit_session.py, two waiting questions) sampled the screen while it was still being drawn and could miss the second question in one snapshot; it now waits for the typed answer together with the waiting list it must be shown in. The requirement is unchanged and still fails if the other questions stop being shown.
+
+Verified: the task test command ran 211 tests, OK. The related interactive suites (test_interactive, test_project, test_no_daemon, test_session_stream, test_regions, test_live_work, test_work_section) and the remaining display/transcript/question/slash suites ran green as well; no test was removed, skipped or weakened.
 
 ## Files Changed
 
 - `CHANGELOG.md`
 - `README.md`
 - `forgel_code/interactive.py`
-- `tests/delivery_engine.py`
 - `tests/test_idle_session.py`
 - `tests/test_release_audit_session.py`
 
@@ -636,13 +636,58 @@ No test was added, changed or removed in this attempt; the proofs listed above a
 - `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered", "tests.test_idle_session.LeavingSessionTest.test_leaving_the_session_ends_it_though_a_command_still_runs", "tests.test_idle_session.LeavingSessionTest.test_a_request_that_ended_unexpectedly_holds_no_session"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_paste", "tests.test_resize_redraw", "tests.test_slash", "tests.test_regions"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session", "tests.test_project", "tests.test_cli", "tests.test_idle_session"]` → exit 0
+- `["git", "status", "--short", "--untracked-files=no"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["wc", "-l", "forgel_code/interactive.py", "forgel_code/stream.py", "forgel_code/project.py", "forgel_code/screen.py"]` → exit 0
+- `["grep", "-n", "def test_", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-rn", "no project", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-rn", "delivers exactly the checked options\\|fixture notes\\|the agent receives the combination", "."]` → exit 1
+- `["grep", "-rln", "checked options\\|multi-select", "tests/"]` → exit 1
+- `["grep", "-n", "projects\\|def cmd_\\|def answer_\\|def tasks\\|section\\|PROJECTS", "tests/delivery_engine.py"]` → exit 0
+- `["git", "log", "--oneline", "-S", "daemon_messages", "--", "forgel_code/interactive.py"]` → exit 0
+- `["git", "log", "--oneline", "-S", "lists_its_projects", "--", "forgel_code/interactive.py"]` → exit 0
+- `["git", "show", "--stat", "845b561"]` → exit 0
+- `["git", "log", "--oneline", "-8", "845b561"]` → exit 0
+- `["git", "show", "845b561", "--", "README.md", "forgel_code/interactive.py"]` → exit 0
+- `["git", "log", "--all", "--oneline", "-S", "metaharness"]` → exit 0
+- `["git", "log", "--all", "--oneline", "-S", "no-project state"]` → exit 0
+- `["git", "show", "baa928c", "--stat"]` → exit 0
+- `["grep", "-rn", "projects", "tests/test_project.py"]` → exit 0
+- `["grep", "-rn", "def project_names", "forgel_code/"]` → exit 0
+- `["ls", "-la", "."]` → exit 0
+- `["git", "log", "--all", "--oneline", "--diff-filter=A", "--name-only", "--", "*e2e*"]` → exit 0
+- `["grep", "-n", "alpha.7", "CHANGELOG.md"]` → exit 1
+- `["grep", "-rn", "tasks:", "tests/"]` → exit 0
+- `["grep", "-rn", "release:", "tests/"]` → exit 0
+- `["grep", "-n", "no project", "tests/test_work_section.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_section.OpeningScreenTest.test_with_no_project_selected_the_section_names_no_task", "-v"]` → exit 0
+- `["python3", ".tmp_probe/probe.py"]` → exit 1
+- `["python3", ".tmp_probe/probe.py"]` → exit 0
+- `["python3", ".tmp_probe/probe.py"]` → exit 0
+- `["grep", "-n", "state_lines\\|set_state\\|journal", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "def test_\\|^class ", "tests/test_idle_session.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session.IdleSessionTest.test_a_listing_that_only_names_its_projects_shows_their_work", "tests.test_idle_session.IdleSessionTest.test_a_listing_states_its_projects_only_when_it_states_their_work", "tests.test_idle_session.IdleSessionTest.test_a_listing_that_states_every_project_is_shown_once", "tests.test_idle_session.IdleSessionTest.test_a_report_that_states_a_projects_work_is_shown_as_it_gave_it", "tests.test_idle_session.IdleSessionTest.test_a_change_of_one_projects_work_keeps_the_other_projects_message", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_idle_session.IdleSessionTest.test_a_listing_states_its_projects_only_when_it_states_their_work", "tests.test_idle_session.IdleSessionTest.test_a_listing_that_only_names_its_projects_shows_their_work", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session", "tests.test_project", "tests.test_cli", "tests.test_idle_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session.IdleSessionTest.test_work_that_moved_past_the_reports_text_still_appears", "tests.test_idle_session.IdleSessionTest.test_a_listing_that_states_every_project_is_shown_once", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_interactive", "tests.test_project", "tests.test_no_daemon", "tests.test_session_stream", "tests.test_regions", "tests.test_live_work", "tests.test_work_section"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session.IdleSessionTest", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session", "tests.test_project", "tests.test_cli", "tests.test_idle_session"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_screen", "tests.test_retained_text", "tests.test_redraw_scope", "tests.test_display", "tests.test_conversation", "tests.test_actions", "tests.test_proposal", "tests.test_minimum_engine", "tests.test_stub_contract", "tests.test_engine_confirmation", "tests.test_prompt_echo", "tests.test_slash"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session", "tests.test_project", "tests.test_cli", "tests.test_idle_session"]` → exit 0
+- `["git", "diff", "--", "forgel_code/interactive.py", "tests/test_idle_session.py", "tests/test_release_audit_session.py"]` → exit 0
+- `["git", "diff", "--", "README.md", "CHANGELOG.md"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_questions", "tests.test_release_audit_session", "tests.test_project", "tests.test_cli", "tests.test_idle_session"]` → exit 0
 
 ## Final Test Output
 
 ```
-...............................................................................................................................................................................................................
+...................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 207 tests in 232.561s
+Ran 211 tests in 244.212s
 
 OK
 
@@ -650,33 +695,113 @@ OK
 
 ## Actions
 
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli', 'tests.test_idle_session'] — Confirm the current tree state of the task's test command before deciding what remains.
-- bash: cd /Users/okalistratov/Documents/sites/code && git diff --stat && git status --short --untracked-files=no — See which files the task changed so the report lists exactly them.
-- run: ['git', 'diff', '--stat'] — Identify the files this task changed so the report lists exactly them.
-- run: ['git', 'status', '--short', '--untracked-files=no'] — Confirm which tracked files carry the task change.
-- run: ['git', 'log', '--oneline', '-8'] — Check whether the previous attempt's work is already committed.
-- search_files: LEAVING_GRACE @ forgel_code — Check whether the leaving-grace change is present in the tree.
-- run: ['git', 'show', '--stat', 'baa928c'] — Confirm what the escalated-commit includes and whether it belongs to this task.
-- search_files: def test_|def _leg|scenario @ tests/test_release_audit_session.py — List the real-terminal proof legs to confirm the acceptance scenarios exist.
-- run: ['git', 'log', '--oneline', '-3', '--', 'forgel_code/interactive.py', 'tests/test_idle_session.py', 'tests/delivery_engine.py', 'CHANGELOG.md', 'README.md'] — Find the commit that landed the client and proof edits for this task.
-- run: ['git', 'show', '--stat', 'HEAD'] — Inspect the most recent commit's contents to understand the current baseline.
-- run: ['git', 'log', '--oneline', '-S', 'LEAVING_GRACE', '--', 'forgel_code/interactive.py'] — Confirm the leaving-grace fix from the previous attempt is committed.
-- run: ['git', 'log', '--oneline', '-S', 'a request that ended unexpectedly', '--', 'tests/test_idle_session.py'] — Confirm the new idle-session proofs are committed.
-- run: ['git', 'log', '--oneline', '-15'] — See the commit sequence to know whether this task's change is fully landed.
-- run: ['git', 'show', '--stat', '2dc2563'] — Inspect the task commit's file set.
-- run: ['grep', '-n', '^class ', 'tests/test_release_audit_session.py'] — Find the test classes so I can run the real-terminal question legs individually.
-- run: ['grep', '-rn', 'xterm\\|Xvfb\\|pty\\|fork', 'tests/test_release_audit_session.py'] — Confirm the proof drives a real terminal process, not a fake screen.
-- run: ['git', 'show', '2dc2563', '--', 'forgel_code/interactive.py', 'README.md', 'CHANGELOG.md'] — Review the client and documentation edits landed for this task.
-- run: ['grep', '-n', 'def test_', 'tests/test_idle_session.py'] — Confirm the idle-session regressions are covered at HEAD.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest', '-v'] — Re-run the real-terminal proof class to confirm it completes green without hanging.
-- search_files: self\.active @ forgel_code/interactive.py — Verify the running-work flag the previous attempt clears is the right one.
-- run: ['grep', '-n', 'paste\\|resize\\|slash\\|select', 'tests/test_release_audit_session.py'] — Confirm the whole-session proof still covers paste, resize, slash and selection scenarios.
-- run: ['grep', '-rn', '200~\\|201~\\|pasted\\|pastes', 'tests/test_release_audit_session.py', 'tests/display.py'] — Check whether paste is exercised in the real-terminal session proof.
-- read_file: tests/test_release_audit_session.py — Read the whole-session proof body to see which delivered behaviours it exercises.
-- run: ['grep', '-rln', '200~', 'tests/'] — Find where bracketed-paste behaviour is exercised.
-- run: ['grep', '-rn', 'def test_', 'tests/test_paste.py'] — See the paste test coverage level.
-- run: ['grep', '-n', '^class \\|pty', 'tests/test_paste.py'] — Check whether paste is proven on a real pty terminal.
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered', 'tests.test_idle_session.LeavingSessionTest.test_leaving_the_session_ends_it_though_a_command_still_runs', 'tests.test_idle_session.LeavingSessionTest.test_a_request_that_ended_unexpectedly_holds_no_session'] — Re-run the previously failing real-terminal legs to confirm the fix is stable.
-- read_file: .gitignore — Confirm temporary probe and cache artefacts are ignored, so nothing of the task is left uncommitted.
-- list_files — Confirm the probe scratch directory holds no files that belong to the task.
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', 'tests.test_resize_redraw', 'tests.test_slash', 'tests.test_regions'] — Prove the delivered paste, resize, slash and region behaviour on the real terminal is still green.
+- run: ['git', 'status', '--short', '--untracked-files=no'] — See whether the task's files are uncommitted in this attempt.
+- run: ['git', 'log', '--oneline', '-6'] — Understand which commits already carry the task work.
+- run: ['wc', '-l', 'forgel_code/interactive.py', 'forgel_code/stream.py', 'forgel_code/project.py', 'forgel_code/screen.py'] — Size up the modules involved in project state rendering.
+- search_files: no project|not selected|NO_PROJECT @ forgel_code
+- read_file: forgel_code/interactive.py
+- run: ['grep', '-n', 'def test_', 'tests/test_release_audit_session.py'] — List the existing real-terminal legs to see which no-project cases exist.
+- run: ['grep', '-rn', 'no project', 'tests/test_release_audit_session.py'] — Find the no-project assertions in the real-terminal proof.
+- read_file: tests/test_release_audit_session.py
+- search_files: def lists_its_projects|def project_report|def entry_project|def project_key|def project_label|def work_section|def task_entries|def release_stage|def release_text @ forgel_code
+- read_file: forgel_code/interactive.py
+- search_files: projects @ docs/engine-contract.md
+- read_file: docs/engine-contract.md
+- read_file: tests/delivery_engine.py
+- search_files: daemon_messages|daemon_index|daemon_shown|forget_daemon|remember_daemon @ forgel_code/interactive.py
+- search_files: def notice|def show_event|def event_project|def belongs|def show_message @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- run: ['grep', '-rn', 'delivers exactly the checked options\\|fixture notes\\|the agent receives the combination', '.'] — Check whether the e2e harness scenario text exists in this repository.
+- run: ['grep', '-rln', 'checked options\\|multi-select', 'tests/'] — Locate any shared multi-select scenario fixture.
+- search_files: event_project|message_project|belongs|filter|_place|def add_event|def emit @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- run: ['grep', '-n', 'projects\\|def cmd_\\|def answer_\\|def tasks\\|section\\|PROJECTS', 'tests/delivery_engine.py'] — See the stand-in engine's projects/tasks answer shape.
+- read_file: tests/delivery_engine.py
+- read_file: tests/delivery_engine.py
+- search_files: def state_snapshot|def show_state|def project_line|read_work\( @ forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- run: ['git', 'log', '--oneline', '-S', 'daemon_messages', '--', 'forgel_code/interactive.py'] — Trace when the no-project daemon message support was added.
+- run: ['git', 'log', '--oneline', '-S', 'lists_its_projects', '--', 'forgel_code/interactive.py'] — Trace when the projects-listing shortcut was added.
+- run: ['git', 'show', '--stat', '845b561'] — See which files that later commit changed.
+- run: ['git', 'log', '--oneline', '-8', '845b561'] — Place the listing change in the commit sequence.
+- run: ['git', 'show', '845b561', '--', 'README.md', 'forgel_code/interactive.py'] — Read the last no-project fix to understand the harness's expected shape.
+- run: ['git', 'log', '--all', '--oneline', '-S', 'metaharness'] — Check whether the harness name ever appeared in this repository's history.
+- run: ['git', 'log', '--all', '--oneline', '-S', 'no-project state'] — Look for harness scenario names in history.
+- run: ['git', 'show', 'baa928c', '--stat'] — See which harness files were escalated and changed.
+- list_files — Check whether a real-engine fixture or harness exists in the repository.
+- run: ['grep', '-rn', 'projects', 'tests/test_project.py'] — See project-mode expectations covered by the unit suite.
+- read_file: tests/test_project.py
+- search_files: projects @ forgel_code/stream.py
+- read_file: forgel_code/stream.py
+- search_files: def project_names @ forgel_code/stream.py
+- run: ['grep', '-rn', 'def project_names', 'forgel_code/'] — Locate the project name extraction helper.
+- read_file: forgel_code/project.py
+- bash: ls -la /Users/okalistratov/Documents/sites/code | head -40 — Check the repository root for any harness logs or fixtures.
+- run: ['ls', '-la', '.'] — Check the repository root for logs or fixtures left by the e2e run.
+- read_file: forgel_code/commands.py
+- read_file: forgel_code/engine.py
+- search_files: no project @ README.md
+- read_file: README.md
+- read_file: docs/engine-contract.md
+- run: ['git', 'log', '--all', '--oneline', '--diff-filter=A', '--name-only', '--', '*e2e*'] — Check whether an e2e harness ever lived in this repository.
+- run: ['grep', '-n', 'alpha.7', 'CHANGELOG.md'] — Find the changelog entry for the release that carried the listing change.
+- read_file: CHANGELOG.md
+- search_files: "tasks"|tasks_empty|"release" @ forgel_code
+- run: ['grep', '-rn', 'tasks:', 'tests/'] — Find tests that assert the tasks heading, to judge the impact of not showing it with no project.
+- run: ['grep', '-rn', 'release:', 'tests/'] — Find tests that assert the release line in session state.
+- read_file: tests/test_work_section.py
+- run: ['grep', '-n', 'no project', 'tests/test_work_section.py'] — Find the no-project section tests.
+- read_file: tests/test_work_section.py
+- read_file: tests/test_work_section.py
+- read_file: tests/test_work_section.py
+- read_file: tests/test_work_section.py
+- run: ['python3', '-m', 'unittest', 'tests.test_work_section.OpeningScreenTest.test_with_no_project_selected_the_section_names_no_task', '-v'] — Check whether the no-project screen currently leaks the engine's current project tasks.
+- run: ['python3', '-c', 'import sys; sys.path.insert(0,\'.\');\nimport tests.test_work_section as m\ncase=m.OpeningScreenTest(\'test_with_no_project_selected_the_section_names_no_task\'); case.setUp()\ncase.set_state(m.state([{\'id\':\'t-1\',\'state\':\'running\',\'title\':"another project\'s task"}]))\ns=case.open(project=None)\nprint(\'PROJECT\', repr(s.project), s.origin)\nprint(s.screen.text())\nprint(\'CALLS\', case.calls())\ncase.tearDown()\n'] — Observe the no-project screen and the engine calls to see what is displayed.
+- write_file: .tmp_probe/probe.py
+- run: ['python3', '.tmp_probe/probe.py'] — Observe the no-project screen and engine calls.
+- edit_file: .tmp_probe/probe.py
+- run: ['python3', '.tmp_probe/probe.py'] — Observe the no-project screen and engine calls.
+- edit_file: .tmp_probe/probe.py
+- run: ['python3', '.tmp_probe/probe.py'] — Inspect the retained state, journal and section for the no-project session.
+- run: ['grep', '-n', 'state_lines\\|set_state\\|journal', 'forgel_code/interactive.py'] — See where the retained state text is drawn.
+- read_file: forgel_code/interactive.py
+- run: ['grep', '-n', 'def test_\\|^class ', 'tests/test_idle_session.py'] — Find the idle-session tests covering daemon reports and project modes.
+- read_file: tests/test_idle_session.py
+- read_file: tests/test_idle_session.py
+- read_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- read_file: tests/test_idle_session.py
+- edit_file: tests/test_idle_session.py
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_a_listing_that_only_names_its_projects_shows_their_work', 'tests.test_idle_session.IdleSessionTest.test_a_listing_states_its_projects_only_when_it_states_their_work', 'tests.test_idle_session.IdleSessionTest.test_a_listing_that_states_every_project_is_shown_once', 'tests.test_idle_session.IdleSessionTest.test_a_report_that_states_a_projects_work_is_shown_as_it_gave_it', 'tests.test_idle_session.IdleSessionTest.test_a_change_of_one_projects_work_keeps_the_other_projects_message', '-v'] — Verify the tightened listing rule and the new tests.
+- edit_file: tests/test_idle_session.py
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_a_listing_states_its_projects_only_when_it_states_their_work', 'tests.test_idle_session.IdleSessionTest.test_a_listing_that_only_names_its_projects_shows_their_work', '-v'] — Re-run the tightened listing tests.
+- read_file: forgel_code/project.py
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', '-v'] — Run the idle-session suite after the change.
+- edit_file: README.md
+- read_file: CHANGELOG.md
+- edit_file: CHANGELOG.md
+- delete_file: .tmp_probe/probe.py — Remove the temporary probe used to inspect the no-project screen.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli', 'tests.test_idle_session'] — Run the task's test command with the change.
+- read_file: tests/test_idle_session.py
+- write_file: .tmp_probe/README — Placeholder to keep no change; will be deleted.
+- delete_file: .tmp_probe/README — Remove the accidental placeholder file.
+- read_file: tests/test_idle_session.py
+- edit_file: tests/test_idle_session.py
+- edit_file: tests/test_idle_session.py
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest.test_work_that_moved_past_the_reports_text_still_appears', 'tests.test_idle_session.IdleSessionTest.test_a_listing_that_states_every_project_is_shown_once', '-v'] — Verify the stale-listing case appears and the complete listing still shows once.
+- read_file: tests/test_release_audit_session.py
+- run: ['python3', '-m', 'unittest', 'tests.test_interactive', 'tests.test_project', 'tests.test_no_daemon', 'tests.test_session_stream', 'tests.test_regions', 'tests.test_live_work', 'tests.test_work_section'] — Check the other interactive suites for regressions from the refactor.
+- read_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: tests/test_idle_session.py
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session.IdleSessionTest', '-v'] — Run the idle-session tests including the new project-message case.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli', 'tests.test_idle_session'] — Final run of the task's test command.
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn', '-v'] — Re-run the failing real-terminal question leg to see whether it is a flake.
+- read_file: tests/test_release_audit_session.py
+- edit_file: tests/test_release_audit_session.py
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn', '-v'] — Verify the corrected wait in the question-list leg.
+- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_retained_text', 'tests.test_redraw_scope', 'tests.test_display', 'tests.test_conversation', 'tests.test_actions', 'tests.test_proposal', 'tests.test_minimum_engine', 'tests.test_stub_contract', 'tests.test_engine_confirmation', 'tests.test_prompt_echo', 'tests.test_slash'] — Run the remaining interactive suites touched by the shared helpers.
+- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_release_audit_session', 'tests.test_project', 'tests.test_cli', 'tests.test_idle_session'] — Run the task's test command to completion after all edits.
+- run: ['git', 'diff', '--', 'forgel_code/interactive.py', 'tests/test_idle_session.py', 'tests/test_release_audit_session.py'] — Review the final diff for coherence.
+- run: ['git', 'diff', '--', 'README.md', 'CHANGELOG.md'] — Review the documentation changes.
