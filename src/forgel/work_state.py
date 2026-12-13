@@ -232,9 +232,24 @@ def state(
     current = stages[index] if stages else ("", "")
     upcoming = _next_stage(stages, index)
     items, recorded = roadmap(layout)
+    stopped_task = None
+    if release is not None and str(
+        release.get("status") or ""
+    ) == "stopped":
+        stopped_id = str(release.get("stopped_at_task") or "").strip()
+        if stopped_id:
+            stopped_task = next(
+                (
+                    task
+                    for task in candidates
+                    if str(task.get("id") or "") == stopped_id
+                ),
+                None,
+            ) or tasks.get_task(layout, stopped_id)
     return {
         "release": release,
         "release_stage": stage if release is not None else "",
+        "stopped_task": stopped_task,
         "task": task,
         "task_stage": task_stage(task) if task is not None else "",
         "task_process_stage": (
@@ -290,6 +305,18 @@ def render(
         lines.append(
             "Release stage: " + stage + (f" (status: {status})" if status else "")
         )
+        if status == "stopped":
+            stopped_task = data.get("stopped_task")
+            if stopped_task is None:
+                lines.append(
+                    "Release stopped by the owner; no task of it was in "
+                    "progress."
+                )
+            else:
+                lines.append(
+                    "Release stopped by the owner at task: "
+                    + _task_line(stopped_task).removeprefix("Current task: ")
+                )
     task = data["task"]
     if task is None:
         lines.append("Current task: no task is in progress.")

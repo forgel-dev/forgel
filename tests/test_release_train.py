@@ -47,6 +47,7 @@ from forgel.release_train import (
     sync_release_tasks,
     resume_release,
     save_release,
+    stop_release,
 )
 from forgel.tasks import create_task, get_task, update_task
 
@@ -2022,6 +2023,36 @@ class ReleaseTrainTest(unittest.TestCase):
         eligible = eligible_pending_task(self.layout)
         assert eligible is not None
         self.assertEqual(eligible["id"], other["id"])
+
+    def test_a_stopped_release_starts_no_further_task(self) -> None:
+        release, task = self._release()
+        update_task(self.layout, str(task["id"]), status="pending")
+        stop_release(self.layout, str(release["id"]))
+
+        self.assertIsNone(eligible_pending_task(self.layout))
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "stopped")
+
+    def test_the_train_does_not_advance_a_stopped_release(self) -> None:
+        release, _task = self._release()
+        stop_release(self.layout, str(release["id"]))
+
+        actions = process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            ScriptedModelClient([PASS_AUDIT]),
+            log=lambda _m: None,
+        )
+
+        self.assertFalse(
+            [action for action in actions if action.startswith("released:")]
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "stopped")
 
     def test_a_handover_task_runs_while_its_source_is_paused(self) -> None:
         release, task = self._release()

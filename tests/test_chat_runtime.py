@@ -42,6 +42,9 @@ class RuntimeDrainTest(unittest.TestCase):
     def test_a_runtime_cancel_does_not_continue(self) -> None:
         self.assertFalse(_wants_runtime(_result("task_cancel")))
 
+    def test_a_runtime_stop_does_not_continue_the_runtime(self) -> None:
+        self.assertFalse(_wants_runtime(_result("release_stop")))
+
     def test_a_runtime_rework_continues_the_runtime(self) -> None:
         self.assertTrue(_wants_runtime(_result("task_rework")))
 

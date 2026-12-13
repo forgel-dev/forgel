@@ -22,6 +22,7 @@ from forgel.daemon import (
     _apply_progress_decision,
     _classify_crash,
     _feedback_from,
+    _run_task,
     handle_failure,
     next_retry_wait,
     project_is_done,
@@ -34,6 +35,7 @@ from forgel.ledger import Ledger, new_project_id
 from forgel.model import ModelUnavailable, ScriptedModelClient
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
+from forgel.release_train import save_release
 from forgel.tasks import create_task, get_task
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -150,6 +152,41 @@ class DaemonTest(unittest.TestCase):
             self.assertTrue(
                 (workspace / "docs/program/iterations/1/close.md").exists()
             )
+
+    def test_a_task_of_a_stopped_release_is_not_started(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings, ledger, project, layout, task = self._failed_task(tmp)
+            tasks.update_task(
+                layout,
+                str(task["id"]),
+                status="pending",
+                release_id="r1",
+            )
+            save_release(
+                layout,
+                {
+                    "id": "r1",
+                    "title": "A release",
+                    "status": "stopped",
+                    "tasks": [str(task["id"])],
+                    "repos": {},
+                },
+            )
+            with patch("forgel.daemon.CodingAgent") as agent:
+                started = _run_task(
+                    settings,
+                    ledger,
+                    project,
+                    layout,
+                    get_task(layout, str(task["id"])) or task,
+                    None,
+                    lambda _message: None,
+                )
+            self.assertTrue(started)
+            agent.assert_not_called()
+            stored = get_task(layout, str(task["id"]))
+            assert stored is not None
+            self.assertEqual(stored["status"], "pending")
 
     def test_a_retried_task_resumes_at_the_stage_that_stopped(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

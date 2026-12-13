@@ -650,14 +650,17 @@ def cancel_empty_release(
     items = release_tasks(layout, release_id)
     if not items:
         return ""
-    if any(
+    empty = not any(
         str(item.get("status") or "") != "cancelled" for item in items
-    ):
-        return ""
-    release["status"] = "cancelled"
-    release["detail"] = "every task in the release was cancelled"
+    )
+    if empty:
+        release["status"] = "cancelled"
+        release["detail"] = "every task in the release was cancelled"
+    # A cancelled task stays in the release record in its own state, so the
+    # release plan shows it as cancelled rather than failed, paused or done.
+    release["tasks"] = release_task_ids(layout, release)
     save_release(layout, release)
-    return release_id
+    return release_id if empty else ""
 
 
 def load_release(
@@ -959,6 +962,24 @@ TERMINAL_RELEASE_STATUSES = {
     "cancelled",
 }
 
+# A release the owner stopped by hand. It never advances on its own and is
+# resumed only by an explicit owner instruction.
+STOPPED_RELEASE_STATUS = "stopped"
+
+
+def stopped_release(
+    layout: ProjectLayout,
+) -> dict[str, Any] | None:
+    """The current release, when the owner stopped it."""
+
+    releases = list_releases(layout)
+    if not releases:
+        return None
+    release = releases[-1]
+    if str(release.get("status") or "") != STOPPED_RELEASE_STATUS:
+        return None
+    return release
+
 
 def release_repo_ids(
     layout: ProjectLayout, release: Mapping[str, Any]
@@ -996,9 +1017,15 @@ def eligible_pending_task(
     """The first pending task whose repository has no earlier open release.
 
     A pause holds only its own task: the queue skips it and keeps running
-    every other pending task.
+    every other pending task. A release the owner stopped starts no further
+    task until the owner resumes it.
     """
 
+    stopped = {
+        str(release.get("id") or "")
+        for release in list_releases(layout)
+        if str(release.get("status") or "") == STOPPED_RELEASE_STATUS
+    }
     candidates: list[dict[str, Any]] = []
     for task in tasks.list_tasks(layout):
         if task.get("status") != "pending":
@@ -1007,6 +1034,8 @@ def eligible_pending_task(
             continue
         release_id = str(task.get("release_id") or "")
         repo_id = str(task.get("repo_id") or "")
+        if release_id in stopped:
+            continue
         if release_id and repo_id:
             if blocking_release(layout, repo_id, release_id):
                 continue
@@ -1080,6 +1109,72 @@ def attach_blocked_release(
     return ""
 
 
+def stop_release(
+    layout: ProjectLayout,
+    release_id: str = "",
+    reason: str = "",
+    task_id: str = "",
+) -> dict[str, Any]:
+    """Stop a release on the owner's instruction.
+
+    No further task of the release starts work. The task running at the
+    moment of the request is not interrupted: its iteration finishes and its
+    result is kept. The release stays stopped until it is resumed explicitly.
+    """
+
+    if release_id:
+        release = load_release(layout, release_id)
+        if release is None:
+            raise ValueError(f"unknown release {release_id!r}")
+    else:
+        releases = list_releases(layout)
+        if not releases:
+            raise ValueError("there is no release to stop")
+        release = releases[-1]
+    status = str(release.get("status") or "")
+    if status in {"released", "tagged"}:
+        raise ValueError("the release is already published")
+    if status == "cancelled":
+        raise ValueError("the release is cancelled and cannot be stopped")
+    if status == STOPPED_RELEASE_STATUS:
+        return release
+    release_id = str(release["id"])
+    if not task_id:
+        items = release_tasks(layout, release_id)
+        active = [
+            task
+            for task in items
+            if str(task.get("status") or "")
+            not in {"done", "cancelled"}
+        ]
+        running = [
+            task
+            for task in active
+            if str(task.get("status") or "") in {"running", "review"}
+        ]
+        waiting = sorted(active, key=tasks.schedule_key)
+        chosen = (running or waiting or [None])[0]
+        if chosen is not None:
+            task_id = str(chosen.get("id") or "")
+    release["status"] = STOPPED_RELEASE_STATUS
+    release["detail"] = reason or "stopped by the owner"
+    release["next_at"] = ""
+    release["stopped_at"] = _now()
+    release["stopped_at_task"] = task_id
+    save_release(layout, release)
+    try:
+        tasks.commit_control(
+            layout,
+            f"Stop release {release_id}",
+            tasks.release_control_paths(
+                layout, release_id, release_tasks(layout, release_id)
+            ),
+        )
+    except Exception:  # noqa: BLE001 - a commit must not undo the stop
+        pass
+    return release
+
+
 def resume_release(
     layout: ProjectLayout, release_id: str = ""
 ) -> dict[str, Any]:
@@ -1117,7 +1212,7 @@ def resume_release(
         except Exception:  # noqa: BLE001 - a commit must not undo the resume
             pass
         return release
-    if status not in {"blocked", "failed"}:
+    if status not in {"blocked", "failed", STOPPED_RELEASE_STATUS}:
         raise ValueError(
             "only a stopped release can be resumed "
             f"(status: {status or 'unknown'})"
@@ -3143,7 +3238,7 @@ def process_releases(
     releases = list_releases(layout)
     if any(
         str(release.get("status") or "")
-        not in {"released", "tagged", "cancelled"}
+        not in {"released", "tagged", "cancelled", STOPPED_RELEASE_STATUS}
         for release in releases
     ):
         # Escalated files are routed before any controller decision:
@@ -3211,7 +3306,7 @@ def process_releases(
             _clear_release_error(release)
             status = "failed"
             save_release(layout, release)
-        if status in {"blocked", "cancelled"}:
+        if status in {"blocked", "cancelled", STOPPED_RELEASE_STATUS}:
             continue
         repos = release_repo_ids(layout, release)
         if any(repos & blocked for blocked in waiting):
@@ -3478,7 +3573,11 @@ def process_releases(
                             ledger,
                             project,
                             "task_respec",
-                            {"task_id": task_id, "changes": changes},
+                            {
+                                "task_id": task_id,
+                                "changes": changes,
+                                "replace": False,
+                            },
                             client,
                             log,
                         )

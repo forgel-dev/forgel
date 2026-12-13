@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from forgel.agent import ProjectAgent
 from forgel.approvals import record_approval
-from forgel.artifacts import write_text
+from forgel.artifacts import write_json, write_text
 from forgel.config import Settings
 from forgel.control import is_paused
 from forgel.layout import ProjectLayout
@@ -622,6 +622,195 @@ class SelectionAndAgentTest(unittest.TestCase):
         )
         narration = self.client.requests[2][-1].content
         self.assertIn("20260101000000_widget", narration)
+
+    def test_a_status_question_changes_no_running_work(self) -> None:
+        project = self._project("Status question", "A brief.")
+        self.ledger.set_session(7, project)
+        stored_project = self.ledger.get_project(project)
+        assert stored_project is not None
+        layout = ProjectLayout.detect(stored_project["workspace"])
+        task = create_task(
+            layout,
+            "Running work",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            release_id="r1",
+        )
+        update_task(layout, str(task["id"]), status="running")
+        release_path = layout.artifact(
+            "docs/program/releases/r1/release.json"
+        )
+        write_json(
+            release_path,
+            {
+                "id": "r1",
+                "title": "Release one",
+                "status": "running",
+                "plan_id": "",
+                "tasks": [],
+                "repos": {},
+            },
+        )
+        router = self._router(
+            [json.dumps({"kind": "answer", "reply": "It is running."})]
+        )
+
+        reply = router.handle(7, "where are we?", "@tester")
+
+        self.assertEqual(reply.text, "It is running.")
+        current = get_task(layout, str(task["id"]))
+        assert current is not None
+        self.assertEqual(current["status"], "running")
+        self.assertEqual(
+            json.loads(release_path.read_text(encoding="utf-8"))["status"],
+            "running",
+        )
+
+    def test_plain_language_release_stop_action(self) -> None:
+        project = self._project("Stop", "A brief.")
+        self.ledger.set_session(7, project)
+        response = {
+            "kind": "action",
+            "reply": "",
+            "action": "runtime",
+            "action_args": {
+                "operation": "release_stop",
+                "release_id": "20260101000000_widget",
+            },
+        }
+        router = self._router(
+            [
+                json.dumps(response),
+                json.dumps(
+                    {
+                        "kind": "answer",
+                        "reply": "Релиз остановлен.",
+                    }
+                ),
+            ]
+        )
+        result = (
+            "Release 20260101000000_widget is stopped; no further task "
+            "of it starts work."
+        )
+        with patch(
+            "forgel.chat.run_operation", return_value=result
+        ) as operation:
+            reply = router.handle(7, "останови релиз", "@tester")
+        operation.assert_called_once()
+        self.assertEqual(reply.text, "Релиз остановлен.")
+        self.assertFalse(reply.drain)
+        narration = self.client.requests[2][-1].content
+        self.assertIn("runtime:release_stop", narration)
+        self.assertIn("carried out these actions itself", narration)
+        self.assertIn("as it stands after the actions", narration)
+        self.assertIn("20260101000000_widget", narration)
+
+    def test_plain_language_direct_release_stop_action(self) -> None:
+        project = self._project("Direct stop", "A brief.")
+        self.ledger.set_session(7, project)
+        response = {
+            "kind": "action",
+            "reply": "",
+            "action": "release_stop",
+            "action_args": {"release_id": "r1"},
+        }
+        router = self._router(
+            [
+                json.dumps(response),
+                json.dumps({"kind": "answer", "reply": "Остановлен."}),
+            ]
+        )
+        with patch(
+            "forgel.chat.run_operation",
+            return_value="Release r1 is stopped.",
+        ) as operation:
+            reply = router.handle(7, "останови релиз", "@tester")
+        self.assertEqual(reply.text, "Остановлен.")
+        self.assertEqual(operation.call_args.args[3], "release_stop")
+
+    def test_one_message_carries_out_every_requested_action(self) -> None:
+        project = self._project("Two actions", "A brief.")
+        self.ledger.set_session(7, project)
+        response = {
+            "kind": "actions",
+            "reply": "",
+            "actions": [
+                {
+                    "action": "runtime",
+                    "action_args": {
+                        "operation": "task_respec",
+                        "task_id": "t1",
+                        "changes": "Add the export.",
+                    },
+                },
+                {
+                    "action": "release_replan",
+                    "action_args": {
+                        "release_id": "r1",
+                        "changes": "Add the export.",
+                    },
+                },
+            ],
+        }
+        router = self._router(
+            [
+                json.dumps(response),
+                json.dumps(
+                    {
+                        "kind": "answer",
+                        "reply": "Both changes are in.",
+                    }
+                ),
+            ]
+        )
+
+        def fake_operation(*args, **_kwargs):
+            operation = str(args[3])
+            if operation == "task_respec":
+                return "Task t1: requirements replaced."
+            return "Release r1 replanned with the added requirement."
+
+        with patch(
+            "forgel.chat.run_operation", side_effect=fake_operation
+        ) as operation:
+            reply = router.handle(7, "change t1 and replan", "@tester")
+
+        self.assertEqual(reply.text, "Both changes are in.")
+        self.assertEqual(
+            [call.args[3] for call in operation.call_args_list],
+            ["task_respec", "release_replan"],
+        )
+        narration = self.client.requests[2][-1].content
+        self.assertIn("task_respec", narration)
+        self.assertIn("release_replan", narration)
+        self.assertIn("Task t1: requirements replaced.", narration)
+        self.assertIn("Release r1 replanned", narration)
+
+    def test_an_action_that_cannot_run_is_reported_as_not_carried_out(
+        self,
+    ) -> None:
+        project = self._project("Refused action", "A brief.")
+        self.ledger.set_session(7, project)
+        response = {
+            "kind": "action",
+            "reply": "",
+            "action": "runtime",
+            "action_args": {
+                "operation": "release_stop",
+                "release_id": "r1",
+            },
+        }
+        router = self._router([json.dumps(response)])
+        with patch(
+            "forgel.chat.run_operation",
+            side_effect=ValueError("the release is already published"),
+        ):
+            reply = router.handle(7, "stop the release", "@tester")
+
+        self.assertTrue(reply.failed, reply.text)
+        self.assertIn("the release is already published", reply.text)
 
     def test_plain_language_runtime_action(self) -> None:
         project = self._project("Runtime", "A brief.")

@@ -293,6 +293,28 @@ nothing and the answer asks the owner to name or choose the item. The roadmap
 changes only on an explicit owner instruction; no agent adds, removes, changes
 or moves a roadmap item on its own initiative.
 
+**Acting on running work from chat.** While a release runs, an owner message
+that asks to cancel a task, to change what a task must do, to replan the release
+with an added requirement or to stop the release is carried out at the next
+iteration of the engine's main loop; the iteration already running is not
+interrupted. A cancelled task is no longer taken for work, keeps what it already
+produced for the release, and stays visible in the release as cancelled,
+distinct from a failed, paused or completed task; the release continues with its
+other tasks. Changing a task's requirements replaces the requirements that
+govern it and shows the new ones; the task is then worked and judged against
+them, and a paused task stays paused. Replanning keeps completed tasks
+completed, records every task it replaced, and continues the release by the new
+order without a further owner instruction. Stopping a release lets the running
+iteration finish with its result kept and starts no further task of that
+release; it stays stopped until the owner resumes it, and the work state reports
+the task it stopped at. The answer to every such request states the action
+taken, the task or release it affected, whether the chat agent carried it out or
+handed it to the agent that owns it, and the work as it stands after the action.
+A message asking for none of these leaves the work unchanged and the answer says
+that no action was taken; a request that cannot be carried out is reported as
+not carried out with its reason and leaves the work unchanged. When one message
+asks for several of these, each is carried out and each appears in the answer.
+
 **Held work awaiting a decision.** Work the engine cannot place is not dropped
 silently: the controlling agent receives it together with the reason and
 decides the next step. The runtime does not park work behind a dependency
@@ -317,6 +339,12 @@ confirm each of the following from the text above:
   paused source paused until an explicit retry, and a release that still
   holds it is handed to the controlling agent and stays unaudited until the task
   is resumed or the release is stopped;
+- the owner can cancel a task, correct its requirements, replan the release
+  around an added requirement and stop a release from chat; each takes effect at
+  the next iteration without interrupting the running one, the answer states
+  what was done and by whom, cancelled work stays visible with what it produced,
+  a replan keeps completed tasks and records every replaced one, and a stopped
+  release stays stopped until the owner resumes it;
 - held paid work states its reason, the time the window closes and how to
   override the policy;
 - a failed task is retried on a schedule of increasing waits, the time of the

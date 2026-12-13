@@ -97,6 +97,7 @@ AGENT_ACTIONS = {
     "release",
     "release_resume",
     "release_replan",
+    "release_stop",
     "roadmap",
     "runtime",
     "control_extract",
@@ -328,8 +329,13 @@ the action cannot run without it):
 - release {version, repo?}: publish the project's repositories now as a manual
   release; version is the tag the user asked for without the leading `v`
   (for example "0.1.0").
-- release_replan {release_id?}: re-plan a release, carrying a partially done
-  task into the new plan;
+- release_replan {release_id?, changes?}: re-plan a release, carrying a
+  partially done task into the new plan; changes is the requirement the owner
+  added to the release.
+- release_stop {release_id?}: stop the release on the owner's instruction so
+  no further task of it starts work; the iteration already running finishes
+  with its result kept and the release stays stopped until the owner resumes
+  it.
 - release_resume {release_id?}: put a stopped release back into the release
   train so it is audited and published again; for a tagged release whose
   provider publication is missing, retry that publication.
@@ -353,8 +359,8 @@ the action cannot run without it):
   changes the roadmap and changes work that is running, return the roadmap
   action and the runtime action for the running work in order, and state in
   the reply which of the two happened.
-- runtime {operation, task_id?, release_id?, changes?, feedback?}: run one
-  runtime operation now. When the state needs several operations, put several
+- runtime {operation, task_id?, release_id?, changes?, replace?, feedback?}: run
+  one runtime operation now. When the state needs several operations, put several
   runtime entries in "actions", in order; the runtime executes the list
   sequentially and stops at the first failure. Operations: drive (advance one
   daemon iteration), task_retry (queue a task again), task_restart (rewrite its
@@ -362,13 +368,18 @@ the action cannot run without it):
   requirements, and start it over), task_rework (return a task to
   implementation with concrete findings in feedback; its specification is
   unchanged), task_respec (rewrite its specification from the requested
-  changes without starting or restarting it; the task status is unchanged),
-  task_cancel (stop a task for good: it leaves the task list and its
-  requirements document is marked cancelled), task_process (QA, review and
+  changes; a finished task goes back to the queue so it is worked and judged
+  against the new requirements, and a paused task stays paused; the
+  requirements the owner states replace the earlier ones unless the owner asks
+  to keep the rest unchanged, in which case pass replace=false),
+  task_cancel (stop a task for good: it is no longer taken for work, its
+  requirements document is marked cancelled, and the rest of the release
+  continues), task_process (QA, review and
   acceptance for a task), task_qa, task_review,
   task_finalize (decide and apply what happens to a task's uncommitted
   files), task_pause (pause a task without cancelling it), task_handover
   (write a requirements document and queue a new task for unrelated work),
+  release_stop,
   release_resume,
   release_audit, release_finalize. When the
   user asks only to change or rewrite the requirements, use task_respec with
@@ -384,6 +395,18 @@ the action cannot run without it):
 - peak {policy?}: show or set the model peak policy ("always" or "off_peak").
 - pause {}, resume {}.
 - approve_staging {}: approve staging only.
+
+Requests about the work in progress: when the owner asks to drop a task, to
+change what a task must do, to replan the running release with an added
+requirement or to stop the release, treat the message as that request and
+never as a question about the state of the work. Return the matching action,
+or every matching action in order when the message asks for more than one. Say
+in the reply which action was carried out, which task or release it affected,
+whether you carried it out yourself or handed it to the agent that owns that
+work, and what the work holds after the action. A request you cannot carry out
+is answered as not carried out, with the reason, and changes nothing. A
+message that asks for none of these changes nothing and its reply says that no
+action was taken.
 
 Never change configuration or secrets, grant production approval, or perform
 a destructive action; for those, answer that the user must do it explicitly.
@@ -414,7 +437,7 @@ Decide the mode of the request before acting:
   process.
 - A request to perform one runtime operation, or to continue a process that
   stopped: choose the matching operation (run, runtime, task, release,
-  release_resume) and perform it; do not queue a new task.
+  release_stop, release_resume) and perform it; do not queue a new task.
 - A request that needs new work from the task statement to the result: the
   plan action, which the runtime brings to a release.
 
@@ -1823,15 +1846,22 @@ class ProjectAgent:
                     "observation is their complete result. Answer the "
                     "user's message in the user's language: say what the "
                     "runtime did and what its result means for the request. "
-                    "Describe only those actions and their result; never "
-                    "claim, promise or describe any other action or future "
-                    "work. Use only facts from the observation; never "
-                    "invent state. When the observation contains the Live "
-                    "work state, it is the source of truth for where the "
-                    "work stands; never name a release, a stage, a task or a "
-                    "roadmap item it does not show. Do not dump raw key:value "
-                    "fields or process identifiers unless they help. Return "
-                    "plain text, not JSON."
+                    "Name the action that was carried out, the task or "
+                    "release it affected, and whether the chat agent carried "
+                    "it out itself or handed it to the agent that owns that "
+                    "work. When the actions were only inspections, say that "
+                    "nothing was changed. Describe the work as it stands "
+                    "after the actions, never as it stood before them. "
+                    "Describe only those "
+                    "actions and their result; never claim, promise or "
+                    "describe any other action or future work. Use only "
+                    "facts from the observation; never invent state. When the "
+                    "observation contains the Live work state, it is the "
+                    "source of truth for where the work stands; never name a "
+                    "release, a stage, a task or a roadmap item it does not "
+                    "show. Do not dump raw key:value fields or process "
+                    "identifiers unless they help. Return plain text, not "
+                    "JSON."
                 ),
             ),
             ModelMessage(

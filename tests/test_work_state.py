@@ -333,6 +333,26 @@ class WorkStateTest(unittest.TestCase):
             "blocked",
         )
 
+    def test_a_stopped_release_names_the_task_it_stopped_at(self) -> None:
+        self._release(status="stopped")
+        task = self._task(status="done")
+        path = self.layout.artifact(
+            "docs/program/releases/r1/release.json"
+        )
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["stopped_at_task"] = task["id"]
+        write_json(path, data)
+
+        text = work_state.render(self.layout)
+
+        self.assertIn("Current release: r1 — Release one", text)
+        self.assertIn("(status: stopped)", text)
+        self.assertIn(
+            "Release stopped by the owner at task: "
+            f"{task['id']} — The current task",
+            text,
+        )
+
     def test_a_stopped_task_is_not_reported_as_current_work(self) -> None:
         self._release(status="blocked")
         self._task(status="failed")

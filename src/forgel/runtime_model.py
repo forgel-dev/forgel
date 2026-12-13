@@ -373,6 +373,16 @@ HANDOFFS: tuple[tuple[str, str, str], ...] = (
         "runtime release train",
     ),
     (
+        "project agent",
+        "the owner asks to stop a release",
+        "runtime release train",
+    ),
+    (
+        "project agent",
+        "the owner asks to cancel a task or change its requirements",
+        "runtime release train",
+    ),
+    (
         "runtime release train",
         "a release is re-planned, carrying a partially done task",
         "planner",

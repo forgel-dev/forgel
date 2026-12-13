@@ -17,7 +17,11 @@ from forgel.ledger import Ledger
 from forgel.model import ScriptedModelClient
 from forgel.projects import create_project
 from forgel.program_manifest import set_entries
-from forgel.release_train import load_release, save_release
+from forgel.release_train import (
+    load_release,
+    release_tasks,
+    save_release,
+)
 from forgel.runtime_ops import OPERATIONS, run_operation
 from forgel.tasks import create_task, get_task, listed_tasks, update_task
 
@@ -502,6 +506,190 @@ class RuntimeOpsTest(unittest.TestCase):
         self.assertEqual(refreshed["status"], "planned")
         self.assertEqual(refreshed["plan_id"], "plan-2")
 
+    def test_release_stop_records_the_task_it_stopped_at(self) -> None:
+        release_id = self._release(status="running")
+        running = self._task(status="running")
+        update_task(
+            self.layout, running["id"], release_id=release_id
+        )
+
+        text = run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "release_stop",
+            {"release_id": release_id},
+            log=lambda _m: None,
+        )
+
+        self.assertIn("stopped", text)
+        self.assertIn(str(running["id"]), text)
+        stored = load_release(self.layout, release_id)
+        assert stored is not None
+        self.assertEqual(stored["status"], "stopped")
+        self.assertEqual(stored["stopped_at_task"], running["id"])
+        self.assertTrue(stored["stopped_at"])
+        self.assertEqual(
+            get_task(self.layout, str(running["id"]))["status"], "running"
+        )
+
+    def test_a_stopped_release_resumes_only_on_an_instruction(self) -> None:
+        release_id = self._release(status="running")
+        run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "release_stop",
+            {"release_id": release_id},
+            log=lambda _m: None,
+        )
+
+        text = run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "release_resume",
+            {"release_id": release_id},
+            log=lambda _m: None,
+        )
+
+        self.assertIn("running again", text)
+        stored = load_release(self.layout, release_id)
+        assert stored is not None
+        self.assertEqual(stored["status"], "running")
+
+    def test_a_published_release_cannot_be_stopped(self) -> None:
+        release_id = self._release(status="released")
+        with self.assertRaises(ValueError):
+            run_operation(
+                self.settings,
+                self.ledger,
+                self.project,
+                "release_stop",
+                {"release_id": release_id},
+                log=lambda _m: None,
+            )
+
+    def test_release_replan_keeps_a_completed_task_completed(self) -> None:
+        release_id = self._release(status="running")
+        completed = create_task(
+            self.layout,
+            "Completed work",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            release_id=release_id,
+        )
+        update_task(
+            self.layout,
+            completed["id"],
+            status="done",
+            result={"summary": "done work"},
+        )
+        open_task = create_task(
+            self.layout,
+            "Open work",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            release_id=release_id,
+        )
+        update_task(self.layout, open_task["id"], status="pending")
+        release = load_release(self.layout, release_id)
+        assert release is not None
+        release["tasks"] = [completed["id"], open_task["id"]]
+        release["request"] = "Build the feature"
+        save_release(self.layout, release)
+        new_task = create_task(
+            self.layout,
+            "New work",
+            ["N"],
+            ["N"],
+            repo_id="main",
+            release_id=release_id,
+        )
+        plan = SimpleNamespace(
+            plan_id="plan-2",
+            tasks=[
+                {
+                    "id": str(new_task["id"]),
+                    "title": "New work",
+                    "repo_id": "main",
+                }
+            ],
+        )
+        with patch(
+            "forgel.planner.plan_project", return_value=plan
+        ):
+            text = run_operation(
+                self.settings,
+                self.ledger,
+                self.project,
+                "release_replan",
+                {
+                    "release_id": release_id,
+                    "changes": "Add the export requirement.",
+                },
+                ScriptedModelClient([]),
+                log=lambda _m: None,
+            )
+
+        kept = get_task(self.layout, str(completed["id"]))
+        assert kept is not None
+        self.assertEqual(kept["status"], "done")
+        self.assertEqual(kept["result"]["summary"], "done work")
+        replaced = get_task(self.layout, str(open_task["id"]))
+        assert replaced is not None
+        self.assertEqual(replaced["status"], "cancelled")
+        self.assertEqual(
+            replaced["result"]["superseded_by"], "release_replan"
+        )
+        refreshed = load_release(self.layout, release_id)
+        assert refreshed is not None
+        self.assertEqual(refreshed["carried_tasks"], [completed["id"]])
+        self.assertIn(completed["id"], refreshed["tasks"])
+        self.assertIn(str(new_task["id"]), refreshed["tasks"])
+        self.assertIn("Add the export requirement.", text)
+        self.assertIn(str(new_task["id"]), text)
+
+    def test_a_replan_that_cannot_run_changes_no_task(self) -> None:
+        release_id = self._release(status="running")
+        task = create_task(
+            self.layout,
+            "Open work",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            release_id=release_id,
+        )
+        update_task(self.layout, task["id"], status="running")
+        release = load_release(self.layout, release_id)
+        assert release is not None
+        release["tasks"] = [task["id"]]
+        release["request"] = "Build the feature"
+        save_release(self.layout, release)
+        with patch(
+            "forgel.planner.plan_project",
+            side_effect=RuntimeError("no plan"),
+        ):
+            with self.assertRaises(RuntimeError):
+                run_operation(
+                    self.settings,
+                    self.ledger,
+                    self.project,
+                    "release_replan",
+                    {"release_id": release_id, "changes": "Add export."},
+                    ScriptedModelClient([]),
+                    log=lambda _m: None,
+                )
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "running")
+        self.assertNotIn("superseded_by", stored["result"])
+        unchanged = load_release(self.layout, release_id)
+        assert unchanged is not None
+        self.assertEqual(unchanged["status"], "running")
+
     def test_the_refreshed_request_is_linked_to_the_new_plan(self) -> None:
         task = self._task(status="running")
         release_id = self._release(status="running")
@@ -854,16 +1042,20 @@ class RuntimeOpsTest(unittest.TestCase):
                 client=client,
             )
         run_task.assert_not_called()
-        self.assertIn("status is unchanged", text)
+        self.assertIn("requirements replaced", text)
+        self.assertIn("queued", text)
+        self.assertIn(RESTART_SPEC["requirements"][0], text)
         stored = get_task(self.layout, task["id"])
         assert stored is not None
-        self.assertEqual(stored["status"], "done")
+        self.assertEqual(stored["status"], "pending")
         self.assertEqual(stored["result"]["summary"], "old result")
         self.assertEqual(
             stored["requirements"], RESTART_SPEC["requirements"]
         )
+        self.assertNotIn("A", stored["requirements"])
         prompt = client.requests[0][-1].content
         self.assertIn("The current specification is", prompt)
+        self.assertIn("replaces the task's functional requirements", prompt)
         self.assertIn(changes, prompt)
         stages = [
             event["stage"]
@@ -947,6 +1139,37 @@ class RuntimeOpsTest(unittest.TestCase):
         self.assertIn("not accept", document)
         self.assertIn("Do the work.", document)
         self.assertEqual(listed_tasks(self.layout), [])
+
+    def test_a_cancelled_task_stays_in_the_release_as_cancelled(self) -> None:
+        release_id = self._release()
+        task = create_task(
+            self.layout,
+            "Do work",
+            ["A"],
+            ["B"],
+            repo_id="main",
+            release_id=release_id,
+        )
+
+        run_operation(
+            self.settings,
+            self.ledger,
+            self.project,
+            "task_cancel",
+            {"task_id": task["id"]},
+        )
+
+        stored = load_release(self.layout, release_id)
+        assert stored is not None
+        self.assertIn(task["id"], stored["tasks"])
+        items = release_tasks(self.layout, release_id)
+        self.assertEqual(
+            [item["status"] for item in items], ["cancelled"]
+        )
+        plan = self.layout.artifact(
+            f"docs/program/releases/{release_id}/plan.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("cancelled", plan)
 
     def test_cancelling_the_last_task_cancels_its_release(self) -> None:
         release_id = self._release()

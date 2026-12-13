@@ -29,6 +29,7 @@ from .release_train import (
     release_tasks,
     resume_release,
     save_release,
+    stop_release,
 )
 from .task_qa import run_task_qa
 from .task_review import process_task_result, rerun_review
@@ -70,6 +71,7 @@ def _workable(
 def _requested_changes(args: Mapping[str, Any]) -> str:
     return str(
         args.get("changes")
+        or args.get("requirement")
         or args.get("clarification")
         or args.get("issue")
         or args.get("notes")
@@ -132,6 +134,7 @@ def _rewrite_specification(
     requested_changes: str,
     restart: bool,
     run: bool = True,
+    replace_requirements: bool = False,
 ) -> str:
     """Rewrite requirements through the shared writer, then apply the operation."""
 
@@ -163,6 +166,7 @@ def _rewrite_specification(
         log=log,
         requested_changes=requested_changes,
         current_spec=_current_spec(layout, task),
+        replace_requirements=replace_requirements,
     )
     ref = specs.spec_path(task_id)
     write_text(
@@ -205,14 +209,57 @@ def _rewrite_specification(
         generation=ledger.current_generation(str(project["id"])),
     )
     if not restart:
+        stored = tasks.get_task(layout, task_id) or task
+        previous = str(stored.get("status") or "")
+        if previous in {"done", "review", "failed", "blocked"}:
+            data = dict(stored.get("result") or {})
+            if data.get("failure"):
+                data["last_failure"] = data["failure"]
+            data.pop("failure", None)
+            data.pop("retry_after", None)
+            data.pop("resume_stage", None)
+            tasks.update_task(
+                layout,
+                task_id,
+                status="pending",
+                started_at="",
+                finished_at="",
+                result=data,
+            )
+            tasks.commit_task(
+                layout, task_id, f"Queue {task_id} for its new requirements"
+            )
+            status_line = (
+                "The task is queued; it is worked and judged against them."
+            )
+        elif previous == "paused":
+            status_line = (
+                "The task stays paused; it is worked against them when it "
+                "is resumed."
+            )
+        elif previous == "running":
+            status_line = (
+                "The running iteration is not interrupted; the change takes "
+                "effect from the next iteration of the work."
+            )
+        else:
+            status_line = (
+                "The task is queued; it is worked and judged against them."
+            )
+        listed = "\n".join(
+            f"- {item}" for item in (spec.get("requirements") or [])
+        )
+        answer = (
+            f"Task {task_id}: requirements replaced; the former "
+            "requirements no longer govern it. " + status_line
+        )
+        if listed:
+            answer += "\nRequirements now:\n" + listed
         log(
             f"[respec] {project['id']}: task {task_id}: requirements "
-            "rewritten; status unchanged"
+            "replaced"
         )
-        return (
-            f"Task {task_id}: requirements rewritten; "
-            "the task status is unchanged."
-        )
+        return answer
     log(
         f"[restart] {project['id']}: task {task_id}: specification "
         "rewritten; task restarted"
@@ -593,6 +640,7 @@ def run_operation(
             log,
             requested_changes=_requested_changes(args),
             restart=True,
+            replace_requirements=bool(args.get("replace")),
         )
 
     if name == "task_respec":
@@ -617,12 +665,47 @@ def run_operation(
             log,
             changes,
             restart=False,
+            replace_requirements=(
+                True
+                if args.get("replace") is None
+                else bool(args.get("replace"))
+            ),
         )
 
     if name == "release_replan":
         return _release_replan(
             settings, ledger, project, layout, args, client, log
         )
+
+    if name == "release_stop":
+        release = _release(layout, str(args.get("release_id") or ""))
+        release_id = str(release["id"])
+        stopped = stop_release(
+            layout,
+            release_id,
+            reason=str(
+                args.get("reason") or args.get("notes") or ""
+            ).strip(),
+            task_id=str(args.get("task_id") or "").strip(),
+        )
+        task_id = str(stopped.get("stopped_at_task") or "").strip()
+        answer = (
+            f"Release {release_id} is stopped; no further task of it "
+            "starts work."
+        )
+        stopped_task = get_task(layout, task_id) if task_id else None
+        if stopped_task is not None:
+            answer += (
+                f" It stopped at task {task_id} — "
+                f"{stopped_task.get('title') or 'untitled'}."
+            )
+        else:
+            answer += " No task of it was in progress."
+        answer += (
+            " The iteration that was running is allowed to finish with its "
+            "result kept, and it stays stopped until you resume it."
+        )
+        return answer
 
     if name == "release_resume":
         release = _release(layout, str(args.get("release_id") or ""))
@@ -762,6 +845,8 @@ def _release_replan(
     specs: list[str] = []
     states: list[str] = []
     diffs: list[str] = []
+    completed_ids: list[str] = []
+    superseded_ids: list[str] = []
     for task in old_tasks:
         result = dict(task.get("result") or {})
         repo_id = str(task.get("repo_id") or "")
@@ -814,16 +899,14 @@ def _release_replan(
         specs.append(spec_text)
         states.append(state_text)
         diffs.append(diff)
-        tasks.update_task(
-            layout,
-            str(task["id"]),
-            status="cancelled",
-            result={
-                **result,
-                "summary": "superseded by release replan",
-                "superseded_by": "release_replan",
-            },
-        )
+        if str(task.get("status") or "") == "done":
+            # Completed work survives a replan: it stays completed and stays
+            # in the release instead of disappearing from the new order.
+            completed_ids.append(str(task["id"]))
+            continue
+        # Nothing is changed before the new plan exists: a replan that cannot
+        # be produced leaves the running work exactly as it was.
+        superseded_ids.append(str(task["id"]))
     request_path = ""
     try:
         from .agent import ProjectAgent
@@ -833,6 +916,7 @@ def _release_replan(
         ).refresh_request(layout, dict(project), "local", log)
     except Exception as exc:  # noqa: BLE001 - the refresh is best effort
         log(f"[release] request refresh failed: {exc}")
+    added = _requested_changes(args)
     goal = str(release.get("request") or release.get("title") or "")
     planned = plan_project(
         settings,
@@ -842,8 +926,30 @@ def _release_replan(
         client=client,
         release_id=str(release["id"]),
         release_class=str(release.get("release_class") or "minor"),
+        product_intent=(
+            "The owner added this requirement to the running release: "
+            + added
+            if added
+            else ""
+        ),
         log=log,
     )
+    for task_id in superseded_ids:
+        # Only a successful plan replaces the old work. The records of the
+        # superseded tasks say by what they were replaced.
+        task = get_task(layout, task_id)
+        if task is None:
+            continue
+        tasks.update_task(
+            layout,
+            task_id,
+            status="cancelled",
+            result={
+                **dict(task.get("result") or {}),
+                "summary": "superseded by release replan",
+                "superseded_by": "release_replan",
+            },
+        )
     if getattr(planned, "blocked", False):
         # A plan note is not a hold on the release. The planner wrote the
         # tasks; they run, and the controlling agent decides from the real
@@ -904,11 +1010,20 @@ def _release_replan(
         )
         tasks.update_task(layout, target, carry_over=carry_over)
     release = load_release(layout, str(release["id"])) or release
-    release["tasks"] = new_ids
+    for task_id in completed_ids:
+        # A completed task belongs to the release the replan produced: it
+        # keeps its result and its completed state.
+        tasks.update_task(layout, task_id, plan_id=planned.plan_id)
     release["plan_id"] = planned.plan_id
     release["status"] = "planned"
     release["detail"] = "replanned"
-    release.setdefault("superseded_tasks", []).extend(old_ids)
+    release.setdefault("superseded_tasks", []).extend(superseded_ids)
+    release["carried_tasks"] = completed_ids
+    ordered_ids = release_task_ids(layout, release)
+    for task_id in [*new_ids, *completed_ids]:
+        if task_id and task_id not in ordered_ids:
+            ordered_ids.append(task_id)
+    release["tasks"] = ordered_ids
     release["audit"] = {
         "rounds": 0,
         "verdict": "",
@@ -917,8 +1032,24 @@ def _release_replan(
         "task_ids": new_ids,
     }
     save_release(layout, release)
-    return (
-        f"Release {release['id']} replanned: "
-        f"{len(old_ids)} task(s) superseded, {len(new_ids)} new task(s), "
-        f"carry-over: {len(carry_files)} file(s)."
-    )
+    order = []
+    for index, task_id in enumerate(release["tasks"], 1):
+        item = get_task(layout, task_id)
+        title = str((item or {}).get("title") or "untitled")
+        order.append(f"{index}. {task_id} — {title}")
+    answer = f"Release {release['id']} replanned"
+    if added:
+        answer += f" with the added requirement: {added}"
+    answer += "."
+    if order:
+        answer += "\nTasks in the new order:\n" + "\n".join(order)
+    if completed_ids:
+        answer += "\nCompleted tasks kept: " + ", ".join(completed_ids) + "."
+    if superseded_ids:
+        answer += (
+            "\nTasks recorded as replaced by this plan: "
+            + ", ".join(superseded_ids)
+            + "."
+        )
+    answer += f"\nCarry-over: {len(carry_files)} file(s)."
+    return answer

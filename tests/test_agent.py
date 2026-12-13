@@ -556,6 +556,27 @@ class AgentTest(unittest.TestCase):
         self.assertTrue(text.strip())
 
 
+    def test_narrate_answers_who_carried_the_action_out(self) -> None:
+        project = self._project("Narrate action", "A narrate brief.")
+        client = ScriptedModelClient(
+            [json.dumps({"kind": "answer", "reply": "I cancelled it."})]
+        )
+        agent = ProjectAgent(self.settings, self.ledger, client)
+        answer = agent.narrate(
+            project,
+            "drop that task",
+            "Task T is cancelled.",
+            action="runtime:task_cancel",
+        )
+        self.assertEqual(answer, "I cancelled it.")
+        system = client.requests[0][0].content
+        self.assertIn("runtime:task_cancel", system)
+        self.assertIn(
+            "whether the chat agent carried it out itself or handed it",
+            system,
+        )
+        self.assertIn("as it stands after the actions", system)
+
     def test_a_product_request_is_recorded_as_an_artifact(self) -> None:
         project = self._project("Alpha", "An alpha brief.")
         response = {
@@ -1287,6 +1308,30 @@ class AgentTest(unittest.TestCase):
         self.assertNotIn("beta conversation marker", context)
         history = load_history(ProjectLayout.detect(alpha["workspace"]))
         self.assertEqual(history, [])
+
+    def test_the_agent_knows_the_running_work_actions(self) -> None:
+        for marker in (
+            "release_stop",
+            "task_cancel",
+            "task_respec",
+            "Requests about the work in progress",
+            "whether you carried it out yourself or handed it to the agent",
+            "is answered as not carried out, with the reason",
+        ):
+            self.assertIn(marker, SYSTEM_PROMPT)
+
+    def test_parse_answer_accepts_the_stop_release_action(self) -> None:
+        parsed = parse_answer(
+            json.dumps(
+                {
+                    "kind": "action",
+                    "reply": "",
+                    "action": "release_stop",
+                    "action_args": {"release_id": "r1"},
+                }
+            )
+        )
+        self.assertEqual(parsed["action"], "release_stop")
 
     def test_parse_answer_handles_fenced_json(self) -> None:
         parsed = parse_answer(

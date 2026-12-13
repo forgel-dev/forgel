@@ -34,6 +34,7 @@ RUNTIME_OPERATIONS: tuple[str, ...] = (
     "task_handover",
     "release_resume",
     "release_replan",
+    "release_stop",
     "release_audit",
     "release_finalize",
 )
@@ -90,10 +91,21 @@ def _stopped_release(layout: ProjectLayout) -> dict[str, Any] | None:
     return None
 
 
+def _owner_stopped_release(
+    layout: ProjectLayout,
+) -> dict[str, Any] | None:
+    releases = list_releases(layout)
+    if releases and str(releases[-1].get("status") or "") == "stopped":
+        return releases[-1]
+    return None
+
+
 def _active_release(layout: ProjectLayout) -> dict[str, Any] | None:
     for release in reversed(list_releases(layout)):
-        if str(release.get("status") or "") not in TERMINAL_RELEASE_STATUSES:
-            return release
+        status = str(release.get("status") or "")
+        if status in TERMINAL_RELEASE_STATUSES or status == "stopped":
+            continue
+        return release
     return None
 
 
@@ -102,6 +114,24 @@ def control_state(layout: ProjectLayout) -> ControlState:
 
     current = tasks.current_task(layout)
     status = str(current.get("status") or "") if current is not None else ""
+    stopped = _owner_stopped_release(layout)
+    if (
+        stopped is not None
+        and status not in {"running", "review"}
+    ):
+        release_id = str(stopped.get("id") or "current release")
+        return ControlState(
+            leader=CHAT,
+            detail=(
+                f"the owner stopped release {release_id}; it stays stopped "
+                "until the owner resumes it"
+            ),
+            handoff="chat reports the stop and takes the owner's next instruction",
+            branches=(
+                "chat answers about the stopped release and the task it stopped at",
+                "release_resume starts the release again only on the owner's instruction",
+            ),
+        )
     if current is not None and status in {"failed", "blocked", "paused"}:
         task_id = str(current.get("id") or "current task")
         detail = (

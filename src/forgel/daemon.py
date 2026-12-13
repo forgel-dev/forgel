@@ -47,7 +47,9 @@ from .orchestrator import Orchestrator
 from .release_train import (
     eligible_pending_task,
     list_releases,
+    load_release,
     process_releases,
+    stopped_release,
 )
 from .state import STAGES
 
@@ -118,6 +120,12 @@ def project_state(ledger: Ledger, project: dict[str, Any]) -> str:
     task_list = tasks.list_tasks(layout)
     if any(str(item.get("status") or "") == "running" for item in task_list):
         return "task running"
+    stopped = stopped_release(layout)
+    if stopped is not None:
+        stopped_id = str(stopped.get("stopped_at_task") or "").strip()
+        if stopped_id:
+            return f"release stopped at task {stopped_id}"
+        return "release stopped"
     if any(str(item.get("status") or "") == "paused" for item in task_list):
         return "task paused"
     if task is not None and task.get("status") == "pending":
@@ -1198,6 +1206,18 @@ def _run_task(
             "not started"
         )
         return True
+    release_id = str(task.get("release_id") or "")
+    if release_id:
+        release = load_release(layout, release_id)
+        if (
+            release is not None
+            and str(release.get("status") or "") == "stopped"
+        ):
+            log(
+                f"[daemon] {project['id']}: release {release_id} is stopped "
+                f"by the owner; task {task_id} is not started"
+            )
+            return True
     adapter = adapter_for(
         project_model_name(layout.control)
     )
@@ -1676,6 +1696,11 @@ def run_once(
             processed.append(project_id)
         task = eligible_pending_task(layout)
         if task is None and tasks.waiting_pending(layout):
+            continue
+        if task is None and stopped_release(layout) is not None:
+            # The owner stopped the release: no further task of it starts
+            # work until the owner resumes it.
+            log(f"[daemon] {project_id}: release stopped by the owner")
             continue
         if task is not None:
             if _run_task(

@@ -301,3 +301,22 @@ class ReplanHandoffTest(unittest.TestCase):
             ),
             edges,
         )
+
+    def test_the_project_agent_can_stop_or_change_running_work(self) -> None:
+        edges = set(HANDOFFS)
+        self.assertIn(
+            (
+                "project agent",
+                "the owner asks to stop a release",
+                "runtime release train",
+            ),
+            edges,
+        )
+        self.assertIn(
+            (
+                "project agent",
+                "the owner asks to cancel a task or change its requirements",
+                "runtime release train",
+            ),
+            edges,
+        )

@@ -799,6 +799,7 @@ def write_task_spec(
     review_issue: str = "",
     requested_changes: str = "",
     current_spec: str = "",
+    replace_requirements: bool = False,
 ) -> dict[str, Any]:
     """Turn one planner intent into a formal, structured specification."""
 
@@ -880,13 +881,26 @@ def write_task_spec(
                 else ""
             )
             + (
-                "The owner requires these changes to the specification:\n"
-                f"{requested_changes}\n\n"
-                "Apply only these changes. Keep every other requirement, "
-                "acceptance criterion, constraint, check and test command "
-                "exactly as it is: do not reword, reformulate, remove or add "
-                "anything else, and do not change the task's nature or "
-                "scope.\n\n"
+                (
+                    "The owner replaces the task's functional requirements "
+                    "with:\n"
+                    f"{requested_changes}\n\n"
+                    "Rewrite the requirements, acceptance criteria, scope and "
+                    "checks so that only these stated requirements govern the "
+                    "task. A requirement of the current specification that "
+                    "the owner did not restate must not remain. Keep the "
+                    "task's nature and the context that still applies.\n\n"
+                )
+                if requested_changes and replace_requirements
+                else (
+                    "The owner requires these changes to the specification:\n"
+                    f"{requested_changes}\n\n"
+                    "Apply only these changes. Keep every other requirement, "
+                    "acceptance criterion, constraint, check and test command "
+                    "exactly as it is: do not reword, reformulate, remove or "
+                    "add anything else, and do not change the task's nature "
+                    "or scope.\n\n"
+                )
                 if requested_changes
                 else ""
             )

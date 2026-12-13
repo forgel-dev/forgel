@@ -253,7 +253,7 @@ class CommandRouter:
                 except Exception:  # noqa: BLE001 - keep the original error
                     explanation = ""
                 if explanation:
-                    reply = Reply(explanation)
+                    reply = Reply(explanation, failed=True)
         return reply
 
     def _dispatch(self, chat_id: int, text: str, actor: str) -> Reply:
@@ -2091,6 +2091,22 @@ class CommandRouter:
             return combine(
                 self._release(chat_id, " ".join(parts), actor)
             )
+        if action == "release_stop":
+            project = self._selected(chat_id)
+            if isinstance(project, Reply):
+                return project
+            try:
+                text = run_operation(
+                    self.settings,
+                    self.ledger,
+                    project,
+                    "release_stop",
+                    dict(args),
+                    self._review_client(),
+                )
+            except Exception as exc:  # noqa: BLE001 - answer, do not crash
+                return self._error(chat_id, "chat_error", error=exc)
+            return Reply(text)
         if action == "release_replan":
             project = self._selected(chat_id)
             if isinstance(project, Reply):
@@ -2104,7 +2120,7 @@ class CommandRouter:
                     dict(args),
                     self._review_client(),
                 )
-            except ValueError as exc:
+            except Exception as exc:  # noqa: BLE001 - answer, do not crash
                 return self._error(chat_id, "chat_error", error=exc)
             # The outcome is the runtime's report, not the agent's own
             # turn; keep it in the session so a later turn sees it.
@@ -2169,7 +2185,7 @@ class CommandRouter:
                     args,
                     self._review_client(),
                 )
-            except ValueError as exc:
+            except Exception as exc:  # noqa: BLE001 - answer, do not crash
                 return self._error(chat_id, "chat_error", error=exc)
             return Reply(text)
         if action == "e2e":
@@ -2336,19 +2352,37 @@ class CommandRouter:
             combined = "\n\n".join(
                 reply.text for reply in replies if reply.text
             )
-            names = [
-                str(item.get("action") or "")
-                for item in actions
-            ]
+            names = []
+            for item in actions:
+                name = str(item.get("action") or "")
+                if name == "runtime":
+                    operation = str(
+                        (item.get("action_args") or {}).get("operation")
+                        or ""
+                    )
+                    if operation:
+                        name += ":" + operation
+                names.append(name)
             if self.agent is not None:
                 inspection = all(
                     name in {"status", "tasks"} for name in names
                 )
-                observation = (
-                    build_context(layout, project, self.ledger)
-                    if inspection
-                    else combined
-                )
+                if inspection:
+                    observation = build_context(
+                        layout, project, self.ledger
+                    )
+                else:
+                    from .work_state import render as render_work_state
+
+                    observation = (
+                        "The chat agent carried out these actions itself: "
+                        + ", ".join(names)
+                        + ". Work they queue is owned from now on by the "
+                        "runtime.\n\n"
+                        + combined
+                        + "\n\nThe work as it stands after the actions:\n"
+                        + render_work_state(layout)
+                    )
                 narrated = self.agent.narrate(
                     project,
                     text,

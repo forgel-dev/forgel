@@ -64,6 +64,16 @@ class ControlFlowTest(unittest.TestCase):
         self.assertEqual(state.leader, CONTROLLER)
         self.assertIn("release r1", state.detail)
 
+    def test_release_stopped_by_the_owner_is_led_by_chat(self) -> None:
+        self._release("stopped")
+        self._task("failed")
+        state = control_state(self.layout)
+        self.assertEqual(state.leader, CHAT)
+        self.assertIn("owner stopped release r1", state.detail)
+        self.assertTrue(
+            any("release_resume" in branch for branch in state.branches)
+        )
+
     def test_active_release_is_led_by_runtime(self) -> None:
         self._release("running")
         state = control_state(self.layout)
