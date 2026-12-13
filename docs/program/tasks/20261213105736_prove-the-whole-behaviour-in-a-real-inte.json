@@ -120,7 +120,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -133,11 +133,19 @@
     {
       "status": "done",
       "at": "2026-12-13T17:11:25+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-13T17:12:32+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-13T17:12:44+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
-  "started_at": "2026-12-13T15:39:25+00:00",
-  "finished_at": "2026-12-13T17:11:25+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Added one real interactive session that proves the whole release behaviour end to end, declared it as a program e2e gate, and covered its green/red result with unit tests.\n\nThe new gate (`tests/e2e/run_release_session_e2e.py`, declared as the fifth `environment.yaml` e2e command) runs the real `forgel live` session as another program's child on a real terminal device, with a real adopted project behind it and the real runtime loop (`forgel daemon --once`) in separate child processes. Only the external model's answers are supplied, through the engine's own file bridge. The session exercises and judges, as separate named steps, with the expected outcome and the observed one: the sizing statement of a large request before any plan exists (three releases named with their functionality, no release and no task recorded yet); the roadmap holding the later releases in order with their functionality while the release is scoped to release 1 of 3 and its recorded tasks are only the first release's; the release worked by the runtime while the session stays open; a message written while that iteration runs, kept by the session, with the iteration finishing with its own recorded result and cycle code 0, the message still waiting and then taken up by the next iteration before the release goes on; a status question answered with the current release and stage, the current task and its stage and the whole roadmap, matching the record at the moment of the answer; a question about the order in which control passes between the agents answered from the project's process model; and the owner's requests to cancel a task, change a task's requirements, move a roadmap item to a later release, replan the release with an added feature and stop the release, each carried out by the chat agent, stated in the answer as carried out with nothing handed on, and shown in the record afterwards; plus a compact request and a request bundling several unrelated compact features, each sized as one release and planned with no later release recorded. Every step names what was expected and what was observed; a step that cannot be exercised counts as a failure.\n\nThe run was green against the real engine, and red when I temporarily made the sizing answer wrong: the red run named exactly the missing behaviours (the sizing statement, the roadmap and the first-release plan) instead of passing, and I reverted that temporary change. `tests/test_e2e.py` gains `ReleaseSessionResultTest` (green only when every step passed; red and naming the missing behaviour on a failed step; red on a step that could not be exercised; red when no behaviour was judged; red when the session could not be carried out; the recorded answers printed only when red) and requires the new script in the declared gate set. `make lint` (compileall) and `env PYTHONPATH=src python3 -m unittest tests.test_e2e` pass (21 tests).\n\nAssumptions recorded: the release iteration runs with the project's task QA enabled and the separate task review stage disabled, because review verdicts are not the behaviour under proof; the model's answers (sizing, plan, specs, requirements gate, request refresh, coding agent's own work, completion decision, narration) come from the file bridge exactly as the project's other offline gates do; to let the session answer about a release that is running while a task is genuinely at its developer stage, the proof stops the second runtime with SIGINT after it took the kept message up, so the record keeps the task running — the state the engine documents for a stopped engine; \"move an item to a later release\" uses the chat agent's move of a roadmap item's functionality from one later release to another, which is the move operation the roadmap records.",
     "files_changed": [
@@ -1568,13 +1576,6 @@
       "state": ""
     },
     "test_removals": [],
-    "spec_issues": [
-      {
-        "requirement": "User Experience: \"Nothing the owner says waits for the running iteration to end, and nothing the owner says cuts the running iteration short.\"",
-        "problem": "This contradicts the specification's own FR-12 (a message written while an iteration runs is taken at the next iteration) and the engine's recorded behaviour: while a live runtime is working the project, the session keeps every owner message and answers it only at the next cycle boundary, so a message does wait for the running iteration to end. The gate you cannot prove both statements at once; the session proves FR-12 and the kept-message behaviour.",
-        "proposal": "Rewrite the User Experience sentence to match FR-12 — the owner may speak at any time, the message is kept whole, the running iteration is never interrupted, and the message is taken at the next iteration."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "e7c2f63cf350dfea1762c3633afb15b96f84a2bd",
@@ -1584,7 +1585,16 @@
         "f6e2da5106296ad4e161e783e31dad4c2c0a18af"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261213105736_prove-the-whole-behaviour-in-a-real-inte.md"
+    "report": "docs/program/agent/20261213105736_prove-the-whole-behaviour-in-a-real-inte.md",
+    "spec_feedback": [
+      "the planner accepted the specification issue and rewrote the specification; implement the new version"
+    ],
+    "attempts": 1,
+    "last_failure": {
+      "kind": "spec",
+      "message": "the planner accepted the specification issue and rewrote the specification; implement the new version",
+      "retryable": false
+    },
+    "retry_after": "2026-12-13T17:13:44+00:00"
   }
 }
