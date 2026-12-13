@@ -84,7 +84,14 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "env",
+    "PYTHONPATH=src",
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_e2e"
+  ],
   "assumptions": [],
   "plan_id": "20261213103833_size-a-large-product-request-by-volume-i",
   "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
@@ -109,15 +116,1471 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-13T10:57:36+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T15:39:25+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T17:11:25+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-13T15:39:25+00:00",
+  "finished_at": "2026-12-13T17:11:25+00:00",
+  "result": {
+    "summary": "Added one real interactive session that proves the whole release behaviour end to end, declared it as a program e2e gate, and covered its green/red result with unit tests.\n\nThe new gate (`tests/e2e/run_release_session_e2e.py`, declared as the fifth `environment.yaml` e2e command) runs the real `forgel live` session as another program's child on a real terminal device, with a real adopted project behind it and the real runtime loop (`forgel daemon --once`) in separate child processes. Only the external model's answers are supplied, through the engine's own file bridge. The session exercises and judges, as separate named steps, with the expected outcome and the observed one: the sizing statement of a large request before any plan exists (three releases named with their functionality, no release and no task recorded yet); the roadmap holding the later releases in order with their functionality while the release is scoped to release 1 of 3 and its recorded tasks are only the first release's; the release worked by the runtime while the session stays open; a message written while that iteration runs, kept by the session, with the iteration finishing with its own recorded result and cycle code 0, the message still waiting and then taken up by the next iteration before the release goes on; a status question answered with the current release and stage, the current task and its stage and the whole roadmap, matching the record at the moment of the answer; a question about the order in which control passes between the agents answered from the project's process model; and the owner's requests to cancel a task, change a task's requirements, move a roadmap item to a later release, replan the release with an added feature and stop the release, each carried out by the chat agent, stated in the answer as carried out with nothing handed on, and shown in the record afterwards; plus a compact request and a request bundling several unrelated compact features, each sized as one release and planned with no later release recorded. Every step names what was expected and what was observed; a step that cannot be exercised counts as a failure.\n\nThe run was green against the real engine, and red when I temporarily made the sizing answer wrong: the red run named exactly the missing behaviours (the sizing statement, the roadmap and the first-release plan) instead of passing, and I reverted that temporary change. `tests/test_e2e.py` gains `ReleaseSessionResultTest` (green only when every step passed; red and naming the missing behaviour on a failed step; red on a step that could not be exercised; red when no behaviour was judged; red when the session could not be carried out; the recorded answers printed only when red) and requires the new script in the declared gate set. `make lint` (compileall) and `env PYTHONPATH=src python3 -m unittest tests.test_e2e` pass (21 tests).\n\nAssumptions recorded: the release iteration runs with the project's task QA enabled and the separate task review stage disabled, because review verdicts are not the behaviour under proof; the model's answers (sizing, plan, specs, requirements gate, request refresh, coding agent's own work, completion decision, narration) come from the file bridge exactly as the project's other offline gates do; to let the session answer about a release that is running while a task is genuinely at its developer stage, the proof stops the second runtime with SIGINT after it took the kept message up, so the record keeps the task running — the state the engine documents for a stopped engine; \"move an item to a later release\" uses the chat agent's move of a roadmap item's functionality from one later release to another, which is the move operation the roadmap records.",
+    "files_changed": [
+      "environment.yaml",
+      "tests/e2e/README.md",
+      "tests/e2e/run_release_session_e2e.py",
+      "tests/test_e2e.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-la",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "head",
+          "-120",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-30"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-60",
+          "--name-only",
+          "--pretty=format:%h %s"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,140p",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "src/forgel/live.py",
+          "src/forgel/chat.py",
+          "src/forgel/agent.py",
+          "src/forgel/work_state.py",
+          "src/forgel/control_flow.py",
+          "src/forgel/product.py",
+          "src/forgel/pending.py",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/e2e/run_session_e2e.py",
+          "tests/e2e/run_self_hosting_e2e.py",
+          "tests/e2e/run_control_e2e.py",
+          "src/forgel/chat.py",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "140,420p",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "420,760p",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "760,1100p",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1100,1318p",
+          "tests/e2e/run_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^#",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "sizing\\|roadmap\\|Roadmap",
+          "src/forgel/chat.py",
+          "src/forgel/live.py",
+          "src/forgel/product.py",
+          "src/forgel/work_state.py",
+          "src/forgel/control_flow.py",
+          "src/forgel/runtime_ops.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def \\|^class \\|^    def ",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "2239,2410p",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1910,2239p",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1517,1671p",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "announce\\|estimate\\|sizing",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "740,940p",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"event\"\\|def \\|announce",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "449,560p",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "680,760p",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1108,1221p",
+          "src/forgel/chat.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "work_state",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "860,960p",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "OPERATIONS\\|^def \\|_OPS\\|\"operation\"",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def test_\\|action\\|runtime\"",
+          "tests/test_chat_runtime.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "287,420p",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "status=\"running\"",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1400,1460p",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1200,1260p",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "add_parser\\|def _cmd\\|^def ",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "251,270p",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "754,790p",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "2293,2312p",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def handle\\|def narrate\\|def classify\\|def _ask\\|def complete\\|kind\": \\|def reply",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "2128,2280p",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_SYSTEM = \\|SYSTEM_PROMPT = \\|SIZING_SYSTEM = \""
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "SYSTEM",
+          "src/forgel/agent.py",
+          "src/forgel/product.py",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1380,1420p",
+          "src/forgel/product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "system_prompt",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "208,230p",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1760,1840p",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1900,1990p",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1830,1902p",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "40,130p",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "if name ==",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "575,720p",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"request\"\\|request=",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "830,880p",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def create_release",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def ",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "806,830p",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "plan_release(",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1700,1780p",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "product",
+          "src/forgel/adopt.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def seed",
+          "src/forgel/product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"\"\"You are",
+          "src/forgel/specs.py",
+          "src/forgel/spec_writer.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "sufficient",
+          "src/forgel/specs.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "WAL\\|timeout\\|busy",
+          "src/forgel/ledger.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "652,720p",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "PRODUCT_FILE = \\|PRODUCT_DOC = \\|DECISIONS_FILE = ",
+          "src/forgel/product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def ",
+          "src/forgel/tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "specs"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "write_task_spec\\|review_plan\\|RELEASE_REVIEW",
+          "src/forgel/planner.py",
+          "src/forgel/specs.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _take\\|def _append\\|def _norm",
+          "src/forgel/product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def _classify",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "You are Forgel",
+          "src/forgel/coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "516,535p",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "666,700p",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "44,60p",
+          "src/forgel/tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "PROCESS",
+          "src/forgel/runtime_model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "requested_changes\\|Requested changes",
+          "src/forgel/specs.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def run_daemon",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def open_session\\|def _read_stdin\\|action ==\\|ACTIONS\\|def emit",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1277,1317p",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "live",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"live\"",
+          "src/forgel/cli.py",
+          "src/forgel/__main__.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "live",
+          "src/forgel/entry.py",
+          "src/forgel/__main__.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "forgel live",
+          "src"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "open_session",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "live",
+          "src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "live",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "live",
+          "src/forgel/entry.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "live",
+          "src/forgel/client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "with self._lock",
+          "src/forgel/live.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "drain",
+          "src/forgel/live.py",
+          "src/forgel/agent.py",
+          "src/forgel/chat.py",
+          "src/forgel/console.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/_probe.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "session.answer(",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "pending\\.",
+          "src/forgel/daemon.py",
+          "src/forgel/chat.py",
+          "src/forgel/live.py",
+          "src/forgel/console.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "pending",
+          "src/forgel/live.py",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def cycle_running",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def work_in_progress",
+          "src/forgel/project_resolution.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "finalize\\|CodingAgent\\|def _run_task",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "task_qa\\|task_review",
+          "src/forgel/config.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "You are",
+          "src/forgel/task_qa.py",
+          "src/forgel/task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "verdict",
+          "src/forgel/task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "client.complete\\|ModelMessage",
+          "src/forgel/task_qa.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "mid_run_step\\|LONG_REQUEST\\|NEXT_REQUEST\\|LONG_ANSWER\\|NEXT_ANSWER\\|runtime.kill",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "You are the completion step",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "You maintain the recorded product request",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "queued",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def handle_outcome",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,40p",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "## ",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "6,26p",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.ReleaseSessionResultTest",
+          "tests.test_e2e.DeclaredE2ETest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^^lint\\|^lint\\|ruff\\|mypy\\|black",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_is(",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1,30p",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^def \\|^class \\|^    def ",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "f\"task {task\\['id'\\]} at stage {stage}",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "fourth\\|fifth\\|Six\\|Five\\|sixth",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e.ReleaseSessionResultTest",
+          "tests.test_e2e.DeclaredE2ETest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": ".....................\n----------------------------------------------------------------------\nRan 21 tests in 15.424s\n\nOK\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[intake] running\n[intake] completed\n[jurisdiction] running\n[jurisdiction] completed\n[recipe] running\n[recipe] completed\n[architecture] running\n[architecture] completed\n[repo_plan] running\n[repo_plan] completed\n[feature_plan] running\n[feature_plan] completed\n[spec] running\n[spec] completed\n[spec_review] running\n[spec_review] completed\n[dev] running\n[dev] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n[review] running\n[review] completed\n[qa] running\n[qa] completed\n[acceptance] running\n[acceptance] completed\n[audit] running\n[audit] completed\n[approval] running\n[approval] awaiting staging approval (pending)\n[approval] running\n[approval] completed\n[done] running\n[done] completed\n",
+    "assumptions": [
+      "The session runs the real `forgel live` process and the real runtime loop as child processes of a plain program, with the external model's answers supplied through the engine's file bridge, like the project's other offline gates.",
+      "The runtime child runs with the project's task QA enabled and the separate task review stage disabled, because a reviewer verdict is not the behaviour this gate proves.",
+      "To answer about a release that is running while a task is genuinely at its developer stage, the gate stops the second runtime with SIGINT after it has taken the kept message up, so the record holds the task as running — the state the engine documents for a stopped engine.",
+      "Moving an item to a later release is the chat agent's move of a roadmap item's functionality from one later release to another, which is the move operation the roadmap records and preserves.",
+      "The judged steps read the project's own artifacts (product, roadmap, releases, tasks, pending and taken messages) rather than any in-memory state, so the evidence is what the engine recorded."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 341,
+      "estimated_input_tokens": 56034015,
+      "provider_input_tokens": 77073420,
+      "provider_output_tokens": 151409,
+      "cache_hit_tokens": 76823040,
+      "cache_miss_tokens": 250380,
+      "estimated_tokens": 264324,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [
+      {
+        "requirement": "User Experience: \"Nothing the owner says waits for the running iteration to end, and nothing the owner says cuts the running iteration short.\"",
+        "problem": "This contradicts the specification's own FR-12 (a message written while an iteration runs is taken at the next iteration) and the engine's recorded behaviour: while a live runtime is working the project, the session keeps every owner message and answers it only at the next cycle boundary, so a message does wait for the running iteration to end. The gate you cannot prove both statements at once; the session proves FR-12 and the kept-message behaviour.",
+        "proposal": "Rewrite the User Experience sentence to match FR-12 — the owner may speak at any time, the message is kept whole, the running iteration is never interrupted, and the message is taken at the next iteration."
+      }
+    ],
+    "escalated": [],
+    "git": {
+      "base": "e7c2f63cf350dfea1762c3633afb15b96f84a2bd",
+      "head": "f6e2da5106296ad4e161e783e31dad4c2c0a18af",
+      "commit": "f6e2da5106296ad4e161e783e31dad4c2c0a18af",
+      "commits": [
+        "f6e2da5106296ad4e161e783e31dad4c2c0a18af"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261213105736_prove-the-whole-behaviour-in-a-real-inte.md"
+  }
 }
