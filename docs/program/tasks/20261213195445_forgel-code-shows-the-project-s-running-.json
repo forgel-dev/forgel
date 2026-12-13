@@ -23,45 +23,51 @@
   ],
   "work_packages": [
     {
-      "title": "The work area shows the project's work as it moves",
+      "title": "Work area content and counts",
       "requirements": [
-        0,
-        1,
-        2
+        0
       ],
       "acceptance": [
         0
       ]
     },
     {
-      "title": "A selection over the work area survives the movement of work",
+      "title": "In-place movement that leaves the rest of the screen alone",
       "requirements": [
-        3
+        1,
+        2
       ],
       "acceptance": [
         1
       ]
     },
     {
-      "title": "The work area follows the active project or names none",
+      "title": "Selection and copy across a work-area update",
       "requirements": [
-        4,
-        5,
-        6
+        3
       ],
       "acceptance": [
-        2,
-        3
+        2
       ]
     },
     {
-      "title": "The session stays intact and ends as a normal completion",
+      "title": "Project scope: folder-selected project and no project",
       "requirements": [
-        7,
-        8
+        4,
+        5
       ],
       "acceptance": [
+        3,
         4
+      ]
+    },
+    {
+      "title": "Session ends normally",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        5
       ]
     }
   ],
@@ -84,7 +90,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
@@ -97,13 +103,21 @@
     {
       "status": "done",
       "at": "2026-12-13T22:00:21+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T22:00:22+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-13T22:01:28+00:00"
     }
   ],
   "created_at": "2026-12-13T19:54:45+00:00",
   "started_at": "2026-12-13T21:23:41+00:00",
   "finished_at": "2026-12-13T22:00:21+00:00",
   "result": {
-    "summary": "Forgel Code now shows the active project's work as it moves, in place, and no longer reprints the state of the work.\n\nWhat was wrong (reproduced in a real Xvfb+xterm session with the real client over a stub engine):\n- The work area only moved while one of the owner's own requests ran; with the owner at the prompt, a task finishing and the next one starting left the section naming the old task for ever.\n- The state of the work (project, release and status) was appended to the journal every time it changed, so from the first screen on it stood twice and each change added rows and scrolled the screen — output reprinted outside the work area, which also destroys a terminal selection.\n\nWhat changed:\n- `forgel_code/interactive.py`: the read the session makes while the owner waits now also reads the active project's task and release state and recomposes the working-state section for it, so the section shows the task in progress, the task just completed and the next queued task with the completed and remaining counts as the engine moves the work. Only the active project is read (`tasks --project <active>`); a session on no project reads no project's work, so nothing of another project is ever named and the daemon's reports stay unfiltered; a read that fails leaves the section as it stands.\n- `forgel_code/screen.py`: a surface that draws in place keeps the state of the work in its live part — the state title and rows, the section, the question and the input window — so the state is drawn where it stands and replaced as it changes instead of being written into the journal beside itself. The journal still carries the state for a run captured as text. The state title is cut to the display, and on a display too short for everything the state gives its rows up before the section and the framed input window.\n- `README.md`: states that the session keeps following the project's work while the owner waits, that the section is updated in place as the work moves, and that the state of the work stands once and is replaced where it stands.\n\nVerification:\n- New tests in `tests/test_work_as_it_moves.py` (11): the work area names the new running task, the just-completed one and the next queued one with updated counts on the same rows and the same number of screen rows; the update writes only rows of the work area, leaves every row above it untouched and does not scroll; a read that finds the same work writes nothing; a session on no project names no task and reads no project; only `tasks --project acme` is read; a task the engine reports as over leaves the running work; a failed read keeps the section; the state stands once and is replaced; an idle state writes nothing; the session ends with status 0 and nothing is written after it.\n- `tests/test_redraw_scope.py`: the state of the work is part of the live part now, so the helper cuts the \"finished\" rows there and the state test checks that the state stands once, replaces what it left and stays among live rows. The finished-row guarantees themselves are unchanged and still asserted.\n- Also ran the neighbouring suites touched by the painter and the session (screen, regions, display, resize, work section, live work, questions, interactive, idle session, session stream, conversation, actions, prompt echo, input, no-daemon, cli, paste, project, slash, identity block, proposal, localization, minimum engine, harness isolation, release-audit session) — all pass.\n- Real-terminal probe (not part of the test command; the specification declares no end-to-end scope): the real client in a real xterm under Xvfb, its work area read with the terminal's own selection. While the owner sent nothing, a task finishing and the next starting changed the same two rows to the new running task, the just-finished one and the next queued one with updated counts; a selection made over the work area before the movement kept the same copied text afterwards; no row above the work area changed; the state stood once; typing the leaving word ended the client with exit status 0. A second run in a folder attached to no project showed \"project: none (no project is set)\", \"no project selected\" in the work area and the daemon's report of another project's work.",
+    "summary": "Forgel Code now shows the active project's work as it moves, in place, and no longer reprints the state of the work.\n\nWhat was wrong (reproduced in a real Xvfb+xterm session with the real client over a stub engine):\n- The work area only moved while one of the owner's own requests ran; with the owner at the prompt, a task finishing and the next one starting left the section naming the old task for ever.\n- The state of the work (project, release and status) was appended to the journal every time it changed, so from the first screen on it stood twice and each change added rows and scrolled the screen — output reprinted outside the work area, which also destroys a terminal selection.\n\nWhat changed:\n- `forgel_code/interactive.py`: the read the session makes while the owner waits now also reads the active project's task and release state and recomposes the working-state section for it, so the section shows the task in progress, the task just completed and the next queued task with the completed and remaining counts as the engine moves the work. Only the active project is read (`tasks --project <active>`); a session on no project reads no project's work, so nothing of another project is ever named and the daemon's reports stay unfiltered; a read that fails leaves the section as it stands.\n- `forgel_code/screen.py`: a surface that draws in place keeps the state of the work in its live part — the state title and rows, the section, the question and the input window — so the state is drawn where it stands and replaced as it changes instead of being written into the journal beside itself. The journal still carries the state for a run captured as text. The state title is cut to the display, and on a display too short for everything the state gives its rows up before the section and the framed input window.\n- `README.md`: states that the session keeps following the project's work while the owner waits, that the section is updated in place as the work moves, and that the state of the work stands once and is replaced where it stands.\n\nVerification:\n- New tests in `tests/test_work_as_it_moves.py` (11): the work area names the new running task, the just-completed one and the next queued one with updated counts on the same rows and the same number of screen rows; the update writes only rows of the work area, leaves every row above it untouched and does not scroll; a read that finds the same work writes nothing; a session on no project names no task and reads no project; only `tasks --project acme` is read; a task the engine reports as over leaves the running work; a failed read keeps the section; the state stands once and is replaced; an idle state writes nothing; the session ends with status 0 and nothing is written after it.\n- `tests/test_redraw_scope.py`: the state of the work is part of the live part now, so the helper cuts the \"finished\" rows there and the state test checks that the state stands once, replaces what it left and stays among live rows. The finished-row guarantees themselves are unchanged and still asserted.\n- Also ran the neighbouring suites touched by the painter and the session (screen, regions, display, resize, work section, live work, questions, interactive, idle session, session stream, conversation, actions, prompt echo, input, no-daemon, cli, paste, project, slash, identity block, proposal, localization, minimum engine, harness isolation, release-audit session) — all pass.\n- Real-terminal probe (not part of the test command; the specification declares no end-to-end scope): the real client in a real xterm under Xvfb, its work area read with the terminal's own selection. While the owner sent nothing, a task finishing and the next starting changed the same two rows to the new running task, the just-finished one and the next queued one with updated counts; a selection made over the work area before the movement kept the same copied text afterwards; no row above the work area changed; the state stood once; typing the leaving word ended the client with exit status 0. A second run in a folder attached to no project showed \"project: none (no project is set)\", \"no project selected\" in the work area and the daemon's report of another project's work.; task review failed",
     "files_changed": [
       "README.md",
       "forgel_code/interactive.py",
@@ -547,8 +561,116 @@
         "54ceb03cdef907e14eec6f4e3b8b33cb5ce9e3a2"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.md"
+    "failure": {
+      "kind": "review",
+      "message": "The diff makes the working-state section follow the active project's work while the owner is idle (a new idle read composes the section again for the project's tasks) and moves the work state area into the redrawn live part of the screen; the remaining behavior is covered by unit tests that paint a simulated terminal (tests/display.Display). That satisfies the movement/counts/project-filter part of the requirements, but it breaks the explicit selection acceptance: the section and the state area are now rewritten in place, and updates now arrive without any owner action, so the text under a selection over the work area changes as the work moves or the idle poll fires. Nothing detects a held selection to suspend updates, contrary to the specification's assumption that the visible text of the work area does not change under a selection until it is released. The acceptance criterion that requires a real interactive terminal session (selection held, text copied unchanged) is also unverified: the specification declares no end-to-end scope, no real-terminal scenario exists, and the tests that exercise the area are stand-in screens, which the project rules reject as acceptance evidence for this requirement.",
+      "retryable": false
+    },
+    "report": "docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_work_as_it_moves tests.test_redraw_scope",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_work_as_it_moves tests.test_redraw_scope",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "fail",
+      "summary": "The diff makes the working-state section follow the active project's work while the owner is idle (a new idle read composes the section again for the project's tasks) and moves the work state area into the redrawn live part of the screen; the remaining behavior is covered by unit tests that paint a simulated terminal (tests/display.Display). That satisfies the movement/counts/project-filter part of the requirements, but it breaks the explicit selection acceptance: the section and the state area are now rewritten in place, and updates now arrive without any owner action, so the text under a selection over the work area changes as the work moves or the idle poll fires. Nothing detects a held selection to suspend updates, contrary to the specification's assumption that the visible text of the work area does not change under a selection until it is released. The acceptance criterion that requires a real interactive terminal session (selection held, text copied unchanged) is also unverified: the specification declares no end-to-end scope, no real-terminal scenario exists, and the tests that exercise the area are stand-in screens, which the project rules reject as acceptance evidence for this requirement.",
+      "requirements": [
+        {
+          "requirement": "FR-1: The work area names the task in progress, the most recently completed task and the next queued task of the active project, with completed and remaining counts when there are any.",
+          "verdict": "pass",
+          "note": "The section is composed from the project's task entries on open, during a request and now on the idle read; completed/queued counts come from the existing section composition."
+        },
+        {
+          "requirement": "FR-2: The work area occupies no more than two rows and replaces its content in place as the work moves, never appending a growing list.",
+          "verdict": "pass",
+          "note": "MAX_SECTION_ROWS caps the section at two rows and the section is part of the redrawn live part, not the journal."
+        },
+        {
+          "requirement": "FR-3: When a task finishes and the next begins while the session stays open, the same rows show the new running, just-finished and next queued task with updated counts.",
+          "verdict": "pass",
+          "note": "follow_project_work is called from the idle read, reads the active project's tasks and recomposes the section, so an open, idle session follows the movement."
+        },
+        {
+          "requirement": "FR-4 / AC-2: A selection the owner makes over the work area stays in place while the work moves, and the selected text can be copied as selected (verified in a real interactive terminal session).",
+          "verdict": "fail",
+          "note": "The diff keeps the section in the redrawn live region and adds idle-time rewrites (and moves the state area into the same redrawn region); when an update arrives the text under a held selection changes, and no mechanism suspends updates while a selection exists, which the specification's assumption requires. No real-terminal scenario exercises or proves the selection; the movement tests paint the simulated Display."
+        },
+        {
+          "requirement": "FR-5: The task information in the work area covers only the active project's work.",
+          "verdict": "pass",
+          "note": "follow_project_work returns early without a project and reads tasks only for the active project."
+        },
+        {
+          "requirement": "FR-6 / AC-3: A session started inside a folder belonging to a project names that project active and shows its running work.",
+          "verdict": "pass",
+          "note": "Project resolution from the folder is unchanged and the new idle follow reads that project's tasks and status."
+        },
+        {
+          "requirement": "FR-7 / AC-4: A session started where neither the folder nor a command names a project names no active project and shows everything the daemon sends.",
+          "verdict": "pass",
+          "note": "The idle follow is a no-op without a project, so the daemon's unfiltered path is untouched."
+        },
+        {
+          "requirement": "FR-8: Updates to the work area never reprint earlier output, never scroll the screen and never change text outside the area.",
+          "verdict": "pass",
+          "note": "The screen painter writes only the live part from its first row; the redraw-scope test asserts no finished row is rewritten (by unit test, not a real terminal)."
+        },
+        {
+          "requirement": "FR-9 / AC-5: The session ends as a normal completion with no terminal failure and no output reprinted outside the work area.",
+          "verdict": "pass",
+          "note": "Nothing in the diff changes the leave/session-end path; the existing behavior stands."
+        },
+        {
+          "requirement": "AC-1: A task finishing and the next starting while the session stays open updates the work area in place with the updated counts.",
+          "verdict": "pass",
+          "note": "exercised by tests/test_work_as_it_moves.py against the stub engine with the simulated display."
+        },
+        {
+          "requirement": "Test removal justification: tests/test_redraw_scope.py::test_the_state_of_the_work_is_written_once_per_change.",
+          "verdict": "pass",
+          "note": "Replaced, and the named replacement test_the_state_of_the_work_is_shown_once_and_replaced_as_it_changes is present in the attributed change."
+        },
+        {
+          "requirement": "Documentation is accurate and free of volatile implementation detail.",
+          "verdict": "pass",
+          "note": "README wording matches the new idle-follow and in-place redraw behavior; it carries no implementation or timing detail."
+        }
+      ],
+      "blocking": [
+        "Selection over the work area is not preserved while the work moves: the section (and now the state of the work) is rewritten in place, and the new idle-time follow updates it without any owner action, so text under a held selection changes; nothing suspends updates while a selection exists, as the specification's assumption requires.",
+        "The real-interactive-terminal acceptance for selection and copy is unverified: the specification declares no end-to-end scope, no real-terminal scenario exercises the work area, and the movement/redraw evidence is produced with the simulated terminal in tests/display.py, which the project's end-to-end rules reject as acceptance evidence."
+      ],
+      "report": "docs/program/agent/20261213195445_forgel-code-shows-the-project-s-running-.review.md"
+    },
+    "feedback": [
+      "Selection over the work area is not preserved while the work moves: the section (and now the state of the work) is rewritten in place, and the new idle-time follow updates it without any owner action, so text under a held selection changes; nothing suspends updates while a selection exists, as the specification's assumption requires.",
+      "The real-interactive-terminal acceptance for selection and copy is unverified: the specification declares no end-to-end scope, no real-terminal scenario exercises the work area, and the movement/redraw evidence is produced with the simulated terminal in tests/display.py, which the project's end-to-end rules reject as acceptance evidence."
+    ]
   },
   "request": ""
 }
