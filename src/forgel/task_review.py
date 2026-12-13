@@ -1596,6 +1596,18 @@ def process_task_result(
             task = get_task(layout, str(task["id"])) or task
     else:
         review = ReviewResult(status="skipped", summary="review disabled")
+        # The stage that did not run is recorded with the task. Without it the
+        # task keeps the running status the work pipeline gave it and the
+        # outcome its cycle reached is never recorded as its result.
+        stored = get_task(layout, str(task["id"])) or task
+        recorded = dict(stored.get("result") or {})
+        if not dict(recorded.get("review") or {}).get("status"):
+            recorded["review"] = {
+                "status": review.status,
+                "summary": review.summary,
+            }
+            update_task(layout, str(task["id"]), result=recorded)
+        task = get_task(layout, str(task["id"])) or task
     result = dict(task.get("result") or {})
     review_status = str(
         (result.get("review") or {}).get("status", review.status)

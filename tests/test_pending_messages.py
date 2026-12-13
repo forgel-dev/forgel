@@ -30,6 +30,7 @@ from forgel.ledger import Ledger
 from forgel.model import ScriptedModelClient
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
+from forgel.task_review import process_task_result
 from forgel.tasks import create_task, get_task, update_task
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -71,13 +72,14 @@ class KeptMessageTest(unittest.TestCase):
 
     # ------------------------------------------------------------- helpers
 
-    def _settings(self) -> Settings:
+    def _settings(self, **overrides: object) -> Settings:
         return Settings(
             home=self.home,
             registry_path=REPO_ROOT / "registry" / "recipes.json",
             templates_path=REPO_ROOT / "src" / "forgel" / "templates",
             jurisdiction_path=REPO_ROOT / "jurisdiction",
             qa_runtime="local",
+            **overrides,
         )
 
     def _model_script(self, responses: list[str]) -> None:
@@ -397,6 +399,65 @@ class KeptMessageTest(unittest.TestCase):
             [item["status"] for item in before["state_history"]],
         )
         self.assertEqual(len(pending.waiting(self.layout)), 2)
+
+    def test_the_cycle_records_its_own_result_before_the_message_is_taken_up(
+        self,
+    ) -> None:
+        # The case a real session runs: the developer finished its own work and
+        # the stages after it are skipped while the owner's message waits.
+        task = create_task(
+            self.layout,
+            "Rework the installer",
+            ["Rework it"],
+            ["It works"],
+            repo_id="main",
+        )
+        update_task(
+            self.layout,
+            str(task["id"]),
+            status="running",
+            result={
+                "summary": "reworked the installer",
+                "files_changed": ["installer.py"],
+                "test_output": "OK",
+            },
+        )
+        self._engine_at_work()
+        self._model_script([])
+
+        self._say("how does the work stand")
+
+        self.assertEqual(len(pending.waiting(self.layout)), 1)
+        pipeline = self._settings(task_qa=True, task_review=False)
+        process_task_result(
+            pipeline,
+            self.ledger,
+            self.project,
+            get_task(self.layout, str(task["id"])),
+            ScriptedModelClient([]),
+            log=lambda _message: None,
+        )
+
+        # The cycle closed on its own result: its outcome, its verification
+        # record and its changes are the task's result.
+        finished = get_task(self.layout, str(task["id"]))
+        self.assertEqual(finished["status"], "done")
+        result = finished["result"]
+        self.assertEqual(result["summary"], "reworked the installer")
+        self.assertEqual(result["files_changed"], ["installer.py"])
+        self.assertEqual(result["test_output"], "OK")
+        self.assertEqual(result["qa"]["status"], "skipped")
+        # The message waited whole: the cycle that was running did not act on
+        # it, and the result above was recorded before it is taken up.
+        self.assertEqual(len(pending.waiting(self.layout)), 1)
+
+        client = ScriptedModelClient(["the installer is done"])
+        run_once(pipeline, self.ledger, lambda message: None, client)
+
+        self.assertEqual(pending.waiting(self.layout), [])
+        self.assertIn("how does the work stand", " ".join(self._asked(client)))
+        # Nothing the finished cycle did is undone or repeated by the take-up.
+        self.assertEqual(get_task(self.layout, str(task["id"])), finished)
 
     # --------------------- 3. take it up once, against the finished result
 

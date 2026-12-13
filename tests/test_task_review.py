@@ -1128,7 +1128,10 @@ class TaskReviewTest(unittest.TestCase):
             task_qa=True,
             task_review=False,
         )
-        task = self._task()
+        # The work pipeline keeps a task that reached its own result running
+        # until the stages after it close, so a task whose review is off
+        # arrives at the finish with that running status.
+        task = self._task(status="running")
         process_task_result(
             self.settings,
             self.ledger,
@@ -1141,6 +1144,10 @@ class TaskReviewTest(unittest.TestCase):
         assert final is not None
         self.assertEqual(final["status"], "done")
         self.assertNotIn("acceptance", final["result"])
+        # The outcome the cycle reached is the task's own result.
+        self.assertEqual(final["result"]["summary"], "implemented")
+        self.assertEqual(final["result"]["files_changed"], ["app.py"])
+        self.assertEqual(final["result"]["review"]["status"], "skipped")
 
     def test_reviewer_handles_a_batch_of_actions_and_a_verdict(
         self,
