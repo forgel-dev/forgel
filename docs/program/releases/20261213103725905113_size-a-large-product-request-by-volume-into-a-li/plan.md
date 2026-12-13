@@ -27,8 +27,9 @@ Size a large product request by volume into a living roadmap of releases, plan o
 - `20261213105736_record-the-later-releases-of-a-split-req` — Record the later releases of a split request on a living roadmap (main, done)
 - `20261213105736_size-a-new-product-request-by-volume-bef` — Size a new product request by volume before planning (main, done)
 - `20261213181012_attribute-a-task-s-reviewed-change-to-it` — Attribute a task's reviewed change to its own commits only (main, done)
-- `20261213195445_a-continuing-forgel-code-session-keeps-i` — A continuing Forgel Code session keeps its dialogue with the next message (code, pending)
-- `20261213195445_forgel-code-shows-the-project-s-running-` — Forgel Code shows the project's running work as it moves (code, pending)
+- `20261213195445_a-continuing-forgel-code-session-keeps-i` — A continuing Forgel Code session keeps its dialogue with the next message (code, done)
+- `20261213195445_forgel-code-shows-the-project-s-running-` — Forgel Code shows the project's running work as it moves (code, done)
+- `20261213220541_keep-the-watchdog-s-judgement-reachable-` — Keep the watchdog's judgement reachable and compare each progress run on its own record (main, pending)
 
 ## Audit
 

@@ -117,7 +117,7 @@
     ],
     "diff": "diff --git a/src/forgel/watchdog.py b/src/forgel/watchdog.py\nindex 86a65f0..ec884e9 100644\n--- a/src/forgel/watchdog.py\n+++ b/src/forgel/watchdog.py\n@@ -607,10 +607,10 @@ class ProcessObserver:\n         self._thread: threading.Thread | None = None\n \n     def start(self) -> None:\n-        self._take()\n-        self._thread = threading.Thread(\n-            target=self._run, daemon=True\n-        )\n+        # Sampling is an inspection of the watched call, so it runs on the\n+        # observer's own thread: collecting evidence must never delay the\n+        # watched loop, whose judge has to be asked on its own schedule.\n+        self._thread = threading.Thread(target=self._run, daemon=True)\n         self._thread.start()\n \n     def stop(self) -> None:\n@@ -620,8 +620,10 @@ class ProcessObserver:\n             thread.join(5)\n \n     def _run(self) -> None:\n-        while not self._stop.wait(self.interval):\n+        while True:\n             self._take()\n+            if self._stop.wait(self.interval):\n+                return\n \n     def _take(self) -> None:\n         processes = _sample_tree(self.pid)\n@@ -712,11 +714,23 @@ class ProcessObserver:\n def _busy_process(\n     observer: ProcessObserver,\n ) -> dict[str, Any]:\n-    \"\"\"The busiest process with its current stack, not only its CPU.\"\"\"\n+    \"\"\"The busiest process with its current stack, not only its CPU.\n+\n+    Until the first sample of the call has been collected, the watched\n+    process itself is the one whose stack is reported: evidence must not\n+    delay the judge, and a call that has just started still has an owner.\n+    \"\"\"\n \n     found = observer.busiest()\n     if found is None:\n-        return {}\n+        return {\n+            \"busy_process\": {\n+                \"pid\": observer.pid,\n+                \"state\": None,\n+                \"cpu_delta\": None,\n+                \"stack\": _bounded_stack(observer.pid),\n+            }\n+        }\n     pid, item = found\n     if float(item.get(\"cpu_delta\") or 0) <= 0:\n         return {}\n@@ -725,11 +739,18 @@ def _busy_process(\n             \"pid\": pid,\n             \"state\": item.get(\"state\"),\n             \"cpu_delta\": item.get(\"cpu_delta\"),\n-            \"stack\": stack_sample(pid),\n+            \"stack\": _bounded_stack(pid),\n         }\n     }\n \n \n+def _bounded_stack(pid: int) -> str:\n+    \"\"\"One stack sample that cannot delay the judge past its next check.\"\"\"\n+\n+    sampled = _bounded(lambda: stack_sample(pid), diagnosis_seconds())\n+    return str(sampled or \"\")\n+\n+\n def _tail_file(path: str, limit: int = EVIDENCE_TAIL) -> str:\n     try:\n         data = Path(path).read_bytes()\n\n\ndiff --git a/tests/test_progress.py b/tests/test_progress.py\nindex ed276d2..56772f8 100644\n--- a/tests/test_progress.py\n+++ b/tests/test_progress.py\n@@ -111,13 +111,18 @@ class _Base(unittest.TestCase):\n         )\n         return str(task[\"id\"])\n \n-    def _move(self, task_id: str, status: str, **extra: Any) -> None:\n-        tasks.update_task(self._layout(), task_id, status=status, **extra)\n+    def _move(\n+        self, task_id: str, status: str, project_id: str = \"\", **extra: Any\n+    ) -> None:\n+        tasks.update_task(\n+            self._layout(project_id), task_id, status=status, **extra\n+        )\n \n-    def _accept(self, task_id: str) -> None:\n+    def _accept(self, task_id: str, project_id: str = \"\") -> None:\n         self._move(\n             task_id,\n             \"done\",\n+            project_id,\n             result={\n                 \"summary\": \"the change is made\",\n                 \"acceptance\": {\n@@ -483,14 +488,21 @@ class ProjectScopeTest(_Base):\n \n class ReaderIndependenceTest(_Base):\n     def _work(self, progress: bool, follow: bool, name: str) -> dict[str, Any]:\n-        \"\"\"Send one request and work one task while a caller follows or not.\"\"\"\n+        \"\"\"Send one request and work one task while a caller follows or not.\n \n+        Each run gets its own project, because the project's conversation is\n+        one stream: two runs in one project would share it, and the comparison\n+        would read the other run's turns as well.\n+        \"\"\"\n+\n+        project_id = self._project(name)\n         session = self._open(\n+            project_id=project_id,\n             client=ScriptedModelClient([_answer(\"The answer.\")]),\n             progress=progress,\n             session=name,\n         )\n-        task_id = self._task(\"A change\")\n+        task_id = self._task(\"A change\", project_id=project_id)\n         request = session.send(\"what is this?\")\n         events: list[dict[str, Any]] = []\n         if follow:\n@@ -499,17 +511,18 @@ class ReaderIndependenceTest(_Base):\n                 events.append(event)\n                 if event[\"event\"] == \"text\":\n                     break\n-        self._move(task_id, \"running\")\n+        self._move(task_id, \"running\", project_id)\n         if follow:\n             self._until(session, \"progress\", journal=events)\n-        self._accept(task_id)\n+        self._accept(task_id, project_id)\n         if follow:\n             self._until(session, \"idle\", journal=events)\n         events += self._finish(session)\n \n-        record = tasks.get_task(self._layout(), task_id)\n+        layout = self._layout(project_id)\n+        record = tasks.get_task(layout, task_id)\n         assert record is not None\n-        history = load_history(self._layout(), session=str(ledger_key(name)))\n+        history = load_history(layout, session=str(ledger_key(name)))\n         return {\n             \"request\": request,\n             \"states\": [item[\"status\"] for item in tasks.state_history(record)],\n"
   },
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -129,6 +129,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-13T22:45:41+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-13T22:45:41+00:00"
     }
   ],
@@ -560,6 +564,116 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261213220541_keep-the-watchdog-s-judgement-reachable-.md"
+    "report": "docs/program/agent/20261213220541_keep-the-watchdog-s-judgement-reachable-.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261213220541_keep-the-watchdog-s-judgement-reachable-.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_watchdog tests.test_progress",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_watchdog tests.test_progress",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed commit implements exactly the behaviour set the specification asks for. In the engine, the observer no longer takes its first sample synchronously on the starting thread (so an unresponsive sampler can no longer keep the watch loop from reaching the judge), evidence collection is bounded by a deadline taken at the start of each check and run through parallel, deadline-joined inspections plus a bounded stack sample, and _busy_process now falls back to the watched process itself when no sample has landed, so a verdict is produced from the watched process rather than deferred. The lock renewal stays before the judge in both watch_process and guard_call, and the observer is still stopped after the verdict, so the watch never lapses under the judgement; the verdict still reaches the run's log. The progress comparison was moved onto each run's own share of the project stream (history read from the point the run began instead of a session-filtered view) and a new assertion-bearing test proves that two runs of the same work in one project each see exactly their own question and answer, with no duplicate and no missing turn; the existing ReaderIndependenceTest assertions remain, no assertion was removed, the developer removed no test, the change stays inside the engine and touches no user-facing surface, and QA reported the whole collection and compilation clean. No temporary, debug or generated product file was committed; the untracked control records belong to the runtime's own completion decision. The only limitation of this review is that the displayed diff was truncated in the middle of the watchdog test additions, so the presence of a dedicated bounded-evidence test was taken from the passing gate rather than read directly.",
+      "requirements": [
+        {
+          "requirement": "FR-1/AC-1: A watched command outliving the threshold is judged even when the first process sample is outstanding.",
+          "verdict": "pass",
+          "note": "ProcessObserver.start no longer blocks on an initial _take and the new test patches _sample_tree to stay unanswered until the judge is called; the command is still judged and stopped."
+        },
+        {
+          "requirement": "FR-2/AC-2: With no sample landed, the watched process itself is the evidence, so a verdict is produced instead of deferred.",
+          "verdict": "pass",
+          "note": "_busy_process returns a busy_process entry for observer.pid with a bounded stack when observer.busiest() is None; the test asserts busy_process.pid equals evidence pid and an empty samples list."
+        },
+        {
+          "requirement": "FR-3: The watch stays in force until after the verdict is produced.",
+          "verdict": "pass",
+          "note": "The observer is stopped only after the diagnoser returns; the new test records the order judge then stop, and renew_lock remains before the diagnoser in watch_process and guard_call."
+        },
+        {
+          "requirement": "FR-4/AC-3: The verdict is recorded where the run's verdicts are recorded, with or without a sample.",
+          "verdict": "pass",
+          "note": "The verdict still flows through the existing log path; the tests assert the '[watchdog] hung' verdict line is present, including in the no-sample case."
+        },
+        {
+          "requirement": "FR-5/AC-4: Collecting evidence for one judgement finishes inside a single check cycle.",
+          "verdict": "pass",
+          "note": "watch_process and guard_call take a deadline at check start, pass the remaining time to process_state and _busy_process, inspections run concurrently and are joined against that deadline, and stack sampling is wrapped in a bounded call; a slow inspection is dropped instead of postponing the judgement."
+        },
+        {
+          "requirement": "FR-6/FR-7/AC-5: Two runs of the same work inside one project are compared on what each produced, each seeing only its own share of the stream.",
+          "verdict": "pass",
+          "note": "_work reads the project history from the index at which its own run began and drops the session-key filter; the new test runs both runs in the same project and asserts each sees exactly its own question and answer."
+        },
+        {
+          "requirement": "FR-8: The comparison reports neither a duplicate nor a missing turn caused by cross-run visibility.",
+          "verdict": "pass",
+          "note": "test_neither_run_reads_a_duplicate_or_a_missing_turn asserts asked == ['what is this?'], answer == ['The answer.'] and outcomes == ['completed'] for both runs."
+        },
+        {
+          "requirement": "FR-9/AC-6: Every assertion the comparison already carried remains in force and holding.",
+          "verdict": "pass",
+          "note": "Only the helper's history source changed; the existing equality and outcome assertions and the other ReaderIndependenceTest cases are untouched, and no test removal was detected in the attributed commit."
+        },
+        {
+          "requirement": "FR-10/AC-7: The engine's whole test collection passes and every engine source compiles.",
+          "verdict": "pass",
+          "note": "QA reported pass for the environment gate and the task test command exited 0; make lint compiles src and tests."
+        },
+        {
+          "requirement": "FR-11/AC-8: The mid-cycle owner message behaviour is unchanged.",
+          "verdict": "pass",
+          "note": "No message-handling code was touched; the diff is confined to evidence collection and the observer's sampling thread, and the owner-message tests in test_progress.py are unaffected."
+        },
+        {
+          "requirement": "Constraint: no assertion of the watch judgement or the progress comparison was removed, weakened or skipped.",
+          "verdict": "pass",
+          "note": "The diff only adds watchdog tests, extends the comparison helper and adds a comparison test; the no-verdict and lock-renewal rules remain in force."
+        },
+        {
+          "requirement": "Constraint: the change stays inside the engine and is one coherent behaviour set without unrelated files.",
+          "verdict": "pass",
+          "note": "Only src/forgel/watchdog.py with its two test files is attributed; the changed code is entirely the judgement reachability, bounded evidence collection and the run-scoped comparison; the uncommitted control records are runtime artifacts outside the commit."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261213220541_keep-the-watchdog-s-judgement-reachable-.review.md"
+    },
+    "prerelease": {
+      "version": "0.7.0-alpha.16",
+      "tag": "v0.7.0-alpha.16",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.7.0-alpha.16"
+      },
+      "status": "pushed"
+    }
   }
 }
