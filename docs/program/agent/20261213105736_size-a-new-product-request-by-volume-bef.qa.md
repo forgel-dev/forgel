@@ -5,7 +5,7 @@
 - Runtime: local + environment.yaml
 - Verdict: **PASS**
 - Exit code: 0
-- Finished: 2026-12-13T17:54:01+00:00
+- Finished: 2026-12-13T18:02:15+00:00
 
 ## Checks
 
@@ -14,11 +14,11 @@
 ## Output
 
 ```
-$ python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live tests.test_task_review
+$ python3 -m unittest tests.test_product tests.test_planner tests.test_telegram tests.test_console tests.test_live
 # cwd: /Users/okalistratov/Documents/sites/metaharness
-..........................................................................................................................................................................................................................................................
+.................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 250 tests in 71.269s
+Ran 209 tests in 55.272s
 
 OK
 

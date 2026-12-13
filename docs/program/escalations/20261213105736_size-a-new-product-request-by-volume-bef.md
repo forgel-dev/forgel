@@ -7,5 +7,5 @@ These files stayed uncommitted because they are unrelated to the task. The plann
 
 | Path | Reason |
 |---|---|
-| `src/forgel/task_review.py` | Unrelated review-stage change to how a task's net change is assembled when other commits land between its own; review-stage behavior is excluded by this task's non-goals and has no bearing on volume sizing. |
+| `src/forgel/task_review.py` | Unrelated review-stage change to how a task's net change is assembled when other commits land between its own; review-stage behavior is outside this task's scope and has no bearing on volume sizing. |
 | `tests/test_task_review.py` | The added test covers only the unrelated review-diff change, so it belongs with that work for the planner and proves no sizing requirement of this task. |
