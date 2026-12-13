@@ -1,0 +1,606 @@
+{
+  "id": "20261213105736_give-the-chat-agent-live-state-about-the",
+  "title": "Give the chat agent live state about the running work",
+  "spec": "docs/program/specs/20261213105736_give-the-chat-agent-live-state-about-the.md",
+  "summary": "The chat agent answers from the roadmap, the current release and its stage, the current task and its stage, and the order in which control passes between agents, so an owner question about where the work stands gets a true answer instead of a guess.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Live state of the running work",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "The roadmap as answers report it",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Answers that stay true and cost the work nothing",
+      "requirements": [
+        5,
+        9,
+        10
+      ],
+      "acceptance": [
+        7,
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests",
+    "-p",
+    "test_work_state.py"
+  ],
+  "assumptions": [],
+  "plan_id": "20261213103833_size-a-large-product-request-by-volume-i",
+  "plan_goal": "Size a large product request by volume into a living roadmap of releases, plan only the first release, and keep the chat agent able to answer about and act on the running work in real time",
+  "release_id": "20261213103725905113_size-a-large-product-request-by-volume-into-a-li",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [
+    {
+      "name": "Language model provider service",
+      "interface": "The chat agent composes its answer by sending the prompt built by the context builder (system/role block, conversation turns, runtime process model block) to a model client and receiving the assistant text back. In production that call goes to the configured external provider. It is the only genuinely external call in this behaviour, so code and tests take the client through one narrow seam: `complete(messages, **kwargs) -> response` with `response.text`, plus a recording of each request so a test can assert on the composed prompt. Tests inject a deterministic in-process provider at that seam; no network, no tokens, same request -> same answer.",
+      "docs": "AGENTS.md — Guardrails (scenario / scenario-test split); FORGEL.md — Guardrails (same rule); environment.yaml — environment contract declaring the build/test commands, which contains no provider service, confirming the model lives outside the contract.",
+      "mode": "stub",
+      "evidence": "AGENTS.md, Guardrails: \"Scenario replays (`make scenario`, `make scenario-execute`, `forgel scenario`) use the configured real model and spend tokens. They are outside `make test` and run only on an explicit request. `make scenario-test` is the scripted, token-free sandbox suite.\" FORGEL.md, Guardrails: same text. FORGEL.md — Layout lists `environment.yaml` as \"Environment contract for Forgel itself: build, commands, env\" and `tests/` as the `unittest` suite; the listed project repositories are only `main` (application) and `code` (application), so the provider is not a sibling repository, and the environment contract declares no local model service — the real provider is external and cannot be exercised deterministically, which is why the repository keeps a token-free scripted path for tests. Stub contract: a callable taking the built message list and returning assistant text, mirroring the single request/response seam above.",
+      "stub": "\"\"\"Deterministic stand-in for the configured language model provider.\n\nUsed by unit tests and any local run that must not reach the external\nprovider. No network, no token spend, no randomness: the same request always\nproduces the same response, and every request is recorded so a test can\nassert on the prompt the chat agent actually composed.\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Message:\n    role: str\n    content: str\n\n\n@dataclass(frozen=True)\nclass ModelResponse:\n    text: str\n\n\nclass ScriptedModelProvider:\n    \"\"\"In-process model client: returns queued replies, then a default.\"\"\"\n\n    def __init__(self, responses=None, default=\"\"):\n        self._responses = list(responses or [])\n        self._default = default\n        self.calls = []\n\n    @staticmethod\n    def _normalize(messages):\n        normalized = []\n        for message in messages:\n            if isinstance(message, Message):\n                normalized.append(message)\n            elif isinstance(message, dict):\n                normalized.append(\n                    Message(role=str(message.get(\"role\", \"user\")),\n                            content=str(message.get(\"content\", \"\")))\n                )\n            else:\n                raise TypeError(\"message must be Message or mapping\")\n        return tuple(normalized)\n\n    def complete(self, messages, **kwargs):\n        request = {\n            \"messages\": self._normalize(messages),\n            \"kwargs\": dict(kwargs),\n        }\n        self.calls.append(request)\n        if self._responses:\n            return ModelResponse(text=self._responses.pop(0))\n        return ModelResponse(text=self._default)\n\n    def __call__(self, messages, **kwargs):\n        return self.complete(messages, **kwargs)\n\n    def last_prompt(self):\n        if not self.calls:\n            raise LookupError(\"no model request has been made\")\n        return self.calls[-1][\"messages\"]"
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-13T10:57:36+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T13:27:39+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T13:38:02+00:00"
+    }
+  ],
+  "created_at": "2026-12-13T10:57:36+00:00",
+  "started_at": "2026-12-13T13:27:39+00:00",
+  "finished_at": "2026-12-13T13:38:02+00:00",
+  "result": {
+    "summary": "Added a live work-state layer for the chat agent. A new module reads the project's own records at the moment an answer is built and renders: the current release and the process stage it is actually at, the current task and its stage (or a plain statement that no task is in progress), the roadmap of later releases in recorded order with the functionality each covers, and the control-flow order with the current and next stage and their owners taken from the runtime process model. The block is appended to the chat context builder, and the chat answer and narrated-status prompts now state that this block is the source of truth for where the work stands and that missing or absent values must be reported plainly instead of assumed. Reads respect the same project-initialization boundary as the rest of the context and never write to the release, task or roadmap records.\n\nTests cover a running release/task/roadmap answer, no-task and no-work statements, a queued task not being named as running, a released release not being reported as current, fresh release/task/roadmap changes in the next answer, single-release and missing-roadmap cases, control flow matched against the recorded process with owners, read-only behavior, and both the direct chat prompt and the narrated status prompt receiving the live state.",
+    "files_changed": [
+      "src/forgel/agent.py",
+      "src/forgel/work_state.py",
+      "tests/test_work_state.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "grep",
+          "-n",
+          "status",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_telegram.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_control_flow.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_runtime_model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_documents.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_documents.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_console.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel/work_state.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^## \\|^### ",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_documents.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_control_flow.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_telegram.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_documents.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_work_state.py"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "...................\n----------------------------------------------------------------------\nRan 19 tests in 0.322s\n\nOK\n",
+    "assumptions": [
+      "A task is named as current only while it is being implemented or judged (running or review); a queued, failed, paused or blocked task is not named, so a no-task answer names neither a task nor a task stage as the acceptance requires.",
+      "The release stage is derived from the release's recorded status and the live tasks of that release, using the process stage names planning, execution, verification and release.",
+      "The roadmap is the product record's milestones in their recorded order; when no product record exists the answer says the roadmap is not recorded and the information is not available.",
+      "The live state is included in the shared context builder, so both direct chat answers and narrated status answers are built from it; the initialization boundary of the project is respected so pre-initialization records are not reported as current work."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 120,
+      "estimated_input_tokens": 15586386,
+      "provider_input_tokens": 19117647,
+      "provider_output_tokens": 61125,
+      "cache_hit_tokens": 18964480,
+      "cache_miss_tokens": 153167,
+      "estimated_tokens": 161220,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "298a41489d98d0a0070cf0f0bee6b3b0178f384a",
+      "head": "e4ea78cee40ea0d5d3d32cf964c904fb8bd51581",
+      "commit": "e4ea78cee40ea0d5d3d32cf964c904fb8bd51581",
+      "commits": [
+        "e4ea78cee40ea0d5d3d32cf964c904fb8bd51581"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261213105736_give-the-chat-agent-live-state-about-the.md"
+  }
+}
