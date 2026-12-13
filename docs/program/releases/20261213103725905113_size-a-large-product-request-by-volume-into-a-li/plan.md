@@ -19,7 +19,7 @@ Size a large product request by volume into a living roadmap of releases, plan o
 ## Tasks
 
 - `20261213105736_give-the-chat-agent-live-state-about-the` — Give the chat agent live state about the running work (main, done)
-- `20261213105736_handle-an-owner-message-during-a-running` — Handle an owner message during a running release without interrupting the iteration (main, pending)
+- `20261213105736_handle-an-owner-message-during-a-running` — Handle an owner message during a running release without interrupting the iteration (main, done)
 - `20261213105736_let-the-chat-agent-add-remove-change-and` — Let the chat agent add, remove, change and move roadmap items (main, done)
 - `20261213105736_let-the-chat-agent-cancel-a-task-change-` — Let the chat agent cancel a task, change its requirements, replan the release and stop the release (main, done)
 - `20261213105736_make-the-planner-and-the-release-auditor` — Make the planner and the release auditor work from the bounded release and the roadmap (main, done)
