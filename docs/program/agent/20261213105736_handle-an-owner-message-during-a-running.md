@@ -3,8 +3,8 @@
 - Task: `20261213105736_handle-an-owner-message-during-a-running`
 - Status: `done`
 - Repository: `main`
-- Steps: 138
-- Finished: 2026-12-13T13:58:42+00:00
+- Steps: 170
+- Finished: 2026-12-13T14:03:56+00:00
 
 ## Requirements
 
@@ -20,11 +20,8 @@
 
 ## Assumptions
 
-- A working cycle counts as running for a project when its own record shows a task being implemented or judged, or a release being advanced, and the runtime lease is live; a message that arrives when no cycle actually runs, including one whose record a stopped engine left behind, is still acted on at once, as the specification states this task does not change that case.
-- The message surfaces covered are the engine's free-text entry point and the shared command router behind it (the interactive session stream, the console and the gateway); a parameterized command the owner runs deliberately is a separate action, not a message, and is unchanged.
-- A kept message is claimed before its action runs: a crash between the claim and the action leaves the message recorded as taken up rather than repeating the action, because the specification forbids acting on one message twice.
-- All messages waiting at a cycle boundary are taken up in that boundary in arrival order, and the same pass then continues with the project's remaining work.
-- The owner-facing answers for a kept message were added in English and Russian, matching the existing chat and client answer keys.
+- The 'is a working cycle running' guard keeps its meaning for the ingest side (a message that arrives while the engine works is kept); only the boundary take-up acts, and it does so without consulting that guard, because the engine's lease and the project's work in progress outlive the cycle that just closed.
+- A waiting message is still taken up one by one in arrival order within the boundary pass, and the same pass continues with the project's remaining work.
 
 ## Test Removals
 
@@ -35,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 138
-- Estimated input tokens (all calls): 13061286
-- Provider input/output tokens: 18735713 / 79663
-- Provider cache hit/miss tokens: 18610304 / 125409
-- Estimated prompt at the end: 130946 tokens
+- Model calls: 170
+- Estimated input tokens (all calls): 15577209
+- Provider input/output tokens: 21566707 / 90642
+- Provider cache hit/miss tokens: 21354752 / 211955
+- Estimated prompt at the end: 95586 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261213105736_handle-an-owner-message-during-a-running.md`)
@@ -221,26 +218,16 @@ The owner types into chat while the release is running, without stopping anythin
 
 ## Summary
 
-Implemented non-interrupting delivery of an owner message while a release runs.
+Fixed the review defect in the owner-message take-up path: the daemon replayed a claimed message through the shared command router, whose free-text branch asks whether a working cycle is running for the project. Inside the daemon, which holds the runtime lease for the whole time it works, that guard is true whenever the project's work in progress outlives the cycle that just closed (a task in review, or a release in status running/ready/finalizing), so the message was put back into the waiting queue, stamped with a new arrival moment, settled as acted and deferred to the end of the release — breaking take-up at the next boundary, arrival order and exactly-once.
 
-What changed:
-- A waiting-message record (`src/forgel/pending.py`) now keeps each message with its text, sender, project and arrival moment, is read back in arrival order, and is claimed by moving it out of the waiting queue *before* its action runs, so no later cycle and no restart acts on it a second time. The claimed record keeps the arrival moment plus the take-up moment and how the take-up ended; an unreadable record is passed over instead of blocking the messages behind it.
-- While a working cycle is running for the project, the message is accepted and kept instead of being acted on mid-cycle: this applies both to the engine's free-text entry point and to the shared command router every chat surface uses. "A cycle is running" means the project's own record shows a task being implemented or judged, or a release being advanced, *and* the runtime lease is live, so a record a stopped engine left behind is still handled at once (documented assumption).
-- At the start of the next working cycle the daemon takes up all messages that were waiting at that boundary, one by one in arrival order, through the same command router every other surface uses — so the action the owner asked for is now actually decided and executed against the result the finished cycle recorded (previously the daemon discarded the agent's actions). After the take-up the same pass continues to the project's remaining work instead of ending the cycle.
-- Documented the behaviour and its acceptance in `docs/engine-behaviour.md`.
+Change: the router now separates ingest from take-up. `CommandRouter` gains `keep_when_running` (default true) and only the ingest side consults it; the daemon's boundary take-up constructs the router with `keep_when_running=False`, so it acts on the claimed message once, against the result the finished cycle recorded, instead of keeping it again. Nothing else in the cycle changed: the running cycle's record, verification result and changes stay in force, and the same daemon pass continues the project's remaining work.
 
-Tests: added `tests/test_pending_messages.py` (11 tests) covering keeping a message whole with its text/sender/project/arrival moment, keeping it while a release runs, the message still waiting after an engine restart and taken up later, handling at once when nothing runs (no work, and a record a stopped engine left), arrival-order take-up of two messages, take-up exactly once, the running cycle's record unchanged while the message waits, the action taking effect against the recorded result while that result stays in force, and the project's remaining work continuing in the same pass. Related existing suites (daemon, client, chat runtime, live, console, telegram, questions, proposed changes, project resolution, runtime ops, i18n) pass.
+Tests: two new cases in `tests/test_pending_messages.py` drive the take-up from a process that holds the runtime lease while the project has work in progress (a task under review; and a running release with two messages). They assert the message leaves the waiting queue, is asked of the model once, is recorded as acted once, keeps arrival order, and is not re-taken by a later cycle. Both fail against the previous daemon code (message re-queued) and pass with the fix; the 11 existing cases plus the daemon, client, chat runtime, live, console, telegram, questions, proposed changes, project resolution, runtime ops, i18n and session-context suites pass, and the project lint target (compileall) is clean.
 
 ## Files Changed
 
-- `docs/engine-behaviour.md`
 - `src/forgel/chat.py`
-- `src/forgel/client_cli.py`
 - `src/forgel/daemon.py`
-- `src/forgel/locales/en.json`
-- `src/forgel/locales/ru.json`
-- `src/forgel/pending.py`
-- `src/forgel/project_resolution.py`
 - `tests/test_pending_messages.py`
 
 ## Commands
@@ -314,13 +301,20 @@ Tests: added `tests/test_pending_messages.py` (11 tests) covering keeping a mess
 - `["python3", "-m", "unittest", "tests.test_live", "tests.test_console", "tests.test_proposed_changes", "tests.test_project_resolution", "tests.test_runtime_ops"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_pending_messages", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_pending_messages"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_pending_messages", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_pending_messages.KeptMessageTest.test_the_boundary_acts_while_the_engine_holds_the_runtime_lease", "tests.test_pending_messages.KeptMessageTest.test_two_kept_messages_keep_their_order_at_the_boundary_during_release"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_pending_messages", "tests.test_daemon", "tests.test_client", "tests.test_chat_runtime", "tests.test_i18n", "tests.test_telegram", "tests.test_questions"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_live", "tests.test_console", "tests.test_proposed_changes", "tests.test_project_resolution", "tests.test_runtime_ops", "tests.test_session_context"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_pending_messages"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_pending_messages"]` → exit 0
 
 ## Final Test Output
 
 ```
-...........
+.............
 ----------------------------------------------------------------------
-Ran 11 tests in 2.902s
+Ran 13 tests in 3.298s
 
 OK
 
@@ -328,174 +322,39 @@ OK
 
 ## Actions
 
-- bash: ls src/forgel/ — list engine modules
-- bash: ls tests/ — list tests
-- list_files — list engine modules
-- list_files — list tests
-- run: ['ls', 'src/forgel'] — list engine modules
-- run: ['ls', 'tests'] — list test modules
-- run: ['wc', '-l', 'src/forgel/pending.py', 'src/forgel/chat.py', 'src/forgel/daemon.py', 'src/forgel/orchestrator.py', 'src/forgel/controller.py', 'src/forgel/release_train.py', 'src/forgel/contract.py'] — size up candidate modules
-- search_files: owner message|owner_message|owner-message @ src/forgel
-- read_file: src/forgel/pending.py — understanding pending queue
-- run: ['grep', '-rn', 'pending', '--include=*.py', 'src/forgel'] — find pending usage
-- read_file: src/forgel/daemon.py — read the daemon main loop
-- run: ['grep', '-rn', 'pending', '--include=test_*.py', 'tests'] — find existing tests of the pending queue
-- read_file: src/forgel/client_cli.py — how the client queues a message
-- run: ['grep', '-rn', 'queued\\|pending\\|owner message\\|iteration', 'docs/engine-behaviour.md'] — see documented behavior for owner messages
-- run: ['grep', '-rn', 'def handle_outcome\\|class CommandRouter\\|daemon_enabled', '--include=*.py', 'src/forgel'] — locate router and outcome handling
-- read_file: docs/engine-behaviour.md — read the documented engine loop behavior
-- read_file: src/forgel/chat.py — read CommandRouter
-- read_file: src/forgel/chat.py — read router dispatch and daemon gating
-- run: ['grep', '-n', 'def _message\\|def _dispatch\\|def _message_', 'src/forgel/chat.py'] — locate message handler
-- run: ['grep', '-rn', 'queue_message\\|list_messages\\|take_message', '--include=*.py', 'src', 'tests'] — find all users of the pending queue
-- read_file: src/forgel/chat.py — read _message free-text handler
-- run: ['grep', '-n', '^def \\|^class ', 'src/forgel/daemon.py'] — list daemon top-level defs
-- read_file: src/forgel/live.py — read live session loop
-- read_file: src/forgel/progress.py — understand progress records used to see running work
-- read_file: src/forgel/daemon.py — read project_state
-- read_file: src/forgel/project_resolution.py — read active task states
-- run: ['grep', '-n', 'def write_json', '-A', '20', 'src/forgel/artifacts.py'] — check atomicity of write_json
-- read_file: src/forgel/daemon.py — read run_daemon loop
-- run: ['grep', '-rn', 'defer\\|queued', '--include=test_*.py', 'tests/test_client.py', 'tests/test_client_terminal_resume.py', 'tests/test_chat_runtime.py'] — find tests around deferral and queueing
-- run: ['grep', '-rn', 'say(', '--include=test_*.py', 'tests'] — find tests calling say
-- read_file: tests/test_client.py — read client test harness
-- read_file: tests/test_daemon.py — read daemon test harness
-- read_file: src/forgel/outcome.py — read outcome handling
-- read_file: src/forgel/client_cli.py — read client cli imports
-- read_file: src/forgel/work_state.py — see how current work is derived for the client
-- run: ['grep', '-n', 'record(\\|def record\\|status="running"\\|checkpoint', 'src/forgel/orchestrator.py'] — see how orchestrator records stage progress
-- run: ['grep', '-n', 'ledger\\.\\(record\\|log\\)\\|def run\\|self.ledger', 'src/forgel/orchestrator.py', '-m', '40'] — how the ledger tracks a running stage
-- read_file: src/forgel/artifacts.py — check write_text atomicity
-- run: ['grep', '-n', 'client_say_requires\\|client_say\\|queued', 'src/forgel/locales/en.json'] — find say-related i18n keys
-- read_file: src/forgel/client_cli.py — read emit/envelope/fail helpers
-- run: ['ls', 'src/forgel/locales'] — list locales
-- run: ['grep', '-n', 'requests\\|pending\\|program', '.gitignore'] — check runtime request dirs are ignored
-- run: ['grep', '-n', 'def \\|keys\\|parity', 'tests/test_i18n.py'] — check locale parity rules
-- read_file: .gitignore — read gitignore
-- run: ['grep', '-n', 'def handle\\|def __init__', 'src/forgel/agent.py'] — check agent handle signature
-- read_file: src/forgel/i18n.py — read i18n helpers
-- read_file: src/forgel/agent.py — read ProjectAgent.handle
-- run: ['grep', '-n', 'class ScriptedModelClient', '-A', '60', 'src/forgel/model.py'] — read scripted model client
-- run: ['grep', '-n', 'FORGEL_MODEL_MODE\\|ScriptedModelClient\\|FORGEL_MODEL_SCRIPT', '-r', 'src/forgel/model.py'] — see how script mode gets its responses
-- read_file: src/forgel/model.py — see script env variable
-- run: ['grep', '-n', 'client_say_requires\\|client_queued\\|client_task_requeued\\|chat_run_queued', 'src/forgel/locales/en.json', 'src/forgel/locales/ru.json'] — see locale entries around say
-- run: ['grep', '-n', 'ensure_daemon', '-r', 'src/forgel'] — see where the daemon is started
-- read_file: src/forgel/client_cli.py — see the daemon command
-- run: ['grep', '-rn', 'action_args', 'tests/test_chat_runtime.py', '-m', '20'] — see scripted action responses in tests
-- read_file: tests/test_chat_runtime.py — read chat runtime test to model responses
-- run: ['grep', '-n', 'def _selected', '-A', '40', 'src/forgel/chat.py'] — read _selected
-- run: ['grep', '-n', 'def ledger_key', '-A', '20', 'src/forgel/session.py'] — read ledger_key
-- run: ['grep', '-n', '^from \\.\\|^from forgel\\|^import', 'src/forgel/daemon.py'] — daemon imports
-- run: ['grep', '-n', '^from \\.', 'src/forgel/chat.py'] — chat imports
-- run: ['grep', '-n', '^## \\|^### ', 'docs/engine-behaviour.md'] — doc structure
-- read_file: docs/engine-behaviour.md — read interactive session section
-- run: ['grep', '-n', 'def set_session\\|def get_session\\|def clear_session', '-A', '8', 'src/forgel/ledger.py'] — session API of the ledger
-- run: ["grep", "-n", "class AgentResult", "-A", "40", "src/forgel/agent.py"] — read AgentResult
-- run: ['grep', '-n', 'def parse_result\\|def _parse\\|"kind"\\|kind ==', 'src/forgel/agent.py', '-m', '40'] — find result parsing
-- read_file: src/forgel/agent.py — read result parsing for answer shape
-- run: ['grep', '-n', 'def process_releases', '-A', '40', 'src/forgel/release_train.py'] — check process_releases with no release
-- write_file: src/forgel/pending.py
-- edit_file: src/forgel/project_resolution.py
-- edit_file: src/forgel/project_resolution.py
-- read_file: src/forgel/client_cli.py — re-read say block to edit
-- edit_file: src/forgel/client_cli.py
-- edit_file: src/forgel/client_cli.py — keep the message while a working cycle runs
-- read_file: src/forgel/locales/en.json — read en locale entry
-- read_file: src/forgel/locales/ru.json — read ru locale entry
-- edit_file: src/forgel/locales/en.json — add the kept-message answer in English
-- edit_file: src/forgel/locales/ru.json — add the kept-message answer in Russian
-- edit_file: src/forgel/locales/en.json — add the kept-message answer in English
-- edit_file: src/forgel/locales/ru.json — add the kept-message answer in Russian
-- edit_file: src/forgel/daemon.py — take up waiting owner messages at the cycle boundary
-- read_file: src/forgel/daemon.py — read area before run_once
-- edit_file: src/forgel/daemon.py — add the take-up helper
-- edit_file: src/forgel/daemon.py — add the take-up helper
-- read_file: src/forgel/daemon.py — read the import block
-- edit_file: src/forgel/daemon.py — resolve the queued message's session key
-- read_file: src/forgel/daemon.py — verify the edited run_once block
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon', '-v'] — check the daemon suite still passes
-- read_file: tests/test_client.py — see how a release record is created in tests
-- run: ['grep', '-n', '"say"', '-A', '12', 'src/forgel/cli.py'] — read the say argument parser
-- run: ['grep', '-rn', 'say', 'src/forgel/cli.py', '-m', '20'] — find the say subcommand
-- run: ['grep', '-rn', 'client_cli.say\\|"text"\\|add_argument("--text"', 'src/forgel/cli.py', '-m', '10'] — find how say args are registered
-- run: ['grep', '-rn', 'client_cli', 'src/forgel/cli.py'] — find client_cli dispatch in cli
-- run: ["grep", "-rn", "client_cli", "src/forgel/entry.py", "src/forgel/client.py"] — find client_cli dispatch
-- run: ['grep', '-rn', 'client_cli', 'src/forgel/entry.py'] — find client_cli dispatch in entry
-- read_file: src/forgel/client.py — read client command table
-- run: ['grep', '-n', 'peak_hours', 'src/forgel/config.py', 'src/forgel/model_adapters.py'] — check peak policy defaults
-- read_file: src/forgel/model_adapters.py — read defer logic
-- read_file: src/forgel/config.py — read Settings fields
-- read_file: src/forgel/chat.py — read the command table
-- run: ['grep', '-n', 'def _task(', '-A', '60', 'src/forgel/chat.py'] — read the task command
-- run: ['grep', '-rn', 'cancel', 'tests/test_client.py'] — see whether tests cancel tasks through the client
-- run: ['grep', '-n', 'def commit_task', '-A', '25', 'src/forgel/git_ops.py'] — check commit_task tolerance of no repo
-- run: ['grep', '-rn', 'def commit_task', 'src/forgel'] — find commit_task
-- read_file: src/forgel/tasks.py — read commit_task
-- run: ['grep', '-rn', '_call("task"', 'tests'] — find tests exercising the task command
-- run: ['grep', '-n', 'def commit_control', '-A', '20', 'src/forgel/tasks.py'] — check commit_control tolerance
-- run: ['grep', '-n', 'def mark_cancelled', '-A', '25', 'src/forgel/specs.py'] — check mark_cancelled tolerance
-- write_file: tests/test_pending_messages.py — tests for the kept-message behaviour
-- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages', '-v'] — run the new tests
-- edit_file: tests/test_pending_messages.py — let the interrupted cycle finish before the restart
-- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages', '-v'] — re-run the new tests
-- run: ['python3', '-m', 'unittest', 'tests.test_client', 'tests.test_i18n', 'tests.test_console', 'tests.test_project_resolution'] — run related suites
-- read_file: tests/test_client.py — read the failing test
-- run: ['grep', '-n', 'lint', '-A', '3', 'Makefile'] — check lint command
-- run: ['grep', '-rn', 'line-length\\|line_length', 'pyproject.toml'] — check line length config
-- run: ['grep', '-n', 'def acquire_daemon_lock', '-A', '45', 'src/forgel/ledger.py'] — read the daemon lock API
-- run: ['grep', '-n', 'def daemon_lock_owner', '-A', '25', 'src/forgel/ledger.py'] — read daemon_lock_owner
-- edit_file: src/forgel/client_cli.py — only keep a message while a cycle is actually running
-- edit_file: src/forgel/client_cli.py — use the cycle check in say
-- edit_file: src/forgel/client_cli.py — use the cycle check in say
-- edit_file: src/forgel/client_cli.py — import the stale window of the runtime lease
-- edit_file: src/forgel/client_cli.py — import the stale window of the runtime lease
-- edit_file: tests/test_pending_messages.py — simulate a live engine working on the project
-- edit_file: tests/test_pending_messages.py — import the runtime lease constants
-- edit_file: tests/test_pending_messages.py — import the runtime lease constants
-- edit_file: tests/test_pending_messages.py — a release counts as running only with a live engine
-- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages', 'tests.test_client', '-v'] — re-run new tests and the client suite
-- read_file: docs/engine-behaviour.md — read the acceptance list of section 2
-- edit_file: docs/engine-behaviour.md — document the kept-message behaviour
-- edit_file: docs/engine-behaviour.md — state the acceptance of the kept-message behaviour
-- edit_file: docs/engine-behaviour.md — state the acceptance of the kept-message behaviour
-- edit_file: tests/test_pending_messages.py — cover a recorded but stopped cycle
-- edit_file: tests/test_pending_messages.py — cover a recorded but stopped cycle
-- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages', '-v'] — run the full new test module
-- run: ['grep', '-rn', 'take_message\\|_project_is_working', 'src', 'tests'] — check for stale references
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — lint by compiling every module
-- read_file: src/forgel/client_cli.py — review the final say path
-- read_file: src/forgel/daemon.py — review the take-up helper
-- run: ['python3', '-m', 'unittest', 'tests.test_i18n', 'tests.test_console', 'tests.test_project_resolution', 'tests.test_live', 'tests.test_runtime_ops', 'tests.test_session_context'] — run suites that touch the changed modules
-- read_file: docs/engine-behaviour.md — review the documented paragraph
-- run: ['grep', '-n', 'def live', '-A', '80', 'src/forgel/client_cli.py'] — read the live command to see how requests reach the engine
-- run: ['grep', '-n', 'acquire_daemon\\|run_daemon\\|daemon_enabled\\|CommandRouter\\|handle', 'src/forgel/console.py'] — check how the console drives work and takes messages
-- read_file: src/forgel/console.py — read the console message dispatch
-- read_file: src/forgel/console.py — read the console daemon lease
-- run: ['grep', '-n', '^from \\.', 'src/forgel/release_train.py'] — check release_train imports for a daemon cycle
-- read_file: src/forgel/telegram.py — check whether the gateway holds the runtime lease
-- edit_file: src/forgel/daemon.py — put the cycle check where the loop lives
-- edit_file: src/forgel/daemon.py — import the record check for a running cycle
-- edit_file: src/forgel/daemon.py — import the record check for a running cycle
-- edit_file: src/forgel/client_cli.py — use the engine's own cycle check
-- edit_file: src/forgel/client_cli.py — use the engine's own cycle check
-- edit_file: src/forgel/client_cli.py — use the engine's own cycle check
-- edit_file: src/forgel/client_cli.py — import the engine's cycle check
-- read_file: src/forgel/chat.py — read chat imports
-- edit_file: src/forgel/chat.py — chat keeps the message during a running cycle
-- edit_file: src/forgel/chat.py — chat asks whether a working cycle runs
-- edit_file: src/forgel/chat.py — keep every surface's message during a running cycle
-- edit_file: src/forgel/locales/en.json — state the kept-message answer in English
-- edit_file: src/forgel/locales/ru.json — state the kept-message answer in Russian
-- edit_file: tests/test_pending_messages.py — cover the shared chat surface
-- edit_file: tests/test_pending_messages.py — import the router and a stub agent
-- edit_file: tests/test_pending_messages.py — import the router and a stub agent
-- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages', '-v'] — run the new tests including the router path
-- run: ['grep', '-n', 'project_resolution', 'src/forgel/client_cli.py'] — confirm the import is still used
-- run: ['grep', '-n', 'DAEMON_STALE_SECONDS\\|cycle_running', 'src/forgel/client_cli.py', 'src/forgel/chat.py', 'src/forgel/daemon.py'] — check the new helper's references
-- edit_file: src/forgel/daemon.py — respect the runtime lease window the engine itself uses
-- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages', 'tests.test_daemon', 'tests.test_client', 'tests.test_chat_runtime', 'tests.test_i18n', 'tests.test_telegram', 'tests.test_questions'] — run the suites around the change
-- run: ['python3', '-m', 'unittest', 'tests.test_live', 'tests.test_console', 'tests.test_proposed_changes', 'tests.test_project_resolution', 'tests.test_runtime_ops'] — verify the session surfaces still answer normally
-- read_file: docs/engine-behaviour-audit.md — check whether the audit doc enumerates behaviours
-- run: ['python3', '-c', "import pathlib,sys\nfor name in ['src/forgel/pending.py','src/forgel/daemon.py','src/forgel/chat.py','src/forgel/client_cli.py','src/forgel/project_resolution.py','tests/test_pending_messages.py']:\n    for number,line in enumerate(pathlib.Path(name).read_text().splitlines(),1):\n        if len(line)>100: print(name,number,len(line))"] — check line lengths of changed files
-- bash: awk 'length > 88 {print FILENAME":"FNR": "length}' src/forgel/pending.py src/forgel/daemon.py src/forgel/chat.py src/forgel/client_cli.py src/forgel/project_resolution.py tests/test_pending_messages.py — check for overly long lines
-- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages', '-v'] — final run of the tests added by this task
+- read_file: src/forgel/pending.py — Need the pending queue API to fix take-up
+- read_file: src/forgel/chat.py — Need the _message branch and cycle_running usage
+- search_files: cycle_running|pending\.|_message @ src/forgel/chat.py — Locate the guard and the message branch
+- search_files: pending|_take_up_message|cycle_running @ src/forgel/daemon.py — Locate the take-up path in the daemon
+- read_file: src/forgel/chat.py — Read the _message branch
+- read_file: src/forgel/daemon.py — Read the take-up path
+- read_file: src/forgel/daemon.py — Understand cycle_running semantics
+- read_file: tests/test_pending_messages.py — See the existing tests for this task
+- search_files: queue_message|pending\. @ src — Find every ingest site of the waiting queue
+- read_file: src/forgel/client_cli.py — Check client say ingest path
+- read_file: src/forgel/client_cli.py — Read the say ingest path in the client
+- read_file: src/forgel/daemon.py — Read the rest of run_once to know what else a cycle does
+- read_file: src/forgel/project_resolution.py — Check work_in_progress definition
+- edit_file: src/forgel/chat.py — Add the flag that separates ingest from take-up
+- edit_file: src/forgel/chat.py — Keep the guard only on the ingest side
+- edit_file: src/forgel/daemon.py — The boundary take-up must act on the message, not keep it again
+- read_file: src/forgel/release_train.py — Check process_releases behavior for a running release
+- search_files: ^def process_releases @ src/forgel/release_train.py — Check what a running release does in a cycle
+- read_file: src/forgel/release_train.py — Read process_releases
+- edit_file: tests/test_pending_messages.py — Cover the take-up path while the engine holds its lease
+- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages', '-v'] — Run the task's tests with the fix and the new cases
+- edit_file: src/forgel/daemon.py — Temporarily drop the flag to confirm the new tests catch the defect
+- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages.KeptMessageTest.test_the_boundary_acts_while_the_engine_holds_the_runtime_lease', 'tests.test_pending_messages.KeptMessageTest.test_two_kept_messages_keep_their_order_at_the_boundary_during_release'] — Confirm the new tests fail without the fix
+- edit_file: src/forgel/daemon.py — Restore the fix that the tests verify
+- search_files: waiting queue|kept owner message|boundary @ docs/engine-behaviour.md — Check the documented behaviour for accuracy
+- read_file: docs/engine-behaviour.md — Read the documented section
+- edit_file: src/forgel/daemon.py — Document why the take-up router does not keep the message again
+- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages', 'tests.test_daemon', 'tests.test_client', 'tests.test_chat_runtime', 'tests.test_i18n', 'tests.test_telegram', 'tests.test_questions'] — Verify the change and neighbouring suites
+- run: ['python3', '-m', 'unittest', 'tests.test_live', 'tests.test_console', 'tests.test_proposed_changes', 'tests.test_project_resolution', 'tests.test_runtime_ops', 'tests.test_session_context'] — Check remaining suites that touch the router and daemon
+- bash: awk 'length > 88 {print FILENAME":"FNR": "length}' src/forgel/daemon.py src/forgel/chat.py tests/test_pending_messages.py — Check the project's line-length lint on changed files
+- run: ['python3', '-c', "import pathlib\nfor name in ('src/forgel/daemon.py','src/forgel/chat.py','tests/test_pending_messages.py'):\n    for number, line in enumerate(pathlib.Path(name).read_text().splitlines(), 1):\n        if len(line) > 88:\n            print(name, number, len(line))"] — Verify no line exceeds the lint limit
+- search_files: lint @ Makefile — Find the lint command
+- read_file: Makefile — Read the lint target
+- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Run the project's lint target
+- read_file: src/forgel/daemon.py — Confirm the final take-up code
+- run: ['python3', '-m', 'unittest', 'tests.test_pending_messages'] — Final run of the task's tests

@@ -71,7 +71,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -96,13 +96,21 @@
     {
       "status": "pending",
       "at": "2026-12-13T13:59:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-13T13:59:59+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T14:03:57+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-13T13:59:59+00:00",
+  "finished_at": "2026-12-13T14:03:56+00:00",
   "result": {
-    "summary": "Implemented non-interrupting delivery of an owner message while a release runs.\n\nWhat changed:\n- A waiting-message record (`src/forgel/pending.py`) now keeps each message with its text, sender, project and arrival moment, is read back in arrival order, and is claimed by moving it out of the waiting queue *before* its action runs, so no later cycle and no restart acts on it a second time. The claimed record keeps the arrival moment plus the take-up moment and how the take-up ended; an unreadable record is passed over instead of blocking the messages behind it.\n- While a working cycle is running for the project, the message is accepted and kept instead of being acted on mid-cycle: this applies both to the engine's free-text entry point and to the shared command router every chat surface uses. \"A cycle is running\" means the project's own record shows a task being implemented or judged, or a release being advanced, *and* the runtime lease is live, so a record a stopped engine left behind is still handled at once (documented assumption).\n- At the start of the next working cycle the daemon takes up all messages that were waiting at that boundary, one by one in arrival order, through the same command router every other surface uses — so the action the owner asked for is now actually decided and executed against the result the finished cycle recorded (previously the daemon discarded the agent's actions). After the take-up the same pass continues to the project's remaining work instead of ending the cycle.\n- Documented the behaviour and its acceptance in `docs/engine-behaviour.md`.\n\nTests: added `tests/test_pending_messages.py` (11 tests) covering keeping a message whole with its text/sender/project/arrival moment, keeping it while a release runs, the message still waiting after an engine restart and taken up later, handling at once when nothing runs (no work, and a record a stopped engine left), arrival-order take-up of two messages, take-up exactly once, the running cycle's record unchanged while the message waits, the action taking effect against the recorded result while that result stays in force, and the project's remaining work continuing in the same pass. Related existing suites (daemon, client, chat runtime, live, console, telegram, questions, proposed changes, project resolution, runtime ops, i18n) pass.; task review failed",
+    "summary": "Fixed the review defect in the owner-message take-up path: the daemon replayed a claimed message through the shared command router, whose free-text branch asks whether a working cycle is running for the project. Inside the daemon, which holds the runtime lease for the whole time it works, that guard is true whenever the project's work in progress outlives the cycle that just closed (a task in review, or a release in status running/ready/finalizing), so the message was put back into the waiting queue, stamped with a new arrival moment, settled as acted and deferred to the end of the release — breaking take-up at the next boundary, arrival order and exactly-once.\n\nChange: the router now separates ingest from take-up. `CommandRouter` gains `keep_when_running` (default true) and only the ingest side consults it; the daemon's boundary take-up constructs the router with `keep_when_running=False`, so it acts on the claimed message once, against the result the finished cycle recorded, instead of keeping it again. Nothing else in the cycle changed: the running cycle's record, verification result and changes stay in force, and the same daemon pass continues the project's remaining work.\n\nTests: two new cases in `tests/test_pending_messages.py` drive the take-up from a process that holds the runtime lease while the project has work in progress (a task under review; and a running release with two messages). They assert the message leaves the waiting queue, is asked of the model once, is recorded as acted once, keeps arrival order, and is not re-taken by a later cycle. Both fail against the previous daemon code (message re-queued) and pass with the fix; the 11 existing cases plus the daemon, client, chat runtime, live, console, telegram, questions, proposed changes, project resolution, runtime ops, i18n and session-context suites pass, and the project lint target (compileall) is clean.",
     "files_changed": [
       "docs/engine-behaviour.md",
       "src/forgel/chat.py",
@@ -821,39 +829,118 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages.KeptMessageTest.test_the_boundary_acts_while_the_engine_holds_the_runtime_lease",
+          "tests.test_pending_messages.KeptMessageTest.test_two_kept_messages_keep_their_order_at_the_boundary_during_release"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages",
+          "tests.test_daemon",
+          "tests.test_client",
+          "tests.test_chat_runtime",
+          "tests.test_i18n",
+          "tests.test_telegram",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live",
+          "tests.test_console",
+          "tests.test_proposed_changes",
+          "tests.test_project_resolution",
+          "tests.test_runtime_ops",
+          "tests.test_session_context"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "...........\n----------------------------------------------------------------------\nRan 11 tests in 2.902s\n\nOK\n",
+    "test_output": ".............\n----------------------------------------------------------------------\nRan 13 tests in 3.298s\n\nOK\n",
     "assumptions": [
-      "A working cycle counts as running for a project when its own record shows a task being implemented or judged, or a release being advanced, and the runtime lease is live; a message that arrives when no cycle actually runs, including one whose record a stopped engine left behind, is still acted on at once, as the specification states this task does not change that case.",
-      "The message surfaces covered are the engine's free-text entry point and the shared command router behind it (the interactive session stream, the console and the gateway); a parameterized command the owner runs deliberately is a separate action, not a message, and is unchanged.",
-      "A kept message is claimed before its action runs: a crash between the claim and the action leaves the message recorded as taken up rather than repeating the action, because the specification forbids acting on one message twice.",
-      "All messages waiting at a cycle boundary are taken up in that boundary in arrival order, and the same pass then continues with the project's remaining work.",
-      "The owner-facing answers for a kept message were added in English and Russian, matching the existing chat and client answer keys."
+      "The 'is a working cycle running' guard keeps its meaning for the ingest side (a message that arrives while the engine works is kept); only the boundary take-up acts, and it does so without consulting that guard, because the engine's lease and the project's work in progress outlive the cycle that just closed.",
+      "A waiting message is still taken up one by one in arrival order within the boundary pass, and the same pass continues with the project's remaining work."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 138,
-      "estimated_input_tokens": 13061286,
-      "provider_input_tokens": 18735713,
-      "provider_output_tokens": 79663,
-      "cache_hit_tokens": 18610304,
-      "cache_miss_tokens": 125409,
-      "estimated_tokens": 130946,
+      "model_calls": 170,
+      "estimated_input_tokens": 15577209,
+      "provider_input_tokens": 21566707,
+      "provider_output_tokens": 90642,
+      "cache_hit_tokens": 21354752,
+      "cache_miss_tokens": 211955,
+      "estimated_tokens": 95586,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "8719786b490e6bb5e64540cf85d08a9da9eff66c",
-      "head": "c55bd53250bc99d6d51501221bc5e23f4cb441e7",
-      "commit": "c55bd53250bc99d6d51501221bc5e23f4cb441e7",
+      "base": "ee8b9163f2505cba24a7cc0cc08201e94e9565b8",
+      "head": "70612f779db2b4614bc8aa11ad5b5607c9c9c7c9",
+      "commit": "70612f779db2b4614bc8aa11ad5b5607c9c9c7c9",
       "commits": [
-        "c55bd53250bc99d6d51501221bc5e23f4cb441e7"
+        "c55bd53250bc99d6d51501221bc5e23f4cb441e7",
+        "70612f779db2b4614bc8aa11ad5b5607c9c9c7c9"
       ]
     },
     "report": "docs/program/agent/20261213105736_handle-an-owner-message-during-a-running.md",
@@ -959,6 +1046,7 @@
       "kind": "review",
       "message": "The change adds a durable waiting queue, keeps the running cycle untouched on the ingest side (chat and the engine CLI only write a file), and records each message with text, actor, project, session and arrival moment in arrival order; the daemon takes messages up at the top of its cycle, claims them by moving them into a taken record and settles the outcome. The documentation section is accurate and no test reads documentation. However the take-up path reuses the same 'is a cycle running' guard as the ingest path: inside the daemon, which holds the runtime lease, the guard is true whenever the project has work in progress — and a running release is work in progress for its whole duration, as is a task in review. The daemon therefore feeds the message back into the waiting queue instead of acting on it, records it as acted, and repeats this at every following boundary, so the message is effectively deferred to the end of the release and re-taken many times, contradicting the core requirements (take-up at the next boundary, not at the end of the release, and exactly once). The new unit tests pass because they do not drive the take-up from a process that holds the runtime lease while a release is active.",
       "retryable": false
-    }
+    },
+    "failure": {}
   }
 }
