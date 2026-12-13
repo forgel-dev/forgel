@@ -118,7 +118,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -135,11 +135,15 @@
     {
       "status": "running",
       "at": "2026-12-13T15:30:45+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-13T15:39:11+00:00"
     }
   ],
   "created_at": "2026-12-13T10:57:36+00:00",
   "started_at": "2026-12-13T14:30:23+00:00",
-  "finished_at": "2026-12-13T15:30:44+00:00",
+  "finished_at": "2026-12-13T15:39:11+00:00",
   "result": {
     "summary": "Added the running-work actions the chat agent needs and made their answers truthful.\n\n- Added `release_stop`: the release enters a distinct `stopped` state, records the task it stopped at, starts no further task, keeps the running iteration and its result untouched, and is skipped by the release train and task queue until an explicit resume. `release_resume` now accepts a stopped release.\n- Kept completed tasks completed through a replan, recorded every replaced task, recorded the owner's added requirement, and returned the new ordered task set and added requirement in the replan answer.\n- Made `task_respec` replace a task's functional requirements by default (the earlier ones no longer govern), queue a finished/reviewed/failed task so it is worked and judged against the new requirements, keep a paused task paused, and report the new requirements in the answer.\n- Made cancellation update the release record and plan so the cancelled task stays visible as cancelled, with its produced work retained.\n- Added the free-text recognition and answer rules to the project-agent prompt, made direct `release_stop` a valid action, caught unexecutable actions so they are answered as not carried out with the reason, and strengthened narration to state the action, the affected task/release, who carried it out, and the work as it stands after the action (with live work state in the observation).\n- Added stopped-release state to the control-flow map, the live work state (\"stopped at task ...\"), project state, and the runtime process model, and documented the behavior in `docs/engine-behaviour.md`.\n\nTests cover stop/resume, stop persistence, skipped task pickup and train advancement, replaying requirements, replan carry-over/replacement, failed actions, multi-action messages, status questions leaving work untouched, truthful narration input, and the stopped-release state in work/control state. The full changed test set passes (349 tests).",
     "files_changed": [
@@ -714,6 +718,15 @@
         "tag": "v0.7.0-alpha.6"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
